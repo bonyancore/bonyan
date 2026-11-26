@@ -42,6 +42,7 @@ builder.Services.AddOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBea
         (jwtOptions, identityOptionsAccessor, env) =>
         {
             var identityOptions = identityOptionsAccessor.Value;
+            jwtOptions.MapInboundClaims = false;
             jwtOptions.RequireHttpsMetadata = !env.IsDevelopment();
             jwtOptions.SaveToken = true;
             jwtOptions.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
@@ -81,9 +82,6 @@ if (builder.Environment.IsDevelopment())
     builder.Services.RemoveAll<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver>();
     builder.Services.AddSingleton<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver,
         Construction.Platform.Infrastructure.Notifications.FakeNotificationRecipientResolver>();
-    builder.Services.RemoveAll<Construction.Platform.Core.Application.Approvals.IApproverDirectory>();
-    builder.Services.AddScoped<Construction.Platform.Core.Application.Approvals.IApproverDirectory,
-        Construction.Platform.Infrastructure.Approvals.FakeApproverDirectory>();
     builder.Services.RemoveAll<Construction.Platform.Core.Application.Files.IObjectStorage>();
     builder.Services.AddSingleton<Construction.Platform.Core.Application.Files.IObjectStorage,
         Construction.Platform.Infrastructure.Files.InMemoryObjectStorage>();

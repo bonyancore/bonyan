@@ -28,17 +28,9 @@ public static class PlatformApiRegistration
 
     public static IServiceCollection AddPlatformApi(this IServiceCollection services)
     {
-        services.AddNotificationPolicies();
-        services.AddApprovalPolicies();
-        services.AddFilePolicies();
-        services.AddNumberSeriesPolicies();
-        services.AddAuthorizationBuilder()
-            .AddPolicy(ViewPermission, policy => policy
-                .RequireAuthenticatedUser()
-                .RequireClaim("permission", ViewPermission))
-            .AddPolicy(ManagePermission, policy => policy
-                .RequireAuthenticatedUser()
-                .RequireClaim("permission", ManagePermission));
+        // PLT-107: Dynamic database-backed authorization via PlatformAuthorizationPolicyProvider replaces
+        // the legacy stub .RequireClaim("permission", ...) policy registrations.
+        services.AddAuthorization();
 
         // Replay and discard are the only state-changing admin operations here, so they are throttled
         // per user (E-series abuse case) rather than globally.
@@ -267,8 +259,9 @@ public static class PlatformApiRegistration
             .WithSummary("Outbox lag for the current tenant")
             .WithDescription("Returns lagSeconds and pendingCount. Requires platform.outbox.view.");
 
-        // Spec 01 §7.2: Platform authentication and session endpoints
+        // Spec 01 §7.2 & §7.3: Platform authentication, session, and RBAC endpoints
         Endpoints.AuthEndpoints.MapAuthEndpoints(endpoints);
+        Endpoints.RbacEndpoints.MapRbacEndpoints(endpoints);
 
         return endpoints;
     }
@@ -301,7 +294,7 @@ public static class PlatformApiRegistration
     {
         tenantId = Guid.Empty;
         actorId = Guid.Empty;
-        var tenantClaim = principal.FindFirstValue("tid") ?? principal.FindFirstValue("tenant_id");
+        var tenantClaim = principal.FindFirstValue("tid");
         var actorClaim = principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? principal.FindFirstValue("sub");
         return Guid.TryParse(tenantClaim, out tenantId)
             && tenantId != Guid.Empty

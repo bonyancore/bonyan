@@ -17,9 +17,10 @@ public static class NotificationEndpoints
 
     public static IServiceCollection AddNotificationPolicies(this IServiceCollection services)
     {
-        services.AddAuthorizationBuilder()
-            .AddPolicy(ViewPermission, Policy(ViewPermission))
-            .AddPolicy(ManagePermission, Policy(ManagePermission));
+        // PLT-107: All platform.* authorization policies resolve dynamically through
+        // PlatformAuthorizationPolicyProvider (platform.notification.view is auth-only per Spec 01 §7.7;
+        // platform.notification.manage resolves to DB-backed platform.notification.manage_templates).
+        services.AddAuthorization();
 
         return services;
     }
@@ -216,14 +217,11 @@ public static class NotificationEndpoints
             : PlatformApiResults.FromError(result.Error);
     }
 
-    private static Action<Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder> Policy(string permission) =>
-        policy => policy.RequireAuthenticatedUser().RequireClaim("permission", permission);
-
     private static bool TryGetActor(ClaimsPrincipal principal, out Guid tenantId, out Guid userId)
     {
         tenantId = Guid.Empty;
         userId = Guid.Empty;
-        var tenant = principal.FindFirst("tid") ?? principal.FindFirst("tenant_id");
+        var tenant = principal.FindFirst("tid");
         var actor = principal.FindFirst(ClaimTypes.NameIdentifier) ?? principal.FindFirst("sub");
         return Guid.TryParse(tenant?.Value, out tenantId) && tenantId != Guid.Empty
             && Guid.TryParse(actor?.Value, out userId) && userId != Guid.Empty;

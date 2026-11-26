@@ -18,13 +18,9 @@ public static class NumberSeriesEndpoints
 
     public static IServiceCollection AddNumberSeriesPolicies(this IServiceCollection services)
     {
-        services.AddAuthorizationBuilder()
-            .AddPolicy(ViewPermission, policy => policy
-                .RequireAuthenticatedUser()
-                .RequireClaim("permission", ViewPermission))
-            .AddPolicy(ManagePermission, policy => policy
-                .RequireAuthenticatedUser()
-                .RequireClaim("permission", ManagePermission));
+        // PLT-107: All platform.* authorization policies resolve dynamically through
+        // PlatformAuthorizationPolicyProvider (DB-backed PermissionRequirement).
+        services.AddAuthorization();
 
         return services;
     }
@@ -177,7 +173,7 @@ public static class NumberSeriesEndpoints
     private static bool TryGetTenant(ClaimsPrincipal principal, out Guid tenantId)
     {
         tenantId = Guid.Empty;
-        var claim = principal.FindFirst("tid") ?? principal.FindFirst("tenant_id");
+        var claim = principal.FindFirst("tid");
         return Guid.TryParse(claim?.Value, out tenantId) && tenantId != Guid.Empty;
     }
 

@@ -39,7 +39,7 @@ public sealed class TenantSuspensionMiddleware
         }
 
         // 3. Resolve tenant ID from authenticated claims
-        var tenantClaim = context.User.FindFirst("tid")?.Value ?? context.User.FindFirst("tenant_id")?.Value;
+        var tenantClaim = context.User.FindFirst("tid")?.Value;
         if (Guid.TryParse(tenantClaim, out var tenantId) && tenantId != Guid.Empty)
         {
             var dbContext = context.RequestServices.GetRequiredService<PlatformDbContext>();

@@ -12,18 +12,19 @@ namespace Construction.Platform.Api;
 /// <summary>PLT-208 one-step approval endpoints (spec 01 §7.6).</summary>
 public static class ApprovalEndpoints
 {
-    public const string RequestPermission = "platform.approval.request";
-    public const string ViewPermission = "platform.approval.view";
+    public const string ViewAllPermission = "platform.approval.view_all";
+    public const string PolicyViewPermission = "platform.approval_policy.view";
+    public const string PolicyManagePermission = "platform.approval_policy.manage";
     public const string DecidePermission = "platform.approval.decide";
-    public const string ManagePermission = "platform.approval.manage";
+    public const string ViewPermission = ViewAllPermission;
+    public const string ManagePermission = PolicyManagePermission;
 
     public static IServiceCollection AddApprovalPolicies(this IServiceCollection services)
     {
-        services.AddAuthorizationBuilder()
-            .AddPolicy(RequestPermission, Policy(RequestPermission))
-            .AddPolicy(ViewPermission, Policy(ViewPermission))
-            .AddPolicy(DecidePermission, Policy(DecidePermission))
-            .AddPolicy(ManagePermission, Policy(ManagePermission));
+        // PLT-107: All platform.* authorization policies resolve dynamically through
+        // PlatformAuthorizationPolicyProvider (DB-backed PermissionRequirement for official codes,
+        // fail-closed Deny Policy for unsupported codes).
+        services.AddAuthorization();
 
         return services;
     }
@@ -32,30 +33,6 @@ public static class ApprovalEndpoints
     {
         var group = endpoints.MapGroup("/api/v1/platform/approvals")
             .WithTags("Platform Approvals");
-
-        group.MapPost("/requests", async (
-                HttpContext httpContext,
-                IApprovalService approvals,
-                ITenantSetter tenantSetter,
-                CreateApprovalRequestRequest request,
-                CancellationToken cancellationToken) =>
-            {
-                if (!TryGetActor(httpContext.User, out var tenantId, out var actorId))
-                {
-                    return Results.Forbid();
-                }
-
-                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
-                var result = await approvals.RequestAsync(request, actorId, cancellationToken);
-                return result.IsSuccess
-                    ? Results.Created($"/api/v1/platform/approvals/instances/{result.Value.Id}", result.Value)
-                    : PlatformApiResults.FromError(result.Error);
-            })
-            .RequireAuthorization(RequestPermission)
-            .WithName("CreateApprovalRequest")
-            .WithSummary("Create a one-step approval request from an owner-module snapshot")
-            .WithDescription(
-                "The amount/currency snapshot comes from the caller; the server matches the policy and resolves approvers. Requires platform.approval.request.");
 
         group.MapGet("/instances/{id:guid}", async (
                 HttpContext httpContext,
@@ -77,12 +54,12 @@ public static class ApprovalEndpoints
                         PlatformErrorCodes.English(PlatformErrorCodes.ApprovalNotFound)))
                     : Results.Ok(instance);
             })
-            .RequireAuthorization(ViewPermission)
+            .RequireAuthorization(ViewAllPermission)
             .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
                 Construction.Web.Idempotency.IdempotencyMode.Disabled))
             .WithName("GetApprovalInstance")
             .WithSummary("Read an approval instance and its active step")
-            .WithDescription("Requires platform.approval.view.");
+            .WithDescription("Requires platform.approval.view_all.");
 
         MapDecision(group, "approve", approve: true);
         MapDecision(group, "reject", approve: false);
@@ -102,10 +79,10 @@ public static class ApprovalEndpoints
                 using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
                 return Results.Ok(await approvals.SimulateAsync(request, cancellationToken));
             })
-            .RequireAuthorization(ManagePermission)
+            .RequireAuthorization(PolicyViewPermission)
             .WithName("SimulateApprovalPolicy")
             .WithSummary("Dry-run policy and approver selection (no writes)")
-            .WithDescription("Requires platform.approval.manage. Writes nothing and emits no event.");
+            .WithDescription("Requires platform.approval_policy.view. Writes nothing and emits no event.");
 
         group.MapGet("/policies", async (
                 HttpContext httpContext,
@@ -121,12 +98,12 @@ public static class ApprovalEndpoints
                 using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
                 return Results.Ok(new { items = await approvals.ListPoliciesAsync(cancellationToken) });
             })
-            .RequireAuthorization(ViewPermission)
+            .RequireAuthorization(PolicyViewPermission)
             .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
                 Construction.Web.Idempotency.IdempotencyMode.Disabled))
             .WithName("ListApprovalPolicies")
             .WithSummary("List tenant approval policies")
-            .WithDescription("Requires platform.approval.view.");
+            .WithDescription("Requires platform.approval_policy.view.");
 
         group.MapPost("/policies", async (
                 HttpContext httpContext,
@@ -146,10 +123,10 @@ public static class ApprovalEndpoints
                     ? Results.Created($"/api/v1/platform/approvals/policies/{result.Value.Id}", result.Value)
                     : PlatformApiResults.FromError(result.Error);
             })
-            .RequireAuthorization(ManagePermission)
+            .RequireAuthorization(PolicyManagePermission)
             .WithName("CreateApprovalPolicy")
             .WithSummary("Create an approval policy with exactly one step")
-            .WithDescription("Overlapping policies with equal specificity and priority are rejected. Requires platform.approval.manage.");
+            .WithDescription("Overlapping policies with equal specificity and priority are rejected. Requires platform.approval_policy.manage.");
 
         return endpoints;
     }
@@ -203,9 +180,6 @@ public static class ApprovalEndpoints
                 "Segregation of duties is enforced server-side; the actor is never taken from the body. Requires platform.approval.decide.");
     }
 
-    private static Action<Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder> Policy(string permission) =>
-        policy => policy.RequireAuthenticatedUser().RequireClaim("permission", permission);
-
     private static bool TryParseVersion(string ifMatch, out int version)
     {
         var trimmed = ifMatch.Trim();
@@ -225,7 +199,7 @@ public static class ApprovalEndpoints
     {
         tenantId = Guid.Empty;
         actorId = Guid.Empty;
-        var tenant = principal.FindFirst("tid") ?? principal.FindFirst("tenant_id");
+        var tenant = principal.FindFirst("tid");
         var actor = principal.FindFirst(ClaimTypes.NameIdentifier) ?? principal.FindFirst("sub");
         return Guid.TryParse(tenant?.Value, out tenantId) && tenantId != Guid.Empty
             && Guid.TryParse(actor?.Value, out actorId) && actorId != Guid.Empty;

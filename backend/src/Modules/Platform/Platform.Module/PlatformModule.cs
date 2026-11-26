@@ -14,23 +14,21 @@ public sealed class PlatformModule : IModule
 
     public IReadOnlyCollection<PermissionDefinition> Permissions =>
     [
-        new("platform.tenant.read", "View tenant details"),
-        new("platform.tenant.update", "Update tenant settings"),
+        new("platform.tenant.view_settings", "View tenant configuration settings"),
+        new("platform.tenant.manage", "Manage tenant profile and settings"),
         new("platform.outbox.view", "View dead-lettered outbox messages"),
         new("platform.outbox.manage", "Replay or discard dead-lettered outbox messages"),
-        new("platform.outbox.operator", "Replay or discard financial dead letters"),
-        new("platform.notification.view", "View own inbox and preferences"),
-        new("platform.notification.manage", "Manage notification templates")
-        new("platform.approval.request", "Create approval requests"),
-        new("platform.approval.view", "View approval instances and policies"),
-        new("platform.approval.decide", "Approve or reject approval steps"),
-        new("platform.approval.manage", "Manage approval policies")
-        new("platform.file.upload", "Create upload sessions and complete uploads"),
-        new("platform.file.view", "View and download files"),
-        new("platform.file.link", "Link files to business records"),
-        new("platform.file.delete", "Delete files")
-        new("platform.number_series.view", "View number series and allocations"),
-        new("platform.number_series.manage", "Update number series")
+        new("platform.notification.manage_templates", "Manage notification templates"),
+        new("platform.approval.view_all", "View all approval instances across tenant"),
+        new("platform.approval.decide", "Approve, reject, or return an active approval step"),
+        new("platform.approval.manage", "Revoke others' approval delegations"),
+        new("platform.approval_policy.view", "View approval chains and policy configurations"),
+        new("platform.approval_policy.manage", "Edit limits of system approval templates"),
+        new("platform.file.upload", "Initialize upload sessions, complete uploads, and attach links"),
+        new("platform.file.view", "View file metadata and obtain short-lived download URLs"),
+        new("platform.file.manage", "Delete others' uploaded files"),
+        new("platform.number_series.view", "View number series definitions and counter previews"),
+        new("platform.number_series.manage", "Configure number series prefixes, formats, and initial counters")
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>
