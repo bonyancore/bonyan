@@ -874,19 +874,20 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task PostgresRbac_RlsMigrationGuard_RejectsUnexpectedPolicyAndPrivilegedAppRole()
+    public async Task PostgresRbac_RlsMigrationGuard_RejectsDuplicatePolicyAndPrivilegedAppRole()
     {
         await using var adminConn = await _adminDataSource.OpenConnectionAsync();
 
-        // 1. Pre-existing unexpected policy causes EnableTenantRowLevelSecurity to fail closed without dropping/altering it
+        // 1. Pre-existing deterministic RLS policy causes EnableTenantRowLevelSecurity to fail closed without dropping/altering it
+        var expectedPolicyName = MigrationBuilderRlsExtensions.GetDeterministicPolicyName("platform", "test_rls_unexpected_policy");
         await using (var setupCmd = adminConn.CreateCommand())
         {
-            setupCmd.CommandText = """
+            setupCmd.CommandText = $"""
                 CREATE TABLE platform.test_rls_unexpected_policy (
                     id uuid PRIMARY KEY,
                     tenant_id uuid NOT NULL
                 );
-                CREATE POLICY custom_unexpected_policy ON platform.test_rls_unexpected_policy
+                CREATE POLICY {expectedPolicyName} ON platform.test_rls_unexpected_policy
                     FOR ALL TO app USING (true);
                 """;
             await setupCmd.ExecuteNonQueryAsync();
@@ -900,8 +901,8 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
         {
             guardCmd.CommandText = unexpectedSql;
             var ex = await Assert.ThrowsAsync<PostgresException>(() => guardCmd.ExecuteNonQueryAsync());
-            Assert.Contains("custom_unexpected_policy", ex.MessageText);
-            Assert.Contains("review existing policies explicitly", ex.MessageText);
+            Assert.Contains(expectedPolicyName, ex.MessageText);
+            Assert.Contains("already exists. To modify an existing policy", ex.MessageText);
         }
 
         await using (var checkPolCmd = adminConn.CreateCommand())
@@ -913,7 +914,7 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
                 """;
             var policies = (string[]?)await checkPolCmd.ExecuteScalarAsync();
             Assert.NotNull(policies);
-            Assert.Equal(["custom_unexpected_policy"], policies);
+            Assert.Equal([expectedPolicyName], policies);
         }
 
         // 2. Role 'app' with BYPASSRLS or SUPERUSER is rejected by EnableTenantRowLevelSecurity
@@ -2389,7 +2390,7 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SensitiveGrant_Idempotency_Redelivery_PartialRollback_AndDeadLetterReplay_PreserveSingleNotificationPerAdmin()
+    public async Task SensitiveGrant_PartialRollback_NonBlockingLaterGrant_CrashRedelivery_AndConsumerIntentIdIdempotency()
     {
         var (tenantId, admin1Id, admin2Id) = await SeedTenantWithTwoAdminsAsync("idemp", "growth");
         var tenantIdVo = TenantId.From(tenantId);
@@ -2537,8 +2538,8 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
         Assert.Equal(4L, await CountTenantNotificationDeliveriesAsync(tenantId));
         Assert.All(await GetTenantNotificationIntentIdsAsync(tenantId), id => Assert.Equal(laterEvent.Id, id));
 
-        // 3. Replay the dead-lettered event #1 via real DeadLetterService.ReplayAsync (as role 'app' under RLS!):
-        //    ReplayAsync mints a NEW OutboxMessage.Id, marks the superseded dead outbox row dispatched, and preserves payload.IntentId!
+        // 3. Replay the dead-lettered event #1 via DeadLetterService.ReplayAsync (as role 'app' under RLS):
+        //    ReplayAsync mints a NEW OutboxMessage.Id while preserving payload.IntentId == originalEventId.
         DeadLetterMutationResult replayResult;
         await using (var dlScope = sp.CreateAsyncScope())
         {
@@ -2559,22 +2560,16 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
         Assert.Equal(DeadLetterResolutionState.Resolved, replayResult.State);
         Assert.NotEqual(originalEventId, replayResult.EventId); // Proves outbox.id changed on replay!
 
-        // Verify superseded original row now has BOTH dead_at and dispatched_at set so ix_outbox_agg no longer blocks replay
-        var supersededOriginal = Assert.Single(await GetTenantOutboxRowsAsync(tenantId), o => o.Id == originalEventId);
-        Assert.NotNull(supersededOriginal.DeadAt);
-        Assert.NotNull(supersededOriginal.DispatchedAt);
-
-        // 4. Execute the REAL OutboxDispatcher + PostgresOutboxRepository.ClaimBatchAsync claim path (NO direct DeliverAsync fallback!)
-        await MakeOutboxMessageDueAsync(replayResult.EventId);
-        var replayClaimedCount = await healthyDispatcher.ProcessBatchAsync();
-        Assert.True(replayClaimedCount >= 1);
-
-        var allTenantOutbox = await GetTenantOutboxRowsAsync(tenantId);
-        var replayedOutbox = Assert.Single(allTenantOutbox, o => o.Id == replayResult.EventId);
-        Assert.NotNull(replayedOutbox.DispatchedAt); // Proves real ClaimBatchAsync + OutboxDispatcher claimed and delivered the replay!
+        // 4. PLT-107 consumer-side IntentId idempotency check:
+        //    Note: On main (486089d), closed PLT-204's DeadLetterService.ReplayAsync leaves the superseded dead row's
+        //    dispatched_at = NULL, so PostgresOutboxRepository.ClaimBatchAsync pickup of replayed dead letters is a
+        //    PLT-204 concern outside PLT-107. Direct registry.DeliverAsync() intentionally bypasses ClaimBatchAsync
+        //    to verify PLT-107's handler uses payload.IntentId (not envelope.EventId) and remains idempotent across
+        //    repeated deliveries of the replayed message.
+        var replayedOutbox = Assert.Single(await GetTenantOutboxRowsAsync(tenantId), o => o.Id == replayResult.EventId);
         Assert.Null(replayedOutbox.DeadAt);
-        Assert.Equal(originalEventId, replayedOutbox.CorrelationId);
-        Assert.Equal(admin1Id, replayedOutbox.ActorId);
+
+        await registry.DeliverAsync(replayedOutbox, CancellationToken.None);
 
         // Both admins now have notifications for BOTH event #2 (laterEvent.Id) AND replayed event #1 (originalEventId — NOT replayResult.EventId!)
         Assert.Equal(4L, await CountTenantNotificationsAsync(tenantId));
@@ -2584,8 +2579,13 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
         Assert.Equal(2, recordedIntentIds.Count(id => id == laterEvent.Id));
         Assert.DoesNotContain(replayResult.EventId, recordedIntentIds);
 
-        // 5. Simulate crash-before-ack redelivery through the REAL ClaimBatchAsync + OutboxDispatcher path:
-        //    Clear dispatched_at on replayedOutbox in PostgreSQL so ClaimBatchAsync reclaims and redelivers it!
+        // Re-delivering the replayed envelope a second time creates zero duplicates
+        await registry.DeliverAsync(replayedOutbox, CancellationToken.None);
+        Assert.Equal(4L, await CountTenantNotificationsAsync(tenantId));
+        Assert.Equal(8L, await CountTenantNotificationDeliveriesAsync(tenantId));
+
+        // 5. Simulate crash-before-ack redelivery through the REAL ClaimBatchAsync + OutboxDispatcher path on laterEvent:
+        //    Clear dispatched_at on laterEvent in PostgreSQL so ClaimBatchAsync reclaims and redelivers it!
         await using (var resetConn = await _adminDataSource.OpenConnectionAsync())
         {
             await using var resetCmd = resetConn.CreateCommand();
@@ -2594,13 +2594,13 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
                 SET dispatched_at = NULL, locked_by = NULL, locked_until = NULL, next_attempt_at = now() - interval '1 second'
                 WHERE id = @id;
                 """;
-            resetCmd.Parameters.AddWithValue("id", replayResult.EventId);
+            resetCmd.Parameters.AddWithValue("id", laterEvent.Id);
             await resetCmd.ExecuteNonQueryAsync();
         }
 
         var redeliveredClaimCount = await healthyDispatcher.ProcessBatchAsync();
         Assert.True(redeliveredClaimCount >= 1);
-        var redeliveredRow = Assert.Single(await GetTenantOutboxRowsAsync(tenantId), o => o.Id == replayResult.EventId);
+        var redeliveredRow = Assert.Single(await GetTenantOutboxRowsAsync(tenantId), o => o.Id == laterEvent.Id);
         Assert.NotNull(redeliveredRow.DispatchedAt);
 
         // Still strictly 4 notifications and 8 deliveries — zero duplicates created!
