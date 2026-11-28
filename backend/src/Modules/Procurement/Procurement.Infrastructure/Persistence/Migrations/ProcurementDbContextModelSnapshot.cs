@@ -13,6 +13,9 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
     [DbContext(typeof(ProcurementDbContext))]
     partial class ProcurementDbContextModelSnapshot : ModelSnapshot
     {
+        internal static void ApplyTo(ModelBuilder modelBuilder) =>
+            new ProcurementDbContextModelSnapshot().BuildModel(modelBuilder);
+
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
@@ -648,10 +651,23 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
                     b.Property<string>("ApprovalReference")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("approval_reference");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("cancellation_reason");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -660,6 +676,12 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<bool>("DuplicateFlag")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("duplicate_flag");
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
@@ -689,11 +711,23 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("source_event_id");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("manual")
+                        .HasColumnName("origin");
+
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
                         .HasColumnName("status");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -741,7 +775,7 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
 
                     b.ToTable("purchase_requests", "procurement", t =>
                         {
-                            t.HasCheckConstraint("ck_purchase_requests_status", "status in ('draft', 'submitted', 'approved', 'rejected', 'cancelled')");
+                            t.HasCheckConstraint("ck_purchase_requests_status", "status in ('draft', 'submitted', 'approved', 'partly_ordered', 'ordered', 'partly_delivered', 'delivered', 'closed', 'rejected', 'cancelled')");
                         });
                 });
 
@@ -759,11 +793,83 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("BudgetCheckResult")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("not_checked")
+                        .HasColumnName("budget_check_result");
+
+                    b.Property<string>("BudgetReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("budget_reason");
+
+                    b.Property<string>("DuplicateClearNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("duplicate_clear_note");
+
+                    b.Property<Guid?>("DuplicateOfLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("duplicate_of_line_id");
+
+                    b.Property<string>("OverDeliveryReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("over_delivery_reason");
+
+                    b.Property<string>("OverOrderReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("over_order_reason");
+
+                    b.Property<bool>("MaterialAutoSourcingEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("material_auto_sourcing_enabled");
+
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<string>("Route")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("route");
+
+                    b.Property<string>("RouteChangeReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("route_change_reason");
+
+                    b.Property<decimal>("OrderedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("ordered_quantity");
+
+                    b.Property<decimal>("DeliveredQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("delivered_quantity");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("open")
+                        .HasColumnName("status");
 
                     b.Property<Guid>("PurchaseRequestId")
                         .HasColumnType("uuid")
@@ -805,6 +911,14 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_purchase_request_items_quantity_amount", "quantity_amount > 0");
 
                             t.HasCheckConstraint("ck_purchase_request_items_quantity_unit", "length(trim(quantity_unit)) between 1 and 20");
+
+                            t.HasCheckConstraint("ck_purchase_request_items_ordered_quantity", "ordered_quantity >= 0 and (ordered_quantity <= quantity_amount or over_order_reason is not null)");
+
+                            t.HasCheckConstraint("ck_purchase_request_items_delivered_quantity", "delivered_quantity >= 0 and (delivered_quantity <= ordered_quantity or over_delivery_reason is not null)");
+
+                            t.HasCheckConstraint("ck_purchase_request_items_status", "status in ('open', 'in_sourcing', 'awaiting_review', 'po_draft', 'ordered', 'partly_delivered', 'delivered', 'closed', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_purchase_request_items_route", "route is null or route in ('auto_sourcing', 'manual_rfq', 'direct_po', 'framework_call_off')");
                         });
                 });
 

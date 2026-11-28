@@ -12,7 +12,7 @@ internal sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Pu
         {
             table.HasCheckConstraint(
                 "ck_purchase_requests_status",
-                "status in ('draft', 'submitted', 'approved', 'rejected', 'cancelled')");
+                "status in ('draft', 'submitted', 'approved', 'partly_ordered', 'ordered', 'partly_delivered', 'delivered', 'closed', 'rejected', 'cancelled')");
         });
 
         builder.HasKey(request => request.Id);
@@ -28,14 +28,46 @@ internal sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Pu
         builder.Property(request => request.RejectionReason).HasMaxLength(1000);
         builder.Property(request => request.WorkPackageCode).HasMaxLength(80);
         builder.Property(request => request.WorkPackageName).HasMaxLength(200);
+        builder.Property(request => request.CancellationReason).HasMaxLength(1000);
+        builder.Property(request => request.Origin)
+            .HasConversion(
+                origin => origin switch
+                {
+                    PurchaseRequestOrigin.SiteRequest => "site_request",
+                    PurchaseRequestOrigin.Reorder => "reorder",
+                    _ => origin.ToString().ToLowerInvariant(),
+                },
+                origin => origin switch
+                {
+                    "site_request" => PurchaseRequestOrigin.SiteRequest,
+                    "reorder" => PurchaseRequestOrigin.Reorder,
+                    _ => Enum.Parse<PurchaseRequestOrigin>(origin, ignoreCase: true),
+                })
+            .HasMaxLength(24)
+            .HasDefaultValue(PurchaseRequestOrigin.Manual)
+            .IsRequired();
+        builder.Property(request => request.DuplicateFlag).HasDefaultValue(false).IsRequired();
+        builder.Property(request => request.SubmittedAt).HasColumnType("timestamp with time zone");
+        builder.Property(request => request.ApprovedAt).HasColumnType("timestamp with time zone");
+        builder.Property(request => request.ApprovedBy).HasColumnType("uuid");
         builder.HasIndex(request => new { request.TenantId, request.RequestNumber }).IsUnique();
         builder.HasIndex(request => new { request.TenantId, request.SourceEventId }).IsUnique()
             .HasFilter("source_event_id IS NOT NULL");
         builder.Property(request => request.Status)
             .HasConversion(
-                status => status.ToString().ToLowerInvariant(),
-                status => Enum.Parse<PurchaseRequestStatus>(status, ignoreCase: true))
-            .HasMaxLength(20)
+                status => status switch
+                {
+                    PurchaseRequestStatus.PartlyOrdered => "partly_ordered",
+                    PurchaseRequestStatus.PartlyDelivered => "partly_delivered",
+                    _ => status.ToString().ToLowerInvariant(),
+                },
+                status => status switch
+                {
+                    "partly_ordered" => PurchaseRequestStatus.PartlyOrdered,
+                    "partly_delivered" => PurchaseRequestStatus.PartlyDelivered,
+                    _ => Enum.Parse<PurchaseRequestStatus>(status, ignoreCase: true),
+                })
+            .HasMaxLength(32)
             .IsRequired();
 
         ConfigureAuditColumns(builder);

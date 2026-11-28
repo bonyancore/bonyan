@@ -5,6 +5,11 @@ public enum PurchaseRequestStatus
     Draft,
     Submitted,
     Approved,
+    PartlyOrdered,
+    Ordered,
+    PartlyDelivered,
+    Delivered,
+    Closed,
     Rejected,
     Cancelled,
 }
