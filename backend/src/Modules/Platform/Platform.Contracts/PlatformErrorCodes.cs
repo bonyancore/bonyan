@@ -64,6 +64,17 @@ public static class PlatformErrorCodes
     public const string NotificationLinkInvalid = "platform.notification_link_invalid";
     public const string NotificationParamInvalid = "platform.notification_param_invalid";
 
+    // RBAC — Roles & Permissions (PLT-107, Spec 01 §12)
+    public const string RoleNotFound = "platform.not_found";
+    public const string RoleSystemImmutable = "platform.role_system_immutable";
+    public const string RoleInUse = "platform.role_in_use";
+    public const string RoleCodeTaken = "platform.role_code_taken";
+    public const string LastTenantAdmin = "platform.last_tenant_admin";
+    public const string PermissionPlanBlocked = "platform.permission_plan_blocked";
+    public const string SensitiveReasonRequired = "platform.sensitive_reason_required";
+    public const string SystemRoleMissing = "platform.system_role_missing";
+    public const string ValidationFailed = "platform.validation_failed";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
         {
@@ -209,7 +220,35 @@ public static class PlatformErrorCodes
                 "رابط الإشعار غير مسموح."),
             [NotificationParamInvalid] = (
                 "The notification parameters are invalid.",
-                "معلمات الإشعار غير صالحة.")
+                "معلمات الإشعار غير صالحة."),
+
+            [RoleNotFound] = (
+                "The requested resource was not found.",
+                "غير موجود."),
+            [RoleSystemImmutable] = (
+                "System role cannot be changed.",
+                "الدور النظامي لا يمكن تعديله."),
+            [RoleInUse] = (
+                "Role is in use.",
+                "الدور مستخدم."),
+            [RoleCodeTaken] = (
+                "Role code is already in use.",
+                "رمز الدور مستخدم مسبقاً."),
+            [LastTenantAdmin] = (
+                "Cannot remove the last administrator.",
+                "لا يمكن إزالة آخر مدير للنظام."),
+            [PermissionPlanBlocked] = (
+                "Permission not available in plan.",
+                "الصلاحية غير متاحة في الباقة."),
+            [SensitiveReasonRequired] = (
+                "A reason is required.",
+                "السبب مطلوب."),
+            [SystemRoleMissing] = (
+                "Required system role is missing for this tenant.",
+                "الدور النظامي المطلوب مفقود لهذا المستأجر."),
+            [ValidationFailed] = (
+                "Validation failed.",
+                "بيانات غير صحيحة.")
         };
 
     public static string English(string code) =>

@@ -120,6 +120,113 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox", "platform");
                 });
 
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.Permission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("action");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeprecatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deprecated_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsAmountLimited")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_amount_limited");
+
+                    b.Property<bool>("IsProjectScoped")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_project_scoped");
+
+                    b.Property<bool>("IsSensitive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_sensitive");
+
+                    b.Property<string>("MinPlan")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("starter")
+                        .HasColumnName("min_plan");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("module");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("Release")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("R1")
+                        .HasColumnName("release");
+
+                    b.Property<string>("Resource")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("resource");
+
+                    b.HasKey("Id")
+                        .HasName("pk_permissions");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("uq_permissions_code");
+
+                    b.ToTable("permissions", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_permissions_code_format", "code ~ '^[a-z_]+\\.[a-z_]+\\.[a-z_]+$'");
+
+                            t.HasCheckConstraint("ck_permissions_min_plan", "min_plan IN ('starter', 'growth', 'enterprise')");
+
+                            t.HasCheckConstraint("ck_permissions_release", "release IN ('R1', 'R2', 'R3')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -218,6 +325,187 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_refresh_tokens_client_kind", "client_kind IN ('web', 'mobile', 'api')");
 
                             t.HasCheckConstraint("ck_refresh_tokens_revoke_reason", "revoke_reason IS NULL OR revoke_reason IN ('logout', 'reuse_detected', 'admin', 'password_changed', 'deactivated')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.Role", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("internal")
+                        .HasColumnName("audience");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsAssignable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_assignable");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("custom")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_en");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_roles");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("uq_roles_tenant_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("uq_roles_tenant_code");
+
+                    b.HasIndex("TenantId", "Kind")
+                        .HasDatabaseName("ix_roles_tenant_kind");
+
+                    b.ToTable("roles", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_roles_audience", "audience IN ('internal', 'external')");
+
+                            t.HasCheckConstraint("ck_roles_kind", "kind IN ('system', 'custom')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.RoleLimit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<bool>("IsUnlimited")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_unlimited");
+
+                    b.Property<decimal>("MaxAmount")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("max_amount");
+
+                    b.Property<string>("RecordType")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("record_type");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_role_limits");
+
+                    b.HasIndex("TenantId", "RoleId", "RecordType")
+                        .IsUnique()
+                        .HasDatabaseName("uq_role_limits_tenant_role_record");
+
+                    b.ToTable("role_limits", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_role_limits_max_amount", "max_amount >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.RolePermission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("FieldScope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("all")
+                        .HasColumnName("field_scope");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("permission_id");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_role_permissions");
+
+                    b.HasIndex("PermissionId")
+                        .HasDatabaseName("ix_role_permissions_permission_id");
+
+                    b.HasIndex("TenantId", "PermissionId")
+                        .HasDatabaseName("ix_role_permissions_tenant_perm");
+
+                    b.HasIndex("TenantId", "RoleId", "PermissionId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_role_permissions_tenant_role_perm");
+
+                    b.ToTable("role_permissions", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_role_permissions_field_scope", "field_scope IN ('all', 'own')");
                         });
                 });
 
@@ -407,6 +695,62 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.UserRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<Guid?>("AssignedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_to");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_roles");
+
+                    b.HasIndex("TenantId", "AssignedBy")
+                        .HasDatabaseName("ix_user_roles_tenant_id_assigned_by");
+
+                    b.HasIndex("TenantId", "RoleId")
+                        .HasDatabaseName("ix_user_roles_tenant_role");
+
+                    b.HasIndex("UserId", "RoleId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_user_roles_user_role");
+
+                    b.HasIndex("TenantId", "UserId", "ValidFrom", "ValidTo")
+                        .HasDatabaseName("ix_user_roles_tenant_user_active");
+
+                    b.ToTable("user_roles", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_user_roles_valid_dates", "valid_to IS NULL OR valid_from IS NULL OR valid_to >= valid_from");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Platform.Core.Domain.Jobs.JobRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -583,6 +927,61 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_refresh_tokens_users_tenant_id_user_id");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.RoleLimit", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Identity.Role", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RoleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_role_limits_roles_tenant_id_role_id");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.RolePermission", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Identity.Permission", null)
+                        .WithMany()
+                        .HasForeignKey("PermissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_role_permissions_permissions_permission_id");
+
+                    b.HasOne("Construction.Platform.Core.Domain.Identity.Role", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RoleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_role_permissions_roles_tenant_id_role_id");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.UserRole", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AssignedBy")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_roles_users_tenant_id_assigned_by");
+
+                    b.HasOne("Construction.Platform.Core.Domain.Identity.Role", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RoleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_roles_roles_tenant_id_role_id");
+
+                    b.HasOne("Construction.Platform.Core.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_roles_users_tenant_id_user_id");
                 });
 #pragma warning restore 612, 618
         }

@@ -73,6 +73,18 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<Construction.Platform.Core.Domain.Identity.ITokenService, Identity.JwtTokenService>();
         services.AddScoped<Construction.Platform.Core.Domain.Identity.IIdentityService, Identity.IdentityService>();
 
+        // PLT-107: Dynamic RBAC authorization, double-key cache, policy provider, provisioning, and role management
+        services.AddMemoryCache();
+        services.AddScoped<Construction.Platform.Core.Application.Identity.IAuthorizationContext, Identity.AuthorizationContext>();
+        services.AddScoped<Construction.Platform.Core.Application.Identity.ITenantRoleProvisioner, Identity.TenantRoleProvisioner>();
+        services.AddScoped<Construction.Platform.Core.Application.Identity.IRoleService, Identity.RoleService>();
+        services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, Identity.PermissionAuthorizationHandler>();
+        services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, Identity.PlatformAuthorizationPolicyProvider>();
+
+        // PLT-107: Production PostgreSQL approver directory (replaces FakeApproverDirectory)
+        services.AddScoped<Construction.Platform.Core.Application.Approvals.IApproverDirectory,
+            Construction.Platform.Infrastructure.Approvals.PostgresApproverDirectory>();
+
         // One implementation backs both the dead-letter admin endpoints and the lag metric, so the
         // tenant-scoped RLS transaction is written once.
         // PLT-209: provider-neutral email and recipient ports. Program.cs swaps the development
@@ -163,7 +175,18 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJob, IdempotencyPurgeJob>();
         services.AddSingleton<IJob, NotificationDispatchJob>();
 
-        services.AddSingleton<IOutboxConsumerRegistry, CompositeOutboxConsumerRegistry>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Identity.SensitivePermissionGrantedEvent>,
+            Identity.SensitivePermissionGrantedNotificationHandler>());
+
+        services.AddSingleton<IOutboxConsumerRegistry>(sp =>
+        {
+            var registry = new CompositeOutboxConsumerRegistry(
+                sp,
+                sp.GetService<Microsoft.Extensions.Logging.ILogger<CompositeOutboxConsumerRegistry>>());
+            RegisterPlatformOutboxEvents(registry);
+            return registry;
+        });
         services.AddSingleton<IOutboxRepository>(sp =>
         {
             var conf = sp.GetRequiredService<IConfiguration>();
@@ -189,6 +212,19 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<JobRunner>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Explicitly registers Platform integration event payload types with <see cref="IOutboxConsumerRegistry"/>
+    /// so <see cref="CompositeOutboxConsumerRegistry"/> resolves typed <see cref="IEventHandler{TEvent}"/> consumers
+    /// rather than logging and discarding unregistered event types.
+    /// </summary>
+    public static void RegisterPlatformOutboxEvents(IOutboxConsumerRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        registry.RegisterEventType(
+            Identity.SensitivePermissionGrantedEvent.EventTypeName,
+            typeof(Identity.SensitivePermissionGrantedEvent));
     }
 
     /// <summary>
