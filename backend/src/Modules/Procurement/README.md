@@ -15,4 +15,8 @@ Procurement.Infrastructure/   Persistence (own schema, DbContext, migrations), R
 Procurement.Api/              HTTP endpoints only, feature folders mirror Core/Application
 ```
 
-Project files and code are not added yet.
+The first domain slice is implemented in `Procurement.Core/Domain/PurchaseRequests`:
+the PurchaseRequest aggregate, item lifecycle, sourcing and budget rules, and duplicate review.
+Unit tests are in `backend/tests/Modules/Procurement/Procurement.Domain.Tests`.
+
+This slice does not add HTTP endpoints, API wiring, or a persistence DbContext/migration.
