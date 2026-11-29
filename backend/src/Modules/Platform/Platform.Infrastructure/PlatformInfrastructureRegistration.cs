@@ -1,11 +1,22 @@
+
+using System.Data.Common;
+using Construction.Kernel;
+using Construction.Kernel.Tenancy;
 using Construction.Kernel.Users;
+using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
+using Construction.Platform.Core.Application.Outbox;
+using Construction.Platform.Infrastructure.Application;
+using Construction.Platform.Infrastructure.Jobs.Outbox;
+using Construction.Platform.Infrastructure.Jobs.Runner;
 using Construction.Platform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Npgsql;
 
 namespace Construction.Platform.Infrastructure;
 
@@ -17,15 +28,210 @@ public static class PlatformInfrastructureRegistration
         services.AddPersistenceInfrastructure();
         services.TryAddScoped<IUserContext, NullUserContext>();
 
+        // Time comes from the shared kernel clock, never DateTime.UtcNow. Registered here because the
+        // dead-letter admin service and the outbox dispatcher both resolve it on the API path; the
+        // Worker path (AddPlatformWorkerJobs) adds the same service, so TryAdd keeps one descriptor.
+        services.TryAddSingleton<IClock>(_ => new SystemClock(TimeProvider.System));
+
+        // PLT-106 Identity & Authentication configuration and services
+        services.AddOptions<Identity.IdentityOptions>()
+            .Bind(config.GetSection(Identity.IdentityOptions.SectionName))
+            .PostConfigure<Microsoft.Extensions.Hosting.IHostEnvironment>((options, env) =>
+            {
+                if (env.IsDevelopment() && string.IsNullOrWhiteSpace(options.JwtSigningKey))
+                {
+                    options.JwtSigningKey = Identity.IdentityOptions.DevelopmentDefaultSigningKey;
+                }
+            })
+            .Validate<Microsoft.Extensions.Hosting.IHostEnvironment>((options, env) =>
+            {
+                if (env.IsDevelopment())
+                {
+                    return true;
+                }
+
+                if (string.IsNullOrWhiteSpace(options.JwtSigningKey))
+                {
+                    return false;
+                }
+
+                if (string.Equals(options.JwtSigningKey, Identity.IdentityOptions.DevelopmentDefaultSigningKey, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+
+                if (System.Text.Encoding.UTF8.GetByteCount(options.JwtSigningKey) < 32)
+                {
+                    return false;
+                }
+
+                return true;
+            }, "Identity:JwtSigningKey must be configured in non-Development environments (min 256 bits) and cannot use the development fallback.")
+            .ValidateOnStart();
+
+        services.AddScoped<Construction.Platform.Core.Domain.Identity.IPasswordHasher, Identity.Argon2idPasswordHasher>();
+        services.AddScoped<Construction.Platform.Core.Domain.Identity.ITokenService, Identity.JwtTokenService>();
+        services.AddScoped<Construction.Platform.Core.Domain.Identity.IIdentityService, Identity.IdentityService>();
+
+        // One implementation backs both the dead-letter admin endpoints and the lag metric, so the
+        // tenant-scoped RLS transaction is written once.
+        // PLT-209: provider-neutral email and recipient ports. Program.cs swaps the development
+        // recipient resolver only in Development; the email adapter stays fail-closed until approved.
+        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.IEmailSender,
+            Construction.Platform.Infrastructure.Notifications.UnavailableEmailSender>();
+        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver,
+            Construction.Platform.Infrastructure.Notifications.UnavailableNotificationRecipientResolver>();
+        services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
+        services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationSender>(
+            sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
+        services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationReader>(
+            sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
+        services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationDispatcher>(
+            sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
+        services.AddScoped<Construction.Platform.Core.Application.Approvals.IApprovalService,
+            Construction.Platform.Infrastructure.Approvals.PostgresApprovalService>();
+        // PLT-207: fail-closed provider-neutral adapters. Program.cs swaps the in-memory storage and
+        // fake access checker only in Development.
+        services.TryAddSingleton<Construction.Platform.Core.Application.Files.IObjectStorage,
+            Construction.Platform.Infrastructure.Files.UnavailableObjectStorage>();
+        services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileScanner,
+            Construction.Platform.Infrastructure.Files.UnavailableFileScanner>();
+        services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileAccessChecker,
+            Construction.Platform.Infrastructure.Files.DenyAllFileAccessChecker>();
+        services.AddScoped<Construction.Platform.Core.Application.Files.IFileService,
+            Construction.Platform.Infrastructure.Files.PostgresFileService>();
+
+        services.AddScoped<Construction.Platform.Core.Application.Audit.IAuditLog,
+            Construction.Platform.Infrastructure.Audit.PostgresAuditLog>();
+        services.AddScoped<Construction.Platform.Core.Application.NumberSeries.INumberSeriesStore,
+            Construction.Platform.Infrastructure.NumberSeries.PostgresNumberSeriesStore>();
+        services.AddSingleton<Construction.Platform.Core.Application.NumberSeries.INumberAllocator,
+            Construction.Platform.Infrastructure.NumberSeries.PostgresNumberAllocator>();
+
+        services.AddScoped<DeadLetterService>();
+        services.AddScoped<Construction.Web.Idempotency.IIdempotencyStore,
+            Construction.Platform.Infrastructure.Idempotency.PostgresIdempotencyStore>();
+        services.AddScoped<IDeadLetterStore>(sp => sp.GetRequiredService<DeadLetterService>());
+        services.AddScoped<IOutboxMetricsStore>(sp => sp.GetRequiredService<DeadLetterService>());
+
         services.AddDbContext<PlatformDbContext>((sp, o) => o
             .UseNpgsql(
                 config.GetConnectionString("Default"),
-                n => n.MigrationsHistoryTable("__ef_migrations_history", PlatformDbContext.Schema))
+                n => n.MigrationsHistoryTable(
+                    "__ef_migrations_history",
+                    PlatformDbContext.Schema))
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(
                 sp.GetRequiredService<AuditSaveChangesInterceptor>(),
-                sp.GetRequiredService<TenantSessionInterceptor>()));
+                sp.GetRequiredService<TenantSessionInterceptor>(),
+                sp.GetRequiredService<TenantTransactionInterceptor>()));
+
+        // Transactional outbox writer shares the module DbContext / caller transaction.
+        services.AddScoped<IOutbox>(sp => new EfOutboxWriter(
+            sp.GetRequiredService<PlatformDbContext>(),
+            sp.GetRequiredService<ITenantContext>()));
+
+        // PostgreSQL store for processed events (PLT-201).
+        var connectionString = config.GetConnectionString("Default")
+            ?? throw new InvalidOperationException(
+                "Connection string 'Default' is not configured.");
+
+        services.AddSingleton<IProcessedEventStore>(_ =>
+            new DbProcessedEventStore(
+                cancellationToken =>
+                    Task.FromResult<DbConnection>(
+                        new NpgsqlConnection(connectionString))));
 
         return services;
+    }
+
+    /// <summary>
+    /// Registers Platform jobs and the hand-written job runner (PLT-203).
+    /// Only call from Worker when Modules:Platform is enabled.
+    /// </summary>
+    public static IServiceCollection AddPlatformWorkerJobs(
+        this IServiceCollection services, IConfiguration config, bool allowInMemoryStores = false)
+    {
+        var moduleOptions = BindModuleOptions(config);
+        services.AddSingleton(moduleOptions);
+        services.TryAddSingleton<IClock>(_ => new SystemClock(TimeProvider.System));
+        // Note: PLT-203 gap — DictionaryTenantJobEnablement is non-persistent;
+        // replace with database-backed enablement when tenant job configuration table is added.
+        services.AddSingleton<ITenantJobEnablement>(
+            _ => new DictionaryTenantJobEnablement());
+        services.AddSingleton<IJob, PlatformHeartbeatJob>();
+        services.AddSingleton<IJob, IdempotencyPurgeJob>();
+        services.AddSingleton<IJob, NotificationDispatchJob>();
+
+        services.AddSingleton<IOutboxConsumerRegistry, CompositeOutboxConsumerRegistry>();
+        services.AddSingleton<IOutboxRepository>(sp =>
+        {
+            var conf = sp.GetRequiredService<IConfiguration>();
+            var connStr = conf.GetConnectionString("OutboxDispatcher")
+                ?? conf.GetConnectionString("Default")
+                ?? throw new InvalidOperationException("Connection string is not configured.");
+            return new PostgresOutboxRepository(_ => Task.FromResult<DbConnection>(new NpgsqlConnection(connStr)));
+        });
+
+        // Production default is PostgreSQL. The in-memory adapters exist for tests and for an
+        // explicitly-enabled development run, and are refused outside Development/Test (§8.5).
+        var useInMemory = UseInMemoryAdapter(config, "Platform:Jobs:Store", allowInMemoryStores);
+        services.AddSingleton<IJobRunStore>(_ => useInMemory
+            ? new InMemoryJobRunStore()
+            : new PostgresJobRunStore(JobConnectionFactory(config)));
+        services.AddSingleton<IJobLock>(_ => useInMemory
+            ? new InMemoryJobLock()
+            : new PostgresJobLock(JobConnectionFactory(config)));
+
+        services.AddSingleton(sp => new JobCatalog(
+            sp.GetServices<IJob>(),
+            sp.GetRequiredService<ModuleJobOptions>()));
+        services.AddSingleton<JobRunner>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Chooses a test adapter only when the configuration explicitly asks for it; refusing in
+    /// production stops an in-memory store from silently replacing database persistence.
+    /// </summary>
+    private static bool UseInMemoryAdapter(IConfiguration config, string key, bool allowInMemory)
+    {
+        if (!string.Equals(config[key], "InMemory", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!allowInMemory)
+        {
+            throw new InvalidOperationException(
+                $"'{key}=InMemory' is only allowed in Development or Test; refusing in this environment.");
+        }
+
+        return true;
+    }
+
+    private static Func<CancellationToken, Task<DbConnection>> JobConnectionFactory(IConfiguration config)
+    {
+        var connectionString = config.GetConnectionString("Default")
+            ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
+
+        return _ => Task.FromResult<DbConnection>(new NpgsqlConnection(connectionString));
+    }
+
+    public static ModuleJobOptions BindModuleOptions(IConfiguration config)
+    {
+        static bool Flag(IConfiguration c, string key, bool defaultValue)
+        {
+            var raw = c[key];
+            return bool.TryParse(raw, out var v) ? v : defaultValue;
+        }
+
+        return new ModuleJobOptions
+        {
+            Platform = Flag(config, "Modules:Platform", true),
+            Cost = Flag(config, "Modules:Cost", false),
+            Cash = Flag(config, "Modules:Cash", false)
+        };
     }
 }

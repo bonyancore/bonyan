@@ -125,6 +125,12 @@ public class ProductionModuleDiscoveryTests
         Assert.Contains(("procurement", "purchase_orders"), result.DiscoveredTenantScopedTables);
         Assert.Contains(("docs", "documents"), result.DiscoveredTenantScopedTables);
         Assert.Contains(("docs", "document_versions"), result.DiscoveredTenantScopedTables);
+
+        // 3. Platform tenant-scoped tables: platform.users and platform.refresh_tokens (PLT-106)
+        // (Platform.Core.Domain.Tenancy.Tenant is the root company aggregate and is exempt)
+        Assert.Equal(6, result.DiscoveredTenantScopedTables.Count);
+        Assert.Contains(("platform", "users"), result.DiscoveredTenantScopedTables);
+        Assert.Contains(("platform", "refresh_tokens"), result.DiscoveredTenantScopedTables);
     }
 }
 
