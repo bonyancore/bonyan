@@ -46,7 +46,40 @@ public sealed class PostgresApprovalService : IApprovalService
         Guid actorId,
         CancellationToken cancellationToken = default)
     {
+        var tenantId = CurrentTenant();
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var result = await RequestInTransactionAsync(
+            connection, transaction, request, actorId, cancellationToken).ConfigureAwait(false);
+        if (result.IsFailure)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return result;
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    internal async Task<Result<ApprovalInstanceDto>> RequestInTransactionAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        CreateApprovalRequestRequest request,
+        Guid actorId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
         ArgumentNullException.ThrowIfNull(request);
+
+        if (connection.State != ConnectionState.Open)
+        {
+            return Result.Failure<ApprovalInstanceDto>(Error.Failure(
+                "platform.approval_invalid_state", "The shared database connection is not open."));
+        }
+
         var validation = ValidateRequest(request, actorId);
         if (validation is not null)
         {
@@ -54,10 +87,6 @@ public sealed class PostgresApprovalService : IApprovalService
         }
 
         var tenantId = CurrentTenant();
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
-
         var policies = await LoadPoliciesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var match = ApprovalPolicyMatcher.Match(
             policies,
@@ -71,7 +100,6 @@ public sealed class PostgresApprovalService : IApprovalService
 
         if (match.IsFailure)
         {
-            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
             return Result.Failure<ApprovalInstanceDto>(match.Error);
         }
 
@@ -83,7 +111,6 @@ public sealed class PostgresApprovalService : IApprovalService
         approvers = approvers.Where(id => id != actorId).Distinct().ToArray();
         if (approvers.Length == 0)
         {
-            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
             return Result.Failure<ApprovalInstanceDto>(Error.Forbidden(
                 "platform.approval_self_approval_denied",
                 "No eligible approver remains after segregation of duties."));
@@ -134,17 +161,15 @@ public sealed class PostgresApprovalService : IApprovalService
             await PublishAsync(
                 connection, transaction, "platform.approval.requested.v1", instanceId, tenantId,
                 request, actorId, "pending", cancellationToken).ConfigureAwait(false);
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
         {
-            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
             return Result.Failure<ApprovalInstanceDto>(Error.Conflict(
                 "platform.approval_invalid_state",
                 "An open approval instance already exists for this record."));
         }
 
-        var created = await LoadInstanceAsync(connection, null, instanceId, cancellationToken).ConfigureAwait(false);
+        var created = await LoadInstanceAsync(connection, transaction, instanceId, cancellationToken).ConfigureAwait(false);
         return Result.Success(created!);
     }
 
@@ -296,7 +321,8 @@ public sealed class PostgresApprovalService : IApprovalService
                 instance.Amount, instance.Currency, null, null, null),
             actorId,
             status,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            approve ? null : comment).ConfigureAwait(false);
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -523,15 +549,17 @@ public sealed class PostgresApprovalService : IApprovalService
         CreateApprovalRequestRequest request,
         Guid actorId,
         string status,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? decisionComment = null)
     {
-        var payload = new ApprovalEventPayload(
-            instanceId,
-            request.RecordType,
-            request.RecordId,
-            status,
-            request.Amount,
-            request.Currency.ToUpperInvariant());
+        object payload = eventType is ApprovalOutcomeEvent.ApprovedEventType
+            or ApprovalOutcomeEvent.RejectedEventType
+            ? new ApprovalOutcomeEvent(
+                instanceId, request.RecordType, request.RecordId, status,
+                request.Amount, request.Currency.ToUpperInvariant(), decisionComment)
+            : new ApprovalEventPayload(
+                instanceId, request.RecordType, request.RecordId, status,
+                request.Amount, request.Currency.ToUpperInvariant());
 
         await using var command = Command(connection, transaction, """
             INSERT INTO platform.outbox

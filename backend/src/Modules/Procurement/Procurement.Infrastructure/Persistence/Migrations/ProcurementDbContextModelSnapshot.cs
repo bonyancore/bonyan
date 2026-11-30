@@ -34,6 +34,10 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("approval_reason");
 
+                    b.Property<Guid?>("ApprovalInstanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approval_instance_id");
+
                     b.Property<string>("BudgetResult")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
@@ -43,6 +47,11 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("cancellation_reason");
 
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -51,6 +60,20 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("PrNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("pr_number");
+
+                    b.Property<string>("Priority")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("priority");
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
@@ -58,6 +81,14 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                     b.Property<string>("RejectionReason")
                         .HasColumnType("text")
                         .HasColumnName("rejection_reason");
+
+                    b.Property<Guid?>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
@@ -93,12 +124,17 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .IsDescending(false, true, true)
                         .HasDatabaseName("ix_purchase_requests_tenant_created_id");
 
+                    b.HasIndex("TenantId", "PrNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_purchase_requests_tenant_pr_number")
+                        .HasFilter("pr_number IS NOT NULL");
+
                     b.HasIndex("TenantId", "ProjectId", "Status")
                         .HasDatabaseName("ix_purchase_requests_tenant_project_status");
 
                     b.ToTable("purchase_requests", "procurement", t =>
                         {
-                            t.HasCheckConstraint("ck_purchase_requests_budget_result", "budget_result IS NULL OR budget_result IN ('within_budget', 'soft_overrun', 'hard_block')");
+                            t.HasCheckConstraint("ck_purchase_requests_budget_result", "budget_result IS NULL OR budget_result IN ('within_budget', 'soft_overrun', 'hard_block', 'not_checked')");
 
                             t.HasCheckConstraint("ck_purchase_requests_status", "status IN ('draft', 'submitted', 'rejected', 'approved', 'partly_ordered', 'ordered', 'partly_delivered', 'delivered', 'closed', 'cancelled')");
                         });
@@ -126,6 +162,10 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("CostCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_code_id");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text")
@@ -139,13 +179,30 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("duplicate_review_note");
 
+                    b.Property<decimal?>("EstimatedUnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("estimated_unit_price");
+
                     b.Property<bool>("IsDuplicate")
                         .HasColumnType("boolean")
                         .HasColumnName("is_duplicate");
 
-                    b.Property<Guid>("MaterialId")
+                    b.Property<Guid?>("MaterialId")
                         .HasColumnType("uuid")
                         .HasColumnName("material_id");
+
+                    b.Property<DateOnly?>("NeededByDate")
+                        .HasColumnType("date")
+                        .HasColumnName("needed_by_date");
+
+                    b.Property<Guid?>("WorkPackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_package_id");
+
+                    b.Property<Guid?>("ZoneId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("zone_id");
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
@@ -235,6 +292,8 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
 
                     b.ToTable("purchase_request_lines", "procurement", t =>
                         {
+                            t.HasCheckConstraint("ck_purchase_request_lines_estimated_unit_price", "estimated_unit_price IS NULL OR estimated_unit_price > 0");
+
                             t.HasCheckConstraint("ck_purchase_request_lines_ordered_quantity", "ordered_quantity >= 0");
 
                             t.HasCheckConstraint("ck_purchase_request_lines_received_quantity", "received_quantity >= 0");

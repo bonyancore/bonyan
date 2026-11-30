@@ -43,5 +43,6 @@ public enum BudgetReviewResult
 {
     WithinBudget,
     SoftOverrun,
-    HardBlock
+    HardBlock,
+    NotChecked
 }

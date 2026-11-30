@@ -60,6 +60,15 @@ public sealed class PlatformAuthorizationPolicyProvider : DefaultAuthorizationPo
                     .Build());
         }
 
+        if (ModulePermissionCatalog.All.Contains(policyName))
+        {
+            return Task.FromResult<AuthorizationPolicy?>(
+                new AuthorizationPolicyBuilder()
+                    .RequireAuthenticatedUser()
+                    .AddRequirements(new PermissionRequirement(policyName))
+                    .Build());
+        }
+
         // 4. Fallback to base provider for standard non-platform policies
         return base.GetPolicyAsync(policyName);
     }

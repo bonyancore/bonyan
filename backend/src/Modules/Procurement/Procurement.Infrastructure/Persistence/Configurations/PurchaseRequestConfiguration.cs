@@ -15,7 +15,7 @@ public sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Purc
                 "status IN ('draft', 'submitted', 'rejected', 'approved', 'partly_ordered', 'ordered', 'partly_delivered', 'delivered', 'closed', 'cancelled')");
             table.HasCheckConstraint(
                 "ck_purchase_requests_budget_result",
-                "budget_result IS NULL OR budget_result IN ('within_budget', 'soft_overrun', 'hard_block')");
+                "budget_result IS NULL OR budget_result IN ('within_budget', 'soft_overrun', 'hard_block', 'not_checked')");
         });
 
         builder.HasKey(request => request.Id);
@@ -24,6 +24,14 @@ public sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Purc
         builder.Property(request => request.Id).ValueGeneratedNever();
         builder.Property(request => request.TenantId).IsRequired();
         builder.Property(request => request.ProjectId).IsRequired();
+        builder.Property(request => request.PrNumber).HasMaxLength(50);
+        builder.Property(request => request.RequestedBy);
+        builder.Property(request => request.Currency).HasMaxLength(3);
+        builder.Property(request => request.Priority).HasMaxLength(20);
+        builder.Property(request => request.Notes);
+        builder.Property(request => request.ApprovalInstanceId);
+        builder.Property(request => request.SubmittedBy);
+        builder.Ignore(request => request.EstimatedAmount);
         builder.Property(request => request.Status)
             .HasConversion(new EnumToSnakeCaseConverter<PurchaseRequestStatus>())
             .HasMaxLength(32)
@@ -42,6 +50,10 @@ public sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Purc
 
         builder.HasIndex(request => new { request.TenantId, request.ProjectId, request.Status })
             .HasDatabaseName("ix_purchase_requests_tenant_project_status");
+        builder.HasIndex(request => new { request.TenantId, request.PrNumber })
+            .IsUnique()
+            .HasFilter("pr_number IS NOT NULL")
+            .HasDatabaseName("ux_purchase_requests_tenant_pr_number");
         builder.HasIndex(request => new { request.TenantId, request.CreatedAt, request.Id })
             .IsDescending(false, true, true)
             .HasDatabaseName("ix_purchase_requests_tenant_created_id");

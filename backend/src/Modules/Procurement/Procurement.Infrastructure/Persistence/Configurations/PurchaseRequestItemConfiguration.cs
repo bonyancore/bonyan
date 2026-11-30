@@ -14,6 +14,9 @@ public sealed class PurchaseRequestItemConfiguration : IEntityTypeConfiguration<
             table.HasCheckConstraint("ck_purchase_request_lines_ordered_quantity", "ordered_quantity >= 0");
             table.HasCheckConstraint("ck_purchase_request_lines_received_quantity", "received_quantity >= 0");
             table.HasCheckConstraint(
+                "ck_purchase_request_lines_estimated_unit_price",
+                "estimated_unit_price IS NULL OR estimated_unit_price > 0");
+            table.HasCheckConstraint(
                 "ck_purchase_request_lines_status",
                 "status IN ('open', 'in_sourcing', 'awaiting_review', 'po_draft', 'ordered', 'partly_delivered', 'delivered', 'closed', 'cancelled')");
             table.HasCheckConstraint(
@@ -25,7 +28,13 @@ public sealed class PurchaseRequestItemConfiguration : IEntityTypeConfiguration<
         builder.Property(item => item.Id).ValueGeneratedNever();
         builder.Property(item => item.TenantId).IsRequired();
         builder.Property(item => item.PurchaseRequestId).IsRequired();
-        builder.Property(item => item.MaterialId).IsRequired();
+        builder.Property(item => item.MaterialId);
+        builder.Property(item => item.WorkPackageId);
+        builder.Property(item => item.CostCodeId);
+        builder.Property(item => item.ZoneId);
+        builder.Property(item => item.NeededByDate);
+        builder.Property(item => item.EstimatedUnitPrice).HasPrecision(18, 4);
+        builder.Ignore(item => item.EstimatedAmount);
         builder.Property(item => item.Description).IsRequired();
         builder.Property(item => item.Status)
             .HasConversion(new EnumToSnakeCaseConverter<PurchaseRequestItemStatus>())

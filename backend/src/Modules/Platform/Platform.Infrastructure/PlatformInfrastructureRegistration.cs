@@ -6,6 +6,7 @@ using Construction.Kernel.Users;
 using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
+using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Outbox;
 using Construction.Platform.Infrastructure.Application;
 using Construction.Platform.Infrastructure.Jobs.Outbox;
@@ -100,8 +101,10 @@ public static class PlatformInfrastructureRegistration
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
         services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationDispatcher>(
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
-        services.AddScoped<Construction.Platform.Core.Application.Approvals.IApprovalService,
-            Construction.Platform.Infrastructure.Approvals.PostgresApprovalService>();
+        services.AddScoped<Approvals.PostgresApprovalService>();
+        services.AddScoped<Construction.Platform.Core.Application.Approvals.IApprovalService>(
+            sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
+        services.AddScoped<IProcurementPlatformGateway, Approvals.ProcurementPlatformGateway>();
         // PLT-207: fail-closed provider-neutral adapters. Program.cs swaps the in-memory storage and
         // fake access checker only in Development.
         services.TryAddSingleton<Construction.Platform.Core.Application.Files.IObjectStorage,
@@ -185,6 +188,10 @@ public static class PlatformInfrastructureRegistration
                 sp,
                 sp.GetService<Microsoft.Extensions.Logging.ILogger<CompositeOutboxConsumerRegistry>>());
             RegisterPlatformOutboxEvents(registry);
+            foreach (var registration in sp.GetServices<IOutboxEventTypeRegistration>())
+            {
+                registration.RegisterEventTypes(registry);
+            }
             return registry;
         });
         services.AddSingleton<IOutboxRepository>(sp =>
@@ -225,6 +232,8 @@ public static class PlatformInfrastructureRegistration
         registry.RegisterEventType(
             Identity.SensitivePermissionGrantedEvent.EventTypeName,
             typeof(Identity.SensitivePermissionGrantedEvent));
+        registry.RegisterEventType(ApprovalOutcomeEvent.ApprovedEventType, typeof(ApprovalOutcomeEvent));
+        registry.RegisterEventType(ApprovalOutcomeEvent.RejectedEventType, typeof(ApprovalOutcomeEvent));
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using Construction.Messaging;
 using Construction.Persistence;
 
 namespace Construction.Platform.Infrastructure.Jobs.Outbox;
@@ -5,7 +6,7 @@ namespace Construction.Platform.Infrastructure.Jobs.Outbox;
 /// <summary>
 /// Registry and invoker for integration event consumers during outbox batch processing.
 /// </summary>
-public interface IOutboxConsumerRegistry
+public interface IOutboxConsumerRegistry : IOutboxEventTypeRegistrar
 {
     /// <summary>
     /// Delivers an outbox message to all registered typed handlers for its event type.
@@ -14,8 +15,4 @@ public interface IOutboxConsumerRegistry
     /// </summary>
     Task DeliverAsync(OutboxMessage message, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Registers a payload type for an event type identifier.
-    /// </summary>
-    void RegisterEventType(string eventType, Type payloadType);
 }

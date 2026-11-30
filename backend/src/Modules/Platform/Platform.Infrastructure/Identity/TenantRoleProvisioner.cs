@@ -41,8 +41,26 @@ public sealed class TenantRoleProvisioner : ITenantRoleProvisioner
     public Task<ReconciliationResult> ProvisionTenantAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
         ReconcileTenantSystemRolesAsync(tenantId, cancellationToken);
 
-    public Task<ReconciliationResult> ReconcileTenantSystemRolesAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
-        ReconcileCoreAsync(tenantId, PlatformPermissions.All, MasterRoleTemplates.All, cancellationToken);
+    public async Task<ReconciliationResult> ReconcileTenantSystemRolesAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var availableModuleCodes = await _db.Permissions
+            .AsNoTracking()
+            .Where(permission => permission.DeprecatedAt == null && ModulePermissionCatalog.All.Contains(permission.Code))
+            .Select(permission => permission.Code)
+            .ToListAsync(cancellationToken);
+        var availableModuleCodeSet = availableModuleCodes.ToHashSet(StringComparer.Ordinal);
+        var templates = ModulePermissionCatalog.ApplyDefaultRoleGrants(
+            MasterRoleTemplates.All,
+            availableModuleCodeSet);
+
+        return await ReconcileCoreAsync(
+            tenantId,
+            PlatformPermissions.All.Concat(availableModuleCodes).ToHashSet(StringComparer.Ordinal),
+            templates,
+            cancellationToken);
+    }
 
     /// <summary>
     /// Internal overload supporting deterministic integration tests with custom template/catalogue inputs

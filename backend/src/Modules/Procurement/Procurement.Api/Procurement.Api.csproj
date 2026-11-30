@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Procurement.Core/Procurement.Core.csproj" />
+    <ProjectReference Include="../Procurement.Contracts/Procurement.Contracts.csproj" />
+    <ProjectReference Include="../../../Shared/Construction.Modules/Construction.Modules.csproj" />
+    <ProjectReference Include="../../../Shared/Construction.Web/Construction.Web.csproj" />
+  </ItemGroup>
+</Project>

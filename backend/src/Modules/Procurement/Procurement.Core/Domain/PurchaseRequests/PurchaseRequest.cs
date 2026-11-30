@@ -17,6 +17,16 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
     public Guid Id { get; private set; }
     public TenantId TenantId { get; set; }
     public Guid ProjectId { get; private set; }
+    public string? PrNumber { get; private set; }
+    public Guid? RequestedBy { get; private set; }
+    public string? Currency { get; private set; }
+    public string? Priority { get; private set; }
+    public string? Notes { get; private set; }
+    public Guid? ApprovalInstanceId { get; private set; }
+    public Guid? SubmittedBy { get; private set; }
+    public decimal? EstimatedAmount => _items.Any(item => !item.EstimatedAmount.HasValue)
+        ? null
+        : _items.Sum(item => item.EstimatedAmount.GetValueOrDefault());
     public PurchaseRequestStatus Status { get; private set; }
     public IReadOnlyCollection<PurchaseRequestItem> Items => _items.AsReadOnly();
     public BudgetReviewResult? BudgetResult { get; private set; }
@@ -59,6 +69,47 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
         item.AttachToRequest(Id, TenantId);
 
         _items.Add(item);
+    }
+
+    public static PurchaseRequest CreateManual(Guid id, TenantId tenantId, Guid projectId,
+        string prNumber, Guid requestedBy, string currency, string? priority = null, string? notes = null)
+    {
+        if (string.IsNullOrWhiteSpace(prNumber) || requestedBy == Guid.Empty)
+            throw new DomainRuleViolation("procurement.purchase_request_identity_invalid");
+        if (currency is not { Length: 3 } || !currency.All(char.IsAsciiLetter))
+            throw new DomainRuleViolation("procurement.purchase_request_currency_invalid");
+
+        var normalizedPriority = priority?.Trim().ToLowerInvariant() ?? "normal";
+        if (normalizedPriority is not ("normal" or "urgent"))
+            throw new DomainRuleViolation("procurement.purchase_request_priority_invalid");
+
+        var request = Create(id, tenantId, projectId);
+        request.PrNumber = prNumber;
+        request.RequestedBy = requestedBy;
+        request.Currency = currency.ToUpperInvariant();
+        request.Priority = normalizedPriority;
+        request.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        return request;
+    }
+
+    public void SubmitForApproval(Guid approvalInstanceId, Guid submittedBy)
+    {
+        if (approvalInstanceId == Guid.Empty || submittedBy == Guid.Empty)
+            throw new DomainRuleViolation("procurement.purchase_request_identity_invalid");
+        if (_items.Count == 0)
+            throw new DomainRuleViolation("procurement.purchase_request_no_items");
+        if (Currency is null || PrNumber is null ||
+            EstimatedAmount is not (> 0m and <= PurchaseRequestItem.MaximumAmount))
+            throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
+
+        foreach (var item in _items)
+            item.EnsureCanStartSourcing();
+
+        Submit();
+        ApprovalInstanceId = approvalInstanceId;
+        SubmittedBy = submittedBy;
+        // PR estimates can be reviewed before a Cost budget is available.
+        BudgetResult ??= BudgetReviewResult.NotChecked;
     }
 
     public void Submit()
