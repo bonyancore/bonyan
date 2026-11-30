@@ -11,7 +11,7 @@ namespace Construction.Core.Core.Domain.WorkPackages;
 /// Guards that need other data (uniqueness per trade and zone, usage providers,
 /// the project's current state) are checked by the application layer.
 /// </summary>
-public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity
+public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcurrencyVersioned
 {
     private WorkPackage() { } // For EF Core
 
@@ -29,6 +29,9 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity
     public bool IsTimeRelated { get; private set; }
     public Guid? ResponsibleUserId { get; private set; }
     public WorkPackageStatus Status { get; private set; }
+
+    // IConcurrencyVersioned
+    public uint RowVersion { get; set; }
 
     // IAuditableEntity
     public DateTime CreatedAt { get; set; }
@@ -177,3 +180,4 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity
         _ => throw new ArgumentOutOfRangeException(nameof(projectStatus), projectStatus, null)
     };
 }
+
