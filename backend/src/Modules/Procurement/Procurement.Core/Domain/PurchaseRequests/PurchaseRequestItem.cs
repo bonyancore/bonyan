@@ -1,13 +1,17 @@
 using Construction.Kernel;
+using Construction.Kernel.Persistence;
+using Construction.Kernel.Tenancy;
 
 namespace Construction.Procurement.Core.Domain.PurchaseRequests;
 
 /// <summary>A requested material and the quantities ordered and received against it.</summary>
-public sealed class PurchaseRequestItem
+public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity, IConcurrencyVersioned
 {
     private PurchaseRequestItem() { } // For EF Core.
 
     public Guid Id { get; private set; }
+    public TenantId TenantId { get; set; }
+    public Guid PurchaseRequestId { get; private set; }
     public Guid MaterialId { get; private set; }
     public string Description { get; private set; } = default!;
     public Quantity RequestedQuantity { get; private set; }
@@ -18,6 +22,20 @@ public sealed class PurchaseRequestItem
     public bool IsDuplicate { get; private set; }
     public Guid? DuplicateOfItemId { get; private set; }
     public string? DuplicateReviewNote { get; private set; }
+    public DateTime CreatedAt { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+    public uint RowVersion { get; set; }
+
+    internal void AttachToRequest(Guid requestId, TenantId tenantId)
+    {
+        if (PurchaseRequestId != Guid.Empty && PurchaseRequestId != requestId)
+            throw new DomainRuleViolation("procurement.purchase_request_item_invalid_transition");
+
+        PurchaseRequestId = requestId;
+        TenantId = tenantId;
+    }
 
     public static PurchaseRequestItem Create(
         Guid id,

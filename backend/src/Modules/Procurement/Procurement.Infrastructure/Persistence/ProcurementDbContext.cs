@@ -1,0 +1,22 @@
+using Construction.Kernel.Tenancy;
+using Construction.Persistence;
+using Construction.Procurement.Core.Domain.PurchaseRequests;
+using Microsoft.EntityFrameworkCore;
+
+namespace Construction.Procurement.Infrastructure.Persistence;
+
+public sealed class ProcurementDbContext(
+    DbContextOptions<ProcurementDbContext> options,
+    ITenantContext tenantContext)
+    : ModuleDbContext(options, Schema, tenantContext)
+{
+    public const string Schema = "procurement";
+
+    public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ProcurementDbContext).Assembly);
+    }
+}

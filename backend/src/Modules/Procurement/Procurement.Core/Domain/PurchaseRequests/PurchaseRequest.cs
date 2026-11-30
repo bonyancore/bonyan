@@ -8,7 +8,7 @@ namespace Construction.Procurement.Core.Domain.PurchaseRequests;
 /// Purchase request aggregate. It owns request transitions and coordinates item changes
 /// so one invalid item cannot leave an approval or cancellation half-applied.
 /// </summary>
-public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity
+public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, IConcurrencyVersioned
 {
     private readonly List<PurchaseRequestItem> _items = [];
 
@@ -29,6 +29,7 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity
     public Guid? CreatedBy { get; set; }
     public DateTime UpdatedAt { get; set; }
     public Guid? UpdatedBy { get; set; }
+    public uint RowVersion { get; set; }
 
     public static PurchaseRequest Create(Guid id, TenantId tenantId, Guid projectId)
     {
@@ -54,6 +55,8 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity
         ArgumentNullException.ThrowIfNull(item);
         if (_items.Any(existing => existing.Id == item.Id))
             throw new DomainRuleViolation("procurement.purchase_request_duplicate_item_id");
+
+        item.AttachToRequest(Id, TenantId);
 
         _items.Add(item);
     }
