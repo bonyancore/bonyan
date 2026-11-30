@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Shared\Construction.Kernel\Construction.Kernel.csproj" />
+    <ProjectReference Include="..\Procurement.Contracts\Procurement.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

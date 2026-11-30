@@ -17,6 +17,6 @@ internal static class EnumStorageName
         where TEnum : struct, Enum
     {
         var name = Regex.Replace(value, "_([a-z])", match => match.Groups[1].Value.ToUpperInvariant());
-        return Enum.Parse<TEnum>(name, ignoreCase: false);
+        return Enum.Parse<TEnum>(name, ignoreCase: true);
     }
 }

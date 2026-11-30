@@ -13,6 +13,7 @@ public sealed class ProcurementDbContext(
     public const string Schema = "procurement";
 
     public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
+    public DbSet<PurchaseRequestItem> PurchaseRequestLines => Set<PurchaseRequestItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

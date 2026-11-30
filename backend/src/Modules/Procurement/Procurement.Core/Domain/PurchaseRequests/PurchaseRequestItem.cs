@@ -12,7 +12,16 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
     public Guid Id { get; private set; }
     public TenantId TenantId { get; set; }
     public Guid PurchaseRequestId { get; private set; }
-    public Guid MaterialId { get; private set; }
+    public Guid? MaterialId { get; private set; }
+    public Guid? WorkPackageId { get; private set; }
+    public Guid? CostCodeId { get; private set; }
+    public Guid? ZoneId { get; private set; }
+    public DateOnly? NeededByDate { get; private set; }
+    public decimal? EstimatedUnitPrice { get; private set; }
+    public decimal? EstimatedAmount => EstimatedUnitPrice.HasValue
+        ? decimal.Round(EstimatedUnitPrice.Value * RequestedQuantity.Amount, 4, MidpointRounding.AwayFromZero)
+        : null;
+    public const decimal MaximumAmount = 99_999_999_999_999.9999m; // numeric(18,4)
     public string Description { get; private set; } = default!;
     public Quantity RequestedQuantity { get; private set; }
     public Quantity OrderedQuantity { get; private set; }
@@ -39,7 +48,7 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
 
     public static PurchaseRequestItem Create(
         Guid id,
-        Guid materialId,
+        Guid? materialId,
         string description,
         Quantity requestedQuantity,
         bool materialSupportsAutoSourcing,
@@ -63,6 +72,8 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
             : SourcingRoute.ManualRfq);
         if (!Enum.IsDefined(route))
             throw new DomainRuleViolation("procurement.sourcing_route_invalid");
+        if (materialId is null && route == SourcingRoute.AutoSourcing)
+            throw new DomainRuleViolation("procurement.sourcing_route_invalid");
 
         return new PurchaseRequestItem
         {
@@ -76,6 +87,33 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
             SourcingRoute = route
         };
     }
+
+    public static PurchaseRequestItem CreateManual(Guid id, Guid? materialId, string description,
+        Quantity requestedQuantity, Guid workPackageId, Guid costCodeId, DateOnly neededByDate,
+        decimal estimatedUnitPrice, Guid? zoneId = null)
+    {
+        if (workPackageId == Guid.Empty || costCodeId == Guid.Empty || neededByDate == default)
+            throw new DomainRuleViolation("procurement.purchase_request_line_details_invalid");
+        if (zoneId == Guid.Empty)
+            throw new DomainRuleViolation("procurement.purchase_request_line_details_invalid");
+        if (!IsPositiveStoredAmount(requestedQuantity.Amount) || requestedQuantity.Unit is not { Length: <= 32 })
+            throw new DomainRuleViolation("procurement.purchase_request_quantity_invalid");
+        if (!IsPositiveStoredAmount(estimatedUnitPrice))
+            throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
+
+        var line = Create(id, materialId, description, requestedQuantity, materialSupportsAutoSourcing: false);
+        line.WorkPackageId = workPackageId;
+        line.CostCodeId = costCodeId;
+        line.ZoneId = zoneId;
+        line.NeededByDate = neededByDate;
+        line.EstimatedUnitPrice = estimatedUnitPrice;
+        if (line.EstimatedAmount is not (> 0m and <= MaximumAmount))
+            throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
+        return line;
+    }
+
+    private static bool IsPositiveStoredAmount(decimal amount) =>
+        amount is > 0m and <= MaximumAmount && decimal.Round(amount, 4) == amount;
 
     internal void EnsureCanStartSourcing()
     {
