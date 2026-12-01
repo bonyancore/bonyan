@@ -12,6 +12,7 @@ namespace Construction.Core.Core.Domain.WorkPackages;
 /// the project's current state) are checked by the application layer.
 /// </summary>
 public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcurrencyVersioned
+public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity
 {
     private WorkPackage() { } // For EF Core
 

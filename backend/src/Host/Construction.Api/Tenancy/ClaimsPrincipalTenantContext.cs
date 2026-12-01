@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Http;
 
 namespace Construction.Api.Tenancy;
 
-public sealed class ClaimsPrincipalTenantContext(IHttpContextAccessor httpContextAccessor) : ITenantContext
+public sealed class ClaimsPrincipalTenantContext(
+    IHttpContextAccessor httpContextAccessor,
+    AsyncLocalTenantContext? asyncLocalTenantContext = null) : ITenantContext
 {
     private const string TenantClaimType = "tid";
 
@@ -11,6 +13,11 @@ public sealed class ClaimsPrincipalTenantContext(IHttpContextAccessor httpContex
     {
         get
         {
+            if (asyncLocalTenantContext?.HasTenant == true)
+            {
+                return true;
+            }
+
             var user = httpContextAccessor.HttpContext?.User;
             if (user?.Identity?.IsAuthenticated != true)
             {
@@ -32,6 +39,11 @@ public sealed class ClaimsPrincipalTenantContext(IHttpContextAccessor httpContex
     {
         get
         {
+            if (asyncLocalTenantContext?.HasTenant == true)
+            {
+                return asyncLocalTenantContext.Current;
+            }
+
             var user = httpContextAccessor.HttpContext?.User
                 ?? throw new InvalidOperationException("No active HttpContext or User principal.");
 

@@ -11,6 +11,7 @@ namespace Construction.Core.Core.Domain.Projects;
 /// are NOT evaluated here; the application layer does that before calling the actions.
 /// </summary>
 public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrencyVersioned
+public sealed class Project : ITenantScopedEntity, IAuditableEntity
 {
     private Project() { } // For EF Core
 

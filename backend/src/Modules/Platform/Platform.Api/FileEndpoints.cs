@@ -14,16 +14,15 @@ public static class FileEndpoints
 {
     public const string UploadPermission = "platform.file.upload";
     public const string ViewPermission = "platform.file.view";
-    public const string DeletePermission = "platform.file.delete";
+    public const string ManagePermission = "platform.file.manage";
     public const string LinkPermission = "platform.file.link";
 
     public static IServiceCollection AddFilePolicies(this IServiceCollection services)
     {
-        services.AddAuthorizationBuilder()
-            .AddPolicy(UploadPermission, Policy(UploadPermission))
-            .AddPolicy(ViewPermission, Policy(ViewPermission))
-            .AddPolicy(DeletePermission, Policy(DeletePermission))
-            .AddPolicy(LinkPermission, Policy(LinkPermission));
+        // PLT-107: All platform.* authorization policies resolve dynamically through
+        // PlatformAuthorizationPolicyProvider (DB-backed PermissionRequirement for supported codes/aliases,
+        // fail-closed Deny Policy for unsupported codes).
+        services.AddAuthorization();
 
         return services;
     }
@@ -150,12 +149,12 @@ public static class FileEndpoints
                     ? Results.Ok(result.Value)
                     : PlatformApiResults.FromError(result.Error);
             })
-            .RequireAuthorization(DeletePermission)
+            .RequireAuthorization(ManagePermission)
             .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
                 Construction.Web.Idempotency.IdempotencyMode.Disabled))
             .WithName("DeleteFile")
             .WithSummary("Logically delete a file")
-            .WithDescription("Legal hold and posted financial links block deletion. Requires platform.file.delete.");
+            .WithDescription("Legal hold and posted financial links block deletion. Requires platform.file.manage.");
 
         group.MapPost("/{id:guid}/links", async (
                 HttpContext httpContext,
@@ -212,14 +211,11 @@ public static class FileEndpoints
         return endpoints;
     }
 
-    private static Action<Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder> Policy(string permission) =>
-        policy => policy.RequireAuthenticatedUser().RequireClaim("permission", permission);
-
     private static bool TryGetActor(ClaimsPrincipal principal, out Guid tenantId, out Guid actorId)
     {
         tenantId = Guid.Empty;
         actorId = Guid.Empty;
-        var tenant = principal.FindFirst("tid") ?? principal.FindFirst("tenant_id");
+        var tenant = principal.FindFirst("tid");
         var actor = principal.FindFirst(ClaimTypes.NameIdentifier) ?? principal.FindFirst("sub");
         return Guid.TryParse(tenant?.Value, out tenantId) && tenantId != Guid.Empty
             && Guid.TryParse(actor?.Value, out actorId) && actorId != Guid.Empty;

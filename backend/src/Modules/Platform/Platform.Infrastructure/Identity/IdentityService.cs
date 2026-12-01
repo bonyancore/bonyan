@@ -4,6 +4,7 @@ using Construction.Kernel;
 using Construction.Kernel.Identity;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts.Identity;
+using Construction.Platform.Core.Application.Identity;
 using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Core.Domain.Tenancy;
 using Construction.Platform.Infrastructure.Persistence;
@@ -24,19 +25,25 @@ public sealed class IdentityService : IIdentityService
     private readonly ITokenService _tokenService;
     private readonly IdentityOptions _options;
     private readonly ILogger<IdentityService> _logger;
+    private readonly IAuthorizationContext? _authorizationContext;
+    private readonly ITenantSetter? _tenantSetter;
 
     public IdentityService(
         PlatformDbContext dbContext,
         IPasswordHasher passwordHasher,
         ITokenService tokenService,
         IOptions<IdentityOptions> options,
-        ILogger<IdentityService> logger)
+        ILogger<IdentityService> logger,
+        IAuthorizationContext? authorizationContext = null,
+        ITenantSetter? tenantSetter = null)
     {
         _dbContext = dbContext;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
         _options = options.Value;
         _logger = logger;
+        _authorizationContext = authorizationContext;
+        _tenantSetter = tenantSetter;
     }
 
     public async Task<Result<AuthTokenResponse>> LoginAsync(
@@ -67,6 +74,7 @@ public sealed class IdentityService : IIdentityService
 
         // Promote ambient tenant context within this explicit transaction
         await SetLocalTenantAsync(lookupUser.TenantId, cancellationToken);
+        using var tenantScope = _tenantSetter?.BeginScope(TenantId.From(lookupUser.TenantId));
 
         // Pessimistic row-lock on user row to serialize concurrent login attempts
         var user = await _dbContext.Users
@@ -335,6 +343,18 @@ public sealed class IdentityService : IIdentityService
             return Result.Failure<UserProfileResponse>(new Error("platform.user_not_found", "User profile not found."));
         }
 
+        var roles = Array.Empty<string>();
+        var permissions = Array.Empty<string>();
+        if (_authorizationContext is not null)
+        {
+            var effective = await _authorizationContext.GetEffectiveAuthorizationAsync(
+                tenantId.Value,
+                userId.Value,
+                cancellationToken);
+            roles = effective.RoleCodes.ToArray();
+            permissions = effective.Permissions.Keys.OrderBy(p => p, StringComparer.Ordinal).ToArray();
+        }
+
         return Result.Success(new UserProfileResponse(
             user.Id,
             user.TenantId.Value,
@@ -350,8 +370,8 @@ public sealed class IdentityService : IIdentityService
             user.TimeZone,
             user.MfaEnabled,
             user.LastLoginAt,
-            Roles: Array.Empty<string>(),
-            Permissions: Array.Empty<string>()));
+            Roles: roles,
+            Permissions: permissions));
     }
 
     private async Task SetLocalTenantAsync(Guid tenantId, CancellationToken ct)

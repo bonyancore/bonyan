@@ -100,7 +100,7 @@ public static class AuthEndpoints
             CancellationToken ct) =>
         {
             var userIdStr = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
-            var tenantIdStr = user.FindFirst("tid")?.Value ?? user.FindFirst("tenant_id")?.Value;
+            var tenantIdStr = user.FindFirst("tid")?.Value;
 
             if (!Guid.TryParse(userIdStr, out var userGuid) || !Guid.TryParse(tenantIdStr, out var tenantGuid))
             {
