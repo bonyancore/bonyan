@@ -26,6 +26,7 @@ public sealed class IdentityService : IIdentityService
     private readonly IdentityOptions _options;
     private readonly ILogger<IdentityService> _logger;
     private readonly IAuthorizationContext? _authorizationContext;
+    private readonly ITenantSetter? _tenantSetter;
 
     public IdentityService(
         PlatformDbContext dbContext,
@@ -33,7 +34,8 @@ public sealed class IdentityService : IIdentityService
         ITokenService tokenService,
         IOptions<IdentityOptions> options,
         ILogger<IdentityService> logger,
-        IAuthorizationContext? authorizationContext = null)
+        IAuthorizationContext? authorizationContext = null,
+        ITenantSetter? tenantSetter = null)
     {
         _dbContext = dbContext;
         _passwordHasher = passwordHasher;
@@ -41,6 +43,7 @@ public sealed class IdentityService : IIdentityService
         _options = options.Value;
         _logger = logger;
         _authorizationContext = authorizationContext;
+        _tenantSetter = tenantSetter;
     }
 
     public async Task<Result<AuthTokenResponse>> LoginAsync(
@@ -71,6 +74,7 @@ public sealed class IdentityService : IIdentityService
 
         // Promote ambient tenant context within this explicit transaction
         await SetLocalTenantAsync(lookupUser.TenantId, cancellationToken);
+        using var tenantScope = _tenantSetter?.BeginScope(TenantId.From(lookupUser.TenantId));
 
         // Pessimistic row-lock on user row to serialize concurrent login attempts
         var user = await _dbContext.Users

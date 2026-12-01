@@ -4,6 +4,7 @@ using System.Transactions;
 using Construction.Kernel;
 using Construction.Kernel.Persistence;
 using Construction.Web.ETag;
+using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
@@ -21,7 +22,7 @@ public static class ExceptionHandlerExtensions
     public static IApplicationBuilder UseWebExceptionHandler(this IApplicationBuilder app)
         => app.UseExceptionHandler();
 
-    internal sealed class ConstructionExceptionHandler : IExceptionHandler
+    internal sealed class ConstructionExceptionHandler(ILogger<ConstructionExceptionHandler> logger) : IExceptionHandler
     {
         public async ValueTask<bool> TryHandleAsync(
             HttpContext httpContext,
@@ -29,6 +30,14 @@ public static class ExceptionHandlerExtensions
             CancellationToken cancellationToken)
         {
             var (statusCode, problem) = await MapExceptionAsync(httpContext, exception, cancellationToken);
+            if (statusCode >= StatusCodes.Status500InternalServerError)
+            {
+                logger.LogError(
+                    exception,
+                    "Unhandled exception for {Method} {Path}",
+                    httpContext.Request.Method,
+                    httpContext.Request.Path);
+            }
 
             httpContext.Response.StatusCode = statusCode;
             await httpContext.Response.WriteAsJsonAsync(

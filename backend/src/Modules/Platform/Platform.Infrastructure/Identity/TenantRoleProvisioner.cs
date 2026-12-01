@@ -45,9 +45,10 @@ public sealed class TenantRoleProvisioner : ITenantRoleProvisioner
         Guid tenantId,
         CancellationToken cancellationToken = default)
     {
+        var modulePermissionCodes = ModulePermissionCatalog.All.ToArray();
         var availableModuleCodes = await _db.Permissions
             .AsNoTracking()
-            .Where(permission => permission.DeprecatedAt == null && ModulePermissionCatalog.All.Contains(permission.Code))
+            .Where(permission => permission.DeprecatedAt == null && modulePermissionCodes.Contains(permission.Code))
             .Select(permission => permission.Code)
             .ToListAsync(cancellationToken);
         var availableModuleCodeSet = availableModuleCodes.ToHashSet(StringComparer.Ordinal);

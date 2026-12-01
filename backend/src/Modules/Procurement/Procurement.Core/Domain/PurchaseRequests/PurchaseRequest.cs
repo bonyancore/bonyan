@@ -217,7 +217,14 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
 
     public void FlagItemAsDuplicate(Guid itemId, Guid duplicateOfItemId)
     {
-        EnsureItemWorkflowIsOpen();
+        EnsureOneOfStatuses(
+            PurchaseRequestStatus.Draft,
+            PurchaseRequestStatus.Submitted,
+            PurchaseRequestStatus.Approved,
+            PurchaseRequestStatus.PartlyOrdered,
+            PurchaseRequestStatus.Ordered,
+            PurchaseRequestStatus.PartlyDelivered,
+            PurchaseRequestStatus.Delivered);
         FindItem(itemId).FlagDuplicate(duplicateOfItemId);
     }
 
