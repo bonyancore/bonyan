@@ -90,6 +90,21 @@ if (builder.Environment.IsDevelopment())
         Construction.Platform.Infrastructure.Files.FakeFileAccessChecker>();
 }
 
+// CORS configuration for Web client
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("WebClient", policy =>
+    {
+        var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+            ?? ["http://localhost:3000", "http://127.0.0.1:3000"];
+        policy.WithOrigins(origins)
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials()
+              .WithExposedHeaders("ETag");
+    });
+});
+
 // OpenAPI configuration
 builder.Services.AddOpenApi(options =>
 {
@@ -107,6 +122,7 @@ builder.Services.AddOpenApi(options =>
 var app = builder.Build();
 
 app.UseWebExceptionHandler();
+app.UseCors("WebClient");
 
 // Authentication must run before the rate limiter: the platform admin policies partition per user, and
 // the partition key reads HttpContext.User, which is empty until authentication has populated it.
