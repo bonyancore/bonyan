@@ -18,7 +18,7 @@ internal sealed class CoreDesignTimeDbContextFactory : IDesignTimeDbContextFacto
             .Build();
 
         var connectionString = config.GetConnectionString("Default")
-            ?? "Host=localhost;Port=5432;Database=construction;Username=postgres;Password=postgres";
+            ?? "Host=localhost;Port=5432;Database=construction;Username=postgres;Password=postgres_dev";
 
         var options = new DbContextOptionsBuilder<CoreDbContext>()
             .UseNpgsql(connectionString, n => n.MigrationsHistoryTable(

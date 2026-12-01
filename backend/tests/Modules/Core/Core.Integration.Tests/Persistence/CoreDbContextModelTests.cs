@@ -25,7 +25,7 @@ public sealed class CoreDbContextModelTests
     {
         var options = new DbContextOptionsBuilder<CoreDbContext>()
             .UseNpgsql(
-                "Host=localhost;Database=construction;Username=app;Password=app_dev_pw",
+                "Host=localhost;Database=dummy;Username=dummy;Password=dummy",
                 n => n.MigrationsHistoryTable("__ef_migrations_history", CoreDbContext.Schema))
             .UseSnakeCaseNamingConvention()
             .Options;
@@ -290,7 +290,7 @@ public sealed class CoreDbContextModelTests
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:Default"] = "Host=localhost;Database=construction;Username=app;Password=app_dev_pw"
+                ["ConnectionStrings:Default"] = "Host=localhost;Database=dummy;Username=dummy;Password=dummy"
             })
             .Build();
 

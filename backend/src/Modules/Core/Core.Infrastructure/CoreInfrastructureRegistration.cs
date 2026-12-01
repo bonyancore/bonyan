@@ -30,9 +30,4 @@ public static class CoreInfrastructureRegistration
         return services;
     }
 }
-        this IServiceCollection services, IConfiguration config)
-    {
-        return services;
-    }
-}
 

@@ -18,7 +18,6 @@ public sealed class CoreModule : IModule
     [
         new(CoreDbContext.Schema, typeof(CoreDbContext))
     ];
-    public IReadOnlyCollection<MigrationInfo> Migrations => [];
 
     public void AddServices(IServiceCollection services, IConfiguration config)
     {
