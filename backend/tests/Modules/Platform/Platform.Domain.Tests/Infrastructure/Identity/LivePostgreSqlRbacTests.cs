@@ -264,12 +264,12 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
     {
         await using var conn = await _appDataSource.OpenConnectionAsync();
 
-        // SELECT succeeds and returns 46 seeded official permissions
+        // SELECT succeeds and returns 49 seeded official permissions (46 platform + 3 procurement)
         await using (var selectCmd = conn.CreateCommand())
         {
             selectCmd.CommandText = "SELECT count(*) FROM platform.permissions;";
             var count = Convert.ToInt32(await selectCmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
-            Assert.Equal(46, count);
+            Assert.Equal(49, count);
         }
 
         // INSERT fails with 42501 insufficient_privilege
@@ -1258,7 +1258,7 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
                 "custom.starter_pm",
                 "مدير مشروع مخصص",
                 "Custom Starter PM",
-                CloneFrom: "project_manager"));
+                CloneFrom: "document_controller"));
 
         Assert.True(allowed.IsSuccess);
         Assert.NotEmpty(allowed.Value.Permissions);
@@ -1333,7 +1333,9 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
                 Reason: cloneReason));
 
         Assert.True(created.IsSuccess);
-        var expectedAdminGrants = MasterRoleTemplates.All
+        var expectedAdminGrants = ModulePermissionCatalog.ApplyDefaultRoleGrants(
+                MasterRoleTemplates.All,
+                ModulePermissionCatalog.All)
             .Single(t => t.Code == Role.TenantAdminCode)
             .Grants.Select(g => g.PermissionCode)
             .OrderBy(c => c, StringComparer.Ordinal)
@@ -1903,7 +1905,7 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
 
         // 8. Cloning non-sensitive role ('project_manager') -> 0 new outbox events; cloning sensitive ('owner_executive') -> +1 outbox event
         var cloneNonSens = await service.CreateRoleAsync(
-            tenantId, admin1Id, new CreateRoleRequest("custom.pm_clone", "مدير", "PM Clone", CloneFrom: "project_manager"));
+            tenantId, admin1Id, new CreateRoleRequest("custom.pm_clone", "مدير", "PM Clone", CloneFrom: "document_controller"));
         Assert.True(cloneNonSens.IsSuccess);
         Assert.Equal(2, (await GetTenantOutboxRowsAsync(tenantId)).Count);
 
