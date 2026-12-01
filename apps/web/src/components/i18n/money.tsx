@@ -1,7 +1,15 @@
 import { useFormatter, useTranslations } from "next-intl";
 import type { Currency } from "@/i18n/formats";
 
-export function Money({ value, currency }: { value: number; currency: Currency }) {
+export function Money({
+  value,
+  currency,
+  compact = false,
+}: {
+  value: number;
+  currency: Currency;
+  compact?: boolean;
+}) {
   const t = useTranslations("common");
   const tc = useTranslations("currency");
   const format = useFormatter();
@@ -9,7 +17,9 @@ export function Money({ value, currency }: { value: number; currency: Currency }
   return (
     <span className="inline-flex items-baseline gap-[0.3em]">
       {t.rich("money", {
-        amount: format.number(value, "integer"),
+        amount: compact
+          ? format.number(value, { notation: "compact" })
+          : format.number(value, "integer"),
         currency: tc(currency),
         num: (chunks) => <span className="num">{chunks}</span>,
         cur: (chunks) => <span>{chunks}</span>,
