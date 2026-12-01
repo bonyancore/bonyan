@@ -1,0 +1,81 @@
+using Construction.Core.Core.Domain.Projects;
+using Construction.Persistence.ValueConverters;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using Construction.Kernel.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Construction.Core.Infrastructure.Persistence.Configurations;
+
+internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
+{
+    public void Configure(EntityTypeBuilder<Project> b)
+    {
+        b.ToTable("projects", CoreDbContext.Schema);
+
+        b.HasKey(p => p.Id);
+        b.Property(p => p.Id).ValueGeneratedNever();
+
+        b.Property(p => p.TenantId)
+            .HasConversion<TenantIdValueConverter>()
+            .IsRequired();
+
+        b.Property(p => p.Code).IsRequired();
+        b.Property(p => p.NameAr).IsRequired();
+        b.Property(p => p.NameEn);
+
+        b.Property(p => p.Status)
+            .IsRequired()
+            .HasConversion(v => v.ToDbValue(), v => ProjectEnumExtensions.ParseProjectStatus(v));
+
+        b.Property(p => p.ProjectType)
+            .IsRequired()
+            .HasConversion(v => v.ToDbValue(), v => ProjectEnumExtensions.ParseProjectType(v));
+
+        b.Property(p => p.ContractCurrency).IsRequired();
+
+        b.Property(p => p.OriginType)
+            .IsRequired()
+            .HasConversion(v => v.ToDbValue(), v => ProjectEnumExtensions.ParseProjectOriginType(v));
+
+        b.Property(p => p.ClientPartyId);
+        b.Property(p => p.PlannedStartDate);
+        b.Property(p => p.PlannedEndDate);
+        b.Property(p => p.ActualStartDate);
+        b.Property(p => p.ActivatedAt);
+        b.Property(p => p.ActualEndDate);
+        b.Property(p => p.ClosedAt);
+        b.Property(p => p.CloseReason);
+        b.Property(p => p.HoldReason);
+        b.Property(p => p.OriginId);
+
+        b.Property(p => p.CreatedAt).IsRequired();
+        b.Property(p => p.UpdatedAt).IsRequired();
+        b.Property<Guid?>("CreatedBy");
+        b.Property<Guid?>("UpdatedBy");
+
+        var statusValues = "'draft','setup','active','on_hold','closing','closed','cancelled'";
+        var typeValues   = "'residential','commercial','infrastructure','fit_out','industrial','mixed'";
+        var originValues = "'manual','tender','import'";
+
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_projects_status",        $"status IN ({statusValues})");
+            t.HasCheckConstraint("ck_projects_project_type",  $"project_type IN ({typeValues})");
+            t.HasCheckConstraint("ck_projects_origin_type",   $"origin_type IN ({originValues})");
+            t.HasCheckConstraint("ck_projects_planned_dates",
+                "planned_end_date IS NULL OR planned_start_date IS NULL OR planned_end_date >= planned_start_date");
+        });
+
+        b.HasIndex(p => new { p.TenantId, p.Id }).IsUnique();
+        b.HasIndex(p => new { p.TenantId, p.Code }).IsUnique();
+        b.HasIndex(p => new { p.TenantId, p.OriginType, p.OriginId })
+            .IsUnique()
+            .HasFilter("origin_type <> 'manual'");
+        b.HasIndex(p => new { p.Status, p.PlannedEndDate });
+        b.HasIndex(p => p.ClientPartyId);
+        b.HasIndex(p => new { p.CreatedAt, p.Id }).IsDescending();
+    }
+}
+
+

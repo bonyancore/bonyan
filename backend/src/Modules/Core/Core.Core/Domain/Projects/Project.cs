@@ -10,7 +10,7 @@ namespace Construction.Core.Core.Domain.Projects;
 /// Guards that need other modules' data (readiness, usage, close providers)
 /// are NOT evaluated here; the application layer does that before calling the actions.
 /// </summary>
-public sealed class Project : ITenantScopedEntity, IAuditableEntity
+public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrencyVersioned
 {
     private Project() { } // For EF Core
 
@@ -34,6 +34,9 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity
     public DateOnly? ActualEndDate { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }
     public string? CloseReason { get; private set; }
+
+    // IConcurrencyVersioned
+    public uint RowVersion { get; set; }
 
     // IAuditableEntity
     public DateTime CreatedAt { get; set; }
@@ -237,3 +240,5 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity
             throw new DomainRuleViolation("core.project_dates_invalid");
     }
 }
+
+
