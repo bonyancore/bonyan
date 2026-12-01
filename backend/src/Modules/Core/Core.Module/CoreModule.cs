@@ -1,6 +1,7 @@
 using Construction.Modules;
 using Construction.Core.Api;
 using Construction.Core.Infrastructure;
+using Construction.Core.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +14,10 @@ public sealed class CoreModule : IModule
 
     public IReadOnlyCollection<PermissionDefinition> Permissions => [];
 
-    public IReadOnlyCollection<MigrationInfo> Migrations => [];
+    public IReadOnlyCollection<MigrationInfo> Migrations =>
+    [
+        new(CoreDbContext.Schema, typeof(CoreDbContext))
+    ];
 
     public void AddServices(IServiceCollection services, IConfiguration config)
     {

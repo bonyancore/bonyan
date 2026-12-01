@@ -138,6 +138,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClientPartyId")
                         .HasDatabaseName("ix_projects_client_party_id");
 
+                    b.HasIndex("CreatedAt", "Id")
+                        .IsDescending()
+                        .HasDatabaseName("ix_projects_created_at_id");
+
                     b.HasIndex("Status", "PlannedEndDate")
                         .HasDatabaseName("ix_projects_status_planned_end_date");
 
@@ -148,6 +152,11 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Id")
                         .IsUnique()
                         .HasDatabaseName("ix_projects_tenant_id_id");
+
+                    b.HasIndex("TenantId", "OriginType", "OriginId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_projects_tenant_id_origin_type_origin_id")
+                        .HasFilter("origin_type <> 'manual'");
 
                     b.ToTable("projects", "core", t =>
                         {
@@ -268,6 +277,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ProjectId", "Code")
                         .IsUnique()
                         .HasDatabaseName("ix_work_packages_tenant_id_project_id_code");
+
+                    b.HasIndex("TenantId", "ProjectId", "TradeId", "ZoneId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_packages_tenant_id_project_id_trade_id_zone_id")
+                        .HasFilter("parent_id IS NULL AND status <> 'archived'");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "ProjectId", "TradeId", "ZoneId"), false);
 
                     b.ToTable("work_packages", "core", t =>
                         {

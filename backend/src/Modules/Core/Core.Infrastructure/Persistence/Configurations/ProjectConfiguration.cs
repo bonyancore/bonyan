@@ -69,8 +69,12 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
 
         b.HasIndex(p => new { p.TenantId, p.Id }).IsUnique();
         b.HasIndex(p => new { p.TenantId, p.Code }).IsUnique();
+        b.HasIndex(p => new { p.TenantId, p.OriginType, p.OriginId })
+            .IsUnique()
+            .HasFilter("origin_type <> 'manual'");
         b.HasIndex(p => new { p.Status, p.PlannedEndDate });
         b.HasIndex(p => p.ClientPartyId);
+        b.HasIndex(p => new { p.CreatedAt, p.Id }).IsDescending();
     }
 }
 

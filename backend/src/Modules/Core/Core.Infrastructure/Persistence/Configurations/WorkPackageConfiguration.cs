@@ -67,6 +67,10 @@ internal sealed class WorkPackageConfiguration : IEntityTypeConfiguration<WorkPa
 
         b.HasIndex(wp => new { wp.TenantId, wp.Id }).IsUnique();
         b.HasIndex(wp => new { wp.TenantId, wp.ProjectId, wp.Code }).IsUnique();
+        b.HasIndex(wp => new { wp.TenantId, wp.ProjectId, wp.TradeId, wp.ZoneId })
+            .IsUnique()
+            .AreNullsDistinct(false)
+            .HasFilter("parent_id IS NULL AND status <> 'archived'");
         b.HasIndex(wp => new { wp.ProjectId, wp.Status });
         b.HasIndex(wp => new { wp.ProjectId, wp.TradeId });
         b.HasIndex(wp => wp.ResponsibleUserId);

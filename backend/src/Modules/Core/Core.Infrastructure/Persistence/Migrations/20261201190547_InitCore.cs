@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Construction.Persistence.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -104,14 +104,18 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
             migrationBuilder.EnableTenantRowLevelSecurity("core", "projects");
             migrationBuilder.EnableTenantRowLevelSecurity("core", "work_packages");
 
-                        migrationBuilder.EnableTenantRowLevelSecurity("core", "projects");
-            migrationBuilder.EnableTenantRowLevelSecurity("core", "work_packages");
-
-                        migrationBuilder.CreateIndex(
+            migrationBuilder.CreateIndex(
                 name: "ix_projects_client_party_id",
                 schema: "core",
                 table: "projects",
                 column: "client_party_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_projects_created_at_id",
+                schema: "core",
+                table: "projects",
+                columns: new[] { "created_at", "id" },
+                descending: new bool[0]);
 
             migrationBuilder.CreateIndex(
                 name: "ix_projects_status_planned_end_date",
@@ -132,6 +136,14 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                 table: "projects",
                 columns: new[] { "tenant_id", "id" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_projects_tenant_id_origin_type_origin_id",
+                schema: "core",
+                table: "projects",
+                columns: new[] { "tenant_id", "origin_type", "origin_id" },
+                unique: true,
+                filter: "origin_type <> 'manual'");
 
             migrationBuilder.CreateIndex(
                 name: "ix_work_packages_parent_id",
@@ -170,6 +182,15 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                 table: "work_packages",
                 columns: new[] { "tenant_id", "project_id", "code" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_work_packages_tenant_id_project_id_trade_id_zone_id",
+                schema: "core",
+                table: "work_packages",
+                columns: new[] { "tenant_id", "project_id", "trade_id", "zone_id" },
+                unique: true,
+                filter: "parent_id IS NULL AND status <> 'archived'")
+                .Annotation("Npgsql:NullsDistinct", false);
         }
 
         /// <inheritdoc />
@@ -178,10 +199,7 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
             migrationBuilder.DisableTenantRowLevelSecurity("core", "work_packages");
             migrationBuilder.DisableTenantRowLevelSecurity("core", "projects");
 
-                        migrationBuilder.DisableTenantRowLevelSecurity("core", "work_packages");
-            migrationBuilder.DisableTenantRowLevelSecurity("core", "projects");
-
-                        migrationBuilder.DropTable(
+            migrationBuilder.DropTable(
                 name: "work_packages",
                 schema: "core");
 
@@ -191,10 +209,3 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
         }
     }
 }
-
-
-
-
-
-
-
