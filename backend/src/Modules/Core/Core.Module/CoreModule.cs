@@ -1,5 +1,6 @@
 using Construction.Modules;
 using Construction.Core.Api;
+using Construction.Core.Contracts;
 using Construction.Core.Infrastructure;
 using Construction.Core.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Routing;
@@ -12,7 +13,16 @@ public sealed class CoreModule : IModule
 {
     public string Code => "core";
 
-    public IReadOnlyCollection<PermissionDefinition> Permissions => [];
+    public IReadOnlyCollection<PermissionDefinition> Permissions =>
+    [
+        new(CorePermissions.ProjectView, "View core projects"),
+        new(CorePermissions.ProjectCreate, "Create core projects"),
+        new(CorePermissions.ProjectManage, "Manage core project lifecycle and details"),
+        new(CorePermissions.ProjectClose, "Begin closing and close core projects"),
+        new(CorePermissions.ProjectReopen, "Reopen closed core projects"),
+        new(CorePermissions.WorkPackageView, "View core work packages"),
+        new(CorePermissions.WorkPackageManage, "Create and manage core work packages"),
+    ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>
     [

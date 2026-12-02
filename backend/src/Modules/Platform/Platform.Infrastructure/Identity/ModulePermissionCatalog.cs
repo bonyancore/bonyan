@@ -10,7 +10,14 @@ public static class ModulePermissionCatalog
         {
             ["procurement.purchase_request.create"] = ["tenant_admin", "procurement_officer"],
             ["procurement.purchase_request.view"] = ["tenant_admin", "procurement_officer", "project_manager", "superintendent", "foreman", "cost_qs_engineer"],
-            ["procurement.price.view"] = ["tenant_admin", "procurement_officer", "project_manager", "finance_controller", "cost_qs_engineer"]
+            ["procurement.price.view"] = ["tenant_admin", "procurement_officer", "project_manager", "finance_controller", "cost_qs_engineer"],
+            ["core.project.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.project.create"] = ["tenant_admin", "owner_executive", "project_manager"],
+            ["core.project.manage"] = ["tenant_admin", "owner_executive", "project_manager"],
+            ["core.project.close"] = ["tenant_admin", "owner_executive", "project_manager"],
+            ["core.project.reopen"] = ["tenant_admin", "owner_executive"],
+            ["core.work_package.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.work_package.manage"] = ["tenant_admin", "project_manager", "superintendent"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -27,7 +34,35 @@ public static class ModulePermissionCatalog
             "procurement.price.view", "procurement", "price", "view",
             "عرض الأسعار", "View Procurement Prices", "View estimated purchase prices",
             IsProjectScoped: true,
-            IsSensitive: true)
+            IsSensitive: true),
+        new(
+            "core.project.view", "core", "project", "view",
+            "عرض المشاريع", "View Projects", "View project details within accessible projects",
+            IsProjectScoped: true),
+        new(
+            "core.project.create", "core", "project", "create",
+            "إنشاء مشروع", "Create Project", "Create new projects with generated PRJ codes"),
+        new(
+            "core.project.manage", "core", "project", "manage",
+            "إدارة المشاريع", "Manage Projects", "Activate, hold, resume, cancel, and update projects",
+            IsProjectScoped: true),
+        new(
+            "core.project.close", "core", "project", "close",
+            "إغلاق المشاريع", "Close Projects", "Begin closing and close projects",
+            IsProjectScoped: true),
+        new(
+            "core.project.reopen", "core", "project", "reopen",
+            "إعادة فتح المشاريع", "Reopen Projects", "Reopen closed projects",
+            IsProjectScoped: true,
+            IsSensitive: true),
+        new(
+            "core.work_package.view", "core", "work_package", "view",
+            "عرض حزم العمل", "View Work Packages", "View work packages within accessible projects",
+            IsProjectScoped: true),
+        new(
+            "core.work_package.manage", "core", "work_package", "manage",
+            "إدارة حزم العمل", "Manage Work Packages", "Create and manage work package lifecycle states",
+            IsProjectScoped: true)
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(
