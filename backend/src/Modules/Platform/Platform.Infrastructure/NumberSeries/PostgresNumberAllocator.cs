@@ -60,7 +60,7 @@ public sealed class PostgresNumberAllocator : INumberAllocator
                 SELECT @id, s.tenant_id, s.id, @scopeKey, s.start_value
                 FROM platform.number_series s
                 WHERE s.code = @code
-                ON CONFLICT (series_id, scope_key) DO NOTHING;
+                ON CONFLICT (tenant_id, series_id, scope_key) DO NOTHING;
                 """))
             {
                 Add(ensure, "id", Guid.CreateVersion7());

@@ -7,6 +7,8 @@ public static class CoreApiRegistration
     public static IEndpointRouteBuilder MapCoreEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapZoneEndpoints();
+        app.MapProjectEndpoints();
+        app.MapWorkPackageEndpoints();
         return app;
     }
 }

@@ -1,0 +1,17 @@
+using System.Data.Common;
+using Construction.Kernel;
+
+namespace Construction.Platform.Contracts;
+
+/// <summary>
+/// Enlists Platform numbering writes in the Core module's open,
+/// tenant-scoped transaction. The caller owns commit and rollback.
+/// </summary>
+public interface ICorePlatformGateway
+{
+    const string RecordType = "core.project";
+
+    Task<string> AllocateProjectNumberAsync(
+        DbConnection connection, DbTransaction transaction, Guid recordId,
+        CancellationToken cancellationToken = default);
+}

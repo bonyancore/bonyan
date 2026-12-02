@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkPackageCreatedV1",
+  "description": "Event emitted when a new work package is created in the Core module",
+  "type": "object",
+  "properties": {
+    "workPackageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier of the created work package"
+    },
+    "projectId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifier of the parent project"
+    },
+    "tradeId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Trade identifier for the work package"
+    },
+    "zoneId": {
+      "type": ["string", "null"],
+      "format": "uuid",
+      "description": "Zone identifier if specified"
+    },
+    "code": {
+      "type": "string",
+      "description": "Work package code"
+    },
+    "nameAr": {
+      "type": "string",
+      "description": "Arabic name of the work package"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "setup", "active", "on_hold", "completed", "archived"],
+      "description": "Current status of the work package"
+    },
+    "progressMethod": {
+      "type": "string",
+      "enum": ["units", "percent", "milestone"],
+      "description": "Method used to track progress"
+    },
+    "isTimeRelated": {
+      "type": "boolean",
+      "description": "Whether the work package is time-related"
+    }
+  },
+  "required": ["workPackageId", "projectId", "tradeId", "code", "nameAr", "status", "progressMethod", "isTimeRelated"],
+  "additionalProperties": false
+}

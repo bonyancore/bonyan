@@ -1,0 +1,452 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Construction.Core.Contracts;
+using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Events;
+using Construction.Core.Infrastructure.Persistence;
+using Construction.Kernel;
+using Construction.Kernel.Identity;
+using Construction.Kernel.Tenancy;
+using Construction.Messaging;
+using Construction.Persistence;
+using Construction.Platform.Core.Domain.Identity;
+using Construction.Platform.Core.Domain.Tenancy;
+using Construction.Platform.Infrastructure.Identity;
+using Construction.Platform.Infrastructure.Persistence;
+using Construction.Web.ETag;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Testcontainers.PostgreSql;
+using Xunit;
+
+namespace Construction.Core.Integration.Tests;
+
+public sealed class CoreHttpPostgresFixture : IAsyncLifetime
+{
+    public const string AppPassword = "app_dev_pw";
+
+    public PostgreSqlContainer? Container { get; private set; }
+    public string AdminConnectionString => Container?.GetConnectionString() ?? string.Empty;
+
+    public string AppConnectionString
+    {
+        get
+        {
+            var csb = new NpgsqlConnectionStringBuilder(AdminConnectionString)
+            {
+                Username = "app",
+                Password = AppPassword
+            };
+            return csb.ConnectionString;
+        }
+    }
+
+    public async Task InitializeAsync()
+    {
+        if (!string.Equals(
+                Environment.GetEnvironmentVariable("INTEGRATION_TESTS_ENABLED"),
+                "true",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        Container = new PostgreSqlBuilder("postgres:17-alpine")
+            .WithDatabase("construction_core_e2e_test")
+            .WithUsername("postgres")
+            .WithPassword("postgres_dev")
+            .Build();
+
+        await Container.StartAsync();
+
+        await using (var conn = new NpgsqlConnection(AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"""
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app') THEN
+                        CREATE ROLE app LOGIN PASSWORD '{AppPassword}' NOSUPERUSER NOBYPASSRLS;
+                    END IF;
+                END $$;
+
+                GRANT CONNECT ON DATABASE construction_core_e2e_test TO app;
+                CREATE SCHEMA IF NOT EXISTS platform;
+                CREATE SCHEMA IF NOT EXISTS core;
+                GRANT USAGE ON SCHEMA platform, core TO app;
+                ALTER DEFAULT PRIVILEGES IN SCHEMA platform GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app;
+                ALTER DEFAULT PRIVILEGES IN SCHEMA platform GRANT USAGE, SELECT ON SEQUENCES TO app;
+                ALTER DEFAULT PRIVILEGES IN SCHEMA core GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app;
+                ALTER DEFAULT PRIVILEGES IN SCHEMA core GRANT USAGE, SELECT ON SEQUENCES TO app;
+                """;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        // Apply Platform and Core migrations
+        var platformOptions = new DbContextOptionsBuilder<PlatformDbContext>()
+            .UseNpgsql(
+                AdminConnectionString,
+                n => n.MigrationsHistoryTable("__ef_migrations_history", PlatformDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using (var platformCtx = new PlatformDbContext(platformOptions, new Construction.Persistence.Tenancy.SettableTenantContext()))
+        {
+            await platformCtx.Database.MigrateAsync();
+        }
+
+        var coreOptions = new DbContextOptionsBuilder<CoreDbContext>()
+            .UseNpgsql(
+                AdminConnectionString,
+                n => n.MigrationsHistoryTable("__ef_migrations_history", CoreDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using (var coreCtx = new CoreDbContext(coreOptions, new Construction.Persistence.Tenancy.SettableTenantContext()))
+        {
+            await coreCtx.Database.MigrateAsync();
+        }
+
+        await using (var conn = new NpgsqlConnection(AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var grantCmd = conn.CreateCommand();
+            grantCmd.CommandText = """
+                GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA platform, core TO app;
+                GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA platform, core TO app;
+                """;
+            await grantCmd.ExecuteNonQueryAsync();
+        }
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (Container is not null)
+        {
+            await Container.DisposeAsync();
+        }
+    }
+}
+
+[Trait("Category", "Integration")]
+public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
+    : IClassFixture<CoreHttpPostgresFixture>
+{
+    private WebApplicationFactory<Program> CreateFactory()
+    {
+        return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureAppConfiguration((_, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Default"] = fixture.AppConnectionString
+                });
+            });
+        });
+    }
+
+    private static async Task<(Guid TenantId, Guid UserId, string Token)> SeedTenantUserAsync(
+        IServiceProvider sp,
+        params string[] permissionCodes)
+    {
+        var tenantId = Guid.NewGuid();
+        var tenantIdVo = TenantId.From(tenantId);
+        var userId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        using var scope = sp.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        var tenantSetter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
+        using var _ = tenantSetter.BeginScope(tenantIdVo);
+
+        var tenant = Tenant.Create(
+            tenantId,
+            "core-e2e-" + tenantId.ToString("N")[..8],
+            "شركة اختبار",
+            "E2E Construction Co",
+            "growth");
+        db.Tenants.Add(tenant);
+        await db.SaveChangesAsync();
+
+        var user = User.Create(
+            userId,
+            tenantIdVo,
+            $"core-e2e-{userId:N}@acme.test",
+            "مستخدم اختبار",
+            "E2E User");
+        user.SetPassword("hashed_pw", now);
+        db.Users.Add(user);
+
+        if (permissionCodes.Length > 0)
+        {
+            var role = Role.CreateSystem(
+                Guid.NewGuid(),
+                tenantIdVo,
+                "custom_core_e2e_" + Guid.NewGuid().ToString("N")[..6],
+                "دور",
+                "Core E2E Role",
+                "E2E role",
+                Role.AudienceInternal,
+                false,
+                now);
+            db.Roles.Add(role);
+
+            foreach (var code in permissionCodes)
+            {
+                var perm = await db.Permissions.SingleAsync(p => p.Code == code);
+                db.RolePermissions.Add(RolePermission.Create(
+                    Guid.NewGuid(), tenantIdVo, role.Id, perm.Id, FieldScope.All, now));
+            }
+
+            db.UserRoles.Add(UserRole.Create(
+                Guid.NewGuid(), tenantIdVo, userId, role.Id, null, null, now, null));
+        }
+
+        await db.SaveChangesAsync();
+
+        var tokenService = scope.ServiceProvider.GetRequiredService<ITokenService>();
+        var token = tokenService.GenerateAccessToken(
+            UserId.From(userId),
+            tenantIdVo,
+            user.Email,
+            roles: Array.Empty<string>(),
+            permissions: Array.Empty<string>());
+
+        return (tenantId, userId, token);
+    }
+
+    [DockerFact]
+    public async Task OpenApi_IncludesCoreRoutes_And_OutboxEventTypesAreRegistered()
+    {
+        await using var factory = CreateFactory();
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"/api/v1/core/projects\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/projects/{id}\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/projects/{id}/activate\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/work-packages\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/work-packages/{id}/activate\"", json, StringComparison.Ordinal);
+
+        var registrations = factory.Services.GetServices<IOutboxEventTypeRegistration>();
+        var testRegistrar = new TestRegistrar();
+        foreach (var registration in registrations)
+        {
+            registration.RegisterEventTypes(testRegistrar);
+        }
+
+        Assert.Equal(typeof(ProjectCreatedV1), testRegistrar.Types["core.project.created.v1"]);
+        Assert.Equal(typeof(WorkPackageCreatedV1), testRegistrar.Types["core.work_package.created.v1"]);
+    }
+
+    [DockerFact]
+    public async Task CorePermissions_AreSeededAndEnforcedOverHttp()
+    {
+        await using var factory = CreateFactory();
+
+        // Unauthenticated -> 401
+        var unauthClient = factory.CreateClient();
+        var unauthResponse = await unauthClient.PostAsJsonAsync(
+            "/api/v1/core/projects",
+            new CreateProjectRequest("مشروع", "commercial", "SAR"));
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthResponse.StatusCode);
+
+        // Authenticated without permission -> 403
+        var (_, _, noPermToken) = await SeedTenantUserAsync(factory.Services, CorePermissions.ProjectView);
+        var noPermClient = factory.CreateClient();
+        noPermClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", noPermToken);
+        var forbiddenResponse = await noPermClient.PostAsJsonAsync(
+            "/api/v1/core/projects",
+            new CreateProjectRequest("مشروع", "commercial", "SAR"));
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenResponse.StatusCode);
+    }
+
+    [DockerFact]
+    public async Task ProjectAndWorkPackage_HttpFlow_PersistsNumberSeries_Outbox_AndEnforcesIfMatch()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, userId, token) = await SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.ProjectCreate,
+            CorePermissions.ProjectView,
+            CorePermissions.ProjectManage,
+            CorePermissions.WorkPackageView,
+            CorePermissions.WorkPackageManage);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // 1. Create Project -> 201 Created, PRJ-0001, ETag header, real platform.outbox row
+        var createProjectResponse = await client.PostAsJsonAsync(
+            "/api/v1/core/projects",
+            new CreateProjectRequest(
+                NameAr: "برج الرياض التجاري",
+                ProjectType: "commercial",
+                ContractCurrency: "SAR",
+                NameEn: "Riyadh Commercial Tower",
+                ClientPartyId: Guid.NewGuid(),
+                PlannedStartDate: DateOnly.FromDateTime(DateTime.UtcNow.Date.AddDays(1)),
+                PlannedEndDate: DateOnly.FromDateTime(DateTime.UtcNow.Date.AddDays(90))));
+
+        var createProjectBody = await createProjectResponse.Content.ReadAsStringAsync();
+        Assert.True(
+            createProjectResponse.StatusCode == HttpStatusCode.Created,
+            $"Expected 201 Created but got {(int)createProjectResponse.StatusCode}: {createProjectBody}");
+        var createdProject = await createProjectResponse.Content.ReadFromJsonAsync<ProjectSummary>();
+        Assert.NotNull(createdProject);
+        Assert.Equal("PRJ-0001", createdProject.Code);
+        Assert.Equal("setup", createdProject.Status);
+
+        var initialProjectEtag = createProjectResponse.Headers.ETag?.Tag;
+        Assert.Equal(ETagHelper.ToETag(createdProject.RowVersion), initialProjectEtag);
+
+        // 2. Verify GET returns the same project + ETag
+        var getProjectResponse = await client.GetAsync($"/api/v1/core/projects/{createdProject.Id}");
+        Assert.Equal(HttpStatusCode.OK, getProjectResponse.StatusCode);
+        var fetchedProject = await getProjectResponse.Content.ReadFromJsonAsync<ProjectSummary>();
+        Assert.NotNull(fetchedProject);
+        Assert.Equal(createdProject.Id, fetchedProject.Id);
+        Assert.Equal("PRJ-0001", fetchedProject.Code);
+        Assert.Equal(initialProjectEtag, getProjectResponse.Headers.ETag?.Tag);
+
+        // 3. Verify platform.outbox row was atomically persisted in PostgreSQL
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT type, tenant_id, project_id, actor_id, payload::text
+                FROM platform.outbox
+                WHERE tenant_id = @tid AND type = 'core.project.created.v1'
+                """;
+            cmd.Parameters.AddWithValue("tid", tenantId);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync(), "Expected core.project.created.v1 row in platform.outbox");
+            Assert.Equal("core.project.created.v1", reader.GetString(0));
+            Assert.Equal(tenantId, reader.GetGuid(1));
+            Assert.Equal(createdProject.Id, reader.GetGuid(2));
+            Assert.Equal(userId, reader.GetGuid(3));
+            Assert.Contains("PRJ-0001", reader.GetString(4), StringComparison.Ordinal);
+        }
+
+        // 4. Activate without If-Match -> 428 Precondition Required
+        var missingIfMatchResp = await client.PostAsJsonAsync(
+            $"/api/v1/core/projects/{createdProject.Id}/activate",
+            new ActivateProjectRequest(DateOnly.FromDateTime(DateTime.UtcNow.Date)));
+        Assert.Equal(HttpStatusCode.PreconditionRequired, missingIfMatchResp.StatusCode);
+
+        // 5. Activate with stale If-Match -> 412 Precondition Failed
+        var staleActivateReq = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/core/projects/{createdProject.Id}/activate");
+        staleActivateReq.Headers.TryAddWithoutValidation("If-Match", "\"999999\"");
+        staleActivateReq.Content = JsonContent.Create(
+            new ActivateProjectRequest(DateOnly.FromDateTime(DateTime.UtcNow.Date)));
+
+        var staleActivateResp = await client.SendAsync(staleActivateReq);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, staleActivateResp.StatusCode);
+        var problemJson = await staleActivateResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("concurrency.precondition_failed", problemJson.GetProperty("code").GetString());
+
+        // 6. Activate with current ETag -> 200 OK & active status
+        var validActivateReq = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/core/projects/{createdProject.Id}/activate");
+        validActivateReq.Headers.TryAddWithoutValidation("If-Match", initialProjectEtag!);
+        validActivateReq.Content = JsonContent.Create(
+            new ActivateProjectRequest(DateOnly.FromDateTime(DateTime.UtcNow.Date)));
+
+        var validActivateResp = await client.SendAsync(validActivateReq);
+        Assert.Equal(HttpStatusCode.OK, validActivateResp.StatusCode);
+        var activatedProject = await validActivateResp.Content.ReadFromJsonAsync<ProjectSummary>();
+        Assert.NotNull(activatedProject);
+        Assert.Equal("active", activatedProject.Status);
+
+        // 7. Create WorkPackage under the active project -> 201 Created + platform.outbox row
+        var createWpResp = await client.PostAsJsonAsync(
+            "/api/v1/core/work-packages",
+            new CreateWorkPackageRequest(
+                ProjectId: createdProject.Id,
+                TradeId: Guid.NewGuid(),
+                NameAr: "أعمال الحفر",
+                NameEn: "Excavation Works",
+                ProgressMethod: "quantity",
+                IsTimeRelated: false));
+
+        Assert.Equal(HttpStatusCode.Created, createWpResp.StatusCode);
+        var createdWp = await createWpResp.Content.ReadFromJsonAsync<WorkPackageSummary>();
+        Assert.NotNull(createdWp);
+        Assert.Equal("PRJ-0001-WP-001", createdWp.Code);
+        Assert.Equal("active", createdWp.Status);
+        var wpEtag = createWpResp.Headers.ETag?.Tag;
+        Assert.Equal(ETagHelper.ToETag(createdWp.RowVersion), wpEtag);
+
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT COUNT(*)
+                FROM platform.outbox
+                WHERE tenant_id = @tid AND type = 'core.work_package.created.v1' AND project_id = @pid
+                """;
+            cmd.Parameters.AddWithValue("tid", tenantId);
+            cmd.Parameters.AddWithValue("pid", createdProject.Id);
+            var count = (long)(await cmd.ExecuteScalarAsync())!;
+            Assert.Equal(1L, count);
+        }
+
+        // 8. Hold & Resume WorkPackage with stale ETag -> 412; valid ETag -> 200 OK + rotated ETag
+        var staleWpReq = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/core/work-packages/{createdWp.Id}/hold");
+        staleWpReq.Headers.TryAddWithoutValidation("If-Match", "\"999999\"");
+        staleWpReq.Content = JsonContent.Create(new WorkPackageStateActionRequest("تأخير المورد"));
+        var staleWpResp = await client.SendAsync(staleWpReq);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, staleWpResp.StatusCode);
+
+        var validWpHoldReq = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/core/work-packages/{createdWp.Id}/hold");
+        validWpHoldReq.Headers.TryAddWithoutValidation("If-Match", wpEtag!);
+        validWpHoldReq.Content = JsonContent.Create(new WorkPackageStateActionRequest("تأخير المورد"));
+        var validWpHoldResp = await client.SendAsync(validWpHoldReq);
+        Assert.Equal(HttpStatusCode.OK, validWpHoldResp.StatusCode);
+        var heldWp = await validWpHoldResp.Content.ReadFromJsonAsync<WorkPackageSummary>();
+        Assert.NotNull(heldWp);
+        Assert.Equal("on_hold", heldWp.Status);
+        var heldWpEtag = validWpHoldResp.Headers.ETag?.Tag;
+        Assert.NotNull(heldWpEtag);
+        Assert.NotEqual(wpEtag, heldWpEtag);
+
+        var resumeWpReq = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/core/work-packages/{createdWp.Id}/resume");
+        resumeWpReq.Headers.TryAddWithoutValidation("If-Match", heldWpEtag);
+        var resumeWpResp = await client.SendAsync(resumeWpReq);
+        Assert.Equal(HttpStatusCode.OK, resumeWpResp.StatusCode);
+        var resumedWp = await resumeWpResp.Content.ReadFromJsonAsync<WorkPackageSummary>();
+        Assert.NotNull(resumedWp);
+        Assert.Equal("active", resumedWp.Status);
+    }
+
+    private sealed class TestRegistrar : IOutboxEventTypeRegistrar
+    {
+        public Dictionary<string, Type> Types { get; } = new(StringComparer.Ordinal);
+
+        public void RegisterEventType(string eventType, Type payloadType)
+            => Types[eventType] = payloadType;
+    }
+}

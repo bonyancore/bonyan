@@ -4,4 +4,12 @@ public static class CorePermissions
 {
     public const string ZoneView   = "core.zone.view";
     public const string ZoneManage = "core.zone.manage";
+    public const string ProjectView   = "core.project.view";
+    public const string ProjectCreate = "core.project.create";
+    public const string ProjectManage = "core.project.manage";
+    public const string ProjectClose  = "core.project.close";
+    public const string ProjectReopen = "core.project.reopen";
+
+    public const string WorkPackageView   = "core.work_package.view";
+    public const string WorkPackageManage = "core.work_package.manage";
 }
