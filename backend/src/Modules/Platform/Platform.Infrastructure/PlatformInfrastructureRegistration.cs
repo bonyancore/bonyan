@@ -105,6 +105,7 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<Construction.Platform.Core.Application.Approvals.IApprovalService>(
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
         services.AddScoped<IProcurementPlatformGateway, Approvals.ProcurementPlatformGateway>();
+        services.AddScoped<ICorePlatformGateway, Core.CorePlatformGateway>();
         // PLT-207: fail-closed provider-neutral adapters. Program.cs swaps the in-memory storage and
         // fake access checker only in Development.
         services.TryAddSingleton<Construction.Platform.Core.Application.Files.IObjectStorage,

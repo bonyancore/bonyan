@@ -1,5 +1,4 @@
 using Construction.Core.Contracts.Dtos;
-using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Infrastructure.Application;
 using Construction.Core.Infrastructure.Persistence;
@@ -7,15 +6,14 @@ using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
 using Construction.Platform.Contracts;
-using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
 
 namespace Construction.Core.Domain.Tests;
 
-public class ProjectServiceAdditionalTests
+public sealed class ProjectServiceAdditionalTests : IDisposable
 {
-    private readonly Mock<CoreDbContext> _dbContextMock;
+    private readonly CoreDbContext _dbContext;
     private readonly Mock<IOutbox> _outboxMock;
     private readonly Mock<ICorePlatformGateway> _platformMock;
     private readonly Mock<IClock> _clockMock;
@@ -24,36 +22,35 @@ public class ProjectServiceAdditionalTests
 
     public ProjectServiceAdditionalTests()
     {
-        _dbContextMock = new Mock<CoreDbContext>(new DbContextOptions<CoreDbContext>());
         _outboxMock = new Mock<IOutbox>();
         _platformMock = new Mock<ICorePlatformGateway>();
         _clockMock = new Mock<IClock>();
         _tenantContextMock = new Mock<ITenantContext>();
+        _dbContext = TestHelpers.CreateInMemoryContext(_tenantContextMock.Object);
 
         _service = new ProjectService(
-            _dbContextMock.Object,
+            _dbContext,
             _outboxMock.Object,
             _platformMock.Object,
             _clockMock.Object,
             _tenantContextMock.Object);
     }
 
+    public void Dispose() => _dbContext.Dispose();
+
     [Fact]
     public async Task CreateAsync_WithEmptyCurrency_ReturnsValidationError()
     {
-        // Arrange
         var actorId = Guid.NewGuid();
         var request = new CreateProjectRequest(
             NameAr: "مشروع تجريبي",
             ProjectType: "infrastructure",
-            ContractCurrency: ""); // Empty currency
+            ContractCurrency: "");
 
         _tenantContextMock.Setup(x => x.HasTenant).Returns(true);
 
-        // Act
         var result = await _service.CreateAsync(actorId, request);
 
-        // Assert
         Assert.True(result.IsFailure);
         Assert.Equal("core.currency_unknown", result.Error.Code);
     }
@@ -61,8 +58,7 @@ public class ProjectServiceAdditionalTests
     [Fact]
     public async Task CreateAsync_WithEmptyActorId_ReturnsValidationError()
     {
-        // Arrange
-        var actorId = Guid.Empty; // Empty actor ID
+        var actorId = Guid.Empty;
         var request = new CreateProjectRequest(
             NameAr: "مشروع تجريبي",
             ProjectType: "infrastructure",
@@ -70,10 +66,8 @@ public class ProjectServiceAdditionalTests
 
         _tenantContextMock.Setup(x => x.HasTenant).Returns(true);
 
-        // Act
         var result = await _service.CreateAsync(actorId, request);
 
-        // Assert
         Assert.True(result.IsFailure);
         Assert.Equal("core.actor_id_invalid", result.Error.Code);
     }
@@ -81,7 +75,6 @@ public class ProjectServiceAdditionalTests
     [Fact]
     public async Task ActivateAsync_WithoutClientAndDates_ReturnsDomainError()
     {
-        // Arrange
         var projectId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         var tenantId = new TenantId(Guid.NewGuid());
@@ -89,7 +82,6 @@ public class ProjectServiceAdditionalTests
             ActualStartDate: DateOnly.FromDateTime(DateTime.Today),
             Reason: "بدء التنفيذ");
 
-        // Create project WITHOUT client and dates (should fail activation)
         var project = Project.Create(
             projectId,
             tenantId,
@@ -97,30 +89,22 @@ public class ProjectServiceAdditionalTests
             "مشروع تجريبي",
             ProjectType.Infrastructure,
             "USD");
-        // Note: No ClientPartyId, PlannedStartDate, or PlannedEndDate set
 
-        var projects = new List<Project> { project };
-        var dbSetMock = TestHelpers.CreateMockDbSet(projects);
-
-        _dbContextMock.Setup(x => x.Projects).Returns(dbSetMock.Object);
-        _dbContextMock.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-        
         _tenantContextMock.Setup(x => x.HasTenant).Returns(true);
-        _clockMock.Setup(x => x.UtcNow).Returns(DateTime.UtcNow);
+        _tenantContextMock.Setup(x => x.Current).Returns(tenantId);
+        _clockMock.Setup(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
+        _dbContext.Projects.Add(project);
+        await _dbContext.SaveChangesAsync();
 
-        // Act
         var result = await _service.ActivateAsync(projectId, actorId, request);
 
-        // Assert - Should fail because project needs client and dates
         Assert.True(result.IsFailure);
-        // DomainRuleViolation should be thrown
+        Assert.Equal("core.project_client_required", result.Error.Code);
     }
 
     [Fact]
     public async Task CloseAsync_WithValidParameters_ClosesProject()
     {
-        // Arrange
         var projectId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         var tenantId = new TenantId(Guid.NewGuid());
@@ -133,25 +117,21 @@ public class ProjectServiceAdditionalTests
             "PRJ-001",
             "مشروع تجريبي",
             ProjectType.Infrastructure,
-            "USD");
-
-        // Project must be in closing state to be closed
+            "USD",
+            clientPartyId: Guid.NewGuid(),
+            plannedStartDate: DateOnly.FromDateTime(DateTime.Today.AddDays(-10)),
+            plannedEndDate: DateOnly.FromDateTime(DateTime.Today.AddDays(10)));
+        project.Activate(DateOnly.FromDateTime(DateTime.Today.AddDays(-10)), DateTimeOffset.UtcNow);
         project.BeginClosing();
 
-        var projects = new List<Project> { project };
-        var dbSetMock = TestHelpers.CreateMockDbSet(projects);
-
-        _dbContextMock.Setup(x => x.Projects).Returns(dbSetMock.Object);
-        _dbContextMock.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-        
         _tenantContextMock.Setup(x => x.HasTenant).Returns(true);
-        _clockMock.Setup(x => x.UtcNow).Returns(DateTime.UtcNow);
+        _tenantContextMock.Setup(x => x.Current).Returns(tenantId);
+        _clockMock.Setup(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
+        _dbContext.Projects.Add(project);
+        await _dbContext.SaveChangesAsync();
 
-        // Act
         var result = await _service.CloseAsync(projectId, actorId, actualEndDate, reason);
 
-        // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Value);
         Assert.Equal("closed", result.Value.Status);
@@ -160,7 +140,6 @@ public class ProjectServiceAdditionalTests
     [Fact]
     public async Task ReopenAsync_WithReason_ReopensProject()
     {
-        // Arrange
         var projectId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         var tenantId = new TenantId(Guid.NewGuid());
@@ -172,39 +151,30 @@ public class ProjectServiceAdditionalTests
             "PRJ-001",
             "مشروع تجريبي",
             ProjectType.Infrastructure,
-            "USD");
-
-        // Project must be closed to be reopened
-        project.ClientPartyId = Guid.NewGuid();
-        project.PlannedStartDate = DateOnly.FromDateTime(DateTime.Today.AddDays(-30));
-        project.PlannedEndDate = DateOnly.FromDateTime(DateTime.Today.AddDays(-1));
-        project.Activate(DateOnly.FromDateTime(DateTime.Today.AddDays(-30)), "بدء");
+            "USD",
+            clientPartyId: Guid.NewGuid(),
+            plannedStartDate: DateOnly.FromDateTime(DateTime.Today.AddDays(-30)),
+            plannedEndDate: DateOnly.FromDateTime(DateTime.Today.AddDays(-1)));
+        project.Activate(DateOnly.FromDateTime(DateTime.Today.AddDays(-30)), DateTimeOffset.UtcNow);
         project.BeginClosing();
-        project.Close(DateOnly.FromDateTime(DateTime.Today.AddDays(-1)), "إغلاق");
+        project.Close(DateOnly.FromDateTime(DateTime.Today.AddDays(-1)), DateTimeOffset.UtcNow, "إغلاق");
 
-        var projects = new List<Project> { project };
-        var dbSetMock = TestHelpers.CreateMockDbSet(projects);
-
-        _dbContextMock.Setup(x => x.Projects).Returns(dbSetMock.Object);
-        _dbContextMock.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-        
         _tenantContextMock.Setup(x => x.HasTenant).Returns(true);
-        _clockMock.Setup(x => x.UtcNow).Returns(DateTime.UtcNow);
+        _tenantContextMock.Setup(x => x.Current).Returns(tenantId);
+        _clockMock.Setup(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
+        _dbContext.Projects.Add(project);
+        await _dbContext.SaveChangesAsync();
 
-        // Act
         var result = await _service.ReopenAsync(projectId, actorId, reason);
 
-        // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Value);
-        Assert.Equal("active", result.Value.Status);
+        Assert.Equal("closing", result.Value.Status);
     }
 
     [Fact]
     public async Task CancelAsync_CancelsProject()
     {
-        // Arrange
         var projectId = Guid.NewGuid();
         var tenantId = new TenantId(Guid.NewGuid());
 
@@ -216,34 +186,27 @@ public class ProjectServiceAdditionalTests
             ProjectType.Infrastructure,
             "USD");
 
-        var projects = new List<Project> { project };
-        var dbSetMock = TestHelpers.CreateMockDbSet(projects);
-
-        _dbContextMock.Setup(x => x.Projects).Returns(dbSetMock.Object);
-        _dbContextMock.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-        
         _tenantContextMock.Setup(x => x.HasTenant).Returns(true);
-        _clockMock.Setup(x => x.UtcNow).Returns(DateTime.UtcNow);
+        _tenantContextMock.Setup(x => x.Current).Returns(tenantId);
+        _clockMock.Setup(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
+        _dbContext.Projects.Add(project);
+        await _dbContext.SaveChangesAsync();
 
-        // Act
         var result = await _service.CancelAsync(projectId);
 
-        // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Value);
         Assert.Equal("cancelled", result.Value.Status);
     }
 
     [Fact]
-    public async Task Transaction_Rollback_OnDomainViolation()
+    public async Task CreateAsync_InvalidProjectType_FailsWithoutPersisting()
     {
-        // Arrange
         var actorId = Guid.NewGuid();
         var tenantId = new TenantId(Guid.NewGuid());
         var request = new CreateProjectRequest(
             NameAr: "مشروع تجريبي",
-            ProjectType: "invalid_type", // Invalid project type
+            ProjectType: "invalid_type",
             ContractCurrency: "USD");
 
         _tenantContextMock.Setup(x => x.HasTenant).Returns(true);
@@ -256,40 +219,20 @@ public class ProjectServiceAdditionalTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync("PRJ-001");
 
-        // Mock transaction to verify rollback
-        var transactionMock = new Mock<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction>();
-        transactionMock.Setup(x => x.CommitAsync(It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-        transactionMock.Setup(x => x.RollbackAsync(It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-
-        var databaseMock = new Mock<Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade>(_dbContextMock.Object);
-        databaseMock.Setup(x => x.BeginTransactionAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(transactionMock.Object);
-
-        _dbContextMock.Setup(x => x.Database).Returns(databaseMock.Object);
-        _dbContextMock.Setup(x => x.Projects).Returns(new Mock<DbSet<Project>>().Object);
-
-        // Act & Assert
-        // Should fail due to invalid project type parsing
         var result = await _service.CreateAsync(actorId, request);
-        
-        // Verify rollback was called
-        transactionMock.Verify(x => x.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
-        transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+
+        Assert.True(result.IsFailure);
+        Assert.Empty(_dbContext.Projects);
     }
 
     [Fact]
     public async Task GetAsync_WithoutTenant_ReturnsForbidden()
     {
-        // Arrange
         var projectId = Guid.NewGuid();
         _tenantContextMock.Setup(x => x.HasTenant).Returns(false);
 
-        // Act
         var result = await _service.GetAsync(projectId);
 
-        // Assert
         Assert.True(result.IsFailure);
         Assert.Equal("platform.tenant_context_required", result.Error.Code);
     }
@@ -297,14 +240,11 @@ public class ProjectServiceAdditionalTests
     [Fact]
     public async Task GetAsync_WithEmptyProjectId_ReturnsValidationError()
     {
-        // Arrange
         var projectId = Guid.Empty;
         _tenantContextMock.Setup(x => x.HasTenant).Returns(true);
 
-        // Act
         var result = await _service.GetAsync(projectId);
 
-        // Assert
         Assert.True(result.IsFailure);
         Assert.Equal("core.project_id_invalid", result.Error.Code);
     }
@@ -312,26 +252,64 @@ public class ProjectServiceAdditionalTests
     [Fact]
     public async Task LifecycleActions_WithoutTenant_ReturnForbidden()
     {
-        // Arrange
         var projectId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         _tenantContextMock.Setup(x => x.HasTenant).Returns(false);
 
-        // Act - Test multiple lifecycle actions
         var holdResult = await _service.HoldAsync(projectId, actorId, "reason");
-        var activateResult = await _service.ActivateAsync(projectId, actorId, 
+        var activateResult = await _service.ActivateAsync(projectId, actorId,
             new ActivateProjectRequest(DateOnly.FromDateTime(DateTime.Today)));
-        var closeResult = await _service.CloseAsync(projectId, actorId, 
+        var closeResult = await _service.CloseAsync(projectId, actorId,
             DateOnly.FromDateTime(DateTime.Today), "reason");
 
-        // Assert - All should fail with tenant context error
         Assert.True(holdResult.IsFailure);
         Assert.Equal("platform.tenant_context_required", holdResult.Error.Code);
-        
+
         Assert.True(activateResult.IsFailure);
         Assert.Equal("platform.tenant_context_required", activateResult.Error.Code);
-        
+
         Assert.True(closeResult.IsFailure);
         Assert.Equal("platform.tenant_context_required", closeResult.Error.Code);
+    }
+
+    [Fact]
+    public async Task ActivateAndCancel_WithStaleRowVersion_ReturnPreconditionFailed()
+    {
+        var projectId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var tenantId = new TenantId(Guid.NewGuid());
+
+        var project = Project.Create(
+            projectId,
+            tenantId,
+            "PRJ-001",
+            "مشروع تجريبي",
+            ProjectType.Infrastructure,
+            "USD",
+            clientPartyId: Guid.NewGuid(),
+            plannedStartDate: DateOnly.FromDateTime(DateTime.Today),
+            plannedEndDate: DateOnly.FromDateTime(DateTime.Today.AddDays(30)));
+        project.RowVersion = 10;
+
+        _tenantContextMock.Setup(x => x.HasTenant).Returns(true);
+        _tenantContextMock.Setup(x => x.Current).Returns(tenantId);
+        _clockMock.Setup(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
+        _dbContext.Projects.Add(project);
+        await _dbContext.SaveChangesAsync();
+
+        var activateResult = await _service.ActivateAsync(
+            projectId,
+            actorId,
+            new ActivateProjectRequest(DateOnly.FromDateTime(DateTime.Today)),
+            expectedRowVersion: 9);
+
+        Assert.True(activateResult.IsFailure);
+        Assert.Equal(ErrorType.PreconditionFailed, activateResult.Error.Type);
+        Assert.Equal("concurrency.precondition_failed", activateResult.Error.Code);
+
+        var cancelResult = await _service.CancelAsync(projectId, expectedRowVersion: 9);
+        Assert.True(cancelResult.IsFailure);
+        Assert.Equal(ErrorType.PreconditionFailed, cancelResult.Error.Type);
+        Assert.Equal("concurrency.precondition_failed", cancelResult.Error.Code);
     }
 }

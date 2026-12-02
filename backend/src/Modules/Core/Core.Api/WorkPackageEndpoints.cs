@@ -5,7 +5,6 @@ using Construction.Core.Core.Application.Ports;
 using Construction.Modules;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -34,9 +33,13 @@ public static class WorkPackageEndpoints
 
                 var result = await service.CreateAsync(actorId, request, cancellationToken)
                     .ConfigureAwait(false);
-                
-                return result.IsSuccess 
-                    ? Results.Created($"/api/v1/core/work-packages/{result.Value.Id}", result.Value)
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.CreatedWithETag(
+                        httpContext,
+                        $"/api/v1/core/work-packages/{result.Value.Id}",
+                        result.Value,
+                        result.Value.RowVersion)
                     : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.WorkPackageManage)
@@ -46,12 +49,15 @@ public static class WorkPackageEndpoints
 
         // GET /api/v1/core/work-packages/{id} - Get Work Package
         group.MapGet("/{id:guid}", async (
+                HttpContext httpContext,
                 IWorkPackageService service,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
                 var result = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.WorkPackageView)
             .WithName("GetWorkPackage")
@@ -60,143 +66,178 @@ public static class WorkPackageEndpoints
 
         // POST /api/v1/core/work-packages/{id}/activate - Activate Work Package
         group.MapPost("/{id:guid}/activate", async (
+                HttpContext httpContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.ActivateAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                var result = await service.ActivateAsync(id, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithIfMatchRequired()
             .WithName("ActivateWorkPackage")
             .WithSummary("Activate a work package")
             .WithDescription("Activates a work package. Requires core.work_package.manage permission and If-Match header for concurrency.");
 
         // POST /api/v1/core/work-packages/{id}/hold - Hold Work Package
         group.MapPost("/{id:guid}/hold", async (
+                HttpContext httpContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 WorkPackageStateActionRequest request,
                 CancellationToken cancellationToken) =>
             {
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.HoldAsync(id, request.Reason ?? string.Empty, cancellationToken)
+                var result = await service.HoldAsync(
+                    id, request.Reason ?? string.Empty, expectedRowVersion, cancellationToken)
                     .ConfigureAwait(false);
-                
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithIfMatchRequired()
             .WithName("HoldWorkPackage")
             .WithSummary("Put work package on hold")
             .WithDescription("Puts a work package on hold. Requires core.work_package.manage permission and If-Match header for concurrency.");
 
         // POST /api/v1/core/work-packages/{id}/resume - Resume Work Package
         group.MapPost("/{id:guid}/resume", async (
+                HttpContext httpContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.ResumeAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                var result = await service.ResumeAsync(id, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithIfMatchRequired()
             .WithName("ResumeWorkPackage")
             .WithSummary("Resume a work package from hold")
             .WithDescription("Resumes a work package from hold status. Requires core.work_package.manage permission and If-Match header for concurrency.");
 
         // POST /api/v1/core/work-packages/{id}/complete - Complete Work Package
         group.MapPost("/{id:guid}/complete", async (
+                HttpContext httpContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.CompleteAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                var result = await service.CompleteAsync(id, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithIfMatchRequired()
             .WithName("CompleteWorkPackage")
             .WithSummary("Complete a work package")
             .WithDescription("Completes a work package. Requires core.work_package.manage permission and If-Match header for concurrency.");
 
         // POST /api/v1/core/work-packages/{id}/reopen - Reopen Work Package
         group.MapPost("/{id:guid}/reopen", async (
+                HttpContext httpContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.ReopenAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                var result = await service.ReopenAsync(id, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithIfMatchRequired()
             .WithName("ReopenWorkPackage")
             .WithSummary("Reopen a completed work package")
             .WithDescription("Reopens a completed work package. Requires core.work_package.manage permission and If-Match header for concurrency.");
 
         // POST /api/v1/core/work-packages/{id}/archive - Archive Work Package
         group.MapPost("/{id:guid}/archive", async (
+                HttpContext httpContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.ArchiveAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                var result = await service.ArchiveAsync(id, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithIfMatchRequired()
             .WithName("ArchiveWorkPackage")
             .WithSummary("Archive a work package")
             .WithDescription("Archives a work package. Requires core.work_package.manage permission and If-Match header for concurrency.");
 
         // POST /api/v1/core/work-packages/{id}/unarchive - Unarchive Work Package
         group.MapPost("/{id:guid}/unarchive", async (
+                HttpContext httpContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.UnarchiveAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                var result = await service.UnarchiveAsync(id, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithIfMatchRequired()
             .WithName("UnarchiveWorkPackage")
             .WithSummary("Unarchive a work package")
             .WithDescription("Unarchives a work package. Requires core.work_package.manage permission and If-Match header for concurrency.");

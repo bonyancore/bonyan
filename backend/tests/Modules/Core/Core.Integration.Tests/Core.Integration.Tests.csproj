@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
@@ -21,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Host\Construction.Api\Construction.Api.csproj" />
     <ProjectReference Include="..\..\..\..\src\Shared\Construction.Kernel\Construction.Kernel.csproj" />
     <ProjectReference Include="..\..\..\..\src\Shared\Construction.Modules\Construction.Modules.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Core\Core.Infrastructure\Core.Infrastructure.csproj" />

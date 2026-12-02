@@ -1,8 +1,13 @@
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Infrastructure.Application;
+using Construction.Core.Infrastructure.Outbox;
 using Construction.Core.Infrastructure.Persistence;
+using Construction.Kernel;
+using Construction.Kernel.Tenancy;
+using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
+using Construction.Platform.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,9 +34,31 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<TenantSessionInterceptor>(),
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
 
-        // Register application services
-        services.AddScoped<IProjectService, ProjectService>();
-        services.AddScoped<IWorkPackageService, WorkPackageService>();
+        // Register outbox event types and application services
+        services.AddSingleton<IOutboxEventTypeRegistration, CoreOutboxEventTypeRegistration>();
+        services.AddScoped<IProjectService>(sp =>
+        {
+            var db = sp.GetRequiredService<CoreDbContext>();
+            var tenantContext = sp.GetRequiredService<ITenantContext>();
+            var clock = sp.GetRequiredService<IClock>();
+            return new ProjectService(
+                db,
+                new EfOutboxWriter(db, tenantContext, clock),
+                sp.GetRequiredService<ICorePlatformGateway>(),
+                clock,
+                tenantContext);
+        });
+        services.AddScoped<IWorkPackageService>(sp =>
+        {
+            var db = sp.GetRequiredService<CoreDbContext>();
+            var tenantContext = sp.GetRequiredService<ITenantContext>();
+            var clock = sp.GetRequiredService<IClock>();
+            return new WorkPackageService(
+                db,
+                new EfOutboxWriter(db, tenantContext, clock),
+                clock,
+                tenantContext);
+        });
 
         return services;
     }

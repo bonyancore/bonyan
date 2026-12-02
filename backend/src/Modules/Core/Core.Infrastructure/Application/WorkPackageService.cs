@@ -69,8 +69,14 @@ internal sealed class WorkPackageService(
             var workPackageCode = $"{project.Code}-WP-{workPackageCount + 1:D3}";
 
             // Parse enums
-            if (!Enum.TryParse<ProgressMethod>(request.ProgressMethod, out var progressMethod))
+            ProgressMethod progressMethod;
+            try
             {
+                progressMethod = WorkPackageEnumExtensions.ParseProgressMethod(request.ProgressMethod);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
                 return Result.Failure<WorkPackageSummary>(Error.Validation(
                     "core.progress_method_invalid", "Invalid progress method."));
             }
@@ -80,6 +86,7 @@ internal sealed class WorkPackageService(
                 workPackageId,
                 tenantId,
                 request.ProjectId,
+                project.Status,
                 request.TradeId,
                 workPackageCode,
                 request.NameAr,
@@ -91,16 +98,12 @@ internal sealed class WorkPackageService(
                 request.DefaultUnitCode,
                 request.ResponsibleUserId);
 
-            workPackage.CreatedAt = clock.UtcNow;
+            workPackage.CreatedAt = clock.UtcNow.UtcDateTime;
             workPackage.CreatedBy = actorId;
-            workPackage.UpdatedAt = clock.UtcNow;
+            workPackage.UpdatedAt = clock.UtcNow.UtcDateTime;
             workPackage.UpdatedBy = actorId;
 
-            // Save to database
-            db.WorkPackages.Add(workPackage);
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-
-            // Publish integration event
+            // Publish integration event inside the same transaction/unit-of-work as the entity save
             await outbox.PublishAsync(
                 new WorkPackageCreatedV1(
                     WorkPackageId: workPackage.Id,
@@ -109,11 +112,17 @@ internal sealed class WorkPackageService(
                     ZoneId: workPackage.ZoneId,
                     Code: workPackage.Code,
                     NameAr: workPackage.NameAr,
-                    Status: workPackage.Status.ToString(),
-                    ProgressMethod: workPackage.ProgressMethod.ToString(),
+                    Status: workPackage.Status.ToDbValue(),
+                    ProgressMethod: workPackage.ProgressMethod.ToDbValue(),
                     IsTimeRelated: workPackage.IsTimeRelated),
-                ct)
+                projectId: workPackage.ProjectId,
+                actorId: actorId,
+                cancellationToken: ct)
                 .ConfigureAwait(false);
+
+            // Save to database (atomically commits both work package and outbox message)
+            db.WorkPackages.Add(workPackage);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
             // Commit transaction
             await transaction.CommitAsync(ct).ConfigureAwait(false);
@@ -135,7 +144,7 @@ internal sealed class WorkPackageService(
         catch (Exception ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<WorkPackageSummary>(Error.Internal(
+            return Result.Failure<WorkPackageSummary>(Error.Failure(
                 "core.work_package_creation_failed", $"Work package creation failed: {ex.Message}"));
         }
     }
@@ -165,14 +174,19 @@ internal sealed class WorkPackageService(
             : Result.Success(ToSummary(workPackage));
     }
 
-    public async Task<Result<WorkPackageSummary>> ActivateAsync(Guid id, CancellationToken ct = default)
+    public async Task<Result<WorkPackageSummary>> ActivateAsync(
+        Guid id,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, wp => wp.Activate(), ct)
+        return await ExecuteLifecycleAction(id, expectedRowVersion, wp => wp.Activate(), ct)
             .ConfigureAwait(false);
     }
 
     public async Task<Result<WorkPackageSummary>> HoldAsync(
-        Guid id, string reason, CancellationToken ct = default)
+        Guid id, string reason,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(reason))
         {
@@ -180,42 +194,58 @@ internal sealed class WorkPackageService(
                 CoreErrorCodes.WorkPackageReasonRequired, "Hold reason is required."));
         }
 
-        return await ExecuteLifecycleAction(id, wp => wp.Hold(reason), ct)
+        return await ExecuteLifecycleAction(id, expectedRowVersion, wp => wp.Hold(reason), ct)
             .ConfigureAwait(false);
     }
 
-    public async Task<Result<WorkPackageSummary>> ResumeAsync(Guid id, CancellationToken ct = default)
+    public async Task<Result<WorkPackageSummary>> ResumeAsync(
+        Guid id,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, wp => wp.Resume(), ct)
+        return await ExecuteLifecycleAction(id, expectedRowVersion, wp => wp.Resume(), ct)
             .ConfigureAwait(false);
     }
 
-    public async Task<Result<WorkPackageSummary>> CompleteAsync(Guid id, CancellationToken ct = default)
+    public async Task<Result<WorkPackageSummary>> CompleteAsync(
+        Guid id,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, wp => wp.Complete(), ct)
+        return await ExecuteLifecycleAction(id, expectedRowVersion, wp => wp.Complete(), ct)
             .ConfigureAwait(false);
     }
 
-    public async Task<Result<WorkPackageSummary>> ReopenAsync(Guid id, CancellationToken ct = default)
+    public async Task<Result<WorkPackageSummary>> ReopenAsync(
+        Guid id,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, wp => wp.Reopen(), ct)
+        return await ExecuteLifecycleAction(id, expectedRowVersion, wp => wp.Reopen(), ct)
             .ConfigureAwait(false);
     }
 
-    public async Task<Result<WorkPackageSummary>> ArchiveAsync(Guid id, CancellationToken ct = default)
+    public async Task<Result<WorkPackageSummary>> ArchiveAsync(
+        Guid id,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, wp => wp.Archive(), ct)
+        return await ExecuteLifecycleAction(id, expectedRowVersion, wp => wp.Archive(), ct)
             .ConfigureAwait(false);
     }
 
-    public async Task<Result<WorkPackageSummary>> UnarchiveAsync(Guid id, CancellationToken ct = default)
+    public async Task<Result<WorkPackageSummary>> UnarchiveAsync(
+        Guid id,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, wp => wp.Unarchive(), ct)
+        return await ExecuteLifecycleAction(id, expectedRowVersion, wp => wp.Unarchive(), ct)
             .ConfigureAwait(false);
     }
 
     private async Task<Result<WorkPackageSummary>> ExecuteLifecycleAction(
         Guid workPackageId,
+        uint? expectedRowVersion,
         Action<WorkPackage> action,
         CancellationToken ct)
     {
@@ -244,15 +274,30 @@ internal sealed class WorkPackageService(
                 CoreErrorCodes.WorkPackageNotFound, "Work package not found."));
         }
 
+        if (expectedRowVersion.HasValue && workPackage.RowVersion != expectedRowVersion.Value)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<WorkPackageSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                $"The resource current version ({workPackage.RowVersion}) does not match the supplied If-Match precondition."));
+        }
+
         try
         {
             action(workPackage);
-            workPackage.UpdatedAt = clock.UtcNow;
+            workPackage.UpdatedAt = clock.UtcNow.UtcDateTime;
 
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
             return Result.Success(ToSummary(workPackage));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<WorkPackageSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                "The resource was modified concurrently. Refresh and retry with the latest ETag."));
         }
         catch (DomainRuleViolation ex)
         {
@@ -262,7 +307,7 @@ internal sealed class WorkPackageService(
         catch (Exception ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<WorkPackageSummary>(Error.Internal(
+            return Result.Failure<WorkPackageSummary>(Error.Failure(
                 "core.work_package_action_failed", $"Work package action failed: {ex.Message}"));
         }
     }
@@ -328,8 +373,8 @@ internal sealed class WorkPackageService(
         Code: workPackage.Code,
         NameAr: workPackage.NameAr,
         NameEn: workPackage.NameEn,
-        Status: workPackage.Status.ToString(),
-        ProgressMethod: workPackage.ProgressMethod.ToString(),
+        Status: workPackage.Status.ToDbValue(),
+        ProgressMethod: workPackage.ProgressMethod.ToDbValue(),
         IsTimeRelated: workPackage.IsTimeRelated,
         RowVersion: workPackage.RowVersion);
 }

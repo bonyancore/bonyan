@@ -47,48 +47,58 @@ internal sealed class ProjectService(
         try
         {
             // Allocate project number from PRJ series
-            var projectCode = await platform.AllocateProjectNumberAsync(
-                db.Database.GetDbConnection(),
-                transaction.GetDbTransaction(),
-                projectId,
-                ct)
-                .ConfigureAwait(false);
+            var projectCode = db.Database.IsRelational()
+                ? await platform.AllocateProjectNumberAsync(
+                    db.Database.GetDbConnection(),
+                    transaction.GetDbTransaction(),
+                    projectId,
+                    ct)
+                    .ConfigureAwait(false)
+                : await platform.AllocateProjectNumberAsync(
+                    null!,
+                    null!,
+                    projectId,
+                    ct)
+                    .ConfigureAwait(false);
 
             // Create project aggregate
+            var projectType = ProjectEnumExtensions.ParseProjectType(request.ProjectType);
             var project = Project.Create(
                 projectId,
                 tenantId,
                 projectCode,
                 request.NameAr,
-                Enum.Parse<ProjectType>(request.ProjectType),
+                projectType,
                 request.ContractCurrency,
                 request.NameEn,
                 request.ClientPartyId,
                 request.PlannedStartDate,
                 request.PlannedEndDate);
 
-            project.CreatedAt = clock.UtcNow;
+            project.CreatedAt = clock.UtcNow.UtcDateTime;
             project.CreatedBy = actorId;
-            project.UpdatedAt = clock.UtcNow;
+            project.UpdatedAt = clock.UtcNow.UtcDateTime;
             project.UpdatedBy = actorId;
 
-            // Save to database
-            db.Projects.Add(project);
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-
-            // Publish integration event
+            // Publish integration event inside the same transaction/unit-of-work as the entity save
             await outbox.PublishAsync(
                 new ProjectCreatedV1(
                     ProjectId: project.Id,
                     Code: project.Code,
                     NameAr: project.NameAr,
-                    ProjectType: project.ProjectType.ToString(),
+                    ProjectType: project.ProjectType.ToDbValue(),
                     ContractCurrency: project.ContractCurrency,
                     ClientPartyId: project.ClientPartyId,
-                    Status: project.Status.ToString(),
-                    Origin: project.OriginType.ToString()),
-                ct)
+                    Status: project.Status.ToDbValue(),
+                    Origin: project.OriginType.ToDbValue()),
+                projectId: project.Id,
+                actorId: actorId,
+                cancellationToken: ct)
                 .ConfigureAwait(false);
+
+            // Save to database (atomically commits both project and outbox message)
+            db.Projects.Add(project);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
             // Commit transaction
             await transaction.CommitAsync(ct).ConfigureAwait(false);
@@ -110,7 +120,7 @@ internal sealed class ProjectService(
         catch (Exception ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ProjectSummary>(Error.Internal(
+            return Result.Failure<ProjectSummary>(Error.Failure(
                 "core.project_creation_failed", $"Project creation failed: {ex.Message}"));
         }
     }
@@ -144,6 +154,7 @@ internal sealed class ProjectService(
         Guid id,
         Guid actorId,
         ActivateProjectRequest request,
+        uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
         if (id == Guid.Empty || actorId == Guid.Empty)
@@ -171,19 +182,34 @@ internal sealed class ProjectService(
                 CoreErrorCodes.ProjectNotFound, "Project not found."));
         }
 
+        if (expectedRowVersion.HasValue && project.RowVersion != expectedRowVersion.Value)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<ProjectSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                $"The resource current version ({project.RowVersion}) does not match the supplied If-Match precondition."));
+        }
+
         try
         {
             // TODO: BR-COR-15/16 readiness checks will be implemented in COR-104
             // Currently activating without readiness checks (Known Gap)
             
             project.Activate(request.ActualStartDate, clock.UtcNow);
-            project.UpdatedAt = clock.UtcNow;
+            project.UpdatedAt = clock.UtcNow.UtcDateTime;
             project.UpdatedBy = actorId;
 
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
             return Result.Success(ToSummary(project));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<ProjectSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                "The resource was modified concurrently. Refresh and retry with the latest ETag."));
         }
         catch (DomainRuleViolation ex)
         {
@@ -193,53 +219,69 @@ internal sealed class ProjectService(
         catch (Exception ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ProjectSummary>(Error.Internal(
+            return Result.Failure<ProjectSummary>(Error.Failure(
                 "core.project_activation_failed", $"Project activation failed: {ex.Message}"));
         }
     }
 
     public async Task<Result<ProjectSummary>> HoldAsync(
-        Guid id, Guid actorId, string reason, CancellationToken ct = default)
+        Guid id, Guid actorId, string reason,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, actorId, p => p.Hold(reason), ct)
+        return await ExecuteLifecycleAction(id, actorId, expectedRowVersion, p => p.Hold(reason), ct)
             .ConfigureAwait(false);
     }
 
-    public async Task<Result<ProjectSummary>> ResumeAsync(Guid id, CancellationToken ct = default)
+    public async Task<Result<ProjectSummary>> ResumeAsync(
+        Guid id,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, null, p => p.Resume(), ct)
+        return await ExecuteLifecycleAction(id, null, expectedRowVersion, p => p.Resume(), ct)
             .ConfigureAwait(false);
     }
 
-    public async Task<Result<ProjectSummary>> BeginClosingAsync(Guid id, CancellationToken ct = default)
+    public async Task<Result<ProjectSummary>> BeginClosingAsync(
+        Guid id,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, null, p => p.BeginClosing(), ct)
+        return await ExecuteLifecycleAction(id, null, expectedRowVersion, p => p.BeginClosing(), ct)
             .ConfigureAwait(false);
     }
 
     public async Task<Result<ProjectSummary>> CloseAsync(
-        Guid id, Guid actorId, DateOnly actualEndDate, string? reason, CancellationToken ct = default)
+        Guid id, Guid actorId, DateOnly actualEndDate, string? reason,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, actorId, p => p.Close(actualEndDate, reason), ct)
+        return await ExecuteLifecycleAction(id, actorId, expectedRowVersion, p => p.Close(actualEndDate, clock.UtcNow, reason), ct)
             .ConfigureAwait(false);
     }
 
     public async Task<Result<ProjectSummary>> ReopenAsync(
-        Guid id, Guid actorId, string reason, CancellationToken ct = default)
+        Guid id, Guid actorId, string reason,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, actorId, p => p.Reopen(reason), ct)
+        return await ExecuteLifecycleAction(id, actorId, expectedRowVersion, p => p.Reopen(reason), ct)
             .ConfigureAwait(false);
     }
 
-    public async Task<Result<ProjectSummary>> CancelAsync(Guid id, CancellationToken ct = default)
+    public async Task<Result<ProjectSummary>> CancelAsync(
+        Guid id,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, null, p => p.Cancel(), ct)
+        return await ExecuteLifecycleAction(id, null, expectedRowVersion, p => p.Cancel(), ct)
             .ConfigureAwait(false);
     }
 
     private async Task<Result<ProjectSummary>> ExecuteLifecycleAction(
         Guid projectId,
         Guid? actorId,
+        uint? expectedRowVersion,
         Action<Project> action,
         CancellationToken ct)
     {
@@ -268,13 +310,21 @@ internal sealed class ProjectService(
                 CoreErrorCodes.ProjectNotFound, "Project not found."));
         }
 
+        if (expectedRowVersion.HasValue && project.RowVersion != expectedRowVersion.Value)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<ProjectSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                $"The resource current version ({project.RowVersion}) does not match the supplied If-Match precondition."));
+        }
+
         try
         {
             action(project);
             
             if (actorId.HasValue)
             {
-                project.UpdatedAt = clock.UtcNow;
+                project.UpdatedAt = clock.UtcNow.UtcDateTime;
                 project.UpdatedBy = actorId.Value;
             }
 
@@ -282,6 +332,13 @@ internal sealed class ProjectService(
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
             return Result.Success(ToSummary(project));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<ProjectSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                "The resource was modified concurrently. Refresh and retry with the latest ETag."));
         }
         catch (DomainRuleViolation ex)
         {
@@ -291,7 +348,7 @@ internal sealed class ProjectService(
         catch (Exception ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ProjectSummary>(Error.Internal(
+            return Result.Failure<ProjectSummary>(Error.Failure(
                 "core.project_action_failed", $"Project action failed: {ex.Message}"));
         }
     }
@@ -331,12 +388,12 @@ internal sealed class ProjectService(
         Code: project.Code,
         NameAr: project.NameAr,
         NameEn: project.NameEn,
-        Status: project.Status.ToString(),
-        ProjectType: project.ProjectType.ToString(),
+        Status: project.Status.ToDbValue(),
+        ProjectType: project.ProjectType.ToDbValue(),
         ContractCurrency: project.ContractCurrency,
         ClientPartyId: project.ClientPartyId,
         PlannedStartDate: project.PlannedStartDate,
         PlannedEndDate: project.PlannedEndDate,
-        OriginType: project.OriginType.ToString(),
+        OriginType: project.OriginType.ToDbValue(),
         RowVersion: project.RowVersion);
 }

@@ -1,65 +1,42 @@
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Events;
+using Construction.Core.Infrastructure.Application;
 using Construction.Core.Infrastructure.Persistence;
+using Construction.Core.Integration.Tests.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
 using Construction.Platform.Contracts;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Construction.Core.Integration.Tests;
 
 [Trait("Category", "Integration")]
-public class ProjectIntegrationTests : IAsyncLifetime
+public sealed class ProjectIntegrationTests(CorePostgresFixture fixture)
+    : IClassFixture<CorePostgresFixture>
 {
-    private readonly ServiceProvider _serviceProvider;
-    private readonly CoreDbContext _dbContext;
-    private readonly IOutbox _outbox;
-    private readonly ICorePlatformGateway _platformGateway;
-    private readonly IClock _clock;
-    private readonly ITenantContext _tenantContext;
-
-    public ProjectIntegrationTests()
+    private CoreDbContext CreateDbContext(ITenantContext tenantContext)
     {
-        var services = new ServiceCollection();
-        
-        // Configure in-memory database for testing
-        services.AddDbContext<CoreDbContext>(options =>
-            options.UseNpgsql("Host=localhost;Database=test_core;Username=postgres;Password=postgres")
-                   .UseSnakeCaseNamingConvention());
+        var options = new DbContextOptionsBuilder<CoreDbContext>()
+            .UseNpgsql(
+                fixture.AdminConnectionString,
+                n => n.MigrationsHistoryTable("__ef_migrations_history", CoreDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .Options;
 
-        // Register test services
-        services.AddScoped<ICorePlatformGateway, TestCorePlatformGateway>();
-        services.AddScoped<IOutbox, TestOutbox>();
-        services.AddScoped<IClock, TestClock>();
-        services.AddScoped<ITenantContext, TestTenantContext>();
-
-        _serviceProvider = services.BuildServiceProvider();
-        _dbContext = _serviceProvider.GetRequiredService<CoreDbContext>();
-        _outbox = _serviceProvider.GetRequiredService<IOutbox>();
-        _platformGateway = _serviceProvider.GetRequiredService<ICorePlatformGateway>();
-        _clock = _serviceProvider.GetRequiredService<IClock>();
-        _tenantContext = _serviceProvider.GetRequiredService<ITenantContext>();
-    }
-
-    public async Task InitializeAsync()
-    {
-        // Ensure database is created
-        await _dbContext.Database.EnsureCreatedAsync();
-    }
-
-    public async Task DisposeAsync()
-    {
-        // Cleanup
-        await _dbContext.Database.EnsureDeletedAsync();
-        await _serviceProvider.DisposeAsync();
+        return new CoreDbContext(options, tenantContext);
     }
 
     [DockerFact]
     public async Task CreateProject_IntegrationTest()
     {
-        // Arrange
+        var tenantContext = new TestTenantContext();
+        await using var dbContext = CreateDbContext(tenantContext);
+        var outbox = new TestOutbox();
+        var platformGateway = new TestCorePlatformGateway();
+        var clock = new TestClock();
+
         var actorId = Guid.NewGuid();
         var request = new CreateProjectRequest(
             NameAr: "مشروع تكامل تجريبي",
@@ -70,19 +47,10 @@ public class ProjectIntegrationTests : IAsyncLifetime
             PlannedStartDate: DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
             PlannedEndDate: DateOnly.FromDateTime(DateTime.Today.AddDays(30)));
 
-        // Note: In real integration test, we would call the API endpoint
-        // For now, we'll test the service layer directly
-        var service = new Construction.Core.Infrastructure.Application.ProjectService(
-            _dbContext,
-            _outbox,
-            _platformGateway,
-            _clock,
-            _tenantContext);
+        var service = new ProjectService(dbContext, outbox, platformGateway, clock, tenantContext);
 
-        // Act
         var result = await service.CreateAsync(actorId, request);
 
-        // Assert
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Value);
         Assert.Equal("مشروع تكامل تجريبي", result.Value.NameAr);
@@ -90,117 +58,140 @@ public class ProjectIntegrationTests : IAsyncLifetime
         Assert.Equal("infrastructure", result.Value.ProjectType);
         Assert.Equal("USD", result.Value.ContractCurrency);
 
-        // Verify project was saved to database
-        var savedProject = await _dbContext.Projects
+        var savedProject = await dbContext.Projects
             .FirstOrDefaultAsync(p => p.Id == result.Value.Id);
-        
+
         Assert.NotNull(savedProject);
         Assert.Equal(result.Value.Code, savedProject.Code);
         Assert.Equal(result.Value.NameAr, savedProject.NameAr);
 
-        // Verify outbox event was recorded
-        var testOutbox = (TestOutbox)_outbox;
-        Assert.Single(testOutbox.PublishedEvents);
-        var publishedEvent = testOutbox.PublishedEvents[0];
-        Assert.IsType<Construction.Core.Contracts.Events.ProjectCreatedV1>(publishedEvent);
+        Assert.Single(outbox.PublishedEvents);
+        Assert.IsType<ProjectCreatedV1>(outbox.PublishedEvents[0]);
     }
 
     [DockerFact]
     public async Task GetProject_IntegrationTest()
     {
-        // Arrange
+        var tenantContext = new TestTenantContext();
+        await using var dbContext = CreateDbContext(tenantContext);
+        var outbox = new TestOutbox();
+        var platformGateway = new TestCorePlatformGateway();
+        var clock = new TestClock();
+
         var actorId = Guid.NewGuid();
         var createRequest = new CreateProjectRequest(
             NameAr: "مشروع للاسترجاع",
-            ProjectType: "building",
+            ProjectType: "commercial",
             ContractCurrency: "EUR");
 
-        var service = new Construction.Core.Infrastructure.Application.ProjectService(
-            _dbContext,
-            _outbox,
-            _platformGateway,
-            _clock,
-            _tenantContext);
+        var service = new ProjectService(dbContext, outbox, platformGateway, clock, tenantContext);
 
         var createResult = await service.CreateAsync(actorId, createRequest);
         Assert.True(createResult.IsSuccess);
 
-        // Act
         var getResult = await service.GetAsync(createResult.Value.Id);
 
-        // Assert
         Assert.True(getResult.IsSuccess);
         Assert.NotNull(getResult.Value);
         Assert.Equal(createResult.Value.Id, getResult.Value.Id);
         Assert.Equal(createResult.Value.Code, getResult.Value.Code);
         Assert.Equal("مشروع للاسترجاع", getResult.Value.NameAr);
-        Assert.Equal("building", getResult.Value.ProjectType);
+        Assert.Equal("commercial", getResult.Value.ProjectType);
         Assert.Equal("EUR", getResult.Value.ContractCurrency);
     }
 
     [DockerFact]
     public async Task CreateProject_InvalidRequest_ReturnsError()
     {
-        // Arrange
+        var tenantContext = new TestTenantContext();
+        await using var dbContext = CreateDbContext(tenantContext);
+        var outbox = new TestOutbox();
+        var platformGateway = new TestCorePlatformGateway();
+        var clock = new TestClock();
+
         var actorId = Guid.NewGuid();
         var request = new CreateProjectRequest(
-            NameAr: "", // Empty name - should fail validation
+            NameAr: "",
             ProjectType: "infrastructure",
             ContractCurrency: "USD");
 
-        var service = new Construction.Core.Infrastructure.Application.ProjectService(
-            _dbContext,
-            _outbox,
-            _platformGateway,
-            _clock,
-            _tenantContext);
+        var service = new ProjectService(dbContext, outbox, platformGateway, clock, tenantContext);
 
-        // Act
         var result = await service.CreateAsync(actorId, request);
 
-        // Assert
         Assert.True(result.IsFailure);
         Assert.Equal("core.project_name_required", result.Error.Code);
     }
 }
 
-// Test implementations for integration testing
-public class TestCorePlatformGateway : ICorePlatformGateway
+public sealed class TestCorePlatformGateway : ICorePlatformGateway
 {
-    private int _counter = 1;
-
     public Task<string> AllocateProjectNumberAsync(
         System.Data.Common.DbConnection connection,
         System.Data.Common.DbTransaction transaction,
         Guid recordId,
         CancellationToken cancellationToken = default)
     {
-        var number = $"PRJ-{_counter:D3}";
-        _counter++;
+        var number = $"PRJ-{Guid.NewGuid():N}"[..12];
         return Task.FromResult(number);
     }
 }
 
-public class TestOutbox : IOutbox
+public sealed class TestOutbox : IOutbox
 {
-    public List<object> PublishedEvents { get; } = new();
+    public List<object> PublishedEvents { get; } = [];
 
-    public Task PublishAsync<T>(T @event, CancellationToken cancellationToken = default) where T : class, IIntegrationEvent
+    public void Publish<TEvent>(
+        TEvent evt,
+        Guid? projectId = null,
+        Guid? actorId = null,
+        Guid? correlationId = null,
+        Guid? causationId = null)
     {
-        PublishedEvents.Add(@event);
+        if (evt is not null)
+        {
+            PublishedEvents.Add(evt);
+        }
+    }
+
+    public void Publish<TEvent>(EventEnvelope<TEvent> envelope)
+    {
+        if (envelope.Payload is not null)
+        {
+            PublishedEvents.Add(envelope.Payload);
+        }
+    }
+
+    public Task PublishAsync<TEvent>(
+        TEvent evt,
+        Guid? projectId = null,
+        Guid? actorId = null,
+        Guid? correlationId = null,
+        Guid? causationId = null,
+        CancellationToken cancellationToken = default)
+    {
+        Publish(evt, projectId, actorId, correlationId, causationId);
+        return Task.CompletedTask;
+    }
+
+    public Task PublishAsync<TEvent>(
+        EventEnvelope<TEvent> envelope,
+        CancellationToken cancellationToken = default)
+    {
+        Publish(envelope);
         return Task.CompletedTask;
     }
 }
 
-public class TestClock : IClock
+public sealed class TestClock : IClock
 {
-    public DateTime UtcNow => DateTime.UtcNow;
+    public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
 }
 
-public class TestTenantContext : ITenantContext
+public sealed class TestTenantContext : ITenantContext
 {
+    private readonly TenantId _current = TenantId.New();
+
     public bool HasTenant => true;
-    public TenantId Current => new TenantId(Guid.NewGuid());
-    public void SetTenant(TenantId tenantId) { }
-    public void Clear() { }
+    public TenantId Current => _current;
 }

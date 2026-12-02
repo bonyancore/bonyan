@@ -15,13 +15,13 @@ public sealed class CoreModule : IModule
 
     public IReadOnlyCollection<PermissionDefinition> Permissions =>
     [
-        new(CorePermissions.ProjectView),
-        new(CorePermissions.ProjectCreate),
-        new(CorePermissions.ProjectManage),
-        new(CorePermissions.ProjectClose),
-        new(CorePermissions.ProjectReopen),
-        new(CorePermissions.WorkPackageView),
-        new(CorePermissions.WorkPackageManage),
+        new(CorePermissions.ProjectView, "View core projects"),
+        new(CorePermissions.ProjectCreate, "Create core projects"),
+        new(CorePermissions.ProjectManage, "Manage core project lifecycle and details"),
+        new(CorePermissions.ProjectClose, "Begin closing and close core projects"),
+        new(CorePermissions.ProjectReopen, "Reopen closed core projects"),
+        new(CorePermissions.WorkPackageView, "View core work packages"),
+        new(CorePermissions.WorkPackageManage, "Create and manage core work packages"),
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>

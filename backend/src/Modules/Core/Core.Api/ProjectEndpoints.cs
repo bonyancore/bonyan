@@ -5,7 +5,6 @@ using Construction.Core.Core.Application.Ports;
 using Construction.Modules;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -34,9 +33,13 @@ public static class ProjectEndpoints
 
                 var result = await service.CreateAsync(actorId, request, cancellationToken)
                     .ConfigureAwait(false);
-                
-                return result.IsSuccess 
-                    ? Results.Created($"/api/v1/core/projects/{result.Value.Id}", result.Value)
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.CreatedWithETag(
+                        httpContext,
+                        $"/api/v1/core/projects/{result.Value.Id}",
+                        result.Value,
+                        result.Value.RowVersion)
                     : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.ProjectCreate)
@@ -46,12 +49,15 @@ public static class ProjectEndpoints
 
         // GET /api/v1/core/projects/{id} - Get Project
         group.MapGet("/{id:guid}", async (
+                HttpContext httpContext,
                 IProjectService service,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
                 var result = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.ProjectView)
             .WithName("GetProject")
@@ -72,18 +78,20 @@ public static class ProjectEndpoints
                     return Results.Forbid();
                 }
 
-                // Apply If-Match concurrency check
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.ActivateAsync(id, actorId, request, cancellationToken)
+                var result = await service.ActivateAsync(id, actorId, request, expectedRowVersion, cancellationToken)
                     .ConfigureAwait(false);
-                
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.ProjectManage)
+            .WithIfMatchRequired()
             .WithName("ActivateProject")
             .WithSummary("Activate a project")
             .WithDescription("Activates a project and sets actual start date. Requires core.project.manage permission and If-Match header for concurrency.");
@@ -102,57 +110,71 @@ public static class ProjectEndpoints
                     return Results.Forbid();
                 }
 
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.HoldAsync(id, actorId, request.Reason ?? string.Empty, cancellationToken)
+                var result = await service.HoldAsync(
+                    id, actorId, request.Reason ?? string.Empty, expectedRowVersion, cancellationToken)
                     .ConfigureAwait(false);
-                
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.ProjectManage)
+            .WithIfMatchRequired()
             .WithName("HoldProject")
             .WithSummary("Put project on hold")
             .WithDescription("Puts a project on hold. Requires core.project.manage permission and If-Match header for concurrency.");
 
         // POST /api/v1/core/projects/{id}/resume - Resume Project
         group.MapPost("/{id:guid}/resume", async (
+                HttpContext httpContext,
                 IProjectService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.ResumeAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                var result = await service.ResumeAsync(id, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.ProjectManage)
+            .WithIfMatchRequired()
             .WithName("ResumeProject")
             .WithSummary("Resume a project from hold")
             .WithDescription("Resumes a project from hold status. Requires core.project.manage permission and If-Match header for concurrency.");
 
         // POST /api/v1/core/projects/{id}/begin-closing - Begin Closing Project
         group.MapPost("/{id:guid}/begin-closing", async (
+                HttpContext httpContext,
                 IProjectService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.BeginClosingAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                var result = await service.BeginClosingAsync(id, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.ProjectClose)
+            .WithIfMatchRequired()
             .WithName("BeginClosingProject")
             .WithSummary("Begin project closing process")
             .WithDescription("Initiates project closing process. Requires core.project.close permission and If-Match header for concurrency.");
@@ -171,18 +193,21 @@ public static class ProjectEndpoints
                     return Results.Forbid();
                 }
 
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
                 var result = await service.CloseAsync(
-                    id, actorId, request.ActualEndDate, request.Reason, cancellationToken)
+                    id, actorId, request.ActualEndDate, request.Reason, expectedRowVersion, cancellationToken)
                     .ConfigureAwait(false);
-                
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.ProjectClose)
+            .WithIfMatchRequired()
             .WithName("CloseProject")
             .WithSummary("Close a project")
             .WithDescription("Closes a project. Requires core.project.close permission and If-Match header for concurrency.");
@@ -201,37 +226,46 @@ public static class ProjectEndpoints
                     return Results.Forbid();
                 }
 
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.ReopenAsync(id, actorId, request.Reason ?? string.Empty, cancellationToken)
+                var result = await service.ReopenAsync(
+                    id, actorId, request.Reason ?? string.Empty, expectedRowVersion, cancellationToken)
                     .ConfigureAwait(false);
-                
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.ProjectReopen)
+            .WithIfMatchRequired()
             .WithName("ReopenProject")
             .WithSummary("Reopen a closed project")
             .WithDescription("Reopens a closed project. Requires core.project.reopen permission and If-Match header for concurrency.");
 
         // POST /api/v1/core/projects/{id}/cancel - Cancel Project
         group.MapPost("/{id:guid}/cancel", async (
+                HttpContext httpContext,
                 IProjectService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                if (!ifMatch.TryGetRowVersion(out var expectedVersion))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return Results.BadRequest(new { error = "If-Match header with RowVersion is required." });
+                    return ifMatchError!;
                 }
 
-                var result = await service.CancelAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                var result = await service.CancelAsync(id, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.ProjectManage)
+            .WithIfMatchRequired()
             .WithName("CancelProject")
             .WithSummary("Cancel a project")
             .WithDescription("Cancels a project. Requires core.project.manage permission and If-Match header for concurrency.");
