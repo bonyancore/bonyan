@@ -2,8 +2,6 @@ using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Infrastructure.Adapters;
 using Construction.Core.Infrastructure.Application;
-using Construction.Core.Core.Application.Ports;
-using Construction.Core.Infrastructure.Application;
 using Construction.Core.Infrastructure.Outbox;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;

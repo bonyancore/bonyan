@@ -18,9 +18,7 @@ public static class CoreErrorCodes
     public const string WorkPackageReasonRequired    = "core.work_package_reason_required";
 
     // Not found
-    public const string ProjectNotFound      = "core.project_not_found";
     public const string WorkPackageNotFound  = "core.work_package_not_found";
-}
 
     // Zone
     public const string ZoneNotFound          = "core.zone_not_found";
