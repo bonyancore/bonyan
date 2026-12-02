@@ -15,6 +15,8 @@ public sealed class CoreModule : IModule
 
     public IReadOnlyCollection<PermissionDefinition> Permissions =>
     [
+        new(CorePermissions.ZoneView, "View project zones"),
+        new(CorePermissions.ZoneManage, "Create, rename, move, and archive project zones"),
         new(CorePermissions.ProjectView, "View core projects"),
         new(CorePermissions.ProjectCreate, "Create core projects"),
         new(CorePermissions.ProjectManage, "Manage core project lifecycle and details"),

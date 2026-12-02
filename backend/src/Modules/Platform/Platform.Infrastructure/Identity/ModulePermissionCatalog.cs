@@ -11,6 +11,8 @@ public static class ModulePermissionCatalog
             ["procurement.purchase_request.create"] = ["tenant_admin", "procurement_officer"],
             ["procurement.purchase_request.view"] = ["tenant_admin", "procurement_officer", "project_manager", "superintendent", "foreman", "cost_qs_engineer"],
             ["procurement.price.view"] = ["tenant_admin", "procurement_officer", "project_manager", "finance_controller", "cost_qs_engineer"],
+            ["core.zone.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.zone.manage"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent"]
             ["core.project.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.project.create"] = ["tenant_admin", "owner_executive", "project_manager"],
             ["core.project.manage"] = ["tenant_admin", "owner_executive", "project_manager"],
@@ -36,6 +38,12 @@ public static class ModulePermissionCatalog
             IsProjectScoped: true,
             IsSensitive: true),
         new(
+            "core.zone.view", "core", "zone", "view",
+            "عرض مناطق المشروع", "View Project Zones", "View hierarchical project zones within accessible projects",
+            IsProjectScoped: true),
+        new(
+            "core.zone.manage", "core", "zone", "manage",
+            "إدارة مناطق المشروع", "Manage Project Zones", "Create, rename, move, and archive project zones",
             "core.project.view", "core", "project", "view",
             "عرض المشاريع", "View Projects", "View project details within accessible projects",
             IsProjectScoped: true),

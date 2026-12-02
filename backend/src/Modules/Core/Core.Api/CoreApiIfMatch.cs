@@ -57,6 +57,21 @@ internal static class CoreApiIfMatch
         return false;
     }
 
+    public static bool TryParseOptional(
+        IIfMatchAccessor ifMatch,
+        out uint? expectedRowVersion,
+        out IResult? errorResult)
+    {
+        if (ifMatch.Condition.IsMissing)
+        {
+            expectedRowVersion = null;
+            errorResult = null;
+            return true;
+        }
+
+        return TryValidate(ifMatch, out expectedRowVersion, out errorResult);
+    }
+
     public static IResult OkWithETag<T>(HttpContext httpContext, T value, uint rowVersion)
     {
         httpContext.Response.Headers.ETag = ETagHelper.ToETag(rowVersion);
@@ -74,6 +89,7 @@ internal static class CoreApiIfMatch
         var problem = new ProblemDetails
         {
             Status = statusCode,
+            Title  = code,
             Title = code,
             Detail = detail
         };

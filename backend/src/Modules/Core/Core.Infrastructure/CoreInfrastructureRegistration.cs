@@ -1,3 +1,7 @@
+using Construction.Core.Contracts.Queries;
+using Construction.Core.Core.Application.Ports;
+using Construction.Core.Infrastructure.Adapters;
+using Construction.Core.Infrastructure.Application;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Infrastructure.Application;
 using Construction.Core.Infrastructure.Outbox;
@@ -34,6 +38,8 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<TenantSessionInterceptor>(),
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
 
+        services.AddScoped<IZoneService, ZoneService>();
+        services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         // Register outbox event types and application services
         services.AddSingleton<IOutboxEventTypeRegistration, CoreOutboxEventTypeRegistration>();
         services.AddScoped<IProjectService>(sp =>
