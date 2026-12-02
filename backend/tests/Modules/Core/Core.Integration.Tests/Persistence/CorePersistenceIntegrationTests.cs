@@ -1,5 +1,6 @@
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.WorkPackages;
+using Construction.Core.Core.Domain.Zones;
 using Construction.Core.Infrastructure;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel.Tenancy;
@@ -261,7 +262,10 @@ public sealed class CorePersistenceIntegrationTests(CorePostgresFixture fixture)
 
         using (OpenTenantScope(provider, tenantId, out var db))
         {
+            var zone = ProjectZone.Create(
+                zoneId, tenantId, project.Id, "ZN-RT", "منطقة الاختبار", ZoneType.Building, "/ZN-RT", 1, 1);
             db.Projects.Add(project);
+            db.Zones.Add(zone);
             db.WorkPackages.Add(wp);
             await db.SaveChangesAsync();
         }
@@ -455,9 +459,13 @@ public sealed class CorePersistenceIntegrationTests(CorePostgresFixture fixture)
             tradeId, "WP-01", "بند رئيسي", "Top Null Zone",
             ProgressMethod.Quantity, isTimeRelated: false, zoneId: null);
 
+        var dupZone = ProjectZone.Create(
+            Guid.NewGuid(), tenantId, project.Id, "ZN-WP-DUP", "منطقة", ZoneType.Building, "/ZN-WP-DUP", 1, 1);
+
         using (OpenTenantScope(provider, tenantId, out var db))
         {
             db.Projects.Add(project);
+            db.Zones.Add(dupZone);
             db.WorkPackages.Add(topNullZone);
             await db.SaveChangesAsync();
         }
@@ -468,7 +476,7 @@ public sealed class CorePersistenceIntegrationTests(CorePostgresFixture fixture)
             db.WorkPackages.Add(WorkPackage.Create(
                 Guid.NewGuid(), tenantId, project.Id, project.Status,
                 Guid.NewGuid(), "WP-01", "مكرر", "Dup Code",
-                ProgressMethod.Milestone, isTimeRelated: false, zoneId: Guid.NewGuid()));
+                ProgressMethod.Milestone, isTimeRelated: false, zoneId: dupZone.Id));
 
             var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
             Assert.Equal("23505", Assert.IsType<PostgresException>(ex.InnerException).SqlState);

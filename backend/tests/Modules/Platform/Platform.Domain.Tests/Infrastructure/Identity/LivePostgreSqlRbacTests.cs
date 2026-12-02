@@ -264,12 +264,12 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
     {
         await using var conn = await _appDataSource.OpenConnectionAsync();
 
-        // SELECT succeeds and returns 49 seeded official permissions (46 platform + 3 procurement)
+        // SELECT succeeds and returns all seeded official permissions (platform + module catalog)
         await using (var selectCmd = conn.CreateCommand())
         {
             selectCmd.CommandText = "SELECT count(*) FROM platform.permissions;";
             var count = Convert.ToInt32(await selectCmd.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
-            Assert.Equal(49, count);
+            Assert.Equal(PlatformPermissions.All.Count + ModulePermissionCatalog.All.Count, count);
         }
 
         // INSERT fails with 42501 insufficient_privilege

@@ -1,5 +1,6 @@
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.WorkPackages;
+using Construction.Core.Core.Domain.Zones;
 using Construction.Kernel.Tenancy;
 using Construction.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
 
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<WorkPackage> WorkPackages => Set<WorkPackage>();
+    public DbSet<ProjectZone> Zones => Set<ProjectZone>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

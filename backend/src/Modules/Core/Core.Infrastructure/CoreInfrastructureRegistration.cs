@@ -1,3 +1,7 @@
+using Construction.Core.Contracts.Queries;
+using Construction.Core.Core.Application.Ports;
+using Construction.Core.Infrastructure.Adapters;
+using Construction.Core.Infrastructure.Application;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
@@ -26,6 +30,9 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<AuditSaveChangesInterceptor>(),
                 sp.GetRequiredService<TenantSessionInterceptor>(),
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
+
+        services.AddScoped<IZoneService, ZoneService>();
+        services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
 
         return services;
     }

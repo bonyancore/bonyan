@@ -1,4 +1,5 @@
 using Construction.Modules;
+using Construction.Core;
 using Construction.Procurement;
 using Construction.Platform;
 using Microsoft.AspNetCore.Routing;
@@ -13,6 +14,7 @@ public static class AppModules
     {
         services.AddModule<PlatformModule>(config);
         services.AddModule<ProcurementModule>(config);
+        services.AddModule<CoreModule>(config);
         return services;
     }
 

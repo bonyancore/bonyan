@@ -264,6 +264,9 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("ResponsibleUserId")
                         .HasDatabaseName("ix_work_packages_responsible_user_id");
 
+                    b.HasIndex("ZoneId")
+                        .HasDatabaseName("ix_work_packages_zone_id");
+
                     b.HasIndex("ProjectId", "Status")
                         .HasDatabaseName("ix_work_packages_project_id_status");
 
@@ -293,6 +296,124 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Zones.ProjectZone", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Depth")
+                        .HasColumnType("integer")
+                        .HasColumnName("depth");
+
+                    b.Property<decimal?>("GrossAreaM2")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("gross_area_m2");
+
+                    b.Property<int?>("LevelNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("level_no");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("path");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("ZoneType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("zone_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_zones");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_zones_parent_id");
+
+                    b.HasIndex("ProjectId", "Path")
+                        .HasDatabaseName("ix_zones_project_path");
+
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("ProjectId", "Path"), new[] { null, "text_pattern_ops" });
+
+                    b.HasIndex("TenantId", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_zones_tenant_id_id");
+
+                    b.HasIndex("ProjectId", "ParentId", "SortOrder")
+                        .HasDatabaseName("ix_zones_project_parent_sort");
+
+                    b.HasIndex("TenantId", "ProjectId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_zones_tenant_project_code");
+
+                    b.ToTable("zones", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_zones_depth", "depth BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_zones_status", "status IN ('active', 'archived')");
+
+                            t.HasCheckConstraint("ck_zones_zone_type", "zone_type IN ('phase', 'building', 'floor', 'area', 'unit', 'external')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.WorkPackages.WorkPackage", b =>
                 {
                     b.HasOne("Construction.Core.Core.Domain.WorkPackages.WorkPackage", null)
@@ -301,6 +422,12 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_work_packages_work_packages_parent_id");
 
+                    b.HasOne("Construction.Core.Core.Domain.Zones.ProjectZone", null)
+                        .WithMany()
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_packages_zones_zone_id");
+
                     b.HasOne("Construction.Core.Core.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ProjectId")
@@ -308,6 +435,23 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_work_packages_projects_tenant_id_project_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Zones.ProjectZone", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Zones.ProjectZone", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_zones_zones_parent_id");
+
+                    b.HasOne("Construction.Core.Core.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_zones_projects_tenant_id_project_id");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,7 +1,7 @@
 using Construction.Core.Core.Domain.Projects;
-using Construction.Persistence.ValueConverters;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Construction.Core.Core.Domain.WorkPackages;
+using Construction.Core.Core.Domain.Zones;
+using Construction.Persistence.ValueConverters;
 using Construction.Kernel.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -63,6 +63,11 @@ internal sealed class WorkPackageConfiguration : IEntityTypeConfiguration<WorkPa
         b.HasOne<WorkPackage>()
             .WithMany()
             .HasForeignKey(wp => wp.ParentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        b.HasOne<ProjectZone>()
+            .WithMany()
+            .HasForeignKey(wp => wp.ZoneId)
             .OnDelete(DeleteBehavior.Restrict);
 
         b.HasIndex(wp => new { wp.TenantId, wp.Id }).IsUnique();
