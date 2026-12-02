@@ -90,7 +90,6 @@ internal static class CoreApiIfMatch
         {
             Status = statusCode,
             Title  = code,
-            Title = code,
             Detail = detail
         };
         problem.Extensions["code"] = code;
