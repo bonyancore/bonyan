@@ -8,9 +8,9 @@ public static class CoreApiRegistration
 {
     public static IEndpointRouteBuilder MapCoreEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/core")
-            .WithTags("Core");
-
+        var group = app.MapGroup("/api/v1/core").WithTags("Core");
+        group.MapProjectEndpoints();
+        group.MapWorkPackageEndpoints();
         return app;
     }
 }

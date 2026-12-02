@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProjectCreatedV1",
+  "description": "Event emitted when a new project is created in the Core module",
+  "type": "object",
+  "properties": {
+    "projectId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier of the created project"
+    },
+    "code": {
+      "type": "string",
+      "description": "Project code generated from PRJ number series"
+    },
+    "nameAr": {
+      "type": "string",
+      "description": "Arabic name of the project"
+    },
+    "projectType": {
+      "type": "string",
+      "enum": ["infrastructure", "building", "industrial", "residential"],
+      "description": "Type of the project"
+    },
+    "contractCurrency": {
+      "type": "string",
+      "description": "Currency code for the project contract"
+    },
+    "clientPartyId": {
+      "type": ["string", "null"],
+      "format": "uuid",
+      "description": "Client party identifier if specified"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "setup", "active", "on_hold", "closing", "closed", "cancelled"],
+      "description": "Current status of the project"
+    },
+    "origin": {
+      "type": "string",
+      "enum": ["manual", "tender"],
+      "description": "Origin type of the project"
+    }
+  },
+  "required": ["projectId", "code", "nameAr", "projectType", "contractCurrency", "status", "origin"],
+  "additionalProperties": false
+}

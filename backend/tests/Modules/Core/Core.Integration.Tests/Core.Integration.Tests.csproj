@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <NoWarn>$(NoWarn);CA1707</NoWarn>
@@ -16,6 +17,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +25,9 @@
     <ProjectReference Include="..\..\..\..\src\Shared\Construction.Modules\Construction.Modules.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Core\Core.Infrastructure\Core.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Core\Core.Module\Core.Module.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Core\Core.Core\Core.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Core\Core.Contracts\Core.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Platform\Platform.Contracts\Platform.Contracts.csproj" />
   </ItemGroup>
 
 </Project>
