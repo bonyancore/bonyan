@@ -12,7 +12,7 @@ runs, and every third-party action pinned to a full commit SHA.
 | `database-tests` | every test (including the live PostgreSQL suites) runs against PostgreSQL 18 with the real `app` / `cc_outbox_dispatcher` roles | a test fails, a database test is skipped, or fewer database tests run than the floor below |
 | `quality-gate` | the grep-able clean-code rules of plan §4.2 hold for the changed files, and the gate's own fixtures prove each rule fires | a new violation, or the fixtures stop proving the rules |
 | `architecture` | `*.Core` has no EF Core/ASP.NET, modules talk only through `*.Contracts`, shared assemblies reference no module, `IModule.Code` is unique, error codes are prefixed, endpoints carry module metadata | a reflection rule breaks |
-| `format` | `dotnet format --verify-no-changes` | formatting drift |
+| `format` | `dotnet format --verify-no-changes` on the `.cs` files the PR touches | formatting drift in the changed files (repository-wide drift from earlier tickets is listed in §4, it does not block unrelated PRs) |
 | `vulnerable-packages` | no direct or transitive NuGet package has a known vulnerability | a vulnerable package is referenced |
 | `openapi-and-contracts` | the committed OpenAPI snapshot matches the host, every operation has `summary` + `x-permission`, and every event schema is valid and uses only enforced keywords | an unapproved API change, a missing summary/permission, an invalid or unverifiable schema |
 
@@ -69,13 +69,26 @@ The scripts resolve Python through `scripts/lib/python.sh`, so they work both on
    visible in the log.
 5. Commit the regenerated `contracts/openapi/construction.v1.json` with the code change.
 
-## 4. Quality-gate allowlist policy
+## 4. Baselines that are already red on `main`
+
+`main` carries formatting drift from earlier tickets (measured on a clean LF checkout of the
+branch base): `Core.Contracts/ErrorCodes.cs` and `Core.Contracts/Permissions.cs` (whitespace),
+`Core.Infrastructure/Persistence/Configurations/CostCodeConfiguration.cs` (whitespace),
+`Core.Core/Application/Ports/IProjectService.cs` and `IWorkPackageService.cs` (final newline).
+These belong to the Core module owner (D3). The `format` job therefore verifies the files the PR
+touches, and a PR that fixes drift elsewhere is welcome but not required.
+
+Windows note: a working copy checked out before `.gitattributes` landed still has CRLF on disk, so
+`dotnet format` reports ~50 000 `ENDOFLINE` errors locally while the index is 100 % LF. Verify with
+`git ls-files --eol` (expect `i/lf`) before treating those as real; CI checks out LF.
+
+## 5. Quality-gate allowlist policy
 
 `scripts/quality-gate.allowlist` holds **one line per pre-existing violation**, format
 `path|rule|reason`. It records debt found on `main`; it never approves new code. A new violation
 must be fixed. Remove an entry in the same PR that fixes the violation.
 
-## 5. Branch protection (a human does this; files cannot)
+## 6. Branch protection (a human does this; files cannot)
 
 On `main`, enable:
 
@@ -89,7 +102,7 @@ On `main`, enable:
 6. Block force-pushes and branch deletion.
 7. Do not add repository secrets for forks: the workflow needs none.
 
-## 6. When a gate is red
+## 7. When a gate is red
 
 | Symptom | First thing to check |
 |---|---|

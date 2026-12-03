@@ -50,6 +50,7 @@ report file, the gates and the security checklist.
 | Steps B1.8 event-schema gate (naming + only supported keywords) | steps B1.8 | `scripts/ci/check-events.sh`, `check_events.py` | passes over `contracts/events` (0 schemas today) |
 | Plan §5.1 workflow hardening (`permissions: contents: read`, SHA-pinned actions, no `pull_request_target`, no `github.event.*` in `run:`, concurrency, timeouts) | plan §5.1 + T-211-S01 | `.github/workflows/ci.yml` | manual review + `actionlint` 1.7.7 (exit 0) |
 | Plan §5.1 dependabot, PR template, CODEOWNERS, runbook | plan §5.1 | `.github/dependabot.yml`, `.github/pull_request_template.md`, `.github/CODEOWNERS`, `docs/runbooks/ci.md` | files reviewed; branch-protection steps written for the human |
+| Plan §5.1 format gate, without reformatting other teams' modules | plan §5.1 + §3 rule 5 | `ci.yml` (`format` job, `--include` of the changed `.cs` files) | verified on a clean LF checkout: 0 errors in the branch's files; repo-wide drift recorded as G-211-7 |
 | Discovery rule of steps B1.6: "every public endpoint group carries module-code metadata" | steps B1.6 | metadata added to the six Platform groups + the outbox lag route; `Platform.Api.csproj` now references `Construction.Modules` | `Every_module_endpoint_carries_ModuleCodeEndpointMetadata` passes for all 91 operations |
 
 **Relied on digest:** none of the rules implemented here come from a Notion-only source; this ticket
@@ -155,6 +156,12 @@ contract record).
 - `bash scripts/quality-gate.sh --files <12 changed .cs/.csproj>` → 0 violations.
 - `actionlint` 1.7.7 (checksum `7f12f1801bca3d480d67aaf7774f4c2a6359a3ca8eebe382c95c10c9704aa731`
   verified against the release checksums) → no findings on `ci.yml`.
+- `dotnet format <solution> --verify-no-changes --include <the 11 .cs files this branch touches>`, run
+  on a **clean LF clone** of the branch: 0 errors. Two real defects were fixed to get there: the UTF-8
+  BOM on `Platform.Contracts/Class1.cs` (`CHARSET`) and a missing final newline in
+  `Platform.Api/Endpoints/RbacEndpoints.cs` (`FINALNEWLINE`).
+- `dotnet list <solution> package --vulnerable --include-transitive`: no vulnerable package in any of
+  the 15 projects.
 - No `TODO`/`FIXME`, no `#pragma warning disable`, no `Thread.Sleep`, no `Console.Write` in the
   added C#.
 
@@ -169,6 +176,7 @@ contract record).
 | D-211-5 | Database-test floor `LIVE_DB_MIN: 93` (measured), parsed by `assert-no-skipped.py` | none | D2 |
 | D-211-6 | An API change needs the repository variable `API_CHANGE_APPROVED=true`; the job prints a warning when it is used | compare only `paths` | architect |
 | D-211-7 | `contracts/events` is empty today, so the event gate passes vacuously and prints the count; CST-206 makes it bite | keep sample schemas | architect |
+| D-211-8 | The `format` job checks only the `.cs` files the PR changes (`dotnet format --include`), because `main` itself is not format-clean and plan §3 rule 5 forbids editing other teams' modules. The quality-gate fixtures are excluded (deliberately malformed) | reformat the whole repository in a separate commit | architect |
 
 ## 11. Gaps and risks
 
@@ -180,6 +188,7 @@ contract record).
 | G-211-4 | Dependabot config, CODEOWNERS handles and branch protection are not testable from the repository; handles are placeholders (`@architect`, `@D2`, `@D1`…) | a human must set the real handles and switch on the seven required checks | human |
 | G-211-5 | The `openapi-and-contracts` job depends on a repository variable; if a maintainer never sets it, a deliberate API change stays red | documented in `docs/runbooks/ci.md` §3 | architect |
 | G-211-6 | Pre-existing debt is allow-listed (79 entries) rather than fixed; each line is recorded as debt with a reason | the gate cannot regress, but the debt remains | owners of each file |
+| G-211-7 | **`main` is not format-clean**: on a clean LF checkout `dotnet format --verify-no-changes` reports 135 `WHITESPACE` and 7 `FINALNEWLINE` errors, all in Core files from COR-105/COR-106 (`Core.Contracts/ErrorCodes.cs`, `Permissions.cs`, `CostCodeConfiguration.cs`, `IProjectService.cs`, `IWorkPackageService.cs`, …). The gate is therefore scoped to changed files | nobody can run a whole-repo format check yet; the Core owner should reformat | D3, then flip the job to whole-solution |
 
 ## 12. How to review
 
