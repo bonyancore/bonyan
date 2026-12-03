@@ -19,7 +19,8 @@ public static class AuthEndpoints
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/auth")
-            .WithTags("Platform Auth");
+            .WithTags("Platform Auth")
+            .WithMetadata(new Construction.Modules.ModuleCodeEndpointMetadata("platform"));
 
         // POST /api/v1/platform/auth/login
         group.MapPost("/login", async (
@@ -40,7 +41,8 @@ public static class AuthEndpoints
             return Results.Ok(result.Value);
         })
         .AllowAnonymous()
-        .WithName("Login");
+        .WithName("Login")
+        .WithSummary("Start a session with credentials");
 
         // POST /api/v1/platform/auth/refresh
         group.MapPost("/refresh", async (
@@ -61,7 +63,8 @@ public static class AuthEndpoints
             return Results.Ok(result.Value);
         })
         .AllowAnonymous()
-        .WithName("RefreshToken");
+        .WithName("RefreshToken")
+        .WithSummary("Rotate a refresh token into a new session");
 
         // POST /api/v1/platform/auth/logout
         group.MapPost("/logout", async (
@@ -91,7 +94,8 @@ public static class AuthEndpoints
             return Results.NoContent();
         })
         .RequireAuthorization()
-        .WithName("Logout");
+        .WithName("Logout")
+        .WithSummary("Revoke the current session");
 
         // GET /api/v1/platform/auth/me
         group.MapGet("/me", async (
@@ -116,7 +120,8 @@ public static class AuthEndpoints
             return Results.Ok(result.Value);
         })
         .RequireAuthorization()
-        .WithName("GetCurrentUser");
+        .WithName("GetCurrentUser")
+        .WithSummary("Get the authenticated user's profile");
 
         return endpoints;
     }

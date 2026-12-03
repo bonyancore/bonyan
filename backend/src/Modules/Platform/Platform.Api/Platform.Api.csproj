@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
     <ProjectReference Include="..\Platform.Contracts\Platform.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Construction.Modules\Construction.Modules.csproj" />
     <ProjectReference Include="..\..\..\Shared\Construction.Web\Construction.Web.csproj" />
   </ItemGroup>
 
