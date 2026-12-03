@@ -1,6 +1,7 @@
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Contracts.Events;
 using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Core.Domain.Zones;
 using Construction.Core.Infrastructure.Application;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Core.Integration.Tests.Persistence;
@@ -47,6 +48,36 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         return project;
     }
 
+    /// <summary>
+    /// COR-104 added a foreign key from work_packages.zone_id to core.zones, so a work package
+    /// that names a zone must name one that exists. Tests that exercise the zone path seed a real
+    /// zone instead of passing an arbitrary Guid.
+    /// </summary>
+    private static async Task<ProjectZone> SeedSetupZoneAsync(
+        CoreDbContext db, TenantId tenantId, Guid projectId)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        var zone = ProjectZone.Create(
+            Guid.NewGuid(),
+            tenantId,
+            projectId,
+            $"Z{suffix}",
+            "منطقة تكامل تجريبي",
+            ZoneType.Building,
+            path: $"/Z{suffix}",
+            depth: 1,
+            sortOrder: 1,
+            nameEn: "Integration Test Zone",
+            levelNo: 0,
+            grossAreaM2: 100.0000m);
+        zone.CreatedAt = DateTime.UtcNow;
+        zone.UpdatedAt = DateTime.UtcNow;
+
+        db.Zones.Add(zone);
+        await db.SaveChangesAsync();
+        return zone;
+    }
+
     [DockerFact]
     public async Task CreateWorkPackage_IntegrationTest()
     {
@@ -55,6 +86,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var outbox = new TestOutbox();
         var clock = new TestClock();
         var project = await SeedSetupProjectAsync(dbContext, tenantContext.Current);
+        var zone = await SeedSetupZoneAsync(dbContext, tenantContext.Current, project.Id);
 
         var actorId = Guid.NewGuid();
         var request = new CreateWorkPackageRequest(
@@ -64,7 +96,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
             NameEn: "Integration Test Work Package",
             ProgressMethod: "quantity",
             IsTimeRelated: true,
-            ZoneId: Guid.NewGuid(),
+            ZoneId: zone.Id,
             ParentId: null,
             DefaultUnitCode: "M2",
             ResponsibleUserId: Guid.NewGuid());
@@ -86,6 +118,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         Assert.NotNull(savedWorkPackage);
         Assert.Equal(result.Value.Code, savedWorkPackage.Code);
         Assert.Equal(result.Value.NameAr, savedWorkPackage.NameAr);
+        Assert.Equal(zone.Id, savedWorkPackage.ZoneId);
 
         var workPackageEvent = outbox.PublishedEvents
             .OfType<WorkPackageCreatedV1>()
