@@ -40,6 +40,8 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         services.AddScoped<IUnitService, UnitService>();
         services.AddScoped<IUnitConverter, UnitConverterAdapter>();
+        services.AddScoped<ICostCodeService, CostCodeService>();
+        services.AddScoped<ICostCodeDirectory, CostCodeDirectoryAdapter>();
         // Register outbox event types and application services
         services.AddSingleton<IOutboxEventTypeRegistration, CoreOutboxEventTypeRegistration>();
         services.AddScoped<IProjectService>(sp =>

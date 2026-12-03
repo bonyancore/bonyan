@@ -23,6 +23,139 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.CostCodes.CostCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .HasColumnType("text")
+                        .HasColumnName("category");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DefaultUnitCode")
+                        .HasColumnType("text")
+                        .HasColumnName("default_unit_code");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsCustomized")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_customized");
+
+                    b.Property<bool>("IsPostable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_postable");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer")
+                        .HasColumnName("level");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("path");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("SeedKey")
+                        .HasColumnType("text")
+                        .HasColumnName("seed_key");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cost_codes");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_cost_codes_tenant_id_id");
+
+                    b.HasIndex("SeedKey")
+                        .HasDatabaseName("ix_cost_codes_seed_key");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_cost_codes_tenant_code");
+
+                    b.HasIndex("TenantId", "DefaultUnitCode")
+                        .HasDatabaseName("ix_cost_codes_tenant_id_default_unit_code");
+
+                    b.HasIndex("TenantId", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cost_codes_tenant_id_id");
+
+                    b.HasIndex("TenantId", "Path")
+                        .HasDatabaseName("ix_cost_codes_tenant_path");
+
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("TenantId", "Path"), new[] { null, "text_pattern_ops" });
+
+                    b.HasIndex("TenantId", "ParentId", "SortOrder")
+                        .HasDatabaseName("ix_cost_codes_tenant_parent_sort");
+
+                    b.HasIndex("TenantId", "TradeId", "Category")
+                        .HasDatabaseName("ix_cost_codes_tenant_trade_category");
+
+                    b.ToTable("cost_codes", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_cost_codes_category", "category IS NULL OR category IN ('material','labour','subcontract','equipment','other')");
+
+                            t.HasCheckConstraint("ck_cost_codes_level", "level BETWEEN 1 AND 6");
+
+                            t.HasCheckConstraint("ck_cost_codes_postable_needs_category", "NOT (is_postable AND category IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Projects.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -701,6 +834,23 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         {
                             t.ExcludeFromMigrations();
                         });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.CostCodes.CostCode", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefaultUnitCode")
+                        .HasPrincipalKey("TenantId", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cost_codes_units_tenant_id_default_unit_code");
+
+                    b.HasOne("Construction.Core.Core.Domain.CostCodes.CostCode", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ParentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cost_codes_cost_codes_tenant_id_parent_id");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Units.Unit", b =>

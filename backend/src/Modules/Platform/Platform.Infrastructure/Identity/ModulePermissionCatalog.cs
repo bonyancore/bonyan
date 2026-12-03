@@ -21,7 +21,9 @@ public static class ModulePermissionCatalog
             ["core.work_package.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.work_package.manage"] = ["tenant_admin", "project_manager", "superintendent"],
             ["core.unit.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
-            ["core.unit.manage"] = ["tenant_admin", "owner_executive", "project_manager", "cost_qs_engineer"]
+            ["core.unit.manage"] = ["tenant_admin", "owner_executive", "project_manager", "cost_qs_engineer"],
+            ["core.cost_code.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "estimator"],
+            ["core.cost_code.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer", "finance_controller"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -80,7 +82,13 @@ public static class ModulePermissionCatalog
             "عرض وحدات القياس", "View Units of Measure", "View the unit catalogue and run quantity conversions"),
         new(
             "core.unit.manage", "core", "unit", "manage",
-            "إدارة وحدات القياس", "Manage Units of Measure", "Create, update, deactivate, and configure unit conversions")
+            "إدارة وحدات القياس", "Manage Units of Measure", "Create, update, deactivate, and configure unit conversions"),
+        new(
+            "core.cost_code.view", "core", "cost_code", "view",
+            "عرض أكواد التكلفة", "View Cost Codes", "View the cost code tree and its details"),
+        new(
+            "core.cost_code.manage", "core", "cost_code", "manage",
+            "إدارة أكواد التكلفة", "Manage Cost Codes", "Create, update, deactivate, and reactivate cost codes")
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

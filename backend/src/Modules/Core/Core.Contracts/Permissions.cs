@@ -15,4 +15,7 @@ public static class CorePermissions
 
     public const string UnitView   = "core.unit.view";
     public const string UnitManage = "core.unit.manage";
+
+    public const string CostCodeView   = "core.cost_code.view";
+    public const string CostCodeManage = "core.cost_code.manage";
 }
