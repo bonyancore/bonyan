@@ -19,7 +19,7 @@ runs, and every third-party action pinned to a full commit SHA.
 Database-test floor (used by `scripts/ci/assert-no-skipped.py`):
 
 ```text
-LIVE_DB_MIN: 0
+LIVE_DB_MIN: 93
 ```
 
 Raise this number whenever live-database coverage grows; never lower it to make a run green.
