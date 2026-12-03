@@ -162,6 +162,21 @@ public sealed class CostBudget : ITenantScopedEntity, IAuditableEntity, IConcurr
         Number = number.Trim();
     }
 
+    /// <summary>
+    /// Records the approval instance created in the same transaction as the submission (D-201-6),
+    /// so the reference can never point at an instance that was rolled back.
+    /// </summary>
+    public void AttachApprovalInstance(Guid approvalInstanceId)
+    {
+        if (approvalInstanceId == Guid.Empty)
+            throw new ArgumentException("Approval instance id cannot be empty.", nameof(approvalInstanceId));
+
+        if (Status != BudgetStatus.Submitted)
+            throw new DomainRuleViolation("cost.invalid_state_transition");
+
+        ApprovalInstanceId = approvalInstanceId;
+    }
+
     public void MarkSubmittedBy(Guid actorId, DateTimeOffset at)
     {
         if (Status != BudgetStatus.Submitted)

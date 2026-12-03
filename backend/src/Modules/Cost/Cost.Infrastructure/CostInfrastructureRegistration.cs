@@ -1,3 +1,4 @@
+using Construction.Cost.Core.Application.Budgets;
 using Construction.Cost.Infrastructure.Persistence;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
@@ -33,6 +34,8 @@ public static class CostInfrastructureRegistration
                 sp.GetRequiredService<AuditSaveChangesInterceptor>(),
                 sp.GetRequiredService<TenantSessionInterceptor>(),
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
+
+        services.AddScoped<IBudgetService, Budgets.BudgetService>();
 
         return services;
     }

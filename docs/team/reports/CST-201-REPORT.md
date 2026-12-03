@@ -134,3 +134,55 @@ Construction.Cost.Integration.Tests   16 passed / 0 failed / 0 skipped
 Construction.Cost.Domain.Tests        29 passed / 0 failed / 0 skipped
 dotnet build backend/Construction.sln -warnaserror   0 warnings / 0 errors
 ```
+
+## Slice 10 — use cases and endpoints
+
+`IBudgetService` (`Cost.Core/Application`) with `BudgetService`
+(`Cost.Infrastructure/Budgets`) implements the six ticket operations. Submit is the only
+multi-service case and runs exactly as D-201-6 records: domain transition → approval instance
+(`RequestInTransactionAsync`) → `BUD` number (last) → `SaveChanges` → commit, with an explicit
+rollback on every failure path.
+
+| Operation | Port / endpoint | Permission | If-Match |
+|---|---|---|---|
+| Create draft | `POST /api/v1/cost/budgets` | `cost.budget.create` | — |
+| New version | `POST /api/v1/cost/budgets/{id}/versions` | `cost.budget.create` | optional |
+| Replace lines | `PUT /api/v1/cost/budgets/{id}/lines` | `cost.budget.update` | required (428/412) |
+| Remove line | `DELETE /api/v1/cost/budgets/{id}/lines/{lineId}` | `cost.budget.update` | required |
+| Submit | `POST /api/v1/cost/budgets/{id}/submit` | `cost.budget.submit` | optional |
+| Cancel | `POST /api/v1/cost/budgets/{id}/cancel` | `cost.budget.cancel` | required |
+| Read | `GET /api/v1/cost/budgets/{id}` | `cost.budget.view` | — |
+
+Errors are `application/problem+json` with the stable code (`cost.draft_exists`,
+`cost.budget_incomplete`, `cost.budget_not_editable`, `cost.invalid_state_transition`,
+`platform.precondition_failed`). Concurrent create requests are settled by the partial unique index
+(`23505` → `cost.draft_exists`), not by a pre-check alone.
+
+### Evidence
+
+```
+Construction.Cost.Integration.Tests  26 passed / 0 failed / 0 skipped   (real PostgreSQL)
+Construction.Cost.Domain.Tests       29 passed / 0 failed / 0 skipped
+whole solution (dotnet test backend/Construction.sln)   exit 0, 0 failed in every assembly
+dotnet build backend/Construction.sln -warnaserror      0 warnings / 0 errors
+```
+
+New service-level tests: create starts v1 draft with no lines · a second draft for the same project
+is `cost.draft_exists` · replace lines recomputes the total from the lines (176.0000) · remove line
+drops it and recomputes · **submit allocates `BUD-`\*, sets `ApprovalInstanceId` and leaves exactly one
+`platform.approval_instances` row** · stale row version is a precondition failure · submit without
+lines is `cost.budget_incomplete` · cancel then submit is `cost.invalid_state_transition` · replace on
+a cancelled budget is `cost.budget_not_editable` · another tenant gets `cost.budget_not_found`.
+
+Approval policies are tenant data (PLT-205), so the submit test provisions a real
+`cost.budget` / `SAR` policy through `IApprovalService.CreatePolicyAsync` before submitting — no
+policy rows are injected as raw SQL.
+
+### Open items
+
+- **G-201-2 / D-201-10**: reference verification against the Core catalogue is not wired, so submit
+  calls `Submit(allowUnverifiedReferences: true)`. The rule stays enforced in the aggregate and must be
+  switched off once the Core gateway slice lands.
+- Approval **outcome** consumption (approved/rejected → `MarkApproved`/`MarkRejected`, superseding the
+  previous version) and the remaining I04–I16/C01–C05/E01–E14/S01–S06 matrix are the next slice, as is
+  the audit pack and the `x-permission` wiring check.

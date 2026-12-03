@@ -9,8 +9,10 @@ public static class CostApiRegistration
 {
     public static IEndpointRouteBuilder MapCostEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/cost").WithMetadata(new ModuleCodeEndpointMetadata(ModuleInfo.Code));
-        _ = group;
+        _ = app.MapGroup("/api/v1/cost").WithMetadata(new ModuleCodeEndpointMetadata(ModuleInfo.Code));
+
+        app.MapBudgetEndpoints();
+
         return app;
     }
 }
