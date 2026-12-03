@@ -1,0 +1,3179 @@
+{
+  "components": {
+    "schemas": {
+      "ActivateProjectRequest": {
+        "properties": {
+          "actualStartDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "actualStartDate"
+        ],
+        "type": "object"
+      },
+      "ApprovalDecisionRequest": {
+        "properties": {
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "comment"
+        ],
+        "type": "object"
+      },
+      "ApprovalSimulationRequest": {
+        "properties": {
+          "amount": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "onDate": {
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recordType": {
+            "type": "string"
+          },
+          "trade": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "recordType",
+          "amount",
+          "currency",
+          "projectId",
+          "trade",
+          "onDate"
+        ],
+        "type": "object"
+      },
+      "AssignUserRolesRequest": {
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/UserRoleAssignmentInput"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "type": "object"
+      },
+      "CloseProjectRequest": {
+        "properties": {
+          "actualEndDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "actualEndDate"
+        ],
+        "type": "object"
+      },
+      "CreateApprovalPolicyRequest": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "format": "date",
+            "type": "string"
+          },
+          "effectiveTo": {
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "default": true,
+            "type": "boolean"
+          },
+          "maxAmount": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "minAmount": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "priority": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "projectId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recordType": {
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CreateApprovalStepRequest"
+            },
+            "type": "array"
+          },
+          "trade": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "recordType",
+          "minAmount",
+          "maxAmount",
+          "currency",
+          "projectId",
+          "trade",
+          "priority",
+          "effectiveFrom",
+          "effectiveTo",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "CreateApprovalStepRequest": {
+        "properties": {
+          "approverIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "approverSource": {
+            "type": "string"
+          },
+          "limitAmount": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "approverSource",
+          "approverIds",
+          "limitAmount"
+        ],
+        "type": "object"
+      },
+      "CreateFileLinkRequest": {
+        "properties": {
+          "caption": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "linkRole": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "entityType",
+          "entityId",
+          "linkRole",
+          "caption"
+        ],
+        "type": "object"
+      },
+      "CreateProjectRequest": {
+        "properties": {
+          "clientPartyId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractCurrency": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plannedEndDate": {
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plannedStartDate": {
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nameAr",
+          "projectType",
+          "contractCurrency"
+        ],
+        "type": "object"
+      },
+      "CreatePurchaseRequest": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CreatePurchaseRequestLine"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priority": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId",
+          "currency",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "CreatePurchaseRequestLine": {
+        "properties": {
+          "costCodeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "estimatedUnitPrice": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "itemDescription": {
+            "type": "string"
+          },
+          "materialId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "neededByDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "quantity": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "workPackageId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "zoneId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "workPackageId",
+          "costCodeId",
+          "materialId",
+          "itemDescription",
+          "quantity",
+          "unitCode",
+          "neededByDate",
+          "estimatedUnitPrice"
+        ],
+        "type": "object"
+      },
+      "CreateRoleRequest": {
+        "properties": {
+          "cloneFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "nameAr",
+          "nameEn"
+        ],
+        "type": "object"
+      },
+      "CreateUploadRequest": {
+        "properties": {
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "entityId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sha256": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "contentType",
+          "sizeBytes",
+          "category",
+          "originalName",
+          "sha256",
+          "clientRef",
+          "projectId",
+          "entityType",
+          "entityId",
+          "visibility"
+        ],
+        "type": "object"
+      },
+      "CreateWorkPackageRequest": {
+        "properties": {
+          "defaultUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isTimeRelated": {
+            "type": "boolean"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "parentId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "progressMethod": {
+            "type": "string"
+          },
+          "projectId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "responsibleUserId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tradeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "zoneId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "projectId",
+          "tradeId",
+          "nameAr",
+          "nameEn",
+          "progressMethod",
+          "isTimeRelated"
+        ],
+        "type": "object"
+      },
+      "CreateZoneRequest": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "grossAreaM2": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "levelNo": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "sortOrder": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "zoneType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId",
+          "code",
+          "nameAr",
+          "zoneType",
+          "sortOrder"
+        ],
+        "type": "object"
+      },
+      "DiscardDeadOutboxRequest": {
+        "properties": {
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "type": "object"
+      },
+      "LoginRequest": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "mfaCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
+      "MessagingTestRequest": {
+        "properties": {
+          "eventId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "tenantId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId",
+          "tenantId",
+          "message"
+        ],
+        "type": "object"
+      },
+      "MoveZoneRequest": {
+        "properties": {
+          "newParentId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "newParentId",
+          "sortOrder"
+        ],
+        "type": "object"
+      },
+      "ProjectStateActionRequest": {
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "RefreshTokenRequest": {
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refreshToken"
+        ],
+        "type": "object"
+      },
+      "RenameZoneRequest": {
+        "properties": {
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "nameAr"
+        ],
+        "type": "object"
+      },
+      "ReplayDeadOutboxRequest": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "RoleLimitInput": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "isUnlimited": {
+            "default": false,
+            "type": "boolean"
+          },
+          "maxAmount": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "recordType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recordType",
+          "maxAmount",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "RolePermissionGrantInput": {
+        "properties": {
+          "fieldScope": {
+            "default": "all",
+            "type": "string"
+          },
+          "permissionCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "permissionCode"
+        ],
+        "type": "object"
+      },
+      "SetRoleLimitsRequest": {
+        "properties": {
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/RoleLimitInput"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "limits"
+        ],
+        "type": "object"
+      },
+      "SetRolePermissionsRequest": {
+        "properties": {
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/RolePermissionGrantInput"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "UpdateNotificationPreferenceRequest": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "digestMode": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "quietHoursFrom": {
+            "format": "time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quietHoursTo": {
+            "format": "time",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "category",
+          "channel",
+          "enabled",
+          "digestMode",
+          "quietHoursFrom",
+          "quietHoursTo"
+        ],
+        "type": "object"
+      },
+      "UpdateNumberSeriesRequest": {
+        "properties": {
+          "format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "padding": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startAt": {
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "format",
+          "padding",
+          "startAt",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "UpdateRoleRequest": {
+        "properties": {
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UserRoleAssignmentInput": {
+        "properties": {
+          "roleCode": {
+            "type": "string"
+          },
+          "validFrom": {
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validTo": {
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "roleCode"
+        ],
+        "type": "object"
+      },
+      "WorkPackageStateActionRequest": {
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "bearerFormat": "JWT",
+        "description": "Access token. The tenant is taken from the 'tid' claim, never from a header.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Bonyan construction ERP, modular monolith.",
+    "title": "Construction API",
+    "version": "v1"
+  },
+  "openapi": "3.1.1",
+  "paths": {
+    "/api/v1/core/projects": {
+      "post": {
+        "description": "Creates a new project with generated PRJ code. Requires core.project.create permission.",
+        "operationId": "CreateProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Create a new project",
+        "tags": [
+          "Core Projects"
+        ],
+        "x-permission": "core.project.create"
+      }
+    },
+    "/api/v1/core/projects/{id}": {
+      "get": {
+        "description": "Retrieves project details by ID. Requires core.project.view permission.",
+        "operationId": "GetProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Get project details",
+        "tags": [
+          "Core Projects"
+        ],
+        "x-permission": "core.project.view"
+      }
+    },
+    "/api/v1/core/projects/{id}/activate": {
+      "post": {
+        "description": "Activates a project and sets actual start date. Requires core.project.manage permission and If-Match header for concurrency.",
+        "operationId": "ActivateProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Activate a project",
+        "tags": [
+          "Core Projects"
+        ],
+        "x-permission": "core.project.manage"
+      }
+    },
+    "/api/v1/core/projects/{id}/begin-closing": {
+      "post": {
+        "description": "Initiates project closing process. Requires core.project.close permission and If-Match header for concurrency.",
+        "operationId": "BeginClosingProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Begin project closing process",
+        "tags": [
+          "Core Projects"
+        ],
+        "x-permission": "core.project.close"
+      }
+    },
+    "/api/v1/core/projects/{id}/cancel": {
+      "post": {
+        "description": "Cancels a project. Requires core.project.manage permission and If-Match header for concurrency.",
+        "operationId": "CancelProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Cancel a project",
+        "tags": [
+          "Core Projects"
+        ],
+        "x-permission": "core.project.manage"
+      }
+    },
+    "/api/v1/core/projects/{id}/close": {
+      "post": {
+        "description": "Closes a project. Requires core.project.close permission and If-Match header for concurrency.",
+        "operationId": "CloseProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Close a project",
+        "tags": [
+          "Core Projects"
+        ],
+        "x-permission": "core.project.close"
+      }
+    },
+    "/api/v1/core/projects/{id}/hold": {
+      "post": {
+        "description": "Puts a project on hold. Requires core.project.manage permission and If-Match header for concurrency.",
+        "operationId": "HoldProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectStateActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Put project on hold",
+        "tags": [
+          "Core Projects"
+        ],
+        "x-permission": "core.project.manage"
+      }
+    },
+    "/api/v1/core/projects/{id}/reopen": {
+      "post": {
+        "description": "Reopens a closed project. Requires core.project.reopen permission and If-Match header for concurrency.",
+        "operationId": "ReopenProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectStateActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Reopen a closed project",
+        "tags": [
+          "Core Projects"
+        ],
+        "x-permission": "core.project.reopen"
+      }
+    },
+    "/api/v1/core/projects/{id}/resume": {
+      "post": {
+        "description": "Resumes a project from hold status. Requires core.project.manage permission and If-Match header for concurrency.",
+        "operationId": "ResumeProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Resume a project from hold",
+        "tags": [
+          "Core Projects"
+        ],
+        "x-permission": "core.project.manage"
+      }
+    },
+    "/api/v1/core/projects/{id}/zones": {
+      "get": {
+        "description": "Returns all zones for the specified project ordered by depth, sort order, and code. Requires core.zone.view.",
+        "operationId": "GetZoneTree",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Get project zone hierarchy",
+        "tags": [
+          "Core Zones"
+        ],
+        "x-permission": "core.zone.view"
+      },
+      "post": {
+        "description": "Creates a new geographical zone (depth 1-5) within a project. Requires core.zone.manage.",
+        "operationId": "CreateZone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateZoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Create a project zone",
+        "tags": [
+          "Core Zones"
+        ],
+        "x-permission": "core.zone.manage"
+      }
+    },
+    "/api/v1/core/work-packages": {
+      "post": {
+        "description": "Creates a new work package under a project. Requires core.work_package.manage permission.",
+        "operationId": "CreateWorkPackage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkPackageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Create a new work package",
+        "tags": [
+          "Core Work Packages"
+        ],
+        "x-permission": "core.work_package.manage"
+      }
+    },
+    "/api/v1/core/work-packages/{id}": {
+      "get": {
+        "description": "Retrieves work package details by ID. Requires core.work_package.view permission.",
+        "operationId": "GetWorkPackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Get work package details",
+        "tags": [
+          "Core Work Packages"
+        ],
+        "x-permission": "core.work_package.view"
+      }
+    },
+    "/api/v1/core/work-packages/{id}/activate": {
+      "post": {
+        "description": "Activates a work package. Requires core.work_package.manage permission and If-Match header for concurrency.",
+        "operationId": "ActivateWorkPackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Activate a work package",
+        "tags": [
+          "Core Work Packages"
+        ],
+        "x-permission": "core.work_package.manage"
+      }
+    },
+    "/api/v1/core/work-packages/{id}/archive": {
+      "post": {
+        "description": "Archives a work package. Requires core.work_package.manage permission and If-Match header for concurrency.",
+        "operationId": "ArchiveWorkPackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Archive a work package",
+        "tags": [
+          "Core Work Packages"
+        ],
+        "x-permission": "core.work_package.manage"
+      }
+    },
+    "/api/v1/core/work-packages/{id}/complete": {
+      "post": {
+        "description": "Completes a work package. Requires core.work_package.manage permission and If-Match header for concurrency.",
+        "operationId": "CompleteWorkPackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Complete a work package",
+        "tags": [
+          "Core Work Packages"
+        ],
+        "x-permission": "core.work_package.manage"
+      }
+    },
+    "/api/v1/core/work-packages/{id}/hold": {
+      "post": {
+        "description": "Puts a work package on hold. Requires core.work_package.manage permission and If-Match header for concurrency.",
+        "operationId": "HoldWorkPackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkPackageStateActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Put work package on hold",
+        "tags": [
+          "Core Work Packages"
+        ],
+        "x-permission": "core.work_package.manage"
+      }
+    },
+    "/api/v1/core/work-packages/{id}/reopen": {
+      "post": {
+        "description": "Reopens a completed work package. Requires core.work_package.manage permission and If-Match header for concurrency.",
+        "operationId": "ReopenWorkPackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Reopen a completed work package",
+        "tags": [
+          "Core Work Packages"
+        ],
+        "x-permission": "core.work_package.manage"
+      }
+    },
+    "/api/v1/core/work-packages/{id}/resume": {
+      "post": {
+        "description": "Resumes a work package from hold status. Requires core.work_package.manage permission and If-Match header for concurrency.",
+        "operationId": "ResumeWorkPackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Resume a work package from hold",
+        "tags": [
+          "Core Work Packages"
+        ],
+        "x-permission": "core.work_package.manage"
+      }
+    },
+    "/api/v1/core/work-packages/{id}/unarchive": {
+      "post": {
+        "description": "Unarchives a work package. Requires core.work_package.manage permission and If-Match header for concurrency.",
+        "operationId": "UnarchiveWorkPackage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Unarchive a work package",
+        "tags": [
+          "Core Work Packages"
+        ],
+        "x-permission": "core.work_package.manage"
+      }
+    },
+    "/api/v1/core/zones/{zid}": {
+      "get": {
+        "description": "Retrieves a single zone by ID. Requires core.zone.view.",
+        "operationId": "GetZone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Get zone details",
+        "tags": [
+          "Core Zones"
+        ],
+        "x-permission": "core.zone.view"
+      },
+      "patch": {
+        "description": "Updates Arabic/English names for a zone. Requires core.zone.manage and If-Match header.",
+        "operationId": "RenameZone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameZoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Rename a project zone",
+        "tags": [
+          "Core Zones"
+        ],
+        "x-permission": "core.zone.manage"
+      }
+    },
+    "/api/v1/core/zones/{zid}/archive": {
+      "post": {
+        "description": "Archives a zone if it has no active child zones. Requires core.zone.manage.",
+        "operationId": "ArchiveZone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Archive a project zone",
+        "tags": [
+          "Core Zones"
+        ],
+        "x-permission": "core.zone.manage"
+      }
+    },
+    "/api/v1/core/zones/{zid}/move": {
+      "post": {
+        "description": "Moves a zone under a new parent and updates materialized path/depth. Fails if cycle, depth > 5, or used by active work packages. Requires core.zone.manage.",
+        "operationId": "MoveZone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveZoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Move a project zone",
+        "tags": [
+          "Core Zones"
+        ],
+        "x-permission": "core.zone.manage"
+      }
+    },
+    "/api/v1/platform/approvals/instances/{id}": {
+      "get": {
+        "description": "Requires platform.approval.view_all.",
+        "operationId": "GetApprovalInstance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Read an approval instance and its active step",
+        "tags": [
+          "Platform Approvals"
+        ],
+        "x-permission": "platform.approval.view_all"
+      }
+    },
+    "/api/v1/platform/approvals/instances/{id}/approve": {
+      "post": {
+        "description": "Segregation of duties is enforced server-side; the actor is never taken from the body. Requires platform.approval.decide.",
+        "operationId": "ApproveApprovalStep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Approve the active step (requires If-Match)",
+        "tags": [
+          "Platform Approvals"
+        ],
+        "x-permission": "platform.approval.decide"
+      }
+    },
+    "/api/v1/platform/approvals/instances/{id}/reject": {
+      "post": {
+        "description": "Segregation of duties is enforced server-side; the actor is never taken from the body. Requires platform.approval.decide.",
+        "operationId": "RejectApprovalStep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Reject the active step with a reason (requires If-Match)",
+        "tags": [
+          "Platform Approvals"
+        ],
+        "x-permission": "platform.approval.decide"
+      }
+    },
+    "/api/v1/platform/approvals/policies": {
+      "get": {
+        "description": "Requires platform.approval_policy.view.",
+        "operationId": "ListApprovalPolicies",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List tenant approval policies",
+        "tags": [
+          "Platform Approvals"
+        ],
+        "x-permission": "platform.approval_policy.view"
+      },
+      "post": {
+        "description": "Overlapping policies with equal specificity and priority are rejected. Requires platform.approval_policy.manage.",
+        "operationId": "CreateApprovalPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApprovalPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Create an approval policy with exactly one step",
+        "tags": [
+          "Platform Approvals"
+        ],
+        "x-permission": "platform.approval_policy.manage"
+      }
+    },
+    "/api/v1/platform/approvals/policies/simulate": {
+      "post": {
+        "description": "Requires platform.approval_policy.view. Writes nothing and emits no event.",
+        "operationId": "SimulateApprovalPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalSimulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Dry-run policy and approver selection (no writes)",
+        "tags": [
+          "Platform Approvals"
+        ],
+        "x-permission": "platform.approval_policy.view"
+      }
+    },
+    "/api/v1/platform/auth/login": {
+      "post": {
+        "operationId": "Login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Start a session with credentials",
+        "tags": [
+          "Platform Auth"
+        ],
+        "x-permission": "anonymous"
+      }
+    },
+    "/api/v1/platform/auth/logout": {
+      "post": {
+        "operationId": "Logout",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Revoke the current session",
+        "tags": [
+          "Platform Auth"
+        ],
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/auth/me": {
+      "get": {
+        "operationId": "GetCurrentUser",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Get the authenticated user's profile",
+        "tags": [
+          "Platform Auth"
+        ],
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/auth/refresh": {
+      "post": {
+        "operationId": "RefreshToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Rotate a refresh token into a new session",
+        "tags": [
+          "Platform Auth"
+        ],
+        "x-permission": "anonymous"
+      }
+    },
+    "/api/v1/platform/files/uploads": {
+      "post": {
+        "description": "Requires platform.file.upload. The storage key is server-generated.",
+        "operationId": "CreateFileUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Create an upload session and a short-lived pre-signed PUT URL",
+        "tags": [
+          "Platform Files"
+        ],
+        "x-permission": "platform.file.upload"
+      }
+    },
+    "/api/v1/platform/files/{id}": {
+      "delete": {
+        "description": "Legal hold and posted financial links block deletion. Requires platform.file.manage.",
+        "operationId": "DeleteFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Logically delete a file",
+        "tags": [
+          "Platform Files"
+        ],
+        "x-permission": "platform.file.manage"
+      },
+      "get": {
+        "description": "Never returns storage keys or scanner internals. Requires platform.file.view.",
+        "operationId": "GetFileMetadata",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Read safe file metadata",
+        "tags": [
+          "Platform Files"
+        ],
+        "x-permission": "platform.file.view"
+      }
+    },
+    "/api/v1/platform/files/{id}/complete": {
+      "post": {
+        "description": "Requires platform.file.upload. Completion enqueues the scan; download stays blocked.",
+        "operationId": "CompleteFileUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Verify the object and move the file to scanning",
+        "tags": [
+          "Platform Files"
+        ],
+        "x-permission": "platform.file.upload"
+      }
+    },
+    "/api/v1/platform/files/{id}/download": {
+      "post": {
+        "description": "Re-checks linked-record access on every request and writes an audit row. Requires platform.file.view.",
+        "operationId": "DownloadFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Issue a five-minute pre-signed download URL",
+        "tags": [
+          "Platform Files"
+        ],
+        "x-permission": "platform.file.view"
+      }
+    },
+    "/api/v1/platform/files/{id}/links": {
+      "get": {
+        "description": "Requires platform.file.view.",
+        "operationId": "ListFileLinks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List file links",
+        "tags": [
+          "Platform Files"
+        ],
+        "x-permission": "platform.file.view"
+      },
+      "post": {
+        "description": "Requires platform.file.link. Quarantined files cannot be linked.",
+        "operationId": "LinkFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFileLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Attach an available file to a business record",
+        "tags": [
+          "Platform Files"
+        ],
+        "x-permission": "platform.file.link"
+      }
+    },
+    "/api/v1/platform/notifications/inbox": {
+      "get": {
+        "description": "Only the recipient's rows are returned. Requires platform.notification.view.",
+        "operationId": "GetNotificationInbox",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unreadOnly",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeArchived",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursorCreatedAt",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursorId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Current user's inbox with keyset pagination",
+        "tags": [
+          "Platform Notifications"
+        ],
+        "x-permission": "platform.notification.view"
+      }
+    },
+    "/api/v1/platform/notifications/inbox/read-all": {
+      "post": {
+        "operationId": "MarkAllNotificationsRead",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Mark all current user's notifications read",
+        "tags": [
+          "Platform Notifications"
+        ],
+        "x-permission": "platform.notification.view"
+      }
+    },
+    "/api/v1/platform/notifications/inbox/unread-count": {
+      "get": {
+        "description": "Requires platform.notification.view.",
+        "operationId": "GetNotificationUnreadCount",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Unread in-app notification count",
+        "tags": [
+          "Platform Notifications"
+        ],
+        "x-permission": "platform.notification.view"
+      }
+    },
+    "/api/v1/platform/notifications/inbox/{id}/archive": {
+      "post": {
+        "operationId": "ArchiveNotification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Archive one notification (recipient only)",
+        "tags": [
+          "Platform Notifications"
+        ],
+        "x-permission": "platform.notification.view"
+      }
+    },
+    "/api/v1/platform/notifications/inbox/{id}/read": {
+      "post": {
+        "operationId": "MarkNotificationRead",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Mark one notification read (recipient only)",
+        "tags": [
+          "Platform Notifications"
+        ],
+        "x-permission": "platform.notification.view"
+      }
+    },
+    "/api/v1/platform/notifications/preferences": {
+      "get": {
+        "operationId": "GetNotificationPreferences",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Current user's notification preferences",
+        "tags": [
+          "Platform Notifications"
+        ],
+        "x-permission": "platform.notification.view"
+      },
+      "put": {
+        "description": "Mandatory approval and security channels cannot be disabled server-side.",
+        "operationId": "UpdateNotificationPreference",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationPreferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Update the current user's preference for one category and channel",
+        "tags": [
+          "Platform Notifications"
+        ],
+        "x-permission": "platform.notification.view"
+      }
+    },
+    "/api/v1/platform/notifications/templates": {
+      "get": {
+        "description": "Requires platform.notification.manage.",
+        "operationId": "ListNotificationTemplates",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List visible templates (global defaults and tenant overrides)",
+        "tags": [
+          "Platform Notifications"
+        ],
+        "x-permission": "platform.notification.manage"
+      }
+    },
+    "/api/v1/platform/number-series": {
+      "get": {
+        "description": "Requires platform.number_series.view.",
+        "operationId": "ListNumberSeries",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List number series with a non-binding next preview",
+        "tags": [
+          "Platform Number Series"
+        ],
+        "x-permission": "platform.number_series.view"
+      }
+    },
+    "/api/v1/platform/number-series/{code}": {
+      "patch": {
+        "description": "Prefix, scope, format and start are immutable after the first allocation; padding may only increase. Requires platform.number_series.manage.",
+        "operationId": "UpdateNumberSeries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNumberSeriesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Update a number series (format, padding, start) with If-Match",
+        "tags": [
+          "Platform Number Series"
+        ],
+        "x-permission": "platform.number_series.manage"
+      }
+    },
+    "/api/v1/platform/number-series/{code}/allocations": {
+      "get": {
+        "description": "Keyset pagination; the allocation log is append-only. Requires platform.number_series.view.",
+        "operationId": "ListNumberAllocations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursorAllocatedAt",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursorId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List issued numbers for a series",
+        "tags": [
+          "Platform Number Series"
+        ],
+        "x-permission": "platform.number_series.view"
+      }
+    },
+    "/api/v1/platform/outbox/dead": {
+      "get": {
+        "description": "Tenant-scoped keyset pagination; filters eventType and resolution. Requires platform.outbox.view.",
+        "operationId": "ListDeadOutboxMessages",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "eventType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolution",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursorDeadAt",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursorId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List dead-lettered outbox events",
+        "tags": [
+          "Platform Outbox Dead Letters"
+        ],
+        "x-permission": "platform.outbox.view"
+      }
+    },
+    "/api/v1/platform/outbox/dead/{id}": {
+      "get": {
+        "description": "Requires platform.outbox.view.",
+        "operationId": "GetDeadOutboxMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Get a dead-lettered outbox event",
+        "tags": [
+          "Platform Outbox Dead Letters"
+        ],
+        "x-permission": "platform.outbox.view"
+      }
+    },
+    "/api/v1/platform/outbox/dead/{id}/discard": {
+      "post": {
+        "description": "Resolves the dead letter without redelivery. The note is mandatory. Requires platform.outbox.manage.",
+        "operationId": "DiscardDeadOutboxMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscardDeadOutboxRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Discard a dead-lettered outbox event",
+        "tags": [
+          "Platform Outbox Dead Letters"
+        ],
+        "x-permission": "platform.outbox.manage"
+      }
+    },
+    "/api/v1/platform/outbox/dead/{id}/replay": {
+      "post": {
+        "description": "Creates a fresh outbox event and records who replayed it and why. A second replay is 409. Requires platform.outbox.manage.",
+        "operationId": "ReplayDeadOutboxMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayDeadOutboxRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Replay a dead-lettered outbox event",
+        "tags": [
+          "Platform Outbox Dead Letters"
+        ],
+        "x-permission": "platform.outbox.manage"
+      }
+    },
+    "/api/v1/platform/outbox/lag": {
+      "get": {
+        "description": "Returns lagSeconds and pendingCount. Requires platform.outbox.view.",
+        "operationId": "GetOutboxLag",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Outbox lag for the current tenant",
+        "tags": [
+          "Platform Outbox Dead Letters"
+        ],
+        "x-permission": "platform.outbox.view"
+      }
+    },
+    "/api/v1/platform/permissions": {
+      "get": {
+        "operationId": "ListPermissionsCatalogue",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "module",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List active official platform permissions",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.role.view"
+      }
+    },
+    "/api/v1/platform/roles": {
+      "get": {
+        "operationId": "ListRoles",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "audience",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "isAssignable",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List tenant roles",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.role.view"
+      },
+      "post": {
+        "operationId": "CreateRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Create a custom tenant role",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.role.manage"
+      }
+    },
+    "/api/v1/platform/roles/{id}": {
+      "delete": {
+        "operationId": "DeleteRole",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Delete an unused custom role",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.role.manage"
+      },
+      "get": {
+        "operationId": "GetRoleById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Get role metadata, permissions, and limits",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.role.view"
+      },
+      "patch": {
+        "operationId": "UpdateRole",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Update custom role metadata",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.role.manage"
+      }
+    },
+    "/api/v1/platform/roles/{id}/limits": {
+      "get": {
+        "operationId": "GetRoleLimits",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List financial approval limits for a role",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.role.view"
+      },
+      "put": {
+        "operationId": "SetRoleLimits",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRoleLimitsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Replace financial approval limits on a custom role",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.role.manage"
+      }
+    },
+    "/api/v1/platform/roles/{id}/permissions": {
+      "get": {
+        "operationId": "GetRolePermissions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List permission grants for a role",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.role.view"
+      },
+      "put": {
+        "operationId": "SetRolePermissions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRolePermissionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Replace permission grants on a custom role",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.role.manage"
+      }
+    },
+    "/api/v1/platform/users/{id}/roles": {
+      "get": {
+        "operationId": "GetUserRoles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List role assignments for a user",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.user.view"
+      },
+      "put": {
+        "operationId": "AssignUserRoles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignUserRolesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Replace role assignments for a user",
+        "tags": [
+          "Platform RBAC"
+        ],
+        "x-permission": "platform.user.manage"
+      }
+    },
+    "/api/v1/procurement/purchase-requests": {
+      "post": {
+        "description": "Creates a numbered draft request with its item lines. Requires procurement.purchase_request.create.",
+        "operationId": "CreatePurchaseRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePurchaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Create a manual purchase request draft",
+        "tags": [
+          "Procurement Purchase Requests"
+        ],
+        "x-permission": "procurement.purchase_request.create"
+      }
+    },
+    "/api/v1/procurement/purchase-requests/{id}": {
+      "get": {
+        "description": "Estimated prices are returned only when the caller has procurement.price.view.",
+        "operationId": "GetPurchaseRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Read a purchase request and its item lines",
+        "tags": [
+          "Procurement Purchase Requests"
+        ],
+        "x-permission": "procurement.purchase_request.view"
+      }
+    },
+    "/api/v1/procurement/purchase-requests/{id}/submit": {
+      "post": {
+        "description": "Creates a pending approval instance and changes the request to submitted atomically.",
+        "operationId": "SubmitPurchaseRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Submit a draft to the Platform approvals engine",
+        "tags": [
+          "Procurement Purchase Requests"
+        ],
+        "x-permission": "procurement.purchase_request.create"
+      }
+    },
+    "/dev/messaging-test": {
+      "post": {
+        "operationId": "TestMessagingConsumer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessagingTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Test PLT-201 message idempotency",
+        "tags": [
+          "PLT-201 Messaging Test"
+        ],
+        "x-permission": "authenticated"
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "Health",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Liveness probe",
+        "tags": [
+          "Health"
+        ],
+        "x-permission": "authenticated"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:5199/"
+    }
+  ],
+  "tags": [
+    {
+      "name": "PLT-201 Messaging Test"
+    },
+    {
+      "name": "Health"
+    },
+    {
+      "name": "Platform Outbox Dead Letters"
+    },
+    {
+      "name": "Platform Notifications"
+    },
+    {
+      "name": "Platform Approvals"
+    },
+    {
+      "name": "Platform Files"
+    },
+    {
+      "name": "Platform Number Series"
+    },
+    {
+      "name": "Platform Auth"
+    },
+    {
+      "name": "Platform RBAC"
+    },
+    {
+      "name": "Procurement Purchase Requests"
+    },
+    {
+      "name": "Core Zones"
+    },
+    {
+      "name": "Core Projects"
+    },
+    {
+      "name": "Core Work Packages"
+    }
+  ]
+}
