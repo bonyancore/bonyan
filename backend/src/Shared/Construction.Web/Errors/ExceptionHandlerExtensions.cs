@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Text.Json;
 using System.Transactions;
 using Construction.Kernel;
+using Construction.Kernel.Audit;
 using Construction.Kernel.Persistence;
 using Construction.Web.ETag;
 using Microsoft.Extensions.Logging;
@@ -54,7 +55,28 @@ public static class ExceptionHandlerExtensions
             Exception exception,
             CancellationToken cancellationToken)
         {
-            // 0. PostgreSQL serialization failure (SQLSTATE 40001 under REPEATABLE READ / SERIALIZABLE)
+            // 0. Audit advisory-lock contention (PLT-109): bounded fail-closed 503 with Retry-After: 1
+            if (exception is AuditLockContentionException auditLockEx)
+            {
+                httpContext.Response.Headers.RetryAfter = "1";
+                var acceptLang = httpContext.Request.Headers.AcceptLanguage.ToString();
+                var isArabic = acceptLang.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
+                var detail = isArabic
+                    ? "سجل التدقيق مشغول مؤقتاً بتحديثات متزامنة. يرجى إعادة المحاولة بعد لحظات."
+                    : "The audit log is temporarily busy due to concurrent updates. Please retry shortly.";
+
+                var busyProblem = new ProblemDetails
+                {
+                    Status = StatusCodes.Status503ServiceUnavailable,
+                    Title = "service_unavailable",
+                    Type = "https://construction.example.com/errors/platform-audit-lock-busy",
+                    Detail = detail
+                };
+                busyProblem.Extensions["code"] = auditLockEx.ErrorCode;
+                return (StatusCodes.Status503ServiceUnavailable, busyProblem);
+            }
+
+            // 1. PostgreSQL serialization failure (SQLSTATE 40001 under REPEATABLE READ / SERIALIZABLE)
             if (HasPostgresSqlState(exception, "40001"))
             {
                 var serializationProblem = new ProblemDetails

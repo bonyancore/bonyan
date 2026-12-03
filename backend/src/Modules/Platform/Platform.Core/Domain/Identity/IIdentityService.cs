@@ -39,6 +39,18 @@ public interface IIdentityService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Revokes an active session / refresh token family and records an audit entry when tenant context is supplied (PLT-109).
+    /// </summary>
+    Task<Result> LogoutAsync(
+        UserId userId,
+        TenantId? tenantId,
+        Guid? familyId = null,
+        string? ip = null,
+        string? userAgent = null,
+        CancellationToken cancellationToken = default)
+        => LogoutAsync(userId, familyId, cancellationToken);
+
+    /// <summary>
     /// Retrieves the profile, roles, and effective permissions for the authenticated caller.
     /// </summary>
     Task<Result<UserProfileResponse>> GetCurrentUserProfileAsync(
