@@ -112,6 +112,37 @@
         ],
         "type": "object"
       },
+      "ConvertRequest": {
+        "properties": {
+          "fromUnitCode": {
+            "type": "string"
+          },
+          "materialId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "qty": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "toUnitCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "qty",
+          "fromUnitCode",
+          "toUnitCode"
+        ],
+        "type": "object"
+      },
       "CreateApprovalPolicyRequest": {
         "properties": {
           "code": {
@@ -224,6 +255,64 @@
           "approverSource",
           "approverIds",
           "limitAmount"
+        ],
+        "type": "object"
+      },
+      "CreateCostCodeRequest": {
+        "properties": {
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "defaultUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isPostable": {
+            "type": "boolean"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "parentId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "tradeId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "nameAr",
+          "nameEn",
+          "sortOrder",
+          "isPostable"
         ],
         "type": "object"
       },
@@ -435,6 +524,115 @@
           "code",
           "nameAr",
           "nameEn"
+        ],
+        "type": "object"
+      },
+      "CreateUnitConversionRequest": {
+        "properties": {
+          "factor": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "fromUnitCode": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "materialId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "toUnitCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromUnitCode",
+          "toUnitCode",
+          "factor",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "CreateUnitRequest": {
+        "properties": {
+          "baseUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "dimension": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "quantityDecimals": {
+            "default": 2,
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "symbolAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "symbolEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "toBaseFactor": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "nameAr",
+          "nameEn",
+          "dimension",
+          "sortOrder"
         ],
         "type": "object"
       },
@@ -844,6 +1042,42 @@
         ],
         "type": "object"
       },
+      "UpdateCostCodeRequest": {
+        "properties": {
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "nameAr",
+          "nameEn",
+          "sortOrder"
+        ],
+        "type": "object"
+      },
       "UpdateNotificationPreferenceRequest": {
         "properties": {
           "category": {
@@ -947,6 +1181,42 @@
         },
         "type": "object"
       },
+      "UpdateUnitRequest": {
+        "properties": {
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "symbolAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "symbolEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "nameAr",
+          "nameEn",
+          "sortOrder"
+        ],
+        "type": "object"
+      },
       "UserRoleAssignmentInput": {
         "properties": {
           "roleCode": {
@@ -1000,6 +1270,195 @@
   },
   "openapi": "3.1.1",
   "paths": {
+    "/api/v1/core/cost-codes": {
+      "get": {
+        "description": "Returns cost codes ordered by level and path, optionally filtered by parent and active state. Requires core.cost_code.view.",
+        "operationId": "ListCostCodes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "parentId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "isActive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List cost codes",
+        "tags": [
+          "Core Cost Codes"
+        ],
+        "x-permission": "core.cost_code.view"
+      },
+      "post": {
+        "description": "Creates a root or child cost code (max 6 levels). A postable code requires a category, and a parent that gains its first child stops being postable. Requires core.cost_code.manage.",
+        "operationId": "CreateCostCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCostCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Create a cost code",
+        "tags": [
+          "Core Cost Codes"
+        ],
+        "x-permission": "core.cost_code.manage"
+      }
+    },
+    "/api/v1/core/cost-codes/tree": {
+      "get": {
+        "description": "Returns every cost code in hierarchy order (level, then path). Requires core.cost_code.view.",
+        "operationId": "GetCostCodeTree",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Get the full cost code tree",
+        "tags": [
+          "Core Cost Codes"
+        ],
+        "x-permission": "core.cost_code.view"
+      }
+    },
+    "/api/v1/core/cost-codes/{id}": {
+      "get": {
+        "description": "Retrieves a single cost code by ID. Requires core.cost_code.view.",
+        "operationId": "GetCostCode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Get a cost code",
+        "tags": [
+          "Core Cost Codes"
+        ],
+        "x-permission": "core.cost_code.view"
+      },
+      "patch": {
+        "description": "Updates names, sort order, category and default unit. Requires core.cost_code.manage and If-Match.",
+        "operationId": "UpdateCostCode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCostCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Update a cost code",
+        "tags": [
+          "Core Cost Codes"
+        ],
+        "x-permission": "core.cost_code.manage"
+      }
+    },
+    "/api/v1/core/cost-codes/{id}/deactivate": {
+      "post": {
+        "description": "Retires a cost code; used codes are deactivated, never deleted. Fails while active children exist. Requires core.cost_code.manage.",
+        "operationId": "DeactivateCostCode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Deactivate a cost code",
+        "tags": [
+          "Core Cost Codes"
+        ],
+        "x-permission": "core.cost_code.manage"
+      }
+    },
+    "/api/v1/core/cost-codes/{id}/reactivate": {
+      "post": {
+        "description": "Brings a retired cost code back into use. Requires core.cost_code.manage.",
+        "operationId": "ReactivateCostCode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Reactivate a cost code",
+        "tags": [
+          "Core Cost Codes"
+        ],
+        "x-permission": "core.cost_code.manage"
+      }
+    },
     "/api/v1/core/projects": {
       "post": {
         "description": "Creates a new project with generated PRJ code. Requires core.project.create permission.",
@@ -1342,6 +1801,295 @@
           "Core Zones"
         ],
         "x-permission": "core.zone.manage"
+      }
+    },
+    "/api/v1/core/unit-conversions": {
+      "get": {
+        "description": "Returns conversion rows, optionally filtered by unit pair or material. Requires core.unit.view.",
+        "operationId": "ListUnitConversions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fromUnitCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "toUnitCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "materialId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List unit conversions",
+        "tags": [
+          "Core Units"
+        ],
+        "x-permission": "core.unit.view"
+      },
+      "post": {
+        "description": "Adds a pack, density or cross conversion, optionally scoped to one material. Requires core.unit.manage.",
+        "operationId": "CreateUnitConversion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUnitConversionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Add a unit conversion",
+        "tags": [
+          "Core Units"
+        ],
+        "x-permission": "core.unit.manage"
+      }
+    },
+    "/api/v1/core/unit-conversions/{id}": {
+      "delete": {
+        "description": "Removes a conversion row. Requires core.unit.manage.",
+        "operationId": "DeleteUnitConversion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Delete a unit conversion",
+        "tags": [
+          "Core Units"
+        ],
+        "x-permission": "core.unit.manage"
+      }
+    },
+    "/api/v1/core/units": {
+      "get": {
+        "description": "Returns the tenant's unit catalogue, optionally filtered by dimension and active state. Requires core.unit.view.",
+        "operationId": "ListUnits",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dimension",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "isActive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List units of measure",
+        "tags": [
+          "Core Units"
+        ],
+        "x-permission": "core.unit.view"
+      },
+      "post": {
+        "description": "Adds a tenant unit. System units are seeded by GLD-201 and cannot be created or edited through the API. Requires core.unit.manage.",
+        "operationId": "CreateUnit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUnitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Create a unit of measure",
+        "tags": [
+          "Core Units"
+        ],
+        "x-permission": "core.unit.manage"
+      }
+    },
+    "/api/v1/core/units/convert": {
+      "post": {
+        "description": "Resolves a conversion following BR-COR-02: direct row, inverse row, shared base factor, then two hops. Requires core.unit.view.",
+        "operationId": "ConvertUnit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Convert a quantity between units",
+        "tags": [
+          "Core Units"
+        ],
+        "x-permission": "core.unit.view"
+      }
+    },
+    "/api/v1/core/units/{id}": {
+      "get": {
+        "description": "Retrieves a single unit by ID. Requires core.unit.view.",
+        "operationId": "GetUnit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Get a unit of measure",
+        "tags": [
+          "Core Units"
+        ],
+        "x-permission": "core.unit.view"
+      },
+      "patch": {
+        "description": "Updates names, symbols and sort order. Requires core.unit.manage and If-Match.",
+        "operationId": "UpdateUnit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUnitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Update a unit of measure",
+        "tags": [
+          "Core Units"
+        ],
+        "x-permission": "core.unit.manage"
+      }
+    },
+    "/api/v1/core/units/{id}/deactivate": {
+      "post": {
+        "description": "Retires a tenant unit. Fails for system units and for units still used by a work package or cost code. Requires core.unit.manage.",
+        "operationId": "DeactivateUnit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Deactivate a unit of measure",
+        "tags": [
+          "Core Units"
+        ],
+        "x-permission": "core.unit.manage"
+      }
+    },
+    "/api/v1/core/units/{id}/reactivate": {
+      "post": {
+        "description": "Brings a retired tenant unit back into use. Requires core.unit.manage.",
+        "operationId": "ReactivateUnit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Reactivate a unit of measure",
+        "tags": [
+          "Core Units"
+        ],
+        "x-permission": "core.unit.manage"
       }
     },
     "/api/v1/core/work-packages": {
@@ -3174,6 +3922,12 @@
     },
     {
       "name": "Core Work Packages"
+    },
+    {
+      "name": "Core Units"
+    },
+    {
+      "name": "Core Cost Codes"
     }
   ]
 }
