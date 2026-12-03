@@ -10,9 +10,11 @@ using Microsoft.Extensions.Logging;
 namespace Construction.Platform.Infrastructure.Identity;
 
 /// <summary>
-/// Dynamic database-backed authorization context with double-key memory caching (BR-PLT-11):
+/// Dynamic database-backed authorization context with double-key memory caching (BR-PLT-10, BR-PLT-11):
 /// - Version key: tenant_ver:{tenantId} (10s absolute expiration)
-/// - Permission snapshot key: perm:{tenantId}:{userId}:{version} (60s absolute expiration)
+/// - Permission snapshot key: perm:{tenantId}:{userId}:{version}:{projectId|tenant} (60s absolute expiration)
+/// Evaluates active tenant roles using tenant-local business date (<c>Africa/Cairo</c> default) and,
+/// when a project id is supplied, intersects with <c>platform.project_members</c> (BR-PLT-10, BR-PLT-12).
 /// Fails closed on any database error without caching transient failures.
 /// </summary>
 public sealed class AuthorizationContext : IAuthorizationContext
@@ -44,10 +46,18 @@ public sealed class AuthorizationContext : IAuthorizationContext
         _logger = logger;
     }
 
+    public Task<bool> HasPermissionAsync(
+        Guid tenantId,
+        Guid userId,
+        string permissionCode,
+        CancellationToken cancellationToken = default) =>
+        HasPermissionAsync(tenantId, userId, permissionCode, projectId: null, cancellationToken);
+
     public async Task<bool> HasPermissionAsync(
         Guid tenantId,
         Guid userId,
         string permissionCode,
+        Guid? projectId,
         CancellationToken cancellationToken = default)
     {
         if (tenantId == Guid.Empty || userId == Guid.Empty || string.IsNullOrWhiteSpace(permissionCode))
@@ -55,7 +65,7 @@ public sealed class AuthorizationContext : IAuthorizationContext
             return false;
         }
 
-        var snapshot = await GetEffectiveAuthorizationAsync(tenantId, userId, cancellationToken);
+        var snapshot = await GetEffectiveAuthorizationAsync(tenantId, userId, projectId, cancellationToken);
         return snapshot.Permissions.ContainsKey(permissionCode);
     }
 
@@ -70,7 +80,7 @@ public sealed class AuthorizationContext : IAuthorizationContext
             return EffectivePermissionScope.None;
         }
 
-        var snapshot = await GetEffectiveAuthorizationAsync(tenantId, userId, cancellationToken);
+        var snapshot = await GetEffectiveAuthorizationAsync(tenantId, userId, projectId: null, cancellationToken);
         if (!snapshot.Permissions.TryGetValue(permissionCode, out var scope))
         {
             return EffectivePermissionScope.None;
@@ -81,9 +91,16 @@ public sealed class AuthorizationContext : IAuthorizationContext
             : EffectivePermissionScope.Own;
     }
 
+    public Task<EffectiveAuthorizationSnapshot> GetEffectiveAuthorizationAsync(
+        Guid tenantId,
+        Guid userId,
+        CancellationToken cancellationToken = default) =>
+        GetEffectiveAuthorizationAsync(tenantId, userId, projectId: null, cancellationToken);
+
     public async Task<EffectiveAuthorizationSnapshot> GetEffectiveAuthorizationAsync(
         Guid tenantId,
         Guid userId,
+        Guid? projectId,
         CancellationToken cancellationToken = default)
     {
         if (tenantId == Guid.Empty || userId == Guid.Empty)
@@ -93,19 +110,25 @@ public sealed class AuthorizationContext : IAuthorizationContext
 
         try
         {
-            var version = await GetTenantPermissionsVersionAsync(tenantId, cancellationToken);
-            if (!version.HasValue)
+            var tenantMeta = await GetTenantAuthMetadataAsync(tenantId, cancellationToken);
+            if (tenantMeta is null)
             {
                 return EmptySnapshot;
             }
 
-            var permKey = PermissionCacheKey(tenantId, userId, version.Value);
+            var permKey = PermissionCacheKey(tenantId, userId, tenantMeta.PermissionsVersion, projectId);
             if (_cache.TryGetValue<EffectiveAuthorizationSnapshot>(permKey, out var cached) && cached is not null)
             {
                 return cached;
             }
 
-            var loaded = await LoadEffectiveAuthorizationFromDbAsync(tenantId, userId, cancellationToken);
+            var loaded = await LoadEffectiveAuthorizationFromDbAsync(
+                tenantId,
+                userId,
+                projectId,
+                tenantMeta.TimeZone,
+                cancellationToken);
+
             _cache.Set(permKey, loaded, new MemoryCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = PermissionCacheTtl
@@ -118,9 +141,10 @@ public sealed class AuthorizationContext : IAuthorizationContext
             // Fail closed on database or infrastructure outage; never cache failure state
             _logger.LogWarning(
                 ex,
-                "Dynamic authorization lookup failed for TenantId={TenantId}, UserId={UserId}. Failing closed.",
+                "Dynamic authorization lookup failed for TenantId={TenantId}, UserId={UserId}, ProjectId={ProjectId}. Failing closed.",
                 tenantId,
-                userId);
+                userId,
+                projectId);
             return EmptySnapshot;
         }
     }
@@ -133,40 +157,42 @@ public sealed class AuthorizationContext : IAuthorizationContext
         }
     }
 
-    private async Task<long?> GetTenantPermissionsVersionAsync(Guid tenantId, CancellationToken cancellationToken)
+    private async Task<TenantAuthMetadata?> GetTenantAuthMetadataAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         var verKey = VersionCacheKey(tenantId);
-        if (_cache.TryGetValue<long>(verKey, out var cachedVersion))
+        if (_cache.TryGetValue<TenantAuthMetadata>(verKey, out var cachedMeta) && cachedMeta is not null)
         {
-            return cachedVersion;
+            return cachedMeta;
         }
 
-        var dbVersion = await _db.Tenants
+        var row = await _db.Tenants
             .AsNoTracking()
             .Where(t => t.Id == tenantId)
-            .Select(t => (long?)t.PermissionsVersion)
-            .SingleOrDefaultAsync(cancellationToken);
+            .Select(t => new TenantAuthMetadata(t.PermissionsVersion, t.TimeZone))
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (!dbVersion.HasValue)
+        if (row is null)
         {
             return null;
         }
 
-        _cache.Set(verKey, dbVersion.Value, new MemoryCacheEntryOptions
+        _cache.Set(verKey, row, new MemoryCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = VersionCacheTtl
         });
 
-        return dbVersion.Value;
+        return row;
     }
 
     private async Task<EffectiveAuthorizationSnapshot> LoadEffectiveAuthorizationFromDbAsync(
         Guid tenantId,
         Guid userId,
+        Guid? projectId,
+        string? tenantTimeZone,
         CancellationToken cancellationToken)
     {
         var tenantIdVo = TenantId.From(tenantId);
-        var today = DateOnly.FromDateTime(_clock.UtcNow.UtcDateTime);
+        var today = TenantTimeZoneHelper.GetTenantToday(_clock, tenantTimeZone);
 
         using var tenantScope = _tenantSetter.BeginScope(tenantIdVo);
 
@@ -181,7 +207,7 @@ public sealed class AuthorizationContext : IAuthorizationContext
             return EmptySnapshot;
         }
 
-        // Load active roles for the user today
+        // Load active roles for the user today (in tenant local timezone)
         var activeRoles = await (
             from ur in _db.UserRoles.IgnoreQueryFilters().AsNoTracking()
             join r in _db.Roles.IgnoreQueryFilters().AsNoTracking() on new { ur.TenantId, ur.RoleId } equals new { r.TenantId, RoleId = r.Id }
@@ -198,20 +224,59 @@ public sealed class AuthorizationContext : IAuthorizationContext
             return EmptySnapshot;
         }
 
+        var isProjectMember = true;
+        if (projectId.HasValue)
+        {
+            var membership = await _db.ProjectMembers
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(pm => pm.TenantId == tenantIdVo
+                          && pm.ProjectId == projectId.Value
+                          && pm.UserId == userId
+                          && (pm.EndedOn == null || pm.EndedOn >= today))
+                .Select(pm => new { pm.RoleCodes })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (membership is null)
+            {
+                isProjectMember = false;
+            }
+            else if (membership.RoleCodes.Length > 0)
+            {
+                // BR-PLT-10: restrict active tenant roles to project_members.role_codes when non-empty
+                var allowedRoleCodes = new HashSet<string>(membership.RoleCodes, StringComparer.OrdinalIgnoreCase);
+                activeRoles = activeRoles
+                    .Where(r => allowedRoleCodes.Contains(r.Code))
+                    .ToList();
+
+                if (activeRoles.Count == 0)
+                {
+                    return EmptySnapshot;
+                }
+            }
+        }
+
         var roleIds = activeRoles.Select(r => r.Id).Distinct().ToArray();
         var roleCodes = activeRoles.Select(r => r.Code).Distinct(StringComparer.Ordinal).OrderBy(c => c, StringComparer.Ordinal).ToArray();
 
-        // Load effective permission grants across active roles (non-revoking interim behavior on deprecated_at per Plan §14.2)
+        // Load effective permission grants across active roles
         var grants = await (
             from rp in _db.RolePermissions.IgnoreQueryFilters().AsNoTracking()
             join p in _db.Permissions.AsNoTracking() on rp.PermissionId equals p.Id
             where rp.TenantId == tenantIdVo && roleIds.Contains(rp.RoleId)
-            select new { p.Code, rp.FieldScope }
+            select new { p.Code, rp.FieldScope, p.IsProjectScoped }
         ).ToListAsync(cancellationToken);
 
         var permissionScopes = new Dictionary<string, FieldScope>(StringComparer.Ordinal);
         foreach (var grant in grants)
         {
+            // BR-PLT-10 / BR-PLT-12: when evaluated for a project the user is not an active member of,
+            // exclude project-scoped permissions (non-project-scoped permissions like platform.project.view_all remain).
+            if (projectId.HasValue && !isProjectMember && grant.IsProjectScoped)
+            {
+                continue;
+            }
+
             if (permissionScopes.TryGetValue(grant.Code, out var existing))
             {
                 // All wins over Own (Plan §11.2)
@@ -229,6 +294,11 @@ public sealed class AuthorizationContext : IAuthorizationContext
         return new EffectiveAuthorizationSnapshot(roleCodes, permissionScopes);
     }
 
+    private sealed record TenantAuthMetadata(long PermissionsVersion, string? TimeZone);
+
     private static string VersionCacheKey(Guid tenantId) => $"tenant_ver:{tenantId:N}";
-    private static string PermissionCacheKey(Guid tenantId, Guid userId, long version) => $"perm:{tenantId:N}:{userId:N}:{version}";
+    private static string PermissionCacheKey(Guid tenantId, Guid userId, long version, Guid? projectId) =>
+        projectId.HasValue
+            ? $"perm:{tenantId:N}:{userId:N}:{version}:{projectId.Value:N}"
+            : $"perm:{tenantId:N}:{userId:N}:{version}:tenant";
 }

@@ -3,6 +3,7 @@ using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Core.Application.Ports;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
 using Microsoft.AspNetCore.Builder;
@@ -21,10 +22,17 @@ public static class ZoneEndpoints
 
         // GET /api/v1/core/projects/{id}/zones - List project zone hierarchy
         projectGroup.MapGet("", async (
+                IProjectContext projectContext,
                 IZoneService service,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.ZoneView, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
                 var result = await service.GetTreeAsync(id, cancellationToken).ConfigureAwait(false);
                 return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
             })
@@ -36,6 +44,7 @@ public static class ZoneEndpoints
         // POST /api/v1/core/projects/{id}/zones - Create zone under project
         projectGroup.MapPost("", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IZoneService service,
                 Guid id,
                 CreateZoneRequest request,
@@ -44,6 +53,12 @@ public static class ZoneEndpoints
                 if (!TryGetActor(httpContext.User, out var actorId))
                 {
                     return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ZoneManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 if (request.ProjectId != Guid.Empty && request.ProjectId != id)
@@ -80,14 +95,24 @@ public static class ZoneEndpoints
         // GET /api/v1/core/zones/{zid} - Get single zone
         zoneGroup.MapGet("/{zid:guid}", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IZoneService service,
                 Guid zid,
                 CancellationToken cancellationToken) =>
             {
                 var result = await service.GetAsync(zid, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess
-                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
-                    : FromError(result.Error);
+                if (result.IsFailure)
+                {
+                    return FromError(result.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(result.Value.ProjectId, isWrite: false, CorePermissions.ZoneView, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                return CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion);
             })
             .RequireAuthorization(CorePermissions.ZoneView)
             .WithName("GetZone")
@@ -97,6 +122,7 @@ public static class ZoneEndpoints
         // PATCH /api/v1/core/zones/{zid} - Rename zone (If-Match required)
         zoneGroup.MapPatch("/{zid:guid}", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IZoneService service,
                 IIfMatchAccessor ifMatch,
                 Guid zid,
@@ -106,6 +132,18 @@ public static class ZoneEndpoints
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var existing = await service.GetAsync(zid, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.ZoneManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.RenameAsync(
@@ -125,6 +163,7 @@ public static class ZoneEndpoints
         // POST /api/v1/core/zones/{zid}/archive - Archive zone
         zoneGroup.MapPost("/{zid:guid}/archive", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IZoneService service,
                 IIfMatchAccessor ifMatch,
                 Guid zid,
@@ -133,6 +172,18 @@ public static class ZoneEndpoints
                 if (!CoreApiIfMatch.TryParseOptional(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var existing = await service.GetAsync(zid, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.ZoneManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.ArchiveAsync(zid, expectedRowVersion, cancellationToken)
@@ -150,6 +201,7 @@ public static class ZoneEndpoints
         // POST /api/v1/core/zones/{zid}/move - Move zone to another parent / sort order
         zoneGroup.MapPost("/{zid:guid}/move", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IZoneService service,
                 IIfMatchAccessor ifMatch,
                 Guid zid,
@@ -159,6 +211,18 @@ public static class ZoneEndpoints
                 if (!CoreApiIfMatch.TryParseOptional(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var existing = await service.GetAsync(zid, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.ZoneManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.MoveAsync(zid, request, expectedRowVersion, cancellationToken)
