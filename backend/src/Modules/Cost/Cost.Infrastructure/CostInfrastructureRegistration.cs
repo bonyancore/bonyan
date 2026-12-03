@@ -1,10 +1,14 @@
 using Construction.Cost.Core.Application.Budgets;
+using Construction.Cost.Infrastructure.Outbox;
 using Construction.Cost.Infrastructure.Persistence;
+using Construction.Messaging;
+using Construction.Platform.Contracts;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Construction.Cost.Infrastructure;
 
@@ -22,6 +26,9 @@ public static class CostInfrastructureRegistration
         ArgumentNullException.ThrowIfNull(config);
 
         services.AddPersistenceInfrastructure();
+
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ApprovalOutcomeEvent>, Outbox.ApprovalOutcomeConsumer>());
 
         services.AddDbContext<CostDbContext>((sp, o) => o
             .UseNpgsql(

@@ -186,3 +186,48 @@ policy rows are injected as raw SQL.
 - Approval **outcome** consumption (approved/rejected → `MarkApproved`/`MarkRejected`, superseding the
   previous version) and the remaining I04–I16/C01–C05/E01–E14/S01–S06 matrix are the next slice, as is
   the audit pack and the `x-permission` wiring check.
+
+## Slice 11 — approval outcomes
+
+`Cost.Infrastructure/Outbox/ApprovalOutcomeConsumer` derives from
+`IdempotentConsumer<ApprovalOutcomeEvent>` (the Procurement pattern): the envelope's tenant is set on
+the scope, the budget is loaded through `CostDbContext` on the consumer's connection **and
+transaction**, and `platform.processed_events` suppresses duplicates. It handles:
+
+- `approved` → `MarkApproved` (+ `IsCurrent`) and the previous approved version of the project is
+  superseded, so a project never has two current versions;
+- `rejected` → `MarkRejected` with the comment; the budget is terminal;
+- another `RecordType` → ignored;
+- any budget that is not `Submitted` with this exact `ApprovalInstanceId` → ignored (this is also the
+  crash-safety property: submit is one transaction, so an idle or repeated event cannot create a
+  second state change or a duplicate approval instance).
+
+Registered next to the existing handler registrations:
+`services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<ApprovalOutcomeEvent>, ApprovalOutcomeConsumer>())`.
+
+### Evidence — `ApprovalOutcomeTests` (real PostgreSQL, real `processed_events`)
+
+| Test | Asserts |
+|---|---|
+| `Approved_MakesTheBudgetCurrent` | approved + `isCurrent`; the stored `ApprovalInstanceId` survives a re-read |
+| `DuplicateDelivery_ChangesNothingAndIsRecordedOnce` | same event twice → one state change, **one** `platform.processed_events` row |
+| `Rejected_IsTerminalWithTheReasonStored` | rejected, not current, and cancel afterwards is `cost.invalid_state_transition` |
+| `ApprovedSecondVersion_SupersedesTheFirst` | v1 → `superseded`, v1 `isCurrent=false`, v2 `approved` + current |
+| `OutcomeForAnotherRecordType_IsIgnored` | a `purchase_request` outcome leaves the budget `submitted` |
+
+```
+Construction.Cost.Integration.Tests   31 passed / 0 failed / 0 skipped
+whole solution (dotnet test backend/Construction.sln)   exit 0, 0 failed in every assembly
+```
+
+Note found while writing these tests: a service-scoped `CostDbContext` keeps the snapshot of its
+earlier transaction, so a consumer commit is invisible to it. The tests therefore read through a fresh
+scope — production requests always use a fresh scope, so this is a test-shape matter, recorded here so
+the next slice does not rediscover it.
+
+### Still open for CST-201
+
+- Endpoint-level tests E01–E14 / S01–S06 / C01–C05 (HTTP surface, permissions via `x-permission`,
+  Idempotency-Key replay, If-Match 428/412) and the audit pack (`audit/api/scenarios.yaml`,
+  `audit/db/expectations.yaml`).
+- G-201-2 / D-201-10 (reference verification) unchanged.
