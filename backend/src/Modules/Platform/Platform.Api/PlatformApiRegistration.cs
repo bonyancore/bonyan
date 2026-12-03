@@ -57,7 +57,8 @@ public static class PlatformApiRegistration
     public static IEndpointRouteBuilder MapPlatformEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/outbox/dead")
-            .WithTags("Platform Outbox Dead Letters");
+            .WithTags("Platform Outbox Dead Letters")
+            .WithMetadata(new Construction.Modules.ModuleCodeEndpointMetadata("platform"));
 
         group.MapGet("", async (
                 HttpContext httpContext,
@@ -254,6 +255,7 @@ public static class PlatformApiRegistration
                 return Results.Ok(await store.GetLagAsync(tenantId, cancellationToken));
             })
             .WithTags("Platform Outbox Dead Letters")
+            .WithMetadata(new Construction.Modules.ModuleCodeEndpointMetadata("platform"))
             .RequireAuthorization(ViewPermission)
             .WithName("GetOutboxLag")
             .WithSummary("Outbox lag for the current tenant")

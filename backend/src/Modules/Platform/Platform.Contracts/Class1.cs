@@ -1,6 +1,5 @@
-﻿namespace Platform.Contracts;
+namespace Platform.Contracts;
 
 public class Class1
 {
-
 }

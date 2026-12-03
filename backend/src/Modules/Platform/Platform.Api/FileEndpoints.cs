@@ -30,7 +30,8 @@ public static class FileEndpoints
     public static IEndpointRouteBuilder MapFileEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/files")
-            .WithTags("Platform Files");
+            .WithTags("Platform Files")
+            .WithMetadata(new Construction.Modules.ModuleCodeEndpointMetadata("platform"));
 
         group.MapPost("/uploads", async (
                 HttpContext httpContext,

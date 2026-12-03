@@ -117,6 +117,10 @@ builder.Services.AddOpenApi(options =>
     });
 
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+
+    // PLT-211: every operation publishes the permission it enforces, so the contract gate can
+    // fail when an endpoint ships without an authorization requirement in the inventory.
+    options.AddOperationTransformer<PermissionOperationTransformer>();
 });
 
 var app = builder.Build();
@@ -218,7 +222,8 @@ if (app.Environment.IsDevelopment())
 // Health endpoint
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
    .WithTags("Health")
-   .WithName("Health");
+   .WithName("Health")
+   .WithSummary("Liveness probe");
 
 // Map application modules
 app.MapAppModules();

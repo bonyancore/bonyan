@@ -32,7 +32,8 @@ public static class ApprovalEndpoints
     public static IEndpointRouteBuilder MapApprovalEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/approvals")
-            .WithTags("Platform Approvals");
+            .WithTags("Platform Approvals")
+            .WithMetadata(new Construction.Modules.ModuleCodeEndpointMetadata("platform"));
 
         group.MapGet("/instances/{id:guid}", async (
                 HttpContext httpContext,

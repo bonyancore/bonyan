@@ -28,7 +28,8 @@ public static class NumberSeriesEndpoints
     public static IEndpointRouteBuilder MapNumberSeriesEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/number-series")
-            .WithTags("Platform Number Series");
+            .WithTags("Platform Number Series")
+            .WithMetadata(new Construction.Modules.ModuleCodeEndpointMetadata("platform"));
 
         group.MapGet("", async (
                 HttpContext httpContext,

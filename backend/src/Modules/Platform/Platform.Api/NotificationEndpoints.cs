@@ -28,7 +28,8 @@ public static class NotificationEndpoints
     public static IEndpointRouteBuilder MapNotificationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/notifications")
-            .WithTags("Platform Notifications");
+            .WithTags("Platform Notifications")
+            .WithMetadata(new Construction.Modules.ModuleCodeEndpointMetadata("platform"));
 
         group.MapGet("/inbox", async (
                 HttpContext httpContext,

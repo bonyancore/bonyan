@@ -21,7 +21,8 @@ public static class RbacEndpoints
     public static IEndpointRouteBuilder MapRbacEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var platformGroup = endpoints.MapGroup("/api/v1/platform")
-            .WithTags("Platform RBAC");
+            .WithTags("Platform RBAC")
+            .WithMetadata(new Construction.Modules.ModuleCodeEndpointMetadata("platform"));
 
         // 0. GET /api/v1/platform/permissions (Spec 01 §7.3:5965)
         platformGroup.MapGet("/permissions", async (

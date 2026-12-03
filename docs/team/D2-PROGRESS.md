@@ -311,3 +311,24 @@ Build: `dotnet build backend/Construction.sln -warnaserror` succeeds.
 - All 6 existing test projects (Release): **477 passed, 0 failed, 48 skipped** (8 `D2_TEST_PG`, 8 `LIVE_PG_ENABLED`, 32 Docker).
 - Fixed by the regression: idempotency hash treated `1` and `1.0` as different bodies; `LivePostgreSqlFixture` tried to connect while disabled, failing the run with zero failing tests.
 - Not verifiable here: PostgreSQL/RLS/concurrency, S3 + malware scanner, email provider, Worker host (no test project exists), JS apps (no tests), and the 28 empty module-test folders.
+
+## 11. D2 Rounds 1–2 (started 2026-12-03)
+
+Plan: `docs/team/D2-ROUNDS-1-2-PLAN.md` · steps/spec digest: `docs/team/D2-ROUNDS-1-2-STEPS.md`.
+
+**Environment changed this session:** Docker Desktop engine started; `postgres:18` is **up and
+healthy** on 5432 with the `app` / `cc_outbox_dispatcher` roles and all module schemas. The live
+suites gate on `LIVE_PG_ENABLED` / `INTEGRATION_TESTS_ENABLED` and
+`ConnectionStrings__Default` — **no code reads `D2_TEST_PG`** (decision D-211-1), so the plan's
+`D2_TEST_PG` wording is satisfied by exporting those variables to the same database.
+
+| Round | Ticket | Status | Branch | Evidence |
+|---|---|---|---|---|
+| 1 | PLT-211 CI/CD gates | see `docs/team/reports/PLT-211-REPORT.md` | `feat/plt-211-ci-gates` | seven CI jobs, quality gate + fixtures, architecture rules, OpenAPI/event contract gates, runbook |
+| 1 | CST-201 Budget | TODO | — | needs PLT-211 reviewed/merged |
+| 1 | CST-206 Budget events | TODO | — | stacked on CST-201 |
+| 2 | PLT-210 import / CST-205 periods / CST-202 ledger | TODO | — | Round 2 starts only after Round 1 merges |
+
+Baseline on `origin/main` @ `796aba8` (before any PLT-211 change): build `-warnaserror` clean;
+10 suites, 980 passed / 1 failed / 0 skipped — the failure was the Core work-package test that
+invented a random `ZoneId` (fixed upstream by #40 during this session).
