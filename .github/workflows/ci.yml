@@ -1,0 +1,254 @@
+name: CI
+
+# PLT-211: the gates every pull request must pass. Job names are the required status checks
+# (docs/runbooks/ci.md lists them and the branch-protection steps a human performs).
+#
+# Security notes (T-211-S01):
+#   * never `pull_request_target`;
+#   * no `${{ github.event.* }}` or other user-controlled value inside `run:` — values arrive as env;
+#   * every third-party action is pinned to a full commit SHA with the version in a comment;
+#   * `permissions` is read-only and no repository secret is exposed to forks.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  CONFIGURATION: Release
+  SOLUTION: backend/Construction.sln
+
+jobs:
+  build-and-unit:
+    name: build-and-unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@3e891b0cb619bf60e2c25674b222b8940e2c1c25 # v4.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Cache NuGet packages
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/Directory.Packages.props', 'backend/**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+      - name: Build with warnings as errors
+        run: dotnet build "$SOLUTION" -c "$CONFIGURATION" --no-restore -warnaserror
+      - name: Unit tests (database suites self-skip here; they run in database-tests)
+        run: >
+          dotnet test "$SOLUTION" -c "$CONFIGURATION" --no-build
+          --logger trx --results-directory artifacts/trx
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: trx-build-and-unit
+          path: artifacts/trx
+          if-no-files-found: ignore
+
+  database-tests:
+    name: database-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: build-and-unit
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_dev
+          POSTGRES_DB: construction
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d construction"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@3e891b0cb619bf60e2c25674b222b8940e2c1c25 # v4.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Cache NuGet packages
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/Directory.Packages.props', 'backend/**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client
+      - name: Create the app and dispatcher roles and the module schemas
+        env:
+          PGPASSWORD: postgres_dev
+        run: >
+          psql -h 127.0.0.1 -p 5432 -U postgres -d construction -v ON_ERROR_STOP=1
+          -f deploy/docker/initdb/01-roles-schemas.sql
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+      - name: Build with warnings as errors
+        run: dotnet build "$SOLUTION" -c "$CONFIGURATION" --no-restore -warnaserror
+      - name: All tests including the live PostgreSQL suites
+        env:
+          LIVE_PG_ENABLED: "true"
+          INTEGRATION_TESTS_ENABLED: "true"
+          D2_TEST_PG: "Host=127.0.0.1;Port=5432;Database=construction;Username=app;Password=app_dev_pw"
+          ConnectionStrings__Default: "Host=127.0.0.1;Port=5432;Database=construction;Username=app;Password=app_dev_pw"
+        run: >
+          dotnet test "$SOLUTION" -c "$CONFIGURATION" --no-build
+          --logger trx --results-directory artifacts/trx
+      - name: Fail when a database test was skipped
+        if: always()
+        run: python3 scripts/ci/assert-no-skipped.py artifacts/trx
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: trx-database-tests
+          path: artifacts/trx
+          if-no-files-found: ignore
+
+  quality-gate:
+    name: quality-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Gate fixtures (each rule fires, clean passes, allowlist works)
+        run: bash scripts/tests/run-quality-gate-tests.sh
+      - name: Clean-code gate on the changed files
+        env:
+          QUALITY_GATE_BASE: origin/${{ github.base_ref || 'main' }}
+        run: |
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+          bash scripts/quality-gate.sh
+
+  architecture:
+    name: architecture
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: build-and-unit
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@3e891b0cb619bf60e2c25674b222b8940e2c1c25 # v4.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Cache NuGet packages
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/Directory.Packages.props', 'backend/**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+      - name: Architecture rules
+        run: >
+          dotnet test backend/tests/Architecture.Tests/Architecture.Tests.csproj
+          -c "$CONFIGURATION" -warnaserror --logger trx --results-directory artifacts/trx
+
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@3e891b0cb619bf60e2c25674b222b8940e2c1c25 # v4.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+      - name: Formatting is not drifted
+        run: dotnet format "$SOLUTION" --verify-no-changes --no-restore
+
+  vulnerable-packages:
+    name: vulnerable-packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@3e891b0cb619bf60e2c25674b222b8940e2c1c25 # v4.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+      - name: No known vulnerable package (direct or transitive)
+        run: |
+          output="$(dotnet list "$SOLUTION" package --vulnerable --include-transitive)"
+          printf '%s\n' "$output"
+          if printf '%s\n' "$output" | grep -qE '^\s+> '; then
+            echo "::error::A vulnerable NuGet package is referenced. Fix or replace it before merging."
+            exit 1
+          fi
+
+  openapi-and-contracts:
+    name: openapi-and-contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: build-and-unit
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@3e891b0cb619bf60e2c25674b222b8940e2c1c25 # v4.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Cache NuGet packages
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/Directory.Packages.props', 'backend/**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+      - name: Restore and build
+        run: |
+          dotnet restore "$SOLUTION"
+          dotnet build "$SOLUTION" -c "$CONFIGURATION" --no-restore -warnaserror
+      - name: OpenAPI snapshot and inventory
+        env:
+          API_CHANGE_APPROVED: ${{ vars.API_CHANGE_APPROVED || 'false' }}
+        run: bash scripts/ci/check-openapi.sh
+      - name: Event schemas
+        run: bash scripts/ci/check-events.sh

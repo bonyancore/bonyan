@@ -1,4 +1,7 @@
 # Labels come from the "START HERE" page in Notion. Replace with real account names.
+#
+# PLT-211: handles are placeholders — the human replaces them ([decide] in the report).
+# Review-flagged paths (plan §3 rule 5): a change here must be listed in the ticket report.
 
 /backend/src/Shared/                         @architect
 /backend/src/Host/                           @architect @D2
@@ -21,6 +24,14 @@
 /backend/tests/Architecture.Tests/           @architect
 /.github/ /deploy/ /backend/tools/           @D2 @architect
 /docs/adr/ /docs/rfc/                        @architect
+
+# Review-flagged files added by PLT-211 (plan §3 rule 5)
+/backend/Construction.sln                    @architect @D2
+/backend/Directory.Packages.props            @architect
+/docker-compose.yml                          @architect @D2
+/scripts/                                    @architect @D2
+/docs/team/reports/                          @architect
+/backend/tests/Host/                         @architect @D1
 
 # Add owners for the front-end teams
 /apps/web/                                   @web-lead
