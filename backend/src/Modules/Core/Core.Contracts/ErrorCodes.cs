@@ -50,4 +50,17 @@ public static class CoreErrorCodes
     public const string UnitConversionSameUnit       = "core.unit_conversion_same_unit";
     public const string UnitConversionKindInvalid    = "core.unit_conversion_kind_invalid";
     public const string UnitConversionUnavailable    = "core.unit_conversion_unavailable";
+
+    // Cost code
+    public const string CostCodeNotFound          = "core.cost_code_not_found";
+    public const string CostCodeCodeRequired      = "core.cost_code_code_required";
+    public const string CostCodeCodeDuplicate     = "core.cost_code_code_duplicate";
+    public const string CostCodeNameRequired      = "core.cost_code_name_required";
+    public const string CostCodeLevelInvalid      = "core.cost_code_level_invalid";
+    public const string CostCodeCycle             = "core.cost_code_cycle";
+    public const string CostCodeCategoryRequired  = "core.cost_code_category_required";
+    public const string CostCodeCategoryInvalid   = "core.cost_code_category_invalid";
+    public const string CostCodeHasActiveChildren = "core.cost_code_has_active_children";
+    public const string CostCodeInactive          = "core.cost_code_inactive";
+    public const string CostCodeIsPostable        = "core.cost_code_is_postable";
 }
