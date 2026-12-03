@@ -31,4 +31,23 @@ public static class CoreErrorCodes
     public const string ZoneHasActiveChildren = "core.zone_has_active_children";
     public const string ZoneInUse             = "core.zone_in_use";
     public const string ZoneParentInvalid     = "core.zone_parent_invalid";
+
+    // Unit
+    public const string UnitNotFound                 = "core.unit_not_found";
+    public const string UnitCodeRequired             = "core.unit_code_required";
+    public const string UnitCodeDuplicate            = "core.unit_code_duplicate";
+    public const string UnitNameRequired             = "core.unit_name_required";
+    public const string UnitDimensionInvalid         = "core.unit_dimension_invalid";
+    public const string UnitFactorInvalid            = "core.unit_factor_invalid";
+    public const string UnitQuantityDecimalsInvalid  = "core.unit_quantity_decimals_invalid";
+    public const string UnitSystemImmutable          = "core.unit_system_immutable";
+    public const string UnitInUse                    = "core.unit_in_use";
+    public const string UnitBaseUnitInvalid          = "core.unit_base_unit_invalid";
+
+    // Unit conversion
+    public const string UnitConversionNotFound       = "core.unit_conversion_not_found";
+    public const string UnitConversionDuplicate      = "core.unit_conversion_duplicate";
+    public const string UnitConversionSameUnit       = "core.unit_conversion_same_unit";
+    public const string UnitConversionKindInvalid    = "core.unit_conversion_kind_invalid";
+    public const string UnitConversionUnavailable    = "core.unit_conversion_unavailable";
 }
