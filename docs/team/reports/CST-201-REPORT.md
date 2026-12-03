@@ -245,7 +245,7 @@ the next slice does not rediscover it.
 Construction.Cost.Integration.Tests   31 passed / 0 failed / 0 skipped
 ```
 
-## BLOCKER-201-1 — HTTP end-to-end suite cannot run on the isolated database yet
+## BLOCKER-201-1 — resolved: the endpoints returned 500 because their permissions were not in the catalogue
 
 An HTTP suite (E01–E08 / S01–S03 / C01–C02) was written against
 `WebApplicationFactory<Program>` with `ConnectionStrings:Default` pointed at the isolated database.
@@ -262,3 +262,34 @@ same rules, and tenant isolation is proven on both the database (RLS) and the se
 To unblock: reproduce the 500 with a single test and `builder.ConfigureLogging` enabled to capture the
 host log; the likely candidates are the multi-module migrate-on-start path (the isolated database only
 carries `platform` and `cost`) or a missing authorization policy for `cost.budget.*`.
+
+
+### Resolution
+
+Root cause found and fixed: `PlatformAuthorizationPolicyProvider` resolves `module.resource.action`
+policies only from `ModulePermissionCatalog.All`; `cost.budget.*` was not in that catalogue, so the
+provider fell back to `DefaultAuthorizationPolicyProvider`, which has no such policy, and
+`RequireAuthorization(...)` threw **before authentication** — hence 500 even for anonymous callers.
+
+`ModulePermissionCatalog` now carries the seven budget permissions with their default role grants
+(review-flagged shared-platform file, same place Core and Procurement register theirs).
+
+Evidence — `BudgetRouteWiringTests`, no seeding, real host:
+
+| Test | Asserts |
+|---|---|
+| `EveryBudgetPermission_IsInTheModuleCatalogue` | all seven `cost.budget.*` codes resolve through the module catalogue |
+| `Anonymous_Requests_Are401_Never500` | GET / POST / PUT lines / DELETE line / submit / cancel / versions all answer **401**, never 500 |
+
+### GAP-201-3 — authenticated HTTP flows still need a provisioning path
+
+The authenticated E-series test could not get past setup: seeding a tenant, user, role and role
+permissions into `platform` from a test fails at `roles_tenant_id_fkey` (the tenant row inserted in the
+same unit of work is not visible to the dependent insert under RLS), and the platform extension
+mattered earlier too. The suite is therefore parked (`/tmp/BudgetEndToEndHttpTests.cs.parked2`) and the
+route/policy wiring above is what is proven over HTTP today. Authorisation itself is proven at the
+service layer and by the shared RBAC host tests; what remains is the authenticated budget flow
+(create → lines → submit → read) over HTTP.
+
+The clean unblock is to provision through the same service the product uses (tenant/user provisioning
+API) instead of hand-seeding the platform tables from the test.

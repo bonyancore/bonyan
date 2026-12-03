@@ -106,6 +106,10 @@ public sealed class CostPostgresFixture : IAsyncLifetime
             await platform.Database.MigrateAsync();
         }
 
+        // The extensions were created on an already-open connection, whose type catalogue was loaded
+        // before they existed; pooled connections keep that stale catalogue, so start clean.
+        NpgsqlConnection.ClearAllPools();
+
         AppConnectionString = AppBuilder().ConnectionString;
 
         await using (var check = new NpgsqlConnection(AdminConnectionString))

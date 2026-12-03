@@ -23,7 +23,14 @@ public static class ModulePermissionCatalog
             ["core.unit.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.unit.manage"] = ["tenant_admin", "owner_executive", "project_manager", "cost_qs_engineer"],
             ["core.cost_code.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "estimator"],
-            ["core.cost_code.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer", "finance_controller"]
+            ["core.cost_code.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer", "finance_controller"],
+            ["cost.budget.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
+            ["cost.budget.create"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
+            ["cost.budget.update"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
+            ["cost.budget.submit"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
+            ["cost.budget.cancel"] = ["tenant_admin", "project_manager"],
+            ["cost.budget.approve"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller"],
+            ["cost.budget.import"] = ["tenant_admin", "cost_qs_engineer"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -88,7 +95,28 @@ public static class ModulePermissionCatalog
             "عرض أكواد التكلفة", "View Cost Codes", "View the cost code tree and its details"),
         new(
             "core.cost_code.manage", "core", "cost_code", "manage",
-            "إدارة أكواد التكلفة", "Manage Cost Codes", "Create, update, deactivate, and reactivate cost codes")
+            "إدارة أكواد التكلفة", "Manage Cost Codes", "Create, update, deactivate, and reactivate cost codes"),
+        new(
+            "cost.budget.view", "cost", "budget", "view",
+            "عرض الموازنات", "View Project Budgets", "View budget versions, their lines and status"),
+        new(
+            "cost.budget.create", "cost", "budget", "create",
+            "إنشاء موازنة", "Create Project Budgets", "Start a budget or a new version of an approved budget"),
+        new(
+            "cost.budget.update", "cost", "budget", "update",
+            "تعديل بنود الموازنة", "Edit Budget Lines", "Replace or remove lines of a budget draft"),
+        new(
+            "cost.budget.submit", "cost", "budget", "submit",
+            "إرسال الموازنة للاعتماد", "Submit Budgets for Approval", "Submit a draft budget for approval"),
+        new(
+            "cost.budget.cancel", "cost", "budget", "cancel",
+            "إلغاء الموازنة", "Cancel Budgets", "Cancel a draft or submitted budget"),
+        new(
+            "cost.budget.approve", "cost", "budget", "approve",
+            "اعتماد الموازنة", "Approve Budgets", "Approve or reject a submitted budget"),
+        new(
+            "cost.budget.import", "cost", "budget", "import",
+            "استيراد بنود الموازنة", "Import Budget Lines", "Import budget lines from a spreadsheet")
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(
