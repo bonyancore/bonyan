@@ -88,3 +88,49 @@ No Core or Procurement source file, no `Directory.Packages.props`, no shared pro
 repositories/handlers · endpoints with `If-Match`/idempotency/policies · I04–I16, C01–C05,
 E01–E14, S01–S06 · audit pack · the wiring-evidence table and the "relied on digest" list required
 by plan §6.
+
+## Slice 9 — number allocation on the caller's transaction
+
+**Decision D-201-6 (settled): one transaction, no outbox command.**
+`PostgresApprovalService.RequestInTransactionAsync(connection, transaction, …)` exists and
+Procurement already uses it, so the "services cannot share a transaction" premise does not hold for
+Cost. Submit therefore runs as a single transaction:
+
+1. load the draft budget,
+2. apply the domain submit transition,
+3. `ICostBudgetPlatformGateway.RequestBudgetApprovalAsync` — approval instance created on the same
+   connection and transaction, its id stored on the budget,
+4. `ICostBudgetPlatformGateway.AllocateBudgetNumberAsync` — the `BUD` number, allocated last inside
+   the transaction,
+5. `SaveChanges` + `CommitAsync`.
+
+A rollback at any point releases the number *and* leaves no budget and no approval instance, which is
+what the orphan test asserts. The outbox-command + idempotent-consumer design from the earlier note is
+therefore **not** needed for submit; the consumer is still required for approval *outcome* events.
+
+### Wiring
+
+| Piece | Where | Notes |
+|---|---|---|
+| Port `ICostBudgetPlatformGateway` | `Platform.Contracts` | Declared by the provider, like `ICorePlatformGateway`; the consumer only references `Platform.Contracts` |
+| Adapter `CostPlatformGateway` | `Platform.Infrastructure/Cost` | Real `INumberSeriesStore` + `INumberAllocator` + `PostgresApprovalService`, all on the caller's connection/transaction |
+| Registration | `PlatformInfrastructureRegistration` | One line next to `ICorePlatformGateway` (review-flagged) |
+| `BUD` series | `PostgresNumberSeriesStore.EnsureDefaultsAsync` | Already added in the persistence slice |
+
+### Evidence (real PostgreSQL 18, isolated `cost_it_<8 hex>` database per run)
+
+The fixture now also applies the real **Platform** migration, because the budget's number series and
+approval instance live in the `platform` schema — the isolated database is provisioned like a real
+deployment (grants and default privileges for every module schema).
+
+| Test | Asserts |
+|---|---|
+| `Allocation_OnTheCallersTransaction_CommitsAndAdvances` | `BUD-0001`, `BUD-0002` committed on the caller's transaction; two `platform.number_allocations` rows |
+| `Allocation_RolledBack_IsReleasedToTheNextCaller` | allocate `BUD-0002` inside a transaction that rolls back → the next caller receives `BUD-0002` again: **a rollback consumes no number** |
+| `Allocation_IsTenantScoped` | two tenants each start at `BUD-0001` |
+
+```
+Construction.Cost.Integration.Tests   16 passed / 0 failed / 0 skipped
+Construction.Cost.Domain.Tests        29 passed / 0 failed / 0 skipped
+dotnet build backend/Construction.sln -warnaserror   0 warnings / 0 errors
+```

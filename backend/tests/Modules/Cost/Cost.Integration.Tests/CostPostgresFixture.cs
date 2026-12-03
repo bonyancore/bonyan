@@ -1,5 +1,6 @@
 using Construction.Cost.Infrastructure.Persistence;
 using Construction.Persistence.Tenancy;
+using Construction.Platform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
@@ -14,13 +15,20 @@ namespace Construction.Cost.Integration.Tests;
 /// </summary>
 public sealed class CostPostgresFixture : IAsyncLifetime
 {
+    // Mirrors deploy/docker/initdb/01-roles-schemas.sql for every module schema, so the platform
+    // tables this database receives have the same grants as a provisioned environment.
     private const string BootstrapSql = """
-        CREATE SCHEMA IF NOT EXISTS cost;
-        GRANT USAGE ON SCHEMA cost TO app;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA cost
-            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA cost
-            GRANT USAGE, SELECT ON SEQUENCES TO app;
+        DO $$
+        DECLARE s text;
+        BEGIN
+          FOREACH s IN ARRAY ARRAY['platform','cost']
+          LOOP
+            EXECUTE format('CREATE SCHEMA IF NOT EXISTS %I', s);
+            EXECUTE format('GRANT USAGE ON SCHEMA %I TO app', s);
+            EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app', s);
+            EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT USAGE, SELECT ON SEQUENCES TO app', s);
+          END LOOP;
+        END $$;
         """;
 
     public bool Enabled { get; private set; }
@@ -76,8 +84,24 @@ public sealed class CostPostgresFixture : IAsyncLifetime
             .Options;
 
         var tenantContext = new SettableTenantContext();
-        await using var db = new CostDbContext(options, tenantContext);
-        await db.Database.MigrateAsync();
+        await using (var db = new CostDbContext(options, tenantContext))
+        {
+            await db.Database.MigrateAsync();
+        }
+
+        // The budget's number series and its approval instance live in the platform schema, so the
+        // isolated database gets the real platform migration too (the same order a deployment uses).
+        var platformOptions = new DbContextOptionsBuilder<PlatformDbContext>()
+            .UseNpgsql(
+                AdminConnectionString,
+                n => n.MigrationsHistoryTable("__ef_migrations_history", PlatformDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using (var platform = new PlatformDbContext(platformOptions, tenantContext))
+        {
+            await platform.Database.MigrateAsync();
+        }
     }
 
     public Task DisposeAsync()
