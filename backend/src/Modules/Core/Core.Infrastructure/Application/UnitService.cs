@@ -3,16 +3,19 @@ using Construction.Core.Contracts.Dtos;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Infrastructure.Persistence;
+using Construction.Core.Infrastructure.Telemetry;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Construction.Core.Infrastructure.Application;
 
 internal sealed class UnitService(
     CoreDbContext db,
     IClock clock,
-    ITenantContext tenantContext) : IUnitService
+    ITenantContext tenantContext,
+    ILogger<UnitService> logger) : IUnitService
 {
     public async Task<Result<IReadOnlyList<UnitSummary>>> ListAsync(
         string? dimension = null,
@@ -164,22 +167,51 @@ internal sealed class UnitService(
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
+            var createdUnitCode = unit.Code;
+            var createdDimension = unit.Dimension;
+            var createdTenantId = tenantId.Value;
+
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Created unit {UnitCode} in dimension {Dimension} for tenant {TenantId} by actor {ActorId}.",
+                    createdUnitCode,
+                    createdDimension,
+                    createdTenantId,
+                    actorId);
+            }
+
+            CoreMetrics.UnitsCreated.Add(1, new KeyValuePair<string, object?>("dimension", createdDimension));
+
             return Result.Success(ToSummary(unit));
         }
         catch (DomainRuleViolation ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Rejected unit {UnitCode} for tenant {TenantId}: {ErrorCode}.",
+                normalizedCode,
+                tenantContext.Current.Value,
+                ex.Code);
             return Result.Failure<UnitSummary>(Error.Validation(ex.Code, ex.Message));
         }
         catch (ArgumentException ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Rejected unit {UnitCode} for tenant {TenantId}: invalid argument.",
+                normalizedCode,
+                tenantContext.Current.Value);
             return Result.Failure<UnitSummary>(Error.Validation(
                 CoreErrorCodes.UnitCodeRequired, ex.Message));
         }
         catch (DbUpdateException)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Rejected unit {UnitCode} for tenant {TenantId}: code already exists.",
+                normalizedCode,
+                tenantContext.Current.Value);
             return Result.Failure<UnitSummary>(Error.Conflict(
                 CoreErrorCodes.UnitCodeDuplicate, $"Unit code '{normalizedCode}' already exists."));
         }
@@ -234,11 +266,27 @@ internal sealed class UnitService(
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
+            var updatedUnitCode = unit.Code;
+            var updatedTenantId = tenantContext.Current.Value;
+
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Updated unit {UnitCode} for tenant {TenantId} by actor {ActorId}.",
+                    updatedUnitCode,
+                    updatedTenantId,
+                    actorId);
+            }
+
             return Result.Success(ToSummary(unit));
         }
         catch (DbUpdateConcurrencyException)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Concurrent modification rejected for unit {UnitId} in tenant {TenantId}.",
+                id,
+                tenantContext.Current.Value);
             return Result.Failure<UnitSummary>(Error.PreconditionFailed(
                 "concurrency.precondition_failed",
                 "The resource was modified concurrently. Refresh and retry with the latest ETag."));
@@ -395,22 +443,56 @@ internal sealed class UnitService(
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
+            var conversionKind = conversion.Kind;
+            var conversionTenantId = tenantId.Value;
+
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Added conversion {FromUnit}->{ToUnit} factor {Factor} in tenant {TenantId} by actor {ActorId}.",
+                    fromCode,
+                    toCode,
+                    conversion.Factor,
+                    conversionTenantId,
+                    actorId);
+            }
+
+            CoreMetrics.UnitConversionsAdded.Add(
+                1,
+                new KeyValuePair<string, object?>("kind", conversionKind));
+
             return Result.Success(ToSummary(conversion));
         }
         catch (DomainRuleViolation ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Rejected conversion {FromUnit}->{ToUnit} in tenant {TenantId}: {ErrorCode}.",
+                fromCode,
+                toCode,
+                tenantContext.Current.Value,
+                ex.Code);
             return Result.Failure<UnitConversionSummary>(Error.Validation(ex.Code, ex.Message));
         }
         catch (ArgumentException ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Rejected conversion {FromUnit}->{ToUnit} in tenant {TenantId}: invalid argument.",
+                fromCode,
+                toCode,
+                tenantContext.Current.Value);
             return Result.Failure<UnitConversionSummary>(Error.Validation(
                 CoreErrorCodes.UnitCodeRequired, ex.Message));
         }
         catch (DbUpdateException)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Rejected conversion {FromUnit}->{ToUnit} in tenant {TenantId}: pair already exists.",
+                fromCode,
+                toCode,
+                tenantContext.Current.Value);
             return Result.Failure<UnitConversionSummary>(Error.Conflict(
                 CoreErrorCodes.UnitConversionDuplicate,
                 $"A conversion from '{fromCode}' to '{toCode}' already exists for this material scope."));
@@ -444,6 +526,18 @@ internal sealed class UnitService(
         db.UnitConversions.Remove(conversion);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
+        var deletedFromUnit = conversion.FromUnitCode;
+        var deletedToUnit = conversion.ToUnitCode;
+        var deletedTenantId = tenantContext.Current.Value;
+
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Deleted conversion {FromUnit}->{ToUnit} in tenant {TenantId}.",
+                deletedFromUnit,
+                deletedToUnit,
+                deletedTenantId);
+        }
         return Result.Success(true);
     }
 
@@ -472,6 +566,20 @@ internal sealed class UnitService(
             request.FromUnitCode,
             request.ToUnitCode,
             request.MaterialId);
+
+        if (converted.IsFailure)
+        {
+            logger.LogWarning(
+                "Conversion {FromUnit}->{ToUnit} failed in tenant {TenantId}: {ErrorCode}.",
+                request.FromUnitCode,
+                request.ToUnitCode,
+                tenantContext.Current.Value,
+                converted.Error.Code);
+
+            CoreMetrics.UnitConversionsFailed.Add(
+                1,
+                new KeyValuePair<string, object?>("error_code", converted.Error.Code));
+        }
 
         return converted.IsSuccess
             ? Result.Success(new ConvertResult(
@@ -535,6 +643,11 @@ internal sealed class UnitService(
                 if (inUse)
                 {
                     await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                    logger.LogWarning(
+                        "Refused to retire unit {UnitCode} in tenant {TenantId}: still used by a work package.",
+                        unit.Code,
+                        tenantContext.Current.Value);
+                    CoreMetrics.UnitRetireRefusedInUse.Add(1);
                     return Result.Failure<UnitSummary>(Error.Conflict(
                         CoreErrorCodes.UnitInUse,
                         $"Unit '{unit.Code}' is still used by a work package."));
@@ -548,11 +661,31 @@ internal sealed class UnitService(
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
+            var activeUnitCode = unit.Code;
+            var activeTenantId = tenantContext.Current.Value;
+
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Unit {UnitCode} in tenant {TenantId} set to active={IsActive}.",
+                    activeUnitCode,
+                    activeTenantId,
+                    isActive);
+            }
+
+            CoreMetrics.UnitActiveStateChanges.Add(
+                1,
+                new KeyValuePair<string, object?>("is_active", isActive));
+
             return Result.Success(ToSummary(unit));
         }
         catch (DbUpdateConcurrencyException)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Concurrent modification rejected for unit {UnitId} in tenant {TenantId}.",
+                id,
+                tenantContext.Current.Value);
             return Result.Failure<UnitSummary>(Error.PreconditionFailed(
                 "concurrency.precondition_failed",
                 "The resource was modified concurrently. Refresh and retry with the latest ETag."));
