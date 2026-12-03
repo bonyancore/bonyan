@@ -12,4 +12,7 @@ public static class CorePermissions
 
     public const string WorkPackageView   = "core.work_package.view";
     public const string WorkPackageManage = "core.work_package.manage";
+
+    public const string UnitView   = "core.unit.view";
+    public const string UnitManage = "core.unit.manage";
 }

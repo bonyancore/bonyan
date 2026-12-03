@@ -9,6 +9,7 @@ public static class CoreApiRegistration
         app.MapZoneEndpoints();
         app.MapProjectEndpoints();
         app.MapWorkPackageEndpoints();
+        app.MapUnitEndpoints();
         return app;
     }
 }

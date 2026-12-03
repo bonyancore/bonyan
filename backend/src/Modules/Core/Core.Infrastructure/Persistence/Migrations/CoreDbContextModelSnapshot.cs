@@ -170,6 +170,204 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Units.Unit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BaseUnitCode")
+                        .HasColumnType("text")
+                        .HasColumnName("base_unit_code");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Dimension")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("dimension");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_system");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<int>("QuantityDecimals")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity_decimals");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("SymbolAr")
+                        .HasColumnType("text")
+                        .HasColumnName("symbol_ar");
+
+                    b.Property<string>("SymbolEn")
+                        .HasColumnType("text")
+                        .HasColumnName("symbol_en");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal?>("ToBaseFactor")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("to_base_factor");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_units");
+
+                    b.HasAlternateKey("TenantId", "Code")
+                        .HasName("ak_units_tenant_id_code");
+
+                    b.HasIndex("TenantId", "BaseUnitCode")
+                        .HasDatabaseName("ix_units_tenant_id_base_unit_code");
+
+                    b.HasIndex("TenantId", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_units_tenant_id_id");
+
+                    b.HasIndex("TenantId", "Dimension", "SortOrder")
+                        .HasDatabaseName("ix_units_tenant_dimension_sort");
+
+                    b.ToTable("units", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_units_base_unit_requires_factor", "base_unit_code IS NULL OR to_base_factor IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_units_dimension", "dimension IN ('length','area','volume','mass','count','time','lump','power','other')");
+
+                            t.HasCheckConstraint("ck_units_quantity_decimals", "quantity_decimals >= 0");
+
+                            t.HasCheckConstraint("ck_units_to_base_factor", "to_base_factor IS NULL OR to_base_factor > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Units.UnitConversion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("Factor")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("factor");
+
+                    b.Property<string>("FromUnitCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("from_unit_code");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("ToUnitCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("to_unit_code");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_unit_conversions");
+
+                    b.HasIndex("MaterialId")
+                        .HasDatabaseName("ix_unit_conversions_material");
+
+                    b.HasIndex("TenantId", "ToUnitCode")
+                        .HasDatabaseName("ix_unit_conversions_tenant_id_to_unit_code");
+
+                    b.HasIndex("TenantId", "FromUnitCode", "ToUnitCode", "MaterialId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_unit_conversions_pair");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "FromUnitCode", "ToUnitCode", "MaterialId"), false);
+
+                    b.ToTable("unit_conversions", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_unit_conversions_different", "from_unit_code <> to_unit_code");
+
+                            t.HasCheckConstraint("ck_unit_conversions_factor", "factor > 0");
+
+                            t.HasCheckConstraint("ck_unit_conversions_kind", "kind IN ('pack', 'density', 'cross')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.WorkPackages.WorkPackage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -412,6 +610,126 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_zones_zone_type", "zone_type IN ('phase', 'building', 'floor', 'area', 'unit', 'external')");
                         });
+                });
+
+            modelBuilder.Entity("Construction.Persistence.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("AggregateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aggregate_id");
+
+                    b.Property<string>("AggregateType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("aggregate_type");
+
+                    b.Property<long>("AggregateVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("aggregate_version");
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
+                    b.Property<Guid?>("CausationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("causation_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset?>("DeadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dead_at");
+
+                    b.Property<DateTimeOffset?>("DispatchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dispatched_at");
+
+                    b.Property<string>("LockedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("locked_by");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_outbox");
+
+                    b.ToTable("outbox", "platform", t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Units.Unit", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BaseUnitCode")
+                        .HasPrincipalKey("TenantId", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_units_units_tenant_id_base_unit_code");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Units.UnitConversion", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FromUnitCode")
+                        .HasPrincipalKey("TenantId", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unit_conversions_units_tenant_id_from_unit_code");
+
+                    b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ToUnitCode")
+                        .HasPrincipalKey("TenantId", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unit_conversions_units_tenant_id_to_unit_code");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.WorkPackages.WorkPackage", b =>

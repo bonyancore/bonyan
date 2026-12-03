@@ -19,7 +19,9 @@ public static class ModulePermissionCatalog
             ["core.project.close"] = ["tenant_admin", "owner_executive", "project_manager"],
             ["core.project.reopen"] = ["tenant_admin", "owner_executive"],
             ["core.work_package.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "qa_qc_engineer", "safety_officer", "estimator"],
-            ["core.work_package.manage"] = ["tenant_admin", "project_manager", "superintendent"]
+            ["core.work_package.manage"] = ["tenant_admin", "project_manager", "superintendent"],
+            ["core.unit.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.unit.manage"] = ["tenant_admin", "owner_executive", "project_manager", "cost_qs_engineer"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -72,7 +74,13 @@ public static class ModulePermissionCatalog
         new(
             "core.work_package.manage", "core", "work_package", "manage",
             "إدارة حزم العمل", "Manage Work Packages", "Create and manage work package lifecycle states",
-            IsProjectScoped: true)
+            IsProjectScoped: true),
+        new(
+            "core.unit.view", "core", "unit", "view",
+            "عرض وحدات القياس", "View Units of Measure", "View the unit catalogue and run quantity conversions"),
+        new(
+            "core.unit.manage", "core", "unit", "manage",
+            "إدارة وحدات القياس", "Manage Units of Measure", "Create, update, deactivate, and configure unit conversions")
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

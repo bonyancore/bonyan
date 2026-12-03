@@ -24,6 +24,8 @@ public sealed class CoreModule : IModule
         new(CorePermissions.ProjectReopen, "Reopen closed core projects"),
         new(CorePermissions.WorkPackageView, "View core work packages"),
         new(CorePermissions.WorkPackageManage, "Create and manage core work packages"),
+        new(CorePermissions.UnitView, "View units of measure and run conversions"),
+        new(CorePermissions.UnitManage, "Create, update, deactivate and convert units of measure"),
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>

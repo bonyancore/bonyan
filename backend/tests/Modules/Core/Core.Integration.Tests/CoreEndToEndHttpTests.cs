@@ -154,7 +154,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         });
     }
 
-    private static async Task<(Guid TenantId, Guid UserId, string Token)> SeedTenantUserAsync(
+    internal static async Task<(Guid TenantId, Guid UserId, string Token)> SeedTenantUserAsync(
         IServiceProvider sp,
         params string[] permissionCodes)
     {
