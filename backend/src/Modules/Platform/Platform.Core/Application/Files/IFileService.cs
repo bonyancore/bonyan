@@ -44,4 +44,15 @@ public interface IFileService
     /// 30-minute policy expires, then quarantines it with <c>scan_unavailable</c>.
     /// </summary>
     Task<Result<FileMetadataDto>> ScanAsync(Guid fileId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Writes bytes the server generated (an import source) at the file's own storage key and moves the
+    /// row to <c>uploaded</c>. The caller owns the transaction-free flow; the scan status is unchanged.
+    /// </summary>
+    Task<Result<FileMetadataDto>> StoreContentAsync(
+        Guid fileId,
+        Stream content,
+        long sizeBytes,
+        string? sha256,
+        CancellationToken cancellationToken = default);
 }

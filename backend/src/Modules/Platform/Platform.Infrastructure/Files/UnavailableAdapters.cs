@@ -32,6 +32,14 @@ public sealed class UnavailableObjectStorage : IObjectStorage
 
     public Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default) =>
         throw new InvalidOperationException("Object storage is not configured.");
+
+    public Task WriteAsync(
+        string storageKey,
+        Stream content,
+        string contentType,
+        CancellationToken cancellationToken = default) =>
+        throw new InvalidOperationException(
+            "Object storage is not configured. Configure an approved storage adapter before importing files.");
 }
 
 /// <summary>
