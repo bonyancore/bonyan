@@ -30,6 +30,14 @@ public interface IAuthorizationContext
         string permissionCode,
         CancellationToken cancellationToken = default);
 
+    Task<bool> HasPermissionAsync(
+        Guid tenantId,
+        Guid userId,
+        string permissionCode,
+        Guid? projectId,
+        CancellationToken cancellationToken = default) =>
+        HasPermissionAsync(tenantId, userId, permissionCode, cancellationToken);
+
     Task<EffectivePermissionScope> GetPermissionScopeAsync(
         Guid tenantId,
         Guid userId,
@@ -40,6 +48,13 @@ public interface IAuthorizationContext
         Guid tenantId,
         Guid userId,
         CancellationToken cancellationToken = default);
+
+    Task<EffectiveAuthorizationSnapshot> GetEffectiveAuthorizationAsync(
+        Guid tenantId,
+        Guid userId,
+        Guid? projectId,
+        CancellationToken cancellationToken = default) =>
+        GetEffectiveAuthorizationAsync(tenantId, userId, cancellationToken);
 
     void InvalidateTenantCache(Guid tenantId);
 }

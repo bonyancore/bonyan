@@ -17,7 +17,8 @@ public sealed class PlatformAuditRecordAccessChecker(IAuthorizationContext autho
             ["role"] = "platform.roles.view",
             ["role_permission"] = "platform.roles.view",
             ["file"] = "platform.files.view",
-            ["number_series"] = "platform.settings.view"
+            ["number_series"] = "platform.settings.view",
+            ["project_member"] = "platform.project_member.manage"
         };
 
     private readonly IAuthorizationContext _authorizationContext =

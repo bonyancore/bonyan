@@ -3,6 +3,7 @@ using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Core.Application.Ports;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
 using Microsoft.AspNetCore.Builder;
@@ -50,10 +51,17 @@ public static class ProjectEndpoints
         // GET /api/v1/core/projects/{id} - Get Project
         group.MapGet("/{id:guid}", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IProjectService service,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectView, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
                 var result = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
                 return result.IsSuccess
                     ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
@@ -67,6 +75,7 @@ public static class ProjectEndpoints
         // POST /api/v1/core/projects/{id}/activate - Activate Project
         group.MapPost("/{id:guid}/activate", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IProjectService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -76,6 +85,12 @@ public static class ProjectEndpoints
                 if (!TryGetActor(httpContext.User, out var actorId))
                 {
                     return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
@@ -99,6 +114,7 @@ public static class ProjectEndpoints
         // POST /api/v1/core/projects/{id}/hold - Hold Project
         group.MapPost("/{id:guid}/hold", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IProjectService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -108,6 +124,12 @@ public static class ProjectEndpoints
                 if (!TryGetActor(httpContext.User, out var actorId))
                 {
                     return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
@@ -132,11 +154,18 @@ public static class ProjectEndpoints
         // POST /api/v1/core/projects/{id}/resume - Resume Project
         group.MapPost("/{id:guid}/resume", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IProjectService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
@@ -157,11 +186,18 @@ public static class ProjectEndpoints
         // POST /api/v1/core/projects/{id}/begin-closing - Begin Closing Project
         group.MapPost("/{id:guid}/begin-closing", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IProjectService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectClose, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
@@ -182,6 +218,7 @@ public static class ProjectEndpoints
         // POST /api/v1/core/projects/{id}/close - Close Project
         group.MapPost("/{id:guid}/close", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IProjectService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -191,6 +228,12 @@ public static class ProjectEndpoints
                 if (!TryGetActor(httpContext.User, out var actorId))
                 {
                     return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectClose, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
@@ -215,6 +258,7 @@ public static class ProjectEndpoints
         // POST /api/v1/core/projects/{id}/reopen - Reopen Project
         group.MapPost("/{id:guid}/reopen", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IProjectService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -224,6 +268,12 @@ public static class ProjectEndpoints
                 if (!TryGetActor(httpContext.User, out var actorId))
                 {
                     return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectReopen, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
@@ -248,11 +298,18 @@ public static class ProjectEndpoints
         // POST /api/v1/core/projects/{id}/cancel - Cancel Project
         group.MapPost("/{id:guid}/cancel", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IProjectService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;

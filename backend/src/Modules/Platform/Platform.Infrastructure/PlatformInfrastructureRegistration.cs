@@ -76,9 +76,13 @@ public static class PlatformInfrastructureRegistration
 
         // PLT-107: Dynamic RBAC authorization, double-key cache, policy provider, provisioning, and role management
         services.AddMemoryCache();
+        services.AddHttpContextAccessor();
         services.AddScoped<Construction.Platform.Core.Application.Identity.IAuthorizationContext, Identity.AuthorizationContext>();
         services.AddScoped<Construction.Platform.Core.Application.Identity.ITenantRoleProvisioner, Identity.TenantRoleProvisioner>();
         services.AddScoped<Construction.Platform.Core.Application.Identity.IRoleService, Identity.RoleService>();
+        // PLT-108: Project membership service and request-scoped IProjectContext
+        services.AddScoped<Construction.Platform.Core.Application.Identity.IProjectMembershipService, Identity.ProjectMembershipService>();
+        services.AddScoped<Construction.Platform.Contracts.Identity.IProjectContext, Identity.ProjectContext>();
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, Identity.PermissionAuthorizationHandler>();
         services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, Identity.PlatformAuthorizationPolicyProvider>();
 
