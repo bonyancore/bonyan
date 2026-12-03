@@ -99,6 +99,13 @@ Not touched: `Directory.Packages.props`, any other module (Core, Procurement, �
 | skipped | 0 | **0** |
 | live-database tests executed | not measured | **93** |
 
+**Re-verified at HEAD `ca305e9`** (after the `CHARSET` and final-newline fixes, with the database up):
+full solution **1115 passed / 0 failed / 0 skipped**, `assert-no-skipped.py` **93 live-database tests
+executed / 0 skipped**, `quality-gate.sh` in CI mode (diff vs `origin/main`) **0 violations across
+53 changed files**, gate fixtures **pass**, `check-openapi.sh` **91 operations**, `check-events.sh`
+**pass**, `dotnet format --include <12 changed .cs>` on a clean LF checkout **0 errors**, `actionlint`
+**clean**.
+
 Commands to reproduce (all run in this session):
 
 ```bash
@@ -188,7 +195,24 @@ contract record).
 | G-211-4 | Dependabot config, CODEOWNERS handles and branch protection are not testable from the repository; handles are placeholders (`@architect`, `@D2`, `@D1`…) | a human must set the real handles and switch on the seven required checks | human |
 | G-211-5 | The `openapi-and-contracts` job depends on a repository variable; if a maintainer never sets it, a deliberate API change stays red | documented in `docs/runbooks/ci.md` §3 | architect |
 | G-211-6 | Pre-existing debt is allow-listed (79 entries) rather than fixed; each line is recorded as debt with a reason | the gate cannot regress, but the debt remains | owners of each file |
+| G-211-9 | The `format` job's changed-file scoping was hardened after review: a `grep -v` that exits 1 aborted the step under `bash -e` before its own empty-set guard (any docs-only PR would have gone red), an absent or all-zero `BASE_SHA` produced `fatal: bad revision ''`, and the two-dot diff could pull in files the PR never touched when the base branch moved forward. Now: absent/zero/unresolvable base **fails loudly**, the diff is three-dot, and only the deliberately malformed fixtures are excluded. **Proven locally** by running the step body extracted verbatim from `ci.yml` through five scenarios; **not yet proven on GitHub** (needs the first real run of this workflow) | until GitHub has run it, the scoping is verified only locally | the first green `format` run closes it |
+| G-211-8 | Local-only pitfall: `scripts/quality-gate.sh --files <every changed file>` reports the gate's own deliberately-bad fixtures (14 hits) because the fixture exclusion applies to diff/all scans, which is what CI runs. Use the CI mode (`QUALITY_GATE_BASE=origin/main bash scripts/quality-gate.sh`) or exclude `scripts/tests/quality-gate/` | a reviewer can mis-read a local run as a gate failure | documented in the runbook |
 | G-211-7 | **`main` is not format-clean**: on a clean LF checkout `dotnet format --verify-no-changes` reports 135 `WHITESPACE` and 7 `FINALNEWLINE` errors, all in Core files from COR-105/COR-106 (`Core.Contracts/ErrorCodes.cs`, `Permissions.cs`, `CostCodeConfiguration.cs`, `IProjectService.cs`, `IWorkPackageService.cs`, …). The gate is therefore scoped to changed files | nobody can run a whole-repo format check yet; the Core owner should reformat | D3, then flip the job to whole-solution |
+
+### 11.1 Format gate scoping — what is proven where
+
+The step body was extracted verbatim from `.github/workflows/ci.yml` and executed with `bash -e`
+(the runner's shell) against a pristine LF clone, so these results are the step's own logic:
+
+| scenario | local evidence | needs GitHub CI |
+|---|---|---|
+| PR changes C# files | 12 files listed, `dotnet format` exit **0** | the same on ubuntu-latest |
+| PR changes no C# file (docs/scripts only) | `No C# files changed`, exit **0**; the previous form of the step exits **1** on the same tree, which is the defect that was fixed | — |
+| changed C# file carries drift | exit **2** with `error WHITESPACE` on `Program.cs(10,24)`, still listing exactly 12 files | — |
+| empty / all-zero base | exit **1** with `::error::cannot determine the base revision…` | — |
+| base SHA not in the checkout | exit **1** with `::error::base revision … is not in this checkout (fetch-depth: 0 is required)` | — |
+| base advanced past the branch point | three-dot diff lists 0 C# files; the two-dot form lists `Core.Contracts/ErrorCodes.cs`, i.e. a file the change never touched | — |
+| fork PR / merge-ref checkout | reasoned only (base is an ancestor of the merge ref, `contents: read`, no secrets) | **not tested** — needs a fork PR |
 
 ## 12. How to review
 

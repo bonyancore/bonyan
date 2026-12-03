@@ -40,7 +40,9 @@ python3 scripts/ci/assert-no-skipped.py artifacts/trx
 
 # quality gate (fixtures + changed files)
 bash scripts/tests/run-quality-gate-tests.sh
-QUALITY_GATE_BASE=origin/main bash scripts/quality-gate.sh
+QUALITY_GATE_BASE=origin/main bash scripts/quality-gate.sh   # the CI mode (diff vs main)
+# `--files <list>` is for one-off checks: it scans whatever you pass, including the
+# deliberately-bad fixtures under scripts/tests/quality-gate/, so exclude them there.
 
 # architecture rules
 dotnet test backend/tests/Architecture.Tests/Architecture.Tests.csproj
