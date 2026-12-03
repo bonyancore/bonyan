@@ -1,0 +1,126 @@
+using Construction.Cost.Infrastructure.Persistence;
+using Construction.Persistence.Tenancy;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Xunit;
+
+namespace Construction.Cost.Integration.Tests;
+
+/// <summary>
+/// A real PostgreSQL database, created empty for this run and dropped afterwards, so every
+/// migration and RLS assertion starts from a clean schema (decision D-201-7: the tests use the
+/// live server from the environment instead of starting a container per run, because the Docker
+/// named-pipe transport times out under load on this host).
+/// </summary>
+public sealed class CostPostgresFixture : IAsyncLifetime
+{
+    private const string BootstrapSql = """
+        CREATE SCHEMA IF NOT EXISTS cost;
+        GRANT USAGE ON SCHEMA cost TO app;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA cost
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA cost
+            GRANT USAGE, SELECT ON SEQUENCES TO app;
+        """;
+
+    public bool Enabled { get; private set; }
+
+    public string DatabaseName { get; } = "cost_it_" + Guid.NewGuid().ToString("N")[..8];
+
+    public string AdminConnectionString { get; private set; } = string.Empty;
+
+    public string AppConnectionString { get; private set; } = string.Empty;
+
+    public async Task InitializeAsync()
+    {
+        Enabled = string.Equals(
+            Environment.GetEnvironmentVariable("INTEGRATION_TESTS_ENABLED"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+
+        if (!Enabled)
+        {
+            return;
+        }
+
+        var admin = new NpgsqlConnectionStringBuilder(
+            Environment.GetEnvironmentVariable("COST_PG_ADMIN")
+            ?? "Host=127.0.0.1;Port=5432;Username=postgres;Password=postgres_dev")
+        {
+            Database = "postgres"
+        };
+
+        AdminConnectionString = WithDatabase(admin, DatabaseName);
+
+        await using (var maintenance = new NpgsqlConnection(admin.ConnectionString))
+        {
+            await maintenance.OpenAsync();
+            await using var create = maintenance.CreateCommand();
+            create.CommandText = $"CREATE DATABASE {DatabaseName};";
+            await create.ExecuteNonQueryAsync();
+        }
+
+        await using (var connection = new NpgsqlConnection(AdminConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var bootstrap = connection.CreateCommand();
+            bootstrap.CommandText = BootstrapSql;
+            await bootstrap.ExecuteNonQueryAsync();
+        }
+
+        var options = new DbContextOptionsBuilder<CostDbContext>()
+            .UseNpgsql(
+                AdminConnectionString,
+                n => n.MigrationsHistoryTable("__ef_migrations_history", CostDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        var tenantContext = new SettableTenantContext();
+        await using var db = new CostDbContext(options, tenantContext);
+        await db.Database.MigrateAsync();
+    }
+
+    public Task DisposeAsync()
+    {
+        if (!Enabled)
+        {
+            return Task.CompletedTask;
+        }
+
+        return DropAsync();
+    }
+
+    private async Task DropAsync()
+    {
+        var admin = new NpgsqlConnectionStringBuilder(AdminConnectionString)
+        {
+            Database = "postgres"
+        };
+
+        await using var connection = new NpgsqlConnection(admin.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"DROP DATABASE IF EXISTS {DatabaseName} WITH (FORCE);";
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static string WithDatabase(NpgsqlConnectionStringBuilder builder, string database)
+    {
+        var copy = new NpgsqlConnectionStringBuilder(builder.ConnectionString) { Database = database };
+        return copy.ConnectionString;
+    }
+
+    /// <summary>Connection string for the application role pointed at the isolated database.</summary>
+    public NpgsqlConnectionStringBuilder AppBuilder()
+    {
+        var fromEnvironment = Environment.GetEnvironmentVariable("ConnectionStrings__Default");
+
+        var builder = fromEnvironment is null
+            ? new NpgsqlConnectionStringBuilder(
+                "Host=127.0.0.1;Port=5432;Username=app;Password=app_dev_pw")
+            : new NpgsqlConnectionStringBuilder(fromEnvironment);
+
+        builder.Database = DatabaseName;
+        return builder;
+    }
+}

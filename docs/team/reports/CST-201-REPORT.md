@@ -1,0 +1,90 @@
+# CST-201 — Budget
+
+**Branch:** `feat/cst-201-budget` · **Base:** `origin/main` @ `796aba8`
+**Status: IN PROGRESS** — the persistence slice is complete and verified; the application,
+approvals wiring, endpoints and the risk suites (I04–I16, C01–C05, E01–E14, S01–S06) are not.
+
+## 1. What exists now
+
+| Commit | Slice |
+|---|---|
+| `f7469e0` | Scaffold of the Cost module (5 projects + 2 test projects, solution, API and Worker registration) |
+| `0bc0a97` | `CostErrorCodes` (bilingual) and the budget DTOs |
+| `97559ed` | `CostBudget`/`CostBudgetLine` domain with the U01–U07 unit tests |
+| _this slice_ | `CostDbContext`, `InitialCost` migration, forced RLS, the three unique indexes, the freeze trigger, the `BUD` series and the I01–I03 integration tests |
+
+## 2. Evidence (all runs on this machine, real PostgreSQL 18 in `bonyan-postgres`)
+
+### 2.1 Domain, U01–U07
+
+```
+Passed!  - Failed: 0, Passed: 29, Skipped: 0, Total: 29 - Construction.Cost.Domain.Tests.dll
+```
+
+### 2.2 Persistence, I01–I03 + concurrency + rollback
+
+Each run creates an empty database `cost_it_<8 hex>`, applies the bootstrap schema, runs
+`Database.Migrate()` and drops the database afterwards — so every assertion starts from a schema
+the migration itself produced.
+
+| Test | What it proves | Result |
+|---|---|---|
+| `I01_Migration_CreatesBothTables` | `cost.budgets`, `cost.budget_lines` and the `20261203152740_InitialCost` history row | passed |
+| `I01_Migration_CreatesTheThreeUniqueIndexes` | `ux_budget_current`, `ux_budget_draft`, `ux_budget_version` exist in `pg_indexes` | passed |
+| `I01_Migration_ForcesRowLevelSecurityAndInstallsTheFreezeTrigger` | `relrowsecurity AND relforcerowsecurity` on both tables, a policy per table, trigger `trg_budget_lines_frozen` | passed |
+| `I01_Migration_RejectsAFutureRerun` | exactly one history row (the migration is idempotent) | passed |
+| `I02_TenantB_CannotReadOrUpdateTenantAsBudget` | tenant B reads 0 rows and updates 0 rows of tenant A's budget (raw SQL as role `app`) | passed |
+| `I02_TenantB_CannotInsertARowForTenantA` | inserting a row that claims tenant A under tenant B's session raises `42501` | passed |
+| `I02_NoTenantSession_SeesNothing` | without `app.tenant_id` the app role sees 0 rows (fail closed) | passed |
+| `I03_SecondDraftForTheSameProject_IsRejected` | `23505` on `ux_budget_draft` | passed |
+| `I03_SecondCurrentVersion_IsRejected` | `23505` on `ux_budget_current` | passed |
+| `I03_DuplicateVersionAndDuplicateLine_AreRejected` | `ux_budget_version`, then `ux_budget_lines_budget_wp_cost_code` | passed |
+| `Concurrency_SecondDraftLosesTheRaceAtTheDatabase` | two connections, first holds an uncommitted draft, the second loses with `23505 ux_budget_draft` once the first commits — uniqueness is the database's, not the application's | passed |
+| `Rollback_LeavesNoBudgetAndNoLineBehind` | a rolled-back transaction leaves 0 budgets and 0 lines | passed |
+| `FreezeTrigger_RejectsLineChangesOnceTheBudgetLeavesDraft` | `23514` with `cost.budget_not_editable` in the message, and the line value stays `100` | passed |
+
+```
+Passed!  - Failed: 0, Passed: 13, Skipped: 0, Total: 13 - Construction.Cost.Integration.Tests.dll
+```
+
+## 3. Decisions taken in this slice
+
+- **D-201-7** — the Cost integration tests use the live server from `ConnectionStrings__Default`
+  and create an isolated database per run instead of starting a Testcontainers container. Reason:
+  the Docker named-pipe transport on this host times out under load (the first baseline attempt
+  produced five false `TimeoutException` failures for exactly that reason). Still real
+  PostgreSQL, still a clean database, still role `app` with forced RLS.
+- **D-201-8** — `ux_budget_current` is created by raw SQL inside the migration. EF Core merges
+  indexes that cover the same column set, so `HasIndex(TenantId, ProjectId)` cannot carry both the
+  `is_current` and the `status = 'draft'` filters; the model keeps `ux_budget_draft` and the
+  migration adds the other one explicitly (asserted by `I01_Migration_CreatesTheThreeUniqueIndexes`).
+- **D-201-9** — the freeze rule is enforced twice: in the aggregate (`cost.budget_not_editable` for
+  any edit outside `draft`) and by a database trigger, so a direct SQL write cannot bypass it.
+
+## 4. Files outside the Cost module touched (review-flagged)
+
+| File | Change | Why |
+|---|---|---|
+| `backend/src/Modules/Platform/Platform.Infrastructure/NumberSeries/PostgresNumberSeriesStore.cs` | one seeded row: `BUD` / `موازنة` / `Budget`, padding 4, scope tenant | plan B2 step 8 and decision D-201-5: the series is not in the default seeder, and CST-201 must allocate `BUD-0001` |
+| `backend/src/Host/Construction.Api/AppModules.cs` | `AddModule<CostModule>` | module registration (plan first slice) |
+| `backend/src/Host/Construction.Api/Construction.Api.csproj` | reference to `Cost.Module` | same |
+| `backend/src/Host/Construction.Worker/AppModules.cs` | `AddModule<CostModule>` | same (the outcome consumer will run in the worker) |
+| `backend/src/Host/Construction.Worker/Construction.Worker.csproj` | reference to `Cost.Module` | same |
+
+No Core or Procurement source file, no `Directory.Packages.props`, no shared project was changed.
+
+## 5. Environment notes
+
+- The first full-suite run on the untouched branch reported **5 failures** in
+  `Construction.Core.Integration.Tests`, all `System.TimeoutException` on the Docker named pipe.
+  They were caused by running `docker exec` commands concurrently with the suite; a clean re-run
+  gave **1109 passed / 0 failed / 0 skipped**. Recorded so nobody reads it as a `main` defect.
+- `main` still carries formatting drift in Core files (G-211-7 of PLT-211); CST-201 does not touch
+  those files and does not reformat them.
+
+## 6. Still open
+
+`BUD` allocation inside the submit transaction · approvals registration and the outcome consumer ·
+repositories/handlers · endpoints with `If-Match`/idempotency/policies · I04–I16, C01–C05,
+E01–E14, S01–S06 · audit pack · the wiring-evidence table and the "relied on digest" list required
+by plan §6.

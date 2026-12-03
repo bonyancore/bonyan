@@ -1,3 +1,7 @@
+using Construction.Cost.Infrastructure.Persistence;
+using Construction.Persistence;
+using Construction.Persistence.Interceptors;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -6,8 +10,8 @@ namespace Construction.Cost.Infrastructure;
 public static class CostInfrastructureRegistration
 {
     /// <summary>
-    /// Cost infrastructure. The <c>CostDbContext</c>, repositories and application handlers are
-    /// registered by the persistence and application slices of CST-201.
+    /// Cost persistence. The Cost schema lives in its own database schema and its migration history
+    /// in that schema, and every context is tenant-scoped (forced RLS in the database).
     /// </summary>
     public static IServiceCollection AddCostInfrastructure(
         this IServiceCollection services,
@@ -15,6 +19,21 @@ public static class CostInfrastructureRegistration
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(config);
+
+        services.AddPersistenceInfrastructure();
+
+        services.AddDbContext<CostDbContext>((sp, o) => o
+            .UseNpgsql(
+                config.GetConnectionString("Default"),
+                n => n.MigrationsHistoryTable(
+                    "__ef_migrations_history",
+                    CostDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(
+                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
+                sp.GetRequiredService<TenantSessionInterceptor>(),
+                sp.GetRequiredService<TenantTransactionInterceptor>()));
+
         return services;
     }
 }

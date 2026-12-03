@@ -1,6 +1,7 @@
 using Construction.Cost.Api;
 using Construction.Cost.Contracts;
 using Construction.Cost.Infrastructure;
+using Construction.Cost.Infrastructure.Persistence;
 using Construction.Modules;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -23,10 +24,10 @@ public sealed class CostModule : IModule
         new(CostPermissions.BudgetImport, "Import budget lines from a spreadsheet"),
     ];
 
-    /// <summary>
-    /// The Cost persistence slice of CST-201 adds <c>CostDbContext</c> and its schema here.
-    /// </summary>
-    public IReadOnlyCollection<MigrationInfo> Migrations => [];
+    public IReadOnlyCollection<MigrationInfo> Migrations =>
+    [
+        new(CostDbContext.Schema, typeof(CostDbContext))
+    ];
 
     public void AddServices(IServiceCollection services, IConfiguration config)
     {
