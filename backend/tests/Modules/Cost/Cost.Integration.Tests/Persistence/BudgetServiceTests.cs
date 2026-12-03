@@ -1,5 +1,6 @@
 using Construction.Cost.Contracts;
 using Construction.Cost.Core.Application.Budgets;
+using Construction.Core.Infrastructure;
 using Construction.Cost.Infrastructure;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
@@ -73,8 +74,8 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
             unchecked((uint)created.Value.RowVersion),
             new BulkBudgetLinesRequest(
             [
-                Line(100m, 50m, 0m, 0m, 0m),
-                Line(0m, 25.5555m, 0m, 0m, 0.4445m)
+                Line(scope, 100m, 50m, 0m, 0m, 0m),
+                Line(scope, 0m, 25.5555m, 0m, 0m, 0.4445m, secondCostCode: true)
             ]));
 
         Assert.True(replaced.IsSuccess, Describe(replaced));
@@ -90,7 +91,8 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
             new CreateBudgetRequest(NewProject()));
         var withLines = await scope.Service.ReplaceLinesAsync(
             created.Value.Id, Guid.CreateVersion7(), null,
-            new BulkBudgetLinesRequest([Line(10m, 0m, 0m, 0m, 0m), Line(0m, 5m, 0m, 0m, 0m)]));
+            new BulkBudgetLinesRequest([
+                Line(scope, 10m, 0m, 0m, 0m, 0m), Line(scope, 0m, 5m, 0m, 0m, 0m, secondCostCode: true)]));
         Assert.True(withLines.IsSuccess, Describe(withLines));
 
         var doomed = withLines.Value.Lines[0].Id;
@@ -102,6 +104,33 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
         Assert.Equal(5m, removed.Value.TotalAmount);
     }
 
+    /// <summary>
+    /// G-201-2: a line that points at references the Core catalogue does not hold stays unverified, and
+    /// submit refuses it with cost.reference_catalog_unavailable instead of accepting it unchecked.
+    /// </summary>
+    [DockerFact]
+    public async Task Submit_WithAReferenceMissingFromTheCatalogue_IsRejected()
+    {
+        await using var scope = await OpenAsync();
+        var created = await scope.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(NewProject()));
+        Assert.True(created.IsSuccess, Describe(created));
+
+        var unknown = new BudgetLineInput(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), 100m, 0m, 0m, 0m, 0m);
+        var withLines = await scope.Service.ReplaceLinesAsync(
+            created.Value.Id, Guid.CreateVersion7(), null, new BulkBudgetLinesRequest([unknown]));
+        Assert.True(withLines.IsSuccess, Describe(withLines));
+
+        await ProvisionBudgetPolicyAsync(scope);
+
+        var submitted = await scope.Service.SubmitAsync(
+            created.Value.Id, Guid.CreateVersion7(), unchecked((uint)withLines.Value.RowVersion));
+
+        Assert.False(submitted.IsSuccess);
+        Assert.Equal("cost.reference_catalog_unavailable", submitted.Error.Code);
+    }
+
     [DockerFact]
     public async Task Submit_AllocatesTheNumberAndCreatesTheApprovalInstance()
     {
@@ -110,7 +139,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
             new CreateBudgetRequest(NewProject()));
         var withLines = await scope.Service.ReplaceLinesAsync(
             created.Value.Id, Guid.CreateVersion7(), null,
-            new BulkBudgetLinesRequest([Line(1000m, 0m, 0m, 0m, 0m)]));
+            new BulkBudgetLinesRequest([Line(scope, 1000m, 0m, 0m, 0m, 0m)]));
         Assert.True(withLines.IsSuccess, Describe(withLines));
 
         await ProvisionBudgetPolicyAsync(scope);
@@ -136,7 +165,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
             new CreateBudgetRequest(NewProject()));
         await scope.Service.ReplaceLinesAsync(
             created.Value.Id, Guid.CreateVersion7(), null,
-            new BulkBudgetLinesRequest([Line(10m, 0m, 0m, 0m, 0m)]));
+            new BulkBudgetLinesRequest([Line(scope, 10m, 0m, 0m, 0m, 0m)]));
 
         var stale = await scope.Service.SubmitAsync(created.Value.Id, Guid.CreateVersion7(), 9999u);
 
@@ -183,7 +212,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
 
         var replaced = await scope.Service.ReplaceLinesAsync(
             created.Value.Id, Guid.CreateVersion7(), null,
-            new BulkBudgetLinesRequest([Line(1m, 0m, 0m, 0m, 0m)]));
+            new BulkBudgetLinesRequest([Line(scope, 1m, 0m, 0m, 0m, 0m)]));
 
         Assert.False(replaced.IsSuccess);
         Assert.Equal(CostErrorCodes.BudgetNotEditable, replaced.Error.Code);
@@ -247,8 +276,10 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     private static Guid NewProject() => Guid.CreateVersion7();
 
     private static BudgetLineInput Line(
-        decimal material, decimal labour, decimal subcontract, decimal equipment, decimal other) =>
-        new(Guid.CreateVersion7(), Guid.CreateVersion7(), material, labour, subcontract, equipment, other);
+        BudgetScope scope, decimal material, decimal labour, decimal subcontract, decimal equipment,
+        decimal other, bool secondCostCode = false) =>
+        new(scope.WorkPackageId, secondCostCode ? scope.SecondCostCodeId : scope.CostCodeId,
+            material, labour, subcontract, equipment, other);
 
     private static string Describe<T>(Construction.Kernel.Result<T> result) =>
         result.IsSuccess ? "ok" : $"{result.Error.Code} / {result.Error.Message}";
@@ -270,6 +301,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
         services.AddScoped<IUserContext, AnonymousUserContext>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddLogging();
+        services.AddCoreInfrastructure(configuration);
         services.AddPlatformInfrastructure(configuration);
         services.AddCostInfrastructure(configuration);
 
@@ -277,11 +309,17 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
         var scope = provider.CreateAsyncScope();
         var tenant = TenantId.New();
         scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenant);
+        var references = await fixture.SeedCoreReferencesAsync(tenant);
 
         _currentTenant = tenant;
 
-        return new BudgetScope(provider, scope,
-            scope.ServiceProvider.GetRequiredService<IBudgetService>());
+        return new BudgetScope(
+            provider,
+            scope,
+            scope.ServiceProvider.GetRequiredService<IBudgetService>(),
+            references.WorkPackageId,
+            references.CostCodeId,
+            references.SecondCostCodeId);
     }
 
     private sealed class AnonymousUserContext : IUserContext
@@ -294,9 +332,18 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     private sealed class BudgetScope(
         ServiceProvider provider,
         AsyncServiceScope scope,
-        IBudgetService service) : IAsyncDisposable
+        IBudgetService service,
+        Guid workPackageId,
+        Guid costCodeId,
+        Guid secondCostCodeId) : IAsyncDisposable
     {
         public IBudgetService Service { get; } = service;
+
+        public Guid WorkPackageId { get; } = workPackageId;
+
+        public Guid CostCodeId { get; } = costCodeId;
+
+        public Guid SecondCostCodeId { get; } = secondCostCodeId;
 
         public IApprovalService Approvals { get; } =
             scope.ServiceProvider.GetRequiredService<IApprovalService>();

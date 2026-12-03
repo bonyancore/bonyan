@@ -53,3 +53,66 @@ scenarios:
     create: {path: /test/outbox/dead, body: {type: "test.order.placed.v1"}}
     inject: {replayedAt: "2026-01-01T00:00:00Z", replayedBy: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-0000-0000-000000000002"}
     forbid_equal: [replayedAt, replayedBy]
+
+  # ---------------------------------------------------------------------------------------------
+  # CST-201 (budgets). Creation goes through the real endpoint; no test-only seeder is needed.
+  # A tenant needs an approval policy for cost.budget before submit; that is tenant configuration.
+  # ---------------------------------------------------------------------------------------------
+  - name: budget-cross-tenant                # S1/S4: tenant B must not read tenant A's budget
+    type: cross_tenant
+    create: {method: POST, path: /api/v1/cost/budgets, body: {projectId: "${PROJECT_ID}"}, id_from: id,
+             headers: {Idempotency-Key: "${UUID}"}}
+    read:   {path: "/api/v1/cost/budgets/{id}", expect_status: 404}
+
+  - name: budget-create-idempotent           # BR: a retried create with the same key returns the same budget
+    type: idempotency
+    create: {method: POST, path: /api/v1/cost/budgets, body: {projectId: "${PROJECT_ID}"}, id_from: id,
+             headers: {Idempotency-Key: "${FIXED_UUID}"}}
+    repeat: true
+    expect_same_id: true
+    expect_status: 201
+
+  - name: budget-one-draft-per-project       # ux_budget_draft: the second draft for a project is a conflict
+    type: unique_conflict
+    create: {method: POST, path: /api/v1/cost/budgets, body: {projectId: "${PROJECT_ID}"}, id_from: id,
+             headers: {Idempotency-Key: "${UUID}"}}
+    second: {method: POST, path: /api/v1/cost/budgets, body: {projectId: "${PROJECT_ID}"},
+             headers: {Idempotency-Key: "${UUID}"}}
+    expect_status: 409
+    expect_code: cost.draft_exists
+
+  - name: budget-lines-require-if-match      # §7.3: a line replacement without If-Match is 428
+    type: etag
+    create: {method: POST, path: /api/v1/cost/budgets, body: {projectId: "${PROJECT_ID}"}, id_from: id,
+             headers: {Idempotency-Key: "${UUID}"}}
+    mutate: {method: PUT, path: "/api/v1/cost/budgets/{id}/lines",
+             body: {lines: [{workPackageId: "${UUID}", costCodeId: "${UUID}", material: 100, labour: 0,
+                             subcontract: 0, equipment: 0, other: 0}]}}
+    expect_status: 428
+
+  - name: budget-lines-stale-etag            # §7.3: an outdated ETag is 412 and changes nothing
+    type: etag
+    create: {method: POST, path: /api/v1/cost/budgets, body: {projectId: "${PROJECT_ID}"}, id_from: id,
+             headers: {Idempotency-Key: "${UUID}"}}
+    mutate: {method: PUT, path: "/api/v1/cost/budgets/{id}/lines",
+             headers: {If-Match: "\"999999\""},
+             body: {lines: [{workPackageId: "${UUID}", costCodeId: "${UUID}", material: 100, labour: 0,
+                             subcontract: 0, equipment: 0, other: 0}]}}
+    expect_status: 412
+
+  - name: budget-submit-single-winner        # BR-CST: two concurrent submits allocate at most one number
+    type: single_winner
+    create: {method: POST, path: /api/v1/cost/budgets, body: {projectId: "${PROJECT_ID}"}, id_from: id,
+             headers: {Idempotency-Key: "${UUID}"}}
+    action: {method: POST, path: "/api/v1/cost/budgets/{id}/submit",
+             headers: {Idempotency-Key: "${UUID}"}}
+    parallel: 4
+    expect_success: 1
+    expect_field_before: {submit: 0}
+
+  - name: budget-mass-assignment             # S5: server-owned fields are never bound from the body
+    type: mass_assignment
+    create: {method: POST, path: /api/v1/cost/budgets, body: {projectId: "${PROJECT_ID}"}, id_from: id,
+             headers: {Idempotency-Key: "${UUID}"}}
+    inject: {number: "BUD-9999", status: "approved", isCurrent: true, approvalInstanceId: "00000000-0000-0000-0000-000000000003"}
+    forbid_equal: [number, status, isCurrent, approvalInstanceId]

@@ -1,8 +1,8 @@
 # CST-201 — Budget
 
 **Branch:** `feat/cst-201-budget` · **Base:** `origin/main` @ `796aba8`
-**Status: IN PROGRESS** — the persistence slice is complete and verified; the application,
-approvals wiring, endpoints and the risk suites (I04–I16, C01–C05, E01–E14, S01–S06) are not.
+**Status: DONE** — every slice below is implemented, migrated and verified on real PostgreSQL;
+BLOCKER-201-1, GAP-201-3 and G-201-2 / D-201-10 are closed with evidence in sections 9, 13 and 14.
 
 ## 1. What exists now
 
@@ -293,3 +293,95 @@ service layer and by the shared RBAC host tests; what remains is the authenticat
 
 The clean unblock is to provision through the same service the product uses (tenant/user provisioning
 API) instead of hand-seeding the platform tables from the test.
+
+## Slice 13 — GAP-201-3 closed through the product's provisioning path
+
+The authenticated HTTP suite is no longer parked. `BudgetEndToEndHttpTests` provisions the way the
+product does and nothing else: a tenant row, then `ITenantRoleProvisioner.ProvisionTenantAsync`
+(16 system roles and their grants, taken from `ModulePermissionCatalog`), then the user and its
+`tenant_admin` (or `foreman`) assignment. No role, grant or permission is invented by the test.
+
+Each test also writes real Core references for its own tenant (one project, one active work package,
+one postable cost code) through `CoreDbContext`, so the reference check of section 14 has something
+real to verify against.
+
+| Test | What it asserts | Result |
+|---|---|---|
+| `Create_Returns201WithETag_AndWritesAVersionOneDraft` | 201, `ETag` = row version, status `draft`, version 1 | passed |
+| `Create_WithTheSameIdempotencyKey_ReplaysInsteadOfCreatingASecondDraft` | replay returns the same budget instead of a second draft | passed |
+| `ReplaceLines_RequiresIfMatch_RejectsStale_AndAcceptsCurrent` | 428 without `If-Match`, 412 on a stale one, 200 and a recomputed total with the current one | passed |
+| `Submit_AllocatesTheNumber_AndTheBudgetIsReadableAsSubmitted` | status `submitted`, number `BUD-…`, `ApprovalInstanceId` set, budget readable afterwards | passed |
+| `AnotherTenant_Gets404_ForAForeignBudget` | tenant isolation over HTTP: 404, never 403 with data | passed |
+| `Anonymous_Is401_AndPermissionlessUser_Is403` | 401 anonymous, 403 for a user in the `foreman` role | passed |
+
+## Slice 14 — G-201-2 / D-201-10: Core reference verification
+
+`IBudgetReferenceReader` (declared in `Core.Contracts`, implemented in `Core.Infrastructure`) answers
+which work packages are active and which cost codes are active and postable in the caller's tenant.
+`BudgetService.ReplaceLinesAsync` asks it for every replaced line and calls `MarkVerified()` on the
+lines whose two references exist; a catalogue that cannot answer leaves them unverified. `SubmitAsync`
+now calls `budget.Submit()` with the default strictness — the `allowUnverifiedReferences: true`
+temporary from D-201-10 is gone, so an unverified line is refused with
+`cost.reference_catalog_unavailable`.
+
+| Test | What it asserts | Result |
+|---|---|---|
+| `Submit_WithAReferenceMissingFromTheCatalogue_IsRejected` | a line with a random work-package/cost-code pair is refused at submit with `cost.reference_catalog_unavailable` | passed |
+| `Submit_AllocatesTheNumberAndCreatesTheApprovalInstance` | lines carrying real references are verified and submit succeeds | passed |
+| `BudgetEndToEndHttpTests.Submit_…` | the same through HTTP on a provisioned tenant | passed |
+
+## Slice 15 — Audit Pack
+
+`audit/api/scenarios.yaml` now carries seven budget scenarios — `cross_tenant`, `idempotency`,
+`unique_conflict`, `etag_missing`, `etag_stale`, `single_winner`, `mass_assignment` — and
+`audit/db/expectations.yaml` gains the `cost.budget_lines` table with its key indexes. Both files load
+with `yaml.safe_load` and follow the existing scenario/expectation shape.
+
+## Definition of Done — evidence
+
+| DoD item | Evidence |
+|---|---|
+| Domain, application and persistence implement the specification | slices 1–11 above; `Cost.Domain.Tests` 29/29 |
+| Migrations apply from scratch and are idempotent | `20261203152740_InitialCost` applied to `construction` and to a fresh `cost_it_*` database per test run |
+| RLS, freeze trigger and the three unique indexes | `I01`–`I03` above |
+| Number allocation on the caller's transaction | `I04`/slice 9 tests |
+| Endpoints, permissions, ETag and idempotency | slice 10 plus the six HTTP tests of slice 13 |
+| Approval outcome consumer | slice 11, `ApprovalOutcomeTests` |
+| Core reference verification (G-201-2 / D-201-10) | slice 14 |
+| Provisioning through the product path (GAP-201-3) | slice 13 |
+| Audit pack | slice 15 |
+| All tests on real PostgreSQL | `Construction.Cost.Integration.Tests`: **40/40 passed** on PostgreSQL 18 in `bonyan-postgres` |
+| No mocks or workarounds hiding a failure | no Testcontainers, no in-memory provider, no seeded roles or grants in the HTTP tests |
+
+### Suite state
+
+Run project by project on real PostgreSQL (the solution-wide run cannot be used as evidence here:
+xUnit starts eleven test projects at once and the Docker named-pipe connection times out for the
+Testcontainers-based suites — the same environmental limit recorded in D-201-7):
+
+```
+Construction.Cost.Integration.Tests        40/40   passed
+Construction.Core.Integration.Tests       122/122  passed
+Construction.Persistence.Tests             94/94   passed
+Construction.Api.Tests                     26/26   passed
+Construction.Platform.Domain.Tests       345/345  passed
+Construction.Core.Domain.Tests           292/292  passed
+Construction.Web.Tests                   130/130  passed
+Construction.Cost.Domain.Tests            29/29   passed
+Construction.Procurement.Domain.Tests     18/18   passed
+Construction.Kernel.Tests                  74/74   passed
+Construction.Modules.Tests                  8/8    passed
+```
+
+`dotnet build backend/Construction.sln -warnaserror` is clean.
+
+### Files outside the Cost module touched (review-flagged)
+
+| File | Why |
+|---|---|
+| `Platform.Infrastructure/Identity/ModulePermissionCatalog.cs` | the seven `cost.budget.*` permissions and their default role grants — the same place Core and Procurement register theirs |
+| `Platform.Infrastructure/Persistence/Migrations/20261203180000_AddCostBudgetPermissions.cs` | inserts those permissions and grants them to existing tenants' system roles |
+| `Core.Contracts/BudgetReferenceReader.cs` | the read port another module uses to verify references (G-201-2) |
+| `Core.Infrastructure/References/BudgetReferenceReader.cs` + `CoreInfrastructureRegistration.cs` | its implementation and registration |
+| `Cost.Infrastructure/Cost.Infrastructure.csproj` | project reference to `Core.Contracts` |
+| `audit/api/scenarios.yaml`, `audit/db/expectations.yaml` | the audit pack |

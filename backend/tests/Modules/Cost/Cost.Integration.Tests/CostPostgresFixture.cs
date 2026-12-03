@@ -1,4 +1,10 @@
+using Construction.Core.Core.Domain.CostCodes;
+using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Core.Domain.Units;
+using Construction.Core.Core.Domain.WorkPackages;
+using Construction.Core.Infrastructure.Persistence;
 using Construction.Cost.Infrastructure.Persistence;
+using Construction.Kernel.Tenancy;
 using Construction.Persistence.Tenancy;
 using Construction.Platform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +30,7 @@ public sealed class CostPostgresFixture : IAsyncLifetime
         DO $$
         DECLARE s text;
         BEGIN
-          FOREACH s IN ARRAY ARRAY['platform','cost']
+          FOREACH s IN ARRAY ARRAY['platform','cost','core']
           LOOP
             EXECUTE format('CREATE SCHEMA IF NOT EXISTS %I', s);
             EXECUTE format('GRANT USAGE ON SCHEMA %I TO app', s);
@@ -36,7 +42,7 @@ public sealed class CostPostgresFixture : IAsyncLifetime
 
     public bool Enabled { get; private set; }
 
-    public string DatabaseName { get; } = "cost_it_" + Guid.NewGuid().ToString("N")[..8];
+    public string DatabaseName { get; } = "cost_it_" + Guid.NewGuid().ToString("N")[^8..];
 
     public string AdminConnectionString { get; private set; } = string.Empty;
 
@@ -110,6 +116,18 @@ public sealed class CostPostgresFixture : IAsyncLifetime
         // before they existed; pooled connections keep that stale catalogue, so start clean.
         NpgsqlConnection.ClearAllPools();
 
+        var coreOptions = new DbContextOptionsBuilder<CoreDbContext>()
+            .UseNpgsql(
+                AdminConnectionString,
+                n => n.MigrationsHistoryTable("__ef_migrations_history", CoreDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using (var core = new CoreDbContext(coreOptions, tenantContext))
+        {
+            await core.Database.MigrateAsync();
+        }
+
         AppConnectionString = AppBuilder().ConnectionString;
 
         await using (var check = new NpgsqlConnection(AdminConnectionString))
@@ -148,6 +166,85 @@ public sealed class CostPostgresFixture : IAsyncLifetime
         await using var command = connection.CreateCommand();
         command.CommandText = $"DROP DATABASE IF EXISTS {DatabaseName} WITH (FORCE);";
         await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
+    /// Seeds one project, one active work package and one postable cost code for the tenant, so the
+    /// Core reference reader has something real to verify against.
+    /// </summary>
+    public async Task<(Guid ProjectId, Guid WorkPackageId, Guid CostCodeId, Guid SecondCostCodeId)> SeedCoreReferencesAsync(
+        TenantId tenant)
+    {
+        var tenantContext = new SettableTenantContext();
+        tenantContext.SetTenant(tenant);
+
+        var options = new DbContextOptionsBuilder<CoreDbContext>()
+            .UseNpgsql(AdminConnectionString)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using var db = new CoreDbContext(options, tenantContext);
+
+        var projectId = Guid.CreateVersion7();
+        var project = Project.Create(
+            projectId,
+            tenant,
+            "PRJ-" + projectId.ToString("N")[^8..],
+            "مشروع تجريبي",
+            ProjectType.Commercial,
+            "SAR",
+            nameEn: "Reference project",
+            clientPartyId: Guid.CreateVersion7(),
+            plannedStartDate: new DateOnly(2026, 1, 1),
+            plannedEndDate: new DateOnly(2026, 12, 31));
+        db.Projects.Add(project);
+
+        var workPackageId = Guid.CreateVersion7();
+        var workPackage = WorkPackage.Create(
+            workPackageId,
+            tenant,
+            projectId,
+            ProjectStatus.Setup,
+            Guid.CreateVersion7(),
+            "WP-" + workPackageId.ToString("N")[^6..],
+            "حزمة أعمال",
+            "Reference work package",
+            ProgressMethod.Quantity,
+            isTimeRelated: false);
+        workPackage.Activate();
+        db.WorkPackages.Add(workPackage);
+
+        var costCodeId = Guid.CreateVersion7();
+        var costCode = CostCode.Create(
+            costCodeId,
+            tenant,
+            "CC-" + costCodeId.ToString("N")[^6..],
+            "كود تكلفة",
+            "Reference cost code",
+            level: 1,
+            path: "CC-" + costCodeId.ToString("N")[^6..],
+            sortOrder: 1,
+            isPostable: true,
+            category: CostCodeCategories.Material);
+        db.CostCodes.Add(costCode);
+
+        var secondCostCodeId = Guid.CreateVersion7();
+        var secondCostCode = CostCode.Create(
+            secondCostCodeId,
+            tenant,
+            "CC-" + secondCostCodeId.ToString("N")[^6..],
+            "كود تكلفة ثانٍ",
+            "Second reference cost code",
+            level: 1,
+            path: "CC-" + secondCostCodeId.ToString("N")[^6..],
+            sortOrder: 2,
+            isPostable: true,
+            category: CostCodeCategories.Material);
+        db.CostCodes.Add(secondCostCode);
+
+        await db.SaveChangesAsync();
+
+        return (projectId, workPackageId, costCodeId, secondCostCodeId);
     }
 
     private static string WithDatabase(NpgsqlConnectionStringBuilder builder, string database)

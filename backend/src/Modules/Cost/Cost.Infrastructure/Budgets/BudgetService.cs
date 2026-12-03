@@ -1,6 +1,7 @@
 using Construction.Cost.Contracts;
 using Construction.Cost.Core.Application.Budgets;
 using Construction.Cost.Core.Domain.Budgets;
+using Construction.Core.Contracts;
 using Construction.Cost.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
@@ -19,6 +20,7 @@ namespace Construction.Cost.Infrastructure.Budgets;
 internal sealed class BudgetService(
     CostDbContext db,
     ICostBudgetPlatformGateway platform,
+    IBudgetReferenceReader references,
     ITenantContext tenantContext,
     IClock clock) : IBudgetService
 {
@@ -170,7 +172,7 @@ internal sealed class BudgetService(
 
         try
         {
-            budget.ReplaceLines(request.Lines.Select(input => CostBudgetLine.Create(
+            var created = request.Lines.Select(input => CostBudgetLine.Create(
                 Guid.CreateVersion7(),
                 tenant,
                 budget.Id,
@@ -183,7 +185,10 @@ internal sealed class BudgetService(
                 input.Other,
                 input.BudgetQty,
                 input.BudgetUnitRate,
-                input.UnitCode)));
+                input.UnitCode)).ToList();
+
+            await VerifyReferencesAsync(created, cancellationToken).ConfigureAwait(false);
+            budget.ReplaceLines(created);
         }
         catch (DomainRuleViolation violation)
         {
@@ -248,9 +253,7 @@ internal sealed class BudgetService(
 
         try
         {
-            // Reference verification against the Core catalogue is not wired yet, so the aggregate is
-            // asked to tolerate unverified references (gap G-201-2, decision D-201-10).
-            budget.Submit(allowUnverifiedReferences: true);
+            budget.Submit();
         }
         catch (DomainRuleViolation violation)
         {
@@ -342,6 +345,39 @@ internal sealed class BudgetService(
         }
 
         return Result.Success(BudgetMapper.ToDto(budget));
+    }
+
+    /// <summary>
+    /// Asks the Core catalogue which references exist and marks the rest unverified. A catalogue that
+    /// cannot answer leaves every line unverified, and submit then refuses with
+    /// <c>cost.reference_catalog_unavailable</c> instead of accepting an unchecked line.
+    /// </summary>
+    private async Task VerifyReferencesAsync(
+        IReadOnlyList<CostBudgetLine> lines, CancellationToken cancellationToken)
+    {
+        var workPackages = lines.Select(line => line.WorkPackageId).Distinct().ToList();
+        var costCodes = lines.Select(line => line.CostCodeId).Distinct().ToList();
+
+        BudgetReferenceSnapshot snapshot;
+
+        try
+        {
+            snapshot = await references.ReadAsync(workPackages, costCodes, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return;
+        }
+
+        foreach (var line in lines)
+        {
+            if (snapshot.WorkPackageIds.Contains(line.WorkPackageId)
+                && snapshot.CostCodeIds.Contains(line.CostCodeId))
+            {
+                line.MarkVerified();
+            }
+        }
     }
 
     private Task<CostBudget?> LoadAsync(Guid id, CancellationToken cancellationToken) =>

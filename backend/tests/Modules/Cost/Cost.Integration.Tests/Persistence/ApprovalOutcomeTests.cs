@@ -1,5 +1,6 @@
 using Construction.Cost.Contracts;
 using Construction.Cost.Core.Application.Budgets;
+using Construction.Core.Infrastructure;
 using Construction.Cost.Infrastructure;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
@@ -163,7 +164,7 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
             Guid.CreateVersion7(),
             null,
             new BulkBudgetLinesRequest(
-                [new BudgetLineInput(Guid.CreateVersion7(), Guid.CreateVersion7(), 100m, 0m, 0m, 0m, 0m)]));
+                [new BudgetLineInput(scope.WorkPackageId, scope.CostCodeId, 100m, 0m, 0m, 0m, 0m)]));
         Assert.True(lines.IsSuccess, Describe(lines));
 
         await ProvisionBudgetPolicyAsync(scope);
@@ -219,6 +220,7 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
         services.AddScoped<IUserContext, AnonymousUserContext>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddLogging();
+        services.AddCoreInfrastructure(configuration);
         services.AddPlatformInfrastructure(configuration);
         services.AddCostInfrastructure(configuration);
 
@@ -226,8 +228,10 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
         var scope = provider.CreateAsyncScope();
         var resolvedTenant = tenant ?? TenantId.New();
         scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(resolvedTenant);
+        var references = await fixture.SeedCoreReferencesAsync(resolvedTenant);
 
-        return new BudgetScope(provider, scope, resolvedTenant, fixture);
+        return new BudgetScope(
+            provider, scope, resolvedTenant, fixture, references.WorkPackageId, references.CostCodeId);
     }
 
     private sealed class AnonymousUserContext : IUserContext
@@ -241,8 +245,13 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
         ServiceProvider provider,
         AsyncServiceScope scope,
         TenantId tenant,
-        CostPostgresFixture fixture) : IAsyncDisposable
+        CostPostgresFixture fixture,
+        Guid workPackageId,
+        Guid costCodeId) : IAsyncDisposable
     {
+        public Guid WorkPackageId { get; } = workPackageId;
+
+        public Guid CostCodeId { get; } = costCodeId;
         public TenantId Tenant { get; } = tenant;
 
         public IBudgetService Service { get; } =

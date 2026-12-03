@@ -14,7 +14,10 @@ unique_indexes:                   # idempotency / numbering / one-current-versio
   - {table: platform.idempotency_keys, columns: [tenant_id, user_id, key]}
   - {table: platform.number_series,   columns: [tenant_id, series_code, scope_key]}
   - {table: cost.cost_periods,        columns: [tenant_id, project_id, year, month]}
-  - {table: cost.budgets,             columns: [tenant_id, project_id]}
+  - {table: cost.budgets,             columns: [tenant_id, project_id]}   # ux_budget_draft (partial, status='draft')
+  - {table: cost.budgets,             columns: [tenant_id, project_id, version]}
+  - {table: cost.budgets,             columns: [tenant_id, project_id]}   # ux_budget_current (partial, is_current)
+  - {table: cost.budget_lines,        columns: [budget_id, work_package_id, cost_code_id]}
 allowed_cross_schema_fk_targets:  # the only tables another schema may reference with a real foreign key
   - core.projects
   - core.work_packages
