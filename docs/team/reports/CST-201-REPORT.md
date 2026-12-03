@@ -231,3 +231,34 @@ the next slice does not rediscover it.
   Idempotency-Key replay, If-Match 428/412) and the audit pack (`audit/api/scenarios.yaml`,
   `audit/db/expectations.yaml`).
 - G-201-2 / D-201-10 (reference verification) unchanged.
+
+## Slice 12 — endpoint metadata and fixture hardening
+
+- Idempotency-Key is now declared on the budget endpoints through the platform's
+  `IdempotencyMetadata` (the PLT-205 middleware): `Required` on `POST /budgets` and
+  `POST /budgets/{id}/submit`, `Optional` on the line replacement and cancel.
+- The integration fixture now provisions its isolated database like a deployment: `citext` and
+  `pg_trgm` are installed, and the fixture fails loudly if `citext` is missing instead of letting a
+  confusing Npgsql type error surface later.
+
+```
+Construction.Cost.Integration.Tests   31 passed / 0 failed / 0 skipped
+```
+
+## BLOCKER-201-1 — HTTP end-to-end suite cannot run on the isolated database yet
+
+An HTTP suite (E01–E08 / S01–S03 / C01–C02) was written against
+`WebApplicationFactory<Program>` with `ConnectionStrings:Default` pointed at the isolated database.
+Seeding a tenant, user, role and permissions works (after the platform extension and search-path
+findings above), but **every mapped route answered `500` — including anonymous requests that must be
+401** — and the test host logged no exception detail, so the cause is not established. The file was
+therefore **not committed** (`/tmp/BudgetEndToEndHttpTests.cs.parked` on the development host) rather
+than being committed red or weakened.
+
+What is already proven without HTTP: authorization wiring is module registration
+(`RequireAuthorization(CostPermissions.*)` plus `IModule.Permissions`), the service layer enforces the
+same rules, and tenant isolation is proven on both the database (RLS) and the service (`cost.budget_not_found`).
+
+To unblock: reproduce the 500 with a single test and `builder.ConfigureLogging` enabled to capture the
+host log; the likely candidates are the multi-module migrate-on-start path (the isolated database only
+carries `platform` and `cost`) or a missing authorization policy for `cost.budget.*`.

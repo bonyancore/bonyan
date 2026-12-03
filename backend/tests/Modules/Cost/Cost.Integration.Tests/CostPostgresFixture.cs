@@ -18,6 +18,9 @@ public sealed class CostPostgresFixture : IAsyncLifetime
     // Mirrors deploy/docker/initdb/01-roles-schemas.sql for every module schema, so the platform
     // tables this database receives have the same grants as a provisioned environment.
     private const string BootstrapSql = """
+        CREATE EXTENSION IF NOT EXISTS citext;
+        CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
         DO $$
         DECLARE s text;
         BEGIN
@@ -101,6 +104,21 @@ public sealed class CostPostgresFixture : IAsyncLifetime
         await using (var platform = new PlatformDbContext(platformOptions, tenantContext))
         {
             await platform.Database.MigrateAsync();
+        }
+
+        AppConnectionString = AppBuilder().ConnectionString;
+
+        await using (var check = new NpgsqlConnection(AdminConnectionString))
+        {
+            await check.OpenAsync();
+            await using var extensions = check.CreateCommand();
+            extensions.CommandText = "SELECT string_agg(extname, ',') FROM pg_extension;";
+            var found = (string?)await extensions.ExecuteScalarAsync() ?? string.Empty;
+
+            if (!found.Contains("citext", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"citext missing in {DatabaseName}; extensions: {found}");
+            }
         }
     }
 

@@ -5,6 +5,7 @@ using Construction.Kernel;
 using Construction.Modules;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
+using Construction.Web.Idempotency;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -59,6 +60,7 @@ public static class BudgetEndpoints
                     : FromError(result.Error);
             })
             .RequireAuthorization(CostPermissions.BudgetCreate)
+            .WithMetadata(IdempotencyMetadata.Required)
             .WithName("CreateBudget")
             .WithSummary("Create a budget draft")
             .WithDescription("Starts version 1 of a project budget. One draft per project is enforced by a partial unique index. Requires cost.budget.create.");
@@ -125,6 +127,7 @@ public static class BudgetEndpoints
             })
             .RequireAuthorization(CostPermissions.BudgetUpdate)
             .WithIfMatchRequired()
+            .WithMetadata(IdempotencyMetadata.Optional)
             .WithName("ReplaceBudgetLines")
             .WithSummary("Replace every line of a draft")
             .WithDescription("Replaces the lines atomically and recomputes the total from them. Drafts only; requires cost.budget.update and If-Match.");
@@ -182,6 +185,7 @@ public static class BudgetEndpoints
                     : FromError(result.Error);
             })
             .RequireAuthorization(CostPermissions.BudgetSubmit)
+            .WithMetadata(IdempotencyMetadata.Required)
             .WithName("SubmitBudget")
             .WithSummary("Submit a budget for approval")
             .WithDescription("Allocates the BUD number and creates the approval instance in the same transaction; a rollback consumes neither. Requires cost.budget.submit.");
@@ -208,6 +212,7 @@ public static class BudgetEndpoints
             })
             .RequireAuthorization(CostPermissions.BudgetCancel)
             .WithIfMatchRequired()
+            .WithMetadata(IdempotencyMetadata.Optional)
             .WithName("CancelBudget")
             .WithSummary("Cancel a draft or a submitted budget")
             .WithDescription("Cancels a budget that has not been decided; a decided version is terminal. Requires cost.budget.cancel and If-Match.");
