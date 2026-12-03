@@ -3,16 +3,19 @@ using Construction.Core.Contracts.Dtos;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.CostCodes;
 using Construction.Core.Infrastructure.Persistence;
+using Construction.Core.Infrastructure.Telemetry;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Construction.Core.Infrastructure.Application;
 
 internal sealed class CostCodeService(
     CoreDbContext db,
     IClock clock,
-    ITenantContext tenantContext) : ICostCodeService
+    ITenantContext tenantContext,
+    ILogger<CostCodeService> logger) : ICostCodeService
 {
     public async Task<Result<IReadOnlyList<CostCodeSummary>>> ListAsync(
         Guid? parentId = null,
@@ -204,22 +207,55 @@ internal sealed class CostCodeService(
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
+            var createdCode = costCode.Code;
+            var createdPath = costCode.Path;
+            var createdLevel = costCode.Level;
+            var createdTenantId = tenantId.Value;
+
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Created cost code {CostCode} at path {Path} level {Level} for tenant {TenantId} by actor {ActorId}.",
+                    createdCode,
+                    createdPath,
+                    createdLevel,
+                    createdTenantId,
+                    actorId);
+            }
+
+            CostCodeMetrics.CostCodesCreated.Add(
+                1,
+                new KeyValuePair<string, object?>("level", createdLevel));
+
             return Result.Success(ToSummary(costCode));
         }
         catch (DomainRuleViolation ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Rejected cost code {CostCode} for tenant {TenantId}: {ErrorCode}.",
+                normalizedCode,
+                tenantContext.Current.Value,
+                ex.Code);
             return Result.Failure<CostCodeSummary>(Error.Validation(ex.Code, ex.Message));
         }
         catch (ArgumentException ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Rejected cost code {CostCode} for tenant {TenantId}: invalid argument.",
+                normalizedCode,
+                tenantContext.Current.Value);
             return Result.Failure<CostCodeSummary>(Error.Validation(
                 CoreErrorCodes.CostCodeCodeRequired, ex.Message));
         }
         catch (DbUpdateException)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Rejected cost code {CostCode} for tenant {TenantId}: code already exists.",
+                normalizedCode,
+                tenantContext.Current.Value);
             return Result.Failure<CostCodeSummary>(Error.Conflict(
                 CoreErrorCodes.CostCodeCodeDuplicate,
                 $"Cost code '{normalizedCode}' already exists."));
@@ -290,11 +326,27 @@ internal sealed class CostCodeService(
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
+            var updatedCode = costCode.Code;
+            var updatedTenantId = tenantContext.Current.Value;
+
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Updated cost code {CostCode} for tenant {TenantId} by actor {ActorId}.",
+                    updatedCode,
+                    updatedTenantId,
+                    actorId);
+            }
+
             return Result.Success(ToSummary(costCode));
         }
         catch (DbUpdateConcurrencyException)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Concurrent modification rejected for cost code {CostCodeId} in tenant {TenantId}.",
+                id,
+                tenantContext.Current.Value);
             return Result.Failure<CostCodeSummary>(Error.PreconditionFailed(
                 "concurrency.precondition_failed",
                 "The resource was modified concurrently. Refresh and retry with the latest ETag."));
@@ -302,6 +354,11 @@ internal sealed class CostCodeService(
         catch (DomainRuleViolation ex)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Rejected cost code update {CostCodeId} in tenant {TenantId}: {ErrorCode}.",
+                id,
+                tenantContext.Current.Value,
+                ex.Code);
             return Result.Failure<CostCodeSummary>(Error.Validation(ex.Code, ex.Message));
         }
     }
@@ -386,11 +443,31 @@ internal sealed class CostCodeService(
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
+            var activeCode = costCode.Code;
+            var activeTenantId = tenantContext.Current.Value;
+
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Cost code {CostCode} in tenant {TenantId} set to active={IsActive}.",
+                    activeCode,
+                    activeTenantId,
+                    isActive);
+            }
+
+            CostCodeMetrics.CostCodeActiveStateChanges.Add(
+                1,
+                new KeyValuePair<string, object?>("is_active", isActive));
+
             return Result.Success(ToSummary(costCode));
         }
         catch (DbUpdateConcurrencyException)
         {
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            logger.LogWarning(
+                "Concurrent modification rejected for cost code {CostCodeId} in tenant {TenantId}.",
+                id,
+                tenantContext.Current.Value);
             return Result.Failure<CostCodeSummary>(Error.PreconditionFailed(
                 "concurrency.precondition_failed",
                 "The resource was modified concurrently. Refresh and retry with the latest ETag."));

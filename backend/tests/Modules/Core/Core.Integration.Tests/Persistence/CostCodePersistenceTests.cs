@@ -36,6 +36,7 @@ public sealed class CostCodePersistenceTests(CorePostgresFixture fixture)
         services.AddScoped<ITenantSetter>(sp => sp.GetRequiredService<SettableTenantContext>());
         services.AddScoped<IUserContext>(_ => new FixedUserContext(Guid.NewGuid()));
         services.AddSingleton<IClock, SystemClock>();
+        services.AddLogging();
         services.AddCoreInfrastructure(config);
 
         return services.BuildServiceProvider();

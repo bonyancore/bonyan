@@ -1,6 +1,7 @@
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Queries;
 using Construction.Core.Infrastructure.Persistence;
+using Construction.Core.Infrastructure.Telemetry;
 using Construction.Kernel;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,18 +26,27 @@ internal sealed class CostCodeDirectoryAdapter(CoreDbContext db) : ICostCodeDire
 
         if (costCode is null)
         {
+            CostCodeMetrics.CostCodeDirectoryRejections.Add(
+                1,
+                new KeyValuePair<string, object?>("outcome", "not_found"));
             return Result.Failure<CostCodeInfo>(Error.NotFound(
                 CoreErrorCodes.CostCodeNotFound, "Cost code not found."));
         }
 
         if (!costCode.IsActive)
         {
+            CostCodeMetrics.CostCodeDirectoryRejections.Add(
+                1,
+                new KeyValuePair<string, object?>("outcome", "inactive"));
             return Result.Failure<CostCodeInfo>(Error.Validation(
                 CoreErrorCodes.CostCodeInactive, "Cost code is inactive."));
         }
 
         if (!costCode.IsPostable)
         {
+            CostCodeMetrics.CostCodeDirectoryRejections.Add(
+                1,
+                new KeyValuePair<string, object?>("outcome", "not_postable"));
             return Result.Failure<CostCodeInfo>(Error.Validation(
                 CoreErrorCodes.CostCodeIsPostable, "Cost code is not postable."));
         }
