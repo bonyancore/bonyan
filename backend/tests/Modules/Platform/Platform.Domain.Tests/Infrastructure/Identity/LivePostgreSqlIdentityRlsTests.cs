@@ -4,6 +4,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Core.Domain.Tenancy;
+using Construction.Platform.Infrastructure.Audit;
 using Construction.Platform.Infrastructure.Identity;
 using Construction.Platform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -135,7 +136,7 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
         {
             await using var callCtx = new PlatformDbContext(options, new DummyTenantContext());
             var tokenService = new JwtTokenService(idOptions);
-            var service = new IdentityService(callCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+            var service = new IdentityService(callCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
             return await service.LoginAsync(new LoginRequest(email, "WrongPassword123!"));
         }).ToList();
 
@@ -188,7 +189,7 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
 
         await using var callCtx = new PlatformDbContext(options, new DummyTenantContext());
         var tokenService = new JwtTokenService(idOptions);
-        var service = new IdentityService(callCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+        var service = new IdentityService(callCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
 
         var result = await service.LoginAsync(new LoginRequest(email, rawPassword));
 
@@ -249,7 +250,7 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
         // Login to issue initial token
         await using var loginCtx = new PlatformDbContext(options, new DummyTenantContext());
         var tokenService = new JwtTokenService(idOptions);
-        var service1 = new IdentityService(loginCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+        var service1 = new IdentityService(loginCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
         var loginResult = await service1.LoginAsync(new LoginRequest(email, rawPassword));
         Assert.True(loginResult.IsSuccess);
         var initialRawRefreshToken = loginResult.Value.RefreshToken;
@@ -257,7 +258,7 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
 
         // Perform rotation via RefreshTokenAsync
         await using var refreshCtx = new PlatformDbContext(options, new DummyTenantContext());
-        var service2 = new IdentityService(refreshCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+        var service2 = new IdentityService(refreshCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
         var refreshResult = await service2.RefreshTokenAsync(initialRawRefreshToken);
 
         Assert.True(refreshResult.IsSuccess);
@@ -311,20 +312,20 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
         // 1. Initial Login
         await using var loginCtx = new PlatformDbContext(options, new DummyTenantContext());
         var tokenService = new JwtTokenService(idOptions);
-        var service1 = new IdentityService(loginCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+        var service1 = new IdentityService(loginCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
         var loginResult = await service1.LoginAsync(new LoginRequest(email, rawPassword));
         var initialRawRefreshToken = loginResult.Value.RefreshToken;
 
         // 2. Legitimate Rotation (Initial token becomes Rotated)
         await using var refreshCtx = new PlatformDbContext(options, new DummyTenantContext());
-        var service2 = new IdentityService(refreshCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+        var service2 = new IdentityService(refreshCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
         var refreshResult = await service2.RefreshTokenAsync(initialRawRefreshToken);
         Assert.True(refreshResult.IsSuccess);
         var successorRawRefreshToken = refreshResult.Value.RefreshToken;
 
         // 3. Malicious Replay of the already-rotated initial token
         await using var replayCtx = new PlatformDbContext(options, new DummyTenantContext());
-        var service3 = new IdentityService(replayCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+        var service3 = new IdentityService(replayCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
         var replayResult = await service3.RefreshTokenAsync(initialRawRefreshToken);
 
         // Verification: Replay must fail with platform.token_revoked
@@ -353,7 +354,7 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
 
         // 5. Successor token must also no longer be usable
         await using var followUpCtx = new PlatformDbContext(options, new DummyTenantContext());
-        var service4 = new IdentityService(followUpCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+        var service4 = new IdentityService(followUpCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
         var followUpResult = await service4.RefreshTokenAsync(successorRawRefreshToken);
 
         Assert.True(followUpResult.IsFailure);
@@ -405,7 +406,7 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
         // Must increment failed login count in database.
         await using (var wrongPwdCtx = new PlatformDbContext(options, new DummyTenantContext()))
         {
-            var wrongPwdService = new IdentityService(wrongPwdCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+            var wrongPwdService = new IdentityService(wrongPwdCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
             var wrongPwdResult = await wrongPwdService.LoginAsync(new LoginRequest(email, wrongPassword));
 
             Assert.True(wrongPwdResult.IsFailure);
@@ -425,7 +426,7 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
         // Returns platform.tenant_suspended (403 Forbidden equivalent).
         await using (var validPwdCtx = new PlatformDbContext(options, new DummyTenantContext()))
         {
-            var validPwdService = new IdentityService(validPwdCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+            var validPwdService = new IdentityService(validPwdCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
             var validPwdResult = await validPwdService.LoginAsync(new LoginRequest(email, rawPassword));
 
             Assert.True(validPwdResult.IsFailure);

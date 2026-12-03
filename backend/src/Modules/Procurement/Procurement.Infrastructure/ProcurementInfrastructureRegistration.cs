@@ -38,10 +38,7 @@ public static class ProcurementInfrastructureRegistration
                     "__ef_migrations_history",
                     ProcurementDbContext.Schema))
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(
-                serviceProvider.GetRequiredService<AuditSaveChangesInterceptor>(),
-                serviceProvider.GetRequiredService<TenantSessionInterceptor>(),
-                serviceProvider.GetRequiredService<TenantTransactionInterceptor>()));
+            .AddPersistenceInterceptors(serviceProvider));
 
         return services;
     }
