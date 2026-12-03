@@ -200,14 +200,34 @@ jobs:
       # forced to reformat code it does not own. The quality-gate fixtures are deliberately malformed.
       - name: Formatting of the changed files is not drifted
         env:
+          EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          files="$(git diff --name-only --diff-filter=ACMRT "$BASE_SHA" HEAD -- '*.cs' | grep -v '^scripts/tests/quality-gate/')"
+          # An absent or all-zero base means the range of this change is unknown: that is a real
+          # error, not an empty change set, so the job fails loudly instead of passing silently.
+          if [ -z "$BASE_SHA" ] || [ -z "${BASE_SHA//0/}" ]; then
+            echo "::error::cannot determine the base revision of this $EVENT_NAME event (BASE_SHA='$BASE_SHA')"
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "$BASE_SHA^{commit}" > /dev/null; then
+            echo "::error::base revision '$BASE_SHA' is not in this checkout (fetch-depth: 0 is required)"
+            exit 1
+          fi
+          # Three-dot diff: only what this branch adds on top of the merge base, so a base branch
+          # that moved forward cannot pull in files this change never touched.
+          if ! changed="$(git diff --name-only --diff-filter=ACMRT "$BASE_SHA"...HEAD -- '*.cs')"; then
+            echo "::error::git diff failed for '$BASE_SHA...HEAD'"
+            exit 1
+          fi
+          # Only the deliberately malformed quality-gate fixtures are excluded. The trailing
+          # `|| true` keeps an empty result from aborting the step under `bash -e`.
+          files="$(printf '%s\n' "$changed" | sed '/^$/d' | grep -v '^scripts/tests/quality-gate/' || true)"
           if [ -z "$files" ]; then
             echo "No C# files changed; nothing to format-check."
             exit 0
           fi
           printf '%s\n' "$files"
+          # --include takes a space-separated list, so this expansion must stay unquoted.
           dotnet format "$SOLUTION" --verify-no-changes --no-restore --include $files
 
   vulnerable-packages:
