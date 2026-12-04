@@ -1,0 +1,512 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Construction.Core.Core.Domain.CostCodes;
+using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Core.Domain.Units;
+using Construction.Core.Core.Domain.WorkPackages;
+using Construction.Core.Infrastructure.Persistence;
+using Construction.Cost.Contracts;
+using Construction.Kernel;
+using Construction.Kernel.Identity;
+using Construction.Kernel.Tenancy;
+using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Identity;
+using Construction.Platform.Core.Domain.Identity;
+using Construction.Platform.Core.Domain.Tenancy;
+using Construction.Platform.Infrastructure.Identity;
+using Construction.Persistence.Tenancy;
+using Construction.Platform.Core.Application.Identity;
+using Construction.Platform.Infrastructure.Persistence;
+using Construction.Web.ETag;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Xunit;
+
+namespace Construction.Cost.Integration.Tests.Http;
+
+/// <summary>
+/// E01ط£آ¢أ¢â€ڑآ¬أ¢â‚¬إ“E08 / S01ط£آ¢أ¢â€ڑآ¬أ¢â‚¬إ“S03 / C01ط£آ¢أ¢â€ڑآ¬أ¢â‚¬إ“C02 on the real HTTP surface: bearer token, DB-backed permissions,
+/// E01–E08 / S01–S03 / C01–C02 on the real HTTP surface: bearer token, DB-backed permissions,
+/// If-Match (428/412), Idempotency-Key replay and tenant isolation, all on real PostgreSQL.
+/// </summary>
+public sealed class BudgetEndToEndHttpTests
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Captures host errors so a 500 can be explained instead of guessed.</summary>
+    private static class CapturedLogs
+    {
+        private static readonly List<string> Entries = [];
+
+        public static ILoggerProvider Provider { get; } = new CapturingProvider();
+
+        public static string Dump()
+        {
+            lock (Entries)
+            {
+                return Entries.Count == 0 ? "(no host errors captured)" : string.Join(" | ", Entries.Take(3));
+            }
+        }
+
+        private sealed class CapturingProvider : ILoggerProvider
+        {
+            public ILogger CreateLogger(string categoryName) => new Logger(categoryName);
+
+            public void Dispose() { }
+
+            private sealed class Logger(string category) : ILogger
+            {
+                public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+                public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+                public void Log<TState>(
+                    LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+                    Func<TState, Exception?, string> formatter)
+                {
+                    if (logLevel < LogLevel.Error)
+                    {
+                        return;
+                    }
+
+                    lock (Entries)
+                    {
+                        Entries.Add($"{category}: {formatter(state, exception)} {exception}");
+                    }
+                }
+            }
+        }
+    }
+
+    private static string AdminConnectionString =>
+        new Npgsql.NpgsqlConnectionStringBuilder(ConnectionString)
+        {
+            Username = Environment.GetEnvironmentVariable("COST_PG_ADMIN_USER") ?? "postgres",
+            Password = Environment.GetEnvironmentVariable("COST_PG_ADMIN_PASSWORD") ?? "postgres_dev"
+        }.ConnectionString;
+
+    /// <summary>
+    /// The provisioned development database: it carries every module migration and the platform
+    /// extensions, and the suite isolates itself by creating a fresh tenant for each test.
+    /// </summary>
+    private static readonly string ConnectionString =
+        Environment.GetEnvironmentVariable("ConnectionStrings__Default")
+        ?? "Host=127.0.0.1;Port=5432;Database=construction;Username=app;Password=app_dev_pw";
+
+    private static WebApplicationFactory<Program> CreateFactory() =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Default"] = ConnectionString
+                }));
+            builder.ConfigureLogging(logging =>
+            {
+                logging.AddProvider(CapturedLogs.Provider);
+                logging.SetMinimumLevel(LogLevel.Error);
+            });
+        });
+
+    [DockerFact]
+    public async Task Anonymous_Is401_AndPermissionlessUser_Is403()
+    {
+        await using var factory = CreateFactory();
+
+        var anonymous = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"/api/v1/cost/budgets/{Guid.NewGuid()}")).StatusCode);
+
+        var (_, _, token, projectId, _, _) = await SeedWithRoleAsync(factory.Services, "foreman");
+        var (_, _, token, _, _) = await SeedWithRoleAsync(factory.Services, "foreman");
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var forbiddenRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/cost/budgets")
+        {
+            Content = JsonContent.Create(new CreateBudgetRequest(projectId))
+            Content = JsonContent.Create(new CreateBudgetRequest(Guid.CreateVersion7()))
+        };
+        forbiddenRequest.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString());
+        var forbidden = await client.SendAsync(forbiddenRequest);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+    }
+
+    [DockerFact]
+    public async Task Create_Returns201WithETag_AndWritesAVersionOneDraft()
+    {
+        await using var factory = CreateFactory();
+        var (_, _, token, projectId, _, _) = await SeedAsync(
+        var (_, _, token, _, _) = await SeedAsync(
+            factory.Services, CostPermissions.BudgetView, CostPermissions.BudgetCreate);
+        var client = Authorized(factory, token);
+
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/cost/budgets")
+        {
+            Content = JsonContent.Create(new CreateBudgetRequest(projectId))
+            Content = JsonContent.Create(new CreateBudgetRequest(Guid.CreateVersion7()))
+        };
+        request.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString());
+        var response = await client.SendAsync(request);
+        var responseBody = await response.Content.ReadAsStringAsync();
+
+        Assert.True(response.StatusCode == HttpStatusCode.Created,
+            $"create failed {(int)response.StatusCode}: {responseBody} :: {CapturedLogs.Dump()}");
+        var budget = await response.Content.ReadFromJsonAsync<BudgetDto>();
+        Assert.NotNull(budget);
+        Assert.Equal(1, budget.Version);
+        Assert.Equal("draft", budget.Status);
+        Assert.Equal(ETagHelper.ToETag((uint)budget.RowVersion), response.Headers.ETag?.Tag);
+    }
+
+    [DockerFact]
+    public async Task ReplaceLines_RequiresIfMatch_RejectsStale_AndAcceptsCurrent()
+    {
+        await using var factory = CreateFactory();
+        var (_, _, token, projectId, workPackageId, costCodeId) = await SeedAsync(
+            factory.Services, CostPermissions.BudgetView, CostPermissions.BudgetCreate, CostPermissions.BudgetUpdate);
+        var client = Authorized(factory, token);
+
+        var created = await CreateDraftAsync(client, projectId);
+        var (_, _, token, workPackageId, costCodeId) = await SeedAsync(
+            factory.Services, CostPermissions.BudgetView, CostPermissions.BudgetCreate, CostPermissions.BudgetUpdate);
+        var client = Authorized(factory, token);
+
+        var created = await CreateDraftAsync(client);
+        var etag = ETagHelper.ToETag((uint)created.RowVersion);
+        var body = new BulkBudgetLinesRequest(
+            [new BudgetLineInput(workPackageId, costCodeId, 250m, 0m, 0m, 0m, 0m)]);
+
+        var missing = await client.PutAsJsonAsync($"/api/v1/cost/budgets/{created.Id}/lines", body);
+        Assert.Equal(HttpStatusCode.PreconditionRequired, missing.StatusCode);
+
+        var staleRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/cost/budgets/{created.Id}/lines")
+        {
+            Content = JsonContent.Create(body)
+        };
+        staleRequest.Headers.TryAddWithoutValidation("If-Match", "\"999999\"");
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await client.SendAsync(staleRequest)).StatusCode);
+
+        var validRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/cost/budgets/{created.Id}/lines")
+        {
+            Content = JsonContent.Create(body)
+        };
+        validRequest.Headers.TryAddWithoutValidation("If-Match", etag);
+        var valid = await client.SendAsync(validRequest);
+
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+        var updated = await valid.Content.ReadFromJsonAsync<BudgetDto>();
+        Assert.NotNull(updated);
+        Assert.Equal(250m, updated.TotalAmount);
+        Assert.Single(updated.Lines);
+    }
+
+    [DockerFact]
+    public async Task Submit_AllocatesTheNumber_AndTheBudgetIsReadableAsSubmitted()
+    {
+        await using var factory = CreateFactory();
+        var (_, _, token, projectId, workPackageId, costCodeId) = await SeedAsync(
+        var (_, _, token, workPackageId, costCodeId) = await SeedAsync(
+            factory.Services,
+            CostPermissions.BudgetView,
+            CostPermissions.BudgetCreate,
+            CostPermissions.BudgetUpdate,
+            CostPermissions.BudgetSubmit,
+            "platform.approval_policy.manage");
+        var client = Authorized(factory, token);
+
+        await CreateBudgetPolicyAsync(client);
+
+        var created = await CreateDraftAsync(client, projectId);
+        var created = await CreateDraftAsync(client);
+        var lines = new BulkBudgetLinesRequest(
+            [new BudgetLineInput(workPackageId, costCodeId, 1200m, 0m, 0m, 0m, 0m)]);
+        var putRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/cost/budgets/{created.Id}/lines")
+        {
+            Content = JsonContent.Create(lines)
+        };
+        putRequest.Headers.TryAddWithoutValidation("If-Match", ETagHelper.ToETag((uint)created.RowVersion));
+        var put = await client.SendAsync(putRequest);
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        var withLines = await put.Content.ReadFromJsonAsync<BudgetDto>();
+        Assert.NotNull(withLines);
+
+        var submitRequest = new HttpRequestMessage(
+            HttpMethod.Post, $"/api/v1/cost/budgets/{created.Id}/submit");
+        submitRequest.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString());
+        var submit = await client.SendAsync(submitRequest);
+        var submitBody = await submit.Content.ReadAsStringAsync();
+        Assert.True(submit.StatusCode == HttpStatusCode.OK, $"submit: {(int)submit.StatusCode} {submitBody}");
+
+        var submitted = JsonSerializer.Deserialize<BudgetDto>(submitBody, JsonOptions);
+        Assert.NotNull(submitted);
+        Assert.Equal("submitted", submitted.Status);
+        Assert.StartsWith("BUD-", submitted.Number, StringComparison.Ordinal);
+        Assert.NotNull(submitted.ApprovalInstanceId);
+
+        var read = await client.GetAsync($"/api/v1/cost/budgets/{created.Id}");
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+    }
+
+    [DockerFact]
+    public async Task AnotherTenant_Gets404_ForAForeignBudget()
+    {
+        await using var factory = CreateFactory();
+        var (_, _, ownerToken, ownerProjectId, _, _) = await SeedAsync(
+            factory.Services, CostPermissions.BudgetView, CostPermissions.BudgetCreate);
+        var created = await CreateDraftAsync(Authorized(factory, ownerToken), ownerProjectId);
+
+        var (_, _, strangerToken, _, _, _) = await SeedAsync(factory.Services, CostPermissions.BudgetView);
+        var (_, _, ownerToken, _, _) = await SeedAsync(
+            factory.Services, CostPermissions.BudgetView, CostPermissions.BudgetCreate);
+        var created = await CreateDraftAsync(Authorized(factory, ownerToken));
+
+        var (_, _, strangerToken, _, _) = await SeedAsync(factory.Services, CostPermissions.BudgetView);
+        var stranger = Authorized(factory, strangerToken);
+
+        var response = await stranger.GetAsync($"/api/v1/cost/budgets/{created.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [DockerFact]
+    public async Task Create_WithTheSameIdempotencyKey_ReplaysInsteadOfCreatingASecondDraft()
+    {
+        await using var factory = CreateFactory();
+        var (_, _, token, projectId, workPackageId, costCodeId) = await SeedAsync(
+            factory.Services, CostPermissions.BudgetView, CostPermissions.BudgetCreate);
+        var client = Authorized(factory, token);
+
+        var (_, _, token, workPackageId, costCodeId) = await SeedAsync(
+            factory.Services, CostPermissions.BudgetView, CostPermissions.BudgetCreate);
+        var client = Authorized(factory, token);
+
+        var projectId = Guid.CreateVersion7();
+        var key = Guid.NewGuid().ToString();
+
+        async Task<HttpResponseMessage> SendAsync()
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/cost/budgets")
+            {
+                Content = JsonContent.Create(new CreateBudgetRequest(projectId))
+            };
+            request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
+            return await client.SendAsync(request);
+        }
+
+        var first = await SendAsync();
+        var second = await SendAsync();
+
+        var firstBodyText = await first.Content.ReadAsStringAsync();
+        Assert.True(first.StatusCode == HttpStatusCode.Created,
+            $"create failed {(int)first.StatusCode}: {firstBodyText}");
+        Assert.Equal(first.StatusCode, second.StatusCode);
+
+        var firstBody = await first.Content.ReadFromJsonAsync<BudgetDto>();
+        var secondBody = await second.Content.ReadFromJsonAsync<BudgetDto>();
+        Assert.NotNull(firstBody);
+        Assert.NotNull(secondBody);
+        Assert.Equal(firstBody.Id, secondBody.Id);
+    }
+
+    /// <summary>
+    /// Real Core references for the freshly provisioned tenant: an active work package and a postable
+    /// cost code, written with the tenant set so the Core query filter and RLS accept them.
+    /// </summary>
+    private static async Task<(Guid ProjectId, Guid WorkPackageId, Guid CostCodeId)> SeedCoreReferencesAsync(
+    private static async Task<(Guid WorkPackageId, Guid CostCodeId)> SeedCoreReferencesAsync(
+        TenantId tenant)
+    {
+        var tenantContext = new SettableTenantContext();
+        tenantContext.SetTenant(tenant);
+
+        var options = new DbContextOptionsBuilder<CoreDbContext>()
+            .UseNpgsql(AdminConnectionString)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using var db = new CoreDbContext(options, tenantContext);
+
+        var projectId = Guid.CreateVersion7();
+        db.Projects.Add(Project.Create(
+            projectId,
+            tenant,
+            "PRJ-" + projectId.ToString("N")[^8..],
+            "ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ´ط·آ·ط¢آ±ط·آ¸ط«â€ ط·آ·ط¢آ¹ ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ±ط·آ·ط¢آ¬ط·آ·ط¢آ¹ط·آ¸ط¸آ¹",
+            "مشروع مرجعي",
+            ProjectType.Commercial,
+            "SAR",
+            nameEn: "Reference project",
+            clientPartyId: Guid.CreateVersion7(),
+            plannedStartDate: new DateOnly(2026, 1, 1),
+            plannedEndDate: new DateOnly(2026, 12, 31)));
+
+        var workPackageId = Guid.CreateVersion7();
+        var workPackage = WorkPackage.Create(
+            workPackageId,
+            tenant,
+            projectId,
+            ProjectStatus.Setup,
+            Guid.CreateVersion7(),
+            "WP-" + workPackageId.ToString("N")[^6..],
+            "ط·آ·ط¢آ­ط·آ·ط¢آ²ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ© ط·آ·ط¢آ£ط·آ·ط¢آ¹ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چ ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ±ط·آ·ط¢آ¬ط·آ·ط¢آ¹ط·آ¸ط¸آ¹ط·آ·ط¢آ©",
+            "حزمة أعمال مرجعية",
+            "Reference work package",
+            ProgressMethod.Quantity,
+            isTimeRelated: false);
+        workPackage.Activate();
+        db.WorkPackages.Add(workPackage);
+
+        var costCodeId = Guid.CreateVersion7();
+        db.CostCodes.Add(CostCode.Create(
+            costCodeId,
+            tenant,
+            "CC-" + costCodeId.ToString("N")[^6..],
+            "ط·آ¸ط¦â€™ط·آ¸ط«â€ ط·آ·ط¢آ¯ ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ±ط·آ·ط¢آ¬ط·آ·ط¢آ¹ط·آ¸ط¸آ¹",
+            "كود مرجعي",
+            "Reference cost code",
+            level: 1,
+            path: "CC-" + costCodeId.ToString("N")[^6..],
+            sortOrder: 1,
+            isPostable: true,
+            category: CostCodeCategories.Material));
+
+        await db.SaveChangesAsync();
+
+        return (projectId, workPackageId, costCodeId);
+        return (workPackageId, costCodeId);
+    }
+
+    private static HttpClient Authorized(WebApplicationFactory<Program> factory, string token)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    private static async Task<BudgetDto> CreateDraftAsync(HttpClient client, Guid projectId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/cost/budgets")
+        {
+            Content = JsonContent.Create(new CreateBudgetRequest(projectId))
+    private static async Task<BudgetDto> CreateDraftAsync(HttpClient client)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/cost/budgets")
+        {
+            Content = JsonContent.Create(new CreateBudgetRequest(Guid.CreateVersion7()))
+        };
+        request.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString());
+        var response = await client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.Created, $"create: {(int)response.StatusCode} {body}");
+
+        var created = JsonSerializer.Deserialize<BudgetDto>(body, JsonOptions);
+        Assert.NotNull(created);
+        return created;
+    }
+
+    private static async Task CreateBudgetPolicyAsync(HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/platform/approvals/policies",
+            new CreateApprovalPolicyRequest(
+                Code: "budget-standard-" + Guid.NewGuid().ToString("N")[..6],
+                RecordType: ICostBudgetPlatformGateway.RecordType,
+                MinAmount: 0m,
+                MaxAmount: null,
+                Currency: "SAR",
+                ProjectId: null,
+                Trade: null,
+                Priority: 10,
+                EffectiveFrom: new DateOnly(2020, 1, 1),
+                EffectiveTo: null,
+                Steps: [new CreateApprovalStepRequest("user", [Guid.CreateVersion7()], null)]));
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode is HttpStatusCode.Created or HttpStatusCode.OK,
+            $"policy: {(int)response.StatusCode} {body}");
+    }
+
+    /// <summary>
+    /// Provisions through the product's own path: the tenant row, then
+    /// <see cref="ITenantRoleProvisioner.ProvisionTenantAsync"/> (16 system roles and their grants from
+    /// the module permission catalogue), then the user and its <c>tenant_admin</c> assignment. Nothing
+    /// is hand-seeded and no role or grant is invented by the test.
+    /// </summary>
+    private static async Task<(Guid TenantId, Guid UserId, string Token, Guid ProjectId, Guid WorkPackageId, Guid CostCodeId)>
+    private static async Task<(Guid TenantId, Guid UserId, string Token, Guid WorkPackageId, Guid CostCodeId)>
+        SeedAsync(
+        IServiceProvider services, params string[] expectedPermissions) =>
+        await SeedWithRoleAsync(services, Role.TenantAdminCode, expectedPermissions);
+
+    /// <summary>Same provisioning path, but the user is assigned the requested system role.</summary>
+    private static async Task<(Guid TenantId, Guid UserId, string Token, Guid ProjectId, Guid WorkPackageId, Guid CostCodeId)>
+    private static async Task<(Guid TenantId, Guid UserId, string Token, Guid WorkPackageId, Guid CostCodeId)>
+        SeedWithRoleAsync(
+        IServiceProvider services, string roleCode, params string[] expectedPermissions)
+    {
+        var tenantId = Guid.NewGuid();
+        var tenantIdVo = TenantId.From(tenantId);
+        var userId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        using (var scope = services.CreateScope())
+        {
+            var setter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+
+            db.Tenants.Add(Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "ط·آ·ط¢آ´ط·آ·ط¢آ±ط·آ¸ط¦â€™ط·آ·ط¢آ©", "Company", "growth"));
+            db.Tenants.Add(Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "شركة", "Company", "growth"));
+            await db.SaveChangesAsync();
+
+            using var tenantScope = setter.BeginScope(tenantIdVo);
+
+            var provisioned = await scope.ServiceProvider
+                .GetRequiredService<ITenantRoleProvisioner>()
+                .ProvisionTenantAsync(tenantId);
+            Assert.NotNull(provisioned);
+
+            var user = User.Create(userId, tenantIdVo, $"u-{userId:N}@acme.test", "ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ³ط·آ·ط¹آ¾ط·آ·ط¢آ®ط·آ·ط¢آ¯ط·آ¸أ¢â‚¬آ¦", "User");
+            var user = User.Create(userId, tenantIdVo, $"u-{userId:N}@acme.test", "مستخدم", "User");
+            user.SetPassword("hashed_pw", now);
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+
+            var adminRole = await db.Roles.FirstAsync(
+                role => role.TenantId == tenantIdVo && role.Code == roleCode);
+            db.UserRoles.Add(UserRole.Create(
+                Guid.NewGuid(), tenantIdVo, userId, adminRole.Id, null, null, now, null));
+            await db.SaveChangesAsync();
+
+            if (expectedPermissions.Length > 0)
+            {
+                var granted = await db.RolePermissions
+                    .Where(grant => grant.TenantId == tenantIdVo && grant.RoleId == adminRole.Id)
+                    .Join(db.Permissions, grant => grant.PermissionId, permission => permission.Id,
+                        (_, permission) => permission.Code)
+                    .ToListAsync();
+
+                foreach (var code in expectedPermissions)
+                {
+                    Assert.Contains(code, granted);
+                }
+            }
+        }
+
+        using var tokenScope = services.CreateScope();
+        var token = tokenScope.ServiceProvider.GetRequiredService<ITokenService>().GenerateAccessToken(
+            UserId.From(userId), tenantIdVo, $"u-{userId:N}@acme.test",
+            roles: Array.Empty<string>(), permissions: Array.Empty<string>());
+
+        var (projectId, workPackageId, costCodeId) = await SeedCoreReferencesAsync(tenantIdVo);
+
+        return (tenantId, userId, token, projectId, workPackageId, costCodeId);
+        var (workPackageId, costCodeId) = await SeedCoreReferencesAsync(tenantIdVo);
+
+        return (tenantId, userId, token, workPackageId, costCodeId);
+    }
+}

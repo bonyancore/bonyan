@@ -1,0 +1,244 @@
+using Construction.Core.Contracts;
+using Construction.Core.Contracts.Dtos;
+using Construction.Core.Core.Application.Ports;
+using Construction.Core.Core.Domain.Parties;
+using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Infrastructure.Persistence;
+using Construction.Kernel;
+using Construction.Kernel.Tenancy;
+using Microsoft.EntityFrameworkCore;
+
+namespace Construction.Core.Infrastructure.Application;
+
+internal sealed class PartyBankAccountService(
+    CoreDbContext db,
+    ISecretProtector protector,
+    IClock clock,
+    ITenantContext tenant) : IPartyBankAccountService
+{
+    public async Task<Result<PartyBankAccountSummary>> AddAsync(
+        Guid partyId, Guid actor, AddPartyBankAccountRequest request, CancellationToken ct = default)
+    {
+        if (actor == Guid.Empty) return Fail(CoreErrorCodes.PartyRequired, "A valid actor is required.");
+        if (!tenant.HasTenant) return Result.Failure<PartyBankAccountSummary>(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
+
+        // Real ISO 13616 mod-97 validation. A malformed IBAN is rejected before it can be stored.
+        if (!IbanValidator.TryNormalize(request.Iban, out var normalizedIban))
+            return Fail("core.party_bank_account_iban_invalid", "The IBAN failed its mod-97 check digit validation.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var party = await db.Parties.Include(x => x.BankAccounts)
+                .SingleOrDefaultAsync(x => x.Id == partyId, ct).ConfigureAwait(false);
+            if (party is null) return Fail(CoreErrorCodes.PartyNotFound, "Party not found.", conflict: true);
+
+            var encrypted = protector.Protect(normalizedIban);
+            var masked = IbanValidator.Mask(normalizedIban);
+            var hash = protector.Fingerprint(normalizedIban);
+
+            var accountId = Guid.CreateVersion7();
+            party.AddBankAccount(accountId, request.BankName, request.BranchName, request.AccountName,
+                request.Currency, encrypted, masked, hash);
+
+            if (request.EvidenceFileId is { } fileId) party.AttachBankAccountEvidence(accountId, fileId);
+
+            Stamp(party, actor);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+
+            var created = party.BankAccounts.Single(x => x.Id == accountId);
+            return Result.Success(ToSummary(created));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            await tx.RollbackAsync(ct).ConfigureAwait(false);
+            return Fail(ex.Code, ex.Message);
+        }
+        catch (DbUpdateException)
+        {
+            await tx.RollbackAsync(ct).ConfigureAwait(false);
+            return Fail("core.party_bank_account_duplicate", "This bank account already exists for the tenant.", conflict: true);
+        }
+    }
+
+    public async Task<Result<PartyBankAccountSummary>> VerifyAsync(
+        Guid partyId, Guid accountId, Guid actor, CancellationToken ct = default)
+        => await Mutate(partyId, accountId, actor, (p, a) => p.VerifyBankAccount(a, actor, clock.UtcNow.UtcDateTime), ct);
+
+    public async Task<Result<PartyBankAccountSummary>> RejectAsync(
+        Guid partyId, Guid accountId, Guid actor, string reason, CancellationToken ct = default)
+        => await Mutate(partyId, accountId, actor, (p, a) => p.RejectBankAccount(a, reason), ct);
+
+    public async Task<Result<PartyBankAccountSummary>> SupersedeAsync(
+        Guid partyId, Guid accountId, Guid actor, Guid replacementAccountId, CancellationToken ct = default)
+        => await Mutate(partyId, accountId, actor, (p, a) => p.SupersedeBankAccount(a, replacementAccountId), ct);
+
+    public async Task<Result<IReadOnlyList<PartyBankAccountSummary>>> ListAsync(
+        Guid partyId, CancellationToken ct = default)
+    {
+        var party = await db.Parties.AsNoTracking().Include(x => x.BankAccounts)
+            .SingleOrDefaultAsync(x => x.Id == partyId, ct).ConfigureAwait(false);
+        if (party is null) return FailList(CoreErrorCodes.PartyNotFound, "Party not found.", conflict: true);
+
+        IReadOnlyList<PartyBankAccountSummary> items = party.BankAccounts
+            .OrderBy(x => x.CreatedAt)
+            .Select(ToSummary)
+            .ToArray();
+        return Result.Success(items);
+    }
+
+    private async Task<Result<PartyBankAccountSummary>> Mutate(
+        Guid partyId, Guid accountId, Guid actor,
+        Action<Party, Guid> action, CancellationToken ct)
+    {
+        if (actor == Guid.Empty) return Fail(CoreErrorCodes.PartyRequired, "A valid actor is required.");
+        if (!tenant.HasTenant) return Result.Failure<PartyBankAccountSummary>(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var party = await db.Parties.Include(x => x.BankAccounts)
+                .SingleOrDefaultAsync(x => x.Id == partyId, ct).ConfigureAwait(false);
+            if (party is null) return Fail(CoreErrorCodes.PartyNotFound, "Party not found.", conflict: true);
+
+            action(party, accountId);
+            Stamp(party, actor);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+
+            return Result.Success(ToSummary(party.BankAccounts.Single(x => x.Id == accountId)));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            await tx.RollbackAsync(ct).ConfigureAwait(false);
+            return Fail(ex.Code, ex.Message);
+        }
+    }
+
+    private void Stamp(Party p, Guid actor)
+    {
+        var now = clock.UtcNow.UtcDateTime;
+        p.UpdatedBy = actor;
+        p.UpdatedAt = now;
+        foreach (var account in p.BankAccounts)
+        {
+            account.CreatedBy ??= actor;
+            account.CreatedAt = account.CreatedAt == default ? now : account.CreatedAt;
+            account.UpdatedBy = actor;
+            account.UpdatedAt = now;
+        }
+    }
+
+    private static PartyBankAccountSummary ToSummary(PartyBankAccount a) => new(
+        a.Id, a.BankName, a.BranchName, a.AccountName, a.Currency, a.MaskedIban, a.Status.ToDbValue(),
+        a.EvidenceFileId, a.VerifiedAt, a.VerifiedBy, a.RejectionReason, a.SupersededByAccountId);
+
+    private static Result<PartyBankAccountSummary> Fail(string code, string message, bool conflict = false)
+        => Result.Failure<PartyBankAccountSummary>(conflict ? Error.Conflict(code, message) : Error.Validation(code, message));
+
+    private static Result<IReadOnlyList<PartyBankAccountSummary>> FailList(string code, string message, bool conflict = false)
+        => Result.Failure<IReadOnlyList<PartyBankAccountSummary>>(conflict ? Error.Conflict(code, message) : Error.Validation(code, message));
+}
+
+internal sealed class PartyMergeService(
+    CoreDbContext db,
+    IClock clock,
+    ITenantContext tenant) : IPartyMergeService
+{
+    public async Task<Result<IReadOnlyList<PartyDuplicateCandidateSummary>>> ListCandidatesAsync(
+        Guid partyId, CancellationToken ct = default)
+    {
+        var rows = await db.PartyDuplicateCandidates.AsNoTracking()
+            .Where(x => x.PrimaryPartyId == partyId || x.CandidatePartyId == partyId)
+            .OrderByDescending(x => x.Score)
+            .Select(x => new PartyDuplicateCandidateSummary(
+                x.Id, x.PrimaryPartyId, x.CandidatePartyId, x.Score, x.ReasonCodes,
+                x.Status.ToDbValue(), x.ReviewedBy, x.ReviewedAt, x.CreatedAt))
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        return Result.Success<IReadOnlyList<PartyDuplicateCandidateSummary>>(rows);
+    }
+
+    public async Task<Result<PartyDuplicateCandidateSummary>> ReviewAsync(
+        Guid candidateId, Guid actor, string decision, CancellationToken ct = default)
+    {
+        if (actor == Guid.Empty) return Fail("A valid actor is required.");
+
+        var candidate = await db.PartyDuplicateCandidates.SingleOrDefaultAsync(x => x.Id == candidateId, ct).ConfigureAwait(false);
+        if (candidate is null) return Fail("Duplicate candidate not found.", conflict: true);
+
+        try
+        {
+            var now = clock.UtcNow.UtcDateTime;
+            if (string.Equals(decision, "confirm", StringComparison.OrdinalIgnoreCase)) candidate.Confirm(actor, now);
+            else if (string.Equals(decision, "dismiss", StringComparison.OrdinalIgnoreCase)) candidate.Dismiss(actor, now);
+            else return Fail("Decision must be 'confirm' or 'dismiss'.");
+
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Result.Success(new PartyDuplicateCandidateSummary(
+                candidate.Id, candidate.PrimaryPartyId, candidate.CandidatePartyId, candidate.Score,
+                candidate.ReasonCodes, candidate.Status.ToDbValue(), candidate.ReviewedBy,
+                candidate.ReviewedAt, candidate.CreatedAt));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return Fail(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Merges <paramref name="sourcePartyId"/> into <paramref name="targetPartyId"/>: reassigns every
+    /// project whose client is the source, marks the source as merged, and appends the merge log entry.
+    /// All three happen in one transaction.
+    /// </summary>
+    public async Task<Result<PartyMergeResult>> MergeAsync(
+        Guid sourcePartyId, Guid actor, MergePartyRequest request, CancellationToken ct = default)
+    {
+        if (actor == Guid.Empty) return FailMerge("A valid actor is required.");
+        if (!tenant.HasTenant) return Result.Failure<PartyMergeResult>(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
+        if (request.TargetPartyId == Guid.Empty) return FailMerge("A merge target is required.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var source = await db.Parties.SingleOrDefaultAsync(x => x.Id == sourcePartyId, ct).ConfigureAwait(false);
+            var target = await db.Parties.SingleOrDefaultAsync(x => x.Id == request.TargetPartyId, ct).ConfigureAwait(false);
+            if (source is null || target is null) return FailMerge("Party not found.", conflict: true);
+
+            // Reassign real references that exist in this codebase today: projects point at a client party.
+            var projects = await db.Projects
+                .Where(p => p.ClientPartyId == sourcePartyId)
+                .ToListAsync(ct).ConfigureAwait(false);
+
+            foreach (var project in projects)
+            {
+                project.ReassignClient(target.Id);
+            }
+
+            source.MarkMergedInto(target.Id);
+
+            var now = clock.UtcNow.UtcDateTime;
+            var log = new PartyMergeLog(
+                Guid.CreateVersion7(), tenant.Current, source.Id, target.Id,
+                source.PartyNo, target.PartyNo, request.Reason, projects.Count, actor, now);
+            db.PartyMergeLogs.Add(log);
+
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+
+            return Result.Success(new PartyMergeResult(source.Id, target.Id, projects.Count, now));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            await tx.RollbackAsync(ct).ConfigureAwait(false);
+            return FailMerge(ex.Message);
+        }
+    }
+
+    private static Result<PartyDuplicateCandidateSummary> Fail(string message, bool conflict = false)
+        => Result.Failure<PartyDuplicateCandidateSummary>(conflict ? Error.Conflict("core.party_duplicate_candidate_not_found", message) : Error.Validation("core.party_duplicate_candidate_invalid", message));
+
+    private static Result<PartyMergeResult> FailMerge(string message, bool conflict = false)
+        => Result.Failure<PartyMergeResult>(conflict ? Error.Conflict("core.party_merge_invalid", message) : Error.Validation("core.party_merge_invalid", message));
+}

@@ -2,6 +2,14 @@ namespace Construction.Core.Contracts;
 
 public static class CoreErrorCodes
 {
+    // Party
+    public const string PartyNotFound = "core.party_not_found";
+    public const string PartyRequired = "core.party_required_fields";
+    public const string PartyNameRequired = "core.party_name_required";
+    public const string PartyTypeInvalid = "core.party_type_invalid";
+    public const string PartyDuplicate = "core.party_duplicate";
+    public const string PartyActionInvalid = "core.party_action_invalid";
+
     // Project
     public const string ProjectNotFound = "core.project_not_found";
     public const string ProjectNameRequired       = "core.project_name_required";

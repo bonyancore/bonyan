@@ -22,6 +22,7 @@ public static class ProjectMemberEndpoints
         var platformGroup = endpoints.MapGroup("/api/v1/platform")
             .WithTags("Platform Project Membership")
             .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
+            .WithTags("Platform Project Membership");
 
         // 1. GET /api/v1/platform/projects/{projectId}/members (Spec 01 §7.3)
         platformGroup.MapGet("/projects/{projectId:guid}/members", async (

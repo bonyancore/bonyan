@@ -7,6 +7,9 @@ internal sealed class CoreOutboxEventTypeRegistration : IOutboxEventTypeRegistra
 {
     public void RegisterEventTypes(IOutboxEventTypeRegistrar registry)
     {
+        registry.RegisterEventType("core.party.created.v1", typeof(PartyCreatedV1));
+        registry.RegisterEventType("core.party.updated.v1", typeof(PartyUpdatedV1));
+        registry.RegisterEventType("core.party.blocked.v1", typeof(PartyBlockedV1));
         registry.RegisterEventType("core.project.created.v1", typeof(ProjectCreatedV1));
         registry.RegisterEventType("core.work_package.created.v1", typeof(WorkPackageCreatedV1));
     }

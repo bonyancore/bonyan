@@ -33,6 +33,16 @@ public interface IObjectStorage
     Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default);
 
     Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Server-side write (PLT-210 imports). The provider writes the object at the given key; the caller
+    /// has already stored the metadata row. A provider that cannot write fails closed.
+    /// </summary>
+    Task WriteAsync(
+        string storageKey,
+        Stream content,
+        string contentType,
+        CancellationToken cancellationToken = default);
 }
 
 public enum ScanVerdict

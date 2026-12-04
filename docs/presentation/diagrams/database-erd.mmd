@@ -1,0 +1,16 @@
+erDiagram
+    PLATFORM_TENANTS ||--o{ PLATFORM_USERS : "has"
+    PLATFORM_USERS ||--o{ PLATFORM_USER_ROLES : "assigned"
+    PLATFORM_ROLES ||--o{ PLATFORM_USER_ROLES : "granted"
+    PLATFORM_ROLES ||--o{ PLATFORM_ROLE_PERMISSIONS : "includes"
+    PLATFORM_TENANTS ||--o{ PLATFORM_AUDIT_LOG : "records (hash-chained)"
+    PLATFORM_TENANTS ||--o{ PLATFORM_OUTBOX : "publishes"
+    PLATFORM_TENANTS ||--o{ PLATFORM_JOB_RUNS : "schedules"
+    PLATFORM_TENANTS ||--o{ PLATFORM_NUMBER_SERIES : "generates"
+
+    CORE_PROJECTS ||--o{ CORE_WORK_PACKAGES : "contains"
+    CORE_PROJECTS ||--o{ CORE_ZONES : "subdivided into"
+    CORE_ZONES ||--o{ CORE_WORK_PACKAGES : "located in"
+    CORE_COST_CODES ||--o{ CORE_COST_CODES : "parent-child hierarchy"
+
+    PROCUREMENT_PURCHASE_REQUESTS ||--o{ PROCUREMENT_PURCHASE_REQUEST_LINES : "has items"

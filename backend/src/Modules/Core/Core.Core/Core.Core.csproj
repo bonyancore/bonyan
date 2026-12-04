@@ -1,8 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Construction.Core.Infrastructure" />
+    <InternalsVisibleTo Include="Construction.Core.Domain.Tests" />
+    <InternalsVisibleTo Include="Construction.Core.Integration.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Core.Contracts\Core.Contracts.csproj" />
   </ItemGroup>
 
 </Project>
-

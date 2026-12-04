@@ -117,6 +117,12 @@ public class ProductionModuleDiscoveryTests
             .Where(t => t.Schema == "platform")
             .ToList();
         Assert.Equal(9, platformTenantScopedTables.Count);
+        // 3. Platform tenant-scoped tables: PLT-106 (users, refresh_tokens) + PLT-107 (roles, role_permissions, role_limits, user_roles) + PLT-108 (project_members)
+        // (Tenant is the root company aggregate; Permission is the global non-tenant master catalogue)
+        var platformTenantScopedTables = result.DiscoveredTenantScopedTables
+            .Where(t => t.Schema == "platform")
+            .ToList();
+        Assert.Equal(7, platformTenantScopedTables.Count);
         Assert.Contains(("platform", "users"), result.DiscoveredTenantScopedTables);
         Assert.Contains(("platform", "refresh_tokens"), result.DiscoveredTenantScopedTables);
         Assert.Contains(("platform", "roles"), result.DiscoveredTenantScopedTables);

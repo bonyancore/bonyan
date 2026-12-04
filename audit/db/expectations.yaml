@@ -14,10 +14,21 @@ unique_indexes:                   # idempotency / numbering / one-current-versio
   - {table: platform.idempotency_keys, columns: [tenant_id, user_id, key]}
   - {table: platform.number_series,   columns: [tenant_id, series_code, scope_key]}
   - {table: cost.cost_periods,        columns: [tenant_id, project_id, year, month]}
-  - {table: cost.budgets,             columns: [tenant_id, project_id]}
+  - {table: cost.budgets,             columns: [tenant_id, project_id]}   # ux_budget_draft (partial, status='draft')
+  - {table: cost.budgets,             columns: [tenant_id, project_id, version]}
+  - {table: cost.budgets,             columns: [tenant_id, project_id]}   # ux_budget_current (partial, is_current)
+  - {table: cost.budget_lines,        columns: [budget_id, work_package_id, cost_code_id]}
+  - {table: platform.import_types,    columns: [code]}                     # ux_import_types_code (PLT-210)
+  - {table: platform.import_batches,  columns: [tenant_id, number]}         # ux_import_batches_tenant_number (IMP-0001)
+  - {table: platform.import_rows,     columns: [batch_id, row_no]}          # ux_import_rows_batch_row (one row per line)
 allowed_cross_schema_fk_targets:  # the only tables another schema may reference with a real foreign key
   - core.projects
   - core.work_packages
   - core.parties
   - platform.users
 money_name_regex: "(amount|total|price|cost|rate|budget|value|balance|vat|qty|quantity)"
+# CST-206: the integration events Cost publishes. Each must have a schema in contracts/events/ and a
+# contract test; the outbox row is the only publication path (same transaction as the approval).
+published_event_types:
+  - cost.budget.approved.v1
+  - cost.budget.revised.v1

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BudgetApprovedV1",
+  "description": "The first approved version of a project budget (cost.budget.approved.v1). Ids and amounts only.",
+  "type": "object",
+  "properties": {
+    "budgetId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The approved budget version"
+    },
+    "projectId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The project the budget belongs to"
+    },
+    "version": {
+      "type": "integer",
+      "description": "Budget version; 1 for the first approved version"
+    },
+    "totalAmount": {
+      "type": "number",
+      "description": "Sum of every line total, four decimal places"
+    },
+    "currency": {
+      "type": "string",
+      "description": "ISO 4217 code, always the tenant base currency in this release"
+    },
+    "lines": {
+      "type": "array",
+      "description": "Every budget line as approved",
+      "items": {
+        "type": "object",
+        "properties": {
+          "workPackageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "costCodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "categoryAmounts": {
+            "type": "object",
+            "properties": {
+              "material": { "type": "number" },
+              "labour": { "type": "number" },
+              "subcontract": { "type": "number" },
+              "equipment": { "type": "number" },
+              "other": { "type": "number" }
+            },
+            "required": ["material", "labour", "subcontract", "equipment", "other"],
+            "additionalProperties": false
+          },
+          "budgetQty": {
+            "type": ["number", "null"]
+          },
+          "unitCode": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["workPackageId", "costCodeId", "totalAmount", "categoryAmounts"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["budgetId", "projectId", "version", "totalAmount", "currency", "lines"],
+  "additionalProperties": false
+}

@@ -599,5 +599,12 @@ public sealed class RbacHttpAuthorizationTests : IClassFixture<WebApplicationFac
 
         public Task<Result<FileMetadataDto>> ScanAsync(Guid fileId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<Result<Stream>> OpenContentAsync(Guid fileId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<FileMetadataDto>> StoreContentAsync(
+            Guid fileId, Stream content, long sizeBytes, string? sha256, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }

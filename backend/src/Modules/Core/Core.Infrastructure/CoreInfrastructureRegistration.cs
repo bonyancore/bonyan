@@ -1,3 +1,4 @@
+using Construction.Core.Contracts;
 using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Infrastructure.Adapters;
@@ -36,9 +37,27 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<TenantSessionInterceptor>(),
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
 
+        services.AddScoped<IPartyService>(sp =>
+        {
+            var db = sp.GetRequiredService<CoreDbContext>();
+            var tenantContext = sp.GetRequiredService<ITenantContext>();
+            var clock = sp.GetRequiredService<IClock>();
+            return new PartyService(
+                db,
+                sp.GetRequiredService<ICorePlatformGateway>(),
+                new EfOutboxWriter(db, tenantContext, clock),
+                clock,
+                tenantContext);
+        });
+        services.AddScoped<Construction.Core.Contracts.Queries.IPartyDirectory, PartyDirectoryAdapter>();
+        services.AddScoped<IPartyBankAccountService, PartyBankAccountService>();
+        services.AddScoped<IPartyMergeService, PartyMergeService>();
+        services.AddDataProtection();
+        services.AddSingleton<ISecretProtector, Construction.Core.Infrastructure.Security.DataProtectionSecretProtector>();
         services.AddScoped<IZoneService, ZoneService>();
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         services.AddScoped<IUnitService, UnitService>();
+        services.AddScoped<IBudgetReferenceReader, References.BudgetReferenceReader>();
         services.AddScoped<IUnitConverter, UnitConverterAdapter>();
         services.AddScoped<ICostCodeService, CostCodeService>();
         services.AddScoped<ICostCodeDirectory, CostCodeDirectoryAdapter>();

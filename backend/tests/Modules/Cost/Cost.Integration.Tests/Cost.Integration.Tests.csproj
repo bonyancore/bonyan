@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Host\Construction.Api\Construction.Api.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Shared\Construction.Kernel\Construction.Kernel.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Shared\Construction.Modules\Construction.Modules.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Cost\Cost.Infrastructure\Cost.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Cost\Cost.Module\Cost.Module.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Cost\Cost.Core\Cost.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Cost\Cost.Contracts\Cost.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Platform\Platform.Contracts\Platform.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Platform\Platform.Infrastructure\Platform.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

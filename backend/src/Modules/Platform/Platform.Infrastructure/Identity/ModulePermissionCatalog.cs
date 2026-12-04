@@ -11,6 +11,16 @@ public static class ModulePermissionCatalog
             ["procurement.purchase_request.create"] = ["tenant_admin", "procurement_officer"],
             ["procurement.purchase_request.view"] = ["tenant_admin", "procurement_officer", "project_manager", "superintendent", "foreman", "cost_qs_engineer"],
             ["procurement.price.view"] = ["tenant_admin", "procurement_officer", "project_manager", "finance_controller", "cost_qs_engineer"],
+            ["core.party.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.party.create"] = ["tenant_admin", "owner_executive", "procurement_officer"],
+            ["core.party.manage"] = ["tenant_admin", "owner_executive", "procurement_officer"],
+            ["core.party.approve"] = ["tenant_admin", "owner_executive"],
+            ["core.party.block"] = ["tenant_admin", "owner_executive"],
+            ["core.party.unblock"] = ["tenant_admin"],
+            ["core.party.unblock.owner_executive"] = ["owner_executive"],
+            ["core.party.bank_account.manage"] = ["tenant_admin", "owner_executive", "finance_controller"],
+            ["core.party.bank_account.verify"] = ["tenant_admin", "owner_executive", "finance_controller"],
+            ["core.party.merge"] = ["tenant_admin", "owner_executive"],
             ["core.zone.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.zone.manage"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent"],
             ["core.project.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
@@ -23,11 +33,28 @@ public static class ModulePermissionCatalog
             ["core.unit.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.unit.manage"] = ["tenant_admin", "owner_executive", "project_manager", "cost_qs_engineer"],
             ["core.cost_code.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "estimator"],
-            ["core.cost_code.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer", "finance_controller"]
+            ["core.cost_code.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer", "finance_controller"],
+            ["cost.budget.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
+            ["cost.budget.create"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
+            ["cost.budget.update"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
+            ["cost.budget.submit"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
+            ["cost.budget.cancel"] = ["tenant_admin", "project_manager"],
+            ["cost.budget.approve"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller"],
+            ["cost.budget.import"] = ["tenant_admin", "cost_qs_engineer"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
     [
+        new("core.party.view", "core", "party", "view", "عرض الأطراف", "View Parties", "View parties in the active tenant"),
+        new("core.party.create", "core", "party", "create", "إنشاء طرف", "Create Party", "Create parties in the active tenant"),
+        new("core.party.manage", "core", "party", "manage", "إدارة الأطراف", "Manage Parties", "Manage party details and related records"),
+        new("core.party.approve", "core", "party", "approve", "اعتماد الأطراف", "Approve Parties", "Approve or reject parties"),
+        new("core.party.block", "core", "party", "block", "حظر الأطراف", "Block Parties", "Block parties"),
+        new("core.party.unblock", "core", "party", "unblock", "رفع حظر الأطراف", "Unblock Parties", "Unblock parties"),
+        new("core.party.unblock.owner_executive", "core", "party", "unblock_owner_executive", "رفع الحظر التنفيذي", "Owner Executive Unblock", "Unblock parties as owner executive", IsSensitive: true),
+        new("core.party.bank_account.manage", "core", "party", "bank_account_manage", "إدارة الحسابات البنكية", "Manage Party Bank Accounts", "Add, supersede and list party bank accounts", IsSensitive: true),
+        new("core.party.bank_account.verify", "core", "party", "bank_account_verify", "التحقق من الحسابات البنكية", "Verify Party Bank Accounts", "Verify or reject party bank accounts", IsSensitive: true),
+        new("core.party.merge", "core", "party", "merge", "دمج الأطراف", "Merge Parties", "Merge parties and review duplicate candidates", IsSensitive: true),
         new(
             "procurement.purchase_request.create", "procurement", "purchase_request", "create",
             "إنشاء طلب شراء", "Create Purchase Request", "Create and submit manual purchase requests",
@@ -88,7 +115,28 @@ public static class ModulePermissionCatalog
             "عرض أكواد التكلفة", "View Cost Codes", "View the cost code tree and its details"),
         new(
             "core.cost_code.manage", "core", "cost_code", "manage",
-            "إدارة أكواد التكلفة", "Manage Cost Codes", "Create, update, deactivate, and reactivate cost codes")
+            "إدارة أكواد التكلفة", "Manage Cost Codes", "Create, update, deactivate, and reactivate cost codes"),
+        new(
+            "cost.budget.view", "cost", "budget", "view",
+            "عرض الموازنات", "View Project Budgets", "View budget versions, their lines and status"),
+        new(
+            "cost.budget.create", "cost", "budget", "create",
+            "إنشاء موازنة", "Create Project Budgets", "Start a budget or a new version of an approved budget"),
+        new(
+            "cost.budget.update", "cost", "budget", "update",
+            "تعديل بنود الموازنة", "Edit Budget Lines", "Replace or remove lines of a budget draft"),
+        new(
+            "cost.budget.submit", "cost", "budget", "submit",
+            "إرسال الموازنة للاعتماد", "Submit Budgets for Approval", "Submit a draft budget for approval"),
+        new(
+            "cost.budget.cancel", "cost", "budget", "cancel",
+            "إلغاء الموازنة", "Cancel Budgets", "Cancel a draft or submitted budget"),
+        new(
+            "cost.budget.approve", "cost", "budget", "approve",
+            "اعتماد الموازنة", "Approve Budgets", "Approve or reject a submitted budget"),
+        new(
+            "cost.budget.import", "cost", "budget", "import",
+            "استيراد بنود الموازنة", "Import Budget Lines", "Import budget lines from a spreadsheet")
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

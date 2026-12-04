@@ -2,6 +2,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Persistence;
 using Construction.Platform.Core.Domain.Entitlements;
 using Construction.Platform.Core.Domain.Identity;
+using Construction.Platform.Core.Domain.Imports;
 using Construction.Platform.Core.Domain.Jobs;
 using Construction.Platform.Core.Domain.Messaging;
 using Construction.Platform.Core.Domain.Tenancy;
@@ -33,6 +34,10 @@ public sealed class PlatformDbContext(
     public DbSet<ProcessedEvent> ProcessedEvents => Set<ProcessedEvent>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<JobRun> JobRuns => Set<JobRun>();
+    public DbSet<ImportType> ImportTypes => Set<ImportType>();
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<ImportRow> ImportRows => Set<ImportRow>();
+    public DbSet<ImportRowError> ImportRowErrors => Set<ImportRowError>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
