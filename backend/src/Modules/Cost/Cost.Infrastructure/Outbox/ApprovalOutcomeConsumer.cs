@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
 using Construction.Cost.Core.Domain.Budgets;
@@ -18,7 +19,8 @@ namespace Construction.Cost.Infrastructure.Outbox;
 internal sealed class ApprovalOutcomeConsumer(
     IProcessedEventStore eventStore,
     ITenantSetter tenantSetter,
-    IServiceScopeFactory scopeFactory) : IdempotentConsumer<ApprovalOutcomeEvent>(eventStore, tenantSetter)
+    IServiceScopeFactory scopeFactory,
+    IClock clock) : IdempotentConsumer<ApprovalOutcomeEvent>(eventStore, tenantSetter)
 {
     public override string ConsumerName => "cost.budget_approval_outcome";
 
@@ -61,6 +63,9 @@ internal sealed class ApprovalOutcomeConsumer(
         db.Database.SetDbConnection(context.DbConnection, contextOwnsConnection: false);
         await db.Database.UseTransactionAsync(context.DbTransaction, cancellationToken).ConfigureAwait(false);
 
+        var publisher = new BudgetEventPublisher(
+            db, scope.ServiceProvider.GetRequiredService<ITenantContext>(), clock);
+
         var budget = await db.Budgets
             .Include(b => b.Lines)
             .SingleOrDefaultAsync(b => b.Id == approval.RecordId, cancellationToken)
@@ -81,7 +86,7 @@ internal sealed class ApprovalOutcomeConsumer(
 
         if (string.Equals(approval.Status, "approved", StringComparison.Ordinal))
         {
-            budget.MarkApproved(approval.Id, DateTimeOffset.UtcNow);
+            budget.MarkApproved(approval.Id, clock.UtcNow);
 
             var previous = await db.Budgets
                 .FirstOrDefaultAsync(
@@ -95,11 +100,15 @@ internal sealed class ApprovalOutcomeConsumer(
                 previous.MarkSuperseded();
             }
 
+            // CST-206: the integration event is staged in this same Cost transaction, so the approval
+            // and its publication commit together (T-206e-I01) and a rollback publishes nothing.
+            publisher.PublishApproved(budget, causationId: approval.Id);
+
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         else if (string.Equals(approval.Status, "rejected", StringComparison.Ordinal))
         {
-            budget.MarkRejected(approval.Comment, DateTimeOffset.UtcNow);
+            budget.MarkRejected(approval.Comment, clock.UtcNow);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
     }
