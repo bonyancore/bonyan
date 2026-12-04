@@ -11,6 +11,13 @@ public static class ModulePermissionCatalog
             ["procurement.purchase_request.create"] = ["tenant_admin", "procurement_officer"],
             ["procurement.purchase_request.view"] = ["tenant_admin", "procurement_officer", "project_manager", "superintendent", "foreman", "cost_qs_engineer"],
             ["procurement.price.view"] = ["tenant_admin", "procurement_officer", "project_manager", "finance_controller", "cost_qs_engineer"],
+            ["core.party.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.party.create"] = ["tenant_admin", "owner_executive", "procurement_officer"],
+            ["core.party.manage"] = ["tenant_admin", "owner_executive", "procurement_officer"],
+            ["core.party.approve"] = ["tenant_admin", "owner_executive"],
+            ["core.party.block"] = ["tenant_admin", "owner_executive"],
+            ["core.party.unblock"] = ["tenant_admin"],
+            ["core.party.unblock.owner_executive"] = ["owner_executive"],
             ["core.zone.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.zone.manage"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent"],
             ["core.project.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
@@ -28,6 +35,13 @@ public static class ModulePermissionCatalog
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
     [
+        new("core.party.view", "core", "party", "view", "عرض الأطراف", "View Parties", "View parties in the active tenant"),
+        new("core.party.create", "core", "party", "create", "إنشاء طرف", "Create Party", "Create parties in the active tenant"),
+        new("core.party.manage", "core", "party", "manage", "إدارة الأطراف", "Manage Parties", "Manage party details and related records"),
+        new("core.party.approve", "core", "party", "approve", "اعتماد الأطراف", "Approve Parties", "Approve or reject parties"),
+        new("core.party.block", "core", "party", "block", "حظر الأطراف", "Block Parties", "Block parties"),
+        new("core.party.unblock", "core", "party", "unblock", "رفع حظر الأطراف", "Unblock Parties", "Unblock parties"),
+        new("core.party.unblock.owner_executive", "core", "party", "unblock_owner_executive", "رفع الحظر التنفيذي", "Owner Executive Unblock", "Unblock parties as owner executive", IsSensitive: true),
         new(
             "procurement.purchase_request.create", "procurement", "purchase_request", "create",
             "إنشاء طلب شراء", "Create Purchase Request", "Create and submit manual purchase requests",

@@ -15,6 +15,13 @@ public sealed class CoreModule : IModule
 
     public IReadOnlyCollection<PermissionDefinition> Permissions =>
     [
+        new(CorePermissions.PartyView, "View parties"),
+        new(CorePermissions.PartyCreate, "Create parties"),
+        new(CorePermissions.PartyManage, "Manage party details, roles, identifiers, contacts and lifecycle"),
+        new(CorePermissions.PartyApprove, "Approve or reject parties"),
+        new(CorePermissions.PartyBlock, "Block parties"),
+        new(CorePermissions.PartyUnblock, "Unblock parties"),
+        new(CorePermissions.PartyUnblockOwnerExecutive, "Unblock parties as owner executive"),
         new(CorePermissions.ZoneView, "View project zones"),
         new(CorePermissions.ZoneManage, "Create, rename, move, and archive project zones"),
         new(CorePermissions.ProjectView, "View core projects"),
