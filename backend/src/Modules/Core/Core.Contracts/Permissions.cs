@@ -9,6 +9,9 @@ public static class CorePermissions
     public const string PartyBlock = "core.party.block";
     public const string PartyUnblock = "core.party.unblock";
     public const string PartyUnblockOwnerExecutive = "core.party.unblock.owner_executive";
+    public const string PartyBankAccountManage = "core.party.bank_account.manage";
+    public const string PartyBankAccountVerify = "core.party.bank_account.verify";
+    public const string PartyMerge = "core.party.merge";
 
     public const string ZoneView   = "core.zone.view";
     public const string ZoneManage = "core.zone.manage";

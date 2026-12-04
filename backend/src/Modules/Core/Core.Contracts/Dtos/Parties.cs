@@ -30,3 +30,33 @@ public sealed record PartyDetail(Guid Id, string PartyNo, string PartyKind, stri
 public sealed record PartySummary(Guid Id, string PartyNo, string PartyKind, string? NameAr, string? NameEn, string Status, uint RowVersion);
 public sealed record PartyDirectoryItem(Guid Id, string PartyNo, string? NameAr, string? NameEn, string Status);
 public sealed record PartySearchRequest(string? Query = null, string? Role = null);
+
+// ---- Bank accounts (Phase B) ----
+
+public sealed record AddPartyBankAccountRequest(
+    string BankName, string AccountName, string Iban, string Currency,
+    string? BranchName = null, Guid? EvidenceFileId = null);
+
+public sealed record RejectPartyBankAccountRequest(string Reason);
+
+public sealed record SupersedePartyBankAccountRequest(Guid ReplacementAccountId);
+
+/// <summary>Bank account as returned to clients. The IBAN is always masked; the ciphertext never leaves the server.</summary>
+public sealed record PartyBankAccountSummary(
+    Guid Id, string BankName, string? BranchName, string AccountName, string Currency,
+    string MaskedIban, string Status, Guid? EvidenceFileId,
+    DateTime? VerifiedAt, Guid? VerifiedBy, string? RejectionReason,
+    Guid? SupersededByAccountId);
+
+// ---- Duplicates and merge (Phase C) ----
+
+public sealed record PartyDuplicateCandidateSummary(
+    Guid Id, Guid PrimaryPartyId, Guid CandidatePartyId, decimal Score,
+    string ReasonCodes, string Status, Guid? ReviewedBy, DateTime? ReviewedAt, DateTime CreatedAt);
+
+public sealed record ReviewPartyDuplicateRequest(string Decision);
+
+public sealed record MergePartyRequest(Guid TargetPartyId, string Reason);
+
+public sealed record PartyMergeResult(
+    Guid SourcePartyId, Guid TargetPartyId, int ReassignedProjectCount, DateTime MergedAt);

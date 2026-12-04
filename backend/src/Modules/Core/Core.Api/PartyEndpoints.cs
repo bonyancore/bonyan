@@ -88,6 +88,64 @@ public static class PartyEndpoints
         group.MapPost("/{id:guid}/contacts/{contactId:guid}/deactivate", async (IPartyService s, Guid id, Guid contactId, CancellationToken ct) =>
             PartyResult(await s.DeactivateContactAsync(id, contactId, ct))).RequireAuthorization(CorePermissions.PartyManage).WithName("DeactivatePartyContact");
 
+        // ---- Bank accounts (Phase B) ----
+        group.MapGet("/{id:guid}/bank-accounts", async (IPartyBankAccountService s, Guid id, CancellationToken ct) =>
+        {
+            var result = await s.ListAsync(id, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyView).WithName("ListPartyBankAccounts");
+
+        group.MapPost("/{id:guid}/bank-accounts", async (HttpContext http, IPartyBankAccountService s, Guid id, AddPartyBankAccountRequest request, CancellationToken ct) =>
+        {
+            if (!TryGetActor(http.User, out var actor)) return Results.Forbid();
+            var result = await s.AddAsync(id, actor, request, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/core/parties/{id}/bank-accounts/{result.Value.Id}", result.Value)
+                : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyBankAccountManage).WithName("AddPartyBankAccount");
+
+        group.MapPost("/{id:guid}/bank-accounts/{accountId:guid}/verify", async (HttpContext http, IPartyBankAccountService s, Guid id, Guid accountId, CancellationToken ct) =>
+        {
+            if (!TryGetActor(http.User, out var actor)) return Results.Forbid();
+            var result = await s.VerifyAsync(id, accountId, actor, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyBankAccountVerify).WithName("VerifyPartyBankAccount");
+
+        group.MapPost("/{id:guid}/bank-accounts/{accountId:guid}/reject", async (HttpContext http, IPartyBankAccountService s, Guid id, Guid accountId, RejectPartyBankAccountRequest request, CancellationToken ct) =>
+        {
+            if (!TryGetActor(http.User, out var actor)) return Results.Forbid();
+            var result = await s.RejectAsync(id, accountId, actor, request.Reason, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyBankAccountVerify).WithName("RejectPartyBankAccount");
+
+        group.MapPost("/{id:guid}/bank-accounts/{accountId:guid}/supersede", async (HttpContext http, IPartyBankAccountService s, Guid id, Guid accountId, SupersedePartyBankAccountRequest request, CancellationToken ct) =>
+        {
+            if (!TryGetActor(http.User, out var actor)) return Results.Forbid();
+            var result = await s.SupersedeAsync(id, accountId, actor, request.ReplacementAccountId, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyBankAccountManage).WithName("SupersedePartyBankAccount");
+
+        // ---- Duplicates and merge (Phase C) ----
+        group.MapGet("/{id:guid}/duplicates", async (IPartyMergeService s, Guid id, CancellationToken ct) =>
+        {
+            var result = await s.ListCandidatesAsync(id, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyView).WithName("ListPartyDuplicates");
+
+        group.MapPost("/duplicates/{candidateId:guid}/review", async (HttpContext http, IPartyMergeService s, Guid candidateId, ReviewPartyDuplicateRequest request, CancellationToken ct) =>
+        {
+            if (!TryGetActor(http.User, out var actor)) return Results.Forbid();
+            var result = await s.ReviewAsync(candidateId, actor, request.Decision, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyMerge).WithName("ReviewPartyDuplicate");
+
+        group.MapPost("/{id:guid}/merge", async (HttpContext http, IPartyMergeService s, Guid id, MergePartyRequest request, CancellationToken ct) =>
+        {
+            if (!TryGetActor(http.User, out var actor)) return Results.Forbid();
+            var result = await s.MergeAsync(id, actor, request, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyMerge).WithName("MergeParty");
+
         return endpoints;
     }
 

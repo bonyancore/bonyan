@@ -22,6 +22,7 @@ public sealed class Party : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
     private readonly List<PartyRole> _roles = [];
     private readonly List<PartyIdentifier> _identifiers = [];
     private readonly List<PartyContact> _contacts = [];
+    private readonly List<PartyBankAccount> _bankAccounts = [];
     private Party() { }
 
     public Guid Id { get; private set; }
@@ -57,6 +58,7 @@ public sealed class Party : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
     public IReadOnlyCollection<PartyRole> Roles => _roles;
     public IReadOnlyCollection<PartyIdentifier> Identifiers => _identifiers;
     public IReadOnlyCollection<PartyContact> Contacts => _contacts;
+    public IReadOnlyCollection<PartyBankAccount> BankAccounts => _bankAccounts;
 
     public static Party Create(Guid id, TenantId tenant, string partyNo, PartyKind kind, string? nameAr, string? nameEn,
         string countryCode, string normalizedName, PartyStatus initialStatus = PartyStatus.PendingReview)
@@ -128,6 +130,51 @@ public sealed class Party : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
     public void UpdateContact(Guid id, string fullName, string? jobTitle, PartyContactType type, string? email, string? phone, string? whatsappPhone, PartyLanguage language, bool primary)
     { var item = _contacts.SingleOrDefault(c => c.Id == id) ?? throw Rule("core.party_contact_not_found"); if (primary) foreach (var c in _contacts.Where(c => c.Id != id)) c.SetPrimary(false); item.Update(fullName, jobTitle, type, email, phone, whatsappPhone, language, primary); }
     public void DeactivateContact(Guid id) { var item = _contacts.SingleOrDefault(c => c.Id == id) ?? throw Rule("core.party_contact_not_found"); item.Deactivate(); }
+
+    public void AddBankAccount(Guid id, string bankName, string? branchName, string accountName, string currency,
+        string encryptedIban, string maskedIban, string ibanHash)
+    {
+        if (Status is PartyStatus.Merged) throw Rule("core.party_merged");
+        if (string.IsNullOrWhiteSpace(bankName) || string.IsNullOrWhiteSpace(accountName) || string.IsNullOrWhiteSpace(currency)) throw Rule("core.party_bank_account_required");
+        if (string.IsNullOrWhiteSpace(encryptedIban) || string.IsNullOrWhiteSpace(maskedIban) || string.IsNullOrWhiteSpace(ibanHash)) throw Rule("core.party_bank_account_required");
+        if (_bankAccounts.Any(a => a.IbanHash == ibanHash && a.Status != PartyBankAccountStatus.Superseded)) throw Rule("core.party_bank_account_duplicate");
+        _bankAccounts.Add(new PartyBankAccount(id, TenantId, Id, bankName.Trim(), Clean(branchName), accountName.Trim(), currency.Trim().ToUpperInvariant(), encryptedIban, maskedIban, ibanHash));
+    }
+
+    public void VerifyBankAccount(Guid accountId, Guid actor, DateTime at)
+    { var item = BankAccount(accountId); item.Verify(actor, at); }
+
+    public void RejectBankAccount(Guid accountId, string reason)
+    { var item = BankAccount(accountId); item.Reject(reason); }
+
+    public void SupersedeBankAccount(Guid accountId, Guid replacementAccountId)
+    {
+        var item = BankAccount(accountId);
+        if (replacementAccountId != Guid.Empty && _bankAccounts.All(a => a.Id != replacementAccountId)) throw Rule("core.party_bank_account_not_found");
+        item.Supersede(replacementAccountId);
+    }
+
+    public void AttachBankAccountEvidence(Guid accountId, Guid fileId)
+    { var item = BankAccount(accountId); item.AttachEvidence(fileId); }
+
+    /// <summary>
+    /// Marks this party as merged into <paramref name="targetPartyId"/>. The caller is responsible for
+    /// reassigning external references and for writing the merge log; this only moves the aggregate state.
+    /// </summary>
+    public void MarkMergedInto(Guid targetPartyId)
+    {
+        if (Status is PartyStatus.Merged) throw Rule("core.party_merged");
+        if (targetPartyId == Guid.Empty || targetPartyId == Id) throw Rule("core.party_merge_invalid");
+        Status = PartyStatus.Merged;
+        MergedIntoId = targetPartyId;
+    }
+
+    private PartyBankAccount BankAccount(Guid accountId)
+    {
+        if (Status is PartyStatus.Merged) throw Rule("core.party_merged");
+        return _bankAccounts.SingleOrDefault(a => a.Id == accountId) ?? throw Rule("core.party_bank_account_not_found");
+    }
+
     public static DomainRuleViolation Rule(string code) => new(code);
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static void RequireReason(string reason) { if (string.IsNullOrWhiteSpace(reason)) throw Rule("core.party_reason_required"); }

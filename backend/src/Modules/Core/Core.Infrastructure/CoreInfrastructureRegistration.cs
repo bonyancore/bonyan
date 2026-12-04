@@ -49,6 +49,10 @@ public static class CoreInfrastructureRegistration
                 tenantContext);
         });
         services.AddScoped<Construction.Core.Contracts.Queries.IPartyDirectory, PartyDirectoryAdapter>();
+        services.AddScoped<IPartyBankAccountService, PartyBankAccountService>();
+        services.AddScoped<IPartyMergeService, PartyMergeService>();
+        services.AddDataProtection();
+        services.AddSingleton<ISecretProtector, Construction.Core.Infrastructure.Security.DataProtectionSecretProtector>();
         services.AddScoped<IZoneService, ZoneService>();
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         services.AddScoped<IUnitService, UnitService>();
