@@ -2,6 +2,14 @@ namespace Construction.Core.Contracts;
 
 public static class CorePermissions
 {
+    public const string PartyView = "core.party.view";
+    public const string PartyCreate = "core.party.create";
+    public const string PartyManage = "core.party.manage";
+    public const string PartyApprove = "core.party.approve";
+    public const string PartyBlock = "core.party.block";
+    public const string PartyUnblock = "core.party.unblock";
+    public const string PartyUnblockOwnerExecutive = "core.party.unblock.owner_executive";
+
     public const string ZoneView   = "core.zone.view";
     public const string ZoneManage = "core.zone.manage";
     public const string ProjectView   = "core.project.view";
