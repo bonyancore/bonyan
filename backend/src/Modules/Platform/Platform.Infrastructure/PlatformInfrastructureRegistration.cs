@@ -180,6 +180,9 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJob, PlatformHeartbeatJob>();
         services.AddSingleton<IJob, IdempotencyPurgeJob>();
         services.AddSingleton<IJob, NotificationDispatchJob>();
+        services.AddSingleton<IJob, Imports.Jobs.ImportParseJob>();
+        services.AddSingleton<IJob, Imports.Jobs.ImportPurgeJob>();
+        services.AddHostedService<Imports.ImportTypeSynchronizer>();
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Identity.SensitivePermissionGrantedEvent>,
@@ -215,6 +218,12 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJobLock>(_ => useInMemory
             ? new InMemoryJobLock()
             : new PostgresJobLock(JobConnectionFactory(config)));
+
+        services.AddSingleton(new Imports.Parsing.ImportLimits());
+        services.AddSingleton<Construction.Platform.Core.Application.Imports.IImportFileReader,
+            Imports.ImportFileReader>();
+        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportService,
+            Imports.ImportService>();
 
         services.AddSingleton(sp => new JobCatalog(
             sp.GetServices<IJob>(),

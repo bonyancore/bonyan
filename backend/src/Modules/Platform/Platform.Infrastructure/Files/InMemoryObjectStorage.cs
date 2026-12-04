@@ -62,4 +62,17 @@ public sealed class InMemoryObjectStorage : IObjectStorage
         _objects.TryGetValue(storageKey, out var bytes)
             ? Task.FromResult<Stream>(new MemoryStream(bytes, writable: false))
             : throw new FileNotFoundException("Object not found.", storageKey);
+
+    public async Task WriteAsync(
+        string storageKey,
+        Stream content,
+        string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+        _objects[storageKey] = buffer.ToArray();
+    }
 }

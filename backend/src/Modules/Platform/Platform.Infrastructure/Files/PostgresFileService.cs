@@ -729,6 +729,116 @@ public sealed class PostgresFileService : IFileService
             reader.IsDBNull(18) ? null : reader.GetFieldValue<DateTimeOffset>(18));
     }
 
+    /// <summary>PLT-210: the parser reads the source object the platform itself wrote.</summary>
+    public async Task<Result<Stream>> OpenContentAsync(Guid fileId, CancellationToken cancellationToken = default)
+    {
+        var tenantId = CurrentTenant();
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var row = await LoadAsync(connection, transaction, fileId, forUpdate: false, cancellationToken)
+            .ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        if (row is null)
+        {
+            return Result.Failure<Stream>(Error.NotFound(
+                "platform.file_not_found", "The file was not found."));
+        }
+
+        try
+        {
+            var stream = await _storage.OpenReadAsync(row.StorageKey, cancellationToken).ConfigureAwait(false);
+            return Result.Success(stream);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or InvalidOperationException)
+        {
+            return Result.Failure<Stream>(Error.Failure("platform.file_storage_unavailable", ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// PLT-210: the import pipeline writes the uploaded bytes itself, at the file's own storage key, and
+    /// records the real size and checksum. A provider that cannot write fails closed
+    /// (<c>platform.file_storage_unavailable</c>) instead of leaving a metadata row with no object.
+    /// </summary>
+    public async Task<Result<FileMetadataDto>> StoreContentAsync(
+        Guid fileId,
+        Stream content,
+        long sizeBytes,
+        string? sha256,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        if (sizeBytes <= 0)
+        {
+            return Result.Failure<FileMetadataDto>(Error.Validation(
+                "platform.file_size_mismatch", "The declared size must be positive."));
+        }
+
+        var tenantId = CurrentTenant();
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var row = await LoadAsync(connection, transaction, fileId, forUpdate: true, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (row is null)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<FileMetadataDto>(Error.NotFound(
+                "platform.file_not_found", "The file was not found."));
+        }
+
+        if (row.Status is not ("pending_upload" or "uploaded"))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<FileMetadataDto>(Error.Conflict(
+                "platform.file_state_invalid", "The file cannot accept content in its current state."));
+        }
+
+        try
+        {
+            await _storage.WriteAsync(row.StorageKey, content, row.ContentType, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<FileMetadataDto>(Error.Failure("platform.file_storage_unavailable", ex.Message));
+        }
+
+        await using (var update = connection.CreateCommand())
+        {
+            update.Transaction = transaction;
+            update.CommandText = """
+                UPDATE platform.files
+                SET size_bytes = @size,
+                    sha256 = COALESCE(@sha, sha256),
+                    status = 'uploaded',
+                    row_version = row_version + 1,
+                    updated_at = now()
+                WHERE id = @id;
+                """;
+            Add(update, "size", sizeBytes);
+            Add(update, "sha", (object?)sha256 ?? DBNull.Value);
+            Add(update, "id", fileId);
+            await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var updated = await LoadAsync(connection, transaction, fileId, forUpdate: false, cancellationToken)
+            .ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success(ToDto(updated!));
+    }
+
     private static FileMetadataDto ToDto(FileRow row) => new(
         row.Id,
         row.OriginalName,
