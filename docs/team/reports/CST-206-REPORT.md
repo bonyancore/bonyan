@@ -1,6 +1,6 @@
 # CST-206 — Budget integration events   ·   Status: DONE
 
-Branch: `feat/cst-206-budget-events` · PR: pending · Base: `origin/feat/cst-201-budget` @ `bcb4322` (fetched 2026-12-04) · Depends on: CST-201 (stacked, plan §3 rule 2)
+Branch: `feat/cst-206-budget-events` · PR: #48 · Base: `origin/feat/cst-201-budget` @ `bcb4322` (fetched 2026-12-04) · Depends on: CST-201 (stacked, plan §3 rule 2)
 
 ## 1. Sync evidence (STEP 0)
 
