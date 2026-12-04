@@ -122,6 +122,7 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
             "purchase_request",
             submitted.Id,
             "approved",
+            submitted.TotalAmount!.Value,
             submitted.TotalAmount,
             submitted.Currency);
 
@@ -134,6 +135,7 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
 
     private static ApprovalOutcomeEvent Outcome(BudgetDto submitted, string status, string? comment) =>
         new(submitted.ApprovalInstanceId!.Value, ICostBudgetPlatformGateway.RecordType, submitted.Id,
+            status, submitted.TotalAmount!.Value, submitted.Currency, comment);
             status, submitted.TotalAmount, submitted.Currency, comment);
 
     private static EventEnvelope<ApprovalOutcomeEvent> Envelope(
@@ -156,6 +158,7 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
     private static async Task<BudgetDto> SubmitAsync(BudgetScope scope, bool newProject)
     {
         var created = await scope.Service.CreateAsync(
+            Guid.CreateVersion7(), new CreateBudgetRequest(scope.ProjectId));
             Guid.CreateVersion7(), new CreateBudgetRequest(Guid.CreateVersion7()));
         Assert.True(created.IsSuccess, Describe(created));
 
@@ -231,6 +234,7 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
         var references = await fixture.SeedCoreReferencesAsync(resolvedTenant);
 
         return new BudgetScope(
+            provider, scope, resolvedTenant, fixture, references.ProjectId, references.WorkPackageId, references.CostCodeId);
             provider, scope, resolvedTenant, fixture, references.WorkPackageId, references.CostCodeId);
     }
 
@@ -246,6 +250,12 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
         AsyncServiceScope scope,
         TenantId tenant,
         CostPostgresFixture fixture,
+        Guid projectId,
+        Guid workPackageId,
+        Guid costCodeId) : IAsyncDisposable
+    {
+        public Guid ProjectId { get; } = projectId;
+
         Guid workPackageId,
         Guid costCodeId) : IAsyncDisposable
     {

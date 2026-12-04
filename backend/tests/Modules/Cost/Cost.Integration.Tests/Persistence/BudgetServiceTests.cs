@@ -33,6 +33,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
         await using var scope = await OpenAsync();
 
         var result = await scope.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(scope.ProjectId));
             new CreateBudgetRequest(NewProject()));
 
         Assert.True(result.IsSuccess, Describe(result));
@@ -65,6 +66,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     {
         await using var scope = await OpenAsync();
         var created = await scope.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(scope.ProjectId));
             new CreateBudgetRequest(NewProject()));
         Assert.True(created.IsSuccess, Describe(created));
 
@@ -88,6 +90,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     {
         await using var scope = await OpenAsync();
         var created = await scope.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(scope.ProjectId));
             new CreateBudgetRequest(NewProject()));
         var withLines = await scope.Service.ReplaceLinesAsync(
             created.Value.Id, Guid.CreateVersion7(), null,
@@ -113,6 +116,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     {
         await using var scope = await OpenAsync();
         var created = await scope.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(scope.ProjectId));
             new CreateBudgetRequest(NewProject()));
         Assert.True(created.IsSuccess, Describe(created));
 
@@ -136,6 +140,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     {
         await using var scope = await OpenAsync();
         var created = await scope.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(scope.ProjectId));
             new CreateBudgetRequest(NewProject()));
         var withLines = await scope.Service.ReplaceLinesAsync(
             created.Value.Id, Guid.CreateVersion7(), null,
@@ -162,6 +167,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     {
         await using var scope = await OpenAsync();
         var created = await scope.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(scope.ProjectId));
             new CreateBudgetRequest(NewProject()));
         await scope.Service.ReplaceLinesAsync(
             created.Value.Id, Guid.CreateVersion7(), null,
@@ -178,6 +184,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     {
         await using var scope = await OpenAsync();
         var created = await scope.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(scope.ProjectId));
             new CreateBudgetRequest(NewProject()));
 
         var submitted = await scope.Service.SubmitAsync(created.Value.Id, Guid.CreateVersion7(), null);
@@ -191,6 +198,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     {
         await using var scope = await OpenAsync();
         var created = await scope.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(scope.ProjectId));
             new CreateBudgetRequest(NewProject()));
 
         var cancelled = await scope.Service.CancelAsync(created.Value.Id, null);
@@ -207,6 +215,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     {
         await using var scope = await OpenAsync();
         var created = await scope.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(scope.ProjectId));
             new CreateBudgetRequest(NewProject()));
         await scope.Service.CancelAsync(created.Value.Id, null);
 
@@ -223,6 +232,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
     {
         await using var owner = await OpenAsync();
         var created = await owner.Service.CreateAsync(Guid.CreateVersion7(),
+            new CreateBudgetRequest(owner.ProjectId));
             new CreateBudgetRequest(NewProject()));
 
         await using var stranger = await OpenAsync();
@@ -317,6 +327,7 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
             provider,
             scope,
             scope.ServiceProvider.GetRequiredService<IBudgetService>(),
+            references.ProjectId,
             references.WorkPackageId,
             references.CostCodeId,
             references.SecondCostCodeId);
@@ -333,11 +344,14 @@ public sealed class BudgetServiceTests(CostPostgresFixture fixture) : IClassFixt
         ServiceProvider provider,
         AsyncServiceScope scope,
         IBudgetService service,
+        Guid projectId,
         Guid workPackageId,
         Guid costCodeId,
         Guid secondCostCodeId) : IAsyncDisposable
     {
         public IBudgetService Service { get; } = service;
+
+        public Guid ProjectId { get; } = projectId;
 
         public Guid WorkPackageId { get; } = workPackageId;
 
