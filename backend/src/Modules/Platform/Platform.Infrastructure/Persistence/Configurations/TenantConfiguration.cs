@@ -24,5 +24,6 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.HasIndex(x => x.PlanCode);
         b.Property(x => x.BaseCurrency).HasColumnType("char(3)");
         b.Property(x => x.CountryCode).HasColumnType("char(2)");
+        b.Property(x => x.EntitlementsVersion).HasDefaultValue(1L);
     }
 }

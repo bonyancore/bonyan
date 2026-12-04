@@ -17,6 +17,8 @@ internal sealed class ApprovalOutcomeConsumer(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    public override string ModuleCode => "procurement";
+
     public override string ConsumerName => "procurement.purchase_request_approval_outcome";
 
     protected override async Task HandleInTransactionAsync(

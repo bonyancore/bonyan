@@ -24,6 +24,8 @@ public sealed class ProjectCreatedMembershipHandler(
     private readonly IServiceScopeFactory _scopeFactory =
         scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
 
+    public override string ModuleCode => "platform";
+
     public override string ConsumerName => HandlerConsumerName;
 
     protected override async Task HandleInTransactionAsync(

@@ -83,6 +83,12 @@ public static class PlatformInfrastructureRegistration
         // PLT-108: Project membership service and request-scoped IProjectContext
         services.AddScoped<Construction.Platform.Core.Application.Identity.IProjectMembershipService, Identity.ProjectMembershipService>();
         services.AddScoped<Construction.Platform.Contracts.Identity.IProjectContext, Identity.ProjectContext>();
+        // PLT-110: Module catalogue & runtime entitlement service (double-key cache + transactional mutation)
+        services.AddScoped<Entitlements.EntitlementService>();
+        services.AddScoped<Construction.Platform.Contracts.Entitlements.IEntitlementService>(
+            sp => sp.GetRequiredService<Entitlements.EntitlementService>());
+        services.AddScoped<Construction.Platform.Core.Application.Entitlements.IEntitlementManagementService>(
+            sp => sp.GetRequiredService<Entitlements.EntitlementService>());
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, Identity.PermissionAuthorizationHandler>();
         services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, Identity.PlatformAuthorizationPolicyProvider>();
 
@@ -256,6 +262,9 @@ public static class PlatformInfrastructureRegistration
             typeof(AuditChainBrokenEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.ApprovedEventType, typeof(ApprovalOutcomeEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.RejectedEventType, typeof(ApprovalOutcomeEvent));
+        registry.RegisterEventType(
+            Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent.EventTypeName,
+            typeof(Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent));
     }
 
     /// <summary>

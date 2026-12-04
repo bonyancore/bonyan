@@ -1057,10 +1057,18 @@ public sealed class LivePostgreSqlRbacTests : IAsyncLifetime
         }
 
         // 2. Insert two pre-existing tenants prior to applying 20261125160000_AddRolesAndPermissions
-        db.Tenants.AddRange(
-            Tenant.Create(preTenantA, $"pre-a-{preTenantA:N}"[..20], "شركة أ", "Pre Tenant A", "growth"),
-            Tenant.Create(preTenantB, $"pre-b-{preTenantB:N}"[..20], "شركة ب", "Pre Tenant B", "enterprise"));
-        await db.SaveChangesAsync();
+        //    (using raw SQL matching the 20261122180000 schema before later columns like entitlements_version existed)
+        await using (var conn = await _adminDataSource.OpenConnectionAsync())
+        {
+            await using var insertTenants = conn.CreateCommand();
+            insertTenants.CommandText = $"""
+                INSERT INTO platform.tenants (id, code, name_ar, name_en, status, plan_code, base_currency, time_zone, default_locale, country_code, permissions_version)
+                VALUES
+                    ('{preTenantA}', '{"pre-a-" + preTenantA.ToString("N")[..14]}', 'شركة أ', 'Pre Tenant A', 'provisioning', 'growth', 'EGP', 'Africa/Cairo', 'ar', 'EG', 1),
+                    ('{preTenantB}', '{"pre-b-" + preTenantB.ToString("N")[..14]}', 'شركة ب', 'Pre Tenant B', 'provisioning', 'enterprise', 'EGP', 'Africa/Cairo', 'ar', 'EG', 1);
+                """;
+            await insertTenants.ExecuteNonQueryAsync();
+        }
 
         // 3. Apply 20261125160000_AddRolesAndPermissions via EF Migrator so BuildPermissionSeedSql(),
         //    BuildSystemRolesBackfillSql(), and BuildSystemRoleGrantsBackfillSql() execute against pre-existing tenants

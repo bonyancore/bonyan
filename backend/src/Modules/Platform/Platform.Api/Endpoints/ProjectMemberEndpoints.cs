@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Construction.Modules;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Application.Identity;
 using Microsoft.AspNetCore.Builder;
@@ -19,7 +20,8 @@ public static class ProjectMemberEndpoints
     public static IEndpointRouteBuilder MapProjectMemberEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var platformGroup = endpoints.MapGroup("/api/v1/platform")
-            .WithTags("Platform Project Membership");
+            .WithTags("Platform Project Membership")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
 
         // 1. GET /api/v1/platform/projects/{projectId}/members (Spec 01 §7.3)
         platformGroup.MapGet("/projects/{projectId:guid}/members", async (

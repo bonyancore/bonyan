@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Construction.Modules;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Application.Identity;
 using Microsoft.AspNetCore.Builder;
@@ -21,7 +22,8 @@ public static class RbacEndpoints
     public static IEndpointRouteBuilder MapRbacEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var platformGroup = endpoints.MapGroup("/api/v1/platform")
-            .WithTags("Platform RBAC");
+            .WithTags("Platform RBAC")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
 
         // 0. GET /api/v1/platform/permissions (Spec 01 §7.3:5965)
         platformGroup.MapGet("/permissions", async (

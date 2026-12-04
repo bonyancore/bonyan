@@ -1,4 +1,5 @@
 using Construction.Kernel.Tenancy;
+using Construction.Platform.Infrastructure.Entitlements;
 using Construction.Worker;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -14,4 +15,10 @@ builder.Services.AddAppModules(
     allowInMemoryStores: builder.Environment.IsDevelopment()
         || builder.Environment.IsEnvironment("Test"));
 
-await builder.Build().RunAsync();
+var host = builder.Build();
+
+// BR-CTL-05 / Spec 20 §6: Fail fast on startup if any registered event consumer or job lacks a valid module_code.
+EventConsumerModuleCodeValidator.ValidateRegisteredConsumers(builder.Services, host.Services);
+EventConsumerModuleCodeValidator.ValidateRegisteredJobs(host.Services);
+
+await host.RunAsync();

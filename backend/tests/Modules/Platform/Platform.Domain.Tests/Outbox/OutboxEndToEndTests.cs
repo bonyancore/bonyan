@@ -21,6 +21,8 @@ public sealed class OutboxEndToEndTests
         List<Guid> effectRecorder)
         : IdempotentConsumer<TestProjectCreated>(processedStore, new AsyncLocalTenantContext())
     {
+        public override string ModuleCode => "platform";
+
         public override string ConsumerName => "test_project_consumer";
 
         protected override Task HandleInTransactionAsync(

@@ -66,7 +66,8 @@ public static class PlatformPermissions
         new("platform.view.share", "platform", "view", "share", "مشاركة العروض المحفوظة", "Share Saved Views", "Share saved filter and grid views with other team members"),
         new("platform.localization.view", "platform", "localization", "view", "عرض إعدادات التوطين", "View Localization", "View calendar, numeral, and localization preferences"),
         new("platform.localization.manage", "platform", "localization", "manage", "إدارة إعدادات التوطين", "Manage Localization", "Manage tenant default calendar and numeral formats"),
-        new("platform.plan.view", "platform", "plan", "view", "عرض الباقة والاشتراك", "View Subscription Plan", "View current subscription plan, quotas, and feature flags")
+        new("platform.plan.view", "platform", "plan", "view", "عرض الباقة والاشتراك", "View Subscription Plan", "View current subscription plan, quotas, and feature flags"),
+        new("platform.entitlement.read", "platform", "entitlement", "read", "عرض اشتراكات الوحدات", "View Module Entitlements", "View tenant module entitlements, effective status, and plan limits")
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

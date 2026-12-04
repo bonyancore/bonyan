@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Construction.Kernel.Tenancy;
+using Construction.Modules;
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Approvals;
 using Microsoft.AspNetCore.Builder;
@@ -32,7 +33,8 @@ public static class ApprovalEndpoints
     public static IEndpointRouteBuilder MapApprovalEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/approvals")
-            .WithTags("Platform Approvals");
+            .WithTags("Platform Approvals")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
 
         group.MapGet("/instances/{id:guid}", async (
                 HttpContext httpContext,

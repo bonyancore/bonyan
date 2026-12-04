@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Construction.Kernel.Tenancy;
+using Construction.Modules;
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.NumberSeries;
 using Construction.Web.Idempotency;
@@ -28,7 +29,8 @@ public static class NumberSeriesEndpoints
     public static IEndpointRouteBuilder MapNumberSeriesEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/number-series")
-            .WithTags("Platform Number Series");
+            .WithTags("Platform Number Series")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
 
         group.MapGet("", async (
                 HttpContext httpContext,

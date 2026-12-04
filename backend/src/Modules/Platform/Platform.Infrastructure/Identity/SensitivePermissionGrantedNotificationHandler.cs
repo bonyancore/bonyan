@@ -27,6 +27,8 @@ public sealed class SensitivePermissionGrantedNotificationHandler : IEventHandle
         _tenantSetter = tenantSetter ?? throw new ArgumentNullException(nameof(tenantSetter));
     }
 
+    public string ModuleCode => "platform";
+
     public async Task HandleAsync(
         EventEnvelope<SensitivePermissionGrantedEvent> envelope,
         CancellationToken cancellationToken = default)

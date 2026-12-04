@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Construction.Kernel.Tenancy;
+using Construction.Modules;
 using Construction.Platform.Contracts;
 using Construction.Platform.Contracts.Audit;
 using Construction.Platform.Core.Application.Audit;
@@ -23,7 +24,8 @@ public static class AuditEndpoints
     public static IEndpointRouteBuilder MapAuditEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/audit")
-            .WithTags("Platform Audit");
+            .WithTags("Platform Audit")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
 
         // GET /api/v1/platform/audit
         group.MapGet("", async (

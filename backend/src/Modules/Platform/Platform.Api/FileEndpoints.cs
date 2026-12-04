@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Construction.Kernel.Tenancy;
+using Construction.Modules;
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Files;
 using Microsoft.AspNetCore.Builder;
@@ -30,7 +31,8 @@ public static class FileEndpoints
     public static IEndpointRouteBuilder MapFileEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/files")
-            .WithTags("Platform Files");
+            .WithTags("Platform Files")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
 
         group.MapPost("/uploads", async (
                 HttpContext httpContext,

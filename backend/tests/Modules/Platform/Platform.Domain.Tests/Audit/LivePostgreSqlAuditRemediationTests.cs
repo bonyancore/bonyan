@@ -179,11 +179,20 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
             var legacyB2 = Guid.CreateVersion7();
             var baseTime = new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.Zero);
 
-            await using (var seedTenantCtx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
+            // Seed 2 tenants using historical-schema-compatible SQL (before later columns like entitlements_version existed)
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
             {
-                seedTenantCtx.Tenants.Add(Tenant.Create(tenantA, "legacy-a", "أ", "Legacy A", "starter"));
-                seedTenantCtx.Tenants.Add(Tenant.Create(tenantB, "legacy-b", "ب", "Legacy B", "starter"));
-                await seedTenantCtx.SaveChangesAsync();
+                await conn.OpenAsync();
+                await using var seedTenantsCmd = conn.CreateCommand();
+                seedTenantsCmd.CommandText = """
+                    INSERT INTO platform.tenants (id, code, name_ar, name_en, status, plan_code, base_currency, time_zone, default_locale, country_code, permissions_version)
+                    VALUES
+                        (@ta, 'legacy-a', 'أ', 'Legacy A', 'provisioning', 'starter', 'EGP', 'Africa/Cairo', 'ar', 'EG', 1),
+                        (@tb, 'legacy-b', 'ب', 'Legacy B', 'provisioning', 'starter', 'EGP', 'Africa/Cairo', 'ar', 'EG', 1);
+                    """;
+                seedTenantsCmd.Parameters.AddWithValue("ta", tenantA);
+                seedTenantsCmd.Parameters.AddWithValue("tb", tenantB);
+                await seedTenantsCmd.ExecuteNonQueryAsync();
             }
 
             await using (var conn = new NpgsqlConnection(freshAdminConn))
