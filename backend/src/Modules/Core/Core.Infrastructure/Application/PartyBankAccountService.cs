@@ -6,7 +6,9 @@ using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Platform.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 
 namespace Construction.Core.Infrastructure.Application;
@@ -14,6 +16,7 @@ namespace Construction.Core.Infrastructure.Application;
 internal sealed class PartyBankAccountService(
     CoreDbContext db,
     ISecretProtector protector,
+    IFileEvidenceGateway files,
     IClock clock,
     ITenantContext tenant) : IPartyBankAccountService
 {
@@ -37,6 +40,23 @@ internal sealed class PartyBankAccountService(
             var encrypted = protector.Protect(normalizedIban);
             var masked = IbanValidator.Mask(normalizedIban);
             var hash = protector.Fingerprint(normalizedIban);
+
+            // A supplied evidence file must be real, in this tenant, stored and scanned clean.
+            // An identifier the caller made up is rejected here rather than stored as if it were proof.
+            if (request.EvidenceFileId is { } evidenceId)
+            {
+                var state = await files.GetStateAsync(
+                    db.Database.GetDbConnection(), tx.GetDbTransaction(), evidenceId, ct).ConfigureAwait(false);
+
+                if (state is null)
+                    return Fail("core.party_bank_account_evidence_not_found",
+                        "The evidence file does not exist in this tenant.");
+
+                if (!state.IsUsableAsEvidence)
+                    return Fail("core.party_bank_account_evidence_unusable",
+                        $"The evidence file is not usable as proof: status '{state.Status}', scan '{state.ScanStatus}'. " +
+                        "Only a stored file that passed scanning can be attached.");
+            }
 
             var accountId = Guid.CreateVersion7();
             party.AddBankAccount(accountId, request.BankName, request.BranchName, request.AccountName,

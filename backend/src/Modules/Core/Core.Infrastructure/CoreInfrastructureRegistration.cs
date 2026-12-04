@@ -46,10 +46,16 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<ICorePlatformGateway>(),
                 new EfOutboxWriter(db, tenantContext, clock),
                 clock,
-                tenantContext);
+                tenantContext,
+                sp.GetRequiredService<IPartyDuplicateDetector>());
         });
         services.AddScoped<Construction.Core.Contracts.Queries.IPartyDirectory, PartyDirectoryAdapter>();
-        services.AddScoped<IPartyBankAccountService, PartyBankAccountService>();
+        services.AddScoped<IPartyBankAccountService>(sp => new PartyBankAccountService(
+            sp.GetRequiredService<CoreDbContext>(),
+            sp.GetRequiredService<ISecretProtector>(),
+            sp.GetRequiredService<IFileEvidenceGateway>(),
+            sp.GetRequiredService<IClock>(),
+            sp.GetRequiredService<ITenantContext>()));
         services.AddScoped<IPartyMergeService, PartyMergeService>();
         services.AddScoped<IPartyDuplicateDetector, PartyDuplicateDetector>();
         services.AddDataProtection();
