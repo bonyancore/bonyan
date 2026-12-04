@@ -11,7 +11,9 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     {
         builder.ToTable("permissions", PlatformDbContext.Schema, t =>
         {
-            t.HasCheckConstraint("ck_permissions_code_format", "code ~ '^[a-z_]+\\.[a-z_]+\\.[a-z_]+$'");
+            // Three or four segments: a role-scoped permission such as
+            // core.party.unblock.owner_executive is still one code, and COR-107 ships it.
+            t.HasCheckConstraint("ck_permissions_code_format", "code ~ '^[a-z_]+(\\.[a-z_]+){2,3}$'");
             t.HasCheckConstraint("ck_permissions_min_plan", "min_plan IN ('starter', 'growth', 'enterprise')");
             t.HasCheckConstraint("ck_permissions_release", "release IN ('R1', 'R2', 'R3')");
         });
