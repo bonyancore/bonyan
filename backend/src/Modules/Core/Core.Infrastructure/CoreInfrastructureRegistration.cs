@@ -56,6 +56,7 @@ public static class CoreInfrastructureRegistration
         services.AddSingleton<ISecretProtector, Construction.Core.Infrastructure.Security.DataProtectionSecretProtector>();
         services.AddScoped<IZoneService, ZoneService>();
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
+        services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
         services.AddScoped<IUnitService, UnitService>();
         services.AddScoped<IBudgetReferenceReader, References.BudgetReferenceReader>();
         services.AddScoped<IUnitConverter, UnitConverterAdapter>();
