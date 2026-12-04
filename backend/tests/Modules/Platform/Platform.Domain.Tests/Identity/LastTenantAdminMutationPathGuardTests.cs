@@ -36,12 +36,24 @@ public sealed class LastTenantAdminMutationPathGuardTests
                         && !f.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}"))
             .Select(f => (f, File.ReadAllText(f)));
 
+    /// <summary>
+    /// The Core module's Party aggregate has its own Deactivate/Reactivate members. Core does not
+    /// reference Platform.Core, so it cannot reach the User entity at all; the guard must not treat a
+    /// same-named member on an unrelated aggregate as a user lifecycle mutation.
+    /// </summary>
+    private static bool IsCorePartyAggregate(string file) =>
+        file.EndsWith(Path.Combine("Core", "Core.Core", "Domain", "Parties", "Party.cs"), StringComparison.Ordinal)
+        || file.EndsWith(Path.Combine("Core", "Core.Infrastructure", "Application", "PartyService.cs"), StringComparison.Ordinal);
+
     [Fact]
     public void NoProductionCode_CallsUserDeactivateOrReactivate_OutsideDomainEntity()
     {
+        // Word boundaries matter: DeactivateContact/DeactivateBankAccount are different members and
+        // must not be reported as user lifecycle calls.
         var pattern = new Regex(@"\.\s*(Deactivate|Reactivate)\s*\(", RegexOptions.Compiled);
         var offenders = ProductionSources()
             .Where(s => !s.File.EndsWith(Path.Combine("Domain", "Identity", "User.cs"), StringComparison.Ordinal))
+            .Where(s => !IsCorePartyAggregate(s.File))
             .Where(s => pattern.IsMatch(s.Text))
             .Select(s => s.File)
             .ToList();

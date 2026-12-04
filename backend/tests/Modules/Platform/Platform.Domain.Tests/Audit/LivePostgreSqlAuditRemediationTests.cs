@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Data;
 using System.Security.Cryptography;
 using Construction.Kernel;
@@ -203,6 +203,12 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
                     GRANT USAGE, CREATE ON SCHEMA platform TO cc_migrator;
                     GRANT SELECT ON TABLE platform.tenants TO cc_migrator;
                     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.__ef_migrations_history TO cc_migrator;
+                    -- The migrations applied after this point seed the RBAC catalog, so the least-privilege
+                    -- migration role needs write access to those tables exactly as it has in production.
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.roles TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.permissions TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.role_permissions TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.user_roles TO cc_migrator;
                     ALTER TABLE platform.audit_log OWNER TO cc_migrator;
                     ALTER FUNCTION platform.guard_audit_log() OWNER TO cc_migrator;
                     GRANT USAGE ON SCHEMA platform TO app;
@@ -775,6 +781,12 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
                     GRANT USAGE, CREATE ON SCHEMA platform TO cc_migrator;
                     GRANT SELECT ON TABLE platform.tenants TO cc_migrator;
                     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.__ef_migrations_history TO cc_migrator;
+                    -- The migrations applied below this point seed the RBAC catalog, so the least-privilege
+                    -- migration role needs write access to those tables exactly as it has in production.
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.roles TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.permissions TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.role_permissions TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.user_roles TO cc_migrator;
                     ALTER TABLE platform.audit_log OWNER TO cc_migrator;
                     ALTER FUNCTION platform.guard_audit_log() OWNER TO cc_migrator;
                     """;
@@ -1173,6 +1185,10 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
         cmd.CommandText = """
             GRANT USAGE, CREATE ON SCHEMA platform TO cc_migrator;
             GRANT SELECT ON TABLE platform.tenants TO cc_migrator;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.roles TO cc_migrator;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.permissions TO cc_migrator;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.role_permissions TO cc_migrator;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.user_roles TO cc_migrator;
             GRANT USAGE ON SCHEMA platform TO app;
             GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA platform TO app;
             REVOKE UPDATE, DELETE, TRUNCATE ON TABLE platform.audit_log FROM app;
