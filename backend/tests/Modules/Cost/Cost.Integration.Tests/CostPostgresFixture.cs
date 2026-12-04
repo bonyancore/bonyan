@@ -358,6 +358,12 @@ public sealed class CostPostgresFixture : IAsyncLifetime
         return (project.Id, workPackage.Id, costCodes[0].Id, costCodes[1].Id);
     }
 
+    private static string WithDatabase(NpgsqlConnectionStringBuilder builder, string database)
+    {
+        var copy = new NpgsqlConnectionStringBuilder(builder.ConnectionString) { Database = database };
+        return copy.ConnectionString;
+    }
+
     /// <summary>Connection string for the application role pointed at the isolated database.</summary>
     public NpgsqlConnectionStringBuilder AppBuilder()
     {
