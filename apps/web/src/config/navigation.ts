@@ -16,7 +16,7 @@ export type Section = (typeof sections)[number];
 export const isSection = (value: string): value is Section => sections.includes(value as Section);
 
 export const navItems = [
-  { key: "home", href: "/", icon: House },
+  { key: "home", href: "/dashboard", icon: House },
   { key: "tasks", href: "/tasks", icon: ListChecks },
   { key: "procurement", href: "/procurement", icon: ShoppingBag },
   { key: "site", href: "/site", icon: HardHat },
@@ -37,4 +37,4 @@ export const systemTabs = [
 ] as const;
 
 export const isActive = (pathname: string, href: string) =>
-  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  href === "/dashboard" ? pathname === "/dashboard" : pathname === href || pathname.startsWith(`${href}/`);

@@ -1,0 +1,23 @@
+sequenceDiagram
+    participant Client as API Client
+    participant Api as Module Endpoint (Core / Procurement)
+    participant Db as PostgreSQL (EF Core + RLS)
+    participant Outbox as platform.outbox
+    participant Worker as Construction.Worker
+    participant DLQ as platform.outbox_dead
+
+    Client->>Api: POST /api/v1/core/projects (Idempotency-Key)
+    Api->>Db: Begin Transaction + Set Tenant GUC
+    Api->>Db: Save Aggregate (core.projects)
+    Api->>Outbox: Save Integration Event (same transaction)
+    Db-->>Api: Commit
+    Api-->>Client: 201 Created + ETag
+
+    loop Every Poll Interval
+        Worker->>Outbox: SELECT ... FOR UPDATE SKIP LOCKED (cc_outbox_dispatcher)
+        alt Delivery Succeeds
+            Worker->>Outbox: Mark Dispatched
+        else Max Retries Exceeded
+            Worker->>DLQ: Move to outbox_dead (Admin Replay/Discard API)
+        end
+    end
