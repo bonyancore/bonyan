@@ -32,13 +32,11 @@ internal sealed class BudgetService(
 
     public async Task<Result<BudgetDto>> GetAsync(
         Guid id, bool includeAmounts = true, CancellationToken cancellationToken = default)
-    public async Task<Result<BudgetDto>> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var budget = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
         return budget is null
             ? Result.Failure<BudgetDto>(NotFound())
             : Result.Success(BudgetMapper.ToDto(budget, includeAmounts));
-            : Result.Success(BudgetMapper.ToDto(budget));
     }
 
     public async Task<Result<BudgetDto>> CreateAsync(
@@ -191,7 +189,6 @@ internal sealed class BudgetService(
                 input.UnitCode)).ToList();
 
             await VerifyReferencesAsync(created, budget.ProjectId, cancellationToken).ConfigureAwait(false);
-            await VerifyReferencesAsync(created, cancellationToken).ConfigureAwait(false);
             budget.ReplaceLines(created);
         }
         catch (DomainRuleViolation violation)
@@ -362,12 +359,6 @@ internal sealed class BudgetService(
         IReadOnlyList<CostBudgetLine> lines,
         Guid projectId,
         CancellationToken cancellationToken)
-    /// Asks the Core catalogue which references exist and marks the rest unverified. A catalogue that
-    /// cannot answer leaves every line unverified, and submit then refuses with
-    /// <c>cost.reference_catalog_unavailable</c> instead of accepting an unchecked line.
-    /// </summary>
-    private async Task VerifyReferencesAsync(
-        IReadOnlyList<CostBudgetLine> lines, CancellationToken cancellationToken)
     {
         var workPackages = lines.Select(line => line.WorkPackageId).Distinct().ToList();
         var costCodes = lines.Select(line => line.CostCodeId).Distinct().ToList();
@@ -387,7 +378,6 @@ internal sealed class BudgetService(
         foreach (var line in lines)
         {
             if (snapshot.WorkPackageBelongsTo(line.WorkPackageId, projectId)
-            if (snapshot.WorkPackageIds.Contains(line.WorkPackageId)
                 && snapshot.CostCodeIds.Contains(line.CostCodeId))
             {
                 line.MarkVerified();

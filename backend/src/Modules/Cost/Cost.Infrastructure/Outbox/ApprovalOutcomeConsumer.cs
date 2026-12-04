@@ -21,8 +21,9 @@ internal sealed class ApprovalOutcomeConsumer(
     ITenantSetter tenantSetter,
     IServiceScopeFactory scopeFactory,
     IClock clock) : IdempotentConsumer<ApprovalOutcomeEvent>(eventStore, tenantSetter)
-    IServiceScopeFactory scopeFactory) : IdempotentConsumer<ApprovalOutcomeEvent>(eventStore, tenantSetter)
 {
+    public override string ModuleCode => "cost";
+
     public override string ConsumerName => "cost.budget_approval_outcome";
 
     protected override async Task HandleInTransactionAsync(
@@ -88,7 +89,6 @@ internal sealed class ApprovalOutcomeConsumer(
         if (string.Equals(approval.Status, "approved", StringComparison.Ordinal))
         {
             budget.MarkApproved(approval.Id, clock.UtcNow);
-            budget.MarkApproved(approval.Id, DateTimeOffset.UtcNow);
 
             var previous = await db.Budgets
                 .FirstOrDefaultAsync(
@@ -111,7 +111,6 @@ internal sealed class ApprovalOutcomeConsumer(
         else if (string.Equals(approval.Status, "rejected", StringComparison.Ordinal))
         {
             budget.MarkRejected(approval.Comment, clock.UtcNow);
-            budget.MarkRejected(approval.Comment, DateTimeOffset.UtcNow);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
     }

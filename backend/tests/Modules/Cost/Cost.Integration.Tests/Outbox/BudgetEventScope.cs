@@ -345,12 +345,13 @@ internal sealed class BudgetEventScope : IAsyncDisposable
 
     private Task HandleAsync(BudgetDto submitted, string status, string? comment)
     {
+        Assert.NotNull(submitted.TotalAmount);
         var outcome = new ApprovalOutcomeEvent(
             submitted.ApprovalInstanceId!.Value,
             ICostBudgetPlatformGateway.RecordType,
             submitted.Id,
             status,
-            submitted.TotalAmount,
+            submitted.TotalAmount.Value,
             submitted.Currency,
             comment);
 
