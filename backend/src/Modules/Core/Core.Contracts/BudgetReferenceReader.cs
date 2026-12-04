@@ -19,6 +19,11 @@ public sealed record BudgetReferenceSnapshot(
         && WorkPackageProjects.TryGetValue(workPackageId, out var owner)
         && owner == projectId;
 }
+/// <summary>Which of the requested references really exist in the tenant's Core catalogue.</summary>
+public sealed record BudgetReferenceSnapshot(
+    IReadOnlySet<Guid> WorkPackageIds,
+    IReadOnlySet<Guid> CostCodeIds);
+
 /// <summary>
 /// Read-only reference check another module performs before it commits a document that points at Core
 /// work packages and cost codes (CST-201, BR-CST-03). Declared by Core so the owner of the data

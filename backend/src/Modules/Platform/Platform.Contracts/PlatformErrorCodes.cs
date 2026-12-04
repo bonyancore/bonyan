@@ -304,7 +304,7 @@ public static class PlatformErrorCodes
                 "خدمة تخزين الملفات غير متاحة."),
             [FileStateInvalid] = (
                 "The file cannot accept content in its current state.",
-                "حالة الملف لا تسمح بهذا الإجراء."),
+                "حالة الملف لا تسمح بهذا الإجراء.")
             [MemberExists] = (
                 "The user is already a member of this project.",
                 "المستخدم عضو بالفعل في هذا المشروع."),
@@ -326,6 +326,7 @@ public static class PlatformErrorCodes
             [LimitReached] = (
                 "The subscription plan limit for this metric has been reached.",
                 "تم الوصول إلى الحد الأقصى المسموح به لهذا المعيار في الباقة.")
+                "ليس لديك صلاحية لتنفيذ هذا الإجراء على هذا المشروع.")
         };
 
     public static string English(string code) =>
