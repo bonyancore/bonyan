@@ -308,6 +308,123 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     }
 
     [DockerFact]
+    public async Task PartyBankAccounts_Store_Ciphertext_Only_And_Reject_Invalid_Iban()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, _, token) = await SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.PartyCreate,
+            CorePermissions.PartyView,
+            CorePermissions.PartyBankAccountManage,
+            CorePermissions.PartyBankAccountVerify);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var createdResponse = await client.PostAsJsonAsync(
+            "/api/v1/core/parties",
+            new CreatePartyRequest("company", "SA", NameEn: "Bank Account Test"));
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var created = await createdResponse.Content.ReadFromJsonAsync<PartySummary>();
+        Assert.NotNull(created);
+
+        // A wrong check digit must be rejected before anything is stored.
+        var invalid = await client.PostAsJsonAsync(
+            $"/api/v1/core/parties/{created.Id}/bank-accounts",
+            new AddPartyBankAccountRequest("Bank", "Acme", "SA0380000000608010167510", "SAR"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        var valid = await client.PostAsJsonAsync(
+            $"/api/v1/core/parties/{created.Id}/bank-accounts",
+            new AddPartyBankAccountRequest("Bank", "Acme", "SA0380000000608010167519", "SAR"));
+        Assert.Equal(HttpStatusCode.Created, valid.StatusCode);
+        var account = await valid.Content.ReadFromJsonAsync<PartyBankAccountSummary>();
+        Assert.NotNull(account);
+        Assert.Equal("pending_verification", account.Status);
+
+        // The response must never carry the clear IBAN.
+        Assert.DoesNotContain("SA0380000000608010167519", await valid.Content.ReadAsStringAsync());
+
+        // The stored column must be ciphertext, not the account number.
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT encrypted_iban, masked_iban, iban_hash FROM core.party_bank_accounts WHERE tenant_id = @tenant AND id = @id";
+        cmd.Parameters.AddWithValue("tenant", tenantId);
+        cmd.Parameters.AddWithValue("id", account.Id);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        var encrypted = reader.GetString(0);
+        var masked = reader.GetString(1);
+        Assert.NotEqual("SA0380000000608010167519", encrypted);
+        Assert.DoesNotContain("SA0380000000608010167519", encrypted);
+        Assert.StartsWith("****", masked);
+        Assert.EndsWith("7519", masked);
+        Assert.False(reader.IsDBNull(2));
+    }
+
+    [DockerFact]
+    public async Task PartyMerge_Reassigns_Projects_And_Appends_Merge_Log()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, userId, token) = await SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.PartyCreate,
+            CorePermissions.PartyView,
+            CorePermissions.PartyMerge,
+            CorePermissions.ProjectCreate,
+            CorePermissions.ProjectView);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        async Task<PartySummary> NewParty(string name)
+        {
+            var response = await client.PostAsJsonAsync("/api/v1/core/parties",
+                new CreatePartyRequest("company", "SA", NameEn: name));
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<PartySummary>())!;
+        }
+
+        var source = await NewParty("Source Party");
+        var target = await NewParty("Target Party");
+
+        var projectResponse = await client.PostAsJsonAsync("/api/v1/core/projects",
+            new CreateProjectRequest("مشروع", "commercial", "SAR",
+                NameEn: "Merge Test Project", ClientPartyId: source.Id));
+        Assert.Equal(HttpStatusCode.Created, projectResponse.StatusCode);
+        var project = await projectResponse.Content.ReadFromJsonAsync<ProjectSummary>();
+        Assert.NotNull(project);
+
+        var mergeResponse = await client.PostAsJsonAsync(
+            $"/api/v1/core/parties/{source.Id}/merge",
+            new MergePartyRequest(target.Id, "Same company, duplicate record"));
+        Assert.Equal(HttpStatusCode.OK, mergeResponse.StatusCode);
+        var mergeResult = await mergeResponse.Content.ReadFromJsonAsync<PartyMergeResult>();
+        Assert.NotNull(mergeResult);
+        Assert.Equal(1, mergeResult.ReassignedProjectCount);
+
+        // The project must now point at the surviving party.
+        var projectAfter = await client.GetAsync($"/api/v1/core/projects/{project.Id}");
+        Assert.Equal(HttpStatusCode.OK, projectAfter.StatusCode);
+        var projectBody = await projectAfter.Content.ReadFromJsonAsync<ProjectSummary>();
+        Assert.Equal(target.Id, projectBody!.ClientPartyId);
+
+        // The merge log row must exist with the frozen counts.
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT source_party_id, target_party_id, reassigned_project_count, merged_by FROM core.party_merge_log WHERE tenant_id = @tenant";
+        cmd.Parameters.AddWithValue("tenant", tenantId);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(source.Id, reader.GetGuid(0));
+        Assert.Equal(target.Id, reader.GetGuid(1));
+        Assert.Equal(1, reader.GetInt32(2));
+        Assert.Equal(userId, reader.GetGuid(3));
+    }
+
+    [DockerFact]
     public async Task CorePermissions_AreSeededAndEnforcedOverHttp()
     {
         await using var factory = CreateFactory();
