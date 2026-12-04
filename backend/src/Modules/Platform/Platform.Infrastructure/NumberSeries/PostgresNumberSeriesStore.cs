@@ -312,6 +312,8 @@ public sealed class PostgresNumberSeriesStore : INumberSeriesStore
                 ('VAL', 'مستخلص',                'Valuation',                   'VAL', 4, 'tenant',  '{prefix}-{seq}'),
                 ('TASK','مهمة',                  'Task',                        'TASK',4, 'tenant',  '{prefix}-{seq}'),
                 ('IMP', 'استيراد',               'Import',                      'IMP', 4, 'tenant',  '{prefix}-{seq}'),
+                ('BUD', 'موازنة',                'Budget',                      'BUD', 4, 'tenant',  '{prefix}-{seq}'),
+                ('PRJ', 'مشروع',                 'Project',                     'PRJ', 4, 'tenant',  '{prefix}-{seq}')
                 ('PRJ', 'مشروع',                 'Project',                     'PRJ', 4, 'tenant',  '{prefix}-{seq}'),
                 ('PTY', 'طرف',                    'Party',                       'PTY', 4, 'tenant',  '{prefix}-{seq}')
             ) AS v(code, name_ar, name_en, prefix, padding, scope, format)

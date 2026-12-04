@@ -1,0 +1,69 @@
+using Construction.Cost.Core.Application.Budgets;
+using Construction.Cost.Infrastructure.Outbox;
+using Construction.Cost.Infrastructure.Persistence;
+using Construction.Messaging;
+using Construction.Platform.Contracts;
+using Construction.Persistence;
+using Construction.Persistence.Interceptors;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Construction.Cost.Infrastructure;
+
+public static class CostInfrastructureRegistration
+{
+    /// <summary>
+    /// Cost persistence. The Cost schema lives in its own database schema and its migration history
+    /// in that schema, and every context is tenant-scoped (forced RLS in the database).
+    /// </summary>
+    public static IServiceCollection AddCostInfrastructure(
+        this IServiceCollection services,
+        IConfiguration config)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(config);
+
+        services.AddPersistenceInfrastructure();
+
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ApprovalOutcomeEvent>, Outbox.ApprovalOutcomeConsumer>());
+
+        services.AddDbContext<CostDbContext>((sp, o) => o
+            .UseNpgsql(
+                config.GetConnectionString("Default"),
+                n => n.MigrationsHistoryTable(
+                    "__ef_migrations_history",
+                    CostDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(
+                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
+                sp.GetRequiredService<TenantSessionInterceptor>(),
+                sp.GetRequiredService<TenantTransactionInterceptor>()));
+
+        services.AddScoped<IBudgetService, Budgets.BudgetService>();
+
+        // PLT-210: the first real import type. Platform owns the pipeline; this handler owns the rules.
+        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportTypeHandler,
+            Imports.BudgetLinesImportHandler>();
+        Construction.Platform.Core.Application.Imports.ImportErrorCodes.Register(
+            "cost.budget_not_editable",
+            "الموازنة ليست مسودة، ولا يمكن تعديل بنودها.",
+            "The budget is not a draft, so its lines cannot be edited.");
+        Construction.Platform.Core.Application.Imports.ImportErrorCodes.Register(
+            "cost.budget_not_found",
+            "الموازنة غير موجودة.",
+            "The budget was not found.");
+        Construction.Platform.Core.Application.Imports.ImportErrorCodes.Register(
+            "cost.budget_id_required",
+            "معرّف الموازنة مطلوب لاستيراد البنود.",
+            "A budget id is required to import budget lines.");
+        Construction.Platform.Core.Application.Imports.ImportErrorCodes.Register(
+            "cost.line_duplicate",
+            "بند مكرر لنفس حزمة العمل وكود التكلفة.",
+            "A duplicate line for the same work package and cost code.");
+
+        return services;
+    }
+}

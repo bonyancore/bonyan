@@ -32,6 +32,18 @@ public static class PlatformErrorCodes
     public const string NumberBusy = "platform.number_busy";
     public const string NumberFormatInvalid = "platform.number_format_invalid";
 
+    // Imports (PLT-210, spec 01 §12)
+    public const string ImportTypeUnknown = "platform.import_type_unknown";
+    public const string ImportTooManyRows = "platform.import_too_many_rows";
+    public const string ImportHasErrors = "platform.import_has_errors";
+    public const string ImportInvalidState = "platform.import_invalid_state";
+    public const string ImportBatchLimit = "platform.import_batch_limit";
+    public const string ImportVerificationRequired = "platform.import_verification_required";
+    public const string ImportNotFound = "platform.import_not_found";
+    public const string ImportMappingIncomplete = "platform.import_mapping_incomplete";
+    public const string FileStorageUnavailable = "platform.file_storage_unavailable";
+    public const string FileStateInvalid = "platform.file_state_invalid";
+
     // Files (PLT-207)
     public const string FileNotFound = "platform.file_not_found";
     public const string FileTooLarge = "platform.file_too_large";
@@ -256,6 +268,36 @@ public static class PlatformErrorCodes
             [ValidationFailed] = (
                 "Validation failed.",
                 "بيانات غير صحيحة."),
+            [ImportTypeUnknown] = (
+                "Unknown import type.",
+                "نوع الاستيراد غير معروف."),
+            [ImportTooManyRows] = (
+                "Too many rows.",
+                "عدد الصفوف يتجاوز الحد."),
+            [ImportHasErrors] = (
+                "Errors block the import.",
+                "يوجد أخطاء تمنع الاستيراد."),
+            [ImportInvalidState] = (
+                "The batch state does not allow this action.",
+                "حالة الدفعة لا تسمح بهذا الإجراء."),
+            [ImportBatchLimit] = (
+                "Too many open import batches.",
+                "عدد دفعات الاستيراد المفتوحة تجاوز الحد."),
+            [ImportVerificationRequired] = (
+                "A second user must verify this import before it is committed.",
+                "يجب أن يتحقق مستخدم آخر من الاستيراد قبل تنفيذه."),
+            [ImportNotFound] = (
+                "The import batch was not found.",
+                "دفعة الاستيراد غير موجودة."),
+            [ImportMappingIncomplete] = (
+                "A required column is not mapped.",
+                "يوجد عمود مطلوب غير مربوط."),
+            [FileStorageUnavailable] = (
+                "Object storage is not available.",
+                "خدمة تخزين الملفات غير متاحة."),
+            [FileStateInvalid] = (
+                "The file cannot accept content in its current state.",
+                "حالة الملف لا تسمح بهذا الإجراء.")
             [MemberExists] = (
                 "The user is already a member of this project.",
                 "المستخدم عضو بالفعل في هذا المشروع."),

@@ -15,4 +15,5 @@ Cost.Infrastructure/   Persistence (own schema, DbContext, migrations), ReadMode
 Cost.Api/              HTTP endpoints only, feature folders mirror Core/Application
 ```
 
-Project files and code are not added yet.
+Scaffolded by CST-201: the five projects, the two test projects and the module registration exist;
+the budget aggregate, persistence and endpoints follow in the remaining slices.
