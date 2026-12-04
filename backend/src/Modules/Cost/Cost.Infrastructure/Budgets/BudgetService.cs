@@ -30,11 +30,14 @@ internal sealed class BudgetService(
     /// </summary>
     private const string DefaultCurrency = "SAR";
 
+    public async Task<Result<BudgetDto>> GetAsync(
+        Guid id, bool includeAmounts = true, CancellationToken cancellationToken = default)
     public async Task<Result<BudgetDto>> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var budget = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
         return budget is null
             ? Result.Failure<BudgetDto>(NotFound())
+            : Result.Success(BudgetMapper.ToDto(budget, includeAmounts));
             : Result.Success(BudgetMapper.ToDto(budget));
     }
 
@@ -187,6 +190,7 @@ internal sealed class BudgetService(
                 input.BudgetUnitRate,
                 input.UnitCode)).ToList();
 
+            await VerifyReferencesAsync(created, budget.ProjectId, cancellationToken).ConfigureAwait(false);
             await VerifyReferencesAsync(created, cancellationToken).ConfigureAwait(false);
             budget.ReplaceLines(created);
         }
@@ -348,6 +352,16 @@ internal sealed class BudgetService(
     }
 
     /// <summary>
+    /// Asks the Core catalogue which references exist and marks the rest unverified. A work package
+    /// counts only when it is active <em>and</em> belongs to the budget's own project (BR-CST-03), so a
+    /// line can never borrow another project's work package. A catalogue that cannot answer leaves
+    /// every line unverified, and submit then refuses with <c>cost.reference_catalog_unavailable</c>
+    /// instead of accepting an unchecked line.
+    /// </summary>
+    private async Task VerifyReferencesAsync(
+        IReadOnlyList<CostBudgetLine> lines,
+        Guid projectId,
+        CancellationToken cancellationToken)
     /// Asks the Core catalogue which references exist and marks the rest unverified. A catalogue that
     /// cannot answer leaves every line unverified, and submit then refuses with
     /// <c>cost.reference_catalog_unavailable</c> instead of accepting an unchecked line.
@@ -372,6 +386,7 @@ internal sealed class BudgetService(
 
         foreach (var line in lines)
         {
+            if (snapshot.WorkPackageBelongsTo(line.WorkPackageId, projectId)
             if (snapshot.WorkPackageIds.Contains(line.WorkPackageId)
                 && snapshot.CostCodeIds.Contains(line.CostCodeId))
             {

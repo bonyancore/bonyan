@@ -12,7 +12,7 @@ export function Rail() {
   return (
     <aside className="sticky top-0 flex h-dvh w-22 shrink-0 flex-col items-center gap-4 bg-sidebar py-5">
       <Link
-        href="/"
+        href="/dashboard"
         aria-label={t("appName")}
         className="grid size-10.5 place-items-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground"
       >

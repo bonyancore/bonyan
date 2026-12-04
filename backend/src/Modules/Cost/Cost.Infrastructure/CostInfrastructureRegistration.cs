@@ -49,6 +49,26 @@ public static class CostInfrastructureRegistration
 
         services.AddScoped<IBudgetService, Budgets.BudgetService>();
 
+        // PLT-210: the first real import type. Platform owns the pipeline; this handler owns the rules.
+        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportTypeHandler,
+            Imports.BudgetLinesImportHandler>();
+        Construction.Platform.Core.Application.Imports.ImportErrorCodes.Register(
+            "cost.budget_not_editable",
+            "الموازنة ليست مسودة، ولا يمكن تعديل بنودها.",
+            "The budget is not a draft, so its lines cannot be edited.");
+        Construction.Platform.Core.Application.Imports.ImportErrorCodes.Register(
+            "cost.budget_not_found",
+            "الموازنة غير موجودة.",
+            "The budget was not found.");
+        Construction.Platform.Core.Application.Imports.ImportErrorCodes.Register(
+            "cost.budget_id_required",
+            "معرّف الموازنة مطلوب لاستيراد البنود.",
+            "A budget id is required to import budget lines.");
+        Construction.Platform.Core.Application.Imports.ImportErrorCodes.Register(
+            "cost.line_duplicate",
+            "بند مكرر لنفس حزمة العمل وكود التكلفة.",
+            "A duplicate line for the same work package and cost code.");
+
         return services;
     }
 }

@@ -11,6 +11,10 @@ public interface ICorePlatformGateway
 {
     const string RecordType = "core.project";
 
+    Task<string> AllocatePartyNumberAsync(
+        DbConnection connection, DbTransaction transaction, Guid recordId,
+        CancellationToken cancellationToken = default);
+
     Task<string> AllocateProjectNumberAsync(
         DbConnection connection, DbTransaction transaction, Guid recordId,
         CancellationToken cancellationToken = default);

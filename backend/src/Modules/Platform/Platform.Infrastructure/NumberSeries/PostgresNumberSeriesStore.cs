@@ -314,6 +314,8 @@ public sealed class PostgresNumberSeriesStore : INumberSeriesStore
                 ('IMP', 'استيراد',               'Import',                      'IMP', 4, 'tenant',  '{prefix}-{seq}'),
                 ('BUD', 'موازنة',                'Budget',                      'BUD', 4, 'tenant',  '{prefix}-{seq}'),
                 ('PRJ', 'مشروع',                 'Project',                     'PRJ', 4, 'tenant',  '{prefix}-{seq}')
+                ('PRJ', 'مشروع',                 'Project',                     'PRJ', 4, 'tenant',  '{prefix}-{seq}'),
+                ('PTY', 'طرف',                    'Party',                       'PTY', 4, 'tenant',  '{prefix}-{seq}')
             ) AS v(code, name_ar, name_en, prefix, padding, scope, format)
             ON CONFLICT (tenant_id, code) DO NOTHING;
             """;

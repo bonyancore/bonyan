@@ -238,6 +238,7 @@ public static class PlatformApiRegistration
         endpoints.MapApprovalEndpoints();
         endpoints.MapFileEndpoints();
         endpoints.MapNumberSeriesEndpoints();
+        endpoints.MapImportEndpoints();
 
         endpoints.MapGet("/api/v1/platform/outbox/lag", async (
                 HttpContext httpContext,
@@ -259,9 +260,11 @@ public static class PlatformApiRegistration
             .WithSummary("Outbox lag for the current tenant")
             .WithDescription("Returns lagSeconds and pendingCount. Requires platform.outbox.view.");
 
-        // Spec 01 §7.2 & §7.3: Platform authentication, session, and RBAC endpoints
+        // Spec 01 §7.2, §7.3 & §7.5: Platform authentication, session, RBAC, project membership, and audit endpoints
         Endpoints.AuthEndpoints.MapAuthEndpoints(endpoints);
         Endpoints.RbacEndpoints.MapRbacEndpoints(endpoints);
+        Endpoints.ProjectMemberEndpoints.MapProjectMemberEndpoints(endpoints);
+        Endpoints.AuditEndpoints.MapAuditEndpoints(endpoints);
 
         return endpoints;
     }
