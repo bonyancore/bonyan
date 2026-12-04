@@ -146,6 +146,22 @@ public static class PartyEndpoints
             return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
         }).RequireAuthorization(CorePermissions.PartyMerge).WithName("MergeParty");
 
+        // Name-similarity detection. Identifier and bank-account duplicates are already rejected
+        // by unique constraints, so similarity over the normalised name is what can be detected.
+        group.MapPost("/duplicates/scan", async (HttpContext http, IPartyDuplicateDetector d, CancellationToken ct) =>
+        {
+            if (!TryGetActor(http.User, out var actor)) return Results.Forbid();
+            var result = await d.ScanAsync(actor, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyMerge).WithName("ScanPartyDuplicates");
+
+        group.MapPost("/{id:guid}/duplicates/detect", async (HttpContext http, IPartyDuplicateDetector d, Guid id, CancellationToken ct) =>
+        {
+            if (!TryGetActor(http.User, out var actor)) return Results.Forbid();
+            var result = await d.DetectForPartyAsync(id, actor, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyMerge).WithName("DetectPartyDuplicates");
+
         return endpoints;
     }
 

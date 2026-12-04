@@ -451,6 +451,82 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     }
 
     [DockerFact]
+    public async Task DuplicateDetection_Flags_Similar_Names_And_Rejection_Names_The_Holder()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, _, token) = await SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.PartyCreate,
+            CorePermissions.PartyView,
+            CorePermissions.PartyMerge);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        async Task<PartySummary> NewParty(string name, string? taxId = null)
+        {
+            var identifiers = taxId is null
+                ? null
+                : new[] { new CreatePartyIdentifierRequest("tax_registration", taxId) };
+            var response = await client.PostAsJsonAsync("/api/v1/core/parties",
+                new CreatePartyRequest("company", "SA", NameEn: name, InitialStatus: "active",
+                    Identifiers: identifiers));
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<PartySummary>())!;
+        }
+
+        // Two names a human would merge: same words, different suffix.
+        var suffix = Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
+        var first = await NewParty($"Al Noor Contracting {suffix}");
+        var second = await NewParty($"Al Noor Contracting {suffix} Co");
+
+        var scan = await client.PostAsync("/api/v1/core/parties/duplicates/scan", null);
+        Assert.Equal(HttpStatusCode.OK, scan.StatusCode);
+        var result = await scan.Content.ReadFromJsonAsync<PartyDuplicateScanResult>();
+        Assert.NotNull(result);
+        Assert.True(result.CandidatesCreated >= 1,
+            $"Expected at least 1 candidate but got {result.CandidatesCreated}");
+
+        // The candidate must carry a real trigram score and the similarity reason.
+        var list = await client.GetAsync($"/api/v1/core/parties/{first.Id}/duplicates");
+        var candidates = await list.Content.ReadFromJsonAsync<List<PartyDuplicateCandidateSummary>>();
+        Assert.NotNull(candidates);
+        var pair = candidates.FirstOrDefault(c =>
+            (c.PrimaryPartyId == first.Id && c.CandidatePartyId == second.Id) ||
+            (c.PrimaryPartyId == second.Id && c.CandidatePartyId == first.Id));
+        Assert.NotNull(pair);
+        Assert.Contains("similar_name", pair.ReasonCodes, StringComparison.Ordinal);
+        Assert.True(pair.Score > 0, "Score must come from PostgreSQL similarity(), not a placeholder.");
+
+        // A rescan must not duplicate rows.
+        var rescan = await client.PostAsync("/api/v1/core/parties/duplicates/scan", null);
+        var rescanResult = await rescan.Content.ReadFromJsonAsync<PartyDuplicateScanResult>();
+        Assert.NotNull(rescanResult);
+        Assert.Equal(0, rescanResult.CandidatesCreated);
+
+        // Reusing a tax identifier must name the party that already holds it.
+        var taxId = "3" + Random.Shared.Next(100000000, 999999999).ToString(CultureInfo.InvariantCulture);
+        await NewParty($"Holder Party {suffix}", taxId);
+        var duplicate = await client.PostAsJsonAsync("/api/v1/core/parties",
+            new CreatePartyRequest("company", "SA", NameEn: $"Second Party {suffix}", InitialStatus: "active",
+                Identifiers: [new CreatePartyIdentifierRequest("tax_registration", taxId)]));
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        var problem = await duplicate.Content.ReadFromJsonAsync<JsonElement>();
+        var detail = problem.GetProperty("detail").GetString();
+        Assert.NotNull(detail);
+        Assert.Contains("PTY-", detail, StringComparison.Ordinal);
+        Assert.Contains("merge", detail, StringComparison.OrdinalIgnoreCase);
+
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM core.party_duplicate_candidates WHERE tenant_id = @tenant";
+        cmd.Parameters.AddWithValue("tenant", tenantId);
+        var count = (long)(await cmd.ExecuteScalarAsync())!;
+        Assert.Equal(result.CandidatesCreated, (int)count);
+    }
+
+    [DockerFact]
     public async Task CorePermissions_AreSeededAndEnforcedOverHttp()
     {
         await using var factory = CreateFactory();

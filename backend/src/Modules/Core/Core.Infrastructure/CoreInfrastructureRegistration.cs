@@ -51,6 +51,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<Construction.Core.Contracts.Queries.IPartyDirectory, PartyDirectoryAdapter>();
         services.AddScoped<IPartyBankAccountService, PartyBankAccountService>();
         services.AddScoped<IPartyMergeService, PartyMergeService>();
+        services.AddScoped<IPartyDuplicateDetector, PartyDuplicateDetector>();
         services.AddDataProtection();
         services.AddSingleton<ISecretProtector, Construction.Core.Infrastructure.Security.DataProtectionSecretProtector>();
         services.AddScoped<IZoneService, ZoneService>();
