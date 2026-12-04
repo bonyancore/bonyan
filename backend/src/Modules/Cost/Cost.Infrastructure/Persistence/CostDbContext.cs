@@ -1,4 +1,5 @@
 using Construction.Cost.Core.Domain.Budgets;
+using Construction.Cost.Core.Domain.Periods;
 using Construction.Kernel.Tenancy;
 using Construction.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,9 @@ public sealed class CostDbContext(DbContextOptions<CostDbContext> options, ITena
 
     public DbSet<CostBudget> Budgets => Set<CostBudget>();
     public DbSet<CostBudgetLine> BudgetLines => Set<CostBudgetLine>();
+    public DbSet<CostPeriod> Periods => Set<CostPeriod>();
+    public DbSet<PeriodSnapshot> PeriodSnapshots => Set<PeriodSnapshot>();
+    public DbSet<CostSettings> Settings => Set<CostSettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
