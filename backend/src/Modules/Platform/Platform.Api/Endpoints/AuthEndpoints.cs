@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Construction.Kernel;
 using Construction.Kernel.Identity;
 using Construction.Kernel.Tenancy;
+using Construction.Modules;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Domain.Identity;
 using Microsoft.AspNetCore.Builder;
@@ -19,7 +20,8 @@ public static class AuthEndpoints
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/auth")
-            .WithTags("Platform Auth");
+            .WithTags("Platform Auth")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
 
         // POST /api/v1/platform/auth/login
         group.MapPost("/login", async (

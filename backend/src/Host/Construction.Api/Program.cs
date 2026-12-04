@@ -5,6 +5,7 @@ using Construction.Api;
 using Construction.Api.Tenancy;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
+using Construction.Modules;
 using Construction.Platform.Core.Application.Outbox;
 using Construction.Platform.Infrastructure.Application;
 using Construction.Web;
@@ -121,6 +122,11 @@ builder.Services.AddOpenApi(options =>
 
 var app = builder.Build();
 
+// BR-CTL-05 / Spec 20 §6: Fail fast on startup if any registered event consumer lacks a valid module_code.
+Construction.Platform.Infrastructure.Entitlements.EventConsumerModuleCodeValidator.ValidateRegisteredConsumers(
+    builder.Services,
+    app.Services);
+
 app.UseWebExceptionHandler();
 app.UseCors("WebClient");
 
@@ -130,6 +136,7 @@ app.UseCors("WebClient");
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseMiddleware<Construction.Platform.Infrastructure.Middleware.TenantSuspensionMiddleware>();
+app.UseMiddleware<Construction.Platform.Infrastructure.Middleware.EntitlementGateMiddleware>();
 app.UseAuthorization();
 
 // PLT-205: idempotency runs after authorization so a replay is re-authorised, and after the rate
@@ -211,6 +218,7 @@ if (app.Environment.IsDevelopment())
             });
         })
         .WithTags("PLT-201 Messaging Test")
+        .WithMetadata(new ModuleCodeEndpointMetadata("platform"))
         .WithName("TestMessagingConsumer")
         .WithSummary("Test PLT-201 message idempotency");
 }
@@ -218,6 +226,7 @@ if (app.Environment.IsDevelopment())
 // Health endpoint
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
    .WithTags("Health")
+   .WithMetadata(new ModuleCodeEndpointMetadata("platform"))
    .WithName("Health");
 
 // Map application modules
@@ -275,6 +284,8 @@ namespace Construction.Api
         {
             _probe = probe;
         }
+
+        public override string ModuleCode => "platform";
 
         protected override Task HandleInTransactionAsync(
             EventEnvelope<MessagingTestPayload> envelope,

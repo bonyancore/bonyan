@@ -124,7 +124,8 @@ public static class MasterRoleTemplates
             ("platform.view.share", ["tenant_admin", "project_manager"]),
             ("platform.localization.view", ["tenant_admin"]),
             ("platform.localization.manage", ["tenant_admin"]),
-            ("platform.plan.view", ["tenant_admin", "owner_executive"])
+            ("platform.plan.view", ["tenant_admin", "owner_executive"]),
+            ("platform.entitlement.read", ["tenant_admin", "owner_executive"])
         ];
 
         var byRole = new Dictionary<string, List<string>>(StringComparer.Ordinal);

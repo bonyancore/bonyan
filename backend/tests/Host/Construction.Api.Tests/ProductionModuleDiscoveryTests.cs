@@ -111,6 +111,12 @@ public class ProductionModuleDiscoveryTests
         Assert.Contains(typeof(PlatformDbContext), result.DeclaredDbContextTypes);
         Assert.Contains(typeof(PlatformDbContext), result.ResolvedDbContextTypes);
 
+        // 3. Platform tenant-scoped tables: PLT-106 (users, refresh_tokens) + PLT-107 (roles, role_permissions, role_limits, user_roles) + PLT-108 (project_members) + PLT-110 (tenant_module_entitlements, entitlement_history)
+        // (Tenant is the root company aggregate; Permission, SectionCatalogItem, ModuleCatalogItem, PlanModuleDefault are global non-tenant catalogues)
+        var platformTenantScopedTables = result.DiscoveredTenantScopedTables
+            .Where(t => t.Schema == "platform")
+            .ToList();
+        Assert.Equal(9, platformTenantScopedTables.Count);
         // 3. Platform tenant-scoped tables: PLT-106 (users, refresh_tokens) + PLT-107 (roles, role_permissions, role_limits, user_roles) + PLT-108 (project_members)
         // (Tenant is the root company aggregate; Permission is the global non-tenant master catalogue)
         var platformTenantScopedTables = result.DiscoveredTenantScopedTables
@@ -124,7 +130,12 @@ public class ProductionModuleDiscoveryTests
         Assert.Contains(("platform", "role_limits"), result.DiscoveredTenantScopedTables);
         Assert.Contains(("platform", "user_roles"), result.DiscoveredTenantScopedTables);
         Assert.Contains(("platform", "project_members"), result.DiscoveredTenantScopedTables);
+        Assert.Contains(("platform", "tenant_module_entitlements"), result.DiscoveredTenantScopedTables);
+        Assert.Contains(("platform", "entitlement_history"), result.DiscoveredTenantScopedTables);
         Assert.DoesNotContain(("platform", "permissions"), result.DiscoveredTenantScopedTables);
+        Assert.DoesNotContain(("platform", "section_catalog"), result.DiscoveredTenantScopedTables);
+        Assert.DoesNotContain(("platform", "module_catalog"), result.DiscoveredTenantScopedTables);
+        Assert.DoesNotContain(("platform", "plan_module_defaults"), result.DiscoveredTenantScopedTables);
     }
 }
 

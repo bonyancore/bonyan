@@ -94,6 +94,13 @@ public static class PlatformErrorCodes
     public const string MemberExists = "platform.member_exists";
     public const string Forbidden = "platform.forbidden";
 
+    // Module Catalogue & Entitlements (PLT-110, Spec 17 §12)
+    public const string ModuleNotEnabled = "platform.module_not_enabled";
+    public const string ModuleReadOnly = "platform.module_read_only";
+    public const string DependencyMissing = "platform.dependency_missing";
+    public const string FoundationModuleImmutable = "platform.foundation_module_immutable";
+    public const string LimitReached = "platform.limit_reached";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
         {
@@ -303,6 +310,22 @@ public static class PlatformErrorCodes
                 "المستخدم عضو بالفعل في هذا المشروع."),
             [Forbidden] = (
                 "You do not have permission to perform this action on this project.",
+                "ليس لديك صلاحية لتنفيذ هذا الإجراء على هذا المشروع."),
+            [ModuleNotEnabled] = (
+                "The company has no active entitlement for this module or feature.",
+                "لا تملك الشركة اشتراكاً فعالاً لهذه الوحدة أو الميزة."),
+            [ModuleReadOnly] = (
+                "The module is read-only; creating, editing, and approving are blocked.",
+                "الوحدة في وضع القراءة فقط؛ الإنشاء والتعديل والاعتماد غير مسموح بها."),
+            [DependencyMissing] = (
+                "A required module dependency is not enabled.",
+                "توجد وحدة أساسية مطلوبة غير مفعلة."),
+            [FoundationModuleImmutable] = (
+                "Foundation modules cannot be disabled, downgraded, or removed.",
+                "لا يمكن تعطيل أو تخفيض أو إزالة الوحدات الأساسية."),
+            [LimitReached] = (
+                "The subscription plan limit for this metric has been reached.",
+                "تم الوصول إلى الحد الأقصى المسموح به لهذا المعيار في الباقة.")
                 "ليس لديك صلاحية لتنفيذ هذا الإجراء على هذا المشروع.")
         };
 

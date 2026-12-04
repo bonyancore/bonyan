@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Construction.Kernel.Tenancy;
+using Construction.Modules;
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Outbox;
 using Construction.Web.Idempotency;
@@ -57,7 +58,8 @@ public static class PlatformApiRegistration
     public static IEndpointRouteBuilder MapPlatformEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/outbox/dead")
-            .WithTags("Platform Outbox Dead Letters");
+            .WithTags("Platform Outbox Dead Letters")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
 
         group.MapGet("", async (
                 HttpContext httpContext,
@@ -255,16 +257,19 @@ public static class PlatformApiRegistration
                 return Results.Ok(await store.GetLagAsync(tenantId, cancellationToken));
             })
             .WithTags("Platform Outbox Dead Letters")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"))
             .RequireAuthorization(ViewPermission)
             .WithName("GetOutboxLag")
             .WithSummary("Outbox lag for the current tenant")
             .WithDescription("Returns lagSeconds and pendingCount. Requires platform.outbox.view.");
 
+        // Spec 01 §7.2, §7.3 & §7.5; Spec 17 §4.4: Platform authentication, session, RBAC, project membership, audit, and entitlements endpoints
         // Spec 01 §7.2, §7.3 & §7.5: Platform authentication, session, RBAC, project membership, and audit endpoints
         Endpoints.AuthEndpoints.MapAuthEndpoints(endpoints);
         Endpoints.RbacEndpoints.MapRbacEndpoints(endpoints);
         Endpoints.ProjectMemberEndpoints.MapProjectMemberEndpoints(endpoints);
         Endpoints.AuditEndpoints.MapAuditEndpoints(endpoints);
+        Endpoints.EntitlementEndpoints.MapEntitlementEndpoints(endpoints);
 
         return endpoints;
     }

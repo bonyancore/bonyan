@@ -120,6 +120,338 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox", "platform");
                 });
 
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.EntitlementHistoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid?>("ChangedByOperatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by_operator_id");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<Guid>("EntitlementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entitlement_id");
+
+                    b.Property<string>("ModuleCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("module_code");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("new_status");
+
+                    b.Property<string>("PlanCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("plan_code");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("previous_status");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("source");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_entitlement_history");
+
+                    b.HasIndex("TenantId", "EntitlementId")
+                        .HasDatabaseName("ix_entitlement_history_tenant_entitlement");
+
+                    b.HasIndex("TenantId", "ModuleCode", "At")
+                        .HasDatabaseName("ix_entitlement_history_tenant_module_at");
+
+                    b.ToTable("entitlement_history", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_entitlement_history_new_status", "new_status IN ('trial', 'active', 'read_only', 'suspended')");
+
+                            t.HasCheckConstraint("ck_entitlement_history_prev_status", "previous_status IS NULL OR previous_status IN ('trial', 'active', 'read_only', 'suspended')");
+
+                            t.HasCheckConstraint("ck_entitlement_history_source", "source IN ('plan', 'addon', 'trial', 'promo', 'manual')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.ModuleCatalogItem", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<string[]>("DependsOn")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("depends_on")
+                        .HasDefaultValueSql("'{}'::text[]");
+
+                    b.Property<string[]>("Features")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("features")
+                        .HasDefaultValueSql("'{}'::text[]");
+
+                    b.Property<bool>("IsSellable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_sellable");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("Release")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("release");
+
+                    b.Property<string>("SectionCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("section_code");
+
+                    b.HasKey("Code")
+                        .HasName("pk_module_catalog");
+
+                    b.HasIndex("SectionCode")
+                        .HasDatabaseName("ix_module_catalog_section_code");
+
+                    b.ToTable("module_catalog", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_module_catalog_kind", "kind IN ('foundation', 'module', 'addon')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.PlanModuleDefault", b =>
+                {
+                    b.Property<string>("PlanCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("plan_code");
+
+                    b.Property<string>("ModuleCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("module_code");
+
+                    b.Property<bool>("Included")
+                        .HasColumnType("boolean")
+                        .HasColumnName("included");
+
+                    b.Property<string>("LimitsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("limits")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.HasKey("PlanCode", "ModuleCode")
+                        .HasName("pk_plan_module_defaults");
+
+                    b.HasIndex("ModuleCode")
+                        .HasDatabaseName("ix_plan_module_defaults_module_code");
+
+                    b.ToTable("plan_module_defaults", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_plan_module_defaults_plan", "plan_code IN ('starter', 'growth', 'enterprise')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.SectionCatalogItem", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_en");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Code")
+                        .HasName("pk_section_catalog");
+
+                    b.HasIndex("SortOrder")
+                        .HasDatabaseName("ix_section_catalog_sort_order");
+
+                    b.ToTable("section_catalog", "platform");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.TenantModuleEntitlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContractRef")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("contract_ref");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<string[]>("FeaturesAdd")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("features_add")
+                        .HasDefaultValueSql("'{}'::text[]");
+
+                    b.Property<string[]>("FeaturesRemove")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("features_remove")
+                        .HasDefaultValueSql("'{}'::text[]");
+
+                    b.Property<string>("LimitsOverrideJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("limits_override")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<string>("ModuleCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("module_code");
+
+                    b.Property<string>("PlanCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("plan_code");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("source");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tenant_module_entitlements");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_tenant_module_entitlements_tenant_id_id");
+
+                    b.HasIndex("EndsOn")
+                        .HasDatabaseName("ix_tenant_module_entitlements_ends_on")
+                        .HasFilter("ends_on IS NOT NULL");
+
+                    b.HasIndex("ModuleCode")
+                        .HasDatabaseName("ix_tenant_module_entitlements_module_code");
+
+                    b.HasIndex("TenantId", "ModuleCode")
+                        .IsUnique()
+                        .HasDatabaseName("uq_tenant_module_entitlements_tenant_module");
+
+                    b.HasIndex("TenantId", "Status")
+                        .HasDatabaseName("ix_tenant_module_entitlements_tenant_status");
+
+                    b.ToTable("tenant_module_entitlements", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_tenant_module_entitlements_dates", "ends_on IS NULL OR ends_on >= starts_on");
+
+                            t.HasCheckConstraint("ck_tenant_module_entitlements_source", "source IN ('plan', 'addon', 'trial', 'promo', 'manual')");
+
+                            t.HasCheckConstraint("ck_tenant_module_entitlements_status", "status IN ('trial', 'active', 'read_only', 'suspended')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.Permission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -410,6 +742,47 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_roles_kind", "kind IN ('system', 'custom')");
                         });
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.EntitlementHistoryEntry", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.TenantModuleEntitlement", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EntitlementId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_entitlement_history_entitlement_tenant_id");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.ModuleCatalogItem", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.SectionCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("SectionCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_module_catalog_section_catalog_section_code");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.PlanModuleDefault", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.ModuleCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("ModuleCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_plan_module_defaults_module_catalog_module_code");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.TenantModuleEntitlement", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.ModuleCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("ModuleCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tenant_module_entitlements_module_catalog_module_code");
                 });
 
             modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.ProjectMember", b =>
@@ -1264,6 +1637,12 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("default_locale");
 
+                    b.Property<long>("EntitlementsVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("entitlements_version");
+
                     b.Property<string>("NameAr")
                         .HasColumnType("text")
                         .HasColumnName("name_ar");
@@ -1314,6 +1693,47 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_tenants_status", "status in ('provisioning','active','trial','suspended','pending_deletion','deleted')");
                         });
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.EntitlementHistoryEntry", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.TenantModuleEntitlement", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EntitlementId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_entitlement_history_entitlement_tenant_id");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.ModuleCatalogItem", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.SectionCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("SectionCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_module_catalog_section_catalog_section_code");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.PlanModuleDefault", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.ModuleCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("ModuleCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_plan_module_defaults_module_catalog_module_code");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.TenantModuleEntitlement", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.ModuleCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("ModuleCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tenant_module_entitlements_module_catalog_module_code");
                 });
 
             modelBuilder.Entity("Construction.Platform.Core.Domain.Identity.ProjectMember", b =>
