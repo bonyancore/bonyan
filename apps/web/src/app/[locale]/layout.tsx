@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { fontVariables } from "@/lib/fonts";
 import { getDirection, locales, type Locale } from "@/i18n/locales";
+import { QueryProvider } from "@/lib/query/provider";
 import "../globals.css";
 
 /**
@@ -28,7 +29,9 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
   return (
     <html lang={locale} dir={getDirection(locale)} className={fontVariables}>
       <body>
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          <QueryProvider>{children}</QueryProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );
