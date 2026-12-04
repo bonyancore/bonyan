@@ -480,12 +480,12 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var first = await NewParty($"Al Noor Contracting {suffix}");
         var second = await NewParty($"Al Noor Contracting {suffix} Co");
 
+        // Creation already records the candidate, so the scan has nothing new to add.
         var scan = await client.PostAsync("/api/v1/core/parties/duplicates/scan", null);
         Assert.Equal(HttpStatusCode.OK, scan.StatusCode);
         var result = await scan.Content.ReadFromJsonAsync<PartyDuplicateScanResult>();
         Assert.NotNull(result);
-        Assert.True(result.CandidatesCreated >= 1,
-            $"Expected at least 1 candidate but got {result.CandidatesCreated}");
+        Assert.Equal(0, result.CandidatesCreated);
 
         // The candidate must carry a real trigram score and the similarity reason.
         var list = await client.GetAsync($"/api/v1/core/parties/{first.Id}/duplicates");
@@ -523,7 +523,91 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         cmd.CommandText = "SELECT COUNT(*) FROM core.party_duplicate_candidates WHERE tenant_id = @tenant";
         cmd.Parameters.AddWithValue("tenant", tenantId);
         var count = (long)(await cmd.ExecuteScalarAsync())!;
-        Assert.Equal(result.CandidatesCreated, (int)count);
+        Assert.True(count >= 1, $"Expected the similar-name pair to be persisted but found {count} row(s).");
+    }
+
+    [DockerFact]
+    public async Task BankAccountEvidence_Must_Be_A_Real_Scanned_File()
+    {
+        await using var factory = CreateFactory();
+        var (_, _, token) = await SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.PartyCreate,
+            CorePermissions.PartyView,
+            CorePermissions.PartyBankAccountManage);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var createdResponse = await client.PostAsJsonAsync("/api/v1/core/parties",
+            new CreatePartyRequest("company", "SA", NameEn: "Evidence Test", InitialStatus: "active"));
+        var created = (await createdResponse.Content.ReadFromJsonAsync<PartySummary>())!;
+
+        static string NewValidIban()
+        {
+            var body = "8000000060801016" + Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
+            var digits = new System.Text.StringBuilder();
+            foreach (var c in body + "SA00")
+                digits.Append(c >= 'A' ? (c - 'A' + 10).ToString(CultureInfo.InvariantCulture) : c.ToString());
+            var remainder = 0;
+            foreach (var ch in digits.ToString()) remainder = (remainder * 10 + (ch - '0')) % 97;
+            return "SA" + (98 - remainder).ToString("00", CultureInfo.InvariantCulture) + body;
+        }
+
+        // A made-up file id must be rejected, not stored as if it were proof.
+        var invented = await client.PostAsJsonAsync(
+            $"/api/v1/core/parties/{created.Id}/bank-accounts",
+            new AddPartyBankAccountRequest("Bank", "Acme", NewValidIban(), "SAR",
+                EvidenceFileId: Guid.NewGuid()));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, invented.StatusCode);
+        var problem = await invented.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("core.party_bank_account_evidence_not_found", problem.GetProperty("code").GetString());
+
+        // Nothing may have been persisted for the rejected attempt.
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM core.party_bank_accounts WHERE party_id = @id";
+        cmd.Parameters.AddWithValue("id", created.Id);
+        Assert.Equal(0L, (long)(await cmd.ExecuteScalarAsync())!);
+
+        // Without an evidence file the account is still accepted: evidence is optional, not mandatory.
+        var withoutEvidence = await client.PostAsJsonAsync(
+            $"/api/v1/core/parties/{created.Id}/bank-accounts",
+            new AddPartyBankAccountRequest("Bank", "Acme", NewValidIban(), "SAR"));
+        Assert.Equal(HttpStatusCode.Created, withoutEvidence.StatusCode);
+    }
+
+    [DockerFact]
+    public async Task Creating_A_Party_Detects_Similar_Names_Without_A_Manual_Scan()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, _, token) = await SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.PartyCreate,
+            CorePermissions.PartyView,
+            CorePermissions.PartyMerge);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var suffix = Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
+        var first = await client.PostAsJsonAsync("/api/v1/core/parties",
+            new CreatePartyRequest("company", "SA", NameEn: $"Beta Trading {suffix}", InitialStatus: "active"));
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        // No scan call here: creation itself must have produced the candidate.
+        var second = await client.PostAsJsonAsync("/api/v1/core/parties",
+            new CreatePartyRequest("company", "SA", NameEn: $"Beta Trading {suffix} LLC", InitialStatus: "active"));
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM core.party_duplicate_candidates WHERE tenant_id = @tenant";
+        cmd.Parameters.AddWithValue("tenant", tenantId);
+        var count = (long)(await cmd.ExecuteScalarAsync())!;
+        Assert.True(count >= 1, $"Expected creation to record a duplicate candidate but found {count}.");
     }
 
     [DockerFact]
