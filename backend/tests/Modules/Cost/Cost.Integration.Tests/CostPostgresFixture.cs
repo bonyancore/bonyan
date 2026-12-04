@@ -247,6 +247,88 @@ public sealed class CostPostgresFixture : IAsyncLifetime
         return (projectId, workPackageId, costCodeId, secondCostCodeId);
     }
 
+    /// <summary>
+    /// Seeds enough active work packages and postable cost codes that
+    /// <paramref name="workPackageCount"/> × <paramref name="costCodeCount"/> distinct
+    /// (work package, cost code) pairs exist, which is what the 5,000-line payload test needs
+    /// without seeding 5,000 rows of each.
+    /// </summary>
+    public async Task<(Guid ProjectId, IReadOnlyList<Guid> WorkPackageIds, IReadOnlyList<Guid> CostCodeIds)>
+        SeedBulkReferencesAsync(TenantId tenant, int workPackageCount, int costCodeCount)
+    {
+        var tenantContext = new SettableTenantContext();
+        tenantContext.SetTenant(tenant);
+
+        var options = new DbContextOptionsBuilder<CoreDbContext>()
+            .UseNpgsql(AdminConnectionString)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using var db = new CoreDbContext(options, tenantContext);
+
+        var projectId = Guid.CreateVersion7();
+        var project = Project.Create(
+            projectId,
+            tenant,
+            "PRJ-" + projectId.ToString("N")[^8..],
+            "مشروع الدفعة",
+            ProjectType.Commercial,
+            "SAR",
+            nameEn: "Bulk reference project",
+            clientPartyId: Guid.CreateVersion7(),
+            plannedStartDate: new DateOnly(2026, 1, 1),
+            plannedEndDate: new DateOnly(2026, 12, 31));
+        db.Projects.Add(project);
+
+        var workPackageIds = new List<Guid>(workPackageCount);
+
+        for (var index = 0; index < workPackageCount; index++)
+        {
+            var workPackageId = Guid.CreateVersion7();
+
+            // Work packages are unique per (tenant, project, trade, zone), so each one needs its own
+            // trade to coexist inside a single project.
+            var workPackage = WorkPackage.Create(
+                workPackageId,
+                tenant,
+                projectId,
+                ProjectStatus.Setup,
+                Guid.CreateVersion7(),
+                "WP-" + workPackageId.ToString("N")[^8..],
+                "حزمة أعمال",
+                "Bulk work package",
+                ProgressMethod.Quantity,
+                isTimeRelated: false);
+            workPackage.Activate();
+            db.WorkPackages.Add(workPackage);
+            workPackageIds.Add(workPackageId);
+        }
+
+        var costCodeIds = new List<Guid>(costCodeCount);
+
+        for (var index = 0; index < costCodeCount; index++)
+        {
+            var costCodeId = Guid.CreateVersion7();
+            var costCode = CostCode.Create(
+                costCodeId,
+                tenant,
+                "CC-" + costCodeId.ToString("N")[^8..],
+                "كود تكلفة",
+                "Bulk cost code",
+                level: 1,
+                path: "CC-" + costCodeId.ToString("N")[^8..],
+                sortOrder: index + 1,
+                isPostable: true,
+                category: CostCodeCategories.Material);
+            db.CostCodes.Add(costCode);
+            costCodeIds.Add(costCodeId);
+        }
+
+        await db.SaveChangesAsync();
+
+        return (projectId, workPackageIds, costCodeIds);
+    }
+
     private static string WithDatabase(NpgsqlConnectionStringBuilder builder, string database)
     {
         var copy = new NpgsqlConnectionStringBuilder(builder.ConnectionString) { Database = database };

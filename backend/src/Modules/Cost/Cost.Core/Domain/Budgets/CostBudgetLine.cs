@@ -98,6 +98,22 @@ public sealed class CostBudgetLine : ITenantScopedEntity
     /// <summary>Marks the references verified once the Core catalogue confirms them.</summary>
     public void MarkVerified() => ReferenceStatus = BudgetReferenceStatus.Verified;
 
+    /// <summary>
+    /// The line as it stood at approval, for the integration event. An approved budget is frozen,
+    /// so the snapshot and the stored row cannot disagree.
+    /// </summary>
+    public BudgetLineSnapshot ToSnapshot() => new(
+        WorkPackageId,
+        CostCodeId,
+        Material,
+        Labour,
+        Subcontract,
+        Equipment,
+        Other,
+        TotalAmount,
+        BudgetQty,
+        UnitCode);
+
     public bool HasAmount => TotalAmount > 0m;
 }
 

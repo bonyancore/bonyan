@@ -30,6 +30,11 @@ public static class CostInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, Outbox.ApprovalOutcomeConsumer>());
 
+        // CST-206: the budget integration events this module publishes, registered with the shared
+        // dispatcher so subscribers resolve the typed payload.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IOutboxEventTypeRegistration, Outbox.CostOutboxEventTypeRegistration>());
+
         services.AddDbContext<CostDbContext>((sp, o) => o
             .UseNpgsql(
                 config.GetConnectionString("Default"),

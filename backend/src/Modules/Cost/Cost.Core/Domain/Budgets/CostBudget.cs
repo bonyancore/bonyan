@@ -198,6 +198,10 @@ public sealed class CostBudget : ITenantScopedEntity, IAuditableEntity, IConcurr
         if (approvalInstanceId is { } instance)
             ApprovalInstanceId = instance;
 
+        var lines = _lines.Select(line => line.ToSnapshot()).ToList();
+
+        _domainEvents.Add(Version == 1
+            ? new BudgetApproved(Id, TenantId.Value, ProjectId, Version, TotalAmount, Currency, lines)
         _domainEvents.Add(Version == 1
             ? new BudgetApproved(Id, TenantId.Value, ProjectId, Version, TotalAmount, Currency)
             : new BudgetRevised(
@@ -208,6 +212,8 @@ public sealed class CostBudget : ITenantScopedEntity, IAuditableEntity, IConcurr
                 Version - 1,
                 ChangeReason ?? string.Empty,
                 TotalAmount,
+                Currency,
+                lines));
                 Currency));
     }
 
