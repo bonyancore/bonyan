@@ -234,9 +234,28 @@ internal sealed class PartyMergeService(
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         try
         {
-            var source = await db.Parties.SingleOrDefaultAsync(x => x.Id == sourcePartyId, ct).ConfigureAwait(false);
-            var target = await db.Parties.SingleOrDefaultAsync(x => x.Id == request.TargetPartyId, ct).ConfigureAwait(false);
+            var source = await db.Parties.Include(x => x.BankAccounts)
+                .SingleOrDefaultAsync(x => x.Id == sourcePartyId, ct).ConfigureAwait(false);
+            var target = await db.Parties.Include(x => x.BankAccounts)
+                .SingleOrDefaultAsync(x => x.Id == request.TargetPartyId, ct).ConfigureAwait(false);
             if (source is null || target is null) return FailMerge("Party not found.", conflict: true);
+
+            // Merging into a party that is itself merged would leave the source pointing at a record
+            // that no longer represents anything, and the chain would dead-end. Follow the chain to
+            // the party that is still live and merge into that one instead of refusing outright.
+            if (target.Status is PartyStatus.Merged)
+            {
+                var resolved = await ResolveMergeRootAsync(target, ct).ConfigureAwait(false);
+                if (resolved is null)
+                    return FailMerge(
+                        $"Party {target.PartyNo} is already merged and its merge target could not be resolved. " +
+                        "Pick a party that is still active.", conflict: true);
+
+                target = await db.Parties.Include(x => x.BankAccounts)
+                    .SingleAsync(x => x.Id == resolved.Value, ct).ConfigureAwait(false);
+            }
+
+            if (target.Id == source.Id) return FailMerge("A party cannot be merged into itself.", conflict: true);
 
             // Reassign real references that exist in this codebase today: projects point at a client party.
             var projects = await db.Projects
@@ -248,24 +267,65 @@ internal sealed class PartyMergeService(
                 project.ReassignClient(target.Id);
             }
 
+            // Bank accounts are payment data: they must follow the merge, not stay on the dead record.
+            var movedAccounts = target.AdoptBankAccountsFrom([.. source.BankAccounts]);
+
             source.MarkMergedInto(target.Id);
 
+            // Candidates that still point at either party are settled by this merge; leaving them open
+            // would keep asking a reviewer to compare a party that no longer exists on its own.
+            var candidates = await db.PartyDuplicateCandidates
+                .Where(c => c.Status == PartyDuplicateStatus.Open &&
+                            (c.PrimaryPartyId == source.Id || c.CandidatePartyId == source.Id ||
+                             c.PrimaryPartyId == target.Id || c.CandidatePartyId == target.Id))
+                .ToListAsync(ct).ConfigureAwait(false);
+
             var now = clock.UtcNow.UtcDateTime;
+            foreach (var candidate in candidates) candidate.Dismiss(actor, now);
+
             var log = new PartyMergeLog(
                 Guid.CreateVersion7(), tenant.Current, source.Id, target.Id,
-                source.PartyNo, target.PartyNo, request.Reason, projects.Count, actor, now);
+                source.PartyNo, target.PartyNo, request.Reason, projects.Count, actor, now,
+                movedAccounts, candidates.Count);
             db.PartyMergeLogs.Add(log);
 
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
 
-            return Result.Success(new PartyMergeResult(source.Id, target.Id, projects.Count, now));
+            return Result.Success(new PartyMergeResult(
+                source.Id, target.Id, projects.Count, movedAccounts, now));
         }
         catch (DomainRuleViolation ex)
         {
             await tx.RollbackAsync(ct).ConfigureAwait(false);
             return FailMerge(ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Walks the merge chain from a merged party to the party that is still live. Returns null when the
+    /// chain is broken (a target that no longer exists) or loops, so the caller can refuse rather than
+    /// merge into a dead end.
+    /// </summary>
+    private async Task<Guid?> ResolveMergeRootAsync(Party start, CancellationToken ct)
+    {
+        var seen = new HashSet<Guid> { start.Id };
+        var current = start;
+
+        // A merge chain is short by nature; the bound stops a corrupt cycle from spinning forever.
+        for (var hop = 0; hop < 16; hop++)
+        {
+            if (current.Status is not PartyStatus.Merged) return current.Id;
+            if (current.MergedIntoId is not { } nextId) return null;
+            if (!seen.Add(nextId)) return null;
+
+            var next = await db.Parties.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.Id == nextId, ct).ConfigureAwait(false);
+            if (next is null) return null;
+            current = next;
+        }
+
+        return null;
     }
 
     private static Result<PartyDuplicateCandidateSummary> Fail(string message, bool conflict = false)

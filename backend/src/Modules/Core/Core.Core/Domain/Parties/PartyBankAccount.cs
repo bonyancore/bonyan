@@ -135,4 +135,16 @@ public sealed class PartyBankAccount
         if (fileId == Guid.Empty) throw Party.Rule("core.party_bank_account_evidence_invalid");
         EvidenceFileId = fileId;
     }
+
+    /// <summary>
+    /// Moves this account under another party during a merge. Only the owner changes: the ciphertext,
+    /// the masked form, the fingerprint, the status and the verification trail all travel with it, so
+    /// a verified account stays verified and an audit of the account is not broken by the merge.
+    /// </summary>
+    internal void MoveToParty(Guid partyId)
+    {
+        if (partyId == Guid.Empty) throw Party.Rule("core.party_merge_invalid");
+        if (partyId == PartyId) return;
+        PartyId = partyId;
+    }
 }

@@ -169,6 +169,51 @@ public sealed class Party : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
         MergedIntoId = targetPartyId;
     }
 
+    /// <summary>
+    /// Moves every bank account of a party being merged into the target party, so the surviving party
+    /// keeps the payment details instead of leaving them stranded on a merged record.
+    ///
+    /// <para>
+    /// The fingerprint index is unique per tenant, so an account whose fingerprint the target already
+    /// holds cannot be moved. That duplicate is superseded and pointed at the target's live account
+    /// rather than dropped: the history stays complete and no verified account silently disappears.
+    /// </para>
+    /// </summary>
+    /// <returns>The number of accounts moved onto this party.</returns>
+    internal int AdoptBankAccountsFrom(IReadOnlyCollection<PartyBankAccount> incoming)
+    {
+        var moved = 0;
+        foreach (var account in incoming)
+        {
+            var existing = _bankAccounts.FirstOrDefault(a =>
+                a.IbanHash == account.IbanHash && a.Status != PartyBankAccountStatus.Superseded);
+
+            if (existing is not null)
+            {
+                // Same account on both sides. Keep the one that can actually be paid to: a rejected
+                // account on the target must not win over a verified account arriving from the source.
+                if (existing.Status is PartyBankAccountStatus.Rejected &&
+                    account.Status is PartyBankAccountStatus.Verified)
+                {
+                    existing.Supersede(account.Id);
+                    account.MoveToParty(Id);
+                    _bankAccounts.Add(account);
+                    moved++;
+                    continue;
+                }
+
+                account.Supersede(existing.Id);
+                continue;
+            }
+
+            account.MoveToParty(Id);
+            _bankAccounts.Add(account);
+            moved++;
+        }
+
+        return moved;
+    }
+
     private PartyBankAccount BankAccount(Guid accountId)
     {
         if (Status is PartyStatus.Merged) throw Rule("core.party_merged");
