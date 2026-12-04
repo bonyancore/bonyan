@@ -202,8 +202,6 @@ public sealed class CostBudget : ITenantScopedEntity, IAuditableEntity, IConcurr
 
         _domainEvents.Add(Version == 1
             ? new BudgetApproved(Id, TenantId.Value, ProjectId, Version, TotalAmount, Currency, lines)
-        _domainEvents.Add(Version == 1
-            ? new BudgetApproved(Id, TenantId.Value, ProjectId, Version, TotalAmount, Currency)
             : new BudgetRevised(
                 Id,
                 TenantId.Value,
@@ -214,7 +212,6 @@ public sealed class CostBudget : ITenantScopedEntity, IAuditableEntity, IConcurr
                 TotalAmount,
                 Currency,
                 lines));
-                Currency));
     }
 
     public void MarkRejected(string? reason, DateTimeOffset at)

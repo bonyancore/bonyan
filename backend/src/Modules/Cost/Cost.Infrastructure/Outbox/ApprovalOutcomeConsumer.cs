@@ -21,9 +21,9 @@ internal sealed class ApprovalOutcomeConsumer(
     ITenantSetter tenantSetter,
     IServiceScopeFactory scopeFactory,
     IClock clock) : IdempotentConsumer<ApprovalOutcomeEvent>(eventStore, tenantSetter)
-    IServiceScopeFactory scopeFactory) : IdempotentConsumer<ApprovalOutcomeEvent>(eventStore, tenantSetter)
 {
     public override string ConsumerName => "cost.budget_approval_outcome";
+    public override string ModuleCode => "cost";
 
     protected override async Task HandleInTransactionAsync(
         EventEnvelope<ApprovalOutcomeEvent> envelope,
