@@ -35,7 +35,6 @@ public sealed record BudgetApproved(
     decimal TotalAmount,
     string Currency,
     IReadOnlyList<BudgetLineSnapshot> Lines) : IBudgetDomainEvent;
-    string Currency) : IBudgetDomainEvent;
 
 /// <summary>Version ≥ 2 was approved: <c>cost.budget.revised.v1</c> once translated.</summary>
 public sealed record BudgetRevised(
@@ -48,4 +47,3 @@ public sealed record BudgetRevised(
     decimal TotalAmount,
     string Currency,
     IReadOnlyList<BudgetLineSnapshot> Lines) : IBudgetDomainEvent;
-    string Currency) : IBudgetDomainEvent;
