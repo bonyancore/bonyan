@@ -172,6 +172,18 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrenc
         Status = ProjectStatus.Cancelled;
     }
 
+    /// <summary>
+    /// Points the project at a different client party. Used when a party is merged into another one,
+    /// so historical projects follow the surviving record instead of dangling on a merged party.
+    /// </summary>
+    public void ReassignClient(Guid clientPartyId)
+    {
+        if (clientPartyId == Guid.Empty) throw new DomainRuleViolation("core.project_client_required");
+        if (Status is ProjectStatus.Closed or ProjectStatus.Cancelled)
+            throw new DomainRuleViolation("core.project_not_mutable");
+        ClientPartyId = clientPartyId;
+    }
+
     private static Project Build(
         Guid id,
         TenantId tenantId,
