@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Construction.Core.Infrastructure.Application;
 
-internal sealed class PartyService(CoreDbContext db, ICorePlatformGateway platform, IOutbox outbox, IClock clock, ITenantContext tenant) : IPartyService
+internal sealed class PartyService(CoreDbContext db, ICorePlatformGateway platform, IOutbox outbox, IClock clock, ITenantContext tenant, IPartyDuplicateDetector? detector = null) : IPartyService
 {
     public async Task<Result<PartySummary>> CreateAsync(Guid actor, CreatePartyRequest request, CancellationToken ct = default)
     {
@@ -39,7 +39,15 @@ internal sealed class PartyService(CoreDbContext db, ICorePlatformGateway platfo
             if (request.Identifiers is not null) foreach (var item in request.Identifiers) party.AddIdentifier(Parse<PartyIdentifierType>(item.IdType), item.Value, NormalizeIdentifier(item.Value), item.IssuedBy, item.ValidTo, item.FileId);
             if (request.Contacts is not null) foreach (var item in request.Contacts) party.AddContact(item.FullName, item.JobTitle, Parse<PartyContactType>(item.ContactType), item.Email, item.Phone, item.WhatsappPhone, Parse<PartyLanguage>(item.Language), item.IsPrimary);
             outbox.Publish(new PartyCreatedV1(party.Id, party.PartyNo, party.PartyKind.ToDbValue(), party.Status.ToDbValue(), "core"), actorId: actor);
-            await db.SaveChangesAsync(ct).ConfigureAwait(false); await tx.CommitAsync(ct).ConfigureAwait(false); return Result.Success(ToSummary(party));
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+
+            // Detect duplicates for the new party right away, so the review queue fills itself
+            // instead of waiting for someone to press a scan button. A failure here must not undo
+            // the creation: the party exists, and detection can be re-run at any time.
+            await DetectDuplicatesSafelyAsync(party.Id, actor, ct).ConfigureAwait(false);
+
+            return Result.Success(ToSummary(party));
         }
         catch (DomainRuleViolation ex) { await tx.RollbackAsync(ct); return Failure<PartySummary>(ex.Code, ex.Message); }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
@@ -53,6 +61,26 @@ internal sealed class PartyService(CoreDbContext db, ICorePlatformGateway platfo
                 : Failure<PartySummary>("core.party_duplicate_identifier",
                     $"This identifier is already registered to party {holder.Value.PartyNo} ({holder.Value.Name}). " +
                     "Use that record, or merge the two parties instead of creating a duplicate.", true);
+        }
+    }
+
+    /// <summary>
+    /// Runs duplicate detection for one party without letting a detection failure fail the caller's
+    /// operation. The party is already committed at this point, so swallowing the error is correct:
+    /// the scan is repeatable and the queue can be rebuilt at any time.
+    /// </summary>
+    private async Task DetectDuplicatesSafelyAsync(Guid partyId, Guid actor, CancellationToken ct)
+    {
+        if (detector is null) return;
+        try
+        {
+            await detector.DetectForPartyAsync(partyId, actor, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Deliberately swallowed: creation already succeeded and must not be reported as failed.
+            // The scan is repeatable, so a missed detection can be rebuilt by running it again.
+            _ = ex;
         }
     }
 

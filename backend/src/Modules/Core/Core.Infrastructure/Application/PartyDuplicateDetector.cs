@@ -70,14 +70,15 @@ internal sealed class PartyDuplicateDetector(
     {
         var parties = await db.Parties.AsNoTracking()
             .Where(p => p.Status != PartyStatus.Merged)
-            .Where(p => onlyPartyId == null || p.Id == onlyPartyId)
             .Select(p => new { p.Id, p.NormalizedName })
             .ToListAsync(ct).ConfigureAwait(false);
 
         if (parties.Count < 2) return [];
 
-        // Compare in the database: one row per qualifying pair, with the score PostgreSQL computed.
+        // When detecting for a single party, the comparison still needs the whole tenant as the
+        // other side, so the candidate set is filtered after scoring rather than before.
         var ids = parties.Select(p => p.Id).ToList();
+        var tenantId = tenant.Current.Value;
         var rows = await db.Database
             .SqlQueryRaw<SimilarPairRow>("""
                 SELECT a.id AS primary_id,
@@ -85,23 +86,25 @@ internal sealed class PartyDuplicateDetector(
                        similarity(a.normalized_name, b.normalized_name)::double precision AS score
                 FROM core.parties a
                 JOIN core.parties b ON a.id < b.id
-                WHERE a.tenant_id = current_setting('app.tenant_id')::uuid
-                  AND b.tenant_id = a.tenant_id
+                WHERE a.tenant_id = {0}
+                  AND b.tenant_id = {0}
                   AND a.status <> 'merged'
                   AND b.status <> 'merged'
-                  AND a.id = ANY({0})
-                  AND b.id = ANY({0})
-                  AND similarity(a.normalized_name, b.normalized_name) >= {1}
+                  AND a.id = ANY({1})
+                  AND b.id = ANY({1})
+                  AND similarity(a.normalized_name, b.normalized_name) >= {2}
                 ORDER BY similarity(a.normalized_name, b.normalized_name) DESC
-                LIMIT {2}
-                """, ids, SimilarityThreshold, MaxCandidatesPerScan)
+                LIMIT {3}
+                """, tenantId, ids, SimilarityThreshold, MaxCandidatesPerScan)
             .ToListAsync(ct).ConfigureAwait(false);
 
-        return [.. rows.Select(r => new Pair(
-            r.PrimaryId.CompareTo(r.CandidateId) < 0 ? r.PrimaryId : r.CandidateId,
-            r.PrimaryId.CompareTo(r.CandidateId) < 0 ? r.CandidateId : r.PrimaryId,
-            Math.Round((decimal)r.Score * 100m, 2),
-            ["similar_name"]))];
+        return [.. rows
+            .Where(r => onlyPartyId is null || r.PrimaryId == onlyPartyId || r.CandidateId == onlyPartyId)
+            .Select(r => new Pair(
+                r.PrimaryId.CompareTo(r.CandidateId) < 0 ? r.PrimaryId : r.CandidateId,
+                r.PrimaryId.CompareTo(r.CandidateId) < 0 ? r.CandidateId : r.PrimaryId,
+                Math.Round((decimal)r.Score * 100m, 2),
+                ["similar_name"]))];
     }
 
     private async Task<List<PartyDuplicateCandidateSummary>> PersistAsync(
