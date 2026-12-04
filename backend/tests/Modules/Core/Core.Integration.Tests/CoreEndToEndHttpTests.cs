@@ -252,6 +252,62 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     }
 
     [DockerFact]
+    public async Task FraudUnblock_RequiresOwnerExecutivePermission_AndPartyEventsAreTransactional()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, userId, token) = await SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.PartyCreate,
+            CorePermissions.PartyView,
+            CorePermissions.PartyApprove,
+            CorePermissions.PartyBlock,
+            CorePermissions.PartyUnblock);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var createdResponse = await client.PostAsJsonAsync(
+            "/api/v1/core/parties",
+            new CreatePartyRequest("company", "SA", NameEn: "Fraud Hold Test"));
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var created = await createdResponse.Content.ReadFromJsonAsync<PartySummary>();
+        Assert.NotNull(created);
+        var initialEtag = createdResponse.Headers.ETag?.Tag;
+        Assert.NotNull(initialEtag);
+
+        var blockRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/core/parties/{created.Id}/block")
+        {
+            Content = JsonContent.Create(new BlockPartyRequest("all", "fraud_suspected"))
+        };
+        blockRequest.Headers.TryAddWithoutValidation("If-Match", initialEtag);
+        var blockedResponse = await client.SendAsync(blockRequest);
+        Assert.Equal(HttpStatusCode.OK, blockedResponse.StatusCode);
+        var blockedEtag = blockedResponse.Headers.ETag?.Tag;
+        Assert.NotNull(blockedEtag);
+
+        var unblockRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/core/parties/{created.Id}/unblock")
+        {
+            Content = JsonContent.Create(new PartyReasonRequest("reviewed"))
+        };
+        unblockRequest.Headers.TryAddWithoutValidation("If-Match", blockedEtag);
+        var denied = await client.SendAsync(unblockRequest);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT type, actor_id FROM platform.outbox WHERE tenant_id = @tenant AND type IN ('core.party.created.v1', 'core.party.blocked.v1') ORDER BY occurred_at";
+        cmd.Parameters.AddWithValue("tenant", tenantId);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal("core.party.created.v1", reader.GetString(0));
+        Assert.Equal(userId, reader.GetGuid(1));
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal("core.party.blocked.v1", reader.GetString(0));
+        Assert.Equal(userId, reader.GetGuid(1));
+        Assert.False(await reader.ReadAsync());
+    }
+
+    [DockerFact]
     public async Task CorePermissions_AreSeededAndEnforcedOverHttp()
     {
         await using var factory = CreateFactory();
