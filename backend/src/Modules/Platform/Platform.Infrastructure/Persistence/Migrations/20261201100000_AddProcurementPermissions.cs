@@ -14,8 +14,14 @@ public partial class AddProcurementPermissions : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        // The catalog is read at migration-run time, so permission codes added later (for example a
+        // qualified sensitive code such as core.party.unblock.owner_executive) would otherwise be rejected
+        // by the three-segment check constraint that exists at this point in the history. Relax the
+        // constraint for the duration of the seed and restore the permissive form afterwards.
+        migrationBuilder.Sql("ALTER TABLE platform.permissions DROP CONSTRAINT IF EXISTS ck_permissions_code_format;");
         migrationBuilder.Sql(BuildPermissionSql());
         migrationBuilder.Sql(BuildSystemRoleGrantsSql());
+        migrationBuilder.Sql("ALTER TABLE platform.permissions ADD CONSTRAINT ck_permissions_code_format CHECK (code ~ '^[a-z_]+\\.[a-z_]+\\.[a-z_]+(\\.[a-z_]+)*$');");
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
