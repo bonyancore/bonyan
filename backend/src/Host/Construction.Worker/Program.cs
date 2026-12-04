@@ -1,8 +1,20 @@
 using Construction.Kernel.Tenancy;
+using Construction.Platform.Infrastructure.Audit;
 using Construction.Platform.Infrastructure.Entitlements;
 using Construction.Worker;
 
 var builder = Host.CreateApplicationBuilder(args);
+
+var backfillParse = AuditBackfillCli.ParseArgs(args);
+if (backfillParse.IsBackfillCommand)
+{
+    Environment.ExitCode = await AuditBackfillCli.ExecuteAsync(
+        args,
+        builder.Configuration,
+        Console.Out,
+        Console.Error);
+    return;
+}
 
 // Ambient tenant is set per job by JobRunner; default fails closed.
 builder.Services.AddSingleton<AsyncLocalTenantContext>();
