@@ -5,7 +5,6 @@ using Construction.Modules;
 using Construction.Platform;
 using Construction.Platform.Infrastructure;
 using Construction.Platform.Infrastructure.Jobs.Runner;
-using Construction.Core;
 using Construction.Cost;
 using Construction.Procurement;
 using Construction.Worker.Integration;

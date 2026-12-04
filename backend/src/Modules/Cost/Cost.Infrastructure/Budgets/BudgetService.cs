@@ -34,7 +34,7 @@ internal sealed class BudgetService(
         GetAsync(id, includeAmounts: true, cancellationToken);
 
     public async Task<Result<BudgetDto>> GetAsync(
-        Guid id, bool includeAmounts = true, CancellationToken cancellationToken = default)
+        Guid id, bool includeAmounts, CancellationToken cancellationToken = default)
     {
         var budget = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
         return budget is null
