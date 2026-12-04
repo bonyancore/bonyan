@@ -249,7 +249,7 @@ public sealed class CostPostgresFixture : IAsyncLifetime
 
     /// <summary>
     /// Seeds enough active work packages and postable cost codes that
-    /// <paramref name="workPackageCount"/> × <paramref name="costCodeCount"/> distinct
+    /// <paramref name="workPackageCount"/> x <paramref name="costCodeCount"/> distinct
     /// (work package, cost code) pairs exist, which is what the 5,000-line payload test needs
     /// without seeding 5,000 rows of each.
     /// </summary>
@@ -329,10 +329,33 @@ public sealed class CostPostgresFixture : IAsyncLifetime
         return (projectId, workPackageIds, costCodeIds);
     }
 
-    private static string WithDatabase(NpgsqlConnectionStringBuilder builder, string database)
+    /// <summary>
+    /// Returns the Core references already seeded for a tenant, without seeding again. Used when a test
+    /// opens a second scope against the same tenant (a parallel request, or a re-read).
+    /// </summary>
+    public async Task<(Guid ProjectId, Guid WorkPackageId, Guid CostCodeId, Guid SecondCostCodeId)>
+        FindCoreReferencesAsync(TenantId tenant)
     {
-        var copy = new NpgsqlConnectionStringBuilder(builder.ConnectionString) { Database = database };
-        return copy.ConnectionString;
+        var tenantContext = new SettableTenantContext();
+        tenantContext.SetTenant(tenant);
+
+        var options = new DbContextOptionsBuilder<CoreDbContext>()
+            .UseNpgsql(AdminConnectionString)
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using var db = new CoreDbContext(options, tenantContext);
+
+        var project = await db.Projects.AsNoTracking().FirstAsync();
+        var workPackage = await db.WorkPackages.AsNoTracking()
+            .Where(w => w.ProjectId == project.Id)
+            .FirstAsync();
+        var costCodes = await db.CostCodes.AsNoTracking()
+            .OrderBy(c => c.SortOrder)
+            .Take(2)
+            .ToListAsync();
+
+        return (project.Id, workPackage.Id, costCodes[0].Id, costCodes[1].Id);
     }
 
     /// <summary>Connection string for the application role pointed at the isolated database.</summary>
