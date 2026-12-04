@@ -390,6 +390,120 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     }
 
     [DockerFact]
+    public async Task PartyMerge_Moves_Bank_Accounts_To_The_Surviving_Party()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, _, token) = await SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.PartyCreate,
+            CorePermissions.PartyView,
+            CorePermissions.PartyMerge,
+            CorePermissions.PartyBankAccountManage,
+            CorePermissions.PartyBankAccountVerify);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        async Task<PartySummary> NewParty(string name)
+        {
+            var response = await client.PostAsJsonAsync("/api/v1/core/parties",
+                new CreatePartyRequest("company", "SA", NameEn: name, InitialStatus: "active"));
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<PartySummary>())!;
+        }
+
+        static string NewValidIban()
+        {
+            var body = "8000000060801016" + Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
+            var digits = new System.Text.StringBuilder();
+            foreach (var c in body + "SA00")
+                digits.Append(c >= 'A' ? (c - 'A' + 10).ToString(CultureInfo.InvariantCulture) : c.ToString());
+            var remainder = 0;
+            foreach (var ch in digits.ToString()) remainder = (remainder * 10 + (ch - '0')) % 97;
+            return "SA" + (98 - remainder).ToString("00", CultureInfo.InvariantCulture) + body;
+        }
+
+        var source = await NewParty("Merge Accounts Source");
+        var target = await NewParty("Merge Accounts Target");
+
+        // A verified account on the source is the case that matters: it is the payment detail.
+        var addResponse = await client.PostAsJsonAsync(
+            $"/api/v1/core/parties/{source.Id}/bank-accounts",
+            new AddPartyBankAccountRequest("Bank", "Source Co", NewValidIban(), "SAR"));
+        Assert.Equal(HttpStatusCode.Created, addResponse.StatusCode);
+        var added = (await addResponse.Content.ReadFromJsonAsync<PartyBankAccountSummary>())!;
+
+        var verifyResponse = await client.PostAsync(
+            $"/api/v1/core/parties/{source.Id}/bank-accounts/{added.Id}/verify", null);
+        Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
+
+        var mergeResponse = await client.PostAsJsonAsync(
+            $"/api/v1/core/parties/{source.Id}/merge",
+            new MergePartyRequest(target.Id, "Duplicate supplier record"));
+        Assert.Equal(HttpStatusCode.OK, mergeResponse.StatusCode);
+        var mergeResult = (await mergeResponse.Content.ReadFromJsonAsync<PartyMergeResult>())!;
+        Assert.Equal(1, mergeResult.ReassignedBankAccountCount);
+
+        // The surviving party must now own the account, still verified.
+        var targetAccounts = await client.GetAsync($"/api/v1/core/parties/{target.Id}/bank-accounts");
+        Assert.Equal(HttpStatusCode.OK, targetAccounts.StatusCode);
+        var list = (await targetAccounts.Content.ReadFromJsonAsync<List<PartyBankAccountSummary>>())!;
+        var moved = Assert.Single(list);
+        Assert.Equal(added.Id, moved.Id);
+        Assert.Equal("verified", moved.Status, ignoreCase: true);
+
+        // And the merged party must not still be holding it.
+        var sourceAccounts = await client.GetAsync($"/api/v1/core/parties/{source.Id}/bank-accounts");
+        var sourceList = await sourceAccounts.Content.ReadFromJsonAsync<List<PartyBankAccountSummary>>();
+        Assert.True(sourceList is null || sourceList.Count == 0,
+            "A merged party must not keep bank accounts after they move to the surviving party.");
+    }
+
+    [DockerFact]
+    public async Task PartyMerge_Into_An_Already_Merged_Party_Resolves_To_The_Live_Party()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, _, token) = await SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.PartyCreate,
+            CorePermissions.PartyView,
+            CorePermissions.PartyMerge);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        async Task<PartySummary> NewParty(string name)
+        {
+            var response = await client.PostAsJsonAsync("/api/v1/core/parties",
+                new CreatePartyRequest("company", "SA", NameEn: name, InitialStatus: "active"));
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<PartySummary>())!;
+        }
+
+        var a = await NewParty("Chain A");
+        var b = await NewParty("Chain B");
+        var c = await NewParty("Chain C");
+
+        // A merges into B, so B is the live party and A is dead.
+        var first = await client.PostAsJsonAsync($"/api/v1/core/parties/{a.Id}/merge",
+            new MergePartyRequest(b.Id, "A into B"));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        // B merges into C. The chain must not dead-end at B.
+        var second = await client.PostAsJsonAsync($"/api/v1/core/parties/{b.Id}/merge",
+            new MergePartyRequest(c.Id, "B into C"));
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+
+        // A third party merging into the dead B must land on C, the party that is still live.
+        var d = await NewParty("Chain D");
+        var third = await client.PostAsJsonAsync($"/api/v1/core/parties/{d.Id}/merge",
+            new MergePartyRequest(b.Id, "D into a merged party"));
+        Assert.Equal(HttpStatusCode.OK, third.StatusCode);
+        var result = (await third.Content.ReadFromJsonAsync<PartyMergeResult>())!;
+        Assert.Equal(c.Id, result.TargetPartyId);
+    }
+
+    [DockerFact]
     public async Task PartyMerge_Reassigns_Projects_And_Appends_Merge_Log()
     {
         await using var factory = CreateFactory();
