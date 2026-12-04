@@ -16,4 +16,16 @@ public static class CostPermissions
     /// amount field comes back omitted, not zeroed (CST-201 field-level visibility).
     /// </summary>
     public const string BudgetViewAmounts = "cost.budget.view_amounts";
+
+    // Periods (CST-205)
+
+    public const string PeriodView = "cost.period.view";
+    public const string PeriodPrepare = "cost.period.prepare";
+    public const string PeriodClose = "cost.period.close";
+
+    /// <summary>
+    /// Reopening a closed period is the one action that lets postings land in a month somebody already
+    /// signed off, so it carries its own permission and is marked sensitive.
+    /// </summary>
+    public const string PeriodReopen = "cost.period.reopen";
 }
