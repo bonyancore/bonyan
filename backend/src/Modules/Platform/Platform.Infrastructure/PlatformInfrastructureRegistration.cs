@@ -77,9 +77,13 @@ public static class PlatformInfrastructureRegistration
 
         // PLT-107: Dynamic RBAC authorization, double-key cache, policy provider, provisioning, and role management
         services.AddMemoryCache();
+        services.AddHttpContextAccessor();
         services.AddScoped<Construction.Platform.Core.Application.Identity.IAuthorizationContext, Identity.AuthorizationContext>();
         services.AddScoped<Construction.Platform.Core.Application.Identity.ITenantRoleProvisioner, Identity.TenantRoleProvisioner>();
         services.AddScoped<Construction.Platform.Core.Application.Identity.IRoleService, Identity.RoleService>();
+        // PLT-108: Project membership service and request-scoped IProjectContext
+        services.AddScoped<Construction.Platform.Core.Application.Identity.IProjectMembershipService, Identity.ProjectMembershipService>();
+        services.AddScoped<Construction.Platform.Contracts.Identity.IProjectContext, Identity.ProjectContext>();
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, Identity.PermissionAuthorizationHandler>();
         services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, Identity.PlatformAuthorizationPolicyProvider>();
 
@@ -119,8 +123,24 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<Construction.Platform.Core.Application.Files.IFileService,
             Construction.Platform.Infrastructure.Files.PostgresFileService>();
 
-        services.AddScoped<Construction.Platform.Core.Application.Audit.IAuditLog,
-            Construction.Platform.Infrastructure.Audit.PostgresAuditLog>();
+        // PLT-109: Append-only hash-chained audit writer, query/verify service, record-level access, and backfill runner.
+        services.AddOptions<Audit.AuditOptions>()
+            .Bind(config.GetSection(Audit.AuditOptions.SectionName));
+        services.AddScoped<Audit.PostgresAuditLog>();
+        services.AddScoped<Construction.Platform.Core.Application.Audit.IAuditLog>(
+            sp => sp.GetRequiredService<Audit.PostgresAuditLog>());
+        services.AddScoped<Construction.Platform.Contracts.Audit.IAuditWriter>(
+            sp => sp.GetRequiredService<Audit.PostgresAuditLog>());
+        services.AddScoped<Construction.Kernel.Audit.IAuditTrailWriter>(
+            sp => sp.GetRequiredService<Audit.PostgresAuditLog>());
+        services.AddScoped<Construction.Platform.Core.Application.Audit.IAuditQueryService,
+            Audit.PostgresAuditQueryService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Audit.IAuditRecordAccessChecker,
+            Audit.PlatformAuditRecordAccessChecker>());
+        services.AddScoped<Construction.Platform.Core.Application.Audit.IAuditRecordAccessEvaluator,
+            Audit.CompositeAuditRecordAccessChecker>();
+        services.AddScoped<Audit.AuditChainBackfillRunner>();
         services.AddScoped<Construction.Platform.Core.Application.NumberSeries.INumberSeriesStore,
             Construction.Platform.Infrastructure.NumberSeries.PostgresNumberSeriesStore>();
         services.AddSingleton<Construction.Platform.Core.Application.NumberSeries.INumberAllocator,
@@ -139,10 +159,7 @@ public static class PlatformInfrastructureRegistration
                     "__ef_migrations_history",
                     PlatformDbContext.Schema))
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(
-                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
-                sp.GetRequiredService<TenantSessionInterceptor>(),
-                sp.GetRequiredService<TenantTransactionInterceptor>()));
+            .AddPersistenceInterceptors(sp));
 
         // Transactional outbox writer shares the module DbContext / caller transaction.
         services.AddScoped<IOutbox>(sp => new EfOutboxWriter(
@@ -183,6 +200,7 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJob, Imports.Jobs.ImportParseJob>();
         services.AddSingleton<IJob, Imports.Jobs.ImportPurgeJob>();
         services.AddHostedService<Imports.ImportTypeSynchronizer>();
+        services.AddSingleton<IJob, AuditChainVerifyJob>();
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Identity.SensitivePermissionGrantedEvent>,
@@ -244,6 +262,9 @@ public static class PlatformInfrastructureRegistration
         registry.RegisterEventType(
             Identity.SensitivePermissionGrantedEvent.EventTypeName,
             typeof(Identity.SensitivePermissionGrantedEvent));
+        registry.RegisterEventType(
+            AuditChainBrokenEvent.EventTypeName,
+            typeof(AuditChainBrokenEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.ApprovedEventType, typeof(ApprovalOutcomeEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.RejectedEventType, typeof(ApprovalOutcomeEvent));
     }

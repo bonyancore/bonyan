@@ -67,12 +67,20 @@ public static class AuthEndpoints
         group.MapPost("/logout", async (
             [FromServices] IIdentityService identityService,
             ClaimsPrincipal user,
+            HttpContext httpContext,
             CancellationToken ct) =>
         {
             var userIdStr = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
             if (!Guid.TryParse(userIdStr, out var userGuid))
             {
                 return Results.Unauthorized();
+            }
+
+            TenantId? tenantId = null;
+            var tenantIdStr = user.FindFirst("tid")?.Value;
+            if (Guid.TryParse(tenantIdStr, out var tenantGuid) && tenantGuid != Guid.Empty)
+            {
+                tenantId = TenantId.From(tenantGuid);
             }
 
             Guid? familyId = null;
@@ -82,7 +90,16 @@ public static class AuthEndpoints
                 familyId = parsedFamilyId;
             }
 
-            var result = await identityService.LogoutAsync(UserId.From(userGuid), familyId, ct);
+            var ip = httpContext.Connection.RemoteIpAddress?.ToString();
+            var userAgent = httpContext.Request.Headers.UserAgent.ToString();
+
+            var result = await identityService.LogoutAsync(
+                UserId.From(userGuid),
+                tenantId,
+                familyId,
+                ip,
+                userAgent,
+                ct);
             if (result.IsFailure)
             {
                 return MapErrorToResult(result.Error);

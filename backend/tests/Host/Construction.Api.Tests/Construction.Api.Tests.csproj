@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Host\Construction.Api\Construction.Api.csproj" />
+    <ProjectReference Include="..\..\..\src\Host\Construction.Worker\Construction.Worker.csproj" Aliases="WorkerHost" />
   </ItemGroup>
 
   <ItemGroup>

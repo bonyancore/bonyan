@@ -24,6 +24,7 @@ public sealed class PlatformDbContext(
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<RoleLimit> RoleLimits => Set<RoleLimit>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
     public DbSet<ProcessedEvent> ProcessedEvents => Set<ProcessedEvent>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<JobRun> JobRuns => Set<JobRun>();

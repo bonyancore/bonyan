@@ -126,6 +126,16 @@ public sealed class ProjectIntegrationTests(CorePostgresFixture fixture)
 
 public sealed class TestCorePlatformGateway : ICorePlatformGateway
 {
+    public Task<string> AllocatePartyNumberAsync(
+        System.Data.Common.DbConnection connection,
+        System.Data.Common.DbTransaction transaction,
+        Guid recordId,
+        CancellationToken cancellationToken = default)
+    {
+        var number = $"PTY-{Guid.NewGuid():N}"[..12];
+        return Task.FromResult(number);
+    }
+
     public Task<string> AllocateProjectNumberAsync(
         System.Data.Common.DbConnection connection,
         System.Data.Common.DbTransaction transaction,

@@ -1,0 +1,1526 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Construction Connect</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Big+Shoulders+Display:wght@700;800;900&family=Cairo:wght@600;800&family=Caveat:wght@600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root {
+  --paper: #E7EBEE;
+  --paper-2: #D9E0E6;
+  --surface: #F3F5F7;
+  --ink: #0F1B26;
+  --ink-2: #465A6E;
+  --rule: #B4C0CB;
+  --steel: #2D607F;
+  --signal: #EF6B1E;
+  --signal-text: #B4460A;
+  --on-signal: #0F1B26;
+  --pencil: #C4382A;
+  --ok: #2A7A4C;
+  --warn: #A86A08;
+  --crit: #BF3A2B;
+  --display: 'Big Shoulders Display', 'Cairo', sans-serif;
+  --body: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', 'IBM Plex Sans Arabic', monospace;
+  --hand: 'Caveat', 'Aref Ruqaa', cursive;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0B1721;
+    --paper-2: #102232;
+    --surface: #122637;
+    --ink: #E8EEF3;
+    --ink-2: #97A9BA;
+    --rule: #2A435B;
+    --steel: #6DA9D0;
+    --signal: #FF7B33;
+    --signal-text: #FF9150;
+    --on-signal: #0B1721;
+    --pencil: #FF7A66;
+    --ok: #52C285;
+    --warn: #E3A23B;
+    --crit: #FF7A66;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0B1721;
+  --paper-2: #102232;
+  --surface: #122637;
+  --ink: #E8EEF3;
+  --ink-2: #97A9BA;
+  --rule: #2A435B;
+  --steel: #6DA9D0;
+  --signal: #FF7B33;
+  --signal-text: #FF9150;
+  --on-signal: #0B1721;
+  --pencil: #FF7A66;
+  --ok: #52C285;
+  --warn: #E3A23B;
+  --crit: #FF7A66;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--rule) 32%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--rule) 32%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+  color: var(--ink);
+  font: 400 16px/1.6 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--paper);
+  z-index: 40;
+}
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+h1, h2, h3, p, dl, dd, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-wrap: balance;
+}
+html[lang="ar"] h1, html[lang="ar"] h2, html[lang="ar"] h3 {
+  text-transform: none;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+html[lang="ar"] .tag, html[lang="ar"] th, html[lang="ar"] .lbl { letter-spacing: 0; text-transform: none; }
+h1 { font-size: clamp(2.9rem, 6.4vw, 5.6rem); }
+h2 { font-size: clamp(2.1rem, 4.4vw, 3.6rem); }
+h3 { font-size: 1.55rem; }
+em { font-style: normal; background: linear-gradient(transparent 64%, color-mix(in srgb, var(--signal) 45%, transparent) 64%); }
+.wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.tag, .lbl {
+  font: 500 0.74rem/1.2 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.tag::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-inline-end: 10px; background: var(--signal); }
+.note {
+  font-family: var(--hand);
+  font-weight: 600;
+  font-size: 1.45rem;
+  line-height: 1.15;
+  color: var(--pencil);
+  transform: rotate(-2.2deg);
+  display: inline-block;
+}
+html[lang="ar"] .note { font-size: 1.25rem; line-height: 1.5; }
+.top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 30;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+.bar { display: flex; align-items: center; gap: 20px; min-height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 800 1.35rem/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; }
+.brand svg { width: 28px; height: 28px; flex: none; }
+.nav { display: flex; gap: 24px; margin-inline-start: auto; }
+.nav a { text-decoration: none; font-weight: 500; font-size: 0.95rem; color: var(--ink-2); padding-block: 6px; border-bottom: 2px solid transparent; }
+.nav a:hover { color: var(--ink); border-color: var(--signal); }
+.ctl { display: flex; align-items: center; gap: 8px; }
+.icon-btn, .pill-btn { height: 38px; border: 1.5px solid var(--ink); background: transparent; cursor: pointer; display: inline-grid; place-items: center; border-radius: 2px; }
+.icon-btn { width: 38px; }
+.pill-btn { padding-inline: 12px; font-weight: 600; font-size: 0.9rem; }
+.icon-btn:hover, .pill-btn:hover { background: var(--ink); color: var(--paper); }
+.icon-btn svg { width: 18px; height: 18px; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0.85rem 1.3rem;
+  min-height: 48px;
+  font-weight: 600;
+  text-decoration: none;
+  background: transparent;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.btn:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.btn-primary { background: var(--signal); color: var(--on-signal); box-shadow: 4px 4px 0 var(--ink); }
+.btn-primary:hover { background: var(--signal); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+.btn-primary:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+html[dir="rtl"] .btn-primary { box-shadow: -4px 4px 0 var(--ink); }
+html[dir="rtl"] .btn-primary:hover { box-shadow: -5px 5px 0 var(--ink); }
+html[dir="rtl"] .btn-primary:active { box-shadow: -1px 1px 0 var(--ink); }
+.btn-sm { min-height: 38px; padding: 0.4rem 0.95rem; font-size: 0.9rem; box-shadow: none !important; }
+.btn:disabled { opacity: 0.55; cursor: progress; }
+.sheet { padding-block: clamp(3rem, 7vw, 6rem); border-top: 1px solid var(--rule); }
+.sheet-head { display: grid; gap: 16px; max-width: 760px; margin-bottom: clamp(1.8rem, 4vw, 3rem); }
+.sheet-head p { color: var(--ink-2); font-size: 1.08rem; max-width: 62ch; }
+.hero { padding-block: clamp(2rem, 5vw, 4rem) clamp(2.5rem, 6vw, 5rem); border-top: 0; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
+.hero-copy { display: grid; gap: 22px; min-width: 0; }
+.hero-copy .lead { font-size: 1.12rem; color: var(--ink-2); max-width: 54ch; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 14px; }
+.proof { font: 500 0.78rem/1.5 var(--mono); color: var(--ink-2); letter-spacing: 0.04em; }
+.stage {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  max-height: 640px;
+  width: 100%;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border: 1px solid var(--ink-2);
+  outline: 1px solid var(--rule);
+  outline-offset: 6px;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.stage:active { cursor: grabbing; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
+.stage .tag { position: absolute; inset-block-start: 14px; inset-inline-start: 16px; }
+.stage .hint { position: absolute; inset-block-start: 36px; inset-inline-end: 18px; display: flex; align-items: flex-start; gap: 6px; pointer-events: none; max-width: 52%; }
+.stage .hint svg { width: 44px; height: 38px; flex: none; margin-top: 18px; color: var(--pencil); }
+html[dir="rtl"] .stage .hint svg { transform: scaleX(-1); }
+.dim { position: absolute; inset-inline-start: 14px; inset-block: 22% 12%; width: 14px; border-top: 1px solid var(--ink-2); border-bottom: 1px solid var(--ink-2); pointer-events: none; }
+.dim::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 6px; border-inline-start: 1px solid var(--ink-2); }
+.dim span { position: absolute; inset-block-start: 50%; inset-inline-start: 18px; font: 500 0.68rem var(--mono); color: var(--ink-2); writing-mode: vertical-rl; transform: translateY(-50%) rotate(180deg); letter-spacing: 0.08em; }
+.no-gl-msg { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; font: 500 0.85rem var(--mono); color: var(--ink-2); }
+.stage.no-gl .no-gl-msg { display: grid; }
+.pkg { background: var(--surface); border: 1px solid var(--rule); padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.pkg-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.pkg-top h3 { font-size: 1.25rem; }
+.pk-list { display: grid; gap: 4px; }
+.pk { display: grid; grid-template-columns: minmax(0, 11rem) 1fr 3rem; align-items: center; gap: 12px; padding: 8px 10px; background: transparent; border: 1px solid transparent; border-inline-start: 3px solid transparent; cursor: pointer; text-align: start; }
+.pk:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.pk.on { border-color: var(--rule); border-inline-start-color: var(--signal); background: var(--paper); }
+.pk-n { font-weight: 500; font-size: 0.92rem; overflow-wrap: anywhere; }
+.pk-p { font: 500 0.82rem var(--mono); text-align: end; }
+.pk-bar { position: relative; height: 8px; background: var(--paper-2); }
+.pk-bar i { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--steel); }
+.pk-bar b { position: absolute; inset-block: -4px; width: 2px; background: var(--signal-text); }
+.pd-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pd-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.pd-g dt { font: 500 0.7rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+html[lang="ar"] .pd-g dt { text-transform: none; letter-spacing: 0; }
+.pd-g dd { font: 800 1.7rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 0.74rem var(--mono); padding: 3px 9px; border: 1px solid currentColor; border-radius: 2px; }
+.chip.ok { color: var(--ok); }
+.chip.warn { color: var(--warn); }
+.chip.crit { color: var(--crit); }
+.pkg-legend { font-size: 0.85rem; color: var(--ink-2); }
+.demo { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--rule); padding: 20px; min-width: 0; }
+.form { display: grid; gap: 14px; }
+.field { display: grid; gap: 6px; }
+.field input, .field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink-2);
+  border-radius: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.field input:focus, .field select:focus { border-color: var(--signal); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 35%, transparent); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.steps { display: grid; gap: 8px; margin-top: 6px; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; font-size: 0.9rem; color: var(--ink-2); }
+.steps li::before { content: ""; flex: none; width: 18px; height: 18px; margin-top: 2px; border: 1.5px solid var(--ink-2); display: grid; place-items: center; font: 500 0.7rem/1 var(--mono); }
+.steps li.active { color: var(--ink); }
+.steps li.active::before { border-color: var(--signal); background: color-mix(in srgb, var(--signal) 35%, transparent); animation: blink 0.7s steps(2) infinite; }
+.steps li.done { color: var(--ink); }
+.steps li.done::before { content: "✓"; background: var(--ok); border-color: var(--ok); color: var(--paper); }
+@keyframes blink { 50% { background: transparent; } }
+.result { display: grid; gap: 16px; transition: opacity 0.2s; }
+.result.busy { opacity: 0.35; }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--rule); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-variant-numeric: tabular-nums; }
+th { font: 500 0.7rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); text-align: start; padding: 10px 14px; border-bottom: 1px solid var(--ink-2); white-space: nowrap; }
+td { padding: 12px 14px; border-bottom: 1px solid var(--rule); font-size: 0.93rem; vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+tr.rec td { background: color-mix(in srgb, var(--signal) 14%, transparent); }
+tr.rec td:first-child { box-shadow: inset 4px 0 0 var(--signal); }
+html[dir="rtl"] tr.rec td:first-child { box-shadow: inset -4px 0 0 var(--signal); }
+tr.bad td { color: var(--ink-2); }
+.sum { font-size: 1.08rem; max-width: 70ch; }
+.sum strong { font-weight: 600; }
+.decide { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.decide .state { font: 500 0.85rem var(--mono); color: var(--ink-2); flex: 1 1 14rem; }
+.chain { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin-top: clamp(1.5rem, 3vw, 2.4rem); }
+.node { position: relative; padding: 16px 14px 16px 0; display: grid; gap: 6px; align-content: start; min-width: 0; }
+html[dir="rtl"] .node { padding: 16px 0 16px 14px; }
+.node::before { content: ""; width: 14px; height: 14px; border: 2px solid var(--ink-2); background: var(--paper); position: relative; z-index: 1; }
+.node::after { content: ""; position: absolute; inset-inline: 14px 0; inset-block-start: 22px; border-top: 2px dashed var(--rule); }
+.node:last-child::after { display: none; }
+.node.on::before { background: var(--signal); border-color: var(--ink); }
+.node.on::after { border-top: 2px solid var(--signal); }
+.node .nv { font: 500 0.82rem/1.45 var(--mono); color: var(--ink-2); overflow-wrap: anywhere; }
+.node.on .nv { color: var(--ink); }
+.node .nn { font-weight: 600; }
+.calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: stretch; }
+.calc .form { grid-template-columns: 1fr 1fr; }
+.out { display: grid; gap: 18px; align-content: start; }
+.big { font: 900 clamp(3rem, 6vw, 4.8rem)/0.95 var(--display); font-variant-numeric: tabular-nums; }
+.big small { font: 500 0.9rem var(--mono); margin-inline-start: 8px; color: var(--ink-2); letter-spacing: 0.04em; }
+.out-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.out-row div { border-top: 2px solid var(--ink); padding-top: 8px; }
+.out-row .v { font: 800 1.7rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.split { display: flex; height: 12px; background: var(--paper-2); }
+.split i { display: block; height: 100%; transition: width 0.3s; }
+.split .a { background: var(--steel); }
+.split .b { background: var(--signal); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: var(--ink-2); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-inline-end: 8px; }
+.legend .a::before { background: var(--steel); }
+.legend .b::before { background: var(--signal); }
+.life { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: start; }
+.tabs { display: grid; gap: 0; border: 1px solid var(--rule); background: var(--surface); }
+.tab { text-align: start; padding: 12px 16px; background: transparent; border: 0; border-bottom: 1px solid var(--rule); border-inline-start: 4px solid transparent; cursor: pointer; font-weight: 500; display: flex; gap: 12px; align-items: baseline; }
+.tab:last-child { border-bottom: 0; }
+.tab:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.tab[aria-selected="true"] { background: var(--paper); border-inline-start-color: var(--signal); font-weight: 600; }
+.tab span { font: 500 0.72rem var(--mono); color: var(--ink-2); }
+.life-body { display: grid; gap: 22px; }
+.life-body h3 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.cols p { font-size: 1.02rem; margin-top: 8px; }
+.cols .auto p { padding-inline-start: 14px; border-inline-start: 3px solid var(--signal); }
+.recs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.recs span { font: 500 0.8rem var(--mono); border: 1px solid var(--ink-2); padding: 4px 10px; border-radius: 2px; background: var(--surface); }
+.recs i { font-style: normal; color: var(--ink-2); }
+html[dir="rtl"] .recs i { display: inline-block; transform: scaleX(-1); }
+.roles { display: grid; gap: 22px; }
+.role-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.role-tabs button { padding: 10px 16px; background: transparent; border: 1.5px solid var(--ink); border-radius: 2px; cursor: pointer; font-weight: 500; min-height: 44px; }
+.role-tabs button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.role-tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.role-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: start; }
+.role-body h3 { font-size: clamp(2rem, 4vw, 3rem); margin-top: 10px; }
+.morning { display: grid; gap: 0; border: 1px solid var(--rule); background: var(--surface); }
+.morning li { padding: 14px 18px; border-bottom: 1px solid var(--rule); display: flex; gap: 14px; align-items: baseline; }
+.morning li:last-child { border-bottom: 0; }
+.morning li::before { content: ""; flex: none; width: 10px; height: 10px; border: 2px solid var(--steel); }
+.extra { color: var(--ink-2); max-width: 70ch; }
+.sched-wrap { overflow-x: auto; border: 1px solid var(--ink-2); background: var(--surface); }
+.sched td:first-child { font-weight: 600; width: 32%; }
+.sched td { padding: 14px 16px; }
+.final { text-align: start; display: grid; gap: 22px; justify-items: start; }
+.final h2 { font-size: clamp(2.6rem, 7vw, 5.4rem); max-width: 14ch; }
+.final p { max-width: 54ch; font-size: 1.12rem; color: var(--ink-2); }
+.foot { border-top: 1px solid var(--ink-2); padding-block: 28px; }
+.title-block { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--ink-2); background: var(--surface); }
+.title-block div { padding: 10px 14px; border-inline-end: 1px solid var(--rule); display: grid; gap: 2px; }
+.title-block div:last-child { border-inline-end: 0; }
+.title-block b { font-weight: 600; }
+.fineprint { margin-top: 14px; font-size: 0.82rem; color: var(--ink-2); }
+@media (max-width: 960px) {
+  .hero-grid, .demo, .calc, .life, .role-body { grid-template-columns: minmax(0, 1fr); }
+  .nav { display: none; }
+  .ctl { margin-inline-start: auto; }
+  .tabs { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+}
+@media (max-width: 640px) {
+  .chain { grid-template-columns: minmax(0, 1fr); }
+  .node { padding: 4px 0 18px 30px; }
+  html[dir="rtl"] .node { padding: 4px 30px 18px 0; }
+  .node::before { position: absolute; inset-inline-start: 0; inset-block-start: 6px; }
+  .node::after { inset-inline: auto; inset-inline-start: 6px; inset-block: 22px 0; border-top: 0; border-inline-start: 2px dashed var(--rule); }
+  .node.on::after { border-top: 0; border-inline-start: 2px solid var(--signal); }
+  .cols, .calc .form, .out-row { grid-template-columns: minmax(0, 1fr); }
+  .title-block { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .title-block div:nth-child(2) { border-inline-end: 0; }
+  .title-block div:nth-child(-n+2) { border-bottom: 1px solid var(--rule); }
+  .pk { grid-template-columns: minmax(0, 8rem) 1fr 2.6rem; gap: 8px; }
+  .stage .hint { max-width: 60%; }
+  .nav-cta { display: none; }
+  .tabs { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { animation: none !important; transition: none !important; }
+}
+.way { display: grid; gap: 14px; align-content: start; }
+.way-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hops { display: grid; gap: 0; }
+.hop { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--rule); transition: opacity 0.3s; }
+.hop:first-child { border-top: 0; }
+.hop.dim { opacity: 0.16; }
+.hop-n { width: 26px; height: 26px; border: 1.5px solid var(--ink); display: grid; place-items: center; font: 500 0.78rem var(--mono); }
+.hop-tool { font: 500 0.72rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+html[lang="ar"] .hop-tool { letter-spacing: 0; text-transform: none; }
+.hop-do { font-size: 0.95rem; margin-top: 2px; }
+.hop-break { font-family: var(--hand); font-weight: 600; font-size: 1.2rem; line-height: 1.2; color: var(--pencil); margin-top: 2px; }
+html[lang="ar"] .hop-break { font-size: 1.08rem; line-height: 1.5; }
+.way-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.way-new { font: 500 0.82rem/1.5 var(--mono); padding-top: 12px; border-top: 2px solid var(--ink); }
+.probs { display: grid; border-bottom: 1px solid var(--ink-2); }
+.prob { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) auto; gap: 14px 32px; padding-block: 22px; border-top: 1px solid var(--ink-2); align-items: start; }
+.prob h3 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); }
+.prob p { color: var(--ink-2); }
+.prob .cost { color: var(--ink); font-weight: 500; margin-top: 8px; }
+.go { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 40px; background: transparent; border: 1.5px solid var(--ink); border-radius: 2px; cursor: pointer; font-weight: 500; font-size: 0.9rem; white-space: nowrap; }
+.go:hover { background: var(--signal); color: var(--on-signal); }
+.solution { display: grid; grid-template-columns: minmax(0, 540px) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
+.hub { position: relative; width: 100%; max-width: 540px; aspect-ratio: 1 / 1; margin-inline: auto; }
+.hub svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hub-core { position: absolute; inset-block-start: 50%; inset-inline-start: 50%; width: 34%; aspect-ratio: 1 / 1; transform: translate(-50%, -50%); border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); display: grid; place-content: center; text-align: center; padding: 8px; gap: 4px; }
+html[dir="rtl"] .hub-core { transform: translate(50%, -50%); }
+.hub-core b { font: 800 clamp(0.95rem, 2.4vw, 1.35rem)/1.05 var(--display); text-transform: uppercase; }
+html[lang="ar"] .hub-core b { text-transform: none; line-height: 1.3; }
+.hub-core span { font: 500 0.64rem/1.3 var(--mono); color: var(--ink-2); }
+.hub-node { position: absolute; width: 42px; height: 42px; transform: translate(-50%, -50%); border: 2px solid var(--ink); background: var(--surface); border-radius: 2px; font: 500 0.8rem var(--mono); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.hub-node:hover { background: color-mix(in srgb, var(--signal) 30%, var(--surface)); }
+.hub-node[aria-pressed="true"] { background: var(--signal); color: var(--on-signal); }
+.hub-node i { position: absolute; inset-block-start: 100%; inset-inline-start: 50%; transform: translateX(-50%); margin-top: 5px; width: 6rem; text-align: center; font: 500 0.72rem/1.25 var(--body); font-style: normal; color: var(--ink); pointer-events: none; }
+html[dir="rtl"] .hub-node i { transform: translateX(50%); }
+.ai-strip { margin-top: clamp(1.8rem, 4vw, 3rem); border: 1.5px dashed var(--ink-2); padding: 16px 20px; display: grid; gap: 6px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.ai-strip p:last-child { max-width: 80ch; }
+.cmp-key { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 0.85rem; color: var(--ink-2); margin-bottom: 12px; }
+.cmp-key span { display: inline-flex; align-items: center; gap: 8px; }
+.cmp-wrap { overflow-x: auto; border: 1px solid var(--ink-2); background: var(--surface); }
+.cmp { min-width: 760px; }
+.cmp th, .cmp td { padding: 12px 14px; vertical-align: middle; }
+.cmp thead th { text-align: center; vertical-align: bottom; letter-spacing: 0; text-transform: none; font: 600 0.88rem/1.25 var(--body); color: var(--ink); white-space: normal; }
+.cmp thead th:first-child { text-align: start; }
+.cmp thead button { width: 100%; background: transparent; border: 0; border-bottom: 3px solid transparent; padding: 6px 4px 8px; cursor: pointer; font-weight: 600; font-size: 0.88rem; line-height: 1.25; }
+.cmp thead button:hover { border-bottom-color: var(--rule); }
+.cmp thead button[aria-pressed="true"] { border-bottom-color: var(--ink); }
+.cmp td:not(:first-child) { text-align: center; }
+.cmp td:first-child { font-weight: 500; width: 34%; }
+.cmp .cc { background: color-mix(in srgb, var(--signal) 14%, transparent); }
+.cmp thead th.cc { border-top: 4px solid var(--signal); }
+.dot { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--ink); vertical-align: middle; border-radius: 50%; }
+.dot.y { background: var(--ink); }
+.dot.p { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+.dot.n { border-color: var(--ink-2); opacity: 0.55; }
+.cc .dot.y { background: var(--signal); }
+.cc .dot.p { background: linear-gradient(90deg, var(--signal) 50%, transparent 50%); }
+.cmp-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+.cmp-detail .panel { display: grid; gap: 14px; align-content: start; }
+.cmp-detail .panel.cc { border-top: 4px solid var(--signal); }
+.cmp-detail h3 { font-size: 1.5rem; }
+.cmp-detail p.b { margin-top: 2px; }
+@media (max-width: 960px) {
+  .solution { grid-template-columns: minmax(0, 1fr); }
+  .prob { grid-template-columns: minmax(0, 1fr); }
+  .go { justify-self: start; }
+}
+@media (max-width: 640px) {
+  .hub-node { width: 36px; height: 36px; font-size: 0.72rem; }
+  .hub-node i { display: none; }
+  .cmp-detail { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .bar { gap: 10px; }
+  .brand { font-size: 1.02rem; min-width: 0; gap: 8px; }
+  .brand span { overflow: hidden; text-overflow: ellipsis; }
+  .brand svg { width: 24px; height: 24px; }
+  .ctl { gap: 6px; flex: none; }
+}
+</style>
+
+<header class="top" id="top">
+  <div class="wrap bar">
+    <a class="brand" href="#top" aria-label="Construction Connect">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="2.5" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3"/><rect x="11.5" y="11.5" width="18" height="18" fill="var(--signal)" stroke="currentColor" stroke-width="3"/></svg>
+      <span>Construction Connect</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#problem" data-t="nav_prob"></a>
+      <a href="#solution" data-t="nav_sol"></a>
+      <a href="#automation" data-t="nav_auto"></a>
+      <a href="#compare" data-t="nav_cmp"></a>
+      <a href="#savings" data-t="nav_save"></a>
+    </nav>
+    <div class="ctl">
+      <button class="icon-btn" id="themeBtn" type="button" data-ta="aria_theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+      </button>
+      <button class="pill-btn" id="langBtn" type="button">عربي</button>
+      <a class="btn btn-primary btn-sm nav-cta" href="#start" data-t="nav_cta"></a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="sheet hero" id="problem">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="tag" data-t="hero_eye"></p>
+        <h1 data-h="hero_h1"></h1>
+        <p class="lead" data-t="hero_sub"></p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#breaks" data-t="hero_cta1"></a>
+          <a class="btn" href="#solution" data-t="hero_cta2"></a>
+        </div>
+        <p class="proof" data-t="hero_proof"></p>
+      </div>
+      <div class="way panel">
+        <div class="way-top">
+          <p class="lbl" data-t="way_t"></p>
+          <span class="chip crit" id="wayCount"></span>
+        </div>
+        <ol class="hops" id="hops"></ol>
+        <div class="way-foot">
+          <p class="note" data-t="way_hand"></p>
+          <button class="btn btn-sm" id="wayReplay" type="button" data-t="way_replay"></button>
+        </div>
+        <p class="way-new" id="wayNew"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="breaks">
+    <div class="wrap">
+      <div class="sheet-head">
+        <p class="tag" data-t="pb_tag"></p>
+        <h2 data-t="pb_h"></h2>
+        <p data-t="pb_p"></p>
+      </div>
+      <ol class="probs" id="probs"></ol>
+    </div>
+  </section>
+
+  <section class="sheet" id="solution">
+    <div class="wrap">
+      <div class="sheet-head">
+        <p class="tag" data-t="sol_tag"></p>
+        <h2 data-t="sol_h"></h2>
+        <p data-t="sol_p"></p>
+      </div>
+      <div class="solution">
+        <div class="hub" id="hub"></div>
+        <div class="life-body" id="lcBody" aria-live="polite"></div>
+      </div>
+      <div class="ai-strip">
+        <p class="lbl" data-t="ai_l"></p>
+        <p data-t="ai_p"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="cost">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="tag" data-t="tw_tag"></p>
+        <h2 data-t="tw_h"></h2>
+        <p class="lead" data-t="tw_p"></p>
+        <div class="pkg">
+          <div class="pkg-top">
+            <h3 data-t="pkg_title"></h3>
+            <span class="lbl" data-t="pkg_sub"></span>
+          </div>
+          <div class="pk-list" id="pkgList"></div>
+          <div id="pkgDetail" aria-live="polite"></div>
+          <p class="pkg-legend" data-t="pkg_legend"></p>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="gl" tabindex="0" role="img" data-ta="aria_stage"></canvas>
+        <span class="tag" data-t="stage_tag"></span>
+        <div class="dim" aria-hidden="true"><span>13.2 m</span></div>
+        <div class="hint" aria-hidden="true">
+          <span class="note" data-t="stage_hint"></span>
+          <svg viewBox="0 0 44 38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M42 4C26 3 10 8 6 30"/><path d="M2 22l4 10 9-7"/></svg>
+        </div>
+        <div class="no-gl-msg" data-t="no_gl"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="automation">
+    <div class="wrap">
+      <div class="sheet-head">
+        <p class="tag" data-t="s2_tag"></p>
+        <h2 data-t="s2_h"></h2>
+        <p data-t="s2_p"></p>
+      </div>
+      <div class="demo">
+        <div class="panel form">
+          <div class="field">
+            <label class="lbl" for="dmat" data-t="d_mat"></label>
+            <select id="dmat"></select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label class="lbl" for="dqty" data-t="d_qty"></label>
+              <input id="dqty" type="number" min="1" step="1" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label class="lbl" for="dneed" data-t="d_need"></label>
+              <input id="dneed" type="number" min="1" max="30" step="1" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field">
+            <label class="lbl" for="dbud" data-t="d_bud"></label>
+            <input id="dbud" type="number" min="0" step="1000" inputmode="numeric">
+          </div>
+          <button class="btn btn-primary" id="dsend" type="button" data-t="d_send"></button>
+          <ol class="steps" id="steps"></ol>
+          <p class="note" data-t="d_hand"></p>
+        </div>
+        <div class="result" id="result">
+          <div class="tbl-wrap"><table><thead><tr>
+            <th data-t="th_sup"></th><th data-t="th_price"></th><th data-t="th_lead"></th><th data-t="th_total"></th><th data-t="th_fit"></th>
+          </tr></thead><tbody id="rows"></tbody></table></div>
+          <p class="sum" id="sum"></p>
+          <p class="note" id="recNote" hidden></p>
+          <div class="decide">
+            <button class="btn btn-primary" id="dok" type="button" data-t="d_approve"></button>
+            <button class="btn" id="dno" type="button" data-t="d_reject"></button>
+            <p class="state" id="dstate"></p>
+          </div>
+          <p class="lbl" data-t="d_sample"></p>
+        </div>
+      </div>
+      <div>
+        <p class="lbl" style="margin-top:clamp(2rem,4vw,3rem)" data-t="ch_t"></p>
+        <div class="chain" id="chain"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="compare">
+    <div class="wrap">
+      <div class="sheet-head">
+        <p class="tag" data-t="cm_tag"></p>
+        <h2 data-t="cm_h"></h2>
+        <p data-t="cm_p"></p>
+      </div>
+      <p class="cmp-key" id="cmpKey"></p>
+      <div class="cmp-wrap">
+        <table class="cmp"><thead id="cmpHead"></thead><tbody id="cmpBody"></tbody></table>
+      </div>
+      <div class="cmp-detail" id="cmpDetail" aria-live="polite"></div>
+      <p class="fineprint" data-t="cm_fine"></p>
+    </div>
+  </section>
+
+  <section class="sheet" id="savings">
+    <div class="wrap">
+      <div class="sheet-head">
+        <p class="tag" data-t="s3_tag"></p>
+        <h2 data-t="s3_h"></h2>
+        <p data-t="s3_p"></p>
+      </div>
+      <div class="calc">
+        <div class="panel form">
+          <div class="field"><label class="lbl" for="cReq" data-t="c_req"></label><input id="cReq" type="number" min="0" value="120" inputmode="numeric"></div>
+          <div class="field"><label class="lbl" for="cNow" data-t="c_now"></label><input id="cNow" type="number" min="0" value="90" inputmode="numeric"></div>
+          <div class="field"><label class="lbl" for="cNew" data-t="c_new"></label><input id="cNew" type="number" min="0" value="10" inputmode="numeric"></div>
+          <div class="field"><label class="lbl" for="cRate" data-t="c_rate"></label><input id="cRate" type="number" min="0" value="150" inputmode="numeric"></div>
+          <div class="field"><label class="lbl" for="cSpend" data-t="c_spend"></label><input id="cSpend" type="number" min="0" step="10000" value="8000000" inputmode="numeric"></div>
+          <div class="field"><label class="lbl" for="cGap" data-t="c_gap"></label><input id="cGap" type="number" min="0" max="100" step="0.1" value="1.5" inputmode="decimal"></div>
+          <div class="field"><label class="lbl" for="cCur" data-t="c_cur"></label><select id="cCur"><option value="EGP">EGP</option><option value="SAR">SAR</option></select></div>
+          <p class="note" data-t="c_hand"></p>
+        </div>
+        <div class="out">
+          <div>
+            <p class="lbl" data-t="out_tot"></p>
+            <p class="big"><span id="oTot">0</span><small id="oCur"></small></p>
+          </div>
+          <div class="split" aria-hidden="true"><i class="a" id="splitA"></i><i class="b" id="splitB"></i></div>
+          <div class="legend"><span class="a" data-t="out_lab"></span><span class="b" data-t="out_mat"></span></div>
+          <div class="out-row">
+            <div><p class="lbl" data-t="out_hours"></p><p class="v" id="oHours">0</p></div>
+            <div><p class="lbl" data-t="out_lab"></p><p class="v" id="oLab">0</p></div>
+            <div><p class="lbl" data-t="out_mat"></p><p class="v" id="oMat">0</p></div>
+          </div>
+          <p class="fineprint" data-t="c_fine"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="roles">
+    <div class="wrap roles">
+      <div class="sheet-head">
+        <p class="tag" data-t="s5_tag"></p>
+        <h2 data-t="s5_h"></h2>
+      </div>
+      <div class="role-tabs" id="roleTabs" role="tablist"></div>
+      <div class="role-body" id="roleBody"></div>
+      <p class="extra" data-t="role_extra"></p>
+    </div>
+  </section>
+
+  <section class="sheet" id="schedule">
+    <div class="wrap">
+      <div class="sheet-head">
+        <p class="tag" data-t="s6_tag"></p>
+        <h2 data-t="s6_h"></h2>
+      </div>
+      <div class="sched-wrap">
+        <table class="sched"><thead><tr><th data-t="th_item"></th><th data-t="th_use"></th></tr></thead><tbody id="sched"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="start">
+    <div class="wrap final">
+      <p class="tag" data-t="s7_tag"></p>
+      <h2 data-t="s7_h"></h2>
+      <p data-t="s7_p"></p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#start" data-t="s7_b1"></a>
+        <a class="btn" href="#start" data-t="s7_b2"></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="title-block">
+      <div><span class="lbl" data-t="f_proj"></span><b>Construction Connect</b></div>
+      <div><span class="lbl" data-t="f_set"></span><b data-t="f_set_v"></b></div>
+      <div><span class="lbl" data-t="f_rev"></span><b data-t="f_rev_v"></b></div>
+      <div><span class="lbl" data-t="f_lang"></span><b>EN · AR</b></div>
+    </div>
+    <p class="fineprint" data-t="f_fine"></p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  var nf = new Intl.NumberFormat('en-US');
+  var fmt = function (n) { return nf.format(Math.round(n)); };
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var lang = 'en';
+  try {
+    var saved = localStorage.getItem('cc-lang');
+    if (saved === 'ar' || saved === 'en') lang = saved;
+    else if ((navigator.language || '').toLowerCase().indexOf('ar') === 0) lang = 'ar';
+  } catch (e) {
+    if ((navigator.language || '').toLowerCase().indexOf('ar') === 0) lang = 'ar';
+  }
+  var li = function () { return lang === 'ar' ? 1 : 0; };
+
+  var D = {
+    nav_auto: ['Automation', 'الأتمتة'],
+    nav_save: ['Savings', 'التوفير'],
+    nav_life: ['Lifecycle', 'دورة المشروع'],
+    nav_roles: ['Roles', 'الأدوار'],
+    nav_cta: ['Start a project', 'ابدأ مشروعًا'],
+    aria_theme: ['Switch theme', 'تبديل المظهر'],
+    aria_stage: ['3D model of a sample tower. Drag to rotate.', 'نموذج ثلاثي الأبعاد لبرج تجريبي. اسحب للتدوير.'],
+    hero_eye: ['A-01 · The problem', 'A-01 · المشكلة'],
+    hero_h1: ["Your project runs on five tools and <em>one person's memory.</em>", 'مشروعك يعمل على خمس أدوات و<em>ذاكرة شخص واحد.</em>'],
+    hero_sub: [
+      'Requests in WhatsApp. Prices on the phone. Approvals in email. Cash in a spreadsheet. Nothing links, so every overrun is found after the money has gone.',
+      'الطلبات في واتساب، والأسعار بالهاتف، والموافقات في البريد، والنقد في جدول. لا شيء مرتبط ببعضه، فتُكتشف كل زيادة في التكلفة بعد خروج المال.'
+    ],
+    hero_cta1: ['See where it breaks', 'شاهد أين ينكسر'],
+    hero_cta2: ['Skip to the fix', 'انتقل إلى الحل'],
+    hero_proof: ['Built for contractors in Egypt and Saudi Arabia', 'مصمم للمقاولين في مصر والسعودية'],
+    way_t: ['One cement request, the old way', 'طلب أسمنت واحد، بالطريقة القديمة'],
+    way_hand: ['a normal Tuesday', 'يوم عادي'],
+    way_replay: ['Replay', 'أعد العرض'],
+    pb_tag: ['A-02 · Where it breaks', 'A-02 · أين ينكسر'],
+    pb_h: ['Five places where projects lose money', 'خمسة مواضع تخسر فيها المشروعات المال'],
+    pb_p: ['None of these are rare. They happen on ordinary jobs, because the tools were never connected.', 'لا شيء من هذا نادر. يحدث في المشروعات العادية لأن الأدوات لم تُربط يومًا.'],
+    pb_go: ['Fixed in', 'يُحلّ في'],
+    sol_tag: ['A-03 · The system', 'A-03 · النظام'],
+    sol_h: ['One system. One trail of records.', 'نظام واحد. وسلسلة سجلات واحدة.'],
+    sol_p: [
+      'Construction Connect is one system where a contractor manages the whole project lifecycle. Everything runs on one shared data model, so a site request, a purchase order, a delivery, a payment certificate and a cash forecast are linked records. Pick a stage to see what it does.',
+      'Construction Connect نظام واحد يدير فيه المقاول دورة حياة المشروع كلها. كل شيء يعمل على نموذج بيانات مشترك، فيصبح طلب الموقع وأمر الشراء والتوريد ومستخلص الدفع والتدفق النقدي سجلات مترابطة. اختر مرحلة لترى ما تفعله.'
+    ],
+    hub_core: ['Shared data model', 'نموذج بيانات مشترك'],
+    hub_ai: ['AI · verified records only', 'ذكاء اصطناعي · سجلات موثّقة فقط'],
+    ai_l: ['AI, on a short leash', 'ذكاء اصطناعي بحدود واضحة'],
+    ai_p: ['The AI works only on these verified records. It summarises, compares and flags what the records show. It never invents a figure to fill a gap.', 'يعمل الذكاء الاصطناعي على هذه السجلات الموثّقة فقط. يلخّص ويقارن وينبّه إلى ما تُظهره السجلات، ولا يختلق رقمًا ليسدّ فجوة.'],
+    tw_tag: ['A-04 · Cost control', 'A-04 · ضبط التكاليف'],
+    tw_h: ['See the money on the building.', 'شاهد المال على المبنى.'],
+    tw_p: ['Every trade is a work package with a budget, spend and progress. The model fills as work gets done and turns orange when spend runs ahead, so the problem shows while you can still act.', 'كل عمل هو حزمة لها ميزانية وصرف وإنجاز. يمتلئ النموذج كلما أُنجز العمل، ويتحول إلى البرتقالي حين يسبق الصرف الإنجاز، فتظهر المشكلة وما زال بإمكانك التصرف.'],
+    cm_tag: ['A-06 · Compared', 'A-06 · المقارنة'],
+    cm_h: ['Why not just use what you already have?', 'لماذا لا تكتفي بما لديك؟'],
+    cm_p: ['Most contractors already run on one of three setups. Here is how each holds up, including where it is perfectly fine.', 'يعمل معظم المقاولين بأحد ثلاثة أنماط. هذه نظرة على كل منها، بما في ذلك الحالات التي يكفي فيها.'],
+    cm_fine: ['A general comparison of categories, based on typical products. It is not a review of any single product.', 'مقارنة عامة بين فئات الأنظمة بناءً على المنتجات المعتادة، وليست تقييمًا لمنتج بعينه.'],
+    cm_cap: ['Capability', 'القدرة'],
+    cm_y: ['Yes', 'نعم'],
+    cm_p2: ['Partly', 'جزئيًا'],
+    cm_n: ['No', 'لا'],
+    cm_fit: ['Where it is fine', 'متى يكفي'],
+    cm_brk: ['Where it breaks', 'أين ينكسر'],
+    nav_prob: ['The problem', 'المشكلة'],
+    nav_sol: ['The system', 'النظام'],
+    nav_cmp: ['Compare', 'المقارنة'],
+    pkg_title: ['Work packages', 'حزم الأعمال'],
+    pkg_sub: ['Sample project · thousand EGP', 'مشروع تجريبي · بآلاف الجنيهات'],
+    pkg_legend: ['Each layer fills as its work gets done. The bar is progress, the tick is spend. Orange means spend is running ahead.', 'تمتلئ كل طبقة بقدر ما أُنجز من عملها. الشريط هو الإنجاز والعلامة هي الصرف. البرتقالي يعني أن الصرف يسبق التنفيذ.'],
+    lbl_budget: ['Budget', 'الميزانية'],
+    lbl_spent: ['Spent', 'المصروف'],
+    lbl_prog: ['Progress', 'الإنجاز'],
+    st_ok: ['On track', 'في المسار'],
+    st_warn: ['Spend ahead of progress', 'الصرف يسبق الإنجاز'],
+    st_done: ['Complete', 'مكتمل'],
+    stage_tag: ['Sample tower B', 'برج تجريبي ب'],
+    stage_hint: ['drag it. tap a layer.', 'اسحب البرج، واضغط على طبقة.'],
+    no_gl: ['3D view needs WebGL, which this browser has turned off. The work packages on the left still work.', 'العرض ثلاثي الأبعاد يحتاج WebGL وهو معطّل في هذا المتصفح. حزم الأعمال ما زالت تعمل.'],
+    s2_tag: ['A-05 · Procurement', 'A-05 · المشتريات'],
+    s2_h: ['The request goes in. The recommendation comes out.', 'الطلب يدخل، والتوصية تخرج.'],
+    s2_p: [
+      'Pick a material and tell the system when you need it. Prices come from supplier lists refreshed every day. Your procurement officer reads one comparison and decides.',
+      'اختر الخامة وحدد موعد احتياجك. الأسعار تأتي من قوائم الموردين المحدّثة يوميًا، ومسؤول المشتريات يقرأ مقارنة واحدة ويقرر.'
+    ],
+    d_mat: ['Material', 'الخامة'],
+    d_qty: ['Quantity', 'الكمية'],
+    d_need: ['Needed within (days)', 'مطلوبة خلال (أيام)'],
+    d_bud: ['Budget cap (EGP)', 'سقف الميزانية (جنيه)'],
+    d_send: ['Send request from site', 'أرسل الطلب من الموقع'],
+    d_hand: ['by phone: one call per supplier. here: none.', 'بالهاتف: اتصال بكل مورد. هنا: ولا اتصال.'],
+    d_sample: ['Sample suppliers and prices for the demo.', 'موردون وأسعار تجريبية للعرض.'],
+    step1: ['Request received from Site B-12', 'وصل الطلب من الموقع B-12'],
+    step2: ['Pulled 5 supplier price lists, refreshed 06:00 today', 'جُمعت 5 قوائم أسعار للموردين، حُدّثت اليوم 06:00'],
+    step3: ['Checked each quote against date, quantity and budget', 'قورن كل عرض بالموعد والكمية والميزانية'],
+    step4: ['Recommendation ready for approval', 'التوصية جاهزة للموافقة'],
+    th_sup: ['Supplier', 'المورد'],
+    th_price: ['Price per unit', 'سعر الوحدة'],
+    th_lead: ['Arrives in', 'يصل خلال'],
+    th_total: ['Total', 'الإجمالي'],
+    th_fit: ['Fit', 'الملاءمة'],
+    fit_rec: ['Recommended', 'موصى به'],
+    fit_ok: ['Fits', 'مناسب'],
+    rec_note: ['cheapest one that still arrives on time', 'الأرخص بين من يصل في الموعد'],
+    d_approve: ['Approve', 'اعتماد'],
+    d_reject: ['Reject', 'رفض'],
+    d_wait: ['Waiting for the procurement officer.', 'بانتظار مسؤول المشتريات.'],
+    d_done_ok: ['Approved. The purchase order and everything after it came from this one decision.', 'تم الاعتماد. أُنشئ أمر الشراء وما بعده من هذا القرار الواحد.'],
+    d_done_no: ['Rejected. The request goes back to the site with the comparison attached.', 'تم الرفض. يعود الطلب إلى الموقع ومعه المقارنة.'],
+    d_none: ['Nothing to approve. Change the quantity, date or budget.', 'لا شيء للاعتماد. غيّر الكمية أو الموعد أو الميزانية.'],
+    ch_t: ['Linked records', 'سجلات مترابطة'],
+    ch1: ['Site request', 'طلب الموقع'],
+    ch2: ['Purchase order', 'أمر الشراء'],
+    ch3: ['Delivery', 'التوريد'],
+    ch4: ['Payment certificate', 'مستخلص الدفع'],
+    ch5: ['Cash forecast', 'التدفق النقدي'],
+    ch_idle: ['Created on approval', 'يُنشأ عند الاعتماد'],
+    s3_tag: ['A-07 · Savings', 'A-07 · التوفير'],
+    s3_h: ['Put a number on the phone calls.', 'ضع رقمًا للمكالمات الهاتفية.'],
+    s3_p: ['Chasing quotes takes hours that nobody logs. Enter what it costs your company and see what changes.', 'ملاحقة العروض تستهلك ساعات لا يسجلها أحد. أدخل ما تكلفه شركتك وشاهد ما يتغير.'],
+    c_req: ['Purchase requests per month', 'طلبات الشراء شهريًا'],
+    c_now: ['Minutes each takes today', 'الدقائق التي يستغرقها كل طلب اليوم'],
+    c_new: ['Minutes to review a recommendation', 'دقائق مراجعة التوصية'],
+    c_rate: ['Cost of one staff hour', 'تكلفة ساعة العمل الواحدة'],
+    c_spend: ['Material spend per month', 'إنفاق الخامات شهريًا'],
+    c_gap: ['Price gap you capture, %', 'نسبة فرق السعر التي توفّرها %'],
+    c_cur: ['Currency', 'العملة'],
+    c_hand: ['your numbers, not ours', 'أرقامك أنت، لا أرقامنا'],
+    c_fine: ['Defaults are placeholders for a mid-size contractor. Replace them with your own figures. The result is plain arithmetic on what you enter.', 'القيم الافتراضية أمثلة لمقاول متوسط الحجم. استبدلها بأرقامك. النتيجة حساب بسيط على ما تُدخله.'],
+    out_tot: ['Total per year', 'الإجمالي سنويًا'],
+    out_hours: ['Hours back each month', 'ساعات تعود إليك شهريًا'],
+    out_lab: ['Labour saved per year', 'توفير العمالة سنويًا'],
+    out_mat: ['Material cost saved per year', 'توفير تكلفة الخامات سنويًا'],
+    s4_tag: ['A-04 · Lifecycle', 'A-04 · دورة المشروع'],
+    s4_h: ['One project. One trail of records.', 'مشروع واحد، وسلسلة سجلات واحدة.'],
+    s4_p: [
+      'Every stage reads and writes the same data. A site request, a purchase order, a delivery, a payment certificate and a cash forecast are linked records, not five spreadsheets.',
+      'كل مرحلة تقرأ البيانات نفسها وتكتب فيها. طلب الموقع وأمر الشراء والتوريد ومستخلص الدفع والتدفق النقدي سجلات مترابطة، وليست خمسة جداول منفصلة.'
+    ],
+    lc_does: ['What it does', 'ما يفعله'],
+    lc_auto: ['What it automates', 'ما يؤتمته'],
+    lc_rec: ['Records it touches', 'السجلات التي يلمسها'],
+    s5_tag: ['A-08 · Roles', 'A-08 · الأدوار'],
+    s5_h: ['Four people open it first.', 'أربعة أشخاص يفتحونه أولًا.'],
+    role_lead: ['What they open it for', 'ما الذي يفتحونه من أجله'],
+    role_hand: ['the foreman gets the phone, the office gets the big screen', 'المشرف يأخذ الهاتف، والمكتب يأخذ الشاشة الكبيرة'],
+    role_extra: [
+      'Also in the system: owners and executives, contracts managers, cost and QS engineers, and suppliers and subcontractors through the portal.',
+      'ويضم النظام أيضًا: الملّاك والإدارة العليا، ومديري العقود، ومهندسي التكاليف والكميات، والموردين ومقاولي الباطن عبر البوابة.'
+    ],
+    s6_tag: ['A-09 · Schedule', 'A-09 · الجدول'],
+    s6_h: ['The rest of the system, as a schedule', 'بقية النظام في جدول واحد'],
+    th_item: ['Item', 'البند'],
+    th_use: ['What it does for you', 'ما يقدمه لك'],
+    s7_tag: ['A-10 · Start', 'A-10 · البدء'],
+    s7_h: ['Run your next project on it.', 'شغّل مشروعك القادم عليه.'],
+    s7_p: ['Set up your company, add a project and send the first site request. No rollout team needed.', 'أنشئ شركتك، وأضف مشروعًا، وأرسل أول طلب من الموقع. لا حاجة إلى فريق تنفيذ خارجي.'],
+    s7_b1: ['Start your first project', 'ابدأ مشروعك الأول'],
+    s7_b2: ['Talk to the team', 'تحدث إلى الفريق'],
+    f_proj: ['Project', 'المشروع'],
+    f_set: ['Sheet set', 'مجموعة الأوراق'],
+    f_set_v: ['Landing page', 'صفحة الهبوط'],
+    f_rev: ['Revision', 'المراجعة'],
+    f_rev_v: ['Oct 2026', 'أكتوبر 2026'],
+    f_lang: ['Languages', 'اللغات'],
+    f_fine: ['Suppliers, prices and project figures on this page are samples for illustration.', 'الموردون والأسعار وأرقام المشروع في هذه الصفحة أمثلة للتوضيح فقط.']
+  };
+  var t = function (k) { return D[k][li()]; };
+
+  var PK = [
+    { n: ['Foundation', 'الأساسات'], b: 4200, s: 96, p: 100, h: 1.2 },
+    { n: ['Structure', 'الهيكل الإنشائي'], b: 18500, s: 84, p: 86, h: 3.4 },
+    { n: ['Plumbing and MEP', 'السباكة والكهروميكانيكا'], b: 9800, s: 59, p: 62, h: 3 },
+    { n: ['Tiling', 'البلاط والسيراميك'], b: 3600, s: 48, p: 34, h: 2.6, note: ['48% spent, 34% laid. Check the quantities.', '48% صُرف و34% نُفّذ. راجع الكميات.'] },
+    { n: ['Painting', 'الدهانات'], b: 2100, s: 6, p: 8, h: 2.2 }
+  ];
+  var selTier = 3;
+  var tierWarn = function (k) { return k.s - k.p > 8; };
+
+  function renderPkg() {
+    $('#pkgList').innerHTML = PK.map(function (k, i) {
+      return '<button type="button" class="pk' + (i === selTier ? ' on' : '') + '" data-k="' + i + '" aria-pressed="' + (i === selTier) + '">' +
+        '<span class="pk-n">' + k.n[li()] + '</span>' +
+        '<span class="pk-bar"><i style="width:' + k.p + '%"></i><b style="inset-inline-start:' + Math.min(k.s, 99) + '%"></b></span>' +
+        '<span class="pk-p">' + k.p + '%</span></button>';
+    }).join('');
+    var k = PK[selTier], warn = tierWarn(k);
+    var state = k.p === 100 ? ['ok', t('st_done')] : warn ? ['warn', t('st_warn')] : ['ok', t('st_ok')];
+    $('#pkgDetail').innerHTML =
+      '<div class="pd-h"><h3>' + k.n[li()] + '</h3><span class="chip ' + state[0] + '">' + state[1] + '</span></div>' +
+      '<dl class="pd-g"><div><dt>' + t('lbl_budget') + '</dt><dd>' + fmt(k.b) + '</dd></div>' +
+      '<div><dt>' + t('lbl_spent') + '</dt><dd>' + fmt(k.b * k.s / 100) + '</dd></div>' +
+      '<div><dt>' + t('lbl_prog') + '</dt><dd>' + k.p + '%</dd></div></dl>' +
+      (warn && k.note ? '<p class="note" style="margin-top:10px">' + k.note[li()] + '</p>' : '');
+  }
+  $('#pkgList').addEventListener('click', function (e) {
+    var b = e.target.closest('.pk');
+    if (b) setTier(+b.dataset.k);
+  });
+
+  var SUP = [
+    ['Delta Building Supply', 'دلتا لمواد البناء'],
+    ['Nile Materials Trading', 'النيل للتجارة والتوريدات'],
+    ['Gulf Materials Co.', 'شركة الخليج للمواد'],
+    ['Al-Amal Supplies', 'الأمل للتوريدات'],
+    ['Pyramid Trade Depot', 'بيراميد للتجارة']
+  ];
+  var MAT = {
+    cement: { n: ['Cement, OPC 42.5', 'أسمنت بورتلاندي 42.5'], u: ['ton', 'طن'], q: 200, need: 5, bud: 760000, sup: [[0, 3520, 2, 600], [1, 3380, 4, 400], [2, 3450, 3, 150], [3, 3300, 7, 1000], [4, 3610, 1, 800]] },
+    rebar: { n: ['Reinforcing steel', 'حديد التسليح'], u: ['ton', 'طن'], q: 40, need: 6, bud: 1700000, sup: [[0, 41200, 3, 120], [1, 39800, 5, 60], [2, 40300, 2, 30], [3, 38900, 9, 200], [4, 42100, 1, 150]] },
+    tiles: { n: ['Floor tiles', 'بلاط الأرضيات'], u: ['m²', 'م²'], q: 1200, need: 10, bud: 300000, sup: [[0, 238, 5, 3000], [1, 226, 8, 900], [2, 241, 3, 5000], [3, 219, 12, 8000], [4, 252, 2, 2500]] }
+  };
+  var st = { mat: 'cement', q: 200, need: 5, bud: 760000, dec: null };
+  var running = false;
+  var cur = function () { return lang === 'ar' ? 'جنيه' : 'EGP'; };
+  var dayStr = function (n) { return lang === 'ar' ? n + ' يوم' : n + (n === 1 ? ' day' : ' days'); };
+
+  function quotes() {
+    var m = MAT[st.mat];
+    return m.sup.map(function (s) {
+      var total = s[1] * st.q, why = [];
+      if (s[2] > st.need) why.push(lang === 'ar' ? 'متأخر ' + dayStr(s[2] - st.need) : 'Late by ' + dayStr(s[2] - st.need));
+      if (total > st.bud) why.push(lang === 'ar' ? 'أعلى من الميزانية بـ ' + fmt(total - st.bud) : 'Over budget by ' + fmt(total - st.bud));
+      if (s[3] < st.q) why.push(lang === 'ar' ? 'المخزون غير كافٍ' : 'Stock short');
+      return { id: s[0], price: s[1], lead: s[2], total: total, why: why, ok: !why.length };
+    }).sort(function (a, b) {
+      if (a.ok !== b.ok) return a.ok ? -1 : 1;
+      if (!a.ok && a.why.length !== b.why.length) return a.why.length - b.why.length;
+      return a.total - b.total || a.lead - b.lead;
+    });
+  }
+  var best = null;
+
+  function renderResult() {
+    var m = MAT[st.mat], q = quotes();
+    var rec = q[0].ok ? q[0] : null;
+    best = rec;
+    var avg = q.reduce(function (a, x) { return a + x.total; }, 0) / q.length;
+    $('#rows').innerHTML = q.map(function (x, i) {
+      var fit = x.ok ? (i === 0 ? '<span class="chip ok">' + t('fit_rec') + '</span>' : '<span class="chip ok">' + t('fit_ok') + '</span>') : '<span class="chip crit">' + x.why.join(' · ') + '</span>';
+      return '<tr class="' + (i === 0 && x.ok ? 'rec' : x.ok ? '' : 'bad') + '"><td>' + SUP[x.id][li()] + '</td><td>' + fmt(x.price) + '</td><td>' + dayStr(x.lead) + '</td><td>' + fmt(x.total) + '</td><td>' + fit + '</td></tr>';
+    }).join('');
+    var sum;
+    if (rec) {
+      var saved = avg - rec.total;
+      sum = lang === 'ar'
+        ? '<strong>التوصية: ' + SUP[rec.id][1] + '.</strong> ' + fmt(rec.total) + ' ' + cur() + ' لـ ' + fmt(st.q) + ' ' + m.u[1] + '، يصل خلال ' + dayStr(rec.lead) + '.' + (saved > 0 ? ' أقل من متوسط العروض بمقدار ' + fmt(saved) + ' ' + cur() + '.' : '')
+        : '<strong>Recommended: ' + SUP[rec.id][0] + '.</strong> ' + fmt(rec.total) + ' ' + cur() + ' for ' + fmt(st.q) + ' ' + m.u[0] + ', arriving in ' + dayStr(rec.lead) + '.' + (saved > 0 ? ' That is ' + fmt(saved) + ' ' + cur() + ' below the average quote.' : '');
+    } else {
+      sum = lang === 'ar'
+        ? '<strong>لا يوجد مورد يحقق الشروط الثلاثة.</strong> الأقرب هو ' + SUP[q[0].id][1] + ': ' + q[0].why.join('، ') + '.'
+        : '<strong>No supplier meets all three limits.</strong> The closest is ' + SUP[q[0].id][0] + ': ' + q[0].why.join(', ') + '.';
+    }
+    $('#sum').innerHTML = sum;
+    $('#recNote').hidden = !rec;
+    $('#recNote').textContent = t('rec_note');
+    $('#dok').disabled = !rec || running;
+    $('#dno').disabled = running;
+    $('#dstate').textContent = !rec ? t('d_none') : st.dec === 'ok' ? t('d_done_ok') : st.dec === 'no' ? t('d_done_no') : t('d_wait');
+    renderChain();
+  }
+
+  function renderChain() {
+    var m = MAT[st.mat], on = st.dec === 'ok' && best;
+    var vals = on ? [
+      'SR-0412 · ' + fmt(st.q) + ' ' + m.u[li()],
+      'PO-1187 · ' + SUP[best.id][li()],
+      lang === 'ar' ? 'خلال ' + dayStr(best.lead) : 'Arrives in ' + dayStr(best.lead),
+      lang === 'ar' ? fmt(best.total) + ' بعد فحص التوريد' : fmt(best.total) + ' after delivery check',
+      '-' + fmt(best.total) + (lang === 'ar' ? ' مخطط' : ' planned')
+    ] : [t('ch_idle'), t('ch_idle'), t('ch_idle'), t('ch_idle'), t('ch_idle')];
+    $('#chain').innerHTML = [1, 2, 3, 4, 5].map(function (n, i) {
+      return '<div class="node' + (on ? ' on' : '') + '"><span class="nn">' + t('ch' + n) + '</span><span class="nv">' + vals[i] + '</span></div>';
+    }).join('');
+  }
+
+  function renderSteps(n) {
+    $('#steps').innerHTML = ['step1', 'step2', 'step3', 'step4'].map(function (k, i) {
+      return '<li class="' + (i < n ? 'done' : i === n ? 'active' : '') + '">' + t(k) + '</li>';
+    }).join('');
+  }
+  var stepN = 4;
+
+  function renderDemo() {
+    var sel = $('#dmat'), v = st.mat;
+    sel.innerHTML = Object.keys(MAT).map(function (k) { return '<option value="' + k + '">' + MAT[k].n[li()] + '</option>'; }).join('');
+    sel.value = v;
+    $('#dqty').value = st.q;
+    $('#dneed').value = st.need;
+    $('#dbud').value = st.bud;
+    renderSteps(stepN);
+    renderResult();
+  }
+
+  function runDemo() {
+    if (running) return;
+    running = true;
+    st.dec = null;
+    $('#dsend').disabled = true;
+    $('#result').classList.add('busy');
+    var i = 0;
+    renderSteps(0);
+    (function next() {
+      setTimeout(function () {
+        i++;
+        stepN = i;
+        renderSteps(i);
+        if (i < 4) next();
+        else {
+          running = false;
+          $('#dsend').disabled = false;
+          $('#result').classList.remove('busy');
+          renderResult();
+        }
+      }, reduce ? 0 : 560);
+    })();
+  }
+
+  $('#dmat').addEventListener('change', function (e) {
+    var m = MAT[e.target.value];
+    st.mat = e.target.value; st.q = m.q; st.need = m.need; st.bud = m.bud; st.dec = null;
+    $('#dqty').value = st.q; $('#dneed').value = st.need; $('#dbud').value = st.bud;
+    renderResult();
+  });
+  [['#dqty', 'q'], ['#dneed', 'need'], ['#dbud', 'bud']].forEach(function (p) {
+    $(p[0]).addEventListener('input', function (e) {
+      var n = parseFloat(e.target.value);
+      st[p[1]] = isFinite(n) && n >= 0 ? n : 0;
+      st.dec = null;
+      renderResult();
+    });
+  });
+  $('#dsend').addEventListener('click', runDemo);
+  $('#dok').addEventListener('click', function () { st.dec = 'ok'; renderResult(); });
+  $('#dno').addEventListener('click', function () { st.dec = 'no'; renderResult(); });
+
+  function renderCalc() {
+    var g = function (id) { var n = parseFloat($(id).value); return isFinite(n) && n > 0 ? n : 0; };
+    var req = g('#cReq'), now = g('#cNow'), neu = g('#cNew'), rate = g('#cRate'), spend = g('#cSpend'), gap = g('#cGap');
+    var hours = Math.max(0, req * (now - neu) / 60);
+    var lab = hours * 12 * rate;
+    var mat = spend * 12 * gap / 100;
+    var tot = lab + mat;
+    $('#oTot').textContent = fmt(tot);
+    $('#oCur').textContent = lang === 'ar' ? ($('#cCur').value === 'SAR' ? 'ريال' : 'جنيه') : $('#cCur').value;
+    $('#oHours').textContent = fmt(hours);
+    $('#oLab').textContent = fmt(lab);
+    $('#oMat').textContent = fmt(mat);
+    var pa = tot > 0 ? lab / tot * 100 : 50;
+    $('#splitA').style.width = pa + '%';
+    $('#splitB').style.width = (tot > 0 ? 100 - pa : 50) + '%';
+  }
+  $$('.calc input, .calc select').forEach(function (el) { el.addEventListener('input', renderCalc); });
+
+  var LC = [
+    { n: ['Tendering and estimation', 'المناقصات والتقدير'], d: ['Build bills of quantities and estimates from your own rate library, then compare subcontractor bids line by line.', 'أعدّ جداول الكميات والتقديرات من مكتبة أسعارك، وقارن عروض مقاولي الباطن بندًا بندًا.'], a: ['Rates from finished projects feed the next estimate, so nobody re-prices from a blank sheet.', 'تغذّي أسعار المشروعات المنتهية التقدير التالي، فلا يبدأ أحد التسعير من ورقة فارغة.'], r: ['Estimate|التقدير', 'Bill of quantities|جدول الكميات', 'Subcontractor bid|عرض مقاول الباطن'] },
+    { n: ['Planning and site execution', 'التخطيط والتنفيذ بالموقع'], d: ['Split each project into trades and work packages, each with budget, spend, progress and a timeline. Daily work runs on Kanban boards the foreman can use on a phone.', 'قسّم كل مشروع إلى أعمال وحزم عمل لكلٍّ منها ميزانية وصرف وإنجاز وجدول زمني. وتُدار أعمال اليوم على لوحات كانبان يستخدمها المشرف من هاتفه.'], a: ['Progress from the site rolls up to the project and the company dashboard without anyone retyping it.', 'يتجمّع الإنجاز من الموقع في المشروع ولوحة الشركة دون أن يعيد أحد كتابته.'], r: ['Work package|حزمة عمل', 'Task|مهمة', 'Daily report|تقرير يومي'] },
+    { n: ['Procurement', 'المشتريات'], d: ['A site request becomes a priced comparison against your need date, quantity and budget. Supplier lists refresh every day.', 'يتحول طلب الموقع إلى مقارنة أسعار مبنية على موعد الاحتياج والكمية والميزانية. وتتجدد قوائم الموردين كل يوم.'], a: ['The system gathers, compares and recommends. Your team approves or rejects.', 'النظام يجمع ويقارن ويوصي، وفريقك يوافق أو يرفض.'], r: ['Site request|طلب موقع', 'Supplier quote|عرض مورد', 'Purchase order|أمر شراء', 'Delivery|توريد'] },
+    { n: ['Cost control', 'ضبط التكاليف'], d: ['Budget against spend for every work package, with committed cost from purchase orders counted before the invoice arrives.', 'الميزانية مقابل الصرف لكل حزمة عمل، مع احتساب الالتزامات من أوامر الشراء قبل وصول الفاتورة.'], a: ['It flags a package when spend runs ahead of progress, while there is still time to act.', 'ينبّهك حين يسبق الصرفُ الإنجازَ في أي حزمة، والوقت ما زال متاحًا للتصرف.'], r: ['Budget line|بند ميزانية', 'Committed cost|تكلفة ملتزم بها', 'Actual spend|صرف فعلي'] },
+    { n: ['Contracts and variations', 'العقود وأوامر التغيير'], d: ['Contracts, variation orders and their approvals stay attached to the work package they change.', 'تبقى العقود وأوامر التغيير وموافقاتها مرتبطة بحزمة العمل التي تغيّرها.'], a: ['An approved variation updates the budget and the cash forecast together.', 'أمر التغيير المعتمد يحدّث الميزانية والتدفق النقدي معًا.'], r: ['Contract|عقد', 'Variation order|أمر تغيير', 'Approval|موافقة'] },
+    { n: ['Cash flow', 'التدفق النقدي'], d: ['See what leaves and what arrives, week by week, built from real purchase orders, payment certificates and contract milestones.', 'شاهد ما يخرج وما يدخل أسبوعًا بأسبوع، مبنيًّا على أوامر الشراء ومستخلصات الدفع ومراحل العقد الفعلية.'], a: ['The forecast moves when a record changes. Nobody rebuilds the spreadsheet.', 'يتحرك التوقع عند تغيّر أي سجل، ولا يعيد أحد بناء الجدول.'], r: ['Payment certificate|مستخلص دفع', 'Invoice|فاتورة', 'Cash forecast|توقع نقدي'] },
+    { n: ['Subcontractors and suppliers', 'مقاولو الباطن والموردون'], d: ['Subcontractors and suppliers get a portal to quote, confirm deliveries, submit progress and see what has been certified.', 'يحصل مقاولو الباطن والموردون على بوابة لتقديم العروض وتأكيد التوريد ورفع الإنجاز ومعرفة المعتمد.'], a: ['Status lives in one place, so there are fewer emails and fewer "did you get my message" calls.', 'تعيش الحالة في مكان واحد، فتقل الرسائل والاتصالات من نوع «هل وصلتك رسالتي».'], r: ['Subcontract|عقد باطن', 'Progress claim|مطالبة إنجاز', 'Certified amount|مبلغ معتمد'] },
+    { n: ['Documents, quality and safety', 'المستندات والجودة والسلامة'], d: ['Drawings, submittals, inspection requests, snag lists and safety observations are tied to the location and package they belong to.', 'ترتبط المخططات والمستندات المقدمة وطلبات الفحص وقوائم الملاحظات ومشاهدات السلامة بالموقع والحزمة التابعة لها.'], a: ['Open items go to the person responsible, with a due date.', 'تذهب البنود المفتوحة إلى المسؤول عنها مع تاريخ استحقاق.'], r: ['Drawing|مخطط', 'Inspection|فحص', 'Snag item|ملاحظة تشطيب', 'Safety observation|مشاهدة سلامة'] },
+    { n: ['Handover', 'التسليم'], d: ['Close-out checklists, as-built documents and warranties are collected while the work finishes.', 'تُجمع قوائم الإغلاق ومستندات التنفيذ الفعلي والضمانات أثناء انتهاء الأعمال.'], a: ['The handover pack assembles itself from records you already kept.', 'تتجمع حزمة التسليم تلقائيًا من السجلات التي حفظتها بالفعل.'], r: ['Checklist|قائمة تحقق', 'As-built set|مستندات التنفيذ', 'Warranty|ضمان'] }
+  ];
+  var lcSel = 2;
+  var SHORT = [
+    ['Tender', 'Plan and site', 'Procure', 'Cost', 'Contracts', 'Cash', 'Subs', 'Docs and QA', 'Handover'],
+    ['المناقصات', 'التخطيط والموقع', 'المشتريات', 'التكاليف', 'العقود', 'النقد', 'الباطن', 'المستندات', 'التسليم']
+  ];
+  function renderHub() {
+    var n = LC.length, lines = '', nodes = '';
+    for (var i = 0; i < n; i++) {
+      var a = -Math.PI / 2 + i * 2 * Math.PI / n;
+      var x = (50 + 38 * Math.cos(a)).toFixed(2), y = (50 + 38 * Math.sin(a)).toFixed(2);
+      var on = i === lcSel;
+      lines += '<line x1="50" y1="50" x2="' + x + '" y2="' + y + '" stroke="' + (on ? 'var(--signal)' : 'var(--rule)') + '" stroke-width="' + (on ? 0.9 : 0.5) + '"/>';
+      nodes += '<button type="button" class="hub-node" data-k="' + i + '" aria-pressed="' + on + '" aria-label="' + LC[i].n[li()] + '" style="left:' + x + '%;top:' + y + '%">' + String(i + 1).padStart(2, '0') + '<i>' + SHORT[li()][i] + '</i></button>';
+    }
+    $('#hub').innerHTML =
+      '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="var(--rule)" stroke-width="0.5" stroke-dasharray="1.5 1.5"/>' +
+      '<circle cx="50" cy="50" r="47" fill="none" stroke="var(--ink-2)" stroke-width="0.35" stroke-dasharray="0.8 1.6"/>' + lines + '</svg>' +
+      '<div class="hub-core"><b>' + t('hub_core') + '</b><span>' + t('hub_ai') + '</span></div>' + nodes;
+    var s = LC[lcSel];
+    $('#lcBody').innerHTML =
+      '<h3>' + s.n[li()] + '</h3>' +
+      '<div class="cols"><div><p class="lbl">' + t('lc_does') + '</p><p>' + s.d[li()] + '</p></div>' +
+      '<div class="auto"><p class="lbl">' + t('lc_auto') + '</p><p>' + s.a[li()] + '</p></div></div>' +
+      '<div><p class="lbl">' + t('lc_rec') + '</p><div class="recs">' +
+      s.r.map(function (x) { return '<span>' + x.split('|')[li()] + '</span>'; }).join('<i>→</i>') + '</div></div>';
+  }
+  $('#hub').addEventListener('click', function (e) {
+    var b = e.target.closest('.hub-node');
+    if (b) { lcSel = +b.dataset.k; renderHub(); }
+  });
+
+  var WAY = [
+    { typed: 1, tool: ['WhatsApp group', 'مجموعة واتساب'], d: ['The foreman writes "need cement Thursday" between site photos.', 'يكتب المشرف «محتاجين أسمنت الخميس» بين صور الموقع.'], b: ['No quantity, no project code, easy to miss.', 'بلا كمية ولا كود مشروع، ويسهل أن يضيع.'] },
+    { typed: 1, tool: ['Phone calls', 'مكالمات هاتفية'], d: ['The officer calls suppliers one by one and writes prices on paper.', 'يتصل المسؤول بالموردين واحدًا واحدًا ويكتب الأسعار على ورقة.'], b: ['Prices are heard, not recorded. Some suppliers never get called.', 'الأسعار تُسمع ولا تُسجَّل، وبعض الموردين لا يُتصل بهم أصلًا.'] },
+    { typed: 1, tool: ['Excel sheet', 'جدول إكسل'], d: ['The notes are re-typed into a comparison sheet.', 'تُعاد كتابة الملاحظات في جدول مقارنة.'], b: ["No link to the budget. Yesterday's prices look like today's.", 'لا ارتباط بالميزانية، وأسعار الأمس تبدو كأسعار اليوم.'] },
+    { typed: 0, tool: ['Email thread', 'سلسلة بريد'], d: ['The manager approves by replying "ok".', 'يوافق المدير بردّ «تمام».'], b: ['The approval lives in an inbox, away from the budget.', 'تبقى الموافقة في صندوق البريد بعيدًا عن الميزانية.'] },
+    { typed: 1, tool: ['PDF purchase order', 'أمر شراء PDF'], d: ['Someone copies the sheet into a purchase order template.', 'ينسخ أحدهم الجدول إلى نموذج أمر شراء.'], b: ['The order number is not tied to the request.', 'رقم الأمر غير مرتبط بالطلب.'] },
+    { typed: 1, tool: ['Accounts spreadsheet', 'جدول الحسابات'], d: ['Accounts re-key the invoice and the cash plan at month end.', 'تعيد الحسابات إدخال الفاتورة وخطة النقد في آخر الشهر.'], b: ['The overrun is found after the money has left.', 'تُكتشف الزيادة بعد خروج المال.'] }
+  ];
+  var wayN = WAY.length, wayTimer = null;
+  function times(n) {
+    if (lang === 'ar') return n === 1 ? 'مرة واحدة' : n === 2 ? 'مرتين' : n + ' مرات';
+    return n + (n === 1 ? ' time' : ' times');
+  }
+  function renderWay() {
+    $('#hops').innerHTML = WAY.map(function (h, i) {
+      return '<li class="hop' + (i >= wayN ? ' dim' : '') + '"><span class="hop-n">' + (i + 1) + '</span><div><p class="hop-tool">' + h.tool[li()] + '</p><p class="hop-do">' + h.d[li()] + '</p><p class="hop-break">' + h.b[li()] + '</p></div></li>';
+    }).join('');
+    var n = WAY.slice(0, wayN).filter(function (h) { return h.typed; }).length;
+    $('#wayCount').textContent = (lang === 'ar' ? 'أُعيدت كتابته يدويًا ' : 'Typed by hand: ') + times(n);
+    $('#wayNew').textContent = lang === 'ar' ? 'الطلب نفسه في Construction Connect: يُكتب مرة واحدة.' : 'The same request in Construction Connect: typed once.';
+  }
+  function replayWay() {
+    clearTimeout(wayTimer);
+    wayN = 0;
+    renderWay();
+    (function next() {
+      wayTimer = setTimeout(function () {
+        wayN++;
+        renderWay();
+        if (wayN < WAY.length) next();
+      }, reduce ? 0 : 650);
+    })();
+  }
+  $('#wayReplay').addEventListener('click', replayWay);
+
+  var PB = [
+    { g: 2, t: ['Nothing is linked', 'لا شيء مرتبط'], d: ['A site request, a purchase order and a payment certificate live in three different files. Nobody can follow one purchase from request to cash.', 'طلب الموقع وأمر الشراء ومستخلص الدفع في ثلاثة ملفات مختلفة. لا أحد يستطيع تتبّع عملية شراء واحدة من الطلب إلى النقد.'], c: ['Hours spent working out what was ordered, and by whom.', 'ساعات تضيع في معرفة ما طُلب ومن طلبه.'] },
+    { g: 2, t: ['Prices are old before you compare them', 'الأسعار تقدُم قبل أن تقارنها'], d: ['Someone phones suppliers one by one and writes numbers on paper. By the time the sheet is ready, the market has moved.', 'يتصل أحدهم بالموردين واحدًا واحدًا ويدوّن الأرقام على ورقة. وحين يجهز الجدول يكون السوق قد تحرك.'], c: ['You pay the old price, or the cheapest supplier is never asked.', 'تدفع السعر القديم، أو لا يُسأل أرخص مورد أصلًا.'] },
+    { g: 3, t: ['Overruns show up after the payment', 'الزيادات تظهر بعد الدفع'], d: ['Spend is compared with progress at month end, when the money has already left.', 'يُقارن الصرف بالإنجاز في آخر الشهر، حين يكون المال قد خرج بالفعل.'], c: ['Overspend is found when it can no longer be changed.', 'تُكتشف الزيادة حين لا يعود تغييرها ممكنًا.'] },
+    { g: 4, t: ['Variations never reach the budget', 'أوامر التغيير لا تصل إلى الميزانية'], d: ['A change agreed on site stays in a chat. The budget and the cash forecast carry on as if it never happened.', 'يبقى التغيير المتفق عليه في الموقع داخل محادثة. وتستمر الميزانية والتدفق النقدي كأنه لم يحدث.'], c: ['Margin disappears quietly into unpriced changes.', 'يتسرب الهامش بصمت في تغييرات لم تُسعَّر.'] },
+    { g: 1, t: ['The office and the site see different projects', 'المكتب والموقع يريان مشروعين مختلفين'], d: ['The site has no signal and an English-only tool. The office has a spreadsheet from last week.', 'الموقع بلا إشارة وبأداة إنجليزية فقط، والمكتب معه جدول من الأسبوع الماضي.'], c: ['Decisions are made on last week\'s numbers.', 'تُتخذ القرارات على أرقام الأسبوع الماضي.'] }
+  ];
+  function renderProbs() {
+    $('#probs').innerHTML = PB.map(function (p) {
+      return '<li class="prob"><div><h3>' + p.t[li()] + '</h3><p style="margin-top:8px">' + p.d[li()] + '</p></div><p class="cost">' + p.c[li()] + '</p>' +
+        '<button type="button" class="go" data-go="' + p.g + '">' + t('pb_go') + ': ' + LC[p.g].n[li()] + ' <span aria-hidden="true">' + (lang === 'ar' ? '←' : '→') + '</span></button></li>';
+    }).join('');
+  }
+  $('#probs').addEventListener('click', function (e) {
+    var b = e.target.closest('.go');
+    if (!b) return;
+    lcSel = +b.dataset.go;
+    renderHub();
+    $('#solution').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+  });
+
+  var CMC = [
+    { n: ['Spreadsheets and WhatsApp', 'جداول وواتساب'], f: ['One small job with two or three people.', 'عمل صغير واحد بفريق من شخصين أو ثلاثة.'], b: ['Every handoff is retyped, and nothing connects budget, orders and cash.', 'كل تسليم يُعاد كتابته، ولا شيء يربط الميزانية بالأوامر والنقد.'] },
+    { n: ['Separate tools for each task', 'أدوات منفصلة لكل مهمة'], f: ['A team that needs one thing done well, such as scheduling.', 'فريق يحتاج مهمة واحدة بإتقان، مثل الجدولة.'], b: ['Each tool keeps its own data, so you become the integration.', 'كل أداة تحتفظ ببياناتها، فتصبح أنت حلقة الربط بينها.'] },
+    { n: ['Generic ERP', 'نظام ERP عام'], f: ['Large, stable companies with a finance-first process.', 'شركات كبيرة مستقرة تعمل بمنهج محاسبي أولًا.'], b: ['Usually built around the ledger, not the site. Slow to set up and hard for foremen to use.', 'يُبنى عادةً حول دفتر الحسابات لا الموقع. بطيء الإعداد وصعب على المشرفين.'] },
+    { n: ['Construction Connect', 'Construction Connect'], fl: ['Where it fits', 'متى يناسب'], bl: ['What it asks of you', 'ما يطلبه منك'], f: ['Contractors who want projects, money and sites in one place.', 'مقاولون يريدون المشروعات والمال والمواقع في مكان واحد.'], b: ['You enter your own projects, packages and suppliers. There is no consultant doing it for you.', 'تُدخل مشروعاتك وحزمك وموردينك بنفسك، ولا يوجد مستشار يفعل ذلك عنك.'] }
+  ];
+  var CMR = [
+    [['One record from site request to cash forecast', 'سجل واحد من طلب الموقع إلى التوقع النقدي'], [0, 0, 1, 2]],
+    [['Supplier prices gathered and compared for you, daily', 'أسعار الموردين تُجمع وتُقارن لك يوميًا'], [0, 1, 0, 2]],
+    [['Spend against progress for every work package', 'الصرف مقابل الإنجاز لكل حزمة عمل'], [0, 1, 1, 2]],
+    [['Variation orders update budget and cash together', 'أوامر التغيير تحدّث الميزانية والنقد معًا'], [0, 0, 1, 2]],
+    [['Made for the foreman: phone, offline, Kanban', 'مصمم للمشرف: هاتف ودون اتصال وكانبان'], [1, 1, 0, 2]],
+    [['Arabic and right-to-left by design', 'عربي ومن اليمين إلى اليسار منذ التصميم'], [1, 1, 1, 2]],
+    [['AI that reads only verified records', 'ذكاء اصطناعي يقرأ سجلات موثّقة فقط'], [0, 1, 1, 2]],
+    [['Set up by the company itself, no rollout project', 'تُعدّه الشركة بنفسها دون مشروع تنفيذ'], [2, 1, 0, 2]]
+  ];
+  var cmSel = 0;
+  function dot(v) {
+    return '<span class="dot ' + ['n', 'p', 'y'][v] + '" role="img" aria-label="' + [t('cm_n'), t('cm_p2'), t('cm_y')][v] + '"></span>';
+  }
+  function renderCmp() {
+    $('#cmpKey').innerHTML = '<span>' + dot(2) + t('cm_y') + '</span><span>' + dot(1) + t('cm_p2') + '</span><span>' + dot(0) + t('cm_n') + '</span>';
+    $('#cmpHead').innerHTML = '<tr><th>' + t('cm_cap') + '</th>' +
+      [0, 1, 2].map(function (i) { return '<th><button type="button" data-c="' + i + '" aria-pressed="' + (i === cmSel) + '">' + CMC[i].n[li()] + '</button></th>'; }).join('') +
+      '<th class="cc">' + CMC[3].n[li()] + '</th></tr>';
+    $('#cmpBody').innerHTML = CMR.map(function (r) {
+      return '<tr><td>' + r[0][li()] + '</td>' + r[1].map(function (v, i) { return '<td' + (i === 3 ? ' class="cc"' : '') + '>' + dot(v) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    var a = CMC[cmSel], c = CMC[3];
+    $('#cmpDetail').innerHTML =
+      '<div class="panel"><h3>' + a.n[li()] + '</h3><div><p class="lbl">' + t('cm_fit') + '</p><p>' + a.f[li()] + '</p></div><div><p class="lbl">' + t('cm_brk') + '</p><p>' + a.b[li()] + '</p></div></div>' +
+      '<div class="panel cc"><h3>' + c.n[li()] + '</h3><div><p class="lbl">' + c.fl[li()] + '</p><p>' + c.f[li()] + '</p></div><div><p class="lbl">' + c.bl[li()] + '</p><p>' + c.b[li()] + '</p></div></div>';
+  }
+  $('#cmpHead').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (b) { cmSel = +b.dataset.c; renderCmp(); }
+  });
+
+  var RL = [
+    { n: ['Project manager', 'مدير المشروع'], i: [['Which work packages are slipping', 'أي حزم العمل تتأخر'], ['Variation orders waiting on you', 'أوامر تغيير تنتظر قرارك'], ["This week's site plan", 'خطة الموقع لهذا الأسبوع']] },
+    { n: ['Site superintendent', 'مشرف الموقع'], i: [["Today's tasks on a board", 'مهام اليوم على لوحة'], ['Request material in a few taps', 'اطلب الخامات بضغطات قليلة'], ['Keeps working when the signal drops', 'يواصل العمل عند انقطاع الإشارة']] },
+    { n: ['Financial controller', 'المراقب المالي'], i: [['Cash forecast, week by week', 'التدفق النقدي المتوقع أسبوعًا بأسبوع'], ['Payment certificates waiting', 'مستخلصات دفع بانتظار الاعتماد'], ['Packages where spend leads progress', 'حزم يسبق فيها الصرف الإنجاز']] },
+    { n: ['Procurement officer', 'مسؤول المشتريات'], i: [['Requests with a recommendation ready', 'طلبات توصيتها جاهزة'], ['Approve or reject in one pass', 'وافق أو ارفض في خطوة واحدة'], ['Price changes since yesterday', 'تغيّرات الأسعار منذ أمس']] }
+  ];
+  var rlSel = 3;
+  function renderRoles() {
+    $('#roleTabs').innerHTML = RL.map(function (r, i) {
+      return '<button type="button" role="tab" data-k="' + i + '" aria-selected="' + (i === rlSel) + '">' + r.n[li()] + '</button>';
+    }).join('');
+    var r = RL[rlSel];
+    $('#roleBody').innerHTML =
+      '<div><p class="lbl">' + t('role_lead') + '</p><h3>' + r.n[li()] + '</h3><p class="note" style="margin-top:18px">' + t('role_hand') + '</p></div>' +
+      '<ul class="morning">' + r.i.map(function (x) { return '<li>' + x[li()] + '</li>'; }).join('') + '</ul>';
+  }
+  $('#roleTabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (b) { rlSel = +b.dataset.k; renderRoles(); }
+  });
+
+  var SC = [
+    ['Kanban work boards|لوحات عمل كانبان', 'Tasks move across columns instead of down a long table. Foremen use them on a phone.|تنتقل المهام عبر الأعمدة بدل جدول طويل، ويستخدمها المشرفون من الهاتف.'],
+    ['Arabic and English, right to left|عربي وإنجليزي، من اليمين إلى اليسار', 'Every screen switches language and reading direction.|تتبدّل لغة كل شاشة واتجاه القراءة فيها.'],
+    ['Offline site app|تطبيق موقع دون اتصال', 'The mobile app keeps working without signal and syncs when it is back.|يواصل تطبيق الهاتف العمل دون إشارة ويزامن البيانات عند عودتها.'],
+    ['Daily supplier prices|أسعار موردين يومية', 'Price lists and product details refresh every day, so comparisons are never stale.|تتجدد قوائم الأسعار وتفاصيل المنتجات كل يوم، فلا تعتمد المقارنة على أرقام قديمة.'],
+    ['Supplier and subcontractor portal|بوابة الموردين ومقاولي الباطن', 'Quotes, deliveries, progress claims and certified amounts in one shared view.|العروض والتوريدات ومطالبات الإنجاز والمبالغ المعتمدة في عرض مشترك واحد.'],
+    ['AI on verified records|ذكاء اصطناعي على سجلات موثّقة', 'It summarises and flags from records already in the system. It does not guess figures.|يلخّص وينبّه اعتمادًا على السجلات الموجودة في النظام، ولا يخمّن الأرقام.'],
+    ['Company dashboard|لوحة الشركة', 'Owners see budget, progress and cash for every project in one view.|يرى الملّاك الميزانية والإنجاز والنقد لكل مشروع في شاشة واحدة.'],
+    ['Self-serve setup|إعداد ذاتي', 'A company can set itself up and run projects without a rollout team.|تستطيع الشركة إعداد نفسها وإدارة مشروعاتها دون فريق تنفيذ.']
+  ];
+  function renderSched() {
+    $('#sched').innerHTML = SC.map(function (r) {
+      return '<tr><td>' + r[0].split('|')[li()] + '</td><td>' + r[1].split('|')[li()] + '</td></tr>';
+    }).join('');
+  }
+
+  var G = {};
+  var tiers = [];
+  var theta = 0.75, phi = 0.4, radius = 50;
+  var auto = true, autoTimer = null;
+  var hasGL = false;
+  var visible = true, raf = 0;
+
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+  function lattice(len, w, seg, color) {
+    var h = w / 2, pts = [], y, i;
+    var c = [[-h, -h], [h, -h], [h, h], [-h, h]];
+    for (i = 0; i < 4; i++) {
+      var a = c[i], b = c[(i + 1) % 4];
+      pts.push(a[0], 0, a[1], a[0], len, a[1]);
+    }
+    for (y = 0, i = 0; y < len - 0.001; y += seg, i++) {
+      var y2 = Math.min(y + seg, len);
+      for (var j = 0; j < 4; j++) {
+        var p = c[j], q = c[(j + 1) % 4];
+        pts.push(p[0], y2, p[1], q[0], y2, q[1]);
+        if ((i + j) % 2) pts.push(p[0], y, p[1], q[0], y2, q[1]);
+        else pts.push(p[0], y2, p[1], q[0], y, q[1]);
+      }
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: color }));
+  }
+
+  function initScene() {
+    var canvas = $('#gl');
+    try {
+      G.renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    } catch (e) {
+      $('#stage').classList.add('no-gl');
+      return;
+    }
+    hasGL = true;
+    G.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    G.scene = new THREE.Scene();
+    G.camera = new THREE.PerspectiveCamera(32, 1, 1, 300);
+    G.scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    var sun = new THREE.DirectionalLight(0xffffff, 0.8);
+    sun.position.set(14, 26, 10);
+    G.scene.add(sun);
+
+    G.root = new THREE.Group();
+    G.scene.add(G.root);
+    var y = 0;
+    PK.forEach(function (k, i) {
+      var w = i === 0 ? 11 : 8.4, h = k.h;
+      var g = new THREE.Group();
+      g.position.y = y;
+      G.root.add(g);
+      var edgeMat = new THREE.LineBasicMaterial({ color: 0x888888 });
+      var box = new THREE.BoxGeometry(w, h, w);
+      var edges = new THREE.LineSegments(new THREE.EdgesGeometry(box), edgeMat);
+      edges.position.y = h / 2;
+      g.add(edges);
+      var fh = Math.max(0.02, h * k.p / 100);
+      var fillMat = new THREE.MeshLambertMaterial({ color: 0x4488aa, transparent: true, opacity: 0.9 });
+      var fill = new THREE.Mesh(new THREE.BoxGeometry(w - 0.3, fh, w - 0.3), fillMat);
+      fill.position.y = fh / 2;
+      g.add(fill);
+      var rebarMat = new THREE.LineBasicMaterial({ color: 0x888888 });
+      if (k.p < 100) {
+        var pts = [], n = 4, span = w - 0.9;
+        for (var a = 0; a <= n; a++) for (var b = 0; b <= n; b++) {
+          var px = -span / 2 + span * a / n, pz = -span / 2 + span * b / n;
+          pts.push(px, fh, pz, px, h, pz);
+        }
+        var rg = new THREE.BufferGeometry();
+        rg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        g.add(new THREE.LineSegments(rg, rebarMat));
+      }
+      var hit = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      hit.position.y = h / 2;
+      hit.userData.k = i;
+      g.add(hit);
+      tiers.push({ edgeMat: edgeMat, fillMat: fillMat, rebarMat: rebarMat, hit: hit });
+      y += h;
+    });
+
+    G.ground = new THREE.Mesh(new THREE.CircleGeometry(20, 64), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6 }));
+    G.ground.rotation.x = -Math.PI / 2;
+    G.ground.position.y = -0.02;
+    G.scene.add(G.ground);
+    G.ring = new THREE.Mesh(new THREE.RingGeometry(19.6, 20, 64), new THREE.MeshBasicMaterial());
+    G.ring.rotation.x = -Math.PI / 2;
+    G.ring.position.y = -0.01;
+    G.scene.add(G.ring);
+
+    var H = 21;
+    G.crane = new THREE.Group();
+    G.crane.position.set(8.6, 0, -7);
+    G.scene.add(G.crane);
+    G.mast = lattice(H, 0.8, 1.1, 0xef6b1e);
+    G.crane.add(G.mast);
+    G.jib = new THREE.Group();
+    G.jib.position.y = H;
+    G.crane.add(G.jib);
+    G.jibLat = lattice(15, 0.55, 1.2, 0xef6b1e);
+    G.jibLat.rotation.z = -Math.PI / 2;
+    G.jibLat.position.x = -4;
+    G.jib.add(G.jibLat);
+    var apex = new THREE.BufferGeometry();
+    apex.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 3.4, 0, 0, 3.4, 0, 10, 0, 0, 0, 3.4, 0, -4, 0, 0], 3));
+    G.apex = new THREE.LineSegments(apex, new THREE.LineBasicMaterial({ color: 0xef6b1e }));
+    G.jib.add(G.apex);
+    G.cw = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 1.1), new THREE.MeshLambertMaterial({ color: 0x555555 }));
+    G.cw.position.set(-3.4, -0.2, 0);
+    G.jib.add(G.cw);
+    G.trolley = new THREE.Group();
+    G.jib.add(G.trolley);
+    G.cable = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1, 0.06), new THREE.MeshBasicMaterial({ color: 0x888888 }));
+    G.trolley.add(G.cable);
+    G.load = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 1.1), new THREE.MeshLambertMaterial({ color: 0xef6b1e }));
+    G.trolley.add(G.load);
+
+    applyColors();
+    resize();
+    bindPointer();
+    new ResizeObserver(resize).observe($('#stage'));
+    new IntersectionObserver(function (en) {
+      visible = en[0].isIntersecting;
+      if (visible) loop();
+    }).observe($('#stage'));
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) loop(); });
+  }
+
+  function applyColors() {
+    if (!hasGL) return;
+    var steel = new THREE.Color(css('--steel')), signal = new THREE.Color(css('--signal')), ink2 = new THREE.Color(css('--ink-2')), rule = new THREE.Color(css('--rule')), p2 = new THREE.Color(css('--paper-2'));
+    tiers.forEach(function (T, i) {
+      var sel = i === selTier, warn = tierWarn(PK[i]);
+      var c = warn ? signal : steel;
+      T.fillMat.color.copy(c);
+      T.fillMat.emissive.copy(c).multiplyScalar(sel ? 0.4 : 0);
+      T.edgeMat.color.copy(sel ? signal : ink2);
+      T.rebarMat.color.copy(sel ? signal : ink2);
+    });
+    G.ground.material.color.copy(p2);
+    G.ring.material.color.copy(rule);
+    if (G.grid) { G.scene.remove(G.grid); G.grid.geometry.dispose(); G.grid.material.dispose(); }
+    G.grid = new THREE.GridHelper(40, 20, rule, rule);
+    G.grid.material.transparent = true;
+    G.grid.material.opacity = 0.7;
+    G.scene.add(G.grid);
+    [G.mast, G.jibLat, G.apex].forEach(function (o) { o.material.color.copy(signal); });
+    G.load.material.color.copy(signal);
+    G.cw.material.color.copy(ink2);
+    G.cable.material.color.copy(ink2);
+    draw(0);
+  }
+
+  function setTier(i) {
+    selTier = i;
+    renderPkg();
+    applyColors();
+  }
+
+  function resize() {
+    if (!hasGL) return;
+    var el = $('#stage'), w = el.clientWidth, h = el.clientHeight;
+    if (!w || !h) return;
+    G.renderer.setSize(w, h, false);
+    G.camera.aspect = w / h;
+    G.camera.updateProjectionMatrix();
+    draw(performance.now());
+  }
+
+  var clock = 0;
+  function draw(ms) {
+    if (!hasGL) return;
+    var s = ms / 1000;
+    var sw = reduce ? 0 : Math.sin(s * 0.18) * 0.6;
+    G.jib.rotation.y = 0.9 + sw;
+    var tx = 6.5 + (reduce ? 0 : Math.sin(s * 0.35) * 2.6);
+    var drop = 12 + (reduce ? 0 : Math.sin(s * 0.5 + 1) * 2.4);
+    G.trolley.position.set(tx, 0, 0);
+    G.cable.scale.y = drop;
+    G.cable.position.y = -drop / 2;
+    G.load.position.y = -drop - 0.4;
+    var target = new THREE.Vector3(0, 8, 0);
+    var asp = G.camera.aspect;
+    var r = radius * (asp < 1 ? 1 / Math.pow(asp, 0.5) : 1);
+    G.camera.position.set(
+      target.x + r * Math.sin(theta) * Math.cos(phi),
+      target.y + r * Math.sin(phi),
+      target.z + r * Math.cos(theta) * Math.cos(phi)
+    );
+    G.camera.lookAt(target);
+    G.renderer.render(G.scene, G.camera);
+  }
+
+  var last = 0;
+  function loop() {
+    cancelAnimationFrame(raf);
+    if (!hasGL || reduce || !visible || document.hidden) return;
+    raf = requestAnimationFrame(function step(now) {
+      if (!visible || document.hidden) return;
+      var dt = last ? Math.min(now - last, 60) : 16;
+      last = now;
+      if (auto) theta += dt * 0.00008;
+      draw(now);
+      raf = requestAnimationFrame(step);
+    });
+  }
+
+  function bindPointer() {
+    var canvas = $('#gl'), ray = new THREE.Raycaster(), down = null;
+    function holdAuto() {
+      auto = false;
+      clearTimeout(autoTimer);
+      autoTimer = setTimeout(function () { auto = true; }, 4000);
+    }
+    canvas.addEventListener('pointerdown', function (e) {
+      down = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+      canvas.setPointerCapture(e.pointerId);
+      holdAuto();
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (Math.abs(e.clientX - down.sx) + Math.abs(e.clientY - down.sy) > 5) down.moved = true;
+      down.x = e.clientX;
+      down.y = e.clientY;
+      theta -= dx * 0.009;
+      if (e.pointerType === 'mouse') phi = Math.max(0.12, Math.min(1.15, phi + dy * 0.006));
+      holdAuto();
+      if (reduce) draw(0);
+    });
+    function up(e) {
+      if (!down) return;
+      if (!down.moved) {
+        var r = canvas.getBoundingClientRect();
+        var m = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(m, G.camera);
+        var hits = ray.intersectObjects(tiers.map(function (T) { return T.hit; }));
+        if (hits.length) setTier(hits[0].object.userData.k);
+      }
+      down = null;
+    }
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', function () { down = null; });
+    canvas.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') theta -= 0.15;
+      else if (e.key === 'ArrowRight') theta += 0.15;
+      else if (e.key === 'ArrowUp') setTier(Math.min(PK.length - 1, selTier + 1));
+      else if (e.key === 'ArrowDown') setTier(Math.max(0, selTier - 1));
+      else return;
+      e.preventDefault();
+      holdAuto();
+      if (reduce) draw(0);
+    });
+  }
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    $$('[data-t]').forEach(function (el) { el.textContent = t(el.dataset.t); });
+    $$('[data-h]').forEach(function (el) { el.innerHTML = t(el.dataset.h); });
+    $$('[data-ta]').forEach(function (el) { el.setAttribute('aria-label', t(el.dataset.ta)); });
+    $('#langBtn').textContent = lang === 'ar' ? 'EN' : 'عربي';
+    renderPkg();
+    renderDemo();
+    renderCalc();
+    renderWay();
+    renderProbs();
+    renderHub();
+    renderCmp();
+    renderRoles();
+    renderSched();
+  }
+
+  $('#langBtn').addEventListener('click', function () {
+    lang = lang === 'ar' ? 'en' : 'ar';
+    try { localStorage.setItem('cc-lang', lang); } catch (e) {}
+    applyLang();
+  });
+
+  $('#themeBtn').addEventListener('click', function () {
+    var root = document.documentElement;
+    var dark = root.dataset.theme ? root.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    setTimeout(applyColors, 30);
+  });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { setTimeout(applyColors, 30); });
+
+  applyLang();
+  initScene();
+  loop();
+})();
+</script>
+
+</body></html>

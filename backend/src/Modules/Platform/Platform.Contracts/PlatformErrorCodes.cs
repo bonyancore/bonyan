@@ -76,8 +76,11 @@ public static class PlatformErrorCodes
     public const string NotificationLinkInvalid = "platform.notification_link_invalid";
     public const string NotificationParamInvalid = "platform.notification_param_invalid";
 
+    // Generic Platform Errors (Spec 01 §12)
+    public const string NotFound = "platform.not_found";
+
     // RBAC — Roles & Permissions (PLT-107, Spec 01 §12)
-    public const string RoleNotFound = "platform.not_found";
+    public const string RoleNotFound = NotFound;
     public const string RoleSystemImmutable = "platform.role_system_immutable";
     public const string RoleInUse = "platform.role_in_use";
     public const string RoleCodeTaken = "platform.role_code_taken";
@@ -86,6 +89,10 @@ public static class PlatformErrorCodes
     public const string SensitiveReasonRequired = "platform.sensitive_reason_required";
     public const string SystemRoleMissing = "platform.system_role_missing";
     public const string ValidationFailed = "platform.validation_failed";
+
+    // Project Membership (PLT-108, Spec 01 §7.3, §12)
+    public const string MemberExists = "platform.member_exists";
+    public const string Forbidden = "platform.forbidden";
 
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
@@ -234,7 +241,7 @@ public static class PlatformErrorCodes
                 "The notification parameters are invalid.",
                 "معلمات الإشعار غير صالحة."),
 
-            [RoleNotFound] = (
+            [NotFound] = (
                 "The requested resource was not found.",
                 "غير موجود."),
             [RoleSystemImmutable] = (
@@ -291,6 +298,12 @@ public static class PlatformErrorCodes
             [FileStateInvalid] = (
                 "The file cannot accept content in its current state.",
                 "حالة الملف لا تسمح بهذا الإجراء.")
+            [MemberExists] = (
+                "The user is already a member of this project.",
+                "المستخدم عضو بالفعل في هذا المشروع."),
+            [Forbidden] = (
+                "You do not have permission to perform this action on this project.",
+                "ليس لديك صلاحية لتنفيذ هذا الإجراء على هذا المشروع.")
         };
 
     public static string English(string code) =>

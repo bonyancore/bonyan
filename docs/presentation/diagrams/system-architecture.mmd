@@ -1,0 +1,40 @@
+flowchart TB
+    subgraph Clients["Client Applications"]
+        Web["Web App (Next.js 16.5 / React 19)<br/>Status: UI Shell + Mock Data (API Client Ready)"]
+        Mobile["Mobile App (React Native / Expo)<br/>Status: 42+ UI Components + Design Preview"]
+    end
+
+    subgraph Backend[".NET 10 Modular Monolith (backend/src)"]
+        API["Host: Construction.Api<br/>JWT Auth, OpenAPI v1, Rate Limiting, Idempotency"]
+        Worker["Host: Construction.Worker<br/>In-Process Job Runner + Outbox Dispatcher"]
+
+        subgraph ImplementedModules["Implemented Modules"]
+            Platform["Platform Module (181 .cs)<br/>Identity, RBAC, Audit Hash-Chain, Outbox, Jobs, Files, Approvals, Notifications, NumberSeries"]
+            Core["Core Module (83 .cs)<br/>Projects, WorkPackages, Zones, Units, CostCodes"]
+            Procurement["Procurement Module (36 .cs)<br/>Purchase Requests & Workflow"]
+        end
+
+        subgraph PlannedModules["Scaffolded / Planned Modules (0 .cs)"]
+            Other["Estimating, Planning, Sourcing, Cost, Contracts,<br/>Cash, Subcontracts, Docs, Closeout, Reporting, Intelligence"]
+        end
+
+        subgraph PlannedServices["Planned External Services (0 .cs / 0 .py)"]
+            AI["Python FastAPI Intelligence Service<br/>(backend/services/intelligence)"]
+        end
+    end
+
+    subgraph Data["PostgreSQL 18 (docker-compose.yml)"]
+        DB_Platform[("Schema: platform<br/>RLS + Forced RLS")]
+        DB_Core[("Schema: core<br/>RLS + Forced RLS")]
+        DB_Proc[("Schema: procurement<br/>RLS + Forced RLS")]
+    end
+
+    Web -.->|"Planned: REST / OpenAPI v1 (v1.d.ts)"| API
+    Mobile -.->|"Planned: REST / Offline Queue"| API
+    API --> Platform
+    API --> Core
+    API --> Procurement
+    Worker --> Platform
+    Platform --> DB_Platform
+    Core --> DB_Core
+    Procurement --> DB_Proc
