@@ -115,13 +115,17 @@ public static class CellValueParser
                 >= '\u0660' and <= '\u0669' => (char)('0' + (ch - '\u0660')),
                 >= '\u06F0' and <= '\u06F9' => (char)('0' + (ch - '\u06F0')),
                 '\u066B' => '.',
-                '\u066C' => ',',
+                // U+066C is the Arabic thousands separator: it is dropped, never a decimal comma.
+                '\u066C' => '\0',
                 '\u2212' => '-',
                 _ => ch
             });
         }
 
-        text = normalized.ToString().Replace("\u00A0", string.Empty).Trim();
+        text = normalized.ToString()
+            .Replace("\0", string.Empty)
+            .Replace("\u00A0", string.Empty)
+            .Trim();
 
         var negative = false;
         if (text.StartsWith('(') && text.EndsWith(')'))

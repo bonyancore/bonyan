@@ -26,8 +26,11 @@ public sealed record ImportColumn(
     IReadOnlyList<string>? Aliases = null,
     string? Example = null)
 {
+    /// <summary>The key plus both labels plus the aliases: a header may be written in either language.</summary>
     public IReadOnlyList<string> AllNames =>
-        Aliases is { Count: > 0 } ? [Key, .. Aliases] : [Key];
+        Aliases is { Count: > 0 }
+            ? [Key, LabelAr, LabelEn, .. Aliases]
+            : [Key, LabelAr, LabelEn];
 }
 
 /// <summary>One parsed row as the handler sees it: raw cells plus the typed values.</summary>

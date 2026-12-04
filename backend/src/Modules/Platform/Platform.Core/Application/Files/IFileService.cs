@@ -49,6 +49,9 @@ public interface IFileService
     /// Writes bytes the server generated (an import source) at the file's own storage key and moves the
     /// row to <c>uploaded</c>. The caller owns the transaction-free flow; the scan status is unchanged.
     /// </summary>
+    /// <summary>Opens the stored bytes for a server-side consumer (the import parser).</summary>
+    Task<Result<Stream>> OpenContentAsync(Guid fileId, CancellationToken cancellationToken = default);
+
     Task<Result<FileMetadataDto>> StoreContentAsync(
         Guid fileId,
         Stream content,

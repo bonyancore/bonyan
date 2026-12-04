@@ -729,6 +729,37 @@ public sealed class PostgresFileService : IFileService
             reader.IsDBNull(18) ? null : reader.GetFieldValue<DateTimeOffset>(18));
     }
 
+    /// <summary>PLT-210: the parser reads the source object the platform itself wrote.</summary>
+    public async Task<Result<Stream>> OpenContentAsync(Guid fileId, CancellationToken cancellationToken = default)
+    {
+        var tenantId = CurrentTenant();
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var row = await LoadAsync(connection, transaction, fileId, forUpdate: false, cancellationToken)
+            .ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        if (row is null)
+        {
+            return Result.Failure<Stream>(Error.NotFound(
+                "platform.file_not_found", "The file was not found."));
+        }
+
+        try
+        {
+            var stream = await _storage.OpenReadAsync(row.StorageKey, cancellationToken).ConfigureAwait(false);
+            return Result.Success(stream);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or InvalidOperationException)
+        {
+            return Result.Failure<Stream>(Error.Failure("platform.file_storage_unavailable", ex.Message));
+        }
+    }
+
     /// <summary>
     /// PLT-210: the import pipeline writes the uploaded bytes itself, at the file's own storage key, and
     /// records the real size and checksum. A provider that cannot write fails closed
