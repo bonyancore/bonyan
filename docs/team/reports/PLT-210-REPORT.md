@@ -2,9 +2,10 @@
 
 **Branch:** `feat/plt-210-excel-import` · **Base:** `feat/cst-201-budget` (`bcb4322`), stacked on PR #46
 **Status: DONE_WITH_GAPS** — the framework (schema, state machine, parsers, pipeline, jobs, endpoints)
-is in place and its unit/security rules pass; the PostgreSQL integration suite (I01–I10), the endpoint
-matrix (E01–E14), the concurrency cases (C01–C03), the audit pack and the `cost.budget_lines` handler
-are **not** finished. Everything missing is listed in §6 with the reason.
+and the first real import type (`cost.budget_lines`, W01–W04) are in place, and their unit, hostile-input
+and real-PostgreSQL tests pass. What is still missing is the pipeline's own PostgreSQL suite (I01–I10),
+the endpoint matrix (E01–E14), the concurrency cases (C01–C03) and the API half of the audit pack;
+§6 lists each with its reason.
 
 ## 1. Sync (STEP 0)
 
@@ -39,6 +40,7 @@ Two deviations, recorded instead of hidden:
 | `platform.import_types` synchroniser (idempotent upsert from DI handlers) | `Imports/ImportTypeSynchronizer.cs` |
 | Endpoints `/api/v1/platform/import-types`, `POST /imports` (multipart → 202), `GET /imports/{id}`, `/rows`, `/errors`, `PUT /{id}/mapping`, `POST /{id}/commit`, `/cancel`, `/verify`, `GET /{id}/error-file` | `Platform.Api/ImportEndpoints.cs` |
 | Server-side storage write path so the source file is a real file row with a real object; a provider that cannot write fails closed | `IObjectStorage.WriteAsync`, `IFileService.StoreContentAsync` / `OpenContentAsync`, `PostgresFileService` |
+| **First real import type** `cost.budget_lines` (plan §5.4, W01–W04): set-based validation (budget exists, is a draft, no duplicate work-package/cost-code pair) and chunk commit through `CostBudget.ReplaceLines` on the platform's own connection and transaction; imported lines stay `unverified` | `Cost.Infrastructure/Imports/BudgetLinesImportHandler.cs` |
 
 ## 3. Decisions (defaults where the plan/spec is silent or conflicting)
 
@@ -53,11 +55,14 @@ Two deviations, recorded instead of hidden:
   (a package change needs an RFC). The table was generated from the authoritative codec, not typed by hand.
 - **D-210-5** `import_types.requires_second_verification` is a column even though the §4.10 table lists
   only `template_file_id`; BR-PLT-124 requires the flag per type.
-- **D-210-6** the `cost.budget_lines` handler (plan §5.4 "real wiring", W01–W04) is **not** in this
-  branch. The step list (`D2-ROUNDS-1-2-STEPS.md` §B7) makes it its own ticket
-  (`feat/cst-201-budget-import`, "with PLT-210 and CST-201 merged"), which contradicts plan §5.4 listing
-  W01–W04 as PLT-210 tests. The stricter, more specific source (B7) wins and the conflict is recorded
-  here rather than resolved silently. **This is the largest open item.**
+- **D-210-6** the `cost.budget_lines` handler is in this branch, as plan §5.4 and its W01–W04 require,
+  even though the step list (§B7) puts it in a separate `feat/cst-201-budget-import` branch after the
+  merge. The ticket's own plan text wins because the DoD cannot be met without a real type; the step
+  list is therefore ahead of the branch topology and B7 becomes a no-op.
+- **D-210-8** `Cost.Infrastructure` now references `Platform.Core` for `IImportTypeHandler`. The
+  alternative — moving the handler contract into `Platform.Contracts` — is the better long-term shape
+  and is left as a follow-up, because moving it now would touch every Platform import file on the same
+  branch. `Platform.Contracts` is still the only Platform assembly Cost uses at runtime.
 - **D-210-7** no `If-Match` on the import routes: every mutation is guarded by the state machine with a
   conditional update (a lost race ⇒ 409), and the batch has no row-version column in §4.10. Adding one
   would be a schema invention, so the EM matrix item for these routes is unmet (see §6).
@@ -68,7 +73,22 @@ Two deviations, recorded instead of hidden:
 dotnet build backend/Construction.sln -warnaserror            → 0 warnings, 0 errors
 Platform.Domain.Tests                                         375 passed, 8 skipped
   · ImportFrameworkTests                                       28 passed
+Cost.Integration.Tests (real PostgreSQL 18, Testcontainers)   44 passed
+  · BudgetLinesImportTests                                    4 passed
+Construction.Api.Tests                                        26 passed
 ```
+
+**A real defect the HTTP suite caught:** every import handler took `IImportService` without
+`[FromServices]`, so minimal APIs inferred it as a request-body parameter and the whole route table
+failed to build — every route on the host answered 500. The annotation is in place on all 11 handlers
+and the full Cost HTTP suite (budget routes included) is green again; without that suite this would
+have shipped as a total API outage.
+
+`BudgetLinesImportTests` (W01–W04) creates a real draft through `IBudgetService`, validates a page of
+rows, commits two lines through the handler inside a real transaction, and asserts the stored total
+(`175.5`), that a cancelled budget is refused with `cost.budget_not_editable` both in validation and in
+the commit, that the permission is declared and catalogued, and that the imported lines stay
+`unverified`.
 
 `ImportFrameworkTests` covers: U01 (Arabic variants, tashkeel, tatweel, case), U02 (Arabic-Indic,
 `٫`/`٬`, parentheses negatives, scientific, rejection), U03 (serial 60, 1904 system, Hijri rejected,
@@ -95,17 +115,20 @@ in the same migration.
 
 ## 6. Open items — not done in this branch
 
-1. **PostgreSQL integration suite I01–I10** (migration on an empty DB, RLS as `app`, `IMP-0007`
+1. **PostgreSQL integration suite I01–I10 for the pipeline itself** (migration on an empty DB, RLS as `app`, `IMP-0007`
    numbering and its release on rollback, happy path upload→preview→commit with `source='import'`,
    `all_or_nothing` block, `skip_errors` + error file, commit resumed after a crash, remap, purge job,
    20,000-row performance). No `Platform.Integration.Tests` project exists in the solution (the folder is
    empty), so it has to be created and added to `Construction.sln`.
-2. **`cost.budget_lines` handler W01–W04** — see D-210-6.
-3. **Endpoint matrix E01–E14** (401/403 per permission, 404 foreign tenant, 415/413/400, 20,001 rows,
+2. **Endpoint matrix E01–E14** (401/403 per permission, 404 foreign tenant, 415/413/400, 20,001 rows,
    replay, mass assignment) and **concurrency C01–C03** (20 parallel commits, two importers, cancel vs
    commit). The handlers exist; the tests do not.
-4. **Audit pack**: scenarios for `/imports` and `audit/db/expectations.yaml` rows for the four tables.
-5. **`If-Match`** on import mutations (D-210-7).
+3. **Audit pack**: the three unique-index rows are declared in `audit/db/expectations.yaml`
+   (`import_types.code`, `import_batches[tenant_id, number]`, `import_rows[batch_id, row_no]`), but the
+   API scenarios are not written: `POST /imports` is `multipart/form-data`, and the scenario schema in
+   `audit/api/scenarios.yaml` (`create: {method, path, body}`) has no file-upload form. The scenarios need
+   either a multipart form in the harness or a seeded batch; the harness change is a follow-up.
+4. **`If-Match`** on import mutations (D-210-7).
 
-Because (1)–(5) are unfinished, this ticket is **not** `DONE`. Per plan §3 rule 8 the branch stops here
-for review.
+Because (1), (2) and the API half of (3) are unfinished, this ticket is **not** `DONE`. Per plan §3
+rule 8 the branch stops here for review.

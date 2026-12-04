@@ -5,6 +5,7 @@ using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Identity;
 using Construction.Platform.Core.Application.Imports;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,7 +28,7 @@ public static class ImportEndpoints
 
         group.MapGet("/import-types", async (
                 HttpContext httpContext,
-                IImportService imports,
+                [FromServices] IImportService imports,
                 IAuthorizationContext authorization,
                 ITenantSetter tenantSetter,
                 CancellationToken cancellationToken) =>
@@ -54,7 +55,7 @@ public static class ImportEndpoints
 
         group.MapPost("/imports", async (
                 HttpContext httpContext,
-                IImportService imports,
+                [FromServices] IImportService imports,
                 IAuthorizationContext authorization,
                 ITenantSetter tenantSetter,
                 CancellationToken cancellationToken) =>
@@ -141,7 +142,7 @@ public static class ImportEndpoints
 
         group.MapGet("/imports/{id:guid}", async (
                 HttpContext httpContext,
-                IImportService imports,
+                [FromServices] IImportService imports,
                 IAuthorizationContext authorization,
                 ITenantSetter tenantSetter,
                 Guid id,
@@ -175,7 +176,7 @@ public static class ImportEndpoints
 
         group.MapGet("/imports/{id:guid}/rows", async (
                 HttpContext httpContext,
-                IImportService imports,
+                [FromServices] IImportService imports,
                 IAuthorizationContext authorization,
                 ITenantSetter tenantSetter,
                 Guid id,
@@ -213,7 +214,7 @@ public static class ImportEndpoints
 
         group.MapGet("/imports/{id:guid}/errors", async (
                 HttpContext httpContext,
-                IImportService imports,
+                [FromServices] IImportService imports,
                 IAuthorizationContext authorization,
                 ITenantSetter tenantSetter,
                 Guid id,
@@ -249,7 +250,7 @@ public static class ImportEndpoints
 
         group.MapPut("/imports/{id:guid}/mapping", async (
                 HttpContext httpContext,
-                IImportService imports,
+                [FromServices] IImportService imports,
                 IAuthorizationContext authorization,
                 ITenantSetter tenantSetter,
                 Guid id,
@@ -287,7 +288,7 @@ public static class ImportEndpoints
 
         group.MapPost("/imports/{id:guid}/commit", async (
                 HttpContext httpContext,
-                IImportService imports,
+                [FromServices] IImportService imports,
                 IAuthorizationContext authorization,
                 ITenantSetter tenantSetter,
                 Guid id,
@@ -322,7 +323,7 @@ public static class ImportEndpoints
 
         group.MapPost("/imports/{id:guid}/cancel", async (
                 HttpContext httpContext,
-                IImportService imports,
+                [FromServices] IImportService imports,
                 IAuthorizationContext authorization,
                 ITenantSetter tenantSetter,
                 Guid id,
@@ -357,7 +358,7 @@ public static class ImportEndpoints
 
         group.MapPost("/imports/{id:guid}/verify", async (
                 HttpContext httpContext,
-                IImportService imports,
+                [FromServices] IImportService imports,
                 IAuthorizationContext authorization,
                 ITenantSetter tenantSetter,
                 Guid id,
@@ -395,7 +396,7 @@ public static class ImportEndpoints
 
         group.MapGet("/imports/{id:guid}/error-file", async (
                 HttpContext httpContext,
-                IImportService imports,
+                [FromServices] IImportService imports,
                 IAuthorizationContext authorization,
                 ITenantSetter tenantSetter,
                 Guid id,
@@ -440,7 +441,7 @@ public static class ImportEndpoints
     }
 
     private static async Task<bool> CanSeeAsync(
-        IImportService imports,
+        [FromServices] IImportService imports,
         IAuthorizationContext authorization,
         Guid tenantId,
         Guid actorId,
