@@ -24,3 +24,8 @@ allowed_cross_schema_fk_targets:  # the only tables another schema may reference
   - core.parties
   - platform.users
 money_name_regex: "(amount|total|price|cost|rate|budget|value|balance|vat|qty|quantity)"
+# CST-206: the integration events Cost publishes. Each must have a schema in contracts/events/ and a
+# contract test; the outbox row is the only publication path (same transaction as the approval).
+published_event_types:
+  - cost.budget.approved.v1
+  - cost.budget.revised.v1

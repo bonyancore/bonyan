@@ -118,8 +118,8 @@ when the authentication ticket lands; it is Development-only and refuses to auth
 | 9 | PLT-208 Approvals engine | TODO | | | |
 | 10 | PLT-209 Notifications | TODO | | | |
 | 11 | PLT-210 Excel import framework | TODO | | | |
-| 12 | CST-201 Budget | TODO | | | |
-| 13 | CST-206 budget.approved.v1 | TODO | | | |
+| 12 | CST-201 Budget | DONE_WITH_GAPS | `feat/cst-201-budget` (PR pending) | 40 live-PostgreSQL integration tests + 31 domain tests green | See `docs/team/reports/CST-201-REPORT.md` |
+| 13 | CST-206 budget.approved.v1 | DONE | `feat/cst-206-budget-events` | 10 domain/contract + 13 live-PostgreSQL outbox tests green | See `docs/team/reports/CST-206-REPORT.md` |
 | 14 | CST-205 Period tables + guard + close/reopen | TODO | | | |
 | 15 | CST-202 Cost ledger | TODO | | | |
 | 16 | CST-203 Cost consumers | TODO | | | |
