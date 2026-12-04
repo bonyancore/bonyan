@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -148,7 +149,9 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["ConnectionStrings:Default"] = fixture.AppConnectionString
+                    ["ConnectionStrings:Default"] = fixture.AppConnectionString,
+                    // Bank account fingerprints require a provisioned key; the protector fails closed without it.
+                    ["Core:Parties:BankAccountFingerprintKey"] = "integration-test-fingerprint-key-0123456789abcdef"
                 });
             });
         });
@@ -267,10 +270,11 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var createdResponse = await client.PostAsJsonAsync(
             "/api/v1/core/parties",
-            new CreatePartyRequest("company", "SA", NameEn: "Fraud Hold Test"));
+            new CreatePartyRequest("company", "SA", NameEn: "Fraud Hold Test", InitialStatus: "active"));
         Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
         var created = await createdResponse.Content.ReadFromJsonAsync<PartySummary>();
         Assert.NotNull(created);
+        Assert.Equal("active", created.Status);
         var initialEtag = createdResponse.Headers.ETag?.Tag;
         Assert.NotNull(initialEtag);
 
@@ -323,27 +327,49 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
 
         var createdResponse = await client.PostAsJsonAsync(
             "/api/v1/core/parties",
-            new CreatePartyRequest("company", "SA", NameEn: "Bank Account Test"));
+            new CreatePartyRequest("company", "SA", NameEn: "Bank Account Test", InitialStatus: "active"));
         Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
         var created = await createdResponse.Content.ReadFromJsonAsync<PartySummary>();
         Assert.NotNull(created);
 
         // A wrong check digit must be rejected before anything is stored.
+        // The project maps ErrorType.Validation to 422, so that is the expected status here.
         var invalid = await client.PostAsJsonAsync(
             $"/api/v1/core/parties/{created.Id}/bank-accounts",
             new AddPartyBankAccountRequest("Bank", "Acme", "SA0380000000608010167510", "SAR"));
-        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, invalid.StatusCode);
 
+        // Build a valid IBAN that is unique per run, so a shared test database cannot collide.
+        static string NewValidIban()
+        {
+            // 12 random digits: wide enough that repeated runs against a shared database cannot collide.
+            var body = "8000000060801016" + Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
+            var rearranged = body + "SA00";
+            var digits = new System.Text.StringBuilder();
+            foreach (var c in rearranged)
+            {
+                digits.Append(c >= 'A'
+                    ? (c - 'A' + 10).ToString(CultureInfo.InvariantCulture)
+                    : c.ToString());
+            }
+            var remainder = 0;
+            foreach (var ch in digits.ToString()) remainder = (remainder * 10 + (ch - '0')) % 97;
+            return "SA" + (98 - remainder).ToString("00", CultureInfo.InvariantCulture) + body;
+        }
+
+        var iban = NewValidIban();
         var valid = await client.PostAsJsonAsync(
             $"/api/v1/core/parties/{created.Id}/bank-accounts",
-            new AddPartyBankAccountRequest("Bank", "Acme", "SA0380000000608010167519", "SAR"));
-        Assert.Equal(HttpStatusCode.Created, valid.StatusCode);
+            new AddPartyBankAccountRequest("Bank", "Acme", iban, "SAR"));
+        var validBody = await valid.Content.ReadAsStringAsync();
+        Assert.True(valid.StatusCode == HttpStatusCode.Created,
+            $"Expected 201 Created but got {(int)valid.StatusCode}: {validBody}");
         var account = await valid.Content.ReadFromJsonAsync<PartyBankAccountSummary>();
         Assert.NotNull(account);
         Assert.Equal("pending_verification", account.Status);
 
         // The response must never carry the clear IBAN.
-        Assert.DoesNotContain("SA0380000000608010167519", await valid.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(iban, await valid.Content.ReadAsStringAsync());
 
         // The stored column must be ciphertext, not the account number.
         await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
@@ -356,10 +382,10 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.True(await reader.ReadAsync());
         var encrypted = reader.GetString(0);
         var masked = reader.GetString(1);
-        Assert.NotEqual("SA0380000000608010167519", encrypted);
-        Assert.DoesNotContain("SA0380000000608010167519", encrypted);
+        Assert.NotEqual(iban, encrypted);
+        Assert.DoesNotContain(iban, encrypted);
         Assert.StartsWith("****", masked);
-        Assert.EndsWith("7519", masked);
+        Assert.EndsWith(iban[^4..], masked);
         Assert.False(reader.IsDBNull(2));
     }
 

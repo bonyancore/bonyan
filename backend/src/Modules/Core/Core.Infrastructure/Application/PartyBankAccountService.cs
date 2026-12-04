@@ -7,6 +7,7 @@ using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Construction.Core.Infrastructure.Application;
 
@@ -43,11 +44,15 @@ internal sealed class PartyBankAccountService(
 
             if (request.EvidenceFileId is { } fileId) party.AttachBankAccountEvidence(accountId, fileId);
 
+            // The owned entity carries a client-assigned key, so EF can mistake it for an existing row and
+            // emit an UPDATE. Mark it Added explicitly so a new account is always inserted.
+            var created = party.BankAccounts.Single(x => x.Id == accountId);
+            db.Entry(created).State = EntityState.Added;
+
             Stamp(party, actor);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
 
-            var created = party.BankAccounts.Single(x => x.Id == accountId);
             return Result.Success(ToSummary(created));
         }
         catch (DomainRuleViolation ex)
@@ -55,12 +60,19 @@ internal sealed class PartyBankAccountService(
             await tx.RollbackAsync(ct).ConfigureAwait(false);
             return Fail(ex.Code, ex.Message);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
             await tx.RollbackAsync(ct).ConfigureAwait(false);
             return Fail("core.party_bank_account_duplicate", "This bank account already exists for the tenant.", conflict: true);
         }
     }
+
+    /// <summary>
+    /// Only a real unique-constraint violation maps to a duplicate. Any other database failure must
+    /// surface as itself instead of being disguised as a conflict, which would hide genuine defects.
+    /// </summary>
+    private static bool IsUniqueViolation(DbUpdateException ex)
+        => ex.InnerException is Npgsql.PostgresException { SqlState: "23505" };
 
     public async Task<Result<PartyBankAccountSummary>> VerifyAsync(
         Guid partyId, Guid accountId, Guid actor, CancellationToken ct = default)
