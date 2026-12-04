@@ -122,7 +122,7 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
             "purchase_request",
             submitted.Id,
             "approved",
-            submitted.TotalAmount,
+            submitted.TotalAmount!.Value,
             submitted.Currency);
 
         await scope.Events.HandleAsync(Envelope(scope.Tenant, foreign, "platform.approval.approved.v1"));
@@ -134,7 +134,7 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
 
     private static ApprovalOutcomeEvent Outcome(BudgetDto submitted, string status, string? comment) =>
         new(submitted.ApprovalInstanceId!.Value, ICostBudgetPlatformGateway.RecordType, submitted.Id,
-            status, submitted.TotalAmount, submitted.Currency, comment);
+            status, submitted.TotalAmount!.Value, submitted.Currency, comment);
 
     private static EventEnvelope<ApprovalOutcomeEvent> Envelope(
         TenantId tenant, ApprovalOutcomeEvent payload, string type) =>
@@ -156,7 +156,7 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
     private static async Task<BudgetDto> SubmitAsync(BudgetScope scope, bool newProject)
     {
         var created = await scope.Service.CreateAsync(
-            Guid.CreateVersion7(), new CreateBudgetRequest(Guid.CreateVersion7()));
+            Guid.CreateVersion7(), new CreateBudgetRequest(scope.ProjectId));
         Assert.True(created.IsSuccess, Describe(created));
 
         var lines = await scope.Service.ReplaceLinesAsync(
@@ -231,7 +231,7 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
         var references = await fixture.SeedCoreReferencesAsync(resolvedTenant);
 
         return new BudgetScope(
-            provider, scope, resolvedTenant, fixture, references.WorkPackageId, references.CostCodeId);
+            provider, scope, resolvedTenant, fixture, references.ProjectId, references.WorkPackageId, references.CostCodeId);
     }
 
     private sealed class AnonymousUserContext : IUserContext
@@ -246,9 +246,12 @@ public sealed class ApprovalOutcomeTests(CostPostgresFixture fixture) : IClassFi
         AsyncServiceScope scope,
         TenantId tenant,
         CostPostgresFixture fixture,
+        Guid projectId,
         Guid workPackageId,
         Guid costCodeId) : IAsyncDisposable
     {
+        public Guid ProjectId { get; } = projectId;
+
         public Guid WorkPackageId { get; } = workPackageId;
 
         public Guid CostCodeId { get; } = costCodeId;
