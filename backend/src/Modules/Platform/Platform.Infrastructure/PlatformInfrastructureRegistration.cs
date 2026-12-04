@@ -147,6 +147,7 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<Construction.Platform.Core.Application.Audit.IAuditRecordAccessEvaluator,
             Audit.CompositeAuditRecordAccessChecker>();
         services.AddScoped<Audit.AuditChainBackfillRunner>();
+        services.AddScoped<Audit.AuditChainBackfillOrchestrator>();
         services.AddScoped<Construction.Platform.Core.Application.NumberSeries.INumberSeriesStore,
             Construction.Platform.Infrastructure.NumberSeries.PostgresNumberSeriesStore>();
         services.AddSingleton<Construction.Platform.Core.Application.NumberSeries.INumberAllocator,
