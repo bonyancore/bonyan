@@ -12,6 +12,7 @@ public interface IBudgetService
 {
     Task<Result<BudgetDto>> GetAsync(
         Guid id, bool includeAmounts = true, CancellationToken cancellationToken = default);
+    Task<Result<BudgetDto>> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<Result<BudgetDto>> CreateAsync(
         Guid actorId, CreateBudgetRequest request, CancellationToken cancellationToken = default);

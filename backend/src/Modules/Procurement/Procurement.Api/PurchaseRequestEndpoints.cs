@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
 using Construction.Procurement.Contracts;
 using Construction.Procurement.Core.Application.Ports;
 using Construction.Web.Errors;
@@ -20,6 +21,7 @@ public static class PurchaseRequestEndpoints
 
         group.MapPost("", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IAuthorizationService authorization,
                 IPurchaseRequestService service,
                 CreatePurchaseRequest request,
@@ -30,6 +32,14 @@ public static class PurchaseRequestEndpoints
                     return Results.Forbid();
                 }
 
+                var access = await projectContext
+                    .EnsureAccessAsync(request.ProjectId, isWrite: true, PurchaseRequestPermissions.Create, cancellationToken)
+                    .ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
                 var result = await service.CreateAsync(actorId, request, cancellationToken)
                     .ConfigureAwait(false);
                 if (result.IsFailure)
@@ -37,8 +47,11 @@ public static class PurchaseRequestEndpoints
                     return FromError(result.Error);
                 }
 
-                var includePrices = (await authorization.AuthorizeAsync(
-                    httpContext.User, PurchaseRequestPermissions.ViewPrice).ConfigureAwait(false)).Succeeded;
+                var includePrices = (await projectContext
+                    .EnsureAccessAsync(result.Value.ProjectId, isWrite: false, PurchaseRequestPermissions.ViewPrice, cancellationToken)
+                    .ConfigureAwait(false)).IsSuccess
+                    && (await authorization.AuthorizeAsync(
+                        httpContext.User, PurchaseRequestPermissions.ViewPrice).ConfigureAwait(false)).Succeeded;
                 var details = includePrices ? result.Value : WithoutPrices(result.Value);
                 return Results.Created(
                     $"/api/v1/procurement/purchase-requests/{details.Id}", details);
@@ -50,15 +63,33 @@ public static class PurchaseRequestEndpoints
 
         group.MapGet("/{id:guid}", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IAuthorizationService authorization,
                 IPurchaseRequestService service,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                var includePrices = (await authorization.AuthorizeAsync(
-                    httpContext.User, PurchaseRequestPermissions.ViewPrice).ConfigureAwait(false)).Succeeded;
-                var result = await service.GetAsync(id, includePrices, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                var result = await service.GetAsync(id, includePrices: true, cancellationToken).ConfigureAwait(false);
+                if (result.IsFailure)
+                {
+                    return FromError(result.Error);
+                }
+
+                var access = await projectContext
+                    .EnsureAccessAsync(result.Value.ProjectId, isWrite: false, PurchaseRequestPermissions.View, cancellationToken)
+                    .ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var includePrices = (await projectContext
+                    .EnsureAccessAsync(result.Value.ProjectId, isWrite: false, PurchaseRequestPermissions.ViewPrice, cancellationToken)
+                    .ConfigureAwait(false)).IsSuccess
+                    && (await authorization.AuthorizeAsync(
+                        httpContext.User, PurchaseRequestPermissions.ViewPrice).ConfigureAwait(false)).Succeeded;
+                var details = includePrices ? result.Value : WithoutPrices(result.Value);
+                return Results.Ok(details);
             })
             .RequireAuthorization(PurchaseRequestPermissions.View)
             .WithName("GetPurchaseRequest")
@@ -67,6 +98,7 @@ public static class PurchaseRequestEndpoints
 
         group.MapPost("/{id:guid}/submit", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IAuthorizationService authorization,
                 IPurchaseRequestService service,
                 Guid id,
@@ -77,8 +109,25 @@ public static class PurchaseRequestEndpoints
                     return Results.Forbid();
                 }
 
-                var includePrices = (await authorization.AuthorizeAsync(
-                    httpContext.User, PurchaseRequestPermissions.ViewPrice).ConfigureAwait(false)).Succeeded;
+                var existing = await service.GetAsync(id, includePrices: false, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext
+                    .EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, PurchaseRequestPermissions.Create, cancellationToken)
+                    .ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var includePrices = (await projectContext
+                    .EnsureAccessAsync(existing.Value.ProjectId, isWrite: false, PurchaseRequestPermissions.ViewPrice, cancellationToken)
+                    .ConfigureAwait(false)).IsSuccess
+                    && (await authorization.AuthorizeAsync(
+                        httpContext.User, PurchaseRequestPermissions.ViewPrice).ConfigureAwait(false)).Succeeded;
                 var result = await service.SubmitAsync(id, actorId, includePrices, cancellationToken)
                     .ConfigureAwait(false);
                 return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);

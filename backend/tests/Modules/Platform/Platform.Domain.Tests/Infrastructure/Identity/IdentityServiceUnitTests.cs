@@ -2,6 +2,7 @@ using Construction.Kernel.Identity;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Domain.Identity;
+using Construction.Platform.Infrastructure.Audit;
 using Construction.Platform.Infrastructure.Identity;
 using Construction.Platform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -49,7 +50,8 @@ public sealed class IdentityServiceUnitTests : IDisposable
             _hasher,
             _tokenService,
             idOptions,
-            NullLogger<IdentityService>.Instance);
+            NullLogger<IdentityService>.Instance,
+            new PostgresAuditLog());
     }
 
     [Fact]

@@ -1,5 +1,7 @@
+using Construction.Kernel.Audit;
 using Construction.Kernel.Persistence;
 using Construction.Kernel.Tenancy;
+using Construction.Persistence.Interceptors;
 using Construction.Persistence.ValueConverters;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +12,52 @@ public abstract class ModuleDbContext(DbContextOptions options, string schema, I
     : DbContext(options)
 {
     protected ITenantContext TenantContext { get; } = tenantContext;
+
+    internal ContextTransactionState TransactionState { get; } = new();
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        TransactionState.EnsureUsableForDatabaseOperation(this, "SaveChanges");
+        EnsureNoUnsupportedAuditedSave(isSync: true, acceptAllChangesOnSuccess);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        TransactionState.EnsureUsableForDatabaseOperation(this, "SaveChangesAsync");
+        if (!acceptAllChangesOnSuccess)
+        {
+            EnsureNoUnsupportedAuditedSave(isSync: false, acceptAllChangesOnSuccess: false);
+        }
+
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void EnsureNoUnsupportedAuditedSave(bool isSync, bool acceptAllChangesOnSuccess)
+    {
+        var hasAudited = ChangeTracker.Entries()
+            .Any(e => e.Entity is IAuditLoggedEntity
+                && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+
+        if (!hasAudited)
+        {
+            return;
+        }
+
+        if (isSync)
+        {
+            throw new NotSupportedException(
+                "Synchronous SaveChanges is not supported when saving IAuditLoggedEntity changes. Use SaveChangesAsync inside an explicit transaction.");
+        }
+
+        if (!acceptAllChangesOnSuccess)
+        {
+            throw new NotSupportedException(
+                "SaveChangesAsync(acceptAllChangesOnSuccess: false) is not supported when saving IAuditLoggedEntity changes. Use SaveChangesAsync(acceptAllChangesOnSuccess: true) inside an explicit transaction.");
+        }
+    }
 
     /// <summary>
     /// Evaluated dynamically per query execution by EF Core's query compiler.

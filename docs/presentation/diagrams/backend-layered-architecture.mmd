@@ -1,0 +1,31 @@
+flowchart LR
+    subgraph Host["Host (Construction.Api / Construction.Worker)"]
+        Program["Program.cs (Composition Root)"]
+    end
+
+    subgraph Module["5-Project Module Pattern (ADR-001)"]
+        M_Module["X.Module<br/>DI Registration & Wiring"]
+        M_Api["X.Api<br/>Minimal API Endpoints & Auth Metadata"]
+        M_Contracts["X.Contracts<br/>DTOs, Queries, Integration Events"]
+        M_Core["X.Core<br/>Domain Aggregates, State Machines, Ports"]
+        M_Infra["X.Infrastructure<br/>EF Core DbContext, Repos, Migrations, Outbox"]
+    end
+
+    subgraph Shared["Shared Kernel (backend/src/Shared)"]
+        Kernel["Construction.Kernel<br/>Money, TenantId, Result, Error, IClock"]
+        Msg["Construction.Messaging<br/>EventEnvelope, Outbox, IEventHandler"]
+        Pers["Construction.Persistence<br/>AppDbContext, RLS, Tenant GUC"]
+        Web["Construction.Web<br/>Idempotency, ProblemDetails, OpenAPI"]
+    end
+
+    Program --> M_Module
+    M_Module --> M_Api
+    M_Module --> M_Infra
+    M_Api --> M_Core
+    M_Api --> M_Contracts
+    M_Infra --> M_Core
+    M_Infra --> M_Contracts
+    M_Core --> Kernel
+    M_Infra --> Pers
+    M_Infra --> Msg
+    M_Api --> Web

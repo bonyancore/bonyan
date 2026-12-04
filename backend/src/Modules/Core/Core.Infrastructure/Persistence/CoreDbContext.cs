@@ -1,4 +1,5 @@
 using Construction.Core.Core.Domain.CostCodes;
+using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Core.Domain.WorkPackages;
@@ -14,6 +15,9 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
 {
     public const string Schema = "core";
 
+    public DbSet<Party> Parties => Set<Party>();
+    public DbSet<PartyDuplicateCandidate> PartyDuplicateCandidates => Set<PartyDuplicateCandidate>();
+    public DbSet<PartyMergeLog> PartyMergeLogs => Set<PartyMergeLog>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<WorkPackage> WorkPackages => Set<WorkPackage>();
     public DbSet<ProjectZone> Zones => Set<ProjectZone>();

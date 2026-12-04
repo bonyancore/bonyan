@@ -1,3 +1,6 @@
+using Construction.Core;
+using Construction.Core.Contracts.Events;
+using Construction.Messaging;
 using Construction.Modules;
 using Construction.Platform;
 using Construction.Platform.Infrastructure;
@@ -5,8 +8,10 @@ using Construction.Platform.Infrastructure.Jobs.Runner;
 using Construction.Core;
 using Construction.Cost;
 using Construction.Procurement;
+using Construction.Worker.Integration;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Construction.Worker;
 
@@ -26,6 +31,9 @@ internal static class AppModules
         if (modules.Platform)
         {
             services.AddPlatformWorkerJobs(config, allowInMemoryStores);
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<
+                IEventHandler<ProjectCreatedV1>,
+                ProjectCreatedMembershipHandler>());
             services.AddHostedService<JobSchedulerHostedService>();
             services.AddHostedService<OutboxDispatcherHostedService>();
         }

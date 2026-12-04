@@ -17,6 +17,9 @@ public static class BudgetMapper
     /// Projects the budget, hiding the money fields when <paramref name="includeAmounts"/> is false.
     /// </summary>
     public static BudgetDto ToDto(CostBudget budget, bool includeAmounts) => new(
+public static class BudgetMapper
+{
+    public static BudgetDto ToDto(CostBudget budget) => new(
         budget.Id,
         budget.ProjectId,
         budget.Number,
@@ -43,6 +46,24 @@ public static class BudgetMapper
         includeAmounts ? line.TotalAmount : null,
         includeAmounts ? line.BudgetQty : null,
         includeAmounts ? line.BudgetUnitRate : null,
+        budget.TotalAmount,
+        budget.Currency,
+        budget.ApprovalInstanceId,
+        unchecked((int)budget.RowVersion),
+        budget.Lines.Select(ToDto).ToList());
+
+    private static BudgetLineDto ToDto(CostBudgetLine line) => new(
+        line.Id,
+        line.WorkPackageId,
+        line.CostCodeId,
+        line.Material,
+        line.Labour,
+        line.Subcontract,
+        line.Equipment,
+        line.Other,
+        line.TotalAmount,
+        line.BudgetQty,
+        line.BudgetUnitRate,
         line.UnitCode,
         line.ReferenceStatus.ToString().ToLowerInvariant());
 }

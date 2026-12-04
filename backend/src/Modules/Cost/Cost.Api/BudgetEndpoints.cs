@@ -34,6 +34,10 @@ public static class BudgetEndpoints
                 var result = await service.GetAsync(id, includeAmounts, cancellationToken)
                     .ConfigureAwait(false);
 
+                Guid id,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
                 return result.IsSuccess
                     ? CostApiIfMatch.OkWithETag(
                         httpContext, result.Value, unchecked((uint)result.Value.RowVersion))
@@ -45,6 +49,7 @@ public static class BudgetEndpoints
             .WithDescription(
                 "Returns one budget version, its lines and status. Requires cost.budget.view. " +
                 "Amount fields are omitted unless the caller also holds cost.budget.view_amounts.");
+            .WithDescription("Returns one budget version, its lines and status. Requires cost.budget.view.");
 
         group.MapPost("", async (
                 HttpContext httpContext,
