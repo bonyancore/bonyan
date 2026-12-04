@@ -30,12 +30,13 @@ internal sealed class BudgetService(
     /// </summary>
     private const string DefaultCurrency = "SAR";
 
-    public async Task<Result<BudgetDto>> GetAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<Result<BudgetDto>> GetAsync(
+        Guid id, bool includeAmounts = true, CancellationToken cancellationToken = default)
     {
         var budget = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
         return budget is null
             ? Result.Failure<BudgetDto>(NotFound())
-            : Result.Success(BudgetMapper.ToDto(budget));
+            : Result.Success(BudgetMapper.ToDto(budget, includeAmounts));
     }
 
     public async Task<Result<BudgetDto>> CreateAsync(
@@ -187,7 +188,7 @@ internal sealed class BudgetService(
                 input.BudgetUnitRate,
                 input.UnitCode)).ToList();
 
-            await VerifyReferencesAsync(created, cancellationToken).ConfigureAwait(false);
+            await VerifyReferencesAsync(created, budget.ProjectId, cancellationToken).ConfigureAwait(false);
             budget.ReplaceLines(created);
         }
         catch (DomainRuleViolation violation)
@@ -348,12 +349,16 @@ internal sealed class BudgetService(
     }
 
     /// <summary>
-    /// Asks the Core catalogue which references exist and marks the rest unverified. A catalogue that
-    /// cannot answer leaves every line unverified, and submit then refuses with
-    /// <c>cost.reference_catalog_unavailable</c> instead of accepting an unchecked line.
+    /// Asks the Core catalogue which references exist and marks the rest unverified. A work package
+    /// counts only when it is active <em>and</em> belongs to the budget's own project (BR-CST-03), so a
+    /// line can never borrow another project's work package. A catalogue that cannot answer leaves
+    /// every line unverified, and submit then refuses with <c>cost.reference_catalog_unavailable</c>
+    /// instead of accepting an unchecked line.
     /// </summary>
     private async Task VerifyReferencesAsync(
-        IReadOnlyList<CostBudgetLine> lines, CancellationToken cancellationToken)
+        IReadOnlyList<CostBudgetLine> lines,
+        Guid projectId,
+        CancellationToken cancellationToken)
     {
         var workPackages = lines.Select(line => line.WorkPackageId).Distinct().ToList();
         var costCodes = lines.Select(line => line.CostCodeId).Distinct().ToList();
@@ -372,7 +377,7 @@ internal sealed class BudgetService(
 
         foreach (var line in lines)
         {
-            if (snapshot.WorkPackageIds.Contains(line.WorkPackageId)
+            if (snapshot.WorkPackageBelongsTo(line.WorkPackageId, projectId)
                 && snapshot.CostCodeIds.Contains(line.CostCodeId))
             {
                 line.MarkVerified();

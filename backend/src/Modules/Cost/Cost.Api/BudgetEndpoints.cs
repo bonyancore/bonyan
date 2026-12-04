@@ -3,6 +3,7 @@ using Construction.Cost.Contracts;
 using Construction.Cost.Core.Application.Budgets;
 using Construction.Kernel;
 using Construction.Modules;
+using Construction.Platform.Core.Application.Identity;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
 using Construction.Web.Idempotency;
@@ -23,10 +24,16 @@ public static class BudgetEndpoints
         group.MapGet("/{id:guid}", async (
                 HttpContext httpContext,
                 IBudgetService service,
+                IAuthorizationContext authorization,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
-                var result = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                var includeAmounts = await CanViewAmountsAsync(
+                    httpContext, authorization, cancellationToken).ConfigureAwait(false);
+
+                var result = await service.GetAsync(id, includeAmounts, cancellationToken)
+                    .ConfigureAwait(false);
+
                 return result.IsSuccess
                     ? CostApiIfMatch.OkWithETag(
                         httpContext, result.Value, unchecked((uint)result.Value.RowVersion))
@@ -35,7 +42,9 @@ public static class BudgetEndpoints
             .RequireAuthorization(CostPermissions.BudgetView)
             .WithName("GetBudget")
             .WithSummary("Get a budget version with its lines")
-            .WithDescription("Returns one budget version, its lines and status. Requires cost.budget.view.");
+            .WithDescription(
+                "Returns one budget version, its lines and status. Requires cost.budget.view. " +
+                "Amount fields are omitted unless the caller also holds cost.budget.view_amounts.");
 
         group.MapPost("", async (
                 HttpContext httpContext,
@@ -224,6 +233,40 @@ public static class BudgetEndpoints
     {
         var (statusCode, problem) = error.ToProblemDetails();
         return Results.Json(problem, statusCode: statusCode, contentType: "application/problem+json");
+    }
+
+    /// <summary>
+    /// True when the caller may see money on a budget. Resolved from the database-backed
+    /// authorization context (never from a token claim), and it fails closed: an unauthenticated
+    /// caller, a missing tenant, or an authorization lookup that throws all hide the amounts.
+    /// </summary>
+    private static async Task<bool> CanViewAmountsAsync(
+        HttpContext httpContext,
+        IAuthorizationContext authorization,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetActor(httpContext.User, out var actorId)
+            || !TryGetTenant(httpContext.User, out var tenantId))
+        {
+            return false;
+        }
+
+        try
+        {
+            return await authorization.HasPermissionAsync(
+                tenantId, actorId, CostPermissions.BudgetViewAmounts, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryGetTenant(ClaimsPrincipal principal, out Guid tenantId)
+    {
+        var claim = principal.FindFirst("tenant_id") ?? principal.FindFirst("tenant");
+        return Guid.TryParse(claim?.Value, out tenantId) && tenantId != Guid.Empty;
     }
 
     private static bool TryGetActor(ClaimsPrincipal principal, out Guid actorId)

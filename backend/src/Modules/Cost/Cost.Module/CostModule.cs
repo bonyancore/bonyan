@@ -22,6 +22,7 @@ public sealed class CostModule : IModule
         new(CostPermissions.BudgetCancel, "Cancel a budget draft"),
         new(CostPermissions.BudgetApprove, "Approve or reject a submitted budget"),
         new(CostPermissions.BudgetImport, "Import budget lines from a spreadsheet"),
+        new(CostPermissions.BudgetViewAmounts, "See the money on a budget (amounts are hidden without it)"),
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>

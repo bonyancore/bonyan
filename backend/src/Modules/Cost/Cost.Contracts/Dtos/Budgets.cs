@@ -1,15 +1,20 @@
 namespace Construction.Cost.Contracts;
 
+/// <summary>
+/// One budget line. The money fields are nullable on purpose: a caller without
+/// <c>cost.budget.view_amounts</c> receives them as <c>null</c> and the property is omitted from the
+/// JSON, so the amount never leaves the server (CST-201 field-level visibility).
+/// </summary>
 public sealed record BudgetLineDto(
     Guid Id,
     Guid WorkPackageId,
     Guid CostCodeId,
-    decimal Material,
-    decimal Labour,
-    decimal Subcontract,
-    decimal Equipment,
-    decimal Other,
-    decimal TotalAmount,
+    decimal? Material,
+    decimal? Labour,
+    decimal? Subcontract,
+    decimal? Equipment,
+    decimal? Other,
+    decimal? TotalAmount,
     decimal? BudgetQty,
     decimal? BudgetUnitRate,
     string? UnitCode,
@@ -27,6 +32,11 @@ public sealed record BudgetLineInput(
     decimal? BudgetUnitRate = null,
     string? UnitCode = null);
 
+/// <summary>
+/// A budget version. <see cref="TotalAmount"/> is null when the caller may not see amounts; the
+/// property is then omitted rather than sent as zero, so a hidden amount can never be mistaken for
+/// a real one.
+/// </summary>
 public sealed record BudgetDto(
     Guid Id,
     Guid ProjectId,
@@ -36,7 +46,7 @@ public sealed record BudgetDto(
     string? ChangeReason,
     string Status,
     bool IsCurrent,
-    decimal TotalAmount,
+    decimal? TotalAmount,
     string Currency,
     Guid? ApprovalInstanceId,
     int RowVersion,
