@@ -13,6 +13,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
 using Construction.Messaging;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Construction.Core.Infrastructure.Application;
@@ -41,8 +42,57 @@ internal sealed class PartyService(CoreDbContext db, ICorePlatformGateway platfo
             await db.SaveChangesAsync(ct).ConfigureAwait(false); await tx.CommitAsync(ct).ConfigureAwait(false); return Result.Success(ToSummary(party));
         }
         catch (DomainRuleViolation ex) { await tx.RollbackAsync(ct); return Failure<PartySummary>(ex.Code, ex.Message); }
-        catch (DbUpdateException) { await tx.RollbackAsync(ct); return Failure<PartySummary>("core.party_duplicate_identifier", "Party data conflicts with an existing record.", true); }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            await tx.RollbackAsync(ct);
+            // A repeated identifier is rejected by a unique constraint. Say which party already holds it
+            // instead of returning a generic conflict the user cannot act on.
+            var holder = await FindIdentifierHolderAsync(request, ct).ConfigureAwait(false);
+            return holder is null
+                ? Failure<PartySummary>("core.party_duplicate_identifier", "Party data conflicts with an existing record.", true)
+                : Failure<PartySummary>("core.party_duplicate_identifier",
+                    $"This identifier is already registered to party {holder.Value.PartyNo} ({holder.Value.Name}). " +
+                    "Use that record, or merge the two parties instead of creating a duplicate.", true);
+        }
     }
+
+    /// <summary>Finds the existing party that already owns one of the requested identifiers.</summary>
+    private async Task<(string PartyNo, string Name)?> FindIdentifierHolderAsync(
+        CreatePartyRequest request, CancellationToken ct)
+    {
+        if (request.Identifiers is null || request.Identifiers.Count == 0) return null;
+
+        var wanted = request.Identifiers
+            .Select(i => new { Type = Parse<PartyIdentifierType>(i.IdType), Value = NormalizeIdentifier(i.Value) })
+            .ToList();
+
+        var types = wanted.Select(w => w.Type).Distinct().ToList();
+        var values = wanted.Select(w => w.Value).Distinct().ToList();
+
+        var rows = await db.Parties.AsNoTracking()
+            .Where(p => p.Identifiers.Any(i => types.Contains(i.IdType) && values.Contains(i.NormalizedValue)))
+            .Select(p => new
+            {
+                p.PartyNo,
+                Name = p.NameEn ?? p.NameAr ?? p.PartyNo,
+                Ids = p.Identifiers.Select(i => new { i.IdType, i.NormalizedValue }).ToList()
+            })
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        foreach (var row in rows)
+        {
+            foreach (var wantedId in wanted)
+            {
+                if (row.Ids.Any(i => i.IdType == wantedId.Type && i.NormalizedValue == wantedId.Value))
+                    return (row.PartyNo, row.Name);
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsUniqueViolation(DbUpdateException ex)
+        => ex.InnerException is Npgsql.PostgresException { SqlState: "23505" };
     public async Task<Result<PartyDetail>> GetAsync(Guid id,CancellationToken ct=default){var p=await Query().SingleOrDefaultAsync(x=>x.Id==id,ct);return p is null?Failure<PartyDetail>(CoreErrorCodes.PartyNotFound,"Party not found.",true):Result.Success(ToDetail(p));}
     public async Task<Result<IReadOnlyList<PartyDirectoryItem>>> ListAsync(PartySearchRequest search,CancellationToken ct=default){var q=db.Parties.AsNoTracking().AsQueryable();if(!string.IsNullOrWhiteSpace(search.Query)){var term=Normalize(search.Query);q=q.Where(p=>p.NormalizedName.Contains(term)||p.PartyNo.Contains(search.Query.Trim()));}if(!string.IsNullOrWhiteSpace(search.Role)&&TryParse(search.Role,out PartyRoleType role))q=q.Where(p=>p.Roles.Any(x=>x.Role==role));IReadOnlyList<PartyDirectoryItem> result=await q.OrderBy(p=>p.PartyNo).Take(100).Select(p=>new PartyDirectoryItem(p.Id,p.PartyNo,p.NameAr,p.NameEn,p.Status.ToDbValue())).ToListAsync(ct);return Result.Success(result);}
     public Task<Result<PartyDetail>> UpdateAsync(Guid id,Guid actor,UpdatePartyRequest r,uint? v,CancellationToken ct=default)=>Change(id,actor,v,p=>{var ar=r.NameAr??p.NameAr;var en=r.NameEn??p.NameEn;p.Update(ar,en,r.LegalName??p.LegalName,Normalize(ar??en!),r.CountryCode??p.CountryCode,r.City??p.City,r.Governorate??p.Governorate,r.Address??p.Address,r.Website??p.Website,r.DefaultCurrency??p.DefaultCurrency,r.PaymentTermsDays??p.PaymentTermsDays,r.CreditLimitAmount??p.CreditLimitAmount,r.Notes??p.Notes);},ct);
