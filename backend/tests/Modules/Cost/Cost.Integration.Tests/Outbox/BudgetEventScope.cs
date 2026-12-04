@@ -350,7 +350,7 @@ internal sealed class BudgetEventScope : IAsyncDisposable
             ICostBudgetPlatformGateway.RecordType,
             submitted.Id,
             status,
-            submitted.TotalAmount,
+            submitted.TotalAmount!.Value,
             submitted.Currency,
             comment);
 
