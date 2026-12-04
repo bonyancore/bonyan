@@ -83,7 +83,9 @@ public sealed class PartyMergeLog
         string reason,
         int reassignedProjectCount,
         Guid actor,
-        DateTime at)
+        DateTime at,
+        int reassignedBankAccountCount = 0,
+        int dismissedDuplicateCandidateCount = 0)
     {
         if (sourcePartyId == Guid.Empty || targetPartyId == Guid.Empty) throw Party.Rule("core.party_merge_invalid");
         if (sourcePartyId == targetPartyId) throw Party.Rule("core.party_merge_invalid");
@@ -98,6 +100,8 @@ public sealed class PartyMergeLog
         TargetPartyNo = targetPartyNo;
         Reason = reason.Trim();
         ReassignedProjectCount = reassignedProjectCount;
+        ReassignedBankAccountCount = reassignedBankAccountCount;
+        DismissedDuplicateCandidateCount = dismissedDuplicateCandidateCount;
         MergedBy = actor;
         MergedAt = at;
     }
@@ -110,6 +114,8 @@ public sealed class PartyMergeLog
     public string TargetPartyNo { get; private set; } = "";
     public string Reason { get; private set; } = "";
     public int ReassignedProjectCount { get; private set; }
+    public int ReassignedBankAccountCount { get; private set; }
+    public int DismissedDuplicateCandidateCount { get; private set; }
     public Guid MergedBy { get; private set; }
     public DateTime MergedAt { get; private set; }
 }

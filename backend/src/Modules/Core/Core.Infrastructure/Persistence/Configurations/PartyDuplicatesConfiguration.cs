@@ -37,6 +37,8 @@ internal sealed class PartyMergeLogConfiguration : IEntityTypeConfiguration<Part
         {
             t.HasCheckConstraint("ck_party_merge_log_distinct", "source_party_id <> target_party_id");
             t.HasCheckConstraint("ck_party_merge_log_reassigned", "reassigned_project_count >= 0");
+            t.HasCheckConstraint("ck_party_merge_log_reassigned_accounts", "reassigned_bank_account_count >= 0");
+            t.HasCheckConstraint("ck_party_merge_log_dismissed", "dismissed_duplicate_candidate_count >= 0");
         });
 
         b.HasKey(x => x.Id);

@@ -59,7 +59,8 @@ public sealed record ReviewPartyDuplicateRequest(string Decision);
 public sealed record MergePartyRequest(Guid TargetPartyId, string Reason);
 
 public sealed record PartyMergeResult(
-    Guid SourcePartyId, Guid TargetPartyId, int ReassignedProjectCount, DateTime MergedAt);
+    Guid SourcePartyId, Guid TargetPartyId, int ReassignedProjectCount,
+    int ReassignedBankAccountCount, DateTime MergedAt);
 
 /// <summary>Outcome of a name-similarity duplicate scan.</summary>
 public sealed record PartyDuplicateScanResult(

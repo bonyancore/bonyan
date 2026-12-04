@@ -402,6 +402,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("DismissedDuplicateCandidateCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("dismissed_duplicate_candidate_count");
+
                     b.Property<DateTime>("MergedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("merged_at");
@@ -414,6 +418,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("reason");
+
+                    b.Property<int>("ReassignedBankAccountCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("reassigned_bank_account_count");
 
                     b.Property<int>("ReassignedProjectCount")
                         .HasColumnType("integer")
@@ -452,9 +460,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
                     b.ToTable("party_merge_log", "core", t =>
                         {
+                            t.HasCheckConstraint("ck_party_merge_log_dismissed", "dismissed_duplicate_candidate_count >= 0");
+
                             t.HasCheckConstraint("ck_party_merge_log_distinct", "source_party_id <> target_party_id");
 
                             t.HasCheckConstraint("ck_party_merge_log_reassigned", "reassigned_project_count >= 0");
+
+                            t.HasCheckConstraint("ck_party_merge_log_reassigned_accounts", "reassigned_bank_account_count >= 0");
                         });
                 });
 
