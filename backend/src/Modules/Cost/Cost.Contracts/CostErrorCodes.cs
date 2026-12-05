@@ -23,6 +23,15 @@ public static class CostErrorCodes
     public const string ReferenceCatalogUnavailable = "cost.reference_catalog_unavailable";
     public const string CurrencyNotSupported = "cost.currency_not_supported";
 
+    // Periods (CST-205)
+    public const string PeriodNotFound = "cost.period_not_found";
+    public const string PeriodClosed = "cost.period_closed";
+    public const string PeriodNotReady = "cost.period_not_ready";
+    public const string PeriodSod = "cost.period_sod";
+    public const string PeriodReopenOrder = "cost.period_reopen_order";
+    public const string PeriodAlreadyPrepared = "cost.period_already_prepared";
+    public const string PeriodProjectRequired = "cost.period_project_required";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
         {
@@ -58,7 +67,28 @@ public static class CostErrorCodes
                 "تشير الموازنة إلى حزم عمل أو رموز تكلفة لم يتم التحقق منها؛ تم منع الإرسال."),
             [CurrencyNotSupported] = (
                 "This currency is not the tenant base currency.",
-                "هذه العملة ليست العملة الأساسية للمستأجر.")
+                "هذه العملة ليست العملة الأساسية للمستأجر."),
+            [PeriodNotFound] = (
+                "The cost period was not found.",
+                "فترة التكلفة غير موجودة."),
+            [PeriodClosed] = (
+                "The cost period is closed and does not accept this action.",
+                "فترة التكلفة مغلقة ولا تقبل هذا الإجراء."),
+            [PeriodNotReady] = (
+                "The cost period must be prepared before it can be closed.",
+                "يجب تحضير فترة التكلفة قبل إغلاقها."),
+            [PeriodSod] = (
+                "The user who prepared the period cannot close it.",
+                "لا يجوز لمن حضّر الفترة أن يغلقها."),
+            [PeriodReopenOrder] = (
+                "Only the latest closed period can be reopened.",
+                "لا يمكن إعادة فتح إلا أحدث فترة مغلقة."),
+            [PeriodAlreadyPrepared] = (
+                "The cost period was already prepared by another user.",
+                "تم تحضير فترة التكلفة مسبقاً بواسطة مستخدم آخر."),
+            [PeriodProjectRequired] = (
+                "A cost period must belong to a project.",
+                "يجب أن تنتمي فترة التكلفة إلى مشروع.")
         };
 
     public static string English(string code) =>
