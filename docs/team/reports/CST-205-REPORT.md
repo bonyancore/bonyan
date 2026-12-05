@@ -76,3 +76,19 @@ dotnet test backend/tests/Modules/Cost/Cost.Integration.Tests --no-build
 ## 7. Next
 
 CST-202 (cost ledger) consumes `ICostPeriodGuard` and fills the snapshot totals on close.
+
+## 8. Integration verification (5 Dec 2026)
+
+The blocker this branch depended on is gone. Verified on a merged tree of `feat/cst-205-period-close`
+with `fix/permission-code-format` (#58) and `fix/platform-approval-postgres-sql` (#60) on live
+PostgreSQL 18:
+
+| Check | Result |
+|---|---|
+| `dotnet build backend/Construction.sln -warnaserror` | 0 errors, 0 warnings |
+| `Cost.Domain.Tests` (periods included) | 68 passed / 0 failed |
+| `Cost.Integration.Tests` non-HTTP (periods included) | 71 passed / 0 failed |
+
+Before #60 the same project was 2 passed / 77 failed with `42601` from the number-series seed; before
+#58 role seeding died on `23514`. The merge of #59 with #60 is clean — the only both-touched file is
+`CostPostgresFixture`, where #59 adds `FindCoreReferencesAsync` and #60 changes nothing in that region.
