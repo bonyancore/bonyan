@@ -1,3 +1,4 @@
+﻿using Construction.Core.Contracts;
 using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Infrastructure.Adapters;
@@ -63,6 +64,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IZoneService, ZoneService>();
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         services.AddScoped<IUnitService, UnitService>();
+        services.AddScoped<IBudgetReferenceReader, References.BudgetReferenceReader>();
         services.AddScoped<IUnitConverter, UnitConverterAdapter>();
         services.AddScoped<ICostCodeService, CostCodeService>();
         services.AddScoped<ICostCodeDirectory, CostCodeDirectoryAdapter>();
@@ -80,6 +82,7 @@ public static class CoreInfrastructureRegistration
                 clock,
                 tenantContext);
         });
+        services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
         services.AddScoped<IWorkPackageService>(sp =>
         {
             var db = sp.GetRequiredService<CoreDbContext>();
