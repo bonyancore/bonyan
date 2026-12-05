@@ -156,6 +156,35 @@ public sealed class BudgetEventDispatchTests(CostPostgresFixture fixture) : ICla
     }
 
     /// <summary>
+    /// T-206e-I07 (the half the original suite left out): the 5,000-line payload must survive the
+    /// dispatcher and reach a subscriber intact — the plan asks for the size test "against a real
+    /// subscriber", not just a stored row.
+    /// </summary>
+    [DockerFact]
+    public async Task I12_FiveThousandLinePayload_ReachesTheSubscriberIntact()
+    {
+        await using var scope = await BudgetEventScope.OpenAsync(fixture);
+        var submitted = await scope.SubmitWithLinesAsync(BudgetEventScope.LargeLineCount);
+        await scope.ApproveAsync(submitted);
+
+        var subscriber = new RecordingSubscriber<BudgetApprovedV1>(payload => payload.BudgetId);
+        var (dispatcher, _) = BuildDispatcher(new MutableClock(DateTimeOffset.UtcNow), subscriber);
+        await dispatcher.ProcessBatchAsync(batchSize: 200);
+
+        var delivery = Assert.Single(subscriber.ForBudget(submitted.Id));
+        Assert.Equal(BudgetEventScope.LargeLineCount, delivery.Payload.Lines.Count);
+        Assert.Equal(
+            delivery.Payload.Lines.Sum(line => line.TotalAmount),
+            delivery.Payload.TotalAmount);
+        Assert.All(delivery.Payload.Lines, line =>
+        {
+            Assert.NotEqual(Guid.Empty, line.WorkPackageId);
+            Assert.NotEqual(Guid.Empty, line.CostCodeId);
+        });
+        Assert.NotNull(Assert.Single(await scope.ReadOutboxAsync(submitted.Id)).DispatchedAt);
+    }
+
+    /// <summary>
     /// T-206e-I11: the module's own registrations are what the Worker's shared dispatcher reads at
     /// startup. This resolves them from the production registration (not a hand-built map) so a missing
     /// <c>IOutboxEventTypeRegistration</c> cannot pass as "the events are published".

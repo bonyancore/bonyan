@@ -144,7 +144,7 @@ No change to `Directory.Packages.props`, no new package, no change to another mo
 | Suite | Before | After |
 |---|---|---|
 | `Cost.Domain.Tests` | 31 | **41** (+10) |
-| `Cost.Integration.Tests` (live PostgreSQL) | 40 | **71** (+31: +13 original, +4 fan-out, the rest from the stacked fixes' suites) |
+| `Cost.Integration.Tests` (live PostgreSQL) | 40 | **72** (+32: +13 original, +5 fan-out, the rest from the stacked fixes' suites) |
 | Whole solution | 1,182 | **1,195** |
 
 Skipped: **0** in the Cost suites. The 8 skipped tests in `Construction.Persistence.Tests` are
@@ -261,12 +261,13 @@ product consumer.
 | I09 | a subscriber that throws is retried on the next round (attempts = 1, no dead letter) and the second delivery succeeds once the row is due; the payload arrives once |
 | I10 | two tenants' events are delivered inside their own tenant scopes, and RLS still hides one tenant's row from the other |
 | I11 | the Cost module's production `IOutboxEventTypeRegistration` declares `cost.budget.approved.v1` → `BudgetApprovedV1` and `cost.budget.revised.v1` → `BudgetRevisedV1`, so the Worker's shared dispatcher resolves typed payloads rather than dropping unknown types |
+| I12 | the 5,000-line payload the plan asks for is delivered **to the subscriber** intact (5,000 lines, line amounts summing to the header total, no empty ids), not merely stored |
 
 Measured on this branch (live PostgreSQL 18, `COST_PG_ADMIN`, `INTEGRATION_TESTS_ENABLED=true`):
 
 ```
 dotnet build backend/Construction.sln -warnaserror            →  0 errors, 0 warnings
-dotnet test Cost.Integration.Tests  (non-HTTP)                →  62 passed / 0 failed
+dotnet test Cost.Integration.Tests  (non-HTTP)                →  63 passed / 0 failed
 dotnet test Cost.Integration.Tests  (HTTP, migrated database) →   9 passed / 0 failed
 dotnet test Cost.Domain.Tests                                 →  41 passed / 0 failed
 dotnet format ... --include backend/src/Modules/Cost backend/tests/Modules/Cost  →  clean
