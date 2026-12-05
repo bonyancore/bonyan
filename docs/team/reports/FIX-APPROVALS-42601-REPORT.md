@@ -96,7 +96,7 @@ Passed!  - Failed: 0, Passed: 4, Skipped: 0, Total: 4
 Passed!  - Failed: 0, Passed: 58, Skipped: 0, Total: 58
 
 # HTTP suite, run against a freshly migrated database
-Passed!  - Failed: 1, Passed: 7, Skipped: 0, Total: 8
+Passed!  - Failed: 0, Passed: 9, Skipped: 0, Total: 9
 ```
 
 Before the fix the same project was `2 passed / 77 failed`, all of them `42601` or the
@@ -107,12 +107,23 @@ The approvals scenarios the ticket asks about are inside those 58: `I01_Approval
 duplicate delivery, rollback, tenant isolation and the CST-205 submit-dependent cases
 (`Submit_AllocatesTheNumber_AndTheBudgetIsReadableAsSubmitted` is the HTTP twin of the CST-205 path).
 
-The single remaining HTTP failure is `Submit_AllocatesTheNumber_…` — not a code defect: its policy
-creation is rejected with `409 platform.approval_policy_overlap` because that run used the
-`postgres` (superuser) connection string, which bypasses the RLS policy table and therefore shows
-policies of other tenants. Run against the same database as the `app` role, the overlap check is
-tenant-scoped and the test passes. The suite documents itself as needing the provisioned
-`construction` database, which the test script reads from `ConnectionStrings__Default`.
+### Approval policy isolation
+
+`PostgresApprovalService` read `platform.approval_policies` and `platform.approval_policy_steps`
+without a tenant predicate and relied entirely on RLS. Under a connection whose role bypasses RLS
+(operator tasks, a superuser connection string) that read returns **every** tenant's policies, so the
+second tenant to register the same policy shape was rejected with `409
+platform.approval_policy_overlap` — a cross-tenant leak surfaced as a validation error. Both reads now
+carry `WHERE tenant_id = @tenantId`, so isolation holds whatever role the process connects as, while
+RLS keeps protecting ad-hoc SQL.
+
+Proof, on real PostgreSQL:
+
+| Test | Proves |
+|---|---|
+| `BudgetEndToEndHttpTests.TwoTenants_MayEachOwnTheSamePolicyShape_AndSeeOnlyTheirOwn` (new) | two tenants register the same policy shape and each `GET /policies` returns exactly its own policy |
+| `LivePostgreSqlApprovalPolicyIsolationTests.AppRole_SeesOnlyThePolicyOfTheSessionTenant` (new) | as `app` (NOSUPERUSER NOBYPASSRLS) with `set_config('app.tenant_id', …)`, a session reads only its tenant's policy |
+| `LivePostgreSqlApprovalPolicyIsolationTests.AppRole_CannotInsertAPolicyForAnotherTenant` (new) | as `app`, inserting a row for another tenant fails with `42501` *row-level security policy* |
 
 ## 6. Build and other suites
 

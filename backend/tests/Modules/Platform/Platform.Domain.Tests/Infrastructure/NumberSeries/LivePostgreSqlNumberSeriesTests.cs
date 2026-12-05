@@ -71,9 +71,19 @@ public sealed class LivePostgreSqlNumberSeriesTests : IAsyncLifetime
         await using (var bootstrap = new NpgsqlConnection(_adminConnectionString))
         {
             await bootstrap.OpenAsync();
-            await using var citext = bootstrap.CreateCommand();
-            citext.CommandText = "CREATE EXTENSION IF NOT EXISTS citext;";
-            await citext.ExecuteNonQueryAsync();
+            await using var prerequisites = bootstrap.CreateCommand();
+            // The platform migrations refuse to run before the application role exists (RLS guard),
+            // so provisioning mirrors what a deployment does.
+            prerequisites.CommandText = """
+                CREATE EXTENSION IF NOT EXISTS citext;
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app') THEN
+                        CREATE ROLE app LOGIN PASSWORD 'app_dev_pw' NOSUPERUSER NOBYPASSRLS;
+                    END IF;
+                END $$;
+                """;
+            await prerequisites.ExecuteNonQueryAsync();
         }
 
         _dataSource = new NpgsqlDataSourceBuilder(_adminConnectionString).Build();
