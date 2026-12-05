@@ -18,6 +18,8 @@ using Construction.Platform.Core.Domain.Tenancy;
 using Construction.Platform.Infrastructure.Identity;
 using Construction.Persistence.Tenancy;
 using Construction.Platform.Core.Application.Identity;
+using Construction.Platform.Contracts.Entitlements;
+using Construction.Platform.Core.Application.Entitlements;
 using Construction.Platform.Infrastructure.Persistence;
 using Construction.Web.ETag;
 using Microsoft.AspNetCore.Hosting;
@@ -426,7 +428,6 @@ public sealed class BudgetEndToEndHttpTests
             var setter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
             var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
 
-            db.Tenants.Add(Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "ط·آ·ط¢آ´ط·آ·ط¢آ±ط·آ¸ط¦â€™ط·آ·ط¢آ©", "Company", "growth"));
             db.Tenants.Add(Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "شركة", "Company", "growth"));
             await db.SaveChangesAsync();
 
@@ -461,6 +462,25 @@ public sealed class BudgetEndToEndHttpTests
                     Assert.Contains(code, granted);
                 }
             }
+        }
+
+        // PLT-110: every non-foundation module sits behind the entitlement gate, so the tenant is
+        // granted the Cost module through the product's own entitlement service (never a hand-written
+        // row). Its own scope keeps the mutation transaction away from the seeding DbContext.
+        using (var entitlementScope = services.CreateScope())
+        {
+            entitlementScope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenantIdVo);
+            var entitlements = entitlementScope.ServiceProvider
+                .GetRequiredService<IEntitlementManagementService>();
+            var costEntitlement = await entitlements.GrantOrUpdateAsync(new GrantOrUpdateEntitlementCommand(
+                tenantId,
+                "cost",
+                EntitlementSource.Plan,
+                "growth",
+                EntitlementStatus.Active,
+                DateOnly.FromDateTime(now.UtcDateTime),
+                null));
+            Assert.True(costEntitlement.IsSuccess, costEntitlement.IsSuccess ? string.Empty : costEntitlement.Error.Code);
         }
 
         using var tokenScope = services.CreateScope();
