@@ -1,4 +1,4 @@
-# CST-206 — Budget integration events   ·   Status: DONE
+# CST-206 — Budget integration events   ·   Status: DONE (fan-out gap closed)
 
 Branch: `feat/cst-206-budget-events` · PR: #48 · Base: `origin/feat/cst-201-budget` @ `bcb4322` (fetched 2026-12-04) · Depends on: CST-201 (stacked, plan §3 rule 2)
 
@@ -62,6 +62,11 @@ the real transactional outbox in the same database transaction as the approval.
   consumer calls it inside its existing transaction.
 - Two JSON schemas in `contracts/events/`, contract tests against the real `JsonSchemaValidator`, and
   the event types registered with the shared outbox dispatcher.
+- **Fan-out proven end to end** (closes G-206-1): `BudgetEventDispatchTests` drives the real
+  `OutboxDispatcher` → `PostgresOutboxRepository` → `CompositeOutboxConsumerRegistry` → a subscriber
+  written against the published contract, and asserts the typed payload, the tenant scope the
+  dispatcher sets, the retry after a failing handler, and two tenants that never see each other's
+  events.
 
 ## 3. Spec rules covered
 
@@ -139,7 +144,7 @@ No change to `Directory.Packages.props`, no new package, no change to another mo
 | Suite | Before | After |
 |---|---|---|
 | `Cost.Domain.Tests` | 31 | **41** (+10) |
-| `Cost.Integration.Tests` (live PostgreSQL) | 40 | **53** (+13) |
+| `Cost.Integration.Tests` (live PostgreSQL) | 40 | **71** (+31: +13 original, +4 fan-out, the rest from the stacked fixes' suites) |
 | Whole solution | 1,182 | **1,195** |
 
 Skipped: **0** in the Cost suites. The 8 skipped tests in `Construction.Persistence.Tests` are
@@ -203,7 +208,11 @@ needed — CST-206 adds no endpoint.
 - Quality greps on the diff: no `Thread.Sleep`, no `Console.Write`, no `TODO`/`FIXME`, no
   `Skip =`, no `.Result`/`.Wait()`, no `async void`, no `#pragma warning disable`. The two
   `DateTimeOffset.UtcNow` uses in `ApprovalOutcomeConsumer` were replaced with the injected `IClock`.
-- `scripts/ci/check_events.py` (PLT-211 gate): **"Event contract gate passed (2 schema(s) checked)."**
+- Event contract gate: **not reproducible in this repository** — the earlier version of this report cited
+  `scripts/ci/check_events.py`, but there is no `scripts/` directory on `main` or on this branch, so that
+  claim is withdrawn. What does hold is that both schemas parse under the real `JsonSchemaValidator`
+  (I05) and both event types are declared by the module's own registration (I11). The gate itself is
+  PLT-211's deliverable, which is out of this ticket's lane.
 
 ## 10. Decisions taken
 
@@ -218,10 +227,10 @@ needed — CST-206 adds no endpoint.
 
 | Id | Gap | Impact | Proposed owner |
 |---|---|---|---|
-| G-206-1 | No real subscriber exists yet: the tests read `platform.outbox` and deserialise the payload, but no other module consumes `cost.budget.approved.v1` today | The contract is proven, the end-to-end fan-out is not | CST-203 (Round 3) — Procurement's budget check |
+| G-206-1 | **Closed.** The fan-out is now proven with a subscriber registered through the real dispatcher (`BudgetEventDispatchTests` I08–I10) and with the module's own event-type registration resolved from production DI (I11). What still does not exist is a *product* consumer — that remains CST-203's work, but the transport is no longer unproven | — | — |
 | G-206-2 | `docs/specs/` is absent, so every payload field is taken from the digest, not the spec file | A field name could differ from spec 08 §8.1 | Human confirms against Notion |
-| G-206-3 | The branch is stacked on CST-201, which is unmerged | Must be rebased after CST-201 merges (plan §3 rule 2) | This ticket, after the merge |
-| G-206-4 | `dotnet format` on the whole solution fails on pre-existing whitespace in four files outside this lane | The PLT-211 `quality` job would fail on `main` today | PLT-211 |
+| G-206-3 | **Closed.** CST-201 is merged and so is CST-206 (#48). This follow-up branch is stacked on the two open fixes it needs to run at all (#58 permission-code constraint, #60 number-series/outcome consumer), and is documented as such | Rebase onto `main` after those merge | This ticket |
+| G-206-4 | `dotnet format` on the whole solution fails on pre-existing whitespace in four files outside this lane; `dotnet format backend/Construction.sln --verify-no-changes --include backend/src/Modules/Cost backend/tests/Modules/Cost` is clean for this ticket's folders | The PLT-211 `quality` job would fail on `main` today | PLT-211 (excluded from this work) |
 
 ## 12. How to review
 
@@ -237,3 +246,28 @@ needed — CST-206 adds no endpoint.
 When CST-201 merges: rebase this branch onto `origin/main` with
 `git rebase --onto origin/main bcb4322 feat/cst-206-budget-events`, re-run the suites, and open the
 PR against `main` without the "Depends on" line. Then CST-205 (period close) is next in Round 2.
+
+## 14. Fan-out follow-up (5 Dec 2026)
+
+`BudgetEventDispatchTests` (new file, `backend/tests/Modules/Cost/Cost.Integration.Tests/Outbox/`) closes the
+"no real subscriber" gap. Each test builds the real dispatcher over the real outbox table and the real
+consumer registry; the only test-owned piece is the subscriber, which is written exactly as a downstream
+module writes one (`IEventHandler<BudgetApprovedV1>` with `ModuleCode`), because CST-203 is the first
+product consumer.
+
+| Test | Proves |
+|---|---|
+| I08 | an approved budget and its revision both reach a registered subscriber with the typed payload (`BudgetId`, `ProjectId`, `Version`, `PreviousVersion`, `Kind`, `ChangeReason`, `TotalAmount`, `Currency`, `Lines`), the tenant id from the envelope, and the same tenant in the handler's ambient scope; the outbox rows are the ones the approval wrote and are marked dispatched |
+| I09 | a subscriber that throws is retried on the next round (attempts = 1, no dead letter) and the second delivery succeeds once the row is due; the payload arrives once |
+| I10 | two tenants' events are delivered inside their own tenant scopes, and RLS still hides one tenant's row from the other |
+| I11 | the Cost module's production `IOutboxEventTypeRegistration` declares `cost.budget.approved.v1` → `BudgetApprovedV1` and `cost.budget.revised.v1` → `BudgetRevisedV1`, so the Worker's shared dispatcher resolves typed payloads rather than dropping unknown types |
+
+Measured on this branch (live PostgreSQL 18, `COST_PG_ADMIN`, `INTEGRATION_TESTS_ENABLED=true`):
+
+```
+dotnet build backend/Construction.sln -warnaserror            →  0 errors, 0 warnings
+dotnet test Cost.Integration.Tests  (non-HTTP)                →  62 passed / 0 failed
+dotnet test Cost.Integration.Tests  (HTTP, migrated database) →   9 passed / 0 failed
+dotnet test Cost.Domain.Tests                                 →  41 passed / 0 failed
+dotnet format ... --include backend/src/Modules/Cost backend/tests/Modules/Cost  →  clean
+```
