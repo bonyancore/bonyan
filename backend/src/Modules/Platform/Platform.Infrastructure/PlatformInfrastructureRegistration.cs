@@ -118,6 +118,7 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<IProcurementPlatformGateway, Approvals.ProcurementPlatformGateway>();
         services.AddScoped<ICorePlatformGateway, Core.CorePlatformGateway>();
         services.AddScoped<ICostBudgetPlatformGateway, Cost.CostPlatformGateway>();
+        services.AddScoped<IPlanningNumberGateway, Planning.PlanningNumberGateway>();
         // PLT-207: fail-closed provider-neutral adapters. Program.cs swaps the in-memory storage and
         // fake access checker only in Development.
         services.TryAddSingleton<Construction.Platform.Core.Application.Files.IObjectStorage,

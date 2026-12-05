@@ -3,6 +3,7 @@
     <ProjectReference Include="..\Planning.Contracts\Planning.Contracts.csproj" />
     <ProjectReference Include="..\Planning.Core\Planning.Core.csproj" />
     <ProjectReference Include="..\..\Core\Core.Contracts\Core.Contracts.csproj" />
+    <ProjectReference Include="..\..\Cost\Cost.Contracts\Cost.Contracts.csproj" />
     <ProjectReference Include="..\..\Platform\Platform.Contracts\Platform.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Shared\Construction.Persistence\Construction.Persistence.csproj" />
     <ProjectReference Include="..\..\..\Shared\Construction.Web\Construction.Web.csproj" />

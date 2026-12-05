@@ -7,4 +7,12 @@ public interface IWorkPackageDirectory
         Guid projectId,
         Guid workPackageId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the current work-package facts needed for cross-module validation.</summary>
+    Task<WorkPackageReference?> FindAsync(
+        Guid projectId,
+        Guid workPackageId,
+        CancellationToken cancellationToken = default);
 }
+
+public sealed record WorkPackageReference(Guid Id, Guid ProjectId, string Status, string ProgressMethod);
