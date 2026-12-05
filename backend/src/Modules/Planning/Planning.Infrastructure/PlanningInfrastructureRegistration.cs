@@ -1,12 +1,17 @@
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
+using Construction.Messaging;
 using Construction.Planning.Contracts;
 using Construction.Planning.Core.Application.Schedules;
+using Construction.Planning.Core.Application.DailyReports;
+using Construction.Planning.Core.Application.SiteRequests;
+using Construction.Planning.Core.Application.Progress;
 using Construction.Planning.Infrastructure.Persistence;
 using Construction.Planning.Infrastructure.Schedules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Construction.Planning.Infrastructure;
 
@@ -29,7 +34,13 @@ public static class PlanningInfrastructureRegistration
                 provider.GetRequiredService<TenantTransactionInterceptor>()));
 
         services.AddScoped<IScheduleService, PlanningScheduleService>();
+        services.AddScoped<IDailyReportService, DailyReports.DailyReportService>();
+        services.AddScoped<ISiteRequestService, SiteRequests.SiteRequestService>();
+        services.AddScoped<IProgressEntryService, Progress.ProgressEntryService>();
+        services.AddScoped<IWorkPackageStageService, Progress.WorkPackageStageService>();
         services.AddScoped<IPlanningCoreReferenceValidator, PlanningCoreReferenceValidator>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IOutboxEventTypeRegistration,
+            Outbox.PlanningOutboxEventTypeRegistration>());
         return services;
     }
 }
