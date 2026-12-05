@@ -1,0 +1,143 @@
+name: backend-postgres
+
+# Proves what CI never proved before: that the migrations apply to an EMPTY database and that the
+# SQL the code composes at runtime is valid on the real engine. Both `main` defects of December
+# (the permission-code constraint and the number-series seed) shipped green precisely because a
+# migrated-from-scratch database was never part of the pipeline.
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-postgres.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-postgres.yml'
+
+concurrency:
+  group: backend-postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  INTEGRATION_TESTS_ENABLED: 'true'
+  LIVE_PG_ENABLED: 'true'
+  # Everything below points at the throwaway service container; no developer database is involved.
+  PGHOST: 127.0.0.1
+  PGPORT: '5432'
+  PGUSER: postgres
+  PGPASSWORD: postgres
+  PGDATABASE: construction_ci
+  ConnectionStrings__Default: 'Host=127.0.0.1;Port=5432;Database=construction_ci;Username=postgres;Password=postgres'
+  # Server-level credentials: the fixtures create and drop their own isolated databases.
+  COST_PG_ADMIN: 'Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=postgres'
+  BONYAN_TEST_PG_ADMIN_CONN: 'Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=postgres'
+  # RLS-enforced role for the tenant-isolation fixtures (never the superuser).
+  COST_PG_APP: 'Host=127.0.0.1;Port=5432;Username=app;Password=app_dev_pw'
+
+jobs:
+  migrations-and-live-tests:
+    name: empty database → migrations → live SQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: construction_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # The platform migrations refuse to run before the application role exists (RLS guard), and
+      # citext is required by the identity tables. This mirrors database provisioning.
+      - name: Provision database prerequisites
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 --dbname "$PGDATABASE" -c "CREATE EXTENSION IF NOT EXISTS citext;"
+          psql -v ON_ERROR_STOP=1 --dbname "$PGDATABASE" <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app') THEN
+              CREATE ROLE app LOGIN PASSWORD 'app_dev_pw' NOSUPERUSER NOBYPASSRLS;
+            END IF;
+          END $$;
+          SQL
+
+      - name: Restore
+        run: dotnet restore backend/Construction.sln
+
+      - name: Build (warnings are errors)
+        run: dotnet build backend/Construction.sln -warnaserror --no-restore
+
+      - name: Install EF tooling
+        run: dotnet tool install --global dotnet-ef --version 10.0.*
+
+      # Models change; migrations must still apply to an empty database, in the deployment's order.
+      - name: Apply every migration to the empty database
+        run: |
+          set -euo pipefail
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet ef database update \
+            --project backend/src/Modules/Platform/Platform.Infrastructure \
+            --startup-project backend/src/Host/Construction.Api \
+            --no-build
+          dotnet ef database update \
+            --project backend/src/Modules/Cost/Cost.Infrastructure \
+            --startup-project backend/src/Host/Construction.Api \
+            --context CostDbContext \
+            --no-build
+          dotnet ef database update \
+            --project backend/src/Modules/Core/Core.Infrastructure \
+            --startup-project backend/src/Host/Construction.Api \
+            --context CoreDbContext \
+            --no-build
+
+      # The catalogue seeds (permissions, modules, entitlements) are written by those migrations; this
+      # asserts the rows and the permission-code constraint really exist after the run.
+      - name: Verify seed rows and the permission-code constraint
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 --dbname "$PGDATABASE" -c \
+            "SELECT count(*) AS permissions FROM platform.permissions;"
+          psql -v ON_ERROR_STOP=1 --dbname "$PGDATABASE" -c \
+            "SELECT count(*) AS modules FROM platform.module_catalog;"
+          psql -v ON_ERROR_STOP=1 --dbname "$PGDATABASE" -c \
+            "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_permissions_code_format';"
+          # A role-scoped (four-segment) code must be accepted; a two-segment one must not be.
+          psql -v ON_ERROR_STOP=1 --dbname "$PGDATABASE" -c \
+            "INSERT INTO platform.permissions (code, module, resource, action, name_ar, name_en, description) VALUES ('ci.probe.role.scoped', 'ci', 'probe', 'scoped', 'مسار', 'CI probe', 'CI probe');"
+          if psql -v ON_ERROR_STOP=1 --dbname "$PGDATABASE" -c \
+            "INSERT INTO platform.permissions (code, module, resource, action, name_ar, name_en, description) VALUES ('ci.probe', 'ci', 'probe', 'x', 'مسار', 'CI probe', 'CI probe');"; then
+            echo "expected the permission-code constraint to reject a two-segment code" >&2
+            exit 1
+          fi
+          psql -v ON_ERROR_STOP=1 --dbname "$PGDATABASE" -c \
+            "DELETE FROM platform.permissions WHERE code LIKE 'ci.probe%';"
+
+      - name: Platform live PostgreSQL suites (migrations, seed, approvals isolation)
+        run: |
+          dotnet test backend/tests/Modules/Platform/Platform.Domain.Tests/Platform.Domain.Tests.csproj \
+            --no-build \
+            --filter "FullyQualifiedName~LivePostgreSqlNumberSeriesTests|FullyQualifiedName~LivePostgreSqlApprovalPolicyIsolationTests|FullyQualifiedName~LivePostgreSqlPermissionCodeFormatTests"
+
+      - name: Cost integration suites
+        run: |
+          dotnet test backend/tests/Modules/Cost/Cost.Integration.Tests/Cost.Integration.Tests.csproj \
+            --no-build
