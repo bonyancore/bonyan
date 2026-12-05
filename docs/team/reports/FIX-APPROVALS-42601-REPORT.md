@@ -133,11 +133,22 @@ Cost.Domain.Tests                                    →  41 passed
 Platform.Domain.Tests                                →  444 passed / 23 failed, all pre-existing environment failures
 ```
 
-The 23 Platform failures are not touched by this change: most are `28P01: password authentication
-failed for user "app"` when live RBAC suites share one local PostgreSQL concurrently (and the
-`LivePostgreSqlProjectMembershipTests` variant of the same setup), plus
-`LastTenantAdminMutationPathGuardTests`, a static-analysis test that flags `PartyService` /
-`Party.Deactivate` in Core — a file this branch does not touch.
+The Platform failures are not touched by this change, and that is measured rather than assumed. The
+same suite, same PostgreSQL, same credentials on a worktree of `origin/main` (`91d30fc`):
+
+| Tree | Result |
+|---|---|
+| `origin/main` (clean worktree) | 57 failed / 406 passed of 463 — the RBAC and audit live suites die on `23514 ck_permissions_code_format`, i.e. the #58 defect |
+| this branch | 20–23 failed / 449–444 passed of 469 (the count moves between runs; all six new tests pass in it) |
+
+Run one at a time on this branch, the sampled failures pass
+(`PostgresPermissions_AppRole_IsStrictlyReadOnly`, `Orchestrator_DryRun_NeverMutatesSchemaOwnershipGrantsPoliciesOrMigrationHistory`);
+on `main` the same two fail with `23514`, and `PostgresJobLock_AdvisoryLock_PreventsConcurrentRun` fails
+identically on both with `28P01: password authentication failed for user "app"`. The root cause of the
+residue is the live suites themselves: several classes `ALTER ROLE app ...`/re-create the cluster-scoped
+`app` role, so a parallel run of the whole assembly races on one shared role. `NoProductionCode_
+CallsUserDeactivateOrReactivate_OutsideDomainEntity` is a static-analysis test that fails on both trees
+because Core's `PartyService` calls `User.Deactivate` — a file this branch does not touch.
 
 ## 7. Remaining gaps
 
