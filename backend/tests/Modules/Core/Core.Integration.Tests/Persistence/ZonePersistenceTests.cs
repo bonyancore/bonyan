@@ -391,6 +391,15 @@ public sealed class ZonePersistenceTests(CorePostgresFixture fixture)
             coreDb.Projects.Add(project);
             await coreDb.SaveChangesAsync();
             projectId = project.Id;
+
+            // The project access gate (BR-PLT-12) only lets a member through, and in production the
+            // creator becomes a member when the Worker consumes core.project.created.v1. This test
+            // hosts the API alone, so that membership has to be seeded here or every zone call 404s.
+            platformDb.ProjectMembers.Add(ProjectMember.Create(
+                Guid.NewGuid(), tenantIdVo, projectId, userId,
+                Array.Empty<string>(), ProjectMember.EmptyLimitsJson,
+                canSeeCosts: null, addedBy: userId, nowUtc: now));
+            await platformDb.SaveChangesAsync();
         }
 
         string token;

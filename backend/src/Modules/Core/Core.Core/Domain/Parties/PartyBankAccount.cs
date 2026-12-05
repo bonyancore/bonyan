@@ -108,6 +108,13 @@ public sealed class PartyBankAccount
     {
         if (Status != PartyBankAccountStatus.PendingVerification) throw Party.Rule("core.party_bank_account_invalid_transition");
         if (actor == Guid.Empty) throw Party.Rule("core.party_bank_account_verifier_required");
+
+        // BR-COR-26: the person who enters a bank account can never be the person who verifies it.
+        // Without this, a single user can point payments at an account they control and approve it
+        // themselves, which defeats the whole verification workflow.
+        if (CreatedBy is { } creator && creator == actor)
+            throw Party.Rule("core.party_bank_account_separation_required");
+
         Status = PartyBankAccountStatus.Verified;
         VerifiedAt = at;
         VerifiedBy = actor;

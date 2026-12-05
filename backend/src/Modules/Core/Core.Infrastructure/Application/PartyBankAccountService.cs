@@ -192,6 +192,27 @@ internal sealed class PartyMergeService(
         return Result.Success<IReadOnlyList<PartyDuplicateCandidateSummary>>(rows);
     }
 
+    public async Task<Result<IReadOnlyList<PartyMergeLogEntry>>> ListMergeLogAsync(
+        Guid? partyId = null, CancellationToken ct = default)
+    {
+        var query = db.PartyMergeLogs.AsNoTracking();
+
+        if (partyId is { } id)
+        {
+            query = query.Where(x => x.SourcePartyId == id || x.TargetPartyId == id);
+        }
+
+        var rows = await query
+            .OrderByDescending(x => x.MergedAt)
+            .Select(x => new PartyMergeLogEntry(
+                x.Id, x.SourcePartyId, x.TargetPartyId, x.SourcePartyNo, x.TargetPartyNo,
+                x.Reason, x.ReassignedProjectCount, x.ReassignedBankAccountCount,
+                x.DismissedDuplicateCandidateCount, x.MergedBy, x.MergedAt))
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        return Result.Success<IReadOnlyList<PartyMergeLogEntry>>(rows);
+    }
+
     public async Task<Result<PartyDuplicateCandidateSummary>> ReviewAsync(
         Guid candidateId, Guid actor, string decision, CancellationToken ct = default)
     {

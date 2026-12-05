@@ -16,4 +16,11 @@ public interface IPartyMergeService
     Task<Result<IReadOnlyList<PartyDuplicateCandidateSummary>>> ListCandidatesAsync(Guid partyId, CancellationToken ct = default);
     Task<Result<PartyDuplicateCandidateSummary>> ReviewAsync(Guid candidateId, Guid actor, string decision, CancellationToken ct = default);
     Task<Result<PartyMergeResult>> MergeAsync(Guid sourcePartyId, Guid actor, MergePartyRequest request, CancellationToken ct = default);
+
+    /// <summary>
+    /// The append-only merge audit trail, newest first. Callers use it to answer "where did this
+    /// party go?" after a merge, and to review who merged what and why.
+    /// </summary>
+    Task<Result<IReadOnlyList<PartyMergeLogEntry>>> ListMergeLogAsync(
+        Guid? partyId = null, CancellationToken ct = default);
 }

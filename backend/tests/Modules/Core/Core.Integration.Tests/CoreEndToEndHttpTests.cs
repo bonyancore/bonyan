@@ -227,6 +227,103 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         return (tenantId, userId, token);
     }
 
+    /// <summary>
+    /// Seeds an additional user inside an existing tenant, with the given permissions.
+    /// Needed wherever separation of duties is enforced: the verifier must not be the creator,
+    /// so a test that verifies an account has to act as somebody other than the person who added it.
+    /// </summary>
+    internal static async Task<(Guid UserId, string Token)> SeedSecondUserAsync(
+        IServiceProvider sp,
+        Guid tenantId,
+        params string[] permissionCodes)
+    {
+        var tenantIdVo = TenantId.From(tenantId);
+        var userId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        using var scope = sp.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        var tenantSetter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
+        using var _ = tenantSetter.BeginScope(tenantIdVo);
+
+        var user = User.Create(
+            userId,
+            tenantIdVo,
+            $"core-e2e-verifier-{userId:N}@acme.test",
+            "مستخدم تحقق",
+            "E2E Verifier");
+        user.SetPassword("hashed_pw", now);
+        db.Users.Add(user);
+
+        if (permissionCodes.Length > 0)
+        {
+            var role = Role.CreateSystem(
+                Guid.NewGuid(),
+                tenantIdVo,
+                "custom_core_e2e_verifier_" + Guid.NewGuid().ToString("N")[..6],
+                "دور",
+                "Core E2E Verifier Role",
+                "E2E verifier role",
+                Role.AudienceInternal,
+                false,
+                now);
+            db.Roles.Add(role);
+
+            foreach (var code in permissionCodes)
+            {
+                var perm = await db.Permissions.SingleAsync(p => p.Code == code);
+                db.RolePermissions.Add(RolePermission.Create(
+                    Guid.NewGuid(), tenantIdVo, role.Id, perm.Id, FieldScope.All, now));
+            }
+
+            db.UserRoles.Add(UserRole.Create(
+                Guid.NewGuid(), tenantIdVo, userId, role.Id, null, null, now, null));
+        }
+
+        await db.SaveChangesAsync();
+
+        var tokenService = scope.ServiceProvider.GetRequiredService<ITokenService>();
+        var token = tokenService.GenerateAccessToken(
+            UserId.From(userId),
+            tenantIdVo,
+            user.Email,
+            roles: Array.Empty<string>(),
+            permissions: Array.Empty<string>());
+
+        return (userId, token);
+    }
+
+    /// <summary>
+    /// Makes a user an active member of a project. The project access gate (BR-PLT-12) only admits
+    /// members, and in production the creator becomes one when the Worker consumes
+    /// <c>core.project.created.v1</c>. Tests that host the API alone must seed it explicitly.
+    ///
+    /// <para>
+    /// The membership carries no role codes on purpose. BR-PLT-10 narrows a member's tenant roles to
+    /// their project role codes when that list is non-empty, and these tests grant permissions through
+    /// a generated tenant role. An empty list keeps the membership to what it is here: project access,
+    /// with the tenant role still deciding the permissions.
+    /// </para>
+    /// </summary>
+    internal static async Task SeedProjectMemberAsync(
+        IServiceProvider sp, Guid tenantId, Guid projectId, Guid userId)
+    {
+        var tenantIdVo = TenantId.From(tenantId);
+        var now = DateTimeOffset.UtcNow;
+
+        using var scope = sp.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        var tenantSetter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
+        using var _ = tenantSetter.BeginScope(tenantIdVo);
+
+        db.ProjectMembers.Add(ProjectMember.Create(
+            Guid.NewGuid(), tenantIdVo, projectId, userId,
+            Array.Empty<string>(), ProjectMember.EmptyLimitsJson,
+            canSeeCosts: null, addedBy: userId, nowUtc: now));
+
+        await db.SaveChangesAsync();
+    }
+
     [DockerFact]
     public async Task OpenApi_IncludesCoreRoutes_And_OutboxEventTypesAreRegistered()
     {
@@ -242,6 +339,16 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Contains("\"/api/v1/core/projects/{id}/activate\"", json, StringComparison.Ordinal);
         Assert.Contains("\"/api/v1/core/work-packages\"", json, StringComparison.Ordinal);
         Assert.Contains("\"/api/v1/core/work-packages/{id}/activate\"", json, StringComparison.Ordinal);
+
+        // DoD: the party surface must be discoverable in Swagger, including the endpoints added
+        // for the merge audit trail and identifier removal.
+        Assert.Contains("\"/api/v1/core/parties\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/parties/{id}\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/parties/{id}/block\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/parties/{id}/bank-accounts\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/parties/{id}/merge\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/parties/merge-log\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/parties/{id}/identifiers/{identifierId}\"", json, StringComparison.Ordinal);
 
         var registrations = factory.Services.GetServices<IOutboxEventTypeRegistration>();
         var testRegistrar = new TestRegistrar();
@@ -390,6 +497,68 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     }
 
     [DockerFact]
+    public async Task PartyBankAccount_Cannot_Be_Verified_By_The_User_Who_Added_It()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, _, token) = await SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.PartyCreate,
+            CorePermissions.PartyView,
+            CorePermissions.PartyBankAccountManage,
+            CorePermissions.PartyBankAccountVerify);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var createdResponse = await client.PostAsJsonAsync(
+            "/api/v1/core/parties",
+            new CreatePartyRequest("company", "SA", NameEn: "Self Verify Guard", InitialStatus: "active"));
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var created = (await createdResponse.Content.ReadFromJsonAsync<PartySummary>())!;
+
+        static string NewValidIban()
+        {
+            var body = "8000000060801016" + Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
+            var digits = new System.Text.StringBuilder();
+            foreach (var c in body + "SA00")
+                digits.Append(c >= 'A' ? (c - 'A' + 10).ToString(CultureInfo.InvariantCulture) : c.ToString());
+            var remainder = 0;
+            foreach (var ch in digits.ToString()) remainder = (remainder * 10 + (ch - '0')) % 97;
+            return "SA" + (98 - remainder).ToString("00", CultureInfo.InvariantCulture) + body;
+        }
+
+        var addResponse = await client.PostAsJsonAsync(
+            $"/api/v1/core/parties/{created.Id}/bank-accounts",
+            new AddPartyBankAccountRequest("Bank", "Self Verify Co", NewValidIban(), "SAR"));
+        Assert.Equal(HttpStatusCode.Created, addResponse.StatusCode);
+        var added = (await addResponse.Content.ReadFromJsonAsync<PartyBankAccountSummary>())!;
+
+        // The same user who added the account must not be able to verify it (BR-COR-26).
+        var selfVerify = await client.PostAsync(
+            $"/api/v1/core/parties/{created.Id}/bank-accounts/{added.Id}/verify", null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, selfVerify.StatusCode);
+
+        // The account must still be pending, not silently verified.
+        var listResponse = await client.GetAsync($"/api/v1/core/parties/{created.Id}/bank-accounts");
+        var list = (await listResponse.Content.ReadFromJsonAsync<List<PartyBankAccountSummary>>())!;
+        Assert.Equal("pending_verification", Assert.Single(list).Status);
+
+        // A different user with the verify permission can complete it.
+        var (_, verifierToken) = await SeedSecondUserAsync(
+            factory.Services, tenantId,
+            CorePermissions.PartyView,
+            CorePermissions.PartyBankAccountVerify);
+        var verifier = factory.CreateClient();
+        verifier.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", verifierToken);
+
+        var verifyResponse = await verifier.PostAsync(
+            $"/api/v1/core/parties/{created.Id}/bank-accounts/{added.Id}/verify", null);
+        Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
+        var verified = (await verifyResponse.Content.ReadFromJsonAsync<PartyBankAccountSummary>())!;
+        Assert.Equal("verified", verified.Status);
+    }
+
+    [DockerFact]
     public async Task PartyMerge_Moves_Bank_Accounts_To_The_Surviving_Party()
     {
         await using var factory = CreateFactory();
@@ -433,10 +602,17 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, addResponse.StatusCode);
         var added = (await addResponse.Content.ReadFromJsonAsync<PartyBankAccountSummary>())!;
 
-        var verifyResponse = await client.PostAsync(
+        // Separation of duties: the verifier must be somebody other than the person who added it.
+        var (_, verifierToken) = await SeedSecondUserAsync(
+            factory.Services, tenantId,
+            CorePermissions.PartyView,
+            CorePermissions.PartyBankAccountVerify);
+        var verifier = factory.CreateClient();
+        verifier.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", verifierToken);
+
+        var verifyResponse = await verifier.PostAsync(
             $"/api/v1/core/parties/{source.Id}/bank-accounts/{added.Id}/verify", null);
         Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
-
         var mergeResponse = await client.PostAsJsonAsync(
             $"/api/v1/core/parties/{source.Id}/merge",
             new MergePartyRequest(target.Id, "Duplicate supplier record"));
@@ -513,7 +689,12 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             CorePermissions.PartyView,
             CorePermissions.PartyMerge,
             CorePermissions.ProjectCreate,
-            CorePermissions.ProjectView);
+            CorePermissions.ProjectView,
+            // Reading a project by id goes through IProjectContext.EnsureAccessAsync, which requires
+            // either an active project membership or platform.project.view_all. This test needs to
+            // re-read the project after the merge to prove the client party was reassigned, so it
+            // grants the tenant-wide read bypass rather than seeding a membership row.
+            "platform.project.view_all");
 
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -562,6 +743,16 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Equal(target.Id, reader.GetGuid(1));
         Assert.Equal(1, reader.GetInt32(2));
         Assert.Equal(userId, reader.GetGuid(3));
+
+        // The audit trail must be readable over HTTP, not only in the database (plan §51).
+        var logResponse = await client.GetAsync($"/api/v1/core/parties/merge-log?partyId={source.Id}");
+        Assert.Equal(HttpStatusCode.OK, logResponse.StatusCode);
+        var log = (await logResponse.Content.ReadFromJsonAsync<List<PartyMergeLogEntry>>())!;
+        var entry = Assert.Single(log);
+        Assert.Equal(source.Id, entry.SourcePartyId);
+        Assert.Equal(target.Id, entry.TargetPartyId);
+        Assert.Equal("Same company, duplicate record", entry.Reason);
+        Assert.Equal(1, entry.ReassignedProjectCount);
     }
 
     [DockerFact]
@@ -715,6 +906,15 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             new CreatePartyRequest("company", "SA", NameEn: $"Beta Trading {suffix} LLC", InitialStatus: "active"));
         Assert.Equal(HttpStatusCode.Created, second.StatusCode);
 
+        // DoD: the create response must warn about the similar party, not just record a candidate
+        // the user never hears about.
+        var secondSummary = (await second.Content.ReadFromJsonAsync<PartySummary>())!;
+        Assert.NotNull(secondSummary.DuplicateWarnings);
+        var warning = Assert.Single(secondSummary.DuplicateWarnings!);
+        Assert.Equal($"Beta Trading {suffix}", warning.OtherPartyName);
+        Assert.StartsWith("PTY-", warning.OtherPartyNo);
+        Assert.True(warning.Score > 0, "A duplicate warning must carry the measured similarity score.");
+
         await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
@@ -784,6 +984,10 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
 
         var initialProjectEtag = createProjectResponse.Headers.ETag?.Tag;
         Assert.Equal(ETagHelper.ToETag(createdProject.RowVersion), initialProjectEtag);
+
+        // The creator becomes a project member when the Worker consumes core.project.created.v1.
+        // This test hosts the API alone, so seed that membership before touching project routes.
+        await SeedProjectMemberAsync(factory.Services, tenantId, createdProject.Id, userId);
 
         // 2. Verify GET returns the same project + ETag
         var getProjectResponse = await client.GetAsync($"/api/v1/core/projects/{createdProject.Id}");

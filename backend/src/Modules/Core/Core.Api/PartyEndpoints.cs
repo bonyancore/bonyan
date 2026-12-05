@@ -80,6 +80,8 @@ public static class PartyEndpoints
             PartyResult(await s.AddIdentifierAsync(id, request, ct))).RequireAuthorization(CorePermissions.PartyManage).WithName("AddPartyIdentifier");
         group.MapPatch("/{id:guid}/identifiers/{identifierId:guid}", async (IPartyService s, Guid id, Guid identifierId, UpdatePartyIdentifierRequest request, CancellationToken ct) =>
             PartyResult(await s.UpdateIdentifierAsync(id, identifierId, request, ct))).RequireAuthorization(CorePermissions.PartyManage).WithName("UpdatePartyIdentifier");
+        group.MapDelete("/{id:guid}/identifiers/{identifierId:guid}", async (IPartyService s, Guid id, Guid identifierId, CancellationToken ct) =>
+            PartyResult(await s.RemoveIdentifierAsync(id, identifierId, ct))).RequireAuthorization(CorePermissions.PartyManage).WithName("RemovePartyIdentifier");
 
         group.MapPost("/{id:guid}/contacts", async (IPartyService s, Guid id, AddPartyContactRequest request, CancellationToken ct) =>
             PartyResult(await s.AddContactAsync(id, request, ct))).RequireAuthorization(CorePermissions.PartyManage).WithName("AddPartyContact");
@@ -145,6 +147,13 @@ public static class PartyEndpoints
             var result = await s.MergeAsync(id, actor, request, ct);
             return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
         }).RequireAuthorization(CorePermissions.PartyMerge).WithName("MergeParty");
+
+        // Append-only merge audit trail (plan §51). Answers "where did this party go?".
+        group.MapGet("/merge-log", async (IPartyMergeService s, Guid? partyId, CancellationToken ct) =>
+        {
+            var result = await s.ListMergeLogAsync(partyId, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.PartyView).WithName("ListPartyMergeLog");
 
         // Name-similarity detection. Identifier and bank-account duplicates are already rejected
         // by unique constraints, so similarity over the normalised name is what can be detected.

@@ -45,9 +45,9 @@ internal sealed class PartyService(CoreDbContext db, ICorePlatformGateway platfo
             // Detect duplicates for the new party right away, so the review queue fills itself
             // instead of waiting for someone to press a scan button. A failure here must not undo
             // the creation: the party exists, and detection can be re-run at any time.
-            await DetectDuplicatesSafelyAsync(party.Id, actor, ct).ConfigureAwait(false);
+            var warnings = await DetectDuplicatesSafelyAsync(party.Id, actor, ct).ConfigureAwait(false);
 
-            return Result.Success(ToSummary(party));
+            return Result.Success(ToSummary(party) with { DuplicateWarnings = warnings });
         }
         catch (DomainRuleViolation ex) { await tx.RollbackAsync(ct); return Failure<PartySummary>(ex.Code, ex.Message); }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
@@ -69,18 +69,47 @@ internal sealed class PartyService(CoreDbContext db, ICorePlatformGateway platfo
     /// operation. The party is already committed at this point, so swallowing the error is correct:
     /// the scan is repeatable and the queue can be rebuilt at any time.
     /// </summary>
-    private async Task DetectDuplicatesSafelyAsync(Guid partyId, Guid actor, CancellationToken ct)
+    /// <returns>
+    /// The candidates that involve this party, so create can warn the caller that a similar party
+    /// already exists. Empty when nothing similar was found or detection could not run.
+    /// </returns>
+    private async Task<IReadOnlyList<PartyDuplicateWarning>?> DetectDuplicatesSafelyAsync(
+        Guid partyId, Guid actor, CancellationToken ct)
     {
-        if (detector is null) return;
+        if (detector is null) return null;
         try
         {
-            await detector.DetectForPartyAsync(partyId, actor, ct).ConfigureAwait(false);
+            var result = await detector.DetectForPartyAsync(partyId, actor, ct).ConfigureAwait(false);
+            if (result.IsFailure || result.Value.Count == 0) return null;
+
+            // Resolve the "other" party on each candidate so the warning is actionable by name.
+            var otherIds = result.Value
+                .Select(c => c.PrimaryPartyId == partyId ? c.CandidatePartyId : c.PrimaryPartyId)
+                .Distinct()
+                .ToList();
+
+            var others = await db.Parties.AsNoTracking()
+                .Where(p => otherIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.PartyNo, Name = p.NameEn ?? p.NameAr })
+                .ToListAsync(ct).ConfigureAwait(false);
+
+            var byId = others.ToDictionary(o => o.Id);
+
+            return result.Value.Select(c =>
+            {
+                var otherId = c.PrimaryPartyId == partyId ? c.CandidatePartyId : c.PrimaryPartyId;
+                byId.TryGetValue(otherId, out var other);
+                return new PartyDuplicateWarning(
+                    c.Id, otherId, other?.PartyNo ?? "", other?.Name,
+                    c.Score, c.ReasonCodes);
+            }).ToArray();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Deliberately swallowed: creation already succeeded and must not be reported as failed.
             // The scan is repeatable, so a missed detection can be rebuilt by running it again.
             _ = ex;
+            return null;
         }
     }
 

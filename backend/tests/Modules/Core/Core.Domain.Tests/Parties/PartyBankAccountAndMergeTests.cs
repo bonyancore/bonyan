@@ -67,6 +67,37 @@ public sealed class PartyBankAccountAndMergeTests
     }
 
     [Fact]
+    public void Verify_ByTheCreator_IsRejected()
+    {
+        // BR-COR-26: entering a bank account and verifying it must be two different people.
+        // Otherwise one user can redirect payments to an account they control and approve it alone.
+        var party = NewParty();
+        var accountId = Guid.CreateVersion7();
+        AddAccount(party, accountId);
+        var creator = Guid.NewGuid();
+        party.BankAccounts.Single().CreatedBy = creator;
+
+        var ex = Assert.Throws<DomainRuleViolation>(() =>
+            party.VerifyBankAccount(accountId, creator, DateTime.UtcNow));
+
+        Assert.Equal("core.party_bank_account_separation_required", ex.Code);
+        Assert.Equal(PartyBankAccountStatus.PendingVerification, party.BankAccounts.Single().Status);
+    }
+
+    [Fact]
+    public void Verify_ByADifferentUser_IsAllowed()
+    {
+        var party = NewParty();
+        var accountId = Guid.CreateVersion7();
+        AddAccount(party, accountId);
+        party.BankAccounts.Single().CreatedBy = Guid.NewGuid();
+
+        party.VerifyBankAccount(accountId, Guid.NewGuid(), DateTime.UtcNow);
+
+        Assert.Equal(PartyBankAccountStatus.Verified, party.BankAccounts.Single().Status);
+    }
+
+    [Fact]
     public void Reject_Requires_A_Reason()
     {
         var party = NewParty();

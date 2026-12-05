@@ -27,7 +27,20 @@ public sealed record PartyDetail(Guid Id, string PartyNo, string PartyKind, stri
     string? BlockScope, string? BlockReasonCode, DateTime? BlockedAt, Guid? BlockedBy, decimal? RatingScore,
     DateTime? RatingAsOf, string? Notes, IReadOnlyList<PartyRoleSummary> Roles,
     IReadOnlyList<PartyIdentifierSummary> Identifiers, IReadOnlyList<PartyContactSummary> Contacts, uint RowVersion);
-public sealed record PartySummary(Guid Id, string PartyNo, string PartyKind, string? NameAr, string? NameEn, string Status, uint RowVersion);
+public sealed record PartySummary(Guid Id, string PartyNo, string PartyKind, string? NameAr, string? NameEn, string Status, uint RowVersion)
+{
+    /// <summary>
+    /// Non-blocking duplicate warning returned by create. Present when name-similarity detection
+    /// found parties that may already be this one; the party was still created. Null when nothing
+    /// similar was found, so a clean create stays a clean response.
+    /// </summary>
+    public IReadOnlyList<PartyDuplicateWarning>? DuplicateWarnings { get; init; }
+}
+
+/// <summary>A party that looks like the one just created, for the user to review or merge.</summary>
+public sealed record PartyDuplicateWarning(
+    Guid CandidateId, Guid OtherPartyId, string OtherPartyNo, string? OtherPartyName,
+    decimal Score, string ReasonCodes);
 public sealed record PartyDirectoryItem(Guid Id, string PartyNo, string? NameAr, string? NameEn, string Status);
 public sealed record PartySearchRequest(string? Query = null, string? Role = null);
 
@@ -65,3 +78,11 @@ public sealed record PartyMergeResult(
 /// <summary>Outcome of a name-similarity duplicate scan.</summary>
 public sealed record PartyDuplicateScanResult(
     int PairsExamined, int CandidatesCreated, IReadOnlyList<PartyDuplicateCandidateSummary> Created);
+
+/// <summary>One row of the append-only merge audit trail.</summary>
+public sealed record PartyMergeLogEntry(
+    Guid Id, Guid SourcePartyId, Guid TargetPartyId,
+    string SourcePartyNo, string TargetPartyNo, string Reason,
+    int ReassignedProjectCount, int ReassignedBankAccountCount,
+    int DismissedDuplicateCandidateCount,
+    Guid MergedBy, DateTime MergedAt);
