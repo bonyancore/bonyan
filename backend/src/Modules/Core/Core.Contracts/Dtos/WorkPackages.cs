@@ -12,3 +12,10 @@ public sealed record WorkPackageSummary(
     string ProgressMethod, bool IsTimeRelated, uint RowVersion);
 
 public sealed record WorkPackageStateActionRequest(string? Reason = null);
+
+public sealed record UpdateWorkPackageRequest(
+    string? NameAr = null, string? NameEn = null,
+    string? DefaultUnitCode = null, Guid? ResponsibleUserId = null);
+
+/// <summary>One page of a keyset-paged list. <c>NextCursor</c> is null on the last page.</summary>
+public sealed record WorkPackagePage(IReadOnlyList<WorkPackageSummary> Items, string? NextCursor);

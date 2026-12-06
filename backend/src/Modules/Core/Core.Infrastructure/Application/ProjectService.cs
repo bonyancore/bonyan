@@ -1,8 +1,11 @@
+using System.Globalization;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Contracts.Events;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Infrastructure.Adapters;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
@@ -18,8 +21,13 @@ internal sealed class ProjectService(
     IOutbox outbox,
     ICorePlatformGateway platform,
     IClock clock,
-    ITenantContext tenantContext) : IProjectService
+    ITenantContext tenantContext,
+    IPartyDirectory? partyDirectory = null) : IProjectService
 {
+    private const int MaxPageSize = 200;
+
+    private readonly IPartyDirectory _parties = partyDirectory ?? new PartyDirectoryAdapter(db);
+
     public async Task<Result<ProjectSummary>> CreateAsync(
         Guid actorId,
         CreateProjectRequest request,
@@ -38,9 +46,26 @@ internal sealed class ProjectService(
                 "platform.tenant_context_required", "An active tenant is required."));
         }
 
+        ProjectType projectType;
+        try
+        {
+            projectType = ProjectEnumExtensions.ParseProjectType(request.ProjectType);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return Result.Failure<ProjectSummary>(Error.Validation(
+                CoreErrorCodes.ProjectTypeInvalid, "Unknown project type."));
+        }
+
+        var partyCheck = await ValidateParty(request.ClientPartyId, ct).ConfigureAwait(false);
+        if (partyCheck is not null)
+        {
+            return Result.Failure<ProjectSummary>(partyCheck);
+        }
+
         var tenantId = tenantContext.Current;
         var projectId = Guid.CreateVersion7();
-        
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct)
             .ConfigureAwait(false);
 
@@ -62,7 +87,6 @@ internal sealed class ProjectService(
                     .ConfigureAwait(false);
 
             // Create project aggregate
-            var projectType = ProjectEnumExtensions.ParseProjectType(request.ProjectType);
             var project = Project.Create(
                 projectId,
                 tenantId,
@@ -117,37 +141,229 @@ internal sealed class ProjectService(
             return Result.Failure<ProjectSummary>(Error.Validation(
                 CoreErrorCodes.ProjectNameRequired, ex.Message));
         }
-        catch (Exception ex)
-        {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ProjectSummary>(Error.Failure(
-                "core.project_creation_failed", $"Project creation failed: {ex.Message}"));
-        }
     }
 
     public async Task<Result<ProjectSummary>> GetAsync(Guid id, CancellationToken ct = default)
     {
-        if (id == Guid.Empty)
+        var project = await LoadForRead(id, ct).ConfigureAwait(false);
+        return project.IsFailure
+            ? Result.Failure<ProjectSummary>(project.Error)
+            : Result.Success(ToSummary(project.Value));
+    }
+
+    public async Task<Result<ProjectDetail>> GetDetailAsync(
+        Guid id, bool includeContractValue, CancellationToken ct = default)
+    {
+        var project = await LoadForRead(id, ct).ConfigureAwait(false);
+        return project.IsFailure
+            ? Result.Failure<ProjectDetail>(project.Error)
+            : Result.Success(ToDetail(project.Value, includeContractValue));
+    }
+
+    public async Task<Result<ProjectPage>> ListAsync(
+        ProjectListQuery query, CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
         {
-            return Result.Failure<ProjectSummary>(Error.Validation(
-                "core.project_id_invalid", "Project ID cannot be empty."));
+            return Result.Failure<ProjectPage>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var projects = db.Projects.AsNoTracking().AsQueryable();
+
+        if (query.VisibleProjectIds is not null)
+        {
+            var visible = query.VisibleProjectIds.ToArray();
+            projects = projects.Where(p => visible.Contains(p.Id));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            ProjectStatus status;
+            try
+            {
+                status = ProjectEnumExtensions.ParseProjectStatus(query.Status);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return Result.Failure<ProjectPage>(Error.Validation(
+                    "core.project_status_invalid", "Unknown project status."));
+            }
+
+            projects = projects.Where(p => p.Status == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.ProjectType))
+        {
+            ProjectType type;
+            try
+            {
+                type = ProjectEnumExtensions.ParseProjectType(query.ProjectType);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return Result.Failure<ProjectPage>(Error.Validation(
+                    CoreErrorCodes.ProjectTypeInvalid, "Unknown project type."));
+            }
+
+            projects = projects.Where(p => p.ProjectType == type);
+        }
+
+        if (query.ClientPartyId is { } clientId)
+        {
+            projects = projects.Where(p => p.ClientPartyId == clientId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Q))
+        {
+            var pattern = "%" + query.Q.Trim()
+                .Replace("\\", "\\\\", StringComparison.Ordinal)
+                .Replace("%", @"\%", StringComparison.Ordinal)
+                .Replace("_", @"\_", StringComparison.Ordinal) + "%";
+            projects = projects.Where(p =>
+                EF.Functions.ILike(p.Code, pattern) ||
+                EF.Functions.ILike(p.NameAr, pattern) ||
+                (p.NameEn != null && EF.Functions.ILike(p.NameEn, pattern)));
+        }
+
+        if (!KeysetCursor.TryDecode(query.Cursor, out var cursor))
+        {
+            return Result.Failure<ProjectPage>(Error.Validation(
+                "core.cursor_invalid", "The cursor is not valid."));
+        }
+
+        if (cursor is { } c)
+        {
+            // (created_at, id) descending, the order of ix_projects_created_at_id.
+            projects = projects.Where(p =>
+                p.CreatedAt < c.CreatedAt || (p.CreatedAt == c.CreatedAt && p.Id.CompareTo(c.Id) < 0));
+        }
+
+        var limit = Math.Clamp(query.Limit, 1, MaxPageSize);
+        var rows = await projects
+            .OrderByDescending(p => p.CreatedAt)
+            .ThenByDescending(p => p.Id)
+            .Take(limit + 1)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        var hasMore = rows.Count > limit;
+        var page = rows.Take(limit).ToList();
+        var next = hasMore ? KeysetCursor.Encode(page[^1].CreatedAt, page[^1].Id) : null;
+
+        return Result.Success(new ProjectPage(page.Select(ToSummary).ToList(), next));
+    }
+
+    public async Task<Result<ProjectDetail>> UpdateAsync(
+        Guid id,
+        Guid actorId,
+        UpdateProjectRequest request,
+        uint? expectedRowVersion = null,
+        bool includeContractValue = true,
+        CancellationToken ct = default)
+    {
+        if (id == Guid.Empty || actorId == Guid.Empty)
+        {
+            return Result.Failure<ProjectDetail>(Error.Validation(
+                "core.project_identity_invalid", "Project or actor ID cannot be empty."));
         }
 
         if (!tenantContext.HasTenant)
         {
-            return Result.Failure<ProjectSummary>(Error.Forbidden(
+            return Result.Failure<ProjectDetail>(Error.Forbidden(
                 "platform.tenant_context_required", "An active tenant is required."));
         }
 
-        var project = await db.Projects
-            .AsNoTracking()
-            .SingleOrDefaultAsync(p => p.Id == id, ct)
-            .ConfigureAwait(false);
+        ContractType? contractType = null;
+        if (!string.IsNullOrWhiteSpace(request.ContractType))
+        {
+            try
+            {
+                contractType = ProjectEnumExtensions.ParseContractType(request.ContractType);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return Result.Failure<ProjectDetail>(Error.Validation(
+                    CoreErrorCodes.ProjectContractTypeInvalid, "Unknown contract type."));
+            }
+        }
 
-        return project is null
-            ? Result.Failure<ProjectSummary>(Error.NotFound(
-                CoreErrorCodes.ProjectNotFound, "Project not found."))
-            : Result.Success(ToSummary(project));
+        foreach (var partyId in new[] { request.ClientPartyId, request.ConsultantPartyId })
+        {
+            var partyCheck = await ValidateParty(partyId, ct).ConfigureAwait(false);
+            if (partyCheck is not null)
+            {
+                return Result.Failure<ProjectDetail>(partyCheck);
+            }
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == id, ct).ConfigureAwait(false);
+        if (project is null)
+        {
+            return Result.Failure<ProjectDetail>(Error.NotFound(
+                CoreErrorCodes.ProjectNotFound, "Project not found."));
+        }
+
+        if (expectedRowVersion.HasValue && project.RowVersion != expectedRowVersion.Value)
+        {
+            return Result.Failure<ProjectDetail>(PreconditionFailed(project.RowVersion));
+        }
+
+        try
+        {
+            project.UpdateDetails(new ProjectDetailsUpdate
+            {
+                NameAr = request.NameAr,
+                NameEn = request.NameEn,
+                ClientPartyId = request.ClientPartyId,
+                ConsultantPartyId = request.ConsultantPartyId,
+                ContractType = contractType,
+                ContractValueAmount = request.ContractValueAmount,
+                ContractValueIncludesVat = request.ContractValueIncludesVat,
+                VatTaxCodeId = request.VatTaxCodeId,
+                Address = request.Address,
+                City = request.City,
+                Governorate = request.Governorate,
+                Latitude = request.Latitude,
+                Longitude = request.Longitude,
+                PlannedStartDate = request.PlannedStartDate,
+                PlannedEndDate = request.PlannedEndDate,
+                GrossFloorAreaM2 = request.GrossFloorAreaM2,
+                SiteTimezone = request.SiteTimezone,
+                SiteRolesSeeCosts = request.SiteRolesSeeCosts,
+            });
+            project.UpdatedAt = clock.UtcNow.UtcDateTime;
+            project.UpdatedBy = actorId;
+
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+            return Result.Success(ToDetail(project, includeContractValue));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure<ProjectDetail>(ConcurrentModification());
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return Result.Failure<ProjectDetail>(Error.Validation(ex.Code, ex.Message));
+        }
+    }
+
+    public async Task<Result<ProjectSummary>> StartSetupAsync(
+        Guid id,
+        Guid actorId,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
+    {
+        return await ExecuteLifecycleAction(
+                id, actorId, expectedRowVersion,
+                p => p.StartSetup(),
+                (p, from, token) => PublishStatusChanged(p, from, null, actorId, token),
+                ct)
+            .ConfigureAwait(false);
     }
 
     public async Task<Result<ProjectSummary>> ActivateAsync(
@@ -184,20 +400,28 @@ internal sealed class ProjectService(
 
         if (expectedRowVersion.HasValue && project.RowVersion != expectedRowVersion.Value)
         {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ProjectSummary>(Error.PreconditionFailed(
-                "concurrency.precondition_failed",
-                $"The resource current version ({project.RowVersion}) does not match the supplied If-Match precondition."));
+            return Result.Failure<ProjectSummary>(PreconditionFailed(project.RowVersion));
         }
 
         try
         {
-            // TODO: BR-COR-15/16 readiness checks will be implemented in COR-104
-            // Currently activating without readiness checks (Known Gap)
-            
+            // Known gap: the readiness evaluation (BR-COR-15/16) arrives with COR-109 (IReadinessProvider).
+            // Until then the domain guards (client, planned dates) are the only activation checks.
             project.Activate(request.ActualStartDate, clock.UtcNow);
             project.UpdatedAt = clock.UtcNow.UtcDateTime;
             project.UpdatedBy = actorId;
+
+            await outbox.PublishAsync(
+                new ProjectActivatedV1(
+                    ProjectId: project.Id,
+                    ActualStartDate: request.ActualStartDate,
+                    GoLiveOverridden: false,
+                    OverriddenCheckKeys: [],
+                    TradeTemplateId: project.TradeTemplateId),
+                projectId: project.Id,
+                actorId: actorId,
+                cancellationToken: ct)
+                .ConfigureAwait(false);
 
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
@@ -206,21 +430,11 @@ internal sealed class ProjectService(
         }
         catch (DbUpdateConcurrencyException)
         {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ProjectSummary>(Error.PreconditionFailed(
-                "concurrency.precondition_failed",
-                "The resource was modified concurrently. Refresh and retry with the latest ETag."));
+            return Result.Failure<ProjectSummary>(ConcurrentModification());
         }
         catch (DomainRuleViolation ex)
         {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
             return Result.Failure<ProjectSummary>(Error.Validation(ex.Code, ex.Message));
-        }
-        catch (Exception ex)
-        {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ProjectSummary>(Error.Failure(
-                "core.project_activation_failed", $"Project activation failed: {ex.Message}"));
         }
     }
 
@@ -229,7 +443,11 @@ internal sealed class ProjectService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, actorId, expectedRowVersion, p => p.Hold(reason), ct)
+        return await ExecuteLifecycleAction(
+                id, actorId, expectedRowVersion,
+                p => p.Hold(reason),
+                (p, from, token) => PublishStatusChanged(p, from, p.HoldReason, actorId, token),
+                ct)
             .ConfigureAwait(false);
     }
 
@@ -238,7 +456,11 @@ internal sealed class ProjectService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, null, expectedRowVersion, p => p.Resume(), ct)
+        return await ExecuteLifecycleAction(
+                id, null, expectedRowVersion,
+                p => p.Resume(),
+                (p, from, token) => PublishStatusChanged(p, from, null, null, token),
+                ct)
             .ConfigureAwait(false);
     }
 
@@ -247,7 +469,11 @@ internal sealed class ProjectService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, null, expectedRowVersion, p => p.BeginClosing(), ct)
+        return await ExecuteLifecycleAction(
+                id, null, expectedRowVersion,
+                p => p.BeginClosing(),
+                (p, from, token) => PublishStatusChanged(p, from, null, null, token),
+                ct)
             .ConfigureAwait(false);
     }
 
@@ -256,7 +482,20 @@ internal sealed class ProjectService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, actorId, expectedRowVersion, p => p.Close(actualEndDate, clock.UtcNow, reason), ct)
+        return await ExecuteLifecycleAction(
+                id, actorId, expectedRowVersion,
+                p => p.Close(actualEndDate, clock.UtcNow, reason),
+                async (p, _, token) => await outbox.PublishAsync(
+                        new ProjectClosedV1(
+                            ProjectId: p.Id,
+                            ActualEndDate: actualEndDate,
+                            ClosedAt: p.ClosedAt ?? clock.UtcNow,
+                            Overridden: false),
+                        projectId: p.Id,
+                        actorId: actorId,
+                        cancellationToken: token)
+                    .ConfigureAwait(false),
+                ct)
             .ConfigureAwait(false);
     }
 
@@ -265,7 +504,11 @@ internal sealed class ProjectService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, actorId, expectedRowVersion, p => p.Reopen(reason), ct)
+        return await ExecuteLifecycleAction(
+                id, actorId, expectedRowVersion,
+                p => p.Reopen(reason),
+                (p, from, token) => PublishStatusChanged(p, from, reason.Trim(), actorId, token),
+                ct)
             .ConfigureAwait(false);
     }
 
@@ -274,15 +517,33 @@ internal sealed class ProjectService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(id, null, expectedRowVersion, p => p.Cancel(), ct)
+        return await ExecuteLifecycleAction(
+                id, null, expectedRowVersion,
+                p => p.Cancel(),
+                (p, from, token) => PublishStatusChanged(p, from, null, null, token),
+                ct)
             .ConfigureAwait(false);
     }
+
+    private Task PublishStatusChanged(
+        Project project, ProjectStatus from, string? reason, Guid? actorId, CancellationToken ct) =>
+        outbox.PublishAsync(
+            new ProjectStatusChangedV1(
+                ProjectId: project.Id,
+                From: from.ToDbValue(),
+                To: project.Status.ToDbValue(),
+                Reason: reason,
+                ChangedAt: clock.UtcNow),
+            projectId: project.Id,
+            actorId: actorId,
+            cancellationToken: ct);
 
     private async Task<Result<ProjectSummary>> ExecuteLifecycleAction(
         Guid projectId,
         Guid? actorId,
         uint? expectedRowVersion,
         Action<Project> action,
+        Func<Project, ProjectStatus, CancellationToken, Task> publish,
         CancellationToken ct)
     {
         if (projectId == Guid.Empty)
@@ -312,22 +573,21 @@ internal sealed class ProjectService(
 
         if (expectedRowVersion.HasValue && project.RowVersion != expectedRowVersion.Value)
         {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ProjectSummary>(Error.PreconditionFailed(
-                "concurrency.precondition_failed",
-                $"The resource current version ({project.RowVersion}) does not match the supplied If-Match precondition."));
+            return Result.Failure<ProjectSummary>(PreconditionFailed(project.RowVersion));
         }
 
         try
         {
+            var from = project.Status;
             action(project);
-            
+
             if (actorId.HasValue)
             {
                 project.UpdatedAt = clock.UtcNow.UtcDateTime;
                 project.UpdatedBy = actorId.Value;
             }
 
+            await publish(project, from, ct).ConfigureAwait(false);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
@@ -335,23 +595,57 @@ internal sealed class ProjectService(
         }
         catch (DbUpdateConcurrencyException)
         {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ProjectSummary>(Error.PreconditionFailed(
-                "concurrency.precondition_failed",
-                "The resource was modified concurrently. Refresh and retry with the latest ETag."));
+            return Result.Failure<ProjectSummary>(ConcurrentModification());
         }
         catch (DomainRuleViolation ex)
         {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
             return Result.Failure<ProjectSummary>(Error.Validation(ex.Code, ex.Message));
         }
-        catch (Exception ex)
-        {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ProjectSummary>(Error.Failure(
-                "core.project_action_failed", $"Project action failed: {ex.Message}"));
-        }
     }
+
+    private async Task<Result<Project>> LoadForRead(Guid id, CancellationToken ct)
+    {
+        if (id == Guid.Empty)
+        {
+            return Result.Failure<Project>(Error.Validation(
+                "core.project_id_invalid", "Project ID cannot be empty."));
+        }
+
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<Project>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var project = await db.Projects
+            .AsNoTracking()
+            .SingleOrDefaultAsync(p => p.Id == id, ct)
+            .ConfigureAwait(false);
+
+        return project is null
+            ? Result.Failure<Project>(Error.NotFound(CoreErrorCodes.ProjectNotFound, "Project not found."))
+            : Result.Success(project);
+    }
+
+    private async Task<Error?> ValidateParty(Guid? partyId, CancellationToken ct)
+    {
+        if (partyId is null)
+        {
+            return null;
+        }
+
+        var party = await _parties.ValidateActiveAsync(partyId.Value, requiredRole: null, ct)
+            .ConfigureAwait(false);
+        return party.IsFailure ? party.Error : null;
+    }
+
+    private static Error PreconditionFailed(uint currentVersion) => Error.PreconditionFailed(
+        "concurrency.precondition_failed",
+        $"The resource current version ({currentVersion}) does not match the supplied If-Match precondition.");
+
+    private static Error ConcurrentModification() => Error.PreconditionFailed(
+        "concurrency.precondition_failed",
+        "The resource was modified concurrently. Refresh and retry with the latest ETag.");
 
     private static Error? ValidateCreate(Guid actorId, CreateProjectRequest request)
     {
@@ -375,7 +669,7 @@ internal sealed class ProjectService(
         {
             if (request.PlannedEndDate.Value < request.PlannedStartDate.Value)
             {
-                return Error.Validation(CoreErrorCodes.ProjectDatesInvalid, 
+                return Error.Validation(CoreErrorCodes.ProjectDatesInvalid,
                     "Planned end date must be after planned start date.");
             }
         }
@@ -396,4 +690,74 @@ internal sealed class ProjectService(
         PlannedEndDate: project.PlannedEndDate,
         OriginType: project.OriginType.ToDbValue(),
         RowVersion: project.RowVersion);
+
+    private static ProjectDetail ToDetail(Project project, bool includeContractValue) => new(
+        Id: project.Id,
+        Code: project.Code,
+        NameAr: project.NameAr,
+        NameEn: project.NameEn,
+        Status: project.Status.ToDbValue(),
+        ProjectType: project.ProjectType.ToDbValue(),
+        ContractCurrency: project.ContractCurrency,
+        ClientPartyId: project.ClientPartyId,
+        ConsultantPartyId: project.ConsultantPartyId,
+        ContractType: project.ContractType?.ToDbValue(),
+        ContractValueAmount: includeContractValue ? project.ContractValueAmount : null,
+        ContractValueIncludesVat: project.ContractValueIncludesVat,
+        Address: project.Address,
+        City: project.City,
+        Governorate: project.Governorate,
+        PlannedStartDate: project.PlannedStartDate,
+        PlannedEndDate: project.PlannedEndDate,
+        ActualStartDate: project.ActualStartDate,
+        ActualEndDate: project.ActualEndDate,
+        GrossFloorAreaM2: project.GrossFloorAreaM2,
+        SiteTimezone: project.SiteTimezone,
+        CountryCode: project.CountryCode,
+        OriginType: project.OriginType.ToDbValue(),
+        CurrentSetupStep: project.CurrentSetupStep,
+        TradeTemplateId: project.TradeTemplateId,
+        SiteRolesSeeCosts: project.SiteRolesSeeCosts,
+        RowVersion: project.RowVersion);
+}
+
+/// <summary>Opaque keyset cursor over (created_at, id), shared by the Core list endpoints.</summary>
+internal static class KeysetCursor
+{
+    public static string Encode(DateTime createdAt, Guid id) =>
+        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
+            string.Create(CultureInfo.InvariantCulture, $"{createdAt.Ticks}|{id:N}")));
+
+    /// <summary>A missing cursor decodes to null and succeeds; a malformed one fails.</summary>
+    public static bool TryDecode(string? cursor, out (DateTime CreatedAt, Guid Id)? value)
+    {
+        value = null;
+        if (string.IsNullOrWhiteSpace(cursor))
+        {
+            return true;
+        }
+
+        try
+        {
+            var text = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(cursor));
+            var parts = text.Split('|');
+            if (parts.Length == 2
+                && long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks)
+                && Guid.TryParseExact(parts[1], "N", out var id))
+            {
+                value = (new DateTime(ticks, DateTimeKind.Utc), id);
+                return true;
+            }
+        }
+        catch (FormatException)
+        {
+            // falls through to false
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // falls through to false
+        }
+
+        return false;
+    }
 }

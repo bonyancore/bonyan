@@ -82,6 +82,88 @@ public static class WorkPackageEndpoints
             .WithSummary("Get work package details")
             .WithDescription("Retrieves work package details by ID. Requires core.work_package.view permission.");
 
+        // GET /api/v1/core/work-packages - List Work Packages (keyset pagination)
+        group.MapGet("", async (
+                IProjectContext projectContext,
+                IWorkPackageService service,
+                Guid? projectId,
+                string? status,
+                Guid? tradeId,
+                string? cursor,
+                int? limit,
+                CancellationToken cancellationToken) =>
+            {
+                if (projectId is { } scoped)
+                {
+                    var access = await projectContext.EnsureAccessAsync(scoped, isWrite: false, CorePermissions.WorkPackageView, cancellationToken).ConfigureAwait(false);
+                    if (access.IsFailure)
+                    {
+                        return FromError(access.Error);
+                    }
+                }
+
+                var visible = await projectContext.GetVisibleProjectsAsync(cancellationToken).ConfigureAwait(false);
+
+                var result = await service.ListAsync(
+                        new WorkPackageListQuery(
+                            projectId, status, tradeId,
+                            visible.HasViewAll ? null : visible.ProjectIds,
+                            cursor, limit ?? 50),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.WorkPackageView)
+            .WithName("ListWorkPackages")
+            .WithSummary("List work packages")
+            .WithDescription("Lists the work packages of the projects the caller can see, newest first, with keyset pagination (cursor, limit). Filters: projectId, status, tradeId. Requires core.work_package.view permission.");
+
+        // PATCH /api/v1/core/work-packages/{id} - Edit Work Package
+        group.MapPatch("/{id:guid}", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                IWorkPackageService service,
+                IIfMatchAccessor ifMatch,
+                Guid id,
+                UpdateWorkPackageRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var existing = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
+                {
+                    return ifMatchError!;
+                }
+
+                var result = await service.UpdateAsync(id, actorId, request, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithIfMatchRequired()
+            .WithName("UpdateWorkPackage")
+            .WithSummary("Edit work package details")
+            .WithDescription("Partial update of the names, default unit and responsible user. Archived work packages are read-only. Requires core.work_package.manage permission and If-Match header.");
+
         // POST /api/v1/core/work-packages/{id}/activate - Activate Work Package
         group.MapPost("/{id:guid}/activate", async (
                 HttpContext httpContext,

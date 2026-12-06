@@ -27,6 +27,7 @@ public sealed class CoreModule : IModule
         new(CorePermissions.ProjectView, "View core projects"),
         new(CorePermissions.ProjectCreate, "Create core projects"),
         new(CorePermissions.ProjectManage, "Manage core project lifecycle and details"),
+        new(CorePermissions.ProjectActivateOverride, "Activate a project with open readiness blockers"),
         new(CorePermissions.ProjectClose, "Begin closing and close core projects"),
         new(CorePermissions.ProjectReopen, "Reopen closed core projects"),
         new(CorePermissions.WorkPackageView, "View core work packages"),

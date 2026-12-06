@@ -19,11 +19,23 @@ public static class CoreErrorCodes
     public const string ProjectDatesInvalid       = "core.project_dates_invalid";
     public const string ProjectReasonRequired     = "core.project_reason_required";
     public const string CurrencyUnknown           = "core.currency_unknown";
+    public const string ProjectNotActive          = "core.project_not_active";
+    public const string ProjectContractValueInvalid = "core.project_contract_value_invalid";
+    public const string ProjectAreaInvalid        = "core.project_area_invalid";
+    public const string ProjectCoordinatesInvalid = "core.project_coordinates_invalid";
+    public const string ProjectContractTypeInvalid = "core.project_contract_type_invalid";
+    public const string ProjectTypeInvalid        = "core.project_type_invalid";
+    public const string SetupStepInvalid          = "core.setup_step_invalid";
 
     // WorkPackage
     public const string WorkPackageNameRequired      = "core.work_package_name_required";
     public const string WorkPackageInvalidTransition = "core.work_package_invalid_transition";
     public const string WorkPackageReasonRequired    = "core.work_package_reason_required";
+    public const string WorkPackageDuplicate         = "core.work_package_duplicate";
+    public const string WorkPackageZoneInvalid       = "core.work_package_zone_invalid";
+    public const string WorkPackageParentInvalid     = "core.work_package_parent_invalid";
+    public const string WorkPackageUnitUnknown       = "core.work_package_unit_unknown";
+    public const string ProgressMethodInvalid        = "core.progress_method_invalid";
 
     // Not found
     public const string WorkPackageNotFound  = "core.work_package_not_found";

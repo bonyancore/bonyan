@@ -29,3 +29,28 @@ public sealed record WorkPackageCreatedV1(
     Guid WorkPackageId, Guid ProjectId, Guid TradeId, Guid? ZoneId,
     string Code, string NameAr, string Status,
     string ProgressMethod, bool IsTimeRelated) : IIntegrationEvent;
+
+[EventType("core.project.activated.v1")]
+public sealed record ProjectActivatedV1(
+    Guid ProjectId, DateOnly ActualStartDate,
+    bool GoLiveOverridden, string[] OverriddenCheckKeys,
+    Guid? TradeTemplateId) : IIntegrationEvent;
+
+[EventType("core.project.closed.v1")]
+public sealed record ProjectClosedV1(
+    Guid ProjectId, DateOnly ActualEndDate,
+    DateTimeOffset ClosedAt, bool Overridden) : IIntegrationEvent;
+
+[EventType("core.project.status_changed.v1")]
+public sealed record ProjectStatusChangedV1(
+    Guid ProjectId, string From, string To,
+    string? Reason, DateTimeOffset ChangedAt) : IIntegrationEvent;
+
+[EventType("core.work_package.updated.v1")]
+public sealed record WorkPackageUpdatedV1(
+    Guid WorkPackageId, Guid ProjectId,
+    string[] ChangedFields, string Status, string? PreviousStatus) : IIntegrationEvent;
+
+[EventType("core.work_package.archived.v1")]
+public sealed record WorkPackageArchivedV1(
+    Guid WorkPackageId, Guid ProjectId, string Code) : IIntegrationEvent;

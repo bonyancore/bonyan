@@ -692,10 +692,14 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             CorePermissions.ProjectView,
             CorePermissions.ProjectManage,
             CorePermissions.WorkPackageView,
-            CorePermissions.WorkPackageManage);
+            CorePermissions.WorkPackageManage,
+            CorePermissions.PartyCreate);
 
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // A project's client must be a real, active party (COR-103 / COR-107).
+        var clientParty = await CreatePartyAsync(client, "Riyadh Tower Owner");
 
         // 1. Create Project -> 201 Created, PRJ-0001, ETag header, real platform.outbox row
         var createProjectResponse = await client.PostAsJsonAsync(
@@ -705,7 +709,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
                 ProjectType: "commercial",
                 ContractCurrency: "SAR",
                 NameEn: "Riyadh Commercial Tower",
-                ClientPartyId: Guid.NewGuid(),
+                ClientPartyId: clientParty.Id,
                 PlannedStartDate: DateOnly.FromDateTime(DateTime.UtcNow.Date.AddDays(1)),
                 PlannedEndDate: DateOnly.FromDateTime(DateTime.UtcNow.Date.AddDays(90))));
 

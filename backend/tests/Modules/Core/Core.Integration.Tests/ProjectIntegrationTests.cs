@@ -43,7 +43,7 @@ public sealed class ProjectIntegrationTests(CorePostgresFixture fixture)
             ProjectType: "infrastructure",
             ContractCurrency: "USD",
             NameEn: "Integration Test Project",
-            ClientPartyId: Guid.NewGuid(),
+            ClientPartyId: null,
             PlannedStartDate: DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
             PlannedEndDate: DateOnly.FromDateTime(DateTime.Today.AddDays(30)));
 

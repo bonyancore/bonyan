@@ -62,7 +62,12 @@ public static class ProjectEndpoints
                     return FromError(access.Error);
                 }
 
-                var result = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                // The contract value is only shown to callers who can manage the project (Spec 02 §4.2.1).
+                var canSeeContractValue = (await projectContext
+                    .EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectManage, cancellationToken)
+                    .ConfigureAwait(false)).IsSuccess;
+
+                var result = await service.GetDetailAsync(id, canSeeContractValue, cancellationToken).ConfigureAwait(false);
                 return result.IsSuccess
                     ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
                     : FromError(result.Error);
@@ -70,7 +75,113 @@ public static class ProjectEndpoints
             .RequireAuthorization(CorePermissions.ProjectView)
             .WithName("GetProject")
             .WithSummary("Get project details")
-            .WithDescription("Retrieves project details by ID. Requires core.project.view permission.");
+            .WithDescription("Retrieves project details by ID. The contract value is omitted unless the caller has core.project.manage on the project. Requires core.project.view permission.");
+
+        // GET /api/v1/core/projects - List Projects (keyset pagination)
+        group.MapGet("", async (
+                IProjectContext projectContext,
+                IProjectService service,
+                string? status,
+                string? projectType,
+                Guid? clientPartyId,
+                string? q,
+                string? cursor,
+                int? limit,
+                CancellationToken cancellationToken) =>
+            {
+                var visible = await projectContext.GetVisibleProjectsAsync(cancellationToken).ConfigureAwait(false);
+
+                var result = await service.ListAsync(
+                        new ProjectListQuery(
+                            status, projectType, clientPartyId, q,
+                            visible.HasViewAll ? null : visible.ProjectIds,
+                            cursor, limit ?? 50),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.ProjectView)
+            .WithName("ListProjects")
+            .WithSummary("List projects")
+            .WithDescription("Lists the projects the caller can see, newest first, with keyset pagination (cursor, limit). Filters: status, projectType, clientPartyId, q. Requires core.project.view permission.");
+
+        // PATCH /api/v1/core/projects/{id} - Edit Project
+        group.MapPatch("/{id:guid}", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                IProjectService service,
+                IIfMatchAccessor ifMatch,
+                Guid id,
+                UpdateProjectRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
+                {
+                    return ifMatchError!;
+                }
+
+                var result = await service.UpdateAsync(id, actorId, request, expectedRowVersion, true, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.ProjectManage)
+            .WithIfMatchRequired()
+            .WithName("UpdateProject")
+            .WithSummary("Edit project details")
+            .WithDescription("Partial update: only the fields that are sent change. Closed and cancelled projects are read-only. Requires core.project.manage permission and If-Match header.");
+
+        // POST /api/v1/core/projects/{id}/start-setup - draft -> setup
+        group.MapPost("/{id:guid}/start-setup", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                IProjectService service,
+                IIfMatchAccessor ifMatch,
+                Guid id,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
+                {
+                    return ifMatchError!;
+                }
+
+                var result = await service.StartSetupAsync(id, actorId, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.ProjectManage)
+            .WithIfMatchRequired()
+            .WithName("StartProjectSetup")
+            .WithSummary("Start setup of a draft project")
+            .WithDescription("Moves a draft project (for example one created from a won tender) to setup. Needs a client and planned dates. Requires core.project.manage permission and If-Match header.");
 
         // POST /api/v1/core/projects/{id}/activate - Activate Project
         group.MapPost("/{id:guid}/activate", async (

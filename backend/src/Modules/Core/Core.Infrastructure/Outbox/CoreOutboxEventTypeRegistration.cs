@@ -12,6 +12,11 @@ internal sealed class CoreOutboxEventTypeRegistration : IOutboxEventTypeRegistra
         registry.RegisterEventType("core.party.blocked.v1", typeof(PartyBlockedV1));
         registry.RegisterEventType("core.party.bank_account_verified.v1", typeof(PartyBankAccountVerifiedV1));
         registry.RegisterEventType("core.project.created.v1", typeof(ProjectCreatedV1));
+        registry.RegisterEventType("core.project.activated.v1", typeof(ProjectActivatedV1));
+        registry.RegisterEventType("core.project.closed.v1", typeof(ProjectClosedV1));
+        registry.RegisterEventType("core.project.status_changed.v1", typeof(ProjectStatusChangedV1));
         registry.RegisterEventType("core.work_package.created.v1", typeof(WorkPackageCreatedV1));
+        registry.RegisterEventType("core.work_package.updated.v1", typeof(WorkPackageUpdatedV1));
+        registry.RegisterEventType("core.work_package.archived.v1", typeof(WorkPackageArchivedV1));
     }
 }

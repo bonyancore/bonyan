@@ -34,6 +34,7 @@ public static class ModulePermissionCatalog
             ["core.project.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.project.create"] = ["tenant_admin", "owner_executive", "project_manager"],
             ["core.project.manage"] = ["tenant_admin", "owner_executive", "project_manager"],
+            ["core.project.activate_override"] = ["tenant_admin", "owner_executive"],
             ["core.project.close"] = ["tenant_admin", "owner_executive", "project_manager"],
             ["core.project.reopen"] = ["tenant_admin", "owner_executive"],
             ["core.work_package.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "qa_qc_engineer", "safety_officer", "estimator"],
@@ -103,6 +104,11 @@ public static class ModulePermissionCatalog
             "core.project.manage", "core", "project", "manage",
             "إدارة المشاريع", "Manage Projects", "Activate, hold, resume, cancel, and update projects",
             IsProjectScoped: true),
+        new(
+            "core.project.activate_override", "core", "project", "activate_override",
+            "تفعيل المشروع رغم العوائق", "Activate Project Over Blockers", "Activate a project even though readiness blockers are open",
+            IsProjectScoped: true,
+            IsSensitive: true),
         new(
             "core.project.close", "core", "project", "close",
             "إغلاق المشاريع", "Close Projects", "Begin closing and close projects",

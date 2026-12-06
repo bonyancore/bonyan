@@ -91,8 +91,10 @@ public static class CoreInfrastructureRegistration
                 new EfOutboxWriter(db, tenantContext, clock),
                 sp.GetRequiredService<ICorePlatformGateway>(),
                 clock,
-                tenantContext);
+                tenantContext,
+                sp.GetRequiredService<Construction.Core.Contracts.Queries.IPartyDirectory>());
         });
+        services.AddScoped<Construction.Core.Contracts.Queries.IProjectDirectory, ProjectDirectoryAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
         services.AddScoped<IWorkPackageService>(sp =>
         {
