@@ -79,6 +79,14 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IUnitConverter, UnitConverterAdapter>();
         services.AddScoped<ICostCodeService, CostCodeService>();
         services.AddScoped<ICostCodeDirectory, CostCodeDirectoryAdapter>();
+        services.AddScoped<IMaterialService>(sp => new MaterialService(
+            sp.GetRequiredService<CoreDbContext>(),
+            sp.GetRequiredService<ICorePlatformGateway>(),
+            sp.GetRequiredService<IClock>(),
+            sp.GetRequiredService<ITenantContext>(),
+            // New materials wait for approval unless the tenant opts out (no tenant-settings store yet).
+            config.GetValue("Core:Materials:RequireReview", true)));
+        services.AddScoped<IMaterialCatalog, MaterialCatalogAdapter>();
         // Register outbox event types and application services
         services.AddSingleton<IOutboxEventTypeRegistration, CoreOutboxEventTypeRegistration>();
         services.AddScoped<IProjectService>(sp =>

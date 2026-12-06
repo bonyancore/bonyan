@@ -136,6 +136,16 @@ public sealed class TestCorePlatformGateway : ICorePlatformGateway
         return Task.FromResult(number);
     }
 
+    public Task<string> AllocateMaterialNumberAsync(
+        System.Data.Common.DbConnection connection,
+        System.Data.Common.DbTransaction transaction,
+        Guid recordId,
+        CancellationToken cancellationToken = default)
+    {
+        var number = $"MAT-{Guid.NewGuid():N}"[..12];
+        return Task.FromResult(number);
+    }
+
     public Task<string> AllocateProjectNumberAsync(
         System.Data.Common.DbConnection connection,
         System.Data.Common.DbTransaction transaction,
