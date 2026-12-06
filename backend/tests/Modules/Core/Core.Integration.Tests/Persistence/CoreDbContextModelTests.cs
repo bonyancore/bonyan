@@ -81,6 +81,16 @@ public sealed class CoreDbContextModelTests
         Assert.Contains("actual_end_date", columnNames);
         Assert.Contains("closed_at", columnNames);
         Assert.Contains("close_reason", columnNames);
+        foreach (var column in new[]
+                 {
+                     "consultant_party_id", "contract_type", "contract_value_amount", "contract_value_includes_vat",
+                     "vat_tax_code_id", "address", "city", "governorate", "country_code", "latitude", "longitude",
+                     "site_timezone", "gross_floor_area_m2", "trade_template_id", "site_roles_see_costs",
+                     "current_setup_step", "go_live_override_reason", "go_live_override_by",
+                 })
+        {
+            Assert.Contains(column, columnNames);
+        }
         Assert.Contains("xmin", columnNames);
         Assert.Contains("created_at", columnNames);
         Assert.Contains("created_by", columnNames);
@@ -134,6 +144,10 @@ public sealed class CoreDbContextModelTests
         Assert.Contains("ck_projects_project_type", names);
         Assert.Contains("ck_projects_origin_type", names);
         Assert.Contains("ck_projects_planned_dates", names);
+        Assert.Contains("ck_projects_contract_value", names);
+        Assert.Contains("ck_projects_origin_id", names);
+        Assert.Contains("ck_projects_contract_type", names);
+        Assert.Contains("ck_projects_current_setup_step", names);
     }
 
     [Fact]

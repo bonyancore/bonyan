@@ -829,6 +829,14 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("actual_start_date");
 
+                    b.Property<string>("Address")
+                        .HasColumnType("text")
+                        .HasColumnName("address");
+
+                    b.Property<string>("City")
+                        .HasColumnType("text")
+                        .HasColumnName("city");
+
                     b.Property<Guid?>("ClientPartyId")
                         .HasColumnType("uuid")
                         .HasColumnName("client_party_id");
@@ -846,10 +854,36 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("code");
 
+                    b.Property<Guid?>("ConsultantPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consultant_party_id");
+
                     b.Property<string>("ContractCurrency")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("contract_currency");
+
+                    b.Property<string>("ContractType")
+                        .HasColumnType("text")
+                        .HasColumnName("contract_type");
+
+                    b.Property<decimal?>("ContractValueAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("contract_value_amount");
+
+                    b.Property<bool>("ContractValueIncludesVat")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("contract_value_includes_vat");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("EG")
+                        .HasColumnName("country_code");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -859,9 +893,43 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("CurrentSetupStep")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("details")
+                        .HasColumnName("current_setup_step");
+
+                    b.Property<Guid?>("GoLiveOverrideBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("go_live_override_by");
+
+                    b.Property<string>("GoLiveOverrideReason")
+                        .HasColumnType("text")
+                        .HasColumnName("go_live_override_reason");
+
+                    b.Property<string>("Governorate")
+                        .HasColumnType("text")
+                        .HasColumnName("governorate");
+
+                    b.Property<decimal?>("GrossFloorAreaM2")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("gross_floor_area_m2");
+
                     b.Property<string>("HoldReason")
                         .HasColumnType("text")
                         .HasColumnName("hold_reason");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("latitude");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("longitude");
 
                     b.Property<string>("NameAr")
                         .IsRequired()
@@ -900,6 +968,19 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<bool>("SiteRolesSeeCosts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("site_roles_see_costs");
+
+                    b.Property<string>("SiteTimezone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Africa/Cairo")
+                        .HasColumnName("site_timezone");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -909,6 +990,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<Guid?>("TradeTemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_template_id");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -916,6 +1001,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
+
+                    b.Property<Guid?>("VatTaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vat_tax_code_id");
 
                     b.HasKey("Id")
                         .HasName("pk_projects");
@@ -948,6 +1037,14 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
                     b.ToTable("projects", "core", t =>
                         {
+                            t.HasCheckConstraint("ck_projects_contract_type", "contract_type IS NULL OR contract_type IN ('lump_sum','remeasurable','cost_plus','design_build','other')");
+
+                            t.HasCheckConstraint("ck_projects_contract_value", "contract_value_amount IS NULL OR contract_value_amount >= 0");
+
+                            t.HasCheckConstraint("ck_projects_current_setup_step", "current_setup_step IN ('details','template','boq_budget','schedule','team','review')");
+
+                            t.HasCheckConstraint("ck_projects_origin_id", "origin_type <> 'manual' OR origin_id IS NULL");
+
                             t.HasCheckConstraint("ck_projects_origin_type", "origin_type IN ('manual','tender','import')");
 
                             t.HasCheckConstraint("ck_projects_planned_dates", "planned_end_date IS NULL OR planned_start_date IS NULL OR planned_end_date >= planned_start_date");
