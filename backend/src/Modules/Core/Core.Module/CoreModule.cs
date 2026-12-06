@@ -33,6 +33,8 @@ public sealed class CoreModule : IModule
         new(CorePermissions.WorkPackageManage, "Create and manage core work packages"),
         new(CorePermissions.UnitView, "View units of measure and run conversions"),
         new(CorePermissions.UnitManage, "Create, update, deactivate and convert units of measure"),
+        new(CorePermissions.CostCodeView, "View cost codes"),
+        new(CorePermissions.CostCodeManage, "Create, update and deactivate cost codes"),
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>
