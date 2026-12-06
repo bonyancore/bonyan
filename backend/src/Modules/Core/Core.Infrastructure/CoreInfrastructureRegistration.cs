@@ -37,6 +37,7 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<TenantSessionInterceptor>(),
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
 
+        services.AddScoped<IPartyDuplicateService, PartyDuplicateService>();
         services.AddScoped<IPartyService>(sp =>
         {
             var db = sp.GetRequiredService<CoreDbContext>();
@@ -46,12 +47,28 @@ public static class CoreInfrastructureRegistration
                 db,
                 sp.GetRequiredService<ICorePlatformGateway>(),
                 new EfOutboxWriter(db, tenantContext, clock),
-                clock,
-                tenantContext);
+                tenantContext,
+                sp.GetRequiredService<IPartyDuplicateService>(),
+                // "Tenant config" (plan §Party.Create): until a tenant-settings store exists this is an application setting.
+                config.GetValue("Core:Parties:RequireReview", true));
         });
         services.AddScoped<Construction.Core.Contracts.Queries.IPartyDirectory, PartyDirectoryAdapter>();
-        services.AddScoped<IPartyBankAccountService, PartyBankAccountService>();
-        services.AddScoped<IPartyMergeService, PartyMergeService>();
+        services.AddScoped<IPartyBankAccountService>(sp =>
+        {
+            var db = sp.GetRequiredService<CoreDbContext>();
+            var tenantContext = sp.GetRequiredService<ITenantContext>();
+            return new PartyBankAccountService(
+                db,
+                sp.GetRequiredService<ISecretProtector>(),
+                sp.GetRequiredService<IFileEvidenceGateway>(),
+                new EfOutboxWriter(db, tenantContext, sp.GetRequiredService<IClock>()),
+                tenantContext);
+        });
+        services.AddScoped<IPartyMergeService>(sp => new PartyMergeService(
+            sp.GetRequiredService<CoreDbContext>(),
+            sp.GetRequiredService<ITenantContext>(),
+            // Spec: merge undo grace period, 24h by default and configurable.
+            TimeSpan.FromHours(config.GetValue("Core:Parties:MergeUndoGraceHours", 24.0))));
         services.AddDataProtection();
         services.AddSingleton<ISecretProtector, Construction.Core.Infrastructure.Security.DataProtectionSecretProtector>();
         services.AddScoped<IZoneService, ZoneService>();
@@ -76,6 +93,7 @@ public static class CoreInfrastructureRegistration
                 clock,
                 tenantContext);
         });
+        services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
         services.AddScoped<IWorkPackageService>(sp =>
         {
             var db = sp.GetRequiredService<CoreDbContext>();

@@ -211,6 +211,15 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
                     -- Restrict cc_migrator strictly to audit_log backfill prerequisites (no __ef_migrations_history, no platform.permissions)
                     GRANT USAGE ON SCHEMA platform TO cc_migrator;
                     GRANT SELECT ON TABLE platform.tenants TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.__ef_migrations_history TO cc_migrator;
+                    -- The migrations applied after this point seed the RBAC catalog, so the least-privilege
+                    -- migration role needs write access to those tables exactly as it has in production.
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.roles TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.permissions TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.role_permissions TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.user_roles TO cc_migrator;
+                    ALTER TABLE platform.audit_log OWNER TO cc_migrator;
+                    ALTER FUNCTION platform.guard_audit_log() OWNER TO cc_migrator;
                     GRANT USAGE ON SCHEMA platform TO app;
                     GRANT SELECT, INSERT ON TABLE platform.audit_log TO app;
                     REVOKE UPDATE, DELETE, TRUNCATE ON TABLE platform.audit_log FROM app;
@@ -784,6 +793,18 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
                 cmd.CommandText = """
                     INSERT INTO platform.audit_log (id, tenant_id, at, entity_type, entity_id, action)
                     VALUES (@id, @orphanTenant, now(), 'orphan_entity', @id, 'create');
+
+                    GRANT USAGE, CREATE ON SCHEMA platform TO cc_migrator;
+                    GRANT SELECT ON TABLE platform.tenants TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.__ef_migrations_history TO cc_migrator;
+                    -- The migrations applied below this point seed the RBAC catalog, so the least-privilege
+                    -- migration role needs write access to those tables exactly as it has in production.
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.roles TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.permissions TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.role_permissions TO cc_migrator;
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.user_roles TO cc_migrator;
+                    ALTER TABLE platform.audit_log OWNER TO cc_migrator;
+                    ALTER FUNCTION platform.guard_audit_log() OWNER TO cc_migrator;
                     """;
                 cmd.Parameters.AddWithValue("id", Guid.CreateVersion7());
                 cmd.Parameters.AddWithValue("orphanTenant", orphanTenantId);
@@ -1181,6 +1202,10 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
         cmd.CommandText = """
             GRANT USAGE, CREATE ON SCHEMA platform TO cc_migrator;
             GRANT SELECT ON TABLE platform.tenants TO cc_migrator;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.roles TO cc_migrator;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.permissions TO cc_migrator;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.role_permissions TO cc_migrator;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.user_roles TO cc_migrator;
             GRANT USAGE ON SCHEMA platform TO app;
             GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA platform TO app;
             REVOKE UPDATE, DELETE, TRUNCATE ON TABLE platform.audit_log FROM app;

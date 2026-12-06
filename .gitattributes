@@ -1,0 +1,6 @@
+# Shell scripts must keep LF endings: a CRLF shebang makes the Linux container
+# entrypoint fail with "cannot execute: required file not found".
+*.sh text eol=lf
+
+# Docker init scripts are sourced by PostgreSQL's entrypoint on Linux.
+deploy/docker/initdb/* text eol=lf

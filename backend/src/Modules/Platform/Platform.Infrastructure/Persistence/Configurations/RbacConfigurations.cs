@@ -11,7 +11,10 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     {
         builder.ToTable("permissions", PlatformDbContext.Schema, t =>
         {
-            t.HasCheckConstraint("ck_permissions_code_format", "code ~ '^[a-z_]+\\.[a-z_]+\\.[a-z_]+$'");
+            // Codes are dotted lowercase segments. Three segments is the common shape (module.resource.action);
+            // sensitive permissions add a qualifier segment (e.g. core.party.unblock.owner_executive), so the
+            // constraint allows one or more trailing segments rather than exactly three.
+            t.HasCheckConstraint("ck_permissions_code_format", "code ~ '^[a-z_]+\\.[a-z_]+\\.[a-z_]+(\\.[a-z_]+)*$'");
             t.HasCheckConstraint("ck_permissions_min_plan", "min_plan IN ('starter', 'growth', 'enterprise')");
             t.HasCheckConstraint("ck_permissions_release", "release IN ('R1', 'R2', 'R3')");
         });

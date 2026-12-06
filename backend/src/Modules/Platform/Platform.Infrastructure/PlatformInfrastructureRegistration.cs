@@ -129,6 +129,8 @@ public static class PlatformInfrastructureRegistration
             Construction.Platform.Infrastructure.Files.DenyAllFileAccessChecker>();
         services.AddScoped<Construction.Platform.Core.Application.Files.IFileService,
             Construction.Platform.Infrastructure.Files.PostgresFileService>();
+        services.AddScoped<Construction.Platform.Contracts.IFileEvidenceGateway,
+            Construction.Platform.Infrastructure.Files.FileEvidenceGateway>();
 
         // PLT-109: Append-only hash-chained audit writer, query/verify service, record-level access, and backfill runner.
         services.AddOptions<Audit.AuditOptions>()

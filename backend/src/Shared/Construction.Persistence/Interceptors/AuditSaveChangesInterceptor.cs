@@ -99,9 +99,12 @@ public sealed class AuditSaveChangesInterceptor(
         if (entry.Entity is IAuditableEntity auditable)
         {
             auditable.CreatedAt = now.UtcDateTime;
-            auditable.CreatedBy = userId;
+            // No ambient user (the host registers no authenticated IUserContext): keep an actor the
+            // service stamped explicitly instead of overwriting it with null. Separation-of-duties
+            // rules compare against CreatedBy, so losing it would silently disable them.
+            auditable.CreatedBy = userId ?? auditable.CreatedBy;
             auditable.UpdatedAt = now.UtcDateTime;
-            auditable.UpdatedBy = userId;
+            auditable.UpdatedBy = userId ?? auditable.UpdatedBy;
         }
 
         // Tenant enforcement: Explicit validation at write boundary

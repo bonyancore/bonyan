@@ -1,62 +1,108 @@
 namespace Construction.Core.Contracts.Dtos;
 
 public sealed record CreatePartyRequest(
-    string PartyKind, string CountryCode, string? NameAr = null, string? NameEn = null,
-    string? LegalName = null, string? City = null, string? Governorate = null, string? Address = null,
-    string? Website = null, string? DefaultCurrency = null, int? PaymentTermsDays = null,
-    decimal? CreditLimitAmount = null, string? Notes = null, string InitialStatus = "pending_review",
-    IReadOnlyList<string>? Roles = null, IReadOnlyList<CreatePartyIdentifierRequest>? Identifiers = null,
-    IReadOnlyList<AddPartyContactRequest>? Contacts = null);
-public sealed record UpdatePartyRequest(string? NameAr = null, string? NameEn = null, string? LegalName = null,
-    string? CountryCode = null, string? City = null, string? Governorate = null, string? Address = null,
-    string? Website = null, string? DefaultCurrency = null, int? PaymentTermsDays = null,
-    decimal? CreditLimitAmount = null, string? Notes = null);
-public sealed record PartyReasonRequest(string Reason);
+    string PartyKind, string CountryCode,
+    string? NameAr = null, string? NameEn = null, string? LegalName = null,
+    List<string>? Roles = null,
+    List<CreateIdentifierRequest>? Identifiers = null,
+    List<CreateContactRequest>? Contacts = null,
+    string? City = null, string? Governorate = null, string? Address = null,
+    string? Website = null, string? DefaultCurrency = null,
+    int? PaymentTermsDays = null, string? Notes = null);
+
+public sealed record CreateIdentifierRequest(
+    string IdType, string Value,
+    string? IssuedBy = null, DateOnly? ValidTo = null);
+
+public sealed record CreateContactRequest(
+    string FullName, string ContactType, bool IsPrimary,
+    string? JobTitle = null, string? Email = null,
+    string? Phone = null, string Language = "ar");
+
+public sealed record UpdatePartyRequest(
+    string? NameAr = null, string? NameEn = null, string? LegalName = null,
+    string? City = null, string? Governorate = null, string? Address = null,
+    string? Website = null, string? DefaultCurrency = null,
+    int? PaymentTermsDays = null, decimal? CreditLimitAmount = null,
+    string? Notes = null);
+
 public sealed record BlockPartyRequest(string Scope, string ReasonCode);
-public sealed record AddPartyRoleRequest(string Role);
-public sealed record CreatePartyIdentifierRequest(string IdType, string Value, string? IssuedBy = null, DateTime? ValidTo = null, Guid? FileId = null);
-public sealed record UpdatePartyIdentifierRequest(string IdType, string Value, string? IssuedBy = null, DateTime? ValidTo = null, Guid? FileId = null);
-public sealed record AddPartyContactRequest(string FullName, string? JobTitle, string ContactType, string? Email, string? Phone, string? WhatsappPhone, string Language = "en", bool IsPrimary = false);
-public sealed record UpdatePartyContactRequest(string FullName, string? JobTitle, string ContactType, string? Email, string? Phone, string? WhatsappPhone, string Language = "en", bool IsPrimary = false);
-public sealed record PartyRoleSummary(Guid Id, string Role, string QualificationStatus, DateTime? QualifiedUntil);
-public sealed record PartyIdentifierSummary(Guid Id, string IdType, string Value, string? IssuedBy, DateTime? ValidTo, Guid? FileId);
-public sealed record PartyContactSummary(Guid Id, string FullName, string? JobTitle, string ContactType, string? Email, string? Phone, string? WhatsappPhone, string Language, bool IsPrimary, bool IsActive);
-public sealed record PartyDetail(Guid Id, string PartyNo, string PartyKind, string? NameAr, string? NameEn, string? LegalName,
-    string NormalizedName, string Status, Guid? MergedIntoId, string CountryCode, string? City, string? Governorate,
-    string? Address, string? Website, string? DefaultCurrency, int? PaymentTermsDays, decimal? CreditLimitAmount,
-    string? BlockScope, string? BlockReasonCode, DateTime? BlockedAt, Guid? BlockedBy, decimal? RatingScore,
-    DateTime? RatingAsOf, string? Notes, IReadOnlyList<PartyRoleSummary> Roles,
-    IReadOnlyList<PartyIdentifierSummary> Identifiers, IReadOnlyList<PartyContactSummary> Contacts, uint RowVersion);
-public sealed record PartySummary(Guid Id, string PartyNo, string PartyKind, string? NameAr, string? NameEn, string Status, uint RowVersion);
-public sealed record PartyDirectoryItem(Guid Id, string PartyNo, string? NameAr, string? NameEn, string Status);
-public sealed record PartySearchRequest(string? Query = null, string? Role = null);
 
-// ---- Bank accounts (Phase B) ----
+public sealed record UnblockPartyRequest(string Reason);
 
-public sealed record AddPartyBankAccountRequest(
-    string BankName, string AccountName, string Iban, string Currency,
-    string? BranchName = null, Guid? EvidenceFileId = null);
+public sealed record RejectPartyRequest(string Reason);
 
-public sealed record RejectPartyBankAccountRequest(string Reason);
+public sealed record PartySummary(
+    Guid Id, string PartyNo, string? NameAr, string? NameEn,
+    string PartyKind, string Status, string CountryCode,
+    string? City, string? Governorate, decimal? RatingScore,
+    List<PartyRoleSummary> Roles, uint RowVersion);
 
-public sealed record SupersedePartyBankAccountRequest(Guid ReplacementAccountId);
+public sealed record PartyRoleSummary(
+    Guid Id, string Role, string QualificationStatus, DateOnly? QualifiedUntil);
 
-/// <summary>Bank account as returned to clients. The IBAN is always masked; the ciphertext never leaves the server.</summary>
-public sealed record PartyBankAccountSummary(
-    Guid Id, string BankName, string? BranchName, string AccountName, string Currency,
-    string MaskedIban, string Status, Guid? EvidenceFileId,
-    DateTime? VerifiedAt, Guid? VerifiedBy, string? RejectionReason,
-    Guid? SupersededByAccountId);
+public sealed record PartyDetail(
+    Guid Id, string PartyNo, string? NameAr, string? NameEn, string? LegalName,
+    string PartyKind, string Status, string CountryCode,
+    string? City, string? Governorate, string? Address, string? Website,
+    string? DefaultCurrency, int? PaymentTermsDays,
+    string? BlockScope, string? BlockReasonCode,
+    decimal? RatingScore, string? Notes, uint RowVersion,
+    List<PartyRoleSummary> Roles,
+    List<IdentifierSummary> Identifiers,
+    List<ContactSummary> Contacts);
 
-// ---- Duplicates and merge (Phase C) ----
+public sealed record IdentifierSummary(
+    Guid Id, string IdType, string Value, string? IssuedBy, DateOnly? ValidTo);
 
-public sealed record PartyDuplicateCandidateSummary(
-    Guid Id, Guid PrimaryPartyId, Guid CandidatePartyId, decimal Score,
-    string ReasonCodes, string Status, Guid? ReviewedBy, DateTime? ReviewedAt, DateTime CreatedAt);
+public sealed record ContactSummary(
+    Guid Id, string FullName, string? JobTitle, string ContactType,
+    string? Email, string? Phone, string Language, bool IsPrimary, bool IsActive);
 
-public sealed record ReviewPartyDuplicateRequest(string Decision);
+// ---- Endpoints that the plan lists but whose bodies the plan does not define (§6 هـ) ----
 
-public sealed record MergePartyRequest(Guid TargetPartyId, string Reason);
+public sealed record AddRoleRequest(string Role);
 
-public sealed record PartyMergeResult(
-    Guid SourcePartyId, Guid TargetPartyId, int ReassignedProjectCount, DateTime MergedAt);
+public sealed record UpdateIdentifierRequest(
+    string? IdType = null, string? Value = null,
+    string? IssuedBy = null, DateOnly? ValidTo = null);
+
+public sealed record UpdateContactRequest(
+    string? FullName = null, string? ContactType = null, string? JobTitle = null,
+    string? Email = null, string? Phone = null, string? WhatsappPhone = null,
+    string? Language = null);
+
+// ---- 107-B: bank accounts ----
+
+public sealed record CreateBankAccountRequest(
+    string BankName, string AccountName, string Currency,
+    Guid? BankPartyId = null, string? Branch = null,
+    string? AccountNo = null, string? Iban = null,
+    string? Swift = null, bool IsPrimary = false,
+    // A bank account is never edited in place (BR-COR-26): a change is a new row that points at the old one.
+    Guid? ReplacesId = null);
+
+public sealed record VerifyBankAccountRequest(
+    string VerificationMethod, Guid? EvidenceFileId = null);
+
+public sealed record RejectBankAccountRequest(string Reason);
+
+public sealed record BankAccountSummary(
+    Guid Id, string BankName, string AccountName, string Currency,
+    string? MaskedAccountNo, string? Iban, string? Swift,
+    bool IsPrimary, string Status, Guid? ReplacesId,
+    // Soft warnings (BR-COR-27 account name vs legal name; deactivating the last verified account).
+    // They never block the operation.
+    List<string>? Warnings = null);
+
+// ---- 107-C: duplicates + merge ----
+
+public sealed record MergePartyRequest(Guid KeepPartyId, string Reason);
+
+public sealed record DuplicateCandidateSummary(
+    Guid Id, Guid PartyAId, Guid PartyBId,
+    string MatchType, decimal Score, string Status);
+
+public sealed record MergeLogSummary(
+    Guid Id, string EntityType, Guid FromId, Guid ToId, Guid MergedBy,
+    DateTimeOffset MergedAt, string Reason, string RepointedCounts, DateTimeOffset UndoUntil);
