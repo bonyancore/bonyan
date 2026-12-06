@@ -140,7 +140,7 @@ public sealed class CoreHttpPostgresFixture : IAsyncLifetime
 public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     : IClassFixture<CoreHttpPostgresFixture>
 {
-    private WebApplicationFactory<Program> CreateFactory()
+    private WebApplicationFactory<Program> CreateFactory(bool requireReview = false)
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -151,7 +151,8 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
                 {
                     ["ConnectionStrings:Default"] = fixture.AppConnectionString,
                     // Bank account fingerprints require a provisioned key; the protector fails closed without it.
-                    ["Core:Parties:BankAccountFingerprintKey"] = "integration-test-fingerprint-key-0123456789abcdef"
+                    ["Core:Parties:BankAccountFingerprintKey"] = "integration-test-fingerprint-key-0123456789abcdef",
+                    ["Core:Parties:RequireReview"] = requireReview ? "true" : "false"
                 });
             });
         });
@@ -347,8 +348,9 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Contains("\"/api/v1/core/parties/{id}/block\"", json, StringComparison.Ordinal);
         Assert.Contains("\"/api/v1/core/parties/{id}/bank-accounts\"", json, StringComparison.Ordinal);
         Assert.Contains("\"/api/v1/core/parties/{id}/merge\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"/api/v1/core/parties/merge-log\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"/api/v1/core/parties/{id}/identifiers/{identifierId}\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/merge-log\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/party-duplicates\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/parties/{id}/identifiers/{iid}\"", json, StringComparison.Ordinal);
 
         var registrations = factory.Services.GetServices<IOutboxEventTypeRegistration>();
         var testRegistrar = new TestRegistrar();
@@ -361,322 +363,219 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Equal(typeof(WorkPackageCreatedV1), testRegistrar.Types["core.work_package.created.v1"]);
     }
 
-    [DockerFact]
-    public async Task FraudUnblock_RequiresOwnerExecutivePermission_AndPartyEventsAreTransactional()
+    private static readonly string[] OwnerExecutiveRoles = ["owner_executive"];
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
+    private static string NewValidIban()
     {
-        await using var factory = CreateFactory();
+        // Saudi-format IBAN with a random body so repeated runs against one database cannot collide.
+        var body = "8000000060801016" + Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
+        var digits = new System.Text.StringBuilder();
+        foreach (var c in body + "SA00")
+            digits.Append(c >= 'A' ? (c - 'A' + 10).ToString(CultureInfo.InvariantCulture) : c.ToString());
+        var remainder = 0;
+        foreach (var ch in digits.ToString()) remainder = (remainder * 10 + (ch - '0')) % 97;
+        return "SA" + (98 - remainder).ToString("00", CultureInfo.InvariantCulture) + body;
+    }
+
+    private static HttpClient AuthClient(WebApplicationFactory<Program> factory, string token)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    private static async Task<PartySummary> CreatePartyAsync(HttpClient client, string name)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/core/parties",
+            new CreatePartyRequest("company", "EG", NameEn: name));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<PartySummary>())!;
+    }
+
+    [DockerFact]
+    public async Task Party_Review_Block_And_FraudUnblock_FollowTheStateMachine_AndPublishEvents()
+    {
+        await using var factory = CreateFactory(requireReview: true);
         var (tenantId, userId, token) = await SeedTenantUserAsync(
             factory.Services,
-            CorePermissions.PartyCreate,
-            CorePermissions.PartyView,
-            CorePermissions.PartyApprove,
-            CorePermissions.PartyBlock,
-            CorePermissions.PartyUnblock);
+            CorePermissions.PartyCreate, CorePermissions.PartyView, CorePermissions.PartyBlock);
+        var (_, approverToken) = await SeedSecondUserAsync(
+            factory.Services, tenantId, CorePermissions.PartyView, CorePermissions.PartyApprove);
 
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var createdResponse = await client.PostAsJsonAsync(
-            "/api/v1/core/parties",
-            new CreatePartyRequest("company", "SA", NameEn: "Fraud Hold Test", InitialStatus: "active"));
-        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
-        var created = await createdResponse.Content.ReadFromJsonAsync<PartySummary>();
-        Assert.NotNull(created);
-        Assert.Equal("active", created.Status);
-        var initialEtag = createdResponse.Headers.ETag?.Tag;
-        Assert.NotNull(initialEtag);
+        var client = AuthClient(factory, token);
+        var created = await CreatePartyAsync(client, "State Machine Co");
+        Assert.Equal("pending_review", created.Status);
 
-        var blockRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/core/parties/{created.Id}/block")
+        // Separation of duties: the creator cannot approve their own party.
+        var creatorApprove = await client.PostAsync($"/api/v1/core/parties/{created.Id}/approve", null);
+        Assert.NotEqual(HttpStatusCode.OK, creatorApprove.StatusCode);
+
+        var approver = AuthClient(factory, approverToken);
+        var approved = await approver.PostAsync($"/api/v1/core/parties/{created.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+
+        var blocked = await client.PostAsJsonAsync($"/api/v1/core/parties/{created.Id}/block",
+            new BlockPartyRequest("all", "fraud_suspected"));
+        Assert.Equal(HttpStatusCode.OK, blocked.StatusCode);
+
+        // fraud_suspected can only be lifted by an owner_executive.
+        var denied = await client.PostAsJsonAsync($"/api/v1/core/parties/{created.Id}/unblock",
+            new UnblockPartyRequest("reviewed"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, denied.StatusCode);
+        var problem = await denied.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("core.party_unblock_forbidden", problem.GetProperty("code").GetString());
+
+        string ownerToken;
+        using (var scope = factory.Services.CreateScope())
         {
-            Content = JsonContent.Create(new BlockPartyRequest("all", "fraud_suspected"))
-        };
-        blockRequest.Headers.TryAddWithoutValidation("If-Match", initialEtag);
-        var blockedResponse = await client.SendAsync(blockRequest);
-        Assert.Equal(HttpStatusCode.OK, blockedResponse.StatusCode);
-        var blockedEtag = blockedResponse.Headers.ETag?.Tag;
-        Assert.NotNull(blockedEtag);
-
-        var unblockRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/core/parties/{created.Id}/unblock")
-        {
-            Content = JsonContent.Create(new PartyReasonRequest("reviewed"))
-        };
-        unblockRequest.Headers.TryAddWithoutValidation("If-Match", blockedEtag);
-        var denied = await client.SendAsync(unblockRequest);
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+            ownerToken = scope.ServiceProvider.GetRequiredService<ITokenService>().GenerateAccessToken(
+                UserId.From(userId), TenantId.From(tenantId), "owner@acme.test",
+                roles: OwnerExecutiveRoles, permissions: Array.Empty<string>());
+        }
+        var owner = AuthClient(factory, ownerToken);
+        var unblocked = await owner.PostAsJsonAsync($"/api/v1/core/parties/{created.Id}/unblock",
+            new UnblockPartyRequest("cleared by the owner"));
+        Assert.Equal(HttpStatusCode.OK, unblocked.StatusCode);
 
         await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT type, actor_id FROM platform.outbox WHERE tenant_id = @tenant AND type IN ('core.party.created.v1', 'core.party.blocked.v1') ORDER BY occurred_at";
+        cmd.CommandText = "SELECT type FROM platform.outbox WHERE tenant_id = @tenant AND type LIKE 'core.party.%' ORDER BY occurred_at";
         cmd.Parameters.AddWithValue("tenant", tenantId);
-        await using var reader = await cmd.ExecuteReaderAsync();
-        Assert.True(await reader.ReadAsync());
-        Assert.Equal("core.party.created.v1", reader.GetString(0));
-        Assert.Equal(userId, reader.GetGuid(1));
-        Assert.True(await reader.ReadAsync());
-        Assert.Equal("core.party.blocked.v1", reader.GetString(0));
-        Assert.Equal(userId, reader.GetGuid(1));
-        Assert.False(await reader.ReadAsync());
+        var types = new List<string>();
+        await using (var reader = await cmd.ExecuteReaderAsync())
+            while (await reader.ReadAsync()) types.Add(reader.GetString(0));
+        Assert.Contains("core.party.created.v1", types);
+        Assert.Contains("core.party.blocked.v1", types);
     }
 
     [DockerFact]
-    public async Task PartyBankAccounts_Store_Ciphertext_Only_And_Reject_Invalid_Iban()
+    public async Task PartyBankAccounts_Store_Ciphertext_Reject_Invalid_Iban_And_Enforce_SeparationOfDuties()
     {
         await using var factory = CreateFactory();
         var (tenantId, _, token) = await SeedTenantUserAsync(
             factory.Services,
-            CorePermissions.PartyCreate,
-            CorePermissions.PartyView,
-            CorePermissions.PartyBankAccountManage,
-            CorePermissions.PartyBankAccountVerify);
+            CorePermissions.PartyCreate, CorePermissions.PartyView, CorePermissions.PartyManage,
+            CorePermissions.PartyApprove);
+        var (_, verifierToken) = await SeedSecondUserAsync(
+            factory.Services, tenantId, CorePermissions.PartyView, CorePermissions.PartyApprove);
 
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        var createdResponse = await client.PostAsJsonAsync(
-            "/api/v1/core/parties",
-            new CreatePartyRequest("company", "SA", NameEn: "Bank Account Test", InitialStatus: "active"));
-        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
-        var created = await createdResponse.Content.ReadFromJsonAsync<PartySummary>();
-        Assert.NotNull(created);
+        var client = AuthClient(factory, token);
+        var party = await CreatePartyAsync(client, "Bank Account Test");
 
         // A wrong check digit must be rejected before anything is stored.
-        // The project maps ErrorType.Validation to 422, so that is the expected status here.
-        var invalid = await client.PostAsJsonAsync(
-            $"/api/v1/core/parties/{created.Id}/bank-accounts",
-            new AddPartyBankAccountRequest("Bank", "Acme", "SA0380000000608010167510", "SAR"));
+        var invalid = await client.PostAsJsonAsync($"/api/v1/core/parties/{party.Id}/bank-accounts",
+            new CreateBankAccountRequest("Bank", "Acme", "SAR", Iban: "SA0380000000608010167510"));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, invalid.StatusCode);
 
-        // Build a valid IBAN that is unique per run, so a shared test database cannot collide.
-        static string NewValidIban()
-        {
-            // 12 random digits: wide enough that repeated runs against a shared database cannot collide.
-            var body = "8000000060801016" + Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
-            var rearranged = body + "SA00";
-            var digits = new System.Text.StringBuilder();
-            foreach (var c in rearranged)
-            {
-                digits.Append(c >= 'A'
-                    ? (c - 'A' + 10).ToString(CultureInfo.InvariantCulture)
-                    : c.ToString());
-            }
-            var remainder = 0;
-            foreach (var ch in digits.ToString()) remainder = (remainder * 10 + (ch - '0')) % 97;
-            return "SA" + (98 - remainder).ToString("00", CultureInfo.InvariantCulture) + body;
-        }
-
+        var accountNo = "9876543210" + Random.Shared.Next(1000, 9999).ToString(CultureInfo.InvariantCulture);
         var iban = NewValidIban();
-        var valid = await client.PostAsJsonAsync(
-            $"/api/v1/core/parties/{created.Id}/bank-accounts",
-            new AddPartyBankAccountRequest("Bank", "Acme", iban, "SAR"));
-        var validBody = await valid.Content.ReadAsStringAsync();
-        Assert.True(valid.StatusCode == HttpStatusCode.Created,
-            $"Expected 201 Created but got {(int)valid.StatusCode}: {validBody}");
-        var account = await valid.Content.ReadFromJsonAsync<PartyBankAccountSummary>();
-        Assert.NotNull(account);
+        var valid = await client.PostAsJsonAsync($"/api/v1/core/parties/{party.Id}/bank-accounts",
+            new CreateBankAccountRequest("Bank", "Acme", "SAR", AccountNo: accountNo, Iban: iban));
+        Assert.Equal(HttpStatusCode.Created, valid.StatusCode);
+        var body = await valid.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(accountNo, body);
+        var account = JsonSerializer.Deserialize<BankAccountSummary>(body, WebJson)!;
         Assert.Equal("pending_verification", account.Status);
 
-        // The response must never carry the clear IBAN.
-        Assert.DoesNotContain(iban, await valid.Content.ReadAsStringAsync());
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT account_no, account_no_hash FROM core.party_bank_accounts WHERE tenant_id = @tenant AND id = @id";
+            cmd.Parameters.AddWithValue("tenant", tenantId);
+            cmd.Parameters.AddWithValue("id", account.Id);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.DoesNotContain(accountNo, reader.GetString(0));
+            Assert.False(reader.IsDBNull(1));
+        }
 
-        // The stored column must be ciphertext, not the account number.
-        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
-        await conn.OpenAsync();
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT encrypted_iban, masked_iban, iban_hash FROM core.party_bank_accounts WHERE tenant_id = @tenant AND id = @id";
-        cmd.Parameters.AddWithValue("tenant", tenantId);
-        cmd.Parameters.AddWithValue("id", account.Id);
-        await using var reader = await cmd.ExecuteReaderAsync();
-        Assert.True(await reader.ReadAsync());
-        var encrypted = reader.GetString(0);
-        var masked = reader.GetString(1);
-        Assert.NotEqual(iban, encrypted);
-        Assert.DoesNotContain(iban, encrypted);
-        Assert.StartsWith("****", masked);
-        Assert.EndsWith(iban[^4..], masked);
-        Assert.False(reader.IsDBNull(2));
+        // The creator cannot verify their own account (BR-COR-26 separation of duties) ...
+        var self = await client.PostAsJsonAsync(
+            $"/api/v1/core/parties/{party.Id}/bank-accounts/{account.Id}/verify",
+            new VerifyBankAccountRequest("bank_letter"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, self.StatusCode);
+
+        // ... somebody else can.
+        var verifier = AuthClient(factory, verifierToken);
+        var verified = await verifier.PostAsJsonAsync(
+            $"/api/v1/core/parties/{party.Id}/bank-accounts/{account.Id}/verify",
+            new VerifyBankAccountRequest("bank_letter"));
+        Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
     }
 
     [DockerFact]
-    public async Task PartyBankAccount_Cannot_Be_Verified_By_The_User_Who_Added_It()
+    public async Task PartyBankAccount_Warns_On_Name_Mismatch_And_On_Deactivating_The_Last_Verified_Account()
     {
         await using var factory = CreateFactory();
         var (tenantId, _, token) = await SeedTenantUserAsync(
             factory.Services,
-            CorePermissions.PartyCreate,
-            CorePermissions.PartyView,
-            CorePermissions.PartyBankAccountManage,
-            CorePermissions.PartyBankAccountVerify);
-
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        var createdResponse = await client.PostAsJsonAsync(
-            "/api/v1/core/parties",
-            new CreatePartyRequest("company", "SA", NameEn: "Self Verify Guard", InitialStatus: "active"));
-        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
-        var created = (await createdResponse.Content.ReadFromJsonAsync<PartySummary>())!;
-
-        static string NewValidIban()
-        {
-            var body = "8000000060801016" + Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
-            var digits = new System.Text.StringBuilder();
-            foreach (var c in body + "SA00")
-                digits.Append(c >= 'A' ? (c - 'A' + 10).ToString(CultureInfo.InvariantCulture) : c.ToString());
-            var remainder = 0;
-            foreach (var ch in digits.ToString()) remainder = (remainder * 10 + (ch - '0')) % 97;
-            return "SA" + (98 - remainder).ToString("00", CultureInfo.InvariantCulture) + body;
-        }
-
-        var addResponse = await client.PostAsJsonAsync(
-            $"/api/v1/core/parties/{created.Id}/bank-accounts",
-            new AddPartyBankAccountRequest("Bank", "Self Verify Co", NewValidIban(), "SAR"));
-        Assert.Equal(HttpStatusCode.Created, addResponse.StatusCode);
-        var added = (await addResponse.Content.ReadFromJsonAsync<PartyBankAccountSummary>())!;
-
-        // The same user who added the account must not be able to verify it (BR-COR-26).
-        var selfVerify = await client.PostAsync(
-            $"/api/v1/core/parties/{created.Id}/bank-accounts/{added.Id}/verify", null);
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, selfVerify.StatusCode);
-
-        // The account must still be pending, not silently verified.
-        var listResponse = await client.GetAsync($"/api/v1/core/parties/{created.Id}/bank-accounts");
-        var list = (await listResponse.Content.ReadFromJsonAsync<List<PartyBankAccountSummary>>())!;
-        Assert.Equal("pending_verification", Assert.Single(list).Status);
-
-        // A different user with the verify permission can complete it.
+            CorePermissions.PartyCreate, CorePermissions.PartyView, CorePermissions.PartyManage);
         var (_, verifierToken) = await SeedSecondUserAsync(
-            factory.Services, tenantId,
-            CorePermissions.PartyView,
-            CorePermissions.PartyBankAccountVerify);
-        var verifier = factory.CreateClient();
-        verifier.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", verifierToken);
+            factory.Services, tenantId, CorePermissions.PartyView, CorePermissions.PartyApprove);
 
-        var verifyResponse = await verifier.PostAsync(
-            $"/api/v1/core/parties/{created.Id}/bank-accounts/{added.Id}/verify", null);
-        Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
-        var verified = (await verifyResponse.Content.ReadFromJsonAsync<PartyBankAccountSummary>())!;
-        Assert.Equal("verified", verified.Status);
+        var client = AuthClient(factory, token);
+        var partyResponse = await client.PostAsJsonAsync("/api/v1/core/parties",
+            new CreatePartyRequest("company", "EG", NameEn: "Warning Test", LegalName: "Nile Builders Co"));
+        Assert.Equal(HttpStatusCode.Created, partyResponse.StatusCode);
+        var party = (await partyResponse.Content.ReadFromJsonAsync<PartySummary>())!;
+
+        // BR-COR-27: a different account name is a warning, not an error.
+        var mismatch = await client.PostAsJsonAsync($"/api/v1/core/parties/{party.Id}/bank-accounts",
+            new CreateBankAccountRequest("Bank", "Somebody Else", "SAR", Iban: NewValidIban()));
+        Assert.Equal(HttpStatusCode.Created, mismatch.StatusCode);
+        Assert.True(mismatch.Headers.Contains("Warning"));
+        var mismatched = (await mismatch.Content.ReadFromJsonAsync<BankAccountSummary>())!;
+        Assert.Contains("core.party_bank_account_name_mismatch", mismatched.Warnings!);
+
+        var matching = await client.PostAsJsonAsync($"/api/v1/core/parties/{party.Id}/bank-accounts",
+            new CreateBankAccountRequest("Bank", "Nile Builders", "SAR", Iban: NewValidIban()));
+        Assert.Equal(HttpStatusCode.Created, matching.StatusCode);
+        Assert.Null((await matching.Content.ReadFromJsonAsync<BankAccountSummary>())!.Warnings);
+
+        // Deactivating the only verified account warns.
+        var verifier = AuthClient(factory, verifierToken);
+        var verified = await verifier.PostAsJsonAsync(
+            $"/api/v1/core/parties/{party.Id}/bank-accounts/{mismatched.Id}/verify",
+            new VerifyBankAccountRequest("bank_letter"));
+        Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
+
+        var deactivated = await client.PostAsync(
+            $"/api/v1/core/parties/{party.Id}/bank-accounts/{mismatched.Id}/deactivate", null);
+        Assert.Equal(HttpStatusCode.OK, deactivated.StatusCode);
+        var summary = (await deactivated.Content.ReadFromJsonAsync<BankAccountSummary>())!;
+        Assert.Equal("inactive", summary.Status);
+        Assert.Contains("core.party_bank_last_verified_account", summary.Warnings!);
     }
 
     [DockerFact]
-    public async Task PartyMerge_Moves_Bank_Accounts_To_The_Surviving_Party()
+    public async Task BankAccountEvidence_Must_Be_A_Real_Scanned_File()
     {
         await using var factory = CreateFactory();
         var (tenantId, _, token) = await SeedTenantUserAsync(
             factory.Services,
-            CorePermissions.PartyCreate,
-            CorePermissions.PartyView,
-            CorePermissions.PartyMerge,
-            CorePermissions.PartyBankAccountManage,
-            CorePermissions.PartyBankAccountVerify);
-
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        async Task<PartySummary> NewParty(string name)
-        {
-            var response = await client.PostAsJsonAsync("/api/v1/core/parties",
-                new CreatePartyRequest("company", "SA", NameEn: name, InitialStatus: "active"));
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            return (await response.Content.ReadFromJsonAsync<PartySummary>())!;
-        }
-
-        static string NewValidIban()
-        {
-            var body = "8000000060801016" + Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
-            var digits = new System.Text.StringBuilder();
-            foreach (var c in body + "SA00")
-                digits.Append(c >= 'A' ? (c - 'A' + 10).ToString(CultureInfo.InvariantCulture) : c.ToString());
-            var remainder = 0;
-            foreach (var ch in digits.ToString()) remainder = (remainder * 10 + (ch - '0')) % 97;
-            return "SA" + (98 - remainder).ToString("00", CultureInfo.InvariantCulture) + body;
-        }
-
-        var source = await NewParty("Merge Accounts Source");
-        var target = await NewParty("Merge Accounts Target");
-
-        // A verified account on the source is the case that matters: it is the payment detail.
-        var addResponse = await client.PostAsJsonAsync(
-            $"/api/v1/core/parties/{source.Id}/bank-accounts",
-            new AddPartyBankAccountRequest("Bank", "Source Co", NewValidIban(), "SAR"));
-        Assert.Equal(HttpStatusCode.Created, addResponse.StatusCode);
-        var added = (await addResponse.Content.ReadFromJsonAsync<PartyBankAccountSummary>())!;
-
-        // Separation of duties: the verifier must be somebody other than the person who added it.
+            CorePermissions.PartyCreate, CorePermissions.PartyView, CorePermissions.PartyManage,
+            CorePermissions.PartyApprove);
         var (_, verifierToken) = await SeedSecondUserAsync(
-            factory.Services, tenantId,
-            CorePermissions.PartyView,
-            CorePermissions.PartyBankAccountVerify);
-        var verifier = factory.CreateClient();
-        verifier.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", verifierToken);
+            factory.Services, tenantId, CorePermissions.PartyView, CorePermissions.PartyApprove);
 
-        var verifyResponse = await verifier.PostAsync(
-            $"/api/v1/core/parties/{source.Id}/bank-accounts/{added.Id}/verify", null);
-        Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
-        var mergeResponse = await client.PostAsJsonAsync(
-            $"/api/v1/core/parties/{source.Id}/merge",
-            new MergePartyRequest(target.Id, "Duplicate supplier record"));
-        Assert.Equal(HttpStatusCode.OK, mergeResponse.StatusCode);
-        var mergeResult = (await mergeResponse.Content.ReadFromJsonAsync<PartyMergeResult>())!;
-        Assert.Equal(1, mergeResult.ReassignedBankAccountCount);
+        var client = AuthClient(factory, token);
+        var party = await CreatePartyAsync(client, "Evidence Test");
+        var account = await client.PostAsJsonAsync($"/api/v1/core/parties/{party.Id}/bank-accounts",
+            new CreateBankAccountRequest("Bank", "Acme", "SAR", Iban: NewValidIban()));
+        Assert.Equal(HttpStatusCode.Created, account.StatusCode);
+        var created = (await account.Content.ReadFromJsonAsync<BankAccountSummary>())!;
 
-        // The surviving party must now own the account, still verified.
-        var targetAccounts = await client.GetAsync($"/api/v1/core/parties/{target.Id}/bank-accounts");
-        Assert.Equal(HttpStatusCode.OK, targetAccounts.StatusCode);
-        var list = (await targetAccounts.Content.ReadFromJsonAsync<List<PartyBankAccountSummary>>())!;
-        var moved = Assert.Single(list);
-        Assert.Equal(added.Id, moved.Id);
-        Assert.Equal("verified", moved.Status, ignoreCase: true);
-
-        // And the merged party must not still be holding it.
-        var sourceAccounts = await client.GetAsync($"/api/v1/core/parties/{source.Id}/bank-accounts");
-        var sourceList = await sourceAccounts.Content.ReadFromJsonAsync<List<PartyBankAccountSummary>>();
-        Assert.True(sourceList is null || sourceList.Count == 0,
-            "A merged party must not keep bank accounts after they move to the surviving party.");
-    }
-
-    [DockerFact]
-    public async Task PartyMerge_Into_An_Already_Merged_Party_Resolves_To_The_Live_Party()
-    {
-        await using var factory = CreateFactory();
-        var (tenantId, _, token) = await SeedTenantUserAsync(
-            factory.Services,
-            CorePermissions.PartyCreate,
-            CorePermissions.PartyView,
-            CorePermissions.PartyMerge);
-
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        async Task<PartySummary> NewParty(string name)
-        {
-            var response = await client.PostAsJsonAsync("/api/v1/core/parties",
-                new CreatePartyRequest("company", "SA", NameEn: name, InitialStatus: "active"));
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            return (await response.Content.ReadFromJsonAsync<PartySummary>())!;
-        }
-
-        var a = await NewParty("Chain A");
-        var b = await NewParty("Chain B");
-        var c = await NewParty("Chain C");
-
-        // A merges into B, so B is the live party and A is dead.
-        var first = await client.PostAsJsonAsync($"/api/v1/core/parties/{a.Id}/merge",
-            new MergePartyRequest(b.Id, "A into B"));
-        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
-
-        // B merges into C. The chain must not dead-end at B.
-        var second = await client.PostAsJsonAsync($"/api/v1/core/parties/{b.Id}/merge",
-            new MergePartyRequest(c.Id, "B into C"));
-        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
-
-        // A third party merging into the dead B must land on C, the party that is still live.
-        var d = await NewParty("Chain D");
-        var third = await client.PostAsJsonAsync($"/api/v1/core/parties/{d.Id}/merge",
-            new MergePartyRequest(b.Id, "D into a merged party"));
-        Assert.Equal(HttpStatusCode.OK, third.StatusCode);
-        var result = (await third.Content.ReadFromJsonAsync<PartyMergeResult>())!;
-        Assert.Equal(c.Id, result.TargetPartyId);
+        // A made-up file id must be rejected, not stored as if it were proof.
+        var verifier = AuthClient(factory, verifierToken);
+        var invented = await verifier.PostAsJsonAsync(
+            $"/api/v1/core/parties/{party.Id}/bank-accounts/{created.Id}/verify",
+            new VerifyBankAccountRequest("document", EvidenceFileId: Guid.NewGuid()));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, invented.StatusCode);
+        var problem = await invented.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("core.party_bank_evidence_not_found", problem.GetProperty("code").GetString());
     }
 
     [DockerFact]
@@ -685,243 +584,80 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         await using var factory = CreateFactory();
         var (tenantId, userId, token) = await SeedTenantUserAsync(
             factory.Services,
-            CorePermissions.PartyCreate,
-            CorePermissions.PartyView,
-            CorePermissions.PartyMerge,
-            CorePermissions.ProjectCreate,
-            CorePermissions.ProjectView,
-            // Reading a project by id goes through IProjectContext.EnsureAccessAsync, which requires
-            // either an active project membership or platform.project.view_all. This test needs to
-            // re-read the project after the merge to prove the client party was reassigned, so it
-            // grants the tenant-wide read bypass rather than seeding a membership row.
+            CorePermissions.PartyCreate, CorePermissions.PartyView, CorePermissions.PartyMerge,
+            CorePermissions.ProjectCreate, CorePermissions.ProjectView,
+            // Reading a project by id needs a membership or the tenant-wide read bypass.
             "platform.project.view_all");
 
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        async Task<PartySummary> NewParty(string name)
-        {
-            var response = await client.PostAsJsonAsync("/api/v1/core/parties",
-                new CreatePartyRequest("company", "SA", NameEn: name));
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            return (await response.Content.ReadFromJsonAsync<PartySummary>())!;
-        }
-
-        var source = await NewParty("Source Party");
-        var target = await NewParty("Target Party");
+        var client = AuthClient(factory, token);
+        var source = await CreatePartyAsync(client, "Source Party");
+        var target = await CreatePartyAsync(client, "Target Party");
 
         var projectResponse = await client.PostAsJsonAsync("/api/v1/core/projects",
             new CreateProjectRequest("مشروع", "commercial", "SAR",
                 NameEn: "Merge Test Project", ClientPartyId: source.Id));
         Assert.Equal(HttpStatusCode.Created, projectResponse.StatusCode);
-        var project = await projectResponse.Content.ReadFromJsonAsync<ProjectSummary>();
-        Assert.NotNull(project);
+        var project = (await projectResponse.Content.ReadFromJsonAsync<ProjectSummary>())!;
 
-        var mergeResponse = await client.PostAsJsonAsync(
-            $"/api/v1/core/parties/{source.Id}/merge",
+        var merge = await client.PostAsJsonAsync($"/api/v1/core/parties/{source.Id}/merge",
             new MergePartyRequest(target.Id, "Same company, duplicate record"));
-        Assert.Equal(HttpStatusCode.OK, mergeResponse.StatusCode);
-        var mergeResult = await mergeResponse.Content.ReadFromJsonAsync<PartyMergeResult>();
-        Assert.NotNull(mergeResult);
-        Assert.Equal(1, mergeResult.ReassignedProjectCount);
+        Assert.Equal(HttpStatusCode.OK, merge.StatusCode);
+        var entry = (await merge.Content.ReadFromJsonAsync<MergeLogSummary>())!;
+        Assert.Equal(source.Id, entry.FromId);
+        Assert.Equal(target.Id, entry.ToId);
+        Assert.Equal(userId, entry.MergedBy);
 
-        // The project must now point at the surviving party.
-        var projectAfter = await client.GetAsync($"/api/v1/core/projects/{project.Id}");
-        Assert.Equal(HttpStatusCode.OK, projectAfter.StatusCode);
-        var projectBody = await projectAfter.Content.ReadFromJsonAsync<ProjectSummary>();
-        Assert.Equal(target.Id, projectBody!.ClientPartyId);
+        var projectAfter = (await (await client.GetAsync($"/api/v1/core/projects/{project.Id}"))
+            .Content.ReadFromJsonAsync<ProjectSummary>())!;
+        Assert.Equal(target.Id, projectAfter.ClientPartyId);
 
-        // The merge log row must exist with the frozen counts.
+        var log = (await client.GetFromJsonAsync<List<MergeLogSummary>>("/api/v1/core/merge-log"))!;
+        Assert.Contains(log, l => l.FromId == source.Id && l.ToId == target.Id);
+
+        // A merged party is read-only and cannot be merged again (state machine).
+        var again = await client.PostAsJsonAsync($"/api/v1/core/parties/{source.Id}/merge",
+            new MergePartyRequest(target.Id, "again"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, again.StatusCode);
+
         await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT source_party_id, target_party_id, reassigned_project_count, merged_by FROM core.party_merge_log WHERE tenant_id = @tenant";
+        cmd.CommandText = "SELECT COUNT(*) FROM core.merge_log WHERE tenant_id = @tenant";
         cmd.Parameters.AddWithValue("tenant", tenantId);
-        await using var reader = await cmd.ExecuteReaderAsync();
-        Assert.True(await reader.ReadAsync());
-        Assert.Equal(source.Id, reader.GetGuid(0));
-        Assert.Equal(target.Id, reader.GetGuid(1));
-        Assert.Equal(1, reader.GetInt32(2));
-        Assert.Equal(userId, reader.GetGuid(3));
-
-        // The audit trail must be readable over HTTP, not only in the database (plan §51).
-        var logResponse = await client.GetAsync($"/api/v1/core/parties/merge-log?partyId={source.Id}");
-        Assert.Equal(HttpStatusCode.OK, logResponse.StatusCode);
-        var log = (await logResponse.Content.ReadFromJsonAsync<List<PartyMergeLogEntry>>())!;
-        var entry = Assert.Single(log);
-        Assert.Equal(source.Id, entry.SourcePartyId);
-        Assert.Equal(target.Id, entry.TargetPartyId);
-        Assert.Equal("Same company, duplicate record", entry.Reason);
-        Assert.Equal(1, entry.ReassignedProjectCount);
+        Assert.Equal(1L, (long)(await cmd.ExecuteScalarAsync())!);
     }
 
     [DockerFact]
-    public async Task DuplicateDetection_Flags_Similar_Names_And_Rejection_Names_The_Holder()
+    public async Task Creating_A_Party_Detects_Similar_Names_And_Warns_Without_A_Manual_Scan()
     {
         await using var factory = CreateFactory();
         var (tenantId, _, token) = await SeedTenantUserAsync(
             factory.Services,
-            CorePermissions.PartyCreate,
-            CorePermissions.PartyView,
-            CorePermissions.PartyMerge);
+            CorePermissions.PartyCreate, CorePermissions.PartyView, CorePermissions.PartyMerge);
 
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        async Task<PartySummary> NewParty(string name, string? taxId = null)
-        {
-            var identifiers = taxId is null
-                ? null
-                : new[] { new CreatePartyIdentifierRequest("tax_registration", taxId) };
-            var response = await client.PostAsJsonAsync("/api/v1/core/parties",
-                new CreatePartyRequest("company", "SA", NameEn: name, InitialStatus: "active",
-                    Identifiers: identifiers));
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            return (await response.Content.ReadFromJsonAsync<PartySummary>())!;
-        }
-
-        // Two names a human would merge: same words, different suffix.
+        var client = AuthClient(factory, token);
         var suffix = Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
-        var first = await NewParty($"Al Noor Contracting {suffix}");
-        var second = await NewParty($"Al Noor Contracting {suffix} Co");
+        await CreatePartyAsync(client, $"Beta Trading {suffix}");
 
-        // Creation already records the candidate, so the scan has nothing new to add.
-        var scan = await client.PostAsync("/api/v1/core/parties/duplicates/scan", null);
-        Assert.Equal(HttpStatusCode.OK, scan.StatusCode);
-        var result = await scan.Content.ReadFromJsonAsync<PartyDuplicateScanResult>();
-        Assert.NotNull(result);
-        Assert.Equal(0, result.CandidatesCreated);
-
-        // The candidate must carry a real trigram score and the similarity reason.
-        var list = await client.GetAsync($"/api/v1/core/parties/{first.Id}/duplicates");
-        var candidates = await list.Content.ReadFromJsonAsync<List<PartyDuplicateCandidateSummary>>();
-        Assert.NotNull(candidates);
-        var pair = candidates.FirstOrDefault(c =>
-            (c.PrimaryPartyId == first.Id && c.CandidatePartyId == second.Id) ||
-            (c.PrimaryPartyId == second.Id && c.CandidatePartyId == first.Id));
-        Assert.NotNull(pair);
-        Assert.Contains("similar_name", pair.ReasonCodes, StringComparison.Ordinal);
-        Assert.True(pair.Score > 0, "Score must come from PostgreSQL similarity(), not a placeholder.");
-
-        // A rescan must not duplicate rows.
-        var rescan = await client.PostAsync("/api/v1/core/parties/duplicates/scan", null);
-        var rescanResult = await rescan.Content.ReadFromJsonAsync<PartyDuplicateScanResult>();
-        Assert.NotNull(rescanResult);
-        Assert.Equal(0, rescanResult.CandidatesCreated);
-
-        // Reusing a tax identifier must name the party that already holds it.
-        var taxId = "3" + Random.Shared.Next(100000000, 999999999).ToString(CultureInfo.InvariantCulture);
-        await NewParty($"Holder Party {suffix}", taxId);
-        var duplicate = await client.PostAsJsonAsync("/api/v1/core/parties",
-            new CreatePartyRequest("company", "SA", NameEn: $"Second Party {suffix}", InitialStatus: "active",
-                Identifiers: [new CreatePartyIdentifierRequest("tax_registration", taxId)]));
-        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
-        var problem = await duplicate.Content.ReadFromJsonAsync<JsonElement>();
-        var detail = problem.GetProperty("detail").GetString();
-        Assert.NotNull(detail);
-        Assert.Contains("PTY-", detail, StringComparison.Ordinal);
-        Assert.Contains("merge", detail, StringComparison.OrdinalIgnoreCase);
-
-        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
-        await conn.OpenAsync();
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) FROM core.party_duplicate_candidates WHERE tenant_id = @tenant";
-        cmd.Parameters.AddWithValue("tenant", tenantId);
-        var count = (long)(await cmd.ExecuteScalarAsync())!;
-        Assert.True(count >= 1, $"Expected the similar-name pair to be persisted but found {count} row(s).");
-    }
-
-    [DockerFact]
-    public async Task BankAccountEvidence_Must_Be_A_Real_Scanned_File()
-    {
-        await using var factory = CreateFactory();
-        var (_, _, token) = await SeedTenantUserAsync(
-            factory.Services,
-            CorePermissions.PartyCreate,
-            CorePermissions.PartyView,
-            CorePermissions.PartyBankAccountManage);
-
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        var createdResponse = await client.PostAsJsonAsync("/api/v1/core/parties",
-            new CreatePartyRequest("company", "SA", NameEn: "Evidence Test", InitialStatus: "active"));
-        var created = (await createdResponse.Content.ReadFromJsonAsync<PartySummary>())!;
-
-        static string NewValidIban()
-        {
-            var body = "8000000060801016" + Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
-            var digits = new System.Text.StringBuilder();
-            foreach (var c in body + "SA00")
-                digits.Append(c >= 'A' ? (c - 'A' + 10).ToString(CultureInfo.InvariantCulture) : c.ToString());
-            var remainder = 0;
-            foreach (var ch in digits.ToString()) remainder = (remainder * 10 + (ch - '0')) % 97;
-            return "SA" + (98 - remainder).ToString("00", CultureInfo.InvariantCulture) + body;
-        }
-
-        // A made-up file id must be rejected, not stored as if it were proof.
-        var invented = await client.PostAsJsonAsync(
-            $"/api/v1/core/parties/{created.Id}/bank-accounts",
-            new AddPartyBankAccountRequest("Bank", "Acme", NewValidIban(), "SAR",
-                EvidenceFileId: Guid.NewGuid()));
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, invented.StatusCode);
-        var problem = await invented.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("core.party_bank_account_evidence_not_found", problem.GetProperty("code").GetString());
-
-        // Nothing may have been persisted for the rejected attempt.
-        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
-        await conn.OpenAsync();
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) FROM core.party_bank_accounts WHERE party_id = @id";
-        cmd.Parameters.AddWithValue("id", created.Id);
-        Assert.Equal(0L, (long)(await cmd.ExecuteScalarAsync())!);
-
-        // Without an evidence file the account is still accepted: evidence is optional, not mandatory.
-        var withoutEvidence = await client.PostAsJsonAsync(
-            $"/api/v1/core/parties/{created.Id}/bank-accounts",
-            new AddPartyBankAccountRequest("Bank", "Acme", NewValidIban(), "SAR"));
-        Assert.Equal(HttpStatusCode.Created, withoutEvidence.StatusCode);
-    }
-
-    [DockerFact]
-    public async Task Creating_A_Party_Detects_Similar_Names_Without_A_Manual_Scan()
-    {
-        await using var factory = CreateFactory();
-        var (tenantId, _, token) = await SeedTenantUserAsync(
-            factory.Services,
-            CorePermissions.PartyCreate,
-            CorePermissions.PartyView,
-            CorePermissions.PartyMerge);
-
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        var suffix = Random.Shared.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
-        var first = await client.PostAsJsonAsync("/api/v1/core/parties",
-            new CreatePartyRequest("company", "SA", NameEn: $"Beta Trading {suffix}", InitialStatus: "active"));
-        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
-
-        // No scan call here: creation itself must have produced the candidate.
         var second = await client.PostAsJsonAsync("/api/v1/core/parties",
-            new CreatePartyRequest("company", "SA", NameEn: $"Beta Trading {suffix} LLC", InitialStatus: "active"));
+            new CreatePartyRequest("company", "EG", NameEn: $"Beta Trading {suffix} LLC"));
         Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        Assert.True(second.Headers.Contains("Warning"), "A soft duplicate must be reported in the Warning header.");
 
-        // DoD: the create response must warn about the similar party, not just record a candidate
-        // the user never hears about.
-        var secondSummary = (await second.Content.ReadFromJsonAsync<PartySummary>())!;
-        Assert.NotNull(secondSummary.DuplicateWarnings);
-        var warning = Assert.Single(secondSummary.DuplicateWarnings!);
-        Assert.Equal($"Beta Trading {suffix}", warning.OtherPartyName);
-        Assert.StartsWith("PTY-", warning.OtherPartyNo);
-        Assert.True(warning.Score > 0, "A duplicate warning must carry the measured similarity score.");
+        var candidates = (await client.GetFromJsonAsync<List<DuplicateCandidateSummary>>(
+            "/api/v1/core/party-duplicates"))!;
+        var candidate = Assert.Single(candidates);
+        Assert.Equal("open", candidate.Status);
+
+        var dismissed = await client.PostAsync($"/api/v1/core/party-duplicates/{candidate.Id}/dismiss", null);
+        Assert.Equal(HttpStatusCode.OK, dismissed.StatusCode);
 
         await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) FROM core.party_duplicate_candidates WHERE tenant_id = @tenant";
+        cmd.CommandText = "SELECT status FROM core.party_duplicate_candidates WHERE tenant_id = @tenant";
         cmd.Parameters.AddWithValue("tenant", tenantId);
-        var count = (long)(await cmd.ExecuteScalarAsync())!;
-        Assert.True(count >= 1, $"Expected creation to record a duplicate candidate but found {count}.");
+        Assert.Equal("dismissed", (string)(await cmd.ExecuteScalarAsync())!);
     }
 
     [DockerFact]

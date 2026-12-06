@@ -6,6 +6,7 @@ using Construction.Kernel.Users;
 using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
+
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Outbox;
 using Construction.Platform.Infrastructure.Application;
@@ -76,9 +77,19 @@ public static class PlatformInfrastructureRegistration
 
         // PLT-107: Dynamic RBAC authorization, double-key cache, policy provider, provisioning, and role management
         services.AddMemoryCache();
+        services.AddHttpContextAccessor();
         services.AddScoped<Construction.Platform.Core.Application.Identity.IAuthorizationContext, Identity.AuthorizationContext>();
         services.AddScoped<Construction.Platform.Core.Application.Identity.ITenantRoleProvisioner, Identity.TenantRoleProvisioner>();
         services.AddScoped<Construction.Platform.Core.Application.Identity.IRoleService, Identity.RoleService>();
+        // PLT-108: Project membership service and request-scoped IProjectContext
+        services.AddScoped<Construction.Platform.Core.Application.Identity.IProjectMembershipService, Identity.ProjectMembershipService>();
+        services.AddScoped<Construction.Platform.Contracts.Identity.IProjectContext, Identity.ProjectContext>();
+        // PLT-110: Module catalogue & runtime entitlement service (double-key cache + transactional mutation)
+        services.AddScoped<Entitlements.EntitlementService>();
+        services.AddScoped<Construction.Platform.Contracts.Entitlements.IEntitlementService>(
+            sp => sp.GetRequiredService<Entitlements.EntitlementService>());
+        services.AddScoped<Construction.Platform.Core.Application.Entitlements.IEntitlementManagementService>(
+            sp => sp.GetRequiredService<Entitlements.EntitlementService>());
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, Identity.PermissionAuthorizationHandler>();
         services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, Identity.PlatformAuthorizationPolicyProvider>();
 
@@ -106,6 +117,8 @@ public static class PlatformInfrastructureRegistration
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
         services.AddScoped<IProcurementPlatformGateway, Approvals.ProcurementPlatformGateway>();
         services.AddScoped<ICorePlatformGateway, Core.CorePlatformGateway>();
+        services.AddScoped<ICostBudgetPlatformGateway, Cost.CostPlatformGateway>();
+        services.AddScoped<IPlanningNumberGateway, Planning.PlanningNumberGateway>();
         // PLT-207: fail-closed provider-neutral adapters. Program.cs swaps the in-memory storage and
         // fake access checker only in Development.
         services.TryAddSingleton<Construction.Platform.Core.Application.Files.IObjectStorage,
@@ -137,6 +150,7 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<Construction.Platform.Core.Application.Audit.IAuditRecordAccessEvaluator,
             Audit.CompositeAuditRecordAccessChecker>();
         services.AddScoped<Audit.AuditChainBackfillRunner>();
+        services.AddScoped<Audit.AuditChainBackfillOrchestrator>();
         services.AddScoped<Construction.Platform.Core.Application.NumberSeries.INumberSeriesStore,
             Construction.Platform.Infrastructure.NumberSeries.PostgresNumberSeriesStore>();
         services.AddSingleton<Construction.Platform.Core.Application.NumberSeries.INumberAllocator,
@@ -193,6 +207,9 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJob, PlatformHeartbeatJob>();
         services.AddSingleton<IJob, IdempotencyPurgeJob>();
         services.AddSingleton<IJob, NotificationDispatchJob>();
+        services.AddSingleton<IJob, Imports.Jobs.ImportParseJob>();
+        services.AddSingleton<IJob, Imports.Jobs.ImportPurgeJob>();
+        services.AddHostedService<Imports.ImportTypeSynchronizer>();
         services.AddSingleton<IJob, AuditChainVerifyJob>();
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
@@ -230,6 +247,12 @@ public static class PlatformInfrastructureRegistration
             ? new InMemoryJobLock()
             : new PostgresJobLock(JobConnectionFactory(config)));
 
+        services.AddSingleton(new Imports.Parsing.ImportLimits());
+        services.AddSingleton<Construction.Platform.Core.Application.Imports.IImportFileReader,
+            Imports.ImportFileReader>();
+        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportService,
+            Imports.ImportService>();
+
         services.AddSingleton(sp => new JobCatalog(
             sp.GetServices<IJob>(),
             sp.GetRequiredService<ModuleJobOptions>()));
@@ -254,6 +277,9 @@ public static class PlatformInfrastructureRegistration
             typeof(AuditChainBrokenEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.ApprovedEventType, typeof(ApprovalOutcomeEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.RejectedEventType, typeof(ApprovalOutcomeEvent));
+        registry.RegisterEventType(
+            Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent.EventTypeName,
+            typeof(Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent));
     }
 
     /// <summary>

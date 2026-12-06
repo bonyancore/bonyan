@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Construction.Kernel.Tenancy;
+using Construction.Modules;
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Notifications;
 using Microsoft.AspNetCore.Builder;
@@ -28,7 +29,8 @@ public static class NotificationEndpoints
     public static IEndpointRouteBuilder MapNotificationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/platform/notifications")
-            .WithTags("Platform Notifications");
+            .WithTags("Platform Notifications")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
 
         group.MapGet("/inbox", async (
                 HttpContext httpContext,

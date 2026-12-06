@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Planning.Contracts\Planning.Contracts.csproj" />
+    <ProjectReference Include="..\Planning.Core\Planning.Core.csproj" />
+    <ProjectReference Include="..\..\Core\Core.Contracts\Core.Contracts.csproj" />
+    <ProjectReference Include="..\..\Cost\Cost.Contracts\Cost.Contracts.csproj" />
+    <ProjectReference Include="..\..\Platform\Platform.Contracts\Platform.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Construction.Persistence\Construction.Persistence.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Construction.Web\Construction.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

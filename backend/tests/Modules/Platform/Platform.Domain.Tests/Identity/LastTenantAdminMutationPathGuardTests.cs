@@ -43,7 +43,8 @@ public sealed class LastTenantAdminMutationPathGuardTests
     /// </summary>
     private static bool IsCorePartyAggregate(string file) =>
         file.EndsWith(Path.Combine("Core", "Core.Core", "Domain", "Parties", "Party.cs"), StringComparison.Ordinal)
-        || file.EndsWith(Path.Combine("Core", "Core.Infrastructure", "Application", "PartyService.cs"), StringComparison.Ordinal);
+        || file.EndsWith(Path.Combine("Core", "Core.Infrastructure", "Application", "PartyService.cs"), StringComparison.Ordinal)
+        || file.EndsWith(Path.Combine("Core", "Core.Infrastructure", "Application", "PartyBankAccountService.cs"), StringComparison.Ordinal);
 
     [Fact]
     public void NoProductionCode_CallsUserDeactivateOrReactivate_OutsideDomainEntity()

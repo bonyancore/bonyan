@@ -16,8 +16,12 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
     public const string Schema = "core";
 
     public DbSet<Party> Parties => Set<Party>();
+    public DbSet<PartyRole> PartyRoles => Set<PartyRole>();
+    public DbSet<PartyIdentifier> PartyIdentifiers => Set<PartyIdentifier>();
+    public DbSet<PartyContact> PartyContacts => Set<PartyContact>();
+    public DbSet<PartyBankAccount> PartyBankAccounts => Set<PartyBankAccount>();
     public DbSet<PartyDuplicateCandidate> PartyDuplicateCandidates => Set<PartyDuplicateCandidate>();
-    public DbSet<PartyMergeLog> PartyMergeLogs => Set<PartyMergeLog>();
+    public DbSet<MergeLog> MergeLogs => Set<MergeLog>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<WorkPackage> WorkPackages => Set<WorkPackage>();
     public DbSet<ProjectZone> Zones => Set<ProjectZone>();

@@ -19,6 +19,11 @@ public abstract class IdempotentConsumer<TEvent> : IEventHandler<TEvent>
     }
 
     /// <summary>
+    /// Owning module code from the module catalogue (Spec 17 §6 BR-CTL-05, Spec 20 §5 &amp; §6).
+    /// </summary>
+    public abstract string ModuleCode { get; }
+
+    /// <summary>
     /// Unique consumer identifier, defaults to the fully-qualified class name.
     /// </summary>
     public virtual string ConsumerName => GetType().FullName ?? GetType().Name;

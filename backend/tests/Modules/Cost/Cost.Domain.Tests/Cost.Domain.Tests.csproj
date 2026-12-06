@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- CA1707: underscores in test method names are the convention here -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Moq" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Shared\Construction.Kernel\Construction.Kernel.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Cost\Cost.Core\Cost.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Cost\Cost.Contracts\Cost.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Platform\Platform.Contracts\Platform.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

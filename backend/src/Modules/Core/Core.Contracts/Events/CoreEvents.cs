@@ -4,15 +4,20 @@ namespace Construction.Core.Contracts.Events;
 
 [EventType("core.party.created.v1")]
 public sealed record PartyCreatedV1(
-    Guid PartyId, string PartyNo, string PartyKind, string Status, string Origin) : IIntegrationEvent;
+    Guid PartyId, string PartyNo, string? NameAr, string? NameEn,
+    string PartyKind, string Status, string[] Roles) : IIntegrationEvent;
 
 [EventType("core.party.updated.v1")]
 public sealed record PartyUpdatedV1(
-    Guid PartyId, string PartyNo, string Status, string Origin) : IIntegrationEvent;
+    Guid PartyId, string PartyNo, string Status) : IIntegrationEvent;
 
 [EventType("core.party.blocked.v1")]
 public sealed record PartyBlockedV1(
-    Guid PartyId, string PartyNo, string Scope, string ReasonCode, string Origin) : IIntegrationEvent;
+    Guid PartyId, string Scope, string ReasonCode) : IIntegrationEvent;
+
+[EventType("core.party.bank_account_verified.v1")]
+public sealed record PartyBankAccountVerifiedV1(
+    Guid PartyId, Guid BankAccountId, string Currency, bool IsPrimary) : IIntegrationEvent;
 
 [EventType("core.project.created.v1")]
 public sealed record ProjectCreatedV1(

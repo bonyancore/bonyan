@@ -1,7 +1,9 @@
 using Construction.Modules;
 using Construction.Core;
+using Construction.Cost;
 using Construction.Procurement;
 using Construction.Platform;
+using Construction.Planning;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +17,8 @@ public static class AppModules
         services.AddModule<PlatformModule>(config);
         services.AddModule<ProcurementModule>(config);
         services.AddModule<CoreModule>(config);
+        services.AddModule<CostModule>(config);
+        services.AddModule<PlanningModule>(config);
         return services;
     }
 

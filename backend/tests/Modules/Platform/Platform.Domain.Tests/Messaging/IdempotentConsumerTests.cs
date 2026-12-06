@@ -45,6 +45,8 @@ public sealed class IdempotentConsumerTests
         public Guid? LastSeenTenantInHandler { get; private set; }
         public bool ShouldThrow { get; set; }
 
+        public override string ModuleCode => "platform";
+
         public TestConsumer(
             IProcessedEventStore store,
             ITenantSetter tenantSetter,

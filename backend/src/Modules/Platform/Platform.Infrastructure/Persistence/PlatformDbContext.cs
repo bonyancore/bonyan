@@ -1,6 +1,8 @@
 using Construction.Kernel.Tenancy;
 using Construction.Persistence;
+using Construction.Platform.Core.Domain.Entitlements;
 using Construction.Platform.Core.Domain.Identity;
+using Construction.Platform.Core.Domain.Imports;
 using Construction.Platform.Core.Domain.Jobs;
 using Construction.Platform.Core.Domain.Messaging;
 using Construction.Platform.Core.Domain.Tenancy;
@@ -23,9 +25,19 @@ public sealed class PlatformDbContext(
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<RoleLimit> RoleLimits => Set<RoleLimit>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
+    public DbSet<SectionCatalogItem> SectionCatalog => Set<SectionCatalogItem>();
+    public DbSet<ModuleCatalogItem> ModuleCatalog => Set<ModuleCatalogItem>();
+    public DbSet<PlanModuleDefault> PlanModuleDefaults => Set<PlanModuleDefault>();
+    public DbSet<TenantModuleEntitlement> TenantModuleEntitlements => Set<TenantModuleEntitlement>();
+    public DbSet<EntitlementHistoryEntry> EntitlementHistory => Set<EntitlementHistoryEntry>();
     public DbSet<ProcessedEvent> ProcessedEvents => Set<ProcessedEvent>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<JobRun> JobRuns => Set<JobRun>();
+    public DbSet<ImportType> ImportTypes => Set<ImportType>();
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<ImportRow> ImportRows => Set<ImportRow>();
+    public DbSet<ImportRowError> ImportRowErrors => Set<ImportRowError>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

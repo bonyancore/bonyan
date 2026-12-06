@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Data;
 using System.Security.Cryptography;
 using Construction.Kernel;
@@ -179,11 +179,20 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
             var legacyB2 = Guid.CreateVersion7();
             var baseTime = new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.Zero);
 
-            await using (var seedTenantCtx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
+            // Seed 2 tenants using historical-schema-compatible SQL (before later columns like entitlements_version existed)
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
             {
-                seedTenantCtx.Tenants.Add(Tenant.Create(tenantA, "legacy-a", "أ", "Legacy A", "starter"));
-                seedTenantCtx.Tenants.Add(Tenant.Create(tenantB, "legacy-b", "ب", "Legacy B", "starter"));
-                await seedTenantCtx.SaveChangesAsync();
+                await conn.OpenAsync();
+                await using var seedTenantsCmd = conn.CreateCommand();
+                seedTenantsCmd.CommandText = """
+                    INSERT INTO platform.tenants (id, code, name_ar, name_en, status, plan_code, base_currency, time_zone, default_locale, country_code, permissions_version)
+                    VALUES
+                        (@ta, 'legacy-a', 'أ', 'Legacy A', 'provisioning', 'starter', 'EGP', 'Africa/Cairo', 'ar', 'EG', 1),
+                        (@tb, 'legacy-b', 'ب', 'Legacy B', 'provisioning', 'starter', 'EGP', 'Africa/Cairo', 'ar', 'EG', 1);
+                    """;
+                seedTenantsCmd.Parameters.AddWithValue("ta", tenantA);
+                seedTenantsCmd.Parameters.AddWithValue("tb", tenantB);
+                await seedTenantsCmd.ExecuteNonQueryAsync();
             }
 
             await using (var conn = new NpgsqlConnection(freshAdminConn))
@@ -199,8 +208,8 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
                         (@b1, @tb, @t1, NULL, 'user', @b1, 'login',  NULL,               '{"ok":true}'::jsonb, 'b-1',    '10.0.0.1',  @b1),
                         (@b2, @tb, @t2, NULL, 'user', @b2, 'logout', NULL,               NULL,                 'b-2',    '10.0.0.1',  @b2);
 
-                    -- Hand off ownership of platform.audit_log + narrow schema/table privileges to cc_migrator
-                    GRANT USAGE, CREATE ON SCHEMA platform TO cc_migrator;
+                    -- Restrict cc_migrator strictly to audit_log backfill prerequisites (no __ef_migrations_history, no platform.permissions)
+                    GRANT USAGE ON SCHEMA platform TO cc_migrator;
                     GRANT SELECT ON TABLE platform.tenants TO cc_migrator;
                     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.__ef_migrations_history TO cc_migrator;
                     -- The migrations applied after this point seed the RBAC catalog, so the least-privilege
@@ -229,12 +238,16 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
                 await cmd.ExecuteNonQueryAsync();
             }
 
-            // 3. Apply Migration 1 ONLY (Expand) as cc_migrator
-            await using (var migCtx = new PlatformDbContext(CreateAdminOptions(freshMigratorConn), new DummyTenantContext()))
+            // 3. Apply all migrations up to immediately before Contract (including Expand + any interleaved migrations) as deployment identity (postgres)
+            await using (var preContractCtx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
             {
-                var migrator = migCtx.GetService<IMigrator>();
-                await migrator.MigrateAsync("20261202010000_AddAuditLogHashChainColumns");
+                var preContractMigrationId = ResolvePreContractMigrationId(preContractCtx);
+                var migrator = preContractCtx.GetService<IMigrator>();
+                await migrator.MigrateAsync(preContractMigrationId);
             }
+
+            // Hand off ownership of platform.audit_log + guard_audit_log() + backfill policies to cc_migrator for Backfill window
+            await SetAuditOwnershipAsync(freshAdminConn, "cc_migrator");
 
             // 4. Test ALL 18 immutable non-chain columns individually as cc_migrator during Expand window
             var validHash = new byte[32];
@@ -317,14 +330,16 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
                 }
             }
 
-            // 6. Verify Contract Migration 2 FAILS CLOSED while unhashed rows remain
-            await using (var contractFailCtx = new PlatformDbContext(CreateAdminOptions(freshMigratorConn), new DummyTenantContext()))
+            // 6. Verify Contract Migration 2 FAILS CLOSED while unhashed rows remain (deployment identity)
+            await SetAuditOwnershipAsync(freshAdminConn, "postgres");
+            await using (var contractFailCtx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
             {
                 var migrator = contractFailCtx.GetService<IMigrator>();
                 var contractEx = await Assert.ThrowsAsync<PostgresException>(
-                    () => migrator.MigrateAsync("20261202020000_EnforceAuditLogHashChainConstraints"));
+                    () => migrator.MigrateAsync(AuditChainBackfillOrchestrator.ContractMigrationId));
                 Assert.Contains("unhashed", contractEx.MessageText, StringComparison.OrdinalIgnoreCase);
             }
+            await SetAuditOwnershipAsync(freshAdminConn, "cc_migrator");
 
             // 7. Dry-run backfill -> Real backfill -> Idempotent rerun
             var dryRunSummary = await runner.RunAsync(freshMigratorConn, dryRun: true);
@@ -342,11 +357,12 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
             Assert.Equal(2, idempotentSummary.TenantsSkippedAlreadyValid);
             Assert.Equal(0, idempotentSummary.RowsUpdated);
 
-            // 8. Apply Contract Migration 2 as cc_migrator -> succeeds!
-            await using (var contractCtx = new PlatformDbContext(CreateAdminOptions(freshMigratorConn), new DummyTenantContext()))
+            // 8. Restore ownership to deployment identity (postgres) and apply Contract Migration 2 -> succeeds!
+            await SetAuditOwnershipAsync(freshAdminConn, "postgres");
+            await using (var contractCtx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
             {
                 var migrator = contractCtx.GetService<IMigrator>();
-                await migrator.MigrateAsync("20261202020000_EnforceAuditLogHashChainConstraints");
+                await migrator.MigrateAsync(AuditChainBackfillOrchestrator.ContractMigrationId);
             }
 
             // 9. Writer / Backfill / Verifier continuous chain consistency
@@ -795,17 +811,18 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
                 await cmd.ExecuteNonQueryAsync();
             }
 
-            // Apply Migration 1 Expand as cc_migrator
-            await using (var expCtx = new PlatformDbContext(CreateAdminOptions(freshMigratorConn), new DummyTenantContext()))
+            // Apply all migrations up to immediately before Contract (including Expand + any interleaved migrations) as deployment identity
+            await using (var expCtx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
             {
-                await expCtx.GetService<IMigrator>().MigrateAsync("20261202010000_AddAuditLogHashChainColumns");
+                var preContractMigrationId = ResolvePreContractMigrationId(expCtx);
+                await expCtx.GetService<IMigrator>().MigrateAsync(preContractMigrationId);
             }
 
             // Migration 2 Contract MUST fail closed on the orphaned audit_log row under FORCE RLS
-            await using (var contractCtx = new PlatformDbContext(CreateAdminOptions(freshMigratorConn), new DummyTenantContext()))
+            await using (var contractCtx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
             {
                 var ex = await Assert.ThrowsAsync<PostgresException>(
-                    () => contractCtx.GetService<IMigrator>().MigrateAsync("20261202020000_EnforceAuditLogHashChainConstraints"));
+                    () => contractCtx.GetService<IMigrator>().MigrateAsync(AuditChainBackfillOrchestrator.ContractMigrationId));
                 Assert.Contains("orphaned", ex.MessageText, StringComparison.OrdinalIgnoreCase);
             }
         }
@@ -1342,6 +1359,667 @@ public sealed class LivePostgreSqlAuditRemediationTests : IAsyncLifetime
     {
         public bool HasTenant => true;
         public TenantId Current => throw new InvalidOperationException("Simulated TransactionStarted tenant failure");
+    }
+
+    [Fact]
+    public async Task Orchestrator_WithInterleavedCoreAndCoreZonePermissions_CompletesExpandBackfillContract_WhileCcMigratorLacksPermissionsTableAccess()
+    {
+        var serverAdminConn = _localServerConnStr ?? _adminConnStr;
+        var freshDbName = $"bonyan_interleaved_{Guid.NewGuid():N}";
+        await using (var srv = new NpgsqlConnection(serverAdminConn))
+        {
+            await srv.OpenAsync();
+            await using var create = srv.CreateCommand();
+            create.CommandText = $"CREATE DATABASE \"{freshDbName}\";";
+            await create.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var freshAdminConn = new NpgsqlConnectionStringBuilder(_adminConnStr) { Database = freshDbName }.ConnectionString;
+            var freshMigratorConn = new NpgsqlConnectionStringBuilder(freshAdminConn) { Username = "cc_migrator", Password = _migratorPassword }.ConnectionString;
+            var freshAppConn = new NpgsqlConnectionStringBuilder(freshAdminConn) { Username = "app", Password = _appPassword }.ConnectionString;
+
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
+            {
+                await conn.OpenAsync();
+                await using var ext = conn.CreateCommand();
+                ext.CommandText = "CREATE EXTENSION IF NOT EXISTS citext SCHEMA public;";
+                await ext.ExecuteNonQueryAsync();
+            }
+
+            DbContextOptions<PlatformDbContext> CreateInterleavedOptions(string connStr) =>
+                new DbContextOptionsBuilder<PlatformDbContext>()
+                    .UseNpgsql(connStr, n => n.MigrationsHistoryTable("__ef_migrations_history", PlatformDbContext.Schema))
+                    .UseSnakeCaseNamingConvention()
+                    .ReplaceService<IMigrationsAssembly, InterleavedCoreMigrationsAssembly>()
+                    .Options;
+
+            // 1. Migrate to pre-PLT-109 schema as deployment identity (postgres)
+            await using (var preCtx = new PlatformDbContext(CreateInterleavedOptions(freshAdminConn), new DummyTenantContext()))
+            {
+                await preCtx.GetService<IMigrator>().MigrateAsync("20261201100000_AddProcurementPermissions");
+            }
+
+            // 2. Seed 2 tenants + legacy unhashed audit rows; grant app runtime permissions and narrow cc_migrator privileges ONLY
+            var tenantA = Guid.NewGuid();
+            var tenantB = Guid.NewGuid();
+            var legacyA1 = Guid.CreateVersion7();
+            var legacyB1 = Guid.CreateVersion7();
+            var baseTime = new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.Zero);
+
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
+            {
+                await conn.OpenAsync();
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    INSERT INTO platform.tenants (id, code, name_ar, name_en, status, plan_code, base_currency, time_zone, default_locale, country_code, permissions_version)
+                    VALUES
+                        (@ta, 'inter-a', 'أ', 'Inter A', 'provisioning', 'starter', 'EGP', 'Africa/Cairo', 'ar', 'EG', 1),
+                        (@tb, 'inter-b', 'ب', 'Inter B', 'provisioning', 'starter', 'EGP', 'Africa/Cairo', 'ar', 'EG', 1);
+
+                    INSERT INTO platform.audit_log (id, tenant_id, at, user_id, entity_type, entity_id, action, before, after, reason, ip_address, correlation_id)
+                    VALUES
+                        (@a1, @ta, @t1, NULL, 'role', @a1, 'create', '{"k":1}'::jsonb, '{"v":"أ"}'::jsonb, 'legacy-1', '127.0.0.1', @a1),
+                        (@b1, @tb, @t1, NULL, 'user', @b1, 'login',  NULL,               '{"ok":true}'::jsonb, 'b-1',    '10.0.0.1',  @b1);
+
+                    GRANT USAGE ON SCHEMA platform TO cc_migrator;
+                    GRANT SELECT ON TABLE platform.tenants TO cc_migrator;
+                    GRANT USAGE ON SCHEMA platform TO app;
+                    GRANT SELECT, INSERT ON TABLE platform.audit_log TO app;
+                    REVOKE UPDATE, DELETE, TRUNCATE ON TABLE platform.audit_log FROM app;
+                    REVOKE ALL ON TABLE platform.audit_log FROM PUBLIC;
+                    """;
+                cmd.Parameters.AddWithValue("ta", tenantA);
+                cmd.Parameters.AddWithValue("tb", tenantB);
+                cmd.Parameters.AddWithValue("a1", legacyA1);
+                cmd.Parameters.AddWithValue("b1", legacyB1);
+                cmd.Parameters.AddWithValue("t1", baseTime);
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            // 3. Execute operational orchestrator with interleaved COR-103 (AddCorePermissions) & COR-104 (AddCoreZonePermissions)
+            var runner = new AuditChainBackfillRunner(Microsoft.Extensions.Logging.Abstractions.NullLogger<AuditChainBackfillRunner>.Instance);
+            var orchestrator = new AuditChainBackfillOrchestrator(
+                runner,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<AuditChainBackfillOrchestrator>.Instance);
+
+            var result = await orchestrator.ExecuteWithDbContextFactoryAsync(
+                freshAdminConn,
+                freshMigratorConn,
+                connStr => new PlatformDbContext(CreateInterleavedOptions(connStr), new DummyTenantContext()),
+                dryRun: false);
+
+            Assert.False(result.ContractAlreadyApplied);
+            Assert.Equal("20261202020000_AddCoreZonePermissions", result.PreContractMigrationId);
+            Assert.Equal(AuditChainBackfillOrchestrator.ContractMigrationId, result.ContractMigrationId);
+            Assert.NotNull(result.BackfillSummary);
+            Assert.Equal(2, result.BackfillSummary!.TenantsScanned);
+            Assert.Equal(2, result.BackfillSummary.RowsUpdated);
+
+            // 4. Verify interleaved COR-103/104 permissions were applied, cc_migrator still has NO privilege on platform.permissions,
+            //    and ownership of platform.audit_log was restored to postgres
+            await using (var verifyConn = new NpgsqlConnection(freshAdminConn))
+            {
+                await verifyConn.OpenAsync();
+                await using var cmd = verifyConn.CreateCommand();
+                cmd.CommandText = """
+                    SELECT
+                        (SELECT count(*) FROM platform.permissions WHERE code IN ('core.project.read', 'core.zone.read')),
+                        has_table_privilege('cc_migrator', 'platform.permissions', 'INSERT'),
+                        (SELECT pg_get_userbyid(c.relowner)
+                           FROM pg_catalog.pg_class c
+                           JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                          WHERE n.nspname = 'platform' AND c.relname = 'audit_log');
+                    """;
+                await using var r = await cmd.ExecuteReaderAsync();
+                Assert.True(await r.ReadAsync());
+                Assert.Equal(2L, r.GetInt64(0));
+                Assert.False(r.GetBoolean(1));
+                Assert.Equal("postgres", r.GetString(2));
+            }
+
+            // 5. Verify hash chains are valid as app role under RLS
+            var querySvc = new PostgresAuditQueryService(_ => Task.FromResult<System.Data.Common.DbConnection>(new NpgsqlConnection(freshAppConn)));
+            var chainA = await querySvc.VerifyChainAsync(tenantA, null, null);
+            var chainB = await querySvc.VerifyChainAsync(tenantB, null, null);
+            Assert.True(chainA.Ok);
+            Assert.Equal(1, chainA.CheckedCount);
+            Assert.True(chainB.Ok);
+            Assert.Equal(1, chainB.CheckedCount);
+
+            // 6. Idempotent rerun after Contract is already applied
+            var rerun = await orchestrator.ExecuteWithDbContextFactoryAsync(
+                freshAdminConn,
+                freshMigratorConn,
+                connStr => new PlatformDbContext(CreateInterleavedOptions(connStr), new DummyTenantContext()),
+                dryRun: false);
+            Assert.True(rerun.ContractAlreadyApplied);
+            Assert.Null(rerun.BackfillSummary);
+        }
+        finally
+        {
+            try
+            {
+                await using var srv = new NpgsqlConnection(serverAdminConn);
+                await srv.OpenAsync();
+                await using var drop = srv.CreateCommand();
+                drop.CommandText = $"""
+                    SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{freshDbName}' AND pid <> pg_backend_pid();
+                    DROP DATABASE IF EXISTS "{freshDbName}";
+                    """;
+                await drop.ExecuteNonQueryAsync();
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Orchestrator_DryRun_NeverMutatesSchemaOwnershipGrantsPoliciesOrMigrationHistory()
+    {
+        var serverAdminConn = _localServerConnStr ?? _adminConnStr;
+        var freshDbName = $"bonyan_dryrun_{Guid.NewGuid():N}";
+        await using (var srv = new NpgsqlConnection(serverAdminConn))
+        {
+            await srv.OpenAsync();
+            await using var create = srv.CreateCommand();
+            create.CommandText = $"CREATE DATABASE \"{freshDbName}\";";
+            await create.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var freshAdminConn = new NpgsqlConnectionStringBuilder(_adminConnStr) { Database = freshDbName }.ConnectionString;
+            var freshMigratorConn = new NpgsqlConnectionStringBuilder(freshAdminConn) { Username = "cc_migrator", Password = _migratorPassword }.ConnectionString;
+
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
+            {
+                await conn.OpenAsync();
+                await using var ext = conn.CreateCommand();
+                ext.CommandText = "CREATE EXTENSION IF NOT EXISTS citext SCHEMA public;";
+                await ext.ExecuteNonQueryAsync();
+            }
+
+            await using (var preCtx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
+            {
+                await preCtx.GetService<IMigrator>().MigrateAsync("20261201100000_AddProcurementPermissions");
+            }
+
+            var runner = new AuditChainBackfillRunner(Microsoft.Extensions.Logging.Abstractions.NullLogger<AuditChainBackfillRunner>.Instance);
+            var orchestrator = new AuditChainBackfillOrchestrator(
+                runner,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<AuditChainBackfillOrchestrator>.Instance);
+
+            var beforeState = await AuditChainBackfillOrchestrator.InspectOwnershipStateAsync(freshAdminConn, "cc_migrator");
+
+            // Dry-run BEFORE Expand must refuse to mutate schema, ownership, grants, or policies.
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => orchestrator.ExecuteAsync(freshAdminConn, freshMigratorConn, dryRun: true));
+
+            var afterState = await AuditChainBackfillOrchestrator.InspectOwnershipStateAsync(freshAdminConn, "cc_migrator");
+            Assert.Equal(beforeState.AuditTableOwner, afterState.AuditTableOwner);
+            Assert.Equal(beforeState.GuardFunctionOwner, afterState.GuardFunctionOwner);
+            Assert.Equal(beforeState.MigratorHasSchemaUsage, afterState.MigratorHasSchemaUsage);
+            Assert.Equal(beforeState.MigratorHasTenantsSelect, afterState.MigratorHasTenantsSelect);
+            Assert.False(afterState.BackfillSelectTargetsMigrator);
+            Assert.False(afterState.BackfillUpdateTargetsMigrator);
+
+            await using (var verifyCtx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
+            {
+                var applied = (await verifyCtx.Database.GetAppliedMigrationsAsync()).ToHashSet(StringComparer.Ordinal);
+                Assert.DoesNotContain(AuditChainBackfillOrchestrator.ExpandMigrationId, applied);
+                Assert.DoesNotContain(AuditChainBackfillOrchestrator.ContractMigrationId, applied);
+            }
+        }
+        finally
+        {
+            await DropFreshDatabaseAsync(serverAdminConn, freshDbName);
+        }
+    }
+
+    [Fact]
+    public async Task Orchestrator_FailureDuringBackfillAndRestoration_RestoresOwner_RevokesOnlyOrchestratorGrants_AndPreservesPrimaryException()
+    {
+        var serverAdminConn = _localServerConnStr ?? _adminConnStr;
+        var freshDbName = $"bonyan_failrec_{Guid.NewGuid():N}";
+        await using (var srv = new NpgsqlConnection(serverAdminConn))
+        {
+            await srv.OpenAsync();
+            await using var create = srv.CreateCommand();
+            create.CommandText = $"CREATE DATABASE \"{freshDbName}\";";
+            await create.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var freshAdminConn = new NpgsqlConnectionStringBuilder(_adminConnStr) { Database = freshDbName }.ConnectionString;
+            var freshMigratorConn = new NpgsqlConnectionStringBuilder(freshAdminConn) { Username = "cc_migrator", Password = _migratorPassword }.ConnectionString;
+
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
+            {
+                await conn.OpenAsync();
+                await using var ext = conn.CreateCommand();
+                ext.CommandText = "CREATE EXTENSION IF NOT EXISTS citext SCHEMA public;";
+                await ext.ExecuteNonQueryAsync();
+            }
+
+            await using (var preCtx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
+            {
+                await preCtx.GetService<IMigrator>().MigrateAsync("20261201100000_AddProcurementPermissions");
+            }
+
+            // Simulate baseline initdb grant: USAGE ON SCHEMA platform only (NO SELECT on platform.tenants yet).
+            await using (var grantConn = new NpgsqlConnection(freshAdminConn))
+            {
+                await grantConn.OpenAsync();
+                await using var cmd = grantConn.CreateCommand();
+                cmd.CommandText = "GRANT USAGE ON SCHEMA platform TO cc_migrator;";
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            var runner = new AuditChainBackfillRunner(Microsoft.Extensions.Logging.Abstractions.NullLogger<AuditChainBackfillRunner>.Instance);
+            var orchestrator = new AuditChainBackfillOrchestrator(
+                runner,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<AuditChainBackfillOrchestrator>.Instance);
+
+            // 1. Failure during backfill -> restores original owner and revokes ONLY orchestrator-added SELECT on platform.tenants.
+            var backfillEx = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                orchestrator.ExecuteWithDbContextFactoryAsync(
+                    freshAdminConn,
+                    freshMigratorConn,
+                    connStr => new PlatformDbContext(CreateAdminOptions(connStr), new DummyTenantContext()),
+                    dryRun: false,
+                    backfillExecutor: (_, _, _, _) => Task.FromException<AuditBackfillSummary>(
+                        new InvalidOperationException("Simulated backfill failure"))));
+            Assert.Equal("Simulated backfill failure", backfillEx.Message);
+
+            var stateAfterFail = await AuditChainBackfillOrchestrator.InspectOwnershipStateAsync(freshAdminConn, "cc_migrator");
+            Assert.Equal("postgres", stateAfterFail.AuditTableOwner);
+            Assert.Equal("postgres", stateAfterFail.GuardFunctionOwner);
+            Assert.True(stateAfterFail.MigratorHasSchemaUsage);
+            Assert.False(stateAfterFail.MigratorHasTenantsSelect);
+            Assert.False(stateAfterFail.BackfillSelectTargetsMigrator);
+            Assert.False(stateAfterFail.BackfillUpdateTargetsMigrator);
+
+            // 2. Failure during BOTH backfill and ownership restoration -> primary backfill exception MUST be preserved.
+            var primaryEx = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                orchestrator.ExecuteWithDbContextFactoryAsync(
+                    freshAdminConn,
+                    freshMigratorConn,
+                    connStr => new PlatformDbContext(CreateAdminOptions(connStr), new DummyTenantContext()),
+                    dryRun: false,
+                    backfillExecutor: (_, _, _, _) => Task.FromException<AuditBackfillSummary>(
+                        new InvalidOperationException("Primary backfill error")),
+                    beforeRestoreHook: _ => Task.FromException(
+                        new IOException("Simulated restoration disconnect"))));
+            Assert.Equal("Primary backfill error", primaryEx.Message);
+
+            // State is now an interrupted handoff (cc_migrator still owns audit_log) -> verify explicit recovery + idempotency.
+            var interruptedState = await AuditChainBackfillOrchestrator.InspectOwnershipStateAsync(freshAdminConn, "cc_migrator");
+            Assert.True(interruptedState.IsInterruptedHandoff("cc_migrator"));
+
+            var recoveredState = await AuditChainBackfillOrchestrator.RecoverInterruptedHandoffAsync(freshAdminConn, "cc_migrator", "postgres");
+            Assert.False(recoveredState.IsInterruptedHandoff("cc_migrator"));
+            Assert.Equal("postgres", recoveredState.AuditTableOwner);
+            Assert.Equal("postgres", recoveredState.GuardFunctionOwner);
+
+            // Idempotent second recovery call.
+            var recoveredAgain = await AuditChainBackfillOrchestrator.RecoverInterruptedHandoffAsync(freshAdminConn, "cc_migrator", "postgres");
+            Assert.Equal("postgres", recoveredAgain.AuditTableOwner);
+
+            // 3. Re-simulate interrupted handoff, then rerun orchestrator -> auto-recovers and completes Contract cleanly.
+            await SetAuditOwnershipAsync(freshAdminConn, "cc_migrator");
+            var finalResult = await orchestrator.ExecuteAsync(freshAdminConn, freshMigratorConn, dryRun: false);
+            Assert.True(finalResult.RecoveredFromInterruptedHandoff);
+            Assert.False(finalResult.ContractAlreadyApplied);
+
+            var finalState = await AuditChainBackfillOrchestrator.InspectOwnershipStateAsync(freshAdminConn, "cc_migrator");
+            Assert.Equal("postgres", finalState.AuditTableOwner);
+            Assert.Equal("postgres", finalState.GuardFunctionOwner);
+            Assert.False(finalState.BackfillSelectTargetsMigrator);
+            Assert.False(finalState.BackfillUpdateTargetsMigrator);
+        }
+        finally
+        {
+            await DropFreshDatabaseAsync(serverAdminConn, freshDbName);
+        }
+    }
+
+    [Fact]
+    public async Task RecoverInterruptedHandoff_NonSuperuserMemberOfMigrator_WithoutSetRoleOnOriginalOwner_RejectedBeforeAnyOwnershipChange()
+    {
+        var serverAdminConn = _localServerConnStr ?? _adminConnStr;
+        var freshDbName = $"bonyan_pg17_rec_{Guid.NewGuid():N}";
+        await using (var srv = new NpgsqlConnection(serverAdminConn))
+        {
+            await srv.OpenAsync();
+            await using var create = srv.CreateCommand();
+            create.CommandText = $"CREATE DATABASE \"{freshDbName}\";";
+            await create.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var freshAdminConn = new NpgsqlConnectionStringBuilder(_adminConnStr) { Database = freshDbName }.ConnectionString;
+            var deployPw = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
+            {
+                await conn.OpenAsync();
+                await using var ext = conn.CreateCommand();
+                ext.CommandText = "CREATE EXTENSION IF NOT EXISTS citext SCHEMA public;";
+                await ext.ExecuteNonQueryAsync();
+            }
+
+            await using (var ctx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
+            {
+                await ctx.GetService<IMigrator>().MigrateAsync(AuditChainBackfillOrchestrator.ExpandMigrationId);
+            }
+
+            // Create non-superuser roles:
+            // - orig_owner (target original owner with CREATE on platform)
+            // - deploy_noset (member of cc_migrator WITH INHERIT TRUE, SET TRUE; member of orig_owner WITH SET FALSE)
+            // - deploy_nousage (NOINHERIT, member of cc_migrator WITH INHERIT FALSE, SET TRUE; member of orig_owner WITH INHERIT TRUE, SET TRUE)
+            // - orig_nocreate (lacks CREATE on platform)
+            var suffix = Guid.NewGuid().ToString("N")[..8];
+            var origOwner = $"orig_own_{suffix}";
+            var origNoCreate = $"orig_nc_{suffix}";
+            var deployNoSet = $"dep_ns_{suffix}";
+            var deployNoUsage = $"dep_nu_{suffix}";
+
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
+            {
+                await conn.OpenAsync();
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"""
+                    CREATE ROLE "{origOwner}" NOLOGIN NOSUPERUSER NOBYPASSRLS;
+                    CREATE ROLE "{origNoCreate}" NOLOGIN NOSUPERUSER NOBYPASSRLS;
+                    CREATE ROLE "{deployNoSet}" LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '{deployPw}';
+                    CREATE ROLE "{deployNoUsage}" LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD '{deployPw}';
+
+                    GRANT USAGE, CREATE ON SCHEMA platform TO "{origOwner}";
+                    GRANT USAGE, CREATE ON SCHEMA platform TO cc_migrator;
+                    GRANT USAGE ON SCHEMA platform TO "{origNoCreate}";
+                    GRANT USAGE ON SCHEMA platform TO "{deployNoSet}";
+                    GRANT USAGE ON SCHEMA platform TO "{deployNoUsage}";
+
+                    -- deploy_noset can act as cc_migrator, but CANNOT SET ROLE to origOwner (SET FALSE) or postgres
+                    GRANT cc_migrator TO "{deployNoSet}" WITH INHERIT TRUE, SET TRUE;
+                    GRANT "{origOwner}" TO "{deployNoSet}" WITH INHERIT TRUE, SET FALSE;
+                    GRANT "{origNoCreate}" TO "{deployNoSet}" WITH INHERIT TRUE, SET TRUE;
+
+                    -- deploy_nousage lacks USAGE (INHERIT FALSE) on current owner cc_migrator
+                    GRANT cc_migrator TO "{deployNoUsage}" WITH INHERIT FALSE, SET TRUE;
+                    GRANT "{origOwner}" TO "{deployNoUsage}" WITH INHERIT TRUE, SET TRUE;
+                    """;
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            // Put platform.audit_log + platform.guard_audit_log() + backfill policies into interrupted-handoff state owned by cc_migrator
+            await SetAuditOwnershipAsync(freshAdminConn, "cc_migrator");
+
+            var deployNoSetConn = new NpgsqlConnectionStringBuilder(freshAdminConn) { Username = deployNoSet, Password = deployPw }.ConnectionString;
+            var deployNoUsageConn = new NpgsqlConnectionStringBuilder(freshAdminConn) { Username = deployNoUsage, Password = deployPw }.ConnectionString;
+
+            // Case 3: Non-superuser member of cc_migrator without SET on origOwner -> rejected BEFORE DDL
+            var noSetEx = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                AuditChainBackfillOrchestrator.RecoverInterruptedHandoffAsync(deployNoSetConn, "cc_migrator", origOwner));
+            Assert.Contains("lacks SET privilege", noSetEx.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("DBA action required", noSetEx.Message, StringComparison.OrdinalIgnoreCase);
+
+            // Case 4: Original owner is postgres, non-superuser cannot SET ROLE postgres -> rejected BEFORE DDL
+            var pgOwnerEx = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                AuditChainBackfillOrchestrator.RecoverInterruptedHandoffAsync(deployNoSetConn, "cc_migrator", "postgres"));
+            Assert.Contains("lacks SET privilege", pgOwnerEx.Message, StringComparison.OrdinalIgnoreCase);
+
+            // Case 5: Deployment identity lacks USAGE on current owner cc_migrator -> rejected BEFORE DDL
+            var noUsageEx = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                AuditChainBackfillOrchestrator.RecoverInterruptedHandoffAsync(deployNoUsageConn, "cc_migrator", origOwner));
+            Assert.Contains("lacks USAGE privilege", noUsageEx.Message, StringComparison.OrdinalIgnoreCase);
+
+            // Case 6: Target owner lacks CREATE on schema platform -> rejected BEFORE DDL
+            var noCreateEx = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                AuditChainBackfillOrchestrator.RecoverInterruptedHandoffAsync(deployNoSetConn, "cc_migrator", origNoCreate));
+            Assert.Contains("lacks CREATE privilege", noCreateEx.Message, StringComparison.OrdinalIgnoreCase);
+
+            // Verify NO ownership or policy changes occurred across all 4 rejected recovery attempts
+            var unchangedState = await AuditChainBackfillOrchestrator.InspectOwnershipStateAsync(freshAdminConn, "cc_migrator");
+            Assert.Equal("cc_migrator", unchangedState.AuditTableOwner);
+            Assert.Equal("cc_migrator", unchangedState.GuardFunctionOwner);
+            Assert.True(unchangedState.BackfillSelectTargetsMigrator);
+            Assert.True(unchangedState.BackfillUpdateTargetsMigrator);
+        }
+        finally
+        {
+            await DropFreshDatabaseAsync(serverAdminConn, freshDbName);
+        }
+    }
+
+    [Fact]
+    public async Task Orchestrator_NonSuperuserValidPrivileges_AndDistinctTableAndFunctionOwners_ValidatedAndRestoredIndependently()
+    {
+        var serverAdminConn = _localServerConnStr ?? _adminConnStr;
+        var freshDbName = $"bonyan_pg17_nsu_{Guid.NewGuid():N}";
+        await using (var srv = new NpgsqlConnection(serverAdminConn))
+        {
+            await srv.OpenAsync();
+            await using var create = srv.CreateCommand();
+            create.CommandText = $"CREATE DATABASE \"{freshDbName}\";";
+            await create.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var freshAdminConn = new NpgsqlConnectionStringBuilder(_adminConnStr) { Database = freshDbName }.ConnectionString;
+            var freshMigratorConn = new NpgsqlConnectionStringBuilder(freshAdminConn) { Username = "cc_migrator", Password = _migratorPassword }.ConnectionString;
+            var deployPw = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
+            {
+                await conn.OpenAsync();
+                await using var ext = conn.CreateCommand();
+                ext.CommandText = "CREATE EXTENSION IF NOT EXISTS citext SCHEMA public;";
+                await ext.ExecuteNonQueryAsync();
+            }
+
+            await using (var ctx = new PlatformDbContext(CreateAdminOptions(freshAdminConn), new DummyTenantContext()))
+            {
+                await ctx.GetService<IMigrator>().MigrateAsync(AuditChainBackfillOrchestrator.ExpandMigrationId);
+            }
+
+            var suffix = Guid.NewGuid().ToString("N")[..8];
+            var origTableOwner = $"tbl_own_{suffix}";
+            var origFuncOwner = $"fn_own_{suffix}";
+            var deployValid = $"dep_ok_{suffix}";
+
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
+            {
+                await conn.OpenAsync();
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"""
+                    CREATE ROLE "{origTableOwner}" NOLOGIN NOSUPERUSER NOBYPASSRLS;
+                    CREATE ROLE "{origFuncOwner}" NOLOGIN NOSUPERUSER NOBYPASSRLS;
+                    CREATE ROLE "{deployValid}" LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '{deployPw}';
+
+                    GRANT USAGE, CREATE ON SCHEMA platform TO "{origTableOwner}";
+                    GRANT USAGE, CREATE ON SCHEMA platform TO "{origFuncOwner}";
+                    GRANT USAGE, CREATE ON SCHEMA platform TO cc_migrator;
+                    GRANT USAGE, CREATE ON SCHEMA platform TO "{deployValid}";
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE platform.__ef_migrations_history TO "{deployValid}";
+                    GRANT SELECT ON TABLE platform.tenants TO cc_migrator;
+
+                    -- Grant deploy_valid full USAGE+SET on origTableOwner and cc_migrator, but initially SET FALSE on origFuncOwner
+                    GRANT "{origTableOwner}" TO "{deployValid}" WITH INHERIT TRUE, SET TRUE;
+                    GRANT cc_migrator TO "{deployValid}" WITH INHERIT TRUE, SET TRUE;
+                    GRANT "{origFuncOwner}" TO "{deployValid}" WITH INHERIT TRUE, SET FALSE;
+
+                    ALTER TABLE platform.audit_log OWNER TO "{origTableOwner}";
+                    ALTER FUNCTION platform.guard_audit_log() OWNER TO "{origFuncOwner}";
+                    """;
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            var deployValidConn = new NpgsqlConnectionStringBuilder(freshAdminConn) { Username = deployValid, Password = deployPw }.ConnectionString;
+            var runner = new AuditChainBackfillRunner(Microsoft.Extensions.Logging.Abstractions.NullLogger<AuditChainBackfillRunner>.Instance);
+            var orchestrator = new AuditChainBackfillOrchestrator(
+                runner,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<AuditChainBackfillOrchestrator>.Instance);
+
+            // Case 7a: Table and function have distinct original owners; deploy_valid lacks SET on origFuncOwner ->
+            // forward handoff MUST be rejected BEFORE any ownership change occurs (audit_log stays owned by origTableOwner).
+            var distinctOwnerEx = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                orchestrator.ExecuteAsync(deployValidConn, freshMigratorConn, dryRun: false));
+            Assert.Contains("lacks SET privilege", distinctOwnerEx.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(origFuncOwner, distinctOwnerEx.Message, StringComparison.Ordinal);
+
+            var beforeFixState = await AuditChainBackfillOrchestrator.InspectOwnershipStateAsync(freshAdminConn, "cc_migrator");
+            Assert.Equal(origTableOwner, beforeFixState.AuditTableOwner);
+            Assert.Equal(origFuncOwner, beforeFixState.GuardFunctionOwner);
+
+            // Case 2 & 7b: Grant SET TRUE on origFuncOwner -> non-superuser recovery restores distinct owners independently!
+            await using (var conn = new NpgsqlConnection(freshAdminConn))
+            {
+                await conn.OpenAsync();
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"""GRANT "{origFuncOwner}" TO "{deployValid}" WITH INHERIT TRUE, SET TRUE;""";
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            await SetAuditOwnershipAsync(freshAdminConn, "cc_migrator");
+            var recoveredDistinct = await AuditChainBackfillOrchestrator.RecoverInterruptedHandoffAsync(
+                deployValidConn,
+                "cc_migrator",
+                expectedTableOwner: origTableOwner,
+                expectedFunctionOwner: origFuncOwner);
+
+            Assert.Equal(origTableOwner, recoveredDistinct.AuditTableOwner);
+            Assert.Equal(origFuncOwner, recoveredDistinct.GuardFunctionOwner);
+            Assert.False(recoveredDistinct.BackfillSelectTargetsMigrator);
+            Assert.False(recoveredDistinct.BackfillUpdateTargetsMigrator);
+
+            // Case 2b: Non-superuser original owner (deployValid owns both) with valid membership + SET + CREATE
+            // runs forward handoff -> backfill -> restoration -> Contract end-to-end!
+            await SetAuditOwnershipAsync(freshAdminConn, deployValid);
+            var nsuResult = await orchestrator.ExecuteAsync(deployValidConn, freshMigratorConn, dryRun: false);
+            Assert.False(nsuResult.ContractAlreadyApplied);
+            Assert.NotNull(nsuResult.BackfillSummary);
+
+            var postNsuState = await AuditChainBackfillOrchestrator.InspectOwnershipStateAsync(freshAdminConn, "cc_migrator");
+            Assert.Equal(deployValid, postNsuState.AuditTableOwner);
+            Assert.Equal(deployValid, postNsuState.GuardFunctionOwner);
+            Assert.False(postNsuState.BackfillSelectTargetsMigrator);
+            Assert.False(postNsuState.BackfillUpdateTargetsMigrator);
+        }
+        finally
+        {
+            await DropFreshDatabaseAsync(serverAdminConn, freshDbName);
+        }
+    }
+
+    private static async Task DropFreshDatabaseAsync(string serverAdminConn, string freshDbName)
+    {
+        try
+        {
+            await using var srv = new NpgsqlConnection(serverAdminConn);
+            await srv.OpenAsync();
+            await using var drop = srv.CreateCommand();
+            drop.CommandText = $"""
+                SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{freshDbName}' AND pid <> pg_backend_pid();
+                DROP DATABASE IF EXISTS "{freshDbName}";
+                """;
+            await drop.ExecuteNonQueryAsync();
+        }
+        catch
+        {
+        }
+    }
+
+    private static string ResolvePreContractMigrationId(PlatformDbContext ctx)
+    {
+        var ordered = ctx.GetService<IMigrationsAssembly>().Migrations.Keys.ToList();
+        var idx = ordered.IndexOf(AuditChainBackfillOrchestrator.ContractMigrationId);
+        Assert.True(idx > 0, "Contract migration must have a preceding migration.");
+        return ordered[idx - 1];
+    }
+
+    private static async Task SetAuditOwnershipAsync(string adminConnStr, string ownerRole)
+    {
+        await using var conn = new NpgsqlConnection(adminConnStr);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"""
+            ALTER TABLE platform.audit_log OWNER TO "{ownerRole}";
+            ALTER FUNCTION platform.guard_audit_log() OWNER TO "{ownerRole}";
+            DO $$
+            BEGIN
+                IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'platform' AND tablename = 'audit_log' AND policyname = 'ti_platform_audit_log_backfill_select') THEN
+                    EXECUTE 'ALTER POLICY ti_platform_audit_log_backfill_select ON platform.audit_log TO "{ownerRole}"';
+                END IF;
+                IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'platform' AND tablename = 'audit_log' AND policyname = 'ti_platform_audit_log_backfill_update') THEN
+                    EXECUTE 'ALTER POLICY ti_platform_audit_log_backfill_update ON platform.audit_log TO "{ownerRole}"';
+                END IF;
+            END $$;
+            """;
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+#pragma warning disable EF1001
+    private sealed class InterleavedCoreMigrationsAssembly : Microsoft.EntityFrameworkCore.Migrations.Internal.MigrationsAssembly
+    {
+        private readonly Lazy<IReadOnlyDictionary<string, System.Reflection.TypeInfo>> _migrations;
+
+        public InterleavedCoreMigrationsAssembly(
+            ICurrentDbContext currentContext,
+            IDbContextOptions options,
+            IMigrationsIdGenerator idGenerator,
+            Microsoft.EntityFrameworkCore.Diagnostics.IDiagnosticsLogger<DbLoggerCategory.Migrations> logger)
+            : base(currentContext, options, idGenerator, logger)
+        {
+            _migrations = new Lazy<IReadOnlyDictionary<string, System.Reflection.TypeInfo>>(() =>
+            {
+                var dict = new SortedDictionary<string, System.Reflection.TypeInfo>(StringComparer.Ordinal);
+                foreach (var kv in base.Migrations)
+                {
+                    dict[kv.Key] = kv.Value;
+                }
+                dict["20261202010000_AddCorePermissions"] = System.Reflection.IntrospectionExtensions.GetTypeInfo(typeof(TestInterleavedAddCorePermissions));
+                dict["20261202020000_AddCoreZonePermissions"] = System.Reflection.IntrospectionExtensions.GetTypeInfo(typeof(TestInterleavedAddCoreZonePermissions));
+                return dict;
+            });
+        }
+
+        public override IReadOnlyDictionary<string, System.Reflection.TypeInfo> Migrations => _migrations.Value;
+    }
+#pragma warning restore EF1001
+
+    [DbContext(typeof(PlatformDbContext))]
+    [Migration("20261202010000_AddCorePermissions")]
+    private sealed class TestInterleavedAddCorePermissions : Migration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.Sql("""
+                INSERT INTO platform.permissions (id, code, module, resource, action, name_ar, name_en, description, is_amount_limited, is_project_scoped, is_sensitive, min_plan, release, deprecated_at, created_at)
+                VALUES (gen_random_uuid(), 'core.project.read', 'core', 'project', 'read', 'قراءة المشروع', 'Read project', 'Test COR-103 permission', false, true, false, 'starter', 'R1', NULL, now())
+                ON CONFLICT (code) DO NOTHING;
+                """);
+        }
+    }
+
+    [DbContext(typeof(PlatformDbContext))]
+    [Migration("20261202020000_AddCoreZonePermissions")]
+    private sealed class TestInterleavedAddCoreZonePermissions : Migration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.Sql("""
+                INSERT INTO platform.permissions (id, code, module, resource, action, name_ar, name_en, description, is_amount_limited, is_project_scoped, is_sensitive, min_plan, release, deprecated_at, created_at)
+                VALUES (gen_random_uuid(), 'core.zone.read', 'core', 'zone', 'read', 'قراءة المنطقة', 'Read zone', 'Test COR-104 permission', false, true, false, 'starter', 'R1', NULL, now())
+                ON CONFLICT (code) DO NOTHING;
+                """);
+        }
     }
 
     private sealed class CapturingLogger<T> : ILogger<T>

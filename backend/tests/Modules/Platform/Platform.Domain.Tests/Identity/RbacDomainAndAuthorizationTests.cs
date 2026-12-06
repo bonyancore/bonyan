@@ -21,10 +21,11 @@ public sealed class RbacDomainAndAuthorizationTests
     private static readonly DateTimeOffset FixedNow = new(2026, 11, 25, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void PlatformPermissions_HasExactly46OfficialCodes()
+    public void PlatformPermissions_HasExactly47OfficialCodes()
     {
-        Assert.Equal(46, PlatformPermissions.Catalog.Count);
-        Assert.Equal(46, PlatformPermissions.All.Count);
+        Assert.Equal(47, PlatformPermissions.Catalog.Count);
+        Assert.Equal(47, PlatformPermissions.All.Count);
+        Assert.Contains("platform.entitlement.read", PlatformPermissions.All);
     }
 
     [Fact]

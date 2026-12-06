@@ -3,6 +3,7 @@ using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Core.Application.Ports;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
 using Microsoft.AspNetCore.Builder;
@@ -22,6 +23,7 @@ public static class WorkPackageEndpoints
         // POST /api/v1/core/work-packages - Create Work Package
         group.MapPost("", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IWorkPackageService service,
                 CreateWorkPackageRequest request,
                 CancellationToken cancellationToken) =>
@@ -29,6 +31,12 @@ public static class WorkPackageEndpoints
                 if (!TryGetActor(httpContext.User, out var actorId))
                 {
                     return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(request.ProjectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.CreateAsync(actorId, request, cancellationToken)
@@ -50,14 +58,24 @@ public static class WorkPackageEndpoints
         // GET /api/v1/core/work-packages/{id} - Get Work Package
         group.MapGet("/{id:guid}", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IWorkPackageService service,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
                 var result = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess
-                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
-                    : FromError(result.Error);
+                if (result.IsFailure)
+                {
+                    return FromError(result.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(result.Value.ProjectId, isWrite: false, CorePermissions.WorkPackageView, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                return CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion);
             })
             .RequireAuthorization(CorePermissions.WorkPackageView)
             .WithName("GetWorkPackage")
@@ -67,6 +85,7 @@ public static class WorkPackageEndpoints
         // POST /api/v1/core/work-packages/{id}/activate - Activate Work Package
         group.MapPost("/{id:guid}/activate", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -75,6 +94,18 @@ public static class WorkPackageEndpoints
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var existing = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.ActivateAsync(id, expectedRowVersion, cancellationToken)
@@ -92,6 +123,7 @@ public static class WorkPackageEndpoints
         // POST /api/v1/core/work-packages/{id}/hold - Hold Work Package
         group.MapPost("/{id:guid}/hold", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -101,6 +133,18 @@ public static class WorkPackageEndpoints
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var existing = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.HoldAsync(
@@ -120,6 +164,7 @@ public static class WorkPackageEndpoints
         // POST /api/v1/core/work-packages/{id}/resume - Resume Work Package
         group.MapPost("/{id:guid}/resume", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -128,6 +173,18 @@ public static class WorkPackageEndpoints
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var existing = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.ResumeAsync(id, expectedRowVersion, cancellationToken)
@@ -145,6 +202,7 @@ public static class WorkPackageEndpoints
         // POST /api/v1/core/work-packages/{id}/complete - Complete Work Package
         group.MapPost("/{id:guid}/complete", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -153,6 +211,18 @@ public static class WorkPackageEndpoints
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var existing = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.CompleteAsync(id, expectedRowVersion, cancellationToken)
@@ -170,6 +240,7 @@ public static class WorkPackageEndpoints
         // POST /api/v1/core/work-packages/{id}/reopen - Reopen Work Package
         group.MapPost("/{id:guid}/reopen", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -178,6 +249,18 @@ public static class WorkPackageEndpoints
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var existing = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.ReopenAsync(id, expectedRowVersion, cancellationToken)
@@ -195,6 +278,7 @@ public static class WorkPackageEndpoints
         // POST /api/v1/core/work-packages/{id}/archive - Archive Work Package
         group.MapPost("/{id:guid}/archive", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -203,6 +287,18 @@ public static class WorkPackageEndpoints
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var existing = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.ArchiveAsync(id, expectedRowVersion, cancellationToken)
@@ -220,6 +316,7 @@ public static class WorkPackageEndpoints
         // POST /api/v1/core/work-packages/{id}/unarchive - Unarchive Work Package
         group.MapPost("/{id:guid}/unarchive", async (
                 HttpContext httpContext,
+                IProjectContext projectContext,
                 IWorkPackageService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -228,6 +325,18 @@ public static class WorkPackageEndpoints
                 if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var existing = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
                 }
 
                 var result = await service.UnarchiveAsync(id, expectedRowVersion, cancellationToken)

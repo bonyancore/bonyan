@@ -17,6 +17,7 @@ public sealed class Tenant
     public string DefaultLocale { get; private set; } = "ar";
     public string CountryCode { get; private set; } = "EG";
     public long PermissionsVersion { get; private set; } = 1;
+    public long EntitlementsVersion { get; private set; } = 1;
 
     public static Tenant Create(Guid id, string code, string? nameAr, string? nameEn, string planCode)
     {

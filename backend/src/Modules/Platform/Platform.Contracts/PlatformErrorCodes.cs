@@ -32,6 +32,18 @@ public static class PlatformErrorCodes
     public const string NumberBusy = "platform.number_busy";
     public const string NumberFormatInvalid = "platform.number_format_invalid";
 
+    // Imports (PLT-210, spec 01 §12)
+    public const string ImportTypeUnknown = "platform.import_type_unknown";
+    public const string ImportTooManyRows = "platform.import_too_many_rows";
+    public const string ImportHasErrors = "platform.import_has_errors";
+    public const string ImportInvalidState = "platform.import_invalid_state";
+    public const string ImportBatchLimit = "platform.import_batch_limit";
+    public const string ImportVerificationRequired = "platform.import_verification_required";
+    public const string ImportNotFound = "platform.import_not_found";
+    public const string ImportMappingIncomplete = "platform.import_mapping_incomplete";
+    public const string FileStorageUnavailable = "platform.file_storage_unavailable";
+    public const string FileStateInvalid = "platform.file_state_invalid";
+
     // Files (PLT-207)
     public const string FileNotFound = "platform.file_not_found";
     public const string FileTooLarge = "platform.file_too_large";
@@ -64,8 +76,11 @@ public static class PlatformErrorCodes
     public const string NotificationLinkInvalid = "platform.notification_link_invalid";
     public const string NotificationParamInvalid = "platform.notification_param_invalid";
 
+    // Generic Platform Errors (Spec 01 §12)
+    public const string NotFound = "platform.not_found";
+
     // RBAC — Roles & Permissions (PLT-107, Spec 01 §12)
-    public const string RoleNotFound = "platform.not_found";
+    public const string RoleNotFound = NotFound;
     public const string RoleSystemImmutable = "platform.role_system_immutable";
     public const string RoleInUse = "platform.role_in_use";
     public const string RoleCodeTaken = "platform.role_code_taken";
@@ -74,6 +89,17 @@ public static class PlatformErrorCodes
     public const string SensitiveReasonRequired = "platform.sensitive_reason_required";
     public const string SystemRoleMissing = "platform.system_role_missing";
     public const string ValidationFailed = "platform.validation_failed";
+
+    // Project Membership (PLT-108, Spec 01 §7.3, §12)
+    public const string MemberExists = "platform.member_exists";
+    public const string Forbidden = "platform.forbidden";
+
+    // Module Catalogue & Entitlements (PLT-110, Spec 17 §12)
+    public const string ModuleNotEnabled = "platform.module_not_enabled";
+    public const string ModuleReadOnly = "platform.module_read_only";
+    public const string DependencyMissing = "platform.dependency_missing";
+    public const string FoundationModuleImmutable = "platform.foundation_module_immutable";
+    public const string LimitReached = "platform.limit_reached";
 
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
@@ -222,7 +248,7 @@ public static class PlatformErrorCodes
                 "The notification parameters are invalid.",
                 "معلمات الإشعار غير صالحة."),
 
-            [RoleNotFound] = (
+            [NotFound] = (
                 "The requested resource was not found.",
                 "غير موجود."),
             [RoleSystemImmutable] = (
@@ -248,7 +274,58 @@ public static class PlatformErrorCodes
                 "الدور النظامي المطلوب مفقود لهذا المستأجر."),
             [ValidationFailed] = (
                 "Validation failed.",
-                "بيانات غير صحيحة.")
+                "بيانات غير صحيحة."),
+            [ImportTypeUnknown] = (
+                "Unknown import type.",
+                "نوع الاستيراد غير معروف."),
+            [ImportTooManyRows] = (
+                "Too many rows.",
+                "عدد الصفوف يتجاوز الحد."),
+            [ImportHasErrors] = (
+                "Errors block the import.",
+                "يوجد أخطاء تمنع الاستيراد."),
+            [ImportInvalidState] = (
+                "The batch state does not allow this action.",
+                "حالة الدفعة لا تسمح بهذا الإجراء."),
+            [ImportBatchLimit] = (
+                "Too many open import batches.",
+                "عدد دفعات الاستيراد المفتوحة تجاوز الحد."),
+            [ImportVerificationRequired] = (
+                "A second user must verify this import before it is committed.",
+                "يجب أن يتحقق مستخدم آخر من الاستيراد قبل تنفيذه."),
+            [ImportNotFound] = (
+                "The import batch was not found.",
+                "دفعة الاستيراد غير موجودة."),
+            [ImportMappingIncomplete] = (
+                "A required column is not mapped.",
+                "يوجد عمود مطلوب غير مربوط."),
+            [FileStorageUnavailable] = (
+                "Object storage is not available.",
+                "خدمة تخزين الملفات غير متاحة."),
+            [FileStateInvalid] = (
+                "The file cannot accept content in its current state.",
+                "حالة الملف لا تسمح بهذا الإجراء."),
+            [MemberExists] = (
+                "The user is already a member of this project.",
+                "المستخدم عضو بالفعل في هذا المشروع."),
+            [Forbidden] = (
+                "You do not have permission to perform this action on this project.",
+                "ليس لديك صلاحية لتنفيذ هذا الإجراء على هذا المشروع."),
+            [ModuleNotEnabled] = (
+                "The company has no active entitlement for this module or feature.",
+                "لا تملك الشركة اشتراكاً فعالاً لهذه الوحدة أو الميزة."),
+            [ModuleReadOnly] = (
+                "The module is read-only; creating, editing, and approving are blocked.",
+                "الوحدة في وضع القراءة فقط؛ الإنشاء والتعديل والاعتماد غير مسموح بها."),
+            [DependencyMissing] = (
+                "A required module dependency is not enabled.",
+                "توجد وحدة أساسية مطلوبة غير مفعلة."),
+            [FoundationModuleImmutable] = (
+                "Foundation modules cannot be disabled, downgraded, or removed.",
+                "لا يمكن تعطيل أو تخفيض أو إزالة الوحدات الأساسية."),
+            [LimitReached] = (
+                "The subscription plan limit for this metric has been reached.",
+                "تم الوصول إلى الحد الأقصى المسموح به لهذا المعيار في الباقة.")
         };
 
     public static string English(string code) =>

@@ -1,3 +1,5 @@
+import { getApiBaseUrl } from "./config";
+
 export interface ProblemDetails {
   type?: string;
   title?: string;
@@ -19,10 +21,15 @@ export class ApiError extends Error {
   }
 }
 
+export type QueryParamPrimitive = string | number | boolean | null | undefined;
+export type QueryParams = Record<string, QueryParamPrimitive | QueryParamPrimitive[]>;
+
 export interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
+  query?: QueryParams;
   ifMatch?: string;
   skipAuth?: boolean;
+  requestId?: string;
 }
 
 export interface ApiResponse<T> {
@@ -35,6 +42,7 @@ type RefreshHandler = () => Promise<string | null>;
 
 let getAccessToken: TokenProvider = () => null;
 let refreshAccessToken: RefreshHandler | null = null;
+let inFlightRefresh: Promise<string | null> | null = null;
 
 export function configureApiAuth(
   tokenProvider: TokenProvider,
@@ -42,15 +50,57 @@ export function configureApiAuth(
 ) {
   getAccessToken = tokenProvider;
   refreshAccessToken = onRefresh ?? null;
+  inFlightRefresh = null;
 }
 
-function getBaseUrl(): string {
-  return (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000").replace(/\/+$/, "");
+async function runCoordinatedRefresh(): Promise<string | null> {
+  if (!refreshAccessToken) {
+    return null;
+  }
+  if (!inFlightRefresh) {
+    inFlightRefresh = refreshAccessToken().finally(() => {
+      inFlightRefresh = null;
+    });
+  }
+  return inFlightRefresh;
+}
+
+export function serializeQuery(query?: QueryParams): string {
+  if (!query) {
+    return "";
+  }
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null) {
+      continue;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item !== undefined && item !== null) {
+          params.append(key, String(item));
+        }
+      }
+    } else {
+      params.append(key, String(value));
+    }
+  }
+  const str = params.toString();
+  return str ? `?${str}` : "";
+}
+
+function generateRequestId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 async function parseProblem(res: Response): Promise<ProblemDetails> {
   const contentType = res.headers.get("content-type") ?? "";
-  if (contentType.includes("application/json") || contentType.includes("application/problem+json")) {
+  if (
+    contentType.includes("application/json") ||
+    contentType.includes("application/problem+json")
+  ) {
     try {
       return (await res.json()) as ProblemDetails;
     } catch {
@@ -64,10 +114,23 @@ export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<ApiResponse<T>> {
-  const { body, ifMatch, skipAuth = false, headers: customHeaders, ...rest } = options;
+  const {
+    body,
+    query,
+    ifMatch,
+    skipAuth = false,
+    requestId,
+    headers: customHeaders,
+    ...rest
+  } = options;
+
+  const resolvedRequestId = requestId ?? generateRequestId();
 
   const buildHeaders = async (overrideToken?: string | null): Promise<Headers> => {
     const headers = new Headers(customHeaders);
+    if (!headers.has("X-Request-Id")) {
+      headers.set("X-Request-Id", resolvedRequestId);
+    }
     if (body !== undefined && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
@@ -83,7 +146,8 @@ export async function apiRequest<T>(
     return headers;
   };
 
-  const url = `${getBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const url = `${getApiBaseUrl()}${normalizedPath}${serializeQuery(query)}`;
   const serializedBody = body !== undefined ? JSON.stringify(body) : undefined;
 
   let res = await fetch(url, {
@@ -93,7 +157,7 @@ export async function apiRequest<T>(
   });
 
   if (res.status === 401 && !skipAuth && refreshAccessToken) {
-    const newToken = await refreshAccessToken();
+    const newToken = await runCoordinatedRefresh();
     if (newToken) {
       res = await fetch(url, {
         ...rest,
@@ -108,7 +172,7 @@ export async function apiRequest<T>(
   }
 
   const etag = res.headers.get("ETag");
-  if (res.status === 204) {
+  if (res.status === 204 || res.headers.get("content-length") === "0") {
     return { data: undefined as T, etag };
   }
 
