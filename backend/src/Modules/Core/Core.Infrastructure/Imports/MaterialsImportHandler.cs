@@ -177,10 +177,14 @@ internal sealed class MaterialsImportHandler(
     private static string? Text(ImportRowInput row, string key) =>
         row.Raw.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
-    private static decimal? Number(ImportRowInput row, string key) =>
-        row.Parsed.TryGetValue(key, out var value) && value is not null
-            ? Convert.ToDecimal(value, System.Globalization.CultureInfo.InvariantCulture)
-            : null;
+    // At dry run the parsed value is a number; at commit it has been read back from jsonb.
+    private static decimal? Number(ImportRowInput row, string key)
+    {
+        if (!row.Parsed.TryGetValue(key, out var value) || value is null) return null;
+        if (value is JsonElement element)
+            return element.ValueKind == JsonValueKind.Number ? element.GetDecimal() : null;
+        return Convert.ToDecimal(value, System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     private static string SearchText(ImportRowInput row) => MaterialNormalization.BuildSearchText(
         Text(row, "nameAr") ?? "", Text(row, "nameEn") ?? "", Text(row, "specTextAr"), Text(row, "specTextEn"));

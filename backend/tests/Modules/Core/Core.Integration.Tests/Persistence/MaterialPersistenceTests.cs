@@ -675,13 +675,22 @@ public sealed class MaterialPersistenceTests(CoreHttpPostgresFixture fixture)
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
             ids = await handler.CommitChunkAsync(
-                [Row(2, "CEM", "kg")], context, db.Database.GetDbConnection(), tx.GetDbTransaction());
+                // At commit Platform hands the parsed values back as read from jsonb.
+                [Row(2, "CEM", "kg") with
+                {
+                    Parsed = new Dictionary<string, object?>
+                    {
+                        ["validityDays"] = JsonSerializer.SerializeToElement(5)
+                    }
+                }],
+                context, db.Database.GetDbConnection(), tx.GetDbTransaction());
             await tx.CommitAsync();
         }
 
         var imported = await db.Materials.AsNoTracking().SingleAsync(m => m.Id == ids[0]);
         Assert.StartsWith("MAT-", imported.Code, StringComparison.Ordinal);
         Assert.Equal(MaterialStatus.Active, imported.Status);
+        Assert.Equal(5, imported.ValidityDaysOverride);
     }
 
     [DockerFact]
