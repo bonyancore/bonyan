@@ -18,4 +18,17 @@ internal sealed class WorkPackageDirectoryAdapter(CoreDbContext db) : IWorkPacka
                     && workPackage.ProjectId == projectId
                     && workPackage.Status != WorkPackageStatus.Archived,
                 cancellationToken);
+
+    public async Task<WorkPackageReference?> FindAsync(
+        Guid projectId,
+        Guid workPackageId,
+        CancellationToken cancellationToken = default)
+    {
+        var workPackage = await db.WorkPackages.AsNoTracking()
+            .SingleOrDefaultAsync(wp => wp.Id == workPackageId && wp.ProjectId == projectId, cancellationToken)
+            .ConfigureAwait(false);
+        return workPackage is null ? null : new WorkPackageReference(
+            workPackage.Id, workPackage.ProjectId,
+            workPackage.Status.ToDbValue(), workPackage.ProgressMethod.ToDbValue());
+    }
 }

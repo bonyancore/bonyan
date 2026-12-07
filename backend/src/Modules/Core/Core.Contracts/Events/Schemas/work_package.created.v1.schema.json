@@ -1,52 +1,65 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "WorkPackageCreatedV1",
-  "description": "Event emitted when a new work package is created in the Core module",
+  "description": "Emitted after a work package is created.",
   "type": "object",
   "properties": {
     "workPackageId": {
       "type": "string",
-      "format": "uuid",
-      "description": "Unique identifier of the created work package"
+      "format": "uuid"
     },
     "projectId": {
       "type": "string",
-      "format": "uuid",
-      "description": "Identifier of the parent project"
+      "format": "uuid"
     },
     "tradeId": {
       "type": "string",
-      "format": "uuid",
-      "description": "Trade identifier for the work package"
+      "format": "uuid"
     },
     "zoneId": {
-      "type": ["string", "null"],
-      "format": "uuid",
-      "description": "Zone identifier if specified"
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
     },
     "code": {
-      "type": "string",
-      "description": "Work package code"
+      "type": "string"
     },
     "nameAr": {
-      "type": "string",
-      "description": "Arabic name of the work package"
+      "type": "string"
     },
     "status": {
       "type": "string",
-      "enum": ["draft", "setup", "active", "on_hold", "completed", "archived"],
-      "description": "Current status of the work package"
+      "enum": [
+        "planned",
+        "active",
+        "on_hold",
+        "completed",
+        "archived"
+      ]
     },
     "progressMethod": {
       "type": "string",
-      "enum": ["units", "percent", "milestone"],
-      "description": "Method used to track progress"
+      "enum": [
+        "quantity",
+        "stage",
+        "milestone"
+      ]
     },
     "isTimeRelated": {
-      "type": "boolean",
-      "description": "Whether the work package is time-related"
+      "type": "boolean"
     }
   },
-  "required": ["workPackageId", "projectId", "tradeId", "code", "nameAr", "status", "progressMethod", "isTimeRelated"],
+  "required": [
+    "workPackageId",
+    "projectId",
+    "tradeId",
+    "code",
+    "nameAr",
+    "status",
+    "progressMethod",
+    "isTimeRelated"
+  ],
   "additionalProperties": false
 }

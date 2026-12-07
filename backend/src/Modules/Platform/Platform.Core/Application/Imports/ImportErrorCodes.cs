@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Construction.Platform.Core.Application.Imports;
 
 /// <summary>
@@ -23,7 +25,7 @@ public static class ImportErrorCodes
     public const string TooManyRowsInFile = "platform.import_too_many_rows";
 
     /// <summary>Handler-specific codes a module registers before its first import (for example <c>cost.budget_not_editable</c>).</summary>
-    private static readonly Dictionary<string, (string Ar, string En)> Extra =
+    private static readonly ConcurrentDictionary<string, (string Ar, string En)> Extra =
         new(StringComparer.Ordinal);
 
     private static readonly Dictionary<string, (string Ar, string En)> Messages =

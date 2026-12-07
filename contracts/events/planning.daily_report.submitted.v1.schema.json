@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DailyReportSubmittedV1",
+  "type": "object",
+  "properties": {
+    "dailyReportId": {"type": "string", "format": "uuid"},
+    "reportNo": {"type": "string"},
+    "reportDate": {"type": "string", "format": "date"},
+    "weather": {"type": "string"},
+    "workStopped": {"type": "boolean"},
+    "manpowerTotal": {"type": "integer", "minimum": 0},
+    "quantityLinesCount": {"type": "integer", "minimum": 0},
+    "blockersCount": {"type": "integer", "minimum": 0},
+    "photoCount": {"type": "integer", "minimum": 0},
+    "isLate": {"type": "boolean"},
+    "deliveries": {"type": "array", "items": {"type": "object", "properties": {
+      "materialId": {"type": ["string", "null"], "format": "uuid"},
+      "description": {"type": "string"},
+      "quantity": {"type": "number"},
+      "unitCode": {"type": "string"},
+      "goodsReceiptId": {"type": ["string", "null"], "format": "uuid"}
+    }, "required": ["description", "quantity", "unitCode"], "additionalProperties": false}},
+    "submittedBy": {"type": "string", "format": "uuid"}
+  },
+  "required": ["dailyReportId", "reportNo", "reportDate", "weather", "workStopped", "manpowerTotal", "quantityLinesCount", "blockersCount", "photoCount", "isLate", "deliveries", "submittedBy"],
+  "additionalProperties": false
+}

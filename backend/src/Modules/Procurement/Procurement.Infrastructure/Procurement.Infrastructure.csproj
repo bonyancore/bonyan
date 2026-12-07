@@ -4,6 +4,8 @@
     <ProjectReference Include="..\Procurement.Core\Procurement.Core.csproj" />
     <ProjectReference Include="..\Procurement.Contracts\Procurement.Contracts.csproj" />
     <ProjectReference Include="..\..\Platform\Platform.Contracts\Platform.Contracts.csproj" />
+    <ProjectReference Include="..\..\Core\Core.Contracts\Core.Contracts.csproj" />
+    <ProjectReference Include="..\..\Planning\Planning.Contracts\Planning.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Shared\Construction.Messaging\Construction.Messaging.csproj" />
     <ProjectReference Include="..\..\..\Shared\Construction.Persistence\Construction.Persistence.csproj" />
   </ItemGroup>

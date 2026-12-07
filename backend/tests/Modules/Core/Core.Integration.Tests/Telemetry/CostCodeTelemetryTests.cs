@@ -121,15 +121,15 @@ public sealed class CostCodeTelemetryTests(CorePostgresFixture fixture) : IClass
                     NameAr: $"مجموعة {parentCode}",
                     NameEn: $"Group {parentCode}",
                     ParentId: null,
-                    IsPostable: true,
-                    Category: CostCodeCategories.Material,
+                    IsPostable: false,
+                    Category: null,
                     TradeId: null,
                     DefaultUnitCode: null,
                     SortOrder: 1));
             Assert.True(parent.IsSuccess);
             parentId = parent.Value.Id;
 
-            // Giving the parent a child turns it into a grouping node, which is not postable.
+            // The parent is a grouping node, which is not postable.
             var child = await service.CreateAsync(
                 Guid.NewGuid(),
                 new CreateCostCodeRequest(

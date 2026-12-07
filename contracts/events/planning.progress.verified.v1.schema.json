@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProgressVerifiedV1",
+  "type": "object",
+  "properties": {
+    "progressRecordId": {"type": "string", "format": "uuid"},
+    "version": {"type": "integer", "minimum": 1},
+    "workPackageId": {"type": "string", "format": "uuid"},
+    "activityId": {"type": "string", "format": "uuid"},
+    "zoneId": {"type": ["string", "null"], "format": "uuid"},
+    "entryDate": {"type": "string", "format": "date"},
+    "verifiedQty": {"type": ["number", "null"]},
+    "verifiedCumulativeQty": {"type": ["number", "null"]},
+    "unitCode": {"type": ["string", "null"]},
+    "activityPctVerified": {"type": "number", "minimum": 0, "maximum": 100},
+    "wpPctVerified": {"type": "number", "minimum": 0, "maximum": 100},
+    "projectPctVerified": {"type": "number", "minimum": 0, "maximum": 100},
+    "weightBasis": {"type": "string"},
+    "asOfDate": {"type": "string", "format": "date"},
+    "verifiedBy": {"type": "string", "format": "uuid"},
+    "selfVerified": {"type": "boolean"},
+    "autoVerified": {"type": "boolean"},
+    "supersedesProgressRecordId": {"type": ["string", "null"], "format": "uuid"}
+  },
+  "required": ["progressRecordId", "version", "workPackageId", "activityId", "entryDate", "activityPctVerified", "wpPctVerified", "projectPctVerified", "weightBasis", "asOfDate", "verifiedBy", "selfVerified", "autoVerified"],
+  "additionalProperties": false
+}

@@ -156,6 +156,593 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.CategoryAttributeDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AttrKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("attr_key");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DataType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("data_type");
+
+                    b.Property<string>("EnumValues")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("enum_values");
+
+                    b.Property<bool>("IsMatchingKey")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_matching_key");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_required");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UnitCode")
+                        .HasColumnType("text")
+                        .HasColumnName("unit_code");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_material_category_attributes");
+
+                    b.HasIndex("TenantId", "UnitCode")
+                        .HasDatabaseName("ix_material_category_attributes_tenant_id_unit_code");
+
+                    b.HasIndex("TenantId", "CategoryId", "AttrKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_material_category_attributes_key");
+
+                    b.ToTable("material_category_attributes", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_material_category_attributes_data_type", "data_type IN ('text','number','enum','bool')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.Material", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BaseUnitCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("base_unit_code");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("DefaultCostCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("default_cost_code_id");
+
+                    b.Property<string>("DefaultPurchaseUnitCode")
+                        .HasColumnType("text")
+                        .HasColumnName("default_purchase_unit_code");
+
+                    b.Property<bool>("IsCustomized")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_customized");
+
+                    b.Property<bool>("IsStandard")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_standard");
+
+                    b.Property<Guid?>("MergedIntoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merged_into_id");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("search_text");
+
+                    b.Property<string>("SeedKey")
+                        .HasColumnType("text")
+                        .HasColumnName("seed_key");
+
+                    b.Property<string>("SpecTextAr")
+                        .HasColumnType("text")
+                        .HasColumnName("spec_text_ar");
+
+                    b.Property<string>("SpecTextEn")
+                        .HasColumnType("text")
+                        .HasColumnName("spec_text_en");
+
+                    b.Property<string>("Specs")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("specs")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<string>("StandardRef")
+                        .HasColumnType("text")
+                        .HasColumnName("standard_ref");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int?>("ValidityDaysOverride")
+                        .HasColumnType("integer")
+                        .HasColumnName("validity_days_override");
+
+                    b.HasKey("Id")
+                        .HasName("pk_materials");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_materials_tenant_id_id");
+
+                    b.HasIndex("MergedIntoId")
+                        .HasDatabaseName("ix_materials_merged_into");
+
+                    b.HasIndex("CategoryId", "Status")
+                        .HasDatabaseName("ix_materials_category_status");
+
+                    b.HasIndex("TenantId", "BaseUnitCode")
+                        .HasDatabaseName("ix_materials_tenant_id_base_unit_code");
+
+                    b.HasIndex("TenantId", "CategoryId")
+                        .HasDatabaseName("ix_materials_tenant_id_category_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_materials_tenant_code");
+
+                    b.HasIndex("TenantId", "DefaultCostCodeId")
+                        .HasDatabaseName("ix_materials_tenant_id_default_cost_code_id");
+
+                    b.HasIndex("TenantId", "DefaultPurchaseUnitCode")
+                        .HasDatabaseName("ix_materials_tenant_id_default_purchase_unit_code");
+
+                    b.HasIndex("TenantId", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_materials_tenant_id_id");
+
+                    b.HasIndex("TenantId", "MergedIntoId")
+                        .HasDatabaseName("ix_materials_tenant_id_merged_into_id");
+
+                    b.ToTable("materials", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_materials_status", "status IN ('active','pending_review','inactive','merged')");
+
+                            t.HasCheckConstraint("ck_materials_validity_days_override", "validity_days_override IS NULL OR validity_days_override >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialAlias", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AliasKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("synonym")
+                        .HasColumnName("alias_kind");
+
+                    b.Property<string>("AliasText")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("alias_text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("mixed")
+                        .HasColumnName("language");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<string>("NormalizedAlias")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("normalized_alias");
+
+                    b.Property<Guid?>("SupplierPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_party_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_material_aliases");
+
+                    b.HasIndex("MaterialId")
+                        .HasDatabaseName("ix_material_aliases_material");
+
+                    b.HasIndex("TenantId", "MaterialId")
+                        .HasDatabaseName("ix_material_aliases_tenant_id_material_id");
+
+                    b.ToTable("material_aliases", "core");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialAlternative", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AlternativeMaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("alternative_material_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_material_alternatives");
+
+                    b.HasIndex("TenantId", "AlternativeMaterialId")
+                        .HasDatabaseName("ix_material_alternatives_tenant_id_alternative_material_id");
+
+                    b.HasIndex("TenantId", "MaterialId", "AlternativeMaterialId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_material_alternatives_pair");
+
+                    b.ToTable("material_alternatives", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_material_alternatives_order", "material_id < alternative_material_id");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("DefaultCostCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("default_cost_code_id");
+
+                    b.Property<string>("DefaultUnitCode")
+                        .HasColumnType("text")
+                        .HasColumnName("default_unit_code");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsCustomized")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_customized");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("SeedKey")
+                        .HasColumnType("text")
+                        .HasColumnName("seed_key");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("ValidityDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("validity_days");
+
+                    b.Property<string>("VolatilityClass")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("volatility_class");
+
+                    b.HasKey("Id")
+                        .HasName("pk_material_categories");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_material_categories_tenant_id_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_material_categories_tenant_code");
+
+                    b.HasIndex("TenantId", "DefaultCostCodeId")
+                        .HasDatabaseName("ix_material_categories_tenant_id_default_cost_code_id");
+
+                    b.HasIndex("TenantId", "DefaultUnitCode")
+                        .HasDatabaseName("ix_material_categories_tenant_id_default_unit_code");
+
+                    b.HasIndex("TenantId", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_material_categories_tenant_id_id");
+
+                    b.HasIndex("TenantId", "ParentId")
+                        .HasDatabaseName("ix_material_categories_tenant_id_parent_id");
+
+                    b.ToTable("material_categories", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_material_categories_validity_days", "validity_days >= 1");
+
+                            t.HasCheckConstraint("ck_material_categories_volatility_class", "volatility_class IN ('high','medium','low')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialMergeJournal", b =>
+                {
+                    b.Property<Guid>("MergeLogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merge_log_id");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UndoReason")
+                        .HasColumnType("text")
+                        .HasColumnName("undo_reason");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undone_at");
+
+                    b.Property<Guid?>("UndoneBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("undone_by");
+
+                    b.HasKey("MergeLogId")
+                        .HasName("pk_material_merge_journal");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_material_merge_journal_tenant_id");
+
+                    b.ToTable("material_merge_journal", "core");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.MergeLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("entity_type");
+
+                    b.Property<Guid>("FromId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_id");
+
+                    b.Property<DateTimeOffset>("MergedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("merged_at");
+
+                    b.Property<Guid>("MergedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merged_by");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RepointedCounts")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("repointed_counts");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("ToId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_id");
+
+                    b.Property<DateTimeOffset>("UndoUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undo_until");
+
+                    b.HasKey("Id")
+                        .HasName("pk_merge_log");
+
+                    b.HasIndex("TenantId", "FromId")
+                        .HasDatabaseName("ix_merge_log_tenant_id_from_id");
+
+                    b.HasIndex("TenantId", "ToId")
+                        .HasDatabaseName("ix_merge_log_tenant_id_to_id");
+
+                    b.ToTable("merge_log", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_merge_log_distinct", "from_id <> to_id");
+
+                            t.HasCheckConstraint("ck_merge_log_entity_type", "entity_type IN ('party','material')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Parties.Party", b =>
                 {
                     b.Property<Guid>("Id")
@@ -166,15 +753,15 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("address");
 
-                    b.Property<string>("BlockReasonCode")
+                    b.Property<string>("BlockReasonCodeValue")
                         .HasColumnType("text")
                         .HasColumnName("block_reason_code");
 
-                    b.Property<string>("BlockScope")
+                    b.Property<string>("BlockScopeValue")
                         .HasColumnType("text")
                         .HasColumnName("block_scope");
 
-                    b.Property<DateTime?>("BlockedAt")
+                    b.Property<DateTimeOffset?>("BlockedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("blocked_at");
 
@@ -251,7 +838,7 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("payment_terms_days");
 
-                    b.Property<DateTime?>("RatingAsOf")
+                    b.Property<DateTimeOffset?>("RatingAsOf")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("rating_as_of");
 
@@ -293,12 +880,15 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("TenantId", "Id")
                         .HasName("ak_parties_tenant_id_id");
 
+                    b.HasIndex("MergedIntoId")
+                        .HasDatabaseName("ix_parties_merged_into_id");
+
                     b.HasIndex("TenantId", "NormalizedName")
                         .HasDatabaseName("ix_parties_tenant_id_normalized_name");
 
                     b.HasIndex("TenantId", "PartyNo")
                         .IsUnique()
-                        .HasDatabaseName("ix_parties_tenant_id_party_no");
+                        .HasDatabaseName("ux_parties_tenant_party_no");
 
                     b.HasIndex("TenantId", "Status")
                         .HasDatabaseName("ix_parties_tenant_id_status");
@@ -309,33 +899,51 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_parties_block_scope", "block_scope IS NULL OR block_scope IN ('new_orders','all')");
 
-                            t.HasCheckConstraint("ck_parties_block_state", "(status = 'blocked' AND block_scope IS NOT NULL AND block_reason_code IS NOT NULL AND blocked_at IS NOT NULL AND blocked_by IS NOT NULL) OR (status <> 'blocked' AND block_scope IS NULL AND block_reason_code IS NULL AND blocked_at IS NULL AND blocked_by IS NULL)");
-
-                            t.HasCheckConstraint("ck_parties_credit_limit", "credit_limit_amount IS NULL OR credit_limit_amount >= 0");
+                            t.HasCheckConstraint("ck_parties_block_scope_state", "(status = 'blocked') = (block_scope IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_parties_kind", "party_kind IN ('company','individual_business')");
 
-                            t.HasCheckConstraint("ck_parties_merged_target", "status <> 'merged' OR merged_into_id IS NOT NULL");
+                            t.HasCheckConstraint("ck_parties_merged_target", "NOT (status = 'merged' AND merged_into_id IS NULL)");
 
-                            t.HasCheckConstraint("ck_parties_name", "name_ar IS NOT NULL OR name_en IS NOT NULL");
+                            t.HasCheckConstraint("ck_parties_name", "(name_ar IS NOT NULL OR name_en IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_parties_payment_terms", "payment_terms_days IS NULL OR payment_terms_days >= 0");
-
-                            t.HasCheckConstraint("ck_parties_rating", "rating_score IS NULL OR (rating_score >= 0 AND rating_score <= 100)");
 
                             t.HasCheckConstraint("ck_parties_status", "status IN ('pending_review','active','blocked','inactive','merged')");
                         });
                 });
 
-            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyDuplicateCandidate", b =>
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyBankAccount", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("CandidatePartyId")
+                    b.Property<string>("AccountName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("account_name");
+
+                    b.Property<string>("AccountNo")
+                        .HasColumnType("text")
+                        .HasColumnName("account_no");
+
+                    b.Property<string>("AccountNoHash")
+                        .HasColumnType("text")
+                        .HasColumnName("account_no_hash");
+
+                    b.Property<string>("BankName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("bank_name");
+
+                    b.Property<Guid?>("BankPartyId")
                         .HasColumnType("uuid")
-                        .HasColumnName("candidate_party_id");
+                        .HasColumnName("bank_party_id");
+
+                    b.Property<string>("Branch")
+                        .HasColumnType("text")
+                        .HasColumnName("branch");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -345,16 +953,252 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
-                    b.Property<Guid>("PrimaryPartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("primary_party_id");
-
-                    b.Property<string>("ReasonCodes")
+                    b.Property<string>("Currency")
                         .IsRequired()
                         .HasColumnType("text")
-                        .HasColumnName("reason_codes");
+                        .HasColumnName("currency");
 
-                    b.Property<DateTime?>("ReviewedAt")
+                    b.Property<Guid?>("EvidenceFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evidence_file_id");
+
+                    b.Property<string>("Iban")
+                        .HasColumnType("text")
+                        .HasColumnName("iban");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_primary");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("RejectedReason")
+                        .HasColumnType("text")
+                        .HasColumnName("rejected_reason");
+
+                    b.Property<Guid?>("ReplacesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaces_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Swift")
+                        .HasColumnType("text")
+                        .HasColumnName("swift");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("VerificationMethodValue")
+                        .HasColumnType("text")
+                        .HasColumnName("verification_method");
+
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at");
+
+                    b.Property<Guid?>("VerifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("verified_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_party_bank_accounts");
+
+                    b.HasIndex("BankPartyId")
+                        .HasDatabaseName("ix_party_bank_accounts_bank_party_id");
+
+                    b.HasIndex("ReplacesId")
+                        .HasDatabaseName("ix_party_bank_accounts_replaces_id");
+
+                    b.HasIndex("PartyId", "Status")
+                        .HasDatabaseName("ix_party_bank_accounts_party_id_status");
+
+                    b.ToTable("party_bank_accounts", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_party_bank_accounts_method", "verification_method IS NULL OR verification_method IN ('call_back','bank_letter','document','portal_confirmation')");
+
+                            t.HasCheckConstraint("ck_party_bank_accounts_status", "status IN ('pending_verification','verified','rejected','inactive')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyBlockHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("ReasonCode")
+                        .HasColumnType("text")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("ReasonText")
+                        .HasColumnType("text")
+                        .HasColumnName("reason_text");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("Scope")
+                        .HasColumnType("text")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_party_block_history");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_party_block_history_party_id");
+
+                    b.HasIndex("TenantId", "PartyId", "At")
+                        .HasDatabaseName("ix_party_block_history_tenant_id_party_id_at");
+
+                    b.ToTable("party_block_history", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_party_block_history_action", "action IN ('block','unblock','request_block')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContactType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("contact_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("full_name");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_primary");
+
+                    b.Property<string>("JobTitle")
+                        .HasColumnType("text")
+                        .HasColumnName("job_title");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("language");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text")
+                        .HasColumnName("phone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("WhatsappPhone")
+                        .HasColumnType("text")
+                        .HasColumnName("whatsapp_phone");
+
+                    b.HasKey("Id")
+                        .HasName("pk_party_contacts");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_party_contacts_party_id");
+
+                    b.HasIndex("TenantId", "PartyId")
+                        .HasDatabaseName("ix_party_contacts_tenant_id_party_id");
+
+                    b.ToTable("party_contacts", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_party_contacts_language", "language IN ('ar','en')");
+
+                            t.HasCheckConstraint("ck_party_contacts_type", "contact_type IN ('commercial','technical','accounts','legal','site','management')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyDuplicateCandidate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("MatchType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("match_type");
+
+                    b.Property<Guid>("PartyAId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_a_id");
+
+                    b.Property<Guid>("PartyBId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_b_id");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("reviewed_at");
 
@@ -382,79 +1226,207 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Status")
                         .HasDatabaseName("ix_party_duplicate_candidates_tenant_id_status");
 
-                    b.HasIndex("TenantId", "PrimaryPartyId", "CandidatePartyId")
+                    b.HasIndex("TenantId", "PartyAId", "PartyBId", "MatchType")
                         .IsUnique()
-                        .HasDatabaseName("ix_party_duplicate_candidates_tenant_id_primary_party_id_candi");
+                        .HasDatabaseName("ux_party_duplicate_candidates_pair");
 
                     b.ToTable("party_duplicate_candidates", "core", t =>
                         {
-                            t.HasCheckConstraint("ck_party_duplicate_candidates_pair", "primary_party_id <> candidate_party_id");
+                            t.HasCheckConstraint("ck_party_duplicate_candidates_match", "match_type IN ('tax_id','name_exact','name_similar','phone','iban')");
+
+                            t.HasCheckConstraint("ck_party_duplicate_candidates_order", "party_a_id < party_b_id");
 
                             t.HasCheckConstraint("ck_party_duplicate_candidates_score", "score >= 0 AND score <= 100");
 
-                            t.HasCheckConstraint("ck_party_duplicate_candidates_status", "status IN ('open','confirmed','dismissed')");
+                            t.HasCheckConstraint("ck_party_duplicate_candidates_status", "status IN ('open','dismissed','merged')");
                         });
                 });
 
-            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyMergeLog", b =>
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyIdentifier", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<DateTime>("MergedAt")
+                    b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("merged_at");
+                        .HasColumnName("created_at");
 
-                    b.Property<Guid>("MergedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
-                        .HasColumnName("merged_by");
+                        .HasColumnName("created_by");
 
-                    b.Property<string>("Reason")
+                    b.Property<Guid?>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<string>("IdType")
                         .IsRequired()
                         .HasColumnType("text")
-                        .HasColumnName("reason");
+                        .HasColumnName("id_type");
 
-                    b.Property<int>("ReassignedProjectCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("reassigned_project_count");
+                    b.Property<string>("IssuedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("issued_by");
 
-                    b.Property<Guid>("SourcePartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("source_party_id");
-
-                    b.Property<string>("SourcePartyNo")
+                    b.Property<string>("NormalizedValue")
                         .IsRequired()
                         .HasColumnType("text")
-                        .HasColumnName("source_party_no");
+                        .HasColumnName("normalized_value");
 
-                    b.Property<Guid>("TargetPartyId")
+                    b.Property<Guid>("PartyId")
                         .HasColumnType("uuid")
-                        .HasColumnName("target_party_id");
-
-                    b.Property<string>("TargetPartyNo")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("target_party_no");
+                        .HasColumnName("party_id");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_to");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("value");
+
                     b.HasKey("Id")
-                        .HasName("pk_party_merge_log");
+                        .HasName("pk_party_identifiers");
 
-                    b.HasIndex("TenantId", "SourcePartyId")
-                        .HasDatabaseName("ix_party_merge_log_tenant_id_source_party_id");
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_party_identifiers_party_id");
 
-                    b.HasIndex("TenantId", "TargetPartyId")
-                        .HasDatabaseName("ix_party_merge_log_tenant_id_target_party_id");
+                    b.HasIndex("ValidTo")
+                        .HasDatabaseName("ix_party_identifiers_valid_to");
 
-                    b.ToTable("party_merge_log", "core", t =>
+                    b.HasIndex("TenantId", "PartyId")
+                        .HasDatabaseName("ix_party_identifiers_tenant_id_party_id");
+
+                    b.HasIndex("TenantId", "IdType", "NormalizedValue")
+                        .IsUnique()
+                        .HasDatabaseName("ux_party_identifiers_type_normalized");
+
+                    b.ToTable("party_identifiers", "core", t =>
                         {
-                            t.HasCheckConstraint("ck_party_merge_log_distinct", "source_party_id <> target_party_id");
+                            t.HasCheckConstraint("ck_party_identifiers_type", "id_type IN ('tax_registration','commercial_register','tax_card','vat_registration','social_insurance','contractor_union','other')");
+                        });
+                });
 
-                            t.HasCheckConstraint("ck_party_merge_log_reassigned", "reassigned_project_count >= 0");
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyMergeJournal", b =>
+                {
+                    b.Property<Guid>("MergeLogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merge_log_id");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UndoReason")
+                        .HasColumnType("text")
+                        .HasColumnName("undo_reason");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undone_at");
+
+                    b.Property<Guid?>("UndoneBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("undone_by");
+
+                    b.HasKey("MergeLogId")
+                        .HasName("pk_party_merge_journal");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_party_merge_journal_tenant_id");
+
+                    b.ToTable("party_merge_journal", "core");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("QualificationStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("qualification_status");
+
+                    b.Property<DateTimeOffset?>("QualifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("qualified_at");
+
+                    b.Property<Guid?>("QualifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("qualified_by");
+
+                    b.Property<DateOnly?>("QualifiedUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("qualified_until");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_party_roles");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_party_roles_party_id");
+
+                    b.HasIndex("Role", "QualificationStatus")
+                        .HasDatabaseName("ix_party_roles_role_qualification_status");
+
+                    b.HasIndex("TenantId", "PartyId", "Role")
+                        .IsUnique()
+                        .HasDatabaseName("ux_party_roles_party_role");
+
+                    b.ToTable("party_roles", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_party_roles_qualification", "qualification_status IN ('not_required','pending','approved','conditional','expired')");
+
+                            t.HasCheckConstraint("ck_party_roles_role", "role IN ('supplier','subcontractor','client','bank','consultant')");
                         });
                 });
 
@@ -476,6 +1448,14 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("actual_start_date");
 
+                    b.Property<string>("Address")
+                        .HasColumnType("text")
+                        .HasColumnName("address");
+
+                    b.Property<string>("City")
+                        .HasColumnType("text")
+                        .HasColumnName("city");
+
                     b.Property<Guid?>("ClientPartyId")
                         .HasColumnType("uuid")
                         .HasColumnName("client_party_id");
@@ -493,10 +1473,36 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("code");
 
+                    b.Property<Guid?>("ConsultantPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consultant_party_id");
+
                     b.Property<string>("ContractCurrency")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("contract_currency");
+
+                    b.Property<string>("ContractType")
+                        .HasColumnType("text")
+                        .HasColumnName("contract_type");
+
+                    b.Property<decimal?>("ContractValueAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("contract_value_amount");
+
+                    b.Property<bool>("ContractValueIncludesVat")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("contract_value_includes_vat");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("EG")
+                        .HasColumnName("country_code");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -506,9 +1512,43 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("CurrentSetupStep")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("details")
+                        .HasColumnName("current_setup_step");
+
+                    b.Property<Guid?>("GoLiveOverrideBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("go_live_override_by");
+
+                    b.Property<string>("GoLiveOverrideReason")
+                        .HasColumnType("text")
+                        .HasColumnName("go_live_override_reason");
+
+                    b.Property<string>("Governorate")
+                        .HasColumnType("text")
+                        .HasColumnName("governorate");
+
+                    b.Property<decimal?>("GrossFloorAreaM2")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("gross_floor_area_m2");
+
                     b.Property<string>("HoldReason")
                         .HasColumnType("text")
                         .HasColumnName("hold_reason");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("latitude");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("longitude");
 
                     b.Property<string>("NameAr")
                         .IsRequired()
@@ -547,6 +1587,19 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<bool>("SiteRolesSeeCosts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("site_roles_see_costs");
+
+                    b.Property<string>("SiteTimezone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Africa/Cairo")
+                        .HasColumnName("site_timezone");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -556,6 +1609,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<Guid?>("TradeTemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_template_id");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -563,6 +1620,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
+
+                    b.Property<Guid?>("VatTaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vat_tax_code_id");
 
                     b.HasKey("Id")
                         .HasName("pk_projects");
@@ -572,6 +1633,9 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ClientPartyId")
                         .HasDatabaseName("ix_projects_client_party_id");
+
+                    b.HasIndex("ConsultantPartyId")
+                        .HasDatabaseName("ix_projects_consultant_party_id");
 
                     b.HasIndex("CreatedAt", "Id")
                         .IsDescending()
@@ -595,6 +1659,14 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
                     b.ToTable("projects", "core", t =>
                         {
+                            t.HasCheckConstraint("ck_projects_contract_type", "contract_type IS NULL OR contract_type IN ('lump_sum','remeasurable','cost_plus','design_build','other')");
+
+                            t.HasCheckConstraint("ck_projects_contract_value", "contract_value_amount IS NULL OR contract_value_amount >= 0");
+
+                            t.HasCheckConstraint("ck_projects_current_setup_step", "current_setup_step IN ('details','template','boq_budget','schedule','team','review')");
+
+                            t.HasCheckConstraint("ck_projects_origin_id", "origin_type <> 'manual' OR origin_id IS NULL");
+
                             t.HasCheckConstraint("ck_projects_origin_type", "origin_type IN ('manual','tender','import')");
 
                             t.HasCheckConstraint("ck_projects_planned_dates", "planned_end_date IS NULL OR planned_start_date IS NULL OR planned_end_date >= planned_start_date");
@@ -1155,336 +2227,205 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_cost_codes_cost_codes_tenant_id_parent_id");
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.CategoryAttributeDefinition", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Materials.MaterialCategory", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CategoryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_category_attributes_material_categories_tenant_id_");
+
+                    b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UnitCode")
+                        .HasPrincipalKey("TenantId", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_material_category_attributes_units_tenant_id_unit_code");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.Material", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BaseUnitCode")
+                        .HasPrincipalKey("TenantId", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_materials_units_tenant_id_base_unit_code");
+
+                    b.HasOne("Construction.Core.Core.Domain.Materials.MaterialCategory", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CategoryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_materials_material_categories_tenant_id_category_id");
+
+                    b.HasOne("Construction.Core.Core.Domain.CostCodes.CostCode", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefaultCostCodeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_materials_cost_codes_tenant_id_default_cost_code_id");
+
+                    b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefaultPurchaseUnitCode")
+                        .HasPrincipalKey("TenantId", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_materials_units_tenant_id_default_purchase_unit_code");
+
+                    b.HasOne("Construction.Core.Core.Domain.Materials.Material", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "MergedIntoId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_materials_materials_tenant_id_merged_into_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialAlias", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Materials.Material", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "MaterialId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_aliases_materials_tenant_id_material_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialAlternative", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Materials.Material", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AlternativeMaterialId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_alternatives_materials_tenant_id_alternative_mater");
+
+                    b.HasOne("Construction.Core.Core.Domain.Materials.Material", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "MaterialId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_alternatives_materials_tenant_id_material_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialCategory", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.CostCodes.CostCode", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefaultCostCodeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_material_categories_cost_codes_tenant_id_default_cost_code_");
+
+                    b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefaultUnitCode")
+                        .HasPrincipalKey("TenantId", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_material_categories_units_tenant_id_default_unit_code");
+
+                    b.HasOne("Construction.Core.Core.Domain.Materials.MaterialCategory", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ParentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_material_categories_material_categories_tenant_id_parent_id");
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Parties.Party", b =>
                 {
-                    b.OwnsMany("Construction.Core.Core.Domain.Parties.PartyBankAccount", "BankAccounts", b1 =>
-                        {
-                            b1.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uuid")
-                                .HasColumnName("id");
-
-                            b1.Property<string>("AccountName")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("account_name");
-
-                            b1.Property<string>("BankName")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("bank_name");
-
-                            b1.Property<string>("BranchName")
-                                .HasColumnType("text")
-                                .HasColumnName("branch_name");
-
-                            b1.Property<DateTime>("CreatedAt")
-                                .HasColumnType("timestamp with time zone")
-                                .HasColumnName("created_at");
-
-                            b1.Property<Guid?>("CreatedBy")
-                                .HasColumnType("uuid")
-                                .HasColumnName("created_by");
-
-                            b1.Property<string>("Currency")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("currency");
-
-                            b1.Property<string>("EncryptedIban")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("encrypted_iban");
-
-                            b1.Property<Guid?>("EvidenceFileId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("evidence_file_id");
-
-                            b1.Property<string>("IbanHash")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("iban_hash");
-
-                            b1.Property<string>("MaskedIban")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("masked_iban");
-
-                            b1.Property<Guid>("PartyId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("party_id");
-
-                            b1.Property<string>("RejectionReason")
-                                .HasColumnType("text")
-                                .HasColumnName("rejection_reason");
-
-                            b1.Property<string>("Status")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("status");
-
-                            b1.Property<Guid?>("SupersededByAccountId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("superseded_by_account_id");
-
-                            b1.Property<Guid>("TenantId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("tenant_id");
-
-                            b1.Property<DateTime>("UpdatedAt")
-                                .HasColumnType("timestamp with time zone")
-                                .HasColumnName("updated_at");
-
-                            b1.Property<Guid?>("UpdatedBy")
-                                .HasColumnType("uuid")
-                                .HasColumnName("updated_by");
-
-                            b1.Property<DateTime?>("VerifiedAt")
-                                .HasColumnType("timestamp with time zone")
-                                .HasColumnName("verified_at");
-
-                            b1.Property<Guid?>("VerifiedBy")
-                                .HasColumnType("uuid")
-                                .HasColumnName("verified_by");
-
-                            b1.HasKey("Id")
-                                .HasName("pk_party_bank_accounts");
-
-                            b1.HasIndex("PartyId")
-                                .HasDatabaseName("ix_party_bank_accounts_party_id");
-
-                            b1.HasIndex("TenantId", "IbanHash")
-                                .IsUnique()
-                                .HasDatabaseName("ix_party_bank_accounts_tenant_id_iban_hash");
-
-                            b1.HasIndex("TenantId", "PartyId")
-                                .HasDatabaseName("ix_party_bank_accounts_tenant_id_party_id");
-
-                            b1.HasIndex("TenantId", "Status")
-                                .HasDatabaseName("ix_party_bank_accounts_tenant_id_status");
-
-                            b1.ToTable("party_bank_accounts", "core");
-
-                            b1.WithOwner()
-                                .HasForeignKey("PartyId")
-                                .HasConstraintName("fk_party_bank_accounts_parties_party_id");
-                        });
-
-                    b.OwnsMany("Construction.Core.Core.Domain.Parties.PartyContact", "Contacts", b1 =>
-                        {
-                            b1.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uuid")
-                                .HasColumnName("id");
-
-                            b1.Property<string>("ContactType")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("contact_type");
-
-                            b1.Property<DateTime>("CreatedAt")
-                                .HasColumnType("timestamp with time zone")
-                                .HasColumnName("created_at");
-
-                            b1.Property<Guid?>("CreatedBy")
-                                .HasColumnType("uuid")
-                                .HasColumnName("created_by");
-
-                            b1.Property<string>("Email")
-                                .HasColumnType("text")
-                                .HasColumnName("email");
-
-                            b1.Property<string>("FullName")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("full_name");
-
-                            b1.Property<bool>("IsActive")
-                                .HasColumnType("boolean")
-                                .HasColumnName("is_active");
-
-                            b1.Property<bool>("IsPrimary")
-                                .HasColumnType("boolean")
-                                .HasColumnName("is_primary");
-
-                            b1.Property<string>("JobTitle")
-                                .HasColumnType("text")
-                                .HasColumnName("job_title");
-
-                            b1.Property<string>("Language")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("language");
-
-                            b1.Property<Guid>("PartyId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("party_id");
-
-                            b1.Property<string>("Phone")
-                                .HasColumnType("text")
-                                .HasColumnName("phone");
-
-                            b1.Property<Guid>("TenantId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("tenant_id");
-
-                            b1.Property<DateTime>("UpdatedAt")
-                                .HasColumnType("timestamp with time zone")
-                                .HasColumnName("updated_at");
-
-                            b1.Property<Guid?>("UpdatedBy")
-                                .HasColumnType("uuid")
-                                .HasColumnName("updated_by");
-
-                            b1.Property<string>("WhatsappPhone")
-                                .HasColumnType("text")
-                                .HasColumnName("whatsapp_phone");
-
-                            b1.HasKey("Id")
-                                .HasName("pk_party_contacts");
-
-                            b1.HasIndex("PartyId")
-                                .HasDatabaseName("ix_party_contacts_party_id");
-
-                            b1.HasIndex("TenantId", "Email")
-                                .HasDatabaseName("ix_party_contacts_tenant_id_email");
-
-                            b1.HasIndex("TenantId", "PartyId")
-                                .HasDatabaseName("ix_party_contacts_tenant_id_party_id");
-
-                            b1.ToTable("party_contacts", "core");
-
-                            b1.WithOwner()
-                                .HasForeignKey("PartyId")
-                                .HasConstraintName("fk_party_contacts_parties_party_id");
-                        });
-
-                    b.OwnsMany("Construction.Core.Core.Domain.Parties.PartyIdentifier", "Identifiers", b1 =>
-                        {
-                            b1.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uuid")
-                                .HasColumnName("id");
-
-                            b1.Property<Guid?>("FileId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("file_id");
-
-                            b1.Property<string>("IdType")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("id_type");
-
-                            b1.Property<string>("IssuedBy")
-                                .HasColumnType("text")
-                                .HasColumnName("issued_by");
-
-                            b1.Property<string>("NormalizedValue")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("normalized_value");
-
-                            b1.Property<Guid>("PartyId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("party_id");
-
-                            b1.Property<Guid>("TenantId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("tenant_id");
-
-                            b1.Property<DateTime?>("ValidTo")
-                                .HasColumnType("timestamp with time zone")
-                                .HasColumnName("valid_to");
-
-                            b1.Property<string>("Value")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("value");
-
-                            b1.HasKey("Id")
-                                .HasName("pk_party_identifiers");
-
-                            b1.HasIndex("PartyId")
-                                .HasDatabaseName("ix_party_identifiers_party_id");
-
-                            b1.HasIndex("ValidTo")
-                                .HasDatabaseName("ix_party_identifiers_valid_to");
-
-                            b1.HasIndex("TenantId", "PartyId")
-                                .HasDatabaseName("ix_party_identifiers_tenant_id_party_id");
-
-                            b1.HasIndex("TenantId", "IdType", "NormalizedValue")
-                                .IsUnique()
-                                .HasDatabaseName("ix_party_identifiers_tenant_id_id_type_normalized_value");
-
-                            b1.ToTable("party_identifiers", "core");
-
-                            b1.WithOwner()
-                                .HasForeignKey("PartyId")
-                                .HasConstraintName("fk_party_identifiers_parties_party_id");
-                        });
-
-                    b.OwnsMany("Construction.Core.Core.Domain.Parties.PartyRole", "Roles", b1 =>
-                        {
-                            b1.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uuid")
-                                .HasColumnName("id");
-
-                            b1.Property<Guid>("PartyId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("party_id");
-
-                            b1.Property<string>("QualificationStatus")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("qualification_status");
-
-                            b1.Property<DateTime?>("QualifiedAt")
-                                .HasColumnType("timestamp with time zone")
-                                .HasColumnName("qualified_at");
-
-                            b1.Property<Guid?>("QualifiedBy")
-                                .HasColumnType("uuid")
-                                .HasColumnName("qualified_by");
-
-                            b1.Property<DateTime?>("QualifiedUntil")
-                                .HasColumnType("timestamp with time zone")
-                                .HasColumnName("qualified_until");
-
-                            b1.Property<string>("Role")
-                                .IsRequired()
-                                .HasColumnType("text")
-                                .HasColumnName("role");
-
-                            b1.Property<Guid>("TenantId")
-                                .HasColumnType("uuid")
-                                .HasColumnName("tenant_id");
-
-                            b1.HasKey("Id")
-                                .HasName("pk_party_roles");
-
-                            b1.HasIndex("PartyId")
-                                .HasDatabaseName("ix_party_roles_party_id");
-
-                            b1.HasIndex("TenantId", "PartyId", "Role")
-                                .IsUnique()
-                                .HasDatabaseName("ix_party_roles_tenant_id_party_id_role");
-
-                            b1.ToTable("party_roles", "core");
-
-                            b1.WithOwner()
-                                .HasForeignKey("PartyId")
-                                .HasConstraintName("fk_party_roles_parties_party_id");
-                        });
-
-                    b.Navigation("BankAccounts");
-
-                    b.Navigation("Contacts");
-
-                    b.Navigation("Identifiers");
-
-                    b.Navigation("Roles");
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("MergedIntoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_parties_parties_merged_into_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyBankAccount", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("BankPartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_party_bank_accounts_parties_bank_party_id");
+
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_party_bank_accounts_parties_party_id");
+
+                    b.HasOne("Construction.Core.Core.Domain.Parties.PartyBankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_party_bank_accounts_party_bank_accounts_replaces_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyBlockHistory", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_party_block_history_parties_party_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyContact", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany("Contacts")
+                        .HasForeignKey("TenantId", "PartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_party_contacts_parties_tenant_id_party_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyIdentifier", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany("Identifiers")
+                        .HasForeignKey("TenantId", "PartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_party_identifiers_parties_tenant_id_party_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyRole", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany("Roles")
+                        .HasForeignKey("TenantId", "PartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_party_roles_parties_tenant_id_party_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Projects.Project", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("ClientPartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_projects_client_party");
+
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("ConsultantPartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_projects_consultant_party");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Units.Unit", b =>
@@ -1554,6 +2495,15 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_zones_projects_tenant_id_project_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.Party", b =>
+                {
+                    b.Navigation("Contacts");
+
+                    b.Navigation("Identifiers");
+
+                    b.Navigation("Roles");
                 });
 #pragma warning restore 612, 618
         }
