@@ -313,12 +313,54 @@ public sealed class CostCodePersistenceTests(CorePostgresFixture fixture)
             new CreateCostCodeRequest(
                 "010", "عزل رول", "Roll Waterproofing", 1,
                 IsPostable: true, ParentId: root.Value.Id, Category: CostCodeCategories.Material));
-        Assert.True(child.IsSuccess, child.Error?.Code);
+        Assert.False(child.IsSuccess);
+        Assert.Equal(CoreErrorCodes.CostCodeIsPostable, child.Error!.Code);
 
         var reread = await service.GetAsync(root.Value.Id);
         Assert.True(reread.IsSuccess);
-        Assert.False(reread.Value.IsPostable);
-        Assert.Null(reread.Value.Category);
+        Assert.True(reread.Value.IsPostable);
+    }
+
+    [DockerFact]
+    public async Task Service_CodeEqualsPath_AndMoveRewritesTheSubtree()
+    {
+        await using var provider = BuildAppServiceProvider();
+        var tenantId = TenantId.New();
+        var actorId = Guid.NewGuid();
+
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenantId);
+        var service = scope.ServiceProvider.GetRequiredService<ICostCodeService>();
+
+        async Task<CostCodeSummary> Add(string code, Guid? parentId = null, bool postable = false)
+        {
+            var created = await service.CreateAsync(actorId, new CreateCostCodeRequest(
+                code, "كود", "Code", 1, postable, parentId,
+                postable ? CostCodeCategories.Material : null));
+            Assert.True(created.IsSuccess, created.Error?.Code);
+            return created.Value;
+        }
+
+        var first = await Add("07");
+        var second = await Add("08");
+        // A dotted code given with its parent is not prefixed twice.
+        var group = await Add("07.M", first.Id);
+        var leaf = await Add("010", group.Id, postable: true);
+        Assert.Equal("07.M", group.Path);
+        Assert.Equal("07.M.010", leaf.Code);
+        Assert.Equal("07.M.010", leaf.Path);
+
+        var cycle = await service.MoveAsync(first.Id, actorId, new MoveCostCodeRequest(group.Id));
+        Assert.Equal(CoreErrorCodes.CostCodeCycle, cycle.Error!.Code);
+        var underLeaf = await service.MoveAsync(second.Id, actorId, new MoveCostCodeRequest(leaf.Id));
+        Assert.Equal(CoreErrorCodes.CostCodeIsPostable, underLeaf.Error!.Code);
+
+        var moved = await service.MoveAsync(group.Id, actorId, new MoveCostCodeRequest(second.Id));
+
+        Assert.True(moved.IsSuccess, moved.Error?.Code);
+        Assert.Equal("08.M", moved.Value.Code);
+        Assert.Equal("08.M.010", (await service.GetAsync(leaf.Id)).Value.Path);
+        Assert.Empty((await service.GetUsageAsync(leaf.Id)).Value);
     }
 
     [DockerFact]

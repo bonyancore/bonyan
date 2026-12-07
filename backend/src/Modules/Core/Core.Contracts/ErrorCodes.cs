@@ -89,5 +89,6 @@ public static class CoreErrorCodes
     public const string CostCodeCategoryInvalid   = "core.cost_code_category_invalid";
     public const string CostCodeHasActiveChildren = "core.cost_code_has_active_children";
     public const string CostCodeInactive          = "core.cost_code_inactive";
+    public const string CostCodeInUse             = "core.cost_code_in_use";
     public const string CostCodeIsPostable        = "core.cost_code_is_postable";
 }

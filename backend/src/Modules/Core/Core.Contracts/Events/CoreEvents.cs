@@ -19,6 +19,15 @@ public sealed record PartyBlockedV1(
 public sealed record PartyBankAccountVerifiedV1(
     Guid PartyId, Guid BankAccountId, string Currency, bool IsPrimary) : IIntegrationEvent;
 
+[EventType("core.cost_code.created.v1")]
+public sealed record CostCodeCreatedV1(
+    Guid CostCodeId, string Code, string NameAr, string? Category,
+    Guid? TradeId, Guid? ParentId, bool IsPostable, string Path);
+
+[EventType("core.cost_code.updated.v1")]
+public sealed record CostCodeUpdatedV1(
+    Guid CostCodeId, string[] ChangedFields, bool IsActive, bool IsPostable, string Path);
+
 [EventType("core.project.created.v1")]
 public sealed record ProjectCreatedV1(
     Guid ProjectId, string Code, string NameAr, string ProjectType,

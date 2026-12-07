@@ -144,17 +144,7 @@ public sealed class CostCode : ITenantScopedEntity, IAuditableEntity, IConcurren
 
     public void Restore() => IsActive = true;
 
-    /// <summary>
-    /// Called when this code receives its first child: a parent is a grouping node,
-    /// so it stops being postable and loses its cost category.
-    /// </summary>
-    public void ClearPostable()
-    {
-        IsPostable = false;
-        Category = null;
-    }
-
-    /// <summary>Re-points the node after a move; the application layer recomputes path and level.</summary>
+    /// <summary>Re-points the node after a move; the application layer recomputes path and level. Code = path.</summary>
     public void Reparent(Guid? parentId, string path, int level)
     {
         if (parentId == Id)
@@ -168,6 +158,7 @@ public sealed class CostCode : ITenantScopedEntity, IAuditableEntity, IConcurren
 
         ParentId = parentId;
         Path = path.Trim();
+        Code = Path;
         Level = level;
     }
 

@@ -162,7 +162,7 @@ public sealed class CostCodeEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.NotNull(tree);
         Assert.Equal(2, tree.Count);
         Assert.Equal("07", tree[0].Code);
-        Assert.Equal("010", tree[1].Code);
+        Assert.Equal("07.010", tree[1].Code);
         Assert.Equal("07.010", tree[1].Path);
 
         // 7. Listing by parent returns only the child
@@ -171,7 +171,7 @@ public sealed class CostCodeEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var children = await childrenResponse.Content.ReadFromJsonAsync<List<CostCodeSummary>>();
         Assert.NotNull(children);
         Assert.Single(children);
-        Assert.Equal("010", children[0].Code);
+        Assert.Equal("07.010", children[0].Code);
 
         // 8. GET by id carries the ETag
         var getResponse = await client.GetAsync($"/api/v1/core/cost-codes/{child.Id}");
@@ -253,6 +253,6 @@ public sealed class CostCodeEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var activeCodes = await activeOnly.Content.ReadFromJsonAsync<List<CostCodeSummary>>();
         Assert.NotNull(activeCodes);
         Assert.Single(activeCodes);
-        Assert.Equal("010", activeCodes[0].Code);
+        Assert.Equal("07.010", activeCodes[0].Code);
     }
 }

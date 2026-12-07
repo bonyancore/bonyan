@@ -14,6 +14,7 @@ using Construction.Platform.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Construction.Core.Infrastructure;
 
@@ -78,7 +79,19 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IUnitService, UnitService>();
         services.AddScoped<IBudgetReferenceReader, References.BudgetReferenceReader>();
         services.AddScoped<IUnitConverter, UnitConverterAdapter>();
-        services.AddScoped<ICostCodeService, CostCodeService>();
+        services.AddScoped<ICostCodeService>(sp =>
+        {
+            var db = sp.GetRequiredService<CoreDbContext>();
+            var tenantContext = sp.GetRequiredService<ITenantContext>();
+            var clock = sp.GetRequiredService<IClock>();
+            return new CostCodeService(
+                db,
+                clock,
+                tenantContext,
+                sp.GetRequiredService<ILogger<CostCodeService>>(),
+                new EfOutboxWriter(db, tenantContext, clock),
+                sp.GetRequiredService<ReferenceUsageChecker>());
+        });
         services.AddScoped<ICostCodeDirectory, CostCodeDirectoryAdapter>();
         // Register outbox event types and application services
         services.AddSingleton<IOutboxEventTypeRegistration, CoreOutboxEventTypeRegistration>();
