@@ -796,6 +796,42 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyMergeJournal", b =>
+                {
+                    b.Property<Guid>("MergeLogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merge_log_id");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UndoReason")
+                        .HasColumnType("text")
+                        .HasColumnName("undo_reason");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undone_at");
+
+                    b.Property<Guid?>("UndoneBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("undone_by");
+
+                    b.HasKey("MergeLogId")
+                        .HasName("pk_party_merge_journal");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_party_merge_journal_tenant_id");
+
+                    b.ToTable("party_merge_journal", "core");
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyRole", b =>
                 {
                     b.Property<Guid>("Id")

@@ -102,6 +102,7 @@ public sealed class PartyBankAccount : ITenantScopedEntity, IAuditableEntity
         Status = BankAccountStatus.Inactive;
     }
 
+    public void MoveTo(Guid partyId) => PartyId = partyId;
     public void SetPrimary() => IsPrimary = true;
     public void ClearPrimary() => IsPrimary = false;
 

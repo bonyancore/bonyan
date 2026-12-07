@@ -75,7 +75,8 @@ public static class CoreInfrastructureRegistration
                 tenantContext,
                 // BR-COR-28: a merge can be undone for 90 days; configurable.
                 TimeSpan.FromHours(config.GetValue("Core:Parties:MergeUndoGraceHours", 90 * 24.0)),
-                new EfOutboxWriter(db, tenantContext, sp.GetRequiredService<IClock>()));
+                new EfOutboxWriter(db, tenantContext, sp.GetRequiredService<IClock>()),
+                sp.GetServices<IPartyMergeParticipant>());
         });
         services.AddDataProtection();
         services.AddSingleton<ISecretProtector, Construction.Core.Infrastructure.Security.DataProtectionSecretProtector>();

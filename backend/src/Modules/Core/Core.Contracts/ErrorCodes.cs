@@ -9,6 +9,9 @@ public static class CoreErrorCodes
     public const string PartyTypeInvalid = "core.party_type_invalid";
     public const string PartyDuplicate = "core.party_duplicate";
     public const string PartyActionInvalid = "core.party_action_invalid";
+    public const string MergeLogNotFound = "core.merge_log_not_found";
+    public const string MergeUndoExpired = "core.merge_undo_expired";
+    public const string MergeUndoUnavailable = "core.merge_undo_unavailable";
 
     // Project
     public const string ProjectNotFound = "core.project_not_found";

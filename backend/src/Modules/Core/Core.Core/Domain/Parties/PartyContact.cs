@@ -70,7 +70,9 @@ public sealed class PartyContact : ITenantScopedEntity, IAuditableEntity
         Language      = language;
     }
 
+    public void MoveTo(Guid partyId) => PartyId = partyId;
     public void Deactivate() => IsActive = false;
+    public void Activate() => IsActive = true;
     public void SetPrimary()  => IsPrimary = true;
     public void ClearPrimary() => IsPrimary = false;
 }
