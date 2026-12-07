@@ -10,6 +10,8 @@ internal sealed class CoreOutboxEventTypeRegistration : IOutboxEventTypeRegistra
         registry.RegisterEventType("core.party.created.v1", typeof(PartyCreatedV1));
         registry.RegisterEventType("core.party.updated.v1", typeof(PartyUpdatedV1));
         registry.RegisterEventType("core.party.blocked.v1", typeof(PartyBlockedV1));
+        registry.RegisterEventType("core.party.unblocked.v1", typeof(PartyUnblockedV1));
+        registry.RegisterEventType("core.party.merged.v1", typeof(PartyMergedV1));
         registry.RegisterEventType("core.party.bank_account_verified.v1", typeof(PartyBankAccountVerifiedV1));
         registry.RegisterEventType("core.cost_code.created.v1", typeof(CostCodeCreatedV1));
         registry.RegisterEventType("core.cost_code.updated.v1", typeof(CostCodeUpdatedV1));

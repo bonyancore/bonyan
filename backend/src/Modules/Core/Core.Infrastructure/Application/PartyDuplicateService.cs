@@ -18,7 +18,7 @@ internal sealed class PartyDuplicateService(
     ITenantContext tenant) : IPartyDuplicateService
 {
     /// <summary>Trigram similarity from which two different names are reported as name_similar.</summary>
-    private const double SimilarityThreshold = 0.55;
+    private const double SimilarityThreshold = 0.75;
     private const int MaxPairsPerRun = 500;
 
     public async Task<Result<IReadOnlyList<DuplicateCandidateSummary>>> ListAsync(

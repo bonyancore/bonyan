@@ -20,6 +20,7 @@ public sealed class CoreModule : IModule
         new(CorePermissions.PartyManage, "Manage party details, roles, identifiers, contacts and lifecycle"),
         new(CorePermissions.PartyApprove, "Approve or reject parties"),
         new(CorePermissions.PartyBlock, "Block parties"),
+        new(CorePermissions.PartyRequestBlock, "Ask for a party to be blocked"),
         new(CorePermissions.PartyMerge, "Merge parties and review duplicates"),
         new(CorePermissions.PartyBankView, "View party bank account numbers unmasked"),
         new(CorePermissions.ZoneView, "View project zones"),

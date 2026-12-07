@@ -33,6 +33,8 @@ public sealed class CoreEventSchemaTests
         { "core.work_package.updated.v1", new WorkPackageUpdatedV1(Id, Project, ["nameAr"], "active", null) },
         { "core.work_package.updated.v1 (status)", new WorkPackageUpdatedV1(Id, Project, ["status"], "on_hold", "active") },
         { "core.work_package.archived.v1", new WorkPackageArchivedV1(Id, Project, "PRJ-0001-WP-001") },
+        { "core.party.unblocked.v1", new PartyUnblockedV1(Id, DateTimeOffset.UtcNow) },
+        { "core.party.merged.v1", new PartyMergedV1(Id, Project, Id) },
         { "core.cost_code.created.v1", new CostCodeCreatedV1(Id, "07", "عزل", null, null, null, false, "07") },
         { "core.cost_code.created.v1 (leaf)", new CostCodeCreatedV1(Id, "07.010", "رول", "material", Id, Id, true, "07.010") },
         { "core.cost_code.updated.v1", new CostCodeUpdatedV1(Id, ["isActive"], false, true, "07.010") },

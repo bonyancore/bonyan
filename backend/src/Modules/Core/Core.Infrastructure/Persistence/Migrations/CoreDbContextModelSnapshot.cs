@@ -510,6 +510,64 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyBlockHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("ReasonCode")
+                        .HasColumnType("text")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("ReasonText")
+                        .HasColumnType("text")
+                        .HasColumnName("reason_text");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("Scope")
+                        .HasColumnType("text")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_party_block_history");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_party_block_history_party_id");
+
+                    b.HasIndex("TenantId", "PartyId", "At")
+                        .HasDatabaseName("ix_party_block_history_tenant_id_party_id_at");
+
+                    b.ToTable("party_block_history", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_party_block_history_action", "action IN ('block','unblock','request_block')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyContact", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1637,6 +1695,16 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ReplacesId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_party_bank_accounts_party_bank_accounts_replaces_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyBlockHistory", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_party_block_history_parties_party_id");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyContact", b =>

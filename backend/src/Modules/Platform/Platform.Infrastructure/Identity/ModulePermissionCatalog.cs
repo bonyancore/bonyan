@@ -27,6 +27,7 @@ public static class ModulePermissionCatalog
             ["core.party.manage"] = ["tenant_admin", "owner_executive", "procurement_officer"],
             ["core.party.approve"] = ["tenant_admin", "owner_executive"],
             ["core.party.block"] = ["tenant_admin", "owner_executive"],
+            ["core.party.request_block"] = ["tenant_admin", "owner_executive", "procurement_officer", "project_manager"],
             ["core.party.merge"] = ["tenant_admin", "owner_executive"],
             ["core.party.bank_view"] = ["tenant_admin", "owner_executive", "finance_controller"],
             ["core.zone.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
@@ -70,6 +71,7 @@ public static class ModulePermissionCatalog
         new("core.party.manage", "core", "party", "manage", "إدارة الأطراف", "Manage Parties", "Manage party details and related records"),
         new("core.party.approve", "core", "party", "approve", "اعتماد الأطراف", "Approve Parties", "Approve or reject parties"),
         new("core.party.block", "core", "party", "block", "حظر الأطراف", "Block Parties", "Block parties"),
+        new("core.party.request_block", "core", "party", "request_block", "طلب حظر طرف", "Request Party Block", "Ask for a party to be blocked"),
         new("core.party.merge", "core", "party", "merge", "دمج الأطراف", "Merge Parties", "Merge parties and review duplicate candidates", IsSensitive: true),
         new("core.party.bank_view", "core", "party", "bank_view", "عرض أرقام الحسابات البنكية", "View Party Bank Account Numbers", "View party bank account numbers unmasked", IsSensitive: true),
         new(

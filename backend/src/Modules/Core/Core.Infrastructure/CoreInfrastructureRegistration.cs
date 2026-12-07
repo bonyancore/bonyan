@@ -51,7 +51,8 @@ public static class CoreInfrastructureRegistration
                 tenantContext,
                 sp.GetRequiredService<IPartyDuplicateService>(),
                 // "Tenant config" (plan §Party.Create): until a tenant-settings store exists this is an application setting.
-                config.GetValue("Core:Parties:RequireReview", true));
+                config.GetValue("Core:Parties:RequireReview", false),
+                clock);
         });
         services.AddScoped<Construction.Core.Contracts.Queries.IPartyDirectory, PartyDirectoryAdapter>();
         services.AddScoped<IPartyBankAccountService>(sp =>
@@ -65,11 +66,17 @@ public static class CoreInfrastructureRegistration
                 new EfOutboxWriter(db, tenantContext, sp.GetRequiredService<IClock>()),
                 tenantContext);
         });
-        services.AddScoped<IPartyMergeService>(sp => new PartyMergeService(
-            sp.GetRequiredService<CoreDbContext>(),
-            sp.GetRequiredService<ITenantContext>(),
-            // Spec: merge undo grace period, 24h by default and configurable.
-            TimeSpan.FromHours(config.GetValue("Core:Parties:MergeUndoGraceHours", 24.0))));
+        services.AddScoped<IPartyMergeService>(sp =>
+        {
+            var db = sp.GetRequiredService<CoreDbContext>();
+            var tenantContext = sp.GetRequiredService<ITenantContext>();
+            return new PartyMergeService(
+                db,
+                tenantContext,
+                // BR-COR-28: a merge can be undone for 90 days; configurable.
+                TimeSpan.FromHours(config.GetValue("Core:Parties:MergeUndoGraceHours", 90 * 24.0)),
+                new EfOutboxWriter(db, tenantContext, sp.GetRequiredService<IClock>()));
+        });
         services.AddDataProtection();
         services.AddSingleton<ISecretProtector, Construction.Core.Infrastructure.Security.DataProtectionSecretProtector>();
         services.AddScoped<ReferenceUsageChecker>();

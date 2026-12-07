@@ -15,6 +15,12 @@ public sealed record PartyUpdatedV1(
 public sealed record PartyBlockedV1(
     Guid PartyId, string Scope, string ReasonCode) : IIntegrationEvent;
 
+[EventType("core.party.unblocked.v1")]
+public sealed record PartyUnblockedV1(Guid PartyId, DateTimeOffset UnblockedAt) : IIntegrationEvent;
+
+[EventType("core.party.merged.v1")]
+public sealed record PartyMergedV1(Guid FromPartyId, Guid ToPartyId, Guid MergeLogId) : IIntegrationEvent;
+
 [EventType("core.party.bank_account_verified.v1")]
 public sealed record PartyBankAccountVerifiedV1(
     Guid PartyId, Guid BankAccountId, string Currency, bool IsPrimary) : IIntegrationEvent;

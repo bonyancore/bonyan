@@ -26,7 +26,13 @@ public sealed record UpdatePartyRequest(
     int? PaymentTermsDays = null, decimal? CreditLimitAmount = null,
     string? Notes = null);
 
-public sealed record BlockPartyRequest(string Scope, string ReasonCode);
+public sealed record BlockPartyRequest(string Scope, string ReasonCode, string? Reason = null);
+
+/// <summary>Asks someone who may block parties to do so; the party stays active.</summary>
+public sealed record RequestPartyBlockRequest(string Reason, string? ReasonCode = null, string? Scope = null);
+
+public sealed record PartyBlockHistoryEntry(
+    Guid Id, string Action, string? Scope, string? ReasonCode, string? ReasonText, Guid ActorId, DateTimeOffset At);
 
 public sealed record UnblockPartyRequest(string Reason);
 
