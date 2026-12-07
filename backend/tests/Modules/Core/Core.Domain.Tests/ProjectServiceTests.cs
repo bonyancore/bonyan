@@ -216,6 +216,12 @@ public sealed class ProjectServiceTests : IDisposable
         _tenantContextMock.Setup(x => x.Current).Returns(tenantId);
         _clockMock.Setup(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
         _dbContext.Projects.Add(project);
+        // Readiness (COR-109) needs at least one work package.
+        var workPackage = Construction.Core.Core.Domain.WorkPackages.WorkPackage.Create(
+            Guid.NewGuid(), tenantId, projectId, project.Status, Guid.NewGuid(), "WP-1", "بند", "Item",
+            Construction.Core.Core.Domain.WorkPackages.ProgressMethod.Quantity, isTimeRelated: false);
+        workPackage.CreatedAt = workPackage.UpdatedAt = DateTime.UtcNow;
+        _dbContext.WorkPackages.Add(workPackage);
         await _dbContext.SaveChangesAsync();
 
         var result = await _service.ActivateAsync(projectId, actorId, request);

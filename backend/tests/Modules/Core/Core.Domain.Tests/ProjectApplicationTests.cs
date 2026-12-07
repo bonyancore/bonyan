@@ -77,12 +77,71 @@ public sealed class ProjectApplicationTests : IDisposable
         return p;
     }
 
+    private async Task AddWorkPackageAsync(Project p)
+    {
+        var wp = Construction.Core.Core.Domain.WorkPackages.WorkPackage.Create(
+            Guid.NewGuid(), _tenantId, p.Id, p.Status, Guid.NewGuid(), $"{p.Code}-WP-001", "بند", "Item",
+            Construction.Core.Core.Domain.WorkPackages.ProgressMethod.Quantity, isTimeRelated: false);
+        wp.CreatedAt = wp.UpdatedAt = DateTime.UtcNow;
+        _db.WorkPackages.Add(wp);
+        await _db.SaveChangesAsync();
+    }
+
+    // ---------- readiness and override (COR-109) ----------
+
+    [Fact]
+    public async Task Activate_WithOpenBlocker_IsRefused_AndPublishesNothing()
+    {
+        var p = await SeedAsync("PRJ-R1");
+
+        var result = await _service.ActivateAsync(p.Id, _actor, new ActivateProjectRequest(new DateOnly(2027, 1, 10)));
+
+        Assert.Equal(CoreErrorCodes.ProjectNotReady, result.Error.Code);
+        Assert.Contains("core.at_least_one_wp", result.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_published);
+    }
+
+    [Fact]
+    public async Task Activate_OverrideWithoutPermissionOrReason_IsRefused()
+    {
+        var p = await SeedAsync("PRJ-R2");
+        var date = new DateOnly(2027, 1, 10);
+
+        var noPermission = await _service.ActivateAsync(
+            p.Id, _actor, new ActivateProjectRequest(date, "owner asked", BlockerOverride: true));
+        Assert.Equal(CoreErrorCodes.ProjectOverrideNotAllowed, noPermission.Error.Code);
+
+        _db.ChangeTracker.Clear();
+        var noReason = await _service.ActivateAsync(
+            p.Id, _actor, new ActivateProjectRequest(date, null, BlockerOverride: true), mayOverrideBlockers: true);
+        Assert.Equal(CoreErrorCodes.ProjectOverrideReasonRequired, noReason.Error.Code);
+    }
+
+    [Fact]
+    public async Task Activate_AllowedOverride_RecordsWhoAndWhy_AndTheEventSaysSo()
+    {
+        var p = await SeedAsync("PRJ-R3");
+
+        var result = await _service.ActivateAsync(
+            p.Id, _actor, new ActivateProjectRequest(new DateOnly(2027, 1, 10), "owner asked", BlockerOverride: true),
+            mayOverrideBlockers: true);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        var evt = Assert.Single(_published.OfType<ProjectActivatedV1>());
+        Assert.True(evt.GoLiveOverridden);
+        Assert.Equal(["core.at_least_one_wp"], evt.OverriddenCheckKeys);
+        var stored = _db.Projects.Single(x => x.Id == p.Id);
+        Assert.Equal("owner asked", stored.GoLiveOverrideReason);
+        Assert.Equal(_actor, stored.GoLiveOverrideBy);
+    }
+
     // ---------- events ----------
 
     [Fact]
     public async Task Activate_PublishesProjectActivatedV1()
     {
         var p = await SeedAsync("PRJ-A");
+        await AddWorkPackageAsync(p);
 
         var result = await _service.ActivateAsync(p.Id, _actor, new ActivateProjectRequest(new DateOnly(2027, 1, 10)));
 

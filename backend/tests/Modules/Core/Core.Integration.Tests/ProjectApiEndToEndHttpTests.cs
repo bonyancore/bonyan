@@ -89,7 +89,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     [
         CorePermissions.ProjectCreate, CorePermissions.ProjectView, CorePermissions.ProjectManage,
         CorePermissions.ProjectClose, CorePermissions.ProjectReopen,
-        CorePermissions.WorkPackageView, CorePermissions.WorkPackageManage, CorePermissions.PartyCreate,
+        CorePermissions.WorkPackageView, CorePermissions.WorkPackageManage, CorePermissions.PartyCreate, CorePermissions.ProjectActivateOverride,
     ];
 
     [DockerFact]
@@ -215,6 +215,10 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             return response.Headers.ETag!.Tag;
         }
 
+        var workPackage = await client.PostAsJsonAsync("/api/v1/core/work-packages", new CreateWorkPackageRequest(
+            project.Id, Guid.NewGuid(), "بند", "Item", "quantity", false));
+        Assert.Equal(HttpStatusCode.Created, workPackage.StatusCode);
+
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         await Step("activate", new ActivateProjectRequest(today));
         await Step("hold", new ProjectStateActionRequest("rain"));
@@ -227,6 +231,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Equal(
             [
                 "core.project.created.v1",
+                "core.work_package.created.v1",
                 "core.project.activated.v1",
                 "core.project.status_changed.v1", // hold
                 "core.project.status_changed.v1", // resume
@@ -250,7 +255,8 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var etag = (await client.GetAsync(projectUrl)).Headers.ETag!.Tag;
         var activate = await client.SendAsync(WithIfMatch(
             HttpMethod.Post, $"{projectUrl}/activate", etag,
-            new ActivateProjectRequest(DateOnly.FromDateTime(DateTime.UtcNow))));
+            new ActivateProjectRequest(
+                DateOnly.FromDateTime(DateTime.UtcNow), "work packages follow", BlockerOverride: true)));
         Assert.Equal(HttpStatusCode.OK, activate.StatusCode);
 
         var created = new List<WorkPackageSummary>();

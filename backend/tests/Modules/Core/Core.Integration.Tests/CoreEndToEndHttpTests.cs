@@ -693,7 +693,8 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             CorePermissions.ProjectManage,
             CorePermissions.WorkPackageView,
             CorePermissions.WorkPackageManage,
-            CorePermissions.PartyCreate);
+            CorePermissions.PartyCreate,
+            CorePermissions.ProjectActivateOverride);
 
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -783,7 +784,8 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             $"/api/v1/core/projects/{createdProject.Id}/activate");
         validActivateReq.Headers.TryAddWithoutValidation("If-Match", initialProjectEtag!);
         validActivateReq.Content = JsonContent.Create(
-            new ActivateProjectRequest(DateOnly.FromDateTime(DateTime.UtcNow.Date)));
+            new ActivateProjectRequest(
+            DateOnly.FromDateTime(DateTime.UtcNow.Date), "work packages follow", BlockerOverride: true));
 
         var validActivateResp = await client.SendAsync(validActivateReq);
         Assert.Equal(HttpStatusCode.OK, validActivateResp.StatusCode);
