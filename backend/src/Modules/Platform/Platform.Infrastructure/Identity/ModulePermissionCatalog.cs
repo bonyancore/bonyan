@@ -42,6 +42,12 @@ public static class ModulePermissionCatalog
             ["core.unit.manage"] = ["tenant_admin", "owner_executive", "project_manager", "cost_qs_engineer"],
             ["core.cost_code.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "estimator"],
             ["core.cost_code.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer", "finance_controller"],
+            ["core.material.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.material.create"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "procurement_officer", "cost_qs_engineer", "estimator"],
+            ["core.material.manage"] = ["tenant_admin", "owner_executive", "procurement_officer", "cost_qs_engineer"],
+            ["core.material.manage_catalog"] = ["tenant_admin", "owner_executive", "cost_qs_engineer"],
+            ["core.material.approve"] = ["tenant_admin", "owner_executive", "procurement_officer", "cost_qs_engineer"],
+            ["core.material.merge"] = ["tenant_admin"],
             ["cost.budget.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
             ["cost.budget.create"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
             ["cost.budget.update"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
@@ -132,6 +138,24 @@ public static class ModulePermissionCatalog
         new(
             "core.cost_code.manage", "core", "cost_code", "manage",
             "إدارة أكواد التكلفة", "Manage Cost Codes", "Create, update, deactivate, and reactivate cost codes"),
+        new(
+            "core.material.view", "core", "material", "view",
+            "عرض المواد", "View Materials", "View the material catalog, categories and aliases"),
+        new(
+            "core.material.create", "core", "material", "create",
+            "إنشاء مادة", "Create Material", "Create materials and add aliases"),
+        new(
+            "core.material.manage", "core", "material", "manage",
+            "إدارة المواد", "Manage Materials", "Deactivate and reactivate materials and remove aliases"),
+        new(
+            "core.material.manage_catalog", "core", "material", "manage_catalog",
+            "إدارة كتالوج المواد", "Manage Material Catalog", "Manage material categories and their specs schema"),
+        new(
+            "core.material.approve", "core", "material", "approve",
+            "اعتماد مادة", "Approve Material", "Approve materials that are pending review"),
+        new(
+            "core.material.merge", "core", "material", "merge",
+            "دمج المواد", "Merge Materials", "Merge a duplicate material into another one"),
         new(
             "cost.budget.view", "cost", "budget", "view",
             "عرض الموازنات", "View Project Budgets", "View budget versions, their lines and status"),

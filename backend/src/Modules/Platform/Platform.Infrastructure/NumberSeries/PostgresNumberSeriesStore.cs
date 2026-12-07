@@ -315,6 +315,7 @@ public sealed class PostgresNumberSeriesStore : INumberSeriesStore
                 ('BUD', 'موازنة',                'Budget',                      'BUD', 4, 'tenant',  '{prefix}-{seq}'),
                 ('PRJ', 'مشروع',                 'Project',                     'PRJ', 4, 'tenant',  '{prefix}-{seq}'),
                 ('PTY', 'طرف',                    'Party',                       'PTY', 4, 'tenant',  '{prefix}-{seq}'),
+                ('MAT', 'مادة',                   'Material',                    'MAT', 4, 'tenant',  '{prefix}-{seq}'),
                 ('PLN_PE', 'تسجيل تقدم',          'Progress entry',              'PE',  5, 'tenant',  '{prefix}-{seq}'),
                 ('PLN_SR', 'طلب موقع',             'Site request',                'SR',  4, 'tenant',  '{prefix}-{seq}'),
                 ('PLN_DR', 'تقرير يومي',           'Daily report',                'DR',  4, 'tenant',  '{prefix}-{seq}')

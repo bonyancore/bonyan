@@ -22,6 +22,20 @@ internal sealed class CorePlatformGateway(
         return number.Number;
     }
 
+    public async Task<string> AllocateMaterialNumberAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid recordId,
+        CancellationToken cancellationToken = default)
+    {
+        await series.EnsureDefaultsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var number = await numbers.AllocateAsync(
+            connection, transaction,
+            new NumberRequest("MAT", EntityType: "core.material", EntityId: recordId),
+            cancellationToken).ConfigureAwait(false);
+        return number.Number;
+    }
+
     public async Task<string> AllocateProjectNumberAsync(
         DbConnection connection,
         DbTransaction transaction,

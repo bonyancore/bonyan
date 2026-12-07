@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Construction.Messaging;
 
 namespace Construction.Core.Contracts.Events;
@@ -29,3 +30,28 @@ public sealed record WorkPackageCreatedV1(
     Guid WorkPackageId, Guid ProjectId, Guid TradeId, Guid? ZoneId,
     string Code, string NameAr, string Status,
     string ProgressMethod, bool IsTimeRelated) : IIntegrationEvent;
+
+[EventType("core.material.created.v1")]
+public sealed record MaterialCreatedV1(
+    Guid MaterialId, string Code, string NameAr, Guid CategoryId,
+    string BaseUnitCode, string Status, int ValidityDays) : IIntegrationEvent
+{
+    [JsonIgnore]
+    public Guid AggregateId => MaterialId;
+}
+
+[EventType("core.material.updated.v1")]
+public sealed record MaterialUpdatedV1(
+    Guid MaterialId, string[] ChangedFields, string Status, int ValidityDays) : IIntegrationEvent
+{
+    [JsonIgnore]
+    public Guid AggregateId => MaterialId;
+}
+
+[EventType("core.material.merged.v1")]
+public sealed record MaterialMergedV1(
+    Guid FromMaterialId, Guid ToMaterialId, Guid MergeLogId) : IIntegrationEvent
+{
+    [JsonIgnore]
+    public Guid AggregateId => FromMaterialId;
+}
