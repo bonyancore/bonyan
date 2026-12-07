@@ -15,6 +15,9 @@ public sealed class PartyScope : ITenantScopedEntity
     public Guid? TradeId { get; private set; }
     public Guid? MaterialCategoryId { get; private set; }
 
+    /// <summary>Re-points the scope to the party that survives a merge (or back on undo).</summary>
+    public void MoveTo(Guid partyId) => PartyId = partyId;
+
     public static PartyScope Create(TenantId tenantId, Guid partyId, Guid? tradeId, Guid? materialCategoryId)
     {
         tenantId.EnsureValid();
