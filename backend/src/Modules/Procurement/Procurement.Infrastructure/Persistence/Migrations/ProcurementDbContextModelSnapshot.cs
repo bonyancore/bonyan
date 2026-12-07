@@ -64,6 +64,13 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("notes");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("manual")
+                        .HasColumnName("origin");
+
                     b.Property<string>("PrNumber")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -77,6 +84,19 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
+
+                    b.Property<Guid?>("SiteRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_request_id");
+
+                    b.Property<Guid?>("ConfirmedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("confirmed_by");
+
+                    b.Property<bool>("IsDuplicate")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_duplicate");
 
                     b.Property<string>("RejectionReason")
                         .HasColumnType("text")
@@ -129,12 +149,19 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_purchase_requests_tenant_pr_number")
                         .HasFilter("pr_number IS NOT NULL");
 
+                    b.HasIndex("TenantId", "SiteRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_purchase_requests_tenant_site_request")
+                        .HasFilter("site_request_id IS NOT NULL");
+
                     b.HasIndex("TenantId", "ProjectId", "Status")
                         .HasDatabaseName("ix_purchase_requests_tenant_project_status");
 
                     b.ToTable("purchase_requests", "procurement", t =>
                         {
                             t.HasCheckConstraint("ck_purchase_requests_budget_result", "budget_result IS NULL OR budget_result IN ('within_budget', 'soft_overrun', 'hard_block', 'not_checked')");
+
+                            t.HasCheckConstraint("ck_purchase_requests_origin", "origin IN ('manual', 'site_request')");
 
                             t.HasCheckConstraint("ck_purchase_requests_status", "status IN ('draft', 'submitted', 'rejected', 'approved', 'partly_ordered', 'ordered', 'partly_delivered', 'delivered', 'closed', 'cancelled')");
                         });
@@ -281,11 +308,17 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "PurchaseRequestId", "Id")
                         .HasName("pk_purchase_request_lines");
 
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_purchase_request_lines_tenant_id_id");
+
                     b.HasIndex("TenantId", "MaterialId")
                         .HasDatabaseName("ix_purchase_request_lines_tenant_material");
 
-                    b.HasIndex("TenantId", "PurchaseRequestId", "DuplicateOfItemId")
-                        .HasDatabaseName("ix_purchase_request_lines_tenant_id_purchase_request_id_duplic");
+                    b.HasIndex("TenantId", "DuplicateOfItemId")
+                        .HasDatabaseName("ix_purchase_request_lines_tenant_duplicate_of_item");
+
+                    b.HasIndex("TenantId", "WorkPackageId", "CreatedAt")
+                        .HasDatabaseName("ix_purchase_request_lines_tenant_work_package_created");
 
                     b.HasIndex("TenantId", "PurchaseRequestId", "Status")
                         .HasDatabaseName("ix_purchase_request_lines_tenant_request_status");
@@ -306,6 +339,63 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Procurement.Infrastructure.ReadModels.WorkPackageReadModel", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WorkPackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_package_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("IsTimeRelated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_time_related");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("ProgressMethod")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("progress_method");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.Property<Guid?>("ZoneId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("zone_id");
+
+                    b.HasKey("TenantId", "WorkPackageId")
+                        .HasName("pk_rm_work_packages");
+
+                    b.HasIndex("TenantId", "ProjectId", "Code")
+                        .HasDatabaseName("ix_procurement_rm_work_packages_tenant_project_code");
+
+                    b.ToTable("rm_work_packages", "procurement");
+                });
+
             modelBuilder.Entity("Construction.Procurement.Core.Domain.PurchaseRequests.PurchaseRequestItem", b =>
                 {
                     b.HasOne("Construction.Procurement.Core.Domain.PurchaseRequests.PurchaseRequest", null)
@@ -318,9 +408,10 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
 
                     b.HasOne("Construction.Procurement.Core.Domain.PurchaseRequests.PurchaseRequestItem", null)
                         .WithMany()
-                        .HasForeignKey("TenantId", "PurchaseRequestId", "DuplicateOfItemId")
+                        .HasForeignKey("TenantId", "DuplicateOfItemId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_purchase_request_lines_purchase_request_lines_tenant_id_pur");
+                        .HasConstraintName("fk_purchase_request_lines_duplicate_source");
                 });
 
             modelBuilder.Entity("Construction.Procurement.Core.Domain.PurchaseRequests.PurchaseRequest", b =>

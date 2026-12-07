@@ -16,6 +16,7 @@ public sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Purc
             table.HasCheckConstraint(
                 "ck_purchase_requests_budget_result",
                 "budget_result IS NULL OR budget_result IN ('within_budget', 'soft_overrun', 'hard_block', 'not_checked')");
+            table.HasCheckConstraint("ck_purchase_requests_origin", "origin IN ('manual', 'site_request')");
         });
 
         builder.HasKey(request => request.Id);
@@ -24,8 +25,12 @@ public sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Purc
         builder.Property(request => request.Id).ValueGeneratedNever();
         builder.Property(request => request.TenantId).IsRequired();
         builder.Property(request => request.ProjectId).IsRequired();
+        builder.Property(request => request.Origin).HasMaxLength(20).HasDefaultValue("manual").IsRequired();
+        builder.Property(request => request.SiteRequestId);
         builder.Property(request => request.PrNumber).HasMaxLength(50);
         builder.Property(request => request.RequestedBy);
+        builder.Property(request => request.ConfirmedBy);
+        builder.Property(request => request.IsDuplicate).HasDefaultValue(false).IsRequired();
         builder.Property(request => request.Currency).HasMaxLength(3);
         builder.Property(request => request.Priority).HasMaxLength(20);
         builder.Property(request => request.Notes);
@@ -54,6 +59,10 @@ public sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Purc
             .IsUnique()
             .HasFilter("pr_number IS NOT NULL")
             .HasDatabaseName("ux_purchase_requests_tenant_pr_number");
+        builder.HasIndex(request => new { request.TenantId, request.SiteRequestId })
+            .IsUnique()
+            .HasFilter("site_request_id IS NOT NULL")
+            .HasDatabaseName("ux_purchase_requests_tenant_site_request");
         builder.HasIndex(request => new { request.TenantId, request.CreatedAt, request.Id })
             .IsDescending(false, true, true)
             .HasDatabaseName("ix_purchase_requests_tenant_created_id");
