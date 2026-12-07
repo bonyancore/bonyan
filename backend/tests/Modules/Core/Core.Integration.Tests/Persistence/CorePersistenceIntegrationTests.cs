@@ -160,7 +160,7 @@ public sealed class CorePersistenceIntegrationTests(CorePostgresFixture fixture)
             ProjectType.Commercial,
             "SAR",
             nameEn: $"Project {code}",
-            clientPartyId: clientPartyId ?? Guid.NewGuid(),
+            clientPartyId: clientPartyId,
             plannedStartDate: start ?? new DateOnly(2026, 1, 1),
             plannedEndDate: end ?? new DateOnly(2026, 12, 31));
     }
@@ -230,7 +230,8 @@ public sealed class CorePersistenceIntegrationTests(CorePostgresFixture fixture)
     {
         await using var provider = BuildAppServiceProvider();
         var tenantId = TenantId.New();
-        var clientId = Guid.NewGuid();
+        var clientParty = TestParties.New(tenantId);
+        var clientId = clientParty.Id;
         var tradeId = Guid.NewGuid();
         var zoneId = Guid.NewGuid();
         var responsibleId = Guid.NewGuid();
@@ -264,6 +265,8 @@ public sealed class CorePersistenceIntegrationTests(CorePostgresFixture fixture)
         {
             var zone = ProjectZone.Create(
                 zoneId, tenantId, project.Id, "ZN-RT", "منطقة الاختبار", ZoneType.Building, "/ZN-RT", 1, 1);
+            db.Parties.Add(clientParty);
+            await db.SaveChangesAsync();
             db.Projects.Add(project);
             db.Zones.Add(zone);
             db.WorkPackages.Add(wp);

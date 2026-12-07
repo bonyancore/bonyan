@@ -82,8 +82,10 @@ public sealed class ProjectDetailsPersistenceTests(CorePostgresFixture fixture)
         await using var provider = BuildAppServiceProvider();
         var tenant = TenantId.New();
         var project = NewProject(tenant);
-        var client = Guid.NewGuid();
-        var consultant = Guid.NewGuid();
+        var clientParty = TestParties.New(tenant);
+        var consultantParty = TestParties.New(tenant);
+        var client = clientParty.Id;
+        var consultant = consultantParty.Id;
         var vat = Guid.NewGuid();
         var template = Guid.NewGuid();
         var admin = Guid.NewGuid();
@@ -111,6 +113,8 @@ public sealed class ProjectDetailsPersistenceTests(CorePostgresFixture fixture)
 
         using (OpenTenantScope(provider, tenant, out var db))
         {
+            db.Parties.AddRange(clientParty, consultantParty);
+            await db.SaveChangesAsync();
             db.Projects.Add(project);
             await db.SaveChangesAsync();
         }

@@ -29,6 +29,9 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
 
     private static async Task<Project> SeedSetupProjectAsync(CoreDbContext db, TenantId tenantId)
     {
+        var clientParty = TestParties.New(tenantId);
+        db.Parties.Add(clientParty);
+        await db.SaveChangesAsync();
         var code = $"PRJ-WP-{Guid.NewGuid():N}"[..16];
         var project = Project.Create(
             Guid.NewGuid(),
@@ -37,7 +40,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
             "مشروع تكامل تجريبي",
             ProjectType.Infrastructure,
             "USD",
-            clientPartyId: Guid.NewGuid(),
+            clientPartyId: clientParty.Id,
             plannedStartDate: DateOnly.FromDateTime(DateTime.Today),
             plannedEndDate: DateOnly.FromDateTime(DateTime.Today.AddDays(30)));
         project.CreatedAt = DateTime.UtcNow;

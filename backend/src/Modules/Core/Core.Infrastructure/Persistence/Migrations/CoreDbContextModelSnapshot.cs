@@ -1015,6 +1015,9 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClientPartyId")
                         .HasDatabaseName("ix_projects_client_party_id");
 
+                    b.HasIndex("ConsultantPartyId")
+                        .HasDatabaseName("ix_projects_consultant_party_id");
+
                     b.HasIndex("CreatedAt", "Id")
                         .IsDescending()
                         .HasDatabaseName("ix_projects_created_at_id");
@@ -1667,6 +1670,21 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_party_roles_parties_tenant_id_party_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Projects.Project", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("ClientPartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_projects_client_party");
+
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("ConsultantPartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_projects_consultant_party");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Units.Unit", b =>

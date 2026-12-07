@@ -106,7 +106,16 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
             .IsUnique()
             .HasFilter("origin_type <> 'manual'");
         b.HasIndex(p => new { p.Status, p.PlannedEndDate });
+        // The client and consultant must be real parties (COR-103 validates them for a friendly error;
+        // the foreign keys keep a bypassing writer from storing a dangling id).
+        b.HasOne<Construction.Core.Core.Domain.Parties.Party>().WithMany()
+            .HasForeignKey(p => p.ClientPartyId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_projects_client_party");
+        b.HasOne<Construction.Core.Core.Domain.Parties.Party>().WithMany()
+            .HasForeignKey(p => p.ConsultantPartyId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_projects_consultant_party");
         b.HasIndex(p => p.ClientPartyId);
+        b.HasIndex(p => p.ConsultantPartyId);
         b.HasIndex(p => new { p.CreatedAt, p.Id }).IsDescending();
     }
 }
