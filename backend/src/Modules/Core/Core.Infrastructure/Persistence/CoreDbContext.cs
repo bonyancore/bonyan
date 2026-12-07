@@ -1,6 +1,7 @@
 using Construction.Core.Core.Domain.CostCodes;
 using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Core.Domain.Trades;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Core.Domain.WorkPackages;
 using Construction.Core.Core.Domain.Zones;
@@ -28,6 +29,12 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<UnitConversion> UnitConversions => Set<UnitConversion>();
     public DbSet<CostCode> CostCodes => Set<CostCode>();
+    public DbSet<Trade> Trades => Set<Trade>();
+    public DbSet<TradeTemplate> TradeTemplates => Set<TradeTemplate>();
+    public DbSet<TradeTemplateItem> TradeTemplateItems => Set<TradeTemplateItem>();
+    public DbSet<ProjectAppliedTemplate> ProjectAppliedTemplates => Set<ProjectAppliedTemplate>();
+    public DbSet<ProjectSetupStep> ProjectSetupSteps => Set<ProjectSetupStep>();
+    public DbSet<ProjectReadinessCheck> ProjectReadinessChecks => Set<ProjectReadinessCheck>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
