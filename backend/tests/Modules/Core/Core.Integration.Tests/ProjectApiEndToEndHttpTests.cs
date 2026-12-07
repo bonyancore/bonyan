@@ -312,4 +312,31 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Equal(3, types.Count(t => t == "core.work_package.updated.v1"));
         Assert.Equal(1, types.Count(t => t == "core.work_package.archived.v1"));
     }
+
+    [DockerFact]
+    public async Task ConcurrentWorkPackageCreates_GetDistinctSequentialCodes()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, userId, token) = await CoreEndToEndHttpTests.SeedTenantUserAsync(factory.Services, AllPermissions);
+        var client = Auth(factory, token);
+
+        var project = await CreateProjectAsync(client, "مشروع التزامن");
+        await CoreEndToEndHttpTests.SeedProjectMemberAsync(factory.Services, tenantId, project.Id, userId);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => client.PostAsJsonAsync(
+            "/api/v1/core/work-packages",
+            new CreateWorkPackageRequest(project.Id, Guid.NewGuid(), $"بند {i}", $"Item {i}", "quantity", false))));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.Created, r.StatusCode));
+        var codes = new List<string>();
+        foreach (var r in responses)
+        {
+            codes.Add((await r.Content.ReadFromJsonAsync<WorkPackageSummary>())!.Code);
+        }
+
+        Assert.Equal(8, codes.Distinct().Count());
+        Assert.Equal(
+            Enumerable.Range(1, 8).Select(n => $"{project.Code}-WP-{n:D3}"),
+            codes.Order());
+    }
 }

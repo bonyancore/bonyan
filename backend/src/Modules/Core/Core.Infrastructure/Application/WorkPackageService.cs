@@ -70,6 +70,15 @@ internal sealed class WorkPackageService(
                 return Result.Failure<WorkPackageSummary>(references);
             }
 
+            // Serialise concurrent creates on the project row so two requests cannot read the same count
+            // and allocate the same code (the unique index would reject one of them with a 409).
+            if (db.Database.IsNpgsql())
+            {
+                await db.Database
+                    .ExecuteSqlInterpolatedAsync($"SELECT 1 FROM core.projects WHERE id = {request.ProjectId} FOR UPDATE", ct)
+                    .ConfigureAwait(false);
+            }
+
             var workPackageCount = await db.WorkPackages
                 .CountAsync(wp => wp.ProjectId == request.ProjectId, ct)
                 .ConfigureAwait(false);
