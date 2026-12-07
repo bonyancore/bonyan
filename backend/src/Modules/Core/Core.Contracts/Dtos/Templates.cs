@@ -41,6 +41,8 @@ public sealed record SetupStepSummary(
     string StepKey, string Status,
     DateTimeOffset? CompletedAt);
 
+public sealed record SkipSetupStepRequest(string Reason);
+
 public sealed record ReadinessSummary(
     bool CanActivate, bool HasBlockers,
     List<ReadinessCheckResult> Checks);

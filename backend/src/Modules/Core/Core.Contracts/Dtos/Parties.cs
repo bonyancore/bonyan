@@ -31,6 +31,10 @@ public sealed record BlockPartyRequest(string Scope, string ReasonCode, string? 
 /// <summary>Asks someone who may block parties to do so; the party stays active.</summary>
 public sealed record RequestPartyBlockRequest(string Reason, string? ReasonCode = null, string? Scope = null);
 
+public sealed record SetPartyTradeScopesRequest(IReadOnlyList<Guid> TradeIds);
+
+public sealed record PartyScopesResponse(Guid PartyId, IReadOnlyList<Guid> TradeIds);
+
 public sealed record PartyBlockHistoryEntry(
     Guid Id, string Action, string? Scope, string? ReasonCode, string? ReasonText, Guid ActorId, DateTimeOffset At);
 

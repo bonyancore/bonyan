@@ -182,6 +182,81 @@ internal sealed class WorkPackageService(
         }
     }
 
+    public async Task<Result<WorkPackageCostCodesResponse>> SetCostCodesAsync(
+        Guid id,
+        Guid actorId,
+        SetWorkPackageCostCodesRequest request,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<WorkPackageCostCodesResponse>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var ids = (request.CostCodeIds ?? []).Distinct().ToArray();
+        if (request.DefaultCostCodeId is { } defaultId && !ids.Contains(defaultId))
+        {
+            return Result.Failure<WorkPackageCostCodesResponse>(Error.Validation(
+                CoreErrorCodes.CostCodeNotAllowedForWorkPackage, "The default cost code must be one of the list."));
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        var workPackage = await db.WorkPackages.SingleOrDefaultAsync(w => w.Id == id, ct).ConfigureAwait(false);
+        if (workPackage is null)
+        {
+            return Result.Failure<WorkPackageCostCodesResponse>(Error.NotFound(
+                CoreErrorCodes.WorkPackageNotFound, "Work package not found."));
+        }
+
+        if (workPackage.Status == WorkPackageStatus.Archived)
+        {
+            return Result.Failure<WorkPackageCostCodesResponse>(Error.Validation(
+                CoreErrorCodes.WorkPackageInvalidTransition, "An archived work package is read-only."));
+        }
+
+        // BR-COR-21: only active postable codes of the work package's trade, or shared ones.
+        var allowed = await db.CostCodes
+            .CountAsync(c => ids.Contains(c.Id) && c.IsActive && c.IsPostable
+                && (c.TradeId == null || c.TradeId == workPackage.TradeId), ct)
+            .ConfigureAwait(false);
+        if (allowed != ids.Length)
+        {
+            return Result.Failure<WorkPackageCostCodesResponse>(Error.Validation(
+                CoreErrorCodes.CostCodeNotAllowedForWorkPackage,
+                "Every cost code must be active, postable and belong to the work package's trade or to none."));
+        }
+
+        var existing = await db.WorkPackageCostCodes.Where(l => l.WorkPackageId == id)
+            .ToListAsync(ct).ConfigureAwait(false);
+        db.WorkPackageCostCodes.RemoveRange(existing);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        db.WorkPackageCostCodes.AddRange(ids.Select(costCodeId => WorkPackageCostCode.Create(
+            Guid.CreateVersion7(), tenantContext.Current, id, costCodeId, costCodeId == request.DefaultCostCodeId)));
+
+        workPackage.UpdatedAt = clock.UtcNow.UtcDateTime;
+        workPackage.UpdatedBy = actorId;
+        await outbox.PublishAsync(
+                new WorkPackageUpdatedV1(
+                    WorkPackageId: workPackage.Id,
+                    ProjectId: workPackage.ProjectId,
+                    ChangedFields: ["costCodes"],
+                    Status: workPackage.Status.ToDbValue(),
+                    PreviousStatus: null,
+                    CostCodeIds: ids),
+                projectId: workPackage.ProjectId,
+                actorId: actorId,
+                cancellationToken: ct)
+            .ConfigureAwait(false);
+
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+        return Result.Success(new WorkPackageCostCodesResponse(id, ids, request.DefaultCostCodeId));
+    }
+
     public async Task<Result<WorkPackagePage>> ListAsync(
         WorkPackageListQuery query, CancellationToken ct = default)
     {
@@ -461,8 +536,7 @@ internal sealed class WorkPackageService(
             .Select(c => c.CostCodeId)
             .ToArrayAsync(ct);
 
-    // BR-COR-19: <zoneCode>-<tradeCode> for trades of the library. A trade id outside the library
-    // has no code, so it keeps the project sequence.
+    // BR-COR-19: <zoneCode>-<tradeCode>. The trade was validated before this is called.
     private async Task<string> AllocateCode(Project project, CreateWorkPackageRequest request, CancellationToken ct)
     {
         var taken = (await db.WorkPackages
@@ -475,12 +549,8 @@ internal sealed class WorkPackageService(
         var tradeCode = await db.Trades
             .Where(t => t.Id == request.TradeId)
             .Select(t => t.Code)
-            .SingleOrDefaultAsync(ct)
+            .SingleAsync(ct)
             .ConfigureAwait(false);
-        if (tradeCode is null)
-        {
-            return $"{project.Code}-WP-{taken.Count + 1:D3}";
-        }
 
         var zoneCode = request.ZoneId is { } zoneId
             ? await db.Zones.Where(z => z.Id == zoneId).Select(z => z.Code).SingleOrDefaultAsync(ct)
@@ -599,6 +669,21 @@ internal sealed class WorkPackageService(
                 return Error.Validation(
                     CoreErrorCodes.WorkPackageZoneInvalid, "The zone does not exist in this project or is archived.");
             }
+        }
+
+        var tradeEnabled = await db.Trades
+            .Where(t => t.Id == request.TradeId)
+            .Select(t => (bool?)t.IsEnabled)
+            .SingleOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+        if (tradeEnabled is null)
+        {
+            return Error.Validation(CoreErrorCodes.TradeNotFound, "The trade does not exist.");
+        }
+
+        if (tradeEnabled is false)
+        {
+            return Error.Validation(CoreErrorCodes.TradeDisabled, "The trade is disabled.");
         }
 
         if (request.ParentId is { } parentId)

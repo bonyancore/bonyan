@@ -102,7 +102,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var actorId = Guid.NewGuid();
         var request = new CreateWorkPackageRequest(
             ProjectId: project.Id,
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "بند أعمال تكامل تجريبي",
             NameEn: "Integration Test Work Package",
             ProgressMethod: "quantity",
@@ -152,7 +152,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var actorId = Guid.NewGuid();
         var createRequest = new CreateWorkPackageRequest(
             ProjectId: project.Id,
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "بند أعمال للاسترجاع",
             NameEn: "Work Package for Retrieval",
             ProgressMethod: "stage",
@@ -186,7 +186,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var actorId = Guid.NewGuid();
         var createRequest = new CreateWorkPackageRequest(
             ProjectId: project.Id,
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "بند أعمال لدورة الحياة",
             NameEn: "Lifecycle Work Package",
             ProgressMethod: "milestone",
@@ -231,7 +231,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var actorId = Guid.NewGuid();
         var request = new CreateWorkPackageRequest(
             ProjectId: Guid.NewGuid(),
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "بند أعمال تجريبي",
             NameEn: "Test Work Package",
             ProgressMethod: "quantity",
@@ -256,7 +256,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var actorId = Guid.NewGuid();
         var request1 = new CreateWorkPackageRequest(
             ProjectId: Guid.NewGuid(),
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "",
             NameEn: "Test Work Package",
             ProgressMethod: "quantity",
@@ -270,7 +270,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
 
         var request2 = new CreateWorkPackageRequest(
             ProjectId: Guid.NewGuid(),
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "بند أعمال تجريبي",
             NameEn: "",
             ProgressMethod: "quantity",

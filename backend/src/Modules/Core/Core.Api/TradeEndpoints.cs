@@ -77,6 +77,39 @@ public static class TradeEndpoints
             .WithSummary("Apply a trade template to a project")
             .WithDescription("Creates the template's work packages. Applying again skips the ones that already exist. Requires core.template.apply permission.");
 
+        library.MapGet("/projects/{id:guid}/setup", async (
+                IProjectContext projectContext, ITradeService service, Guid id, CancellationToken ct) =>
+            {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectView, ct).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.GetSetupStepsAsync(id, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.ProjectView)
+            .WithName("GetProjectSetup")
+            .WithSummary("Get the project's setup wizard");
+
+        foreach (var action in new[] { "complete", "reopen" })
+        {
+            library.MapPost($"/projects/{{id:guid}}/setup/{{step}}/{action}", async (
+                    HttpContext http, IProjectContext projectContext, ITradeService service,
+                    Guid id, string step, CancellationToken ct) =>
+                    await ChangeStep(http, projectContext, service, id, step, action, null, ct).ConfigureAwait(false))
+                .RequireAuthorization(CorePermissions.ProjectManage)
+                .WithName($"ProjectSetupStep_{action}");
+        }
+
+        library.MapPost("/projects/{id:guid}/setup/{step}/skip", async (
+                HttpContext http, IProjectContext projectContext, ITradeService service,
+                Guid id, string step, SkipSetupStepRequest request, CancellationToken ct) =>
+                await ChangeStep(http, projectContext, service, id, step, "skip", request.Reason, ct).ConfigureAwait(false))
+            .RequireAuthorization(CorePermissions.ProjectManage)
+            .WithName("ProjectSetupStep_skip");
+
         library.MapGet("/projects/{id:guid}/setup-steps", async (
                 IProjectContext projectContext, ITradeService service, Guid id, CancellationToken ct) =>
             {
@@ -156,6 +189,26 @@ public static class TradeEndpoints
             .WithDescription("Safe to run again. Requires core.seed.run permission.");
 
         return endpoints;
+    }
+
+    private static async Task<IResult> ChangeStep(
+        HttpContext http, IProjectContext projectContext, ITradeService service,
+        Guid projectId, string step, string action, string? reason, CancellationToken ct)
+    {
+        var claim = http.User.FindFirst(ClaimTypes.NameIdentifier) ?? http.User.FindFirst("sub");
+        if (!Guid.TryParse(claim?.Value, out var actorId) || actorId == Guid.Empty)
+        {
+            return Results.Forbid();
+        }
+
+        var access = await projectContext.EnsureAccessAsync(projectId, isWrite: true, CorePermissions.ProjectManage, ct).ConfigureAwait(false);
+        if (access.IsFailure)
+        {
+            return FromError(access.Error);
+        }
+
+        var result = await service.ChangeSetupStepAsync(projectId, actorId, step, action, reason, ct).ConfigureAwait(false);
+        return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
     }
 
     private static IResult FromError(Construction.Kernel.Error error)

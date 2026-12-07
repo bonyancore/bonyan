@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.Trades;
 using Construction.Core.Core.Domain.Units;
@@ -206,6 +207,8 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
         await InTenantAsync(factory, actor.TenantId, async (db, _) =>
         {
             var leaf = await db.CostCodes.SingleAsync(c => c.Code == "07.M.010");
+            Assert.Equal("07.M.010", leaf.Path);
+            Assert.False(await db.CostCodes.AnyAsync(c => c.Path != c.Code));
             leaf.Rename("اسم العميل", "Tenant name");
             await db.SaveChangesAsync();
         });
@@ -268,6 +271,84 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
             project.Id, elevators.Id, "مصاعد", "Lifts", "stage", false));
         Assert.True(manual.IsSuccessStatusCode, await manual.Content.ReadAsStringAsync());
         Assert.Equal("16", (await manual.Content.ReadFromJsonAsync<WorkPackageSummary>())!.Code);
+    }
+
+    [DockerFact]
+    public async Task CostCodeLinks_Validate_DisabledTrade_SetupSteps_AndPartyScopes()
+    {
+        await using var factory = CreateFactory();
+        var actor = await NewActorAsync(factory,
+        [
+            .. Permissions, CorePermissions.SeedRun, CorePermissions.CostCodeView, CorePermissions.CostCodeManage,
+            CorePermissions.PartyView, CorePermissions.PartyManage,
+        ]);
+        await SeedAsync(actor);
+        var project = await CreateProjectAsync(factory, actor);
+        var trade = (await actor.Client.GetFromJsonAsync<List<TradeSummary>>("/api/v1/core/trades"))!
+            .Single(t => t.Code == "07");
+        var codes = (await actor.Client.GetFromJsonAsync<List<CostCodeSummary>>("/api/v1/core/cost-codes/tree"))!;
+        var leaves = codes.Where(c => c.IsPostable && c.TradeId == trade.Id).Take(2).ToList();
+        var foreign = codes.First(c => c.IsPostable && c.TradeId != trade.Id);
+
+        var created = await actor.Client.PostAsJsonAsync("/api/v1/core/work-packages", new CreateWorkPackageRequest(
+            project.Id, trade.Id, "عزل", "Waterproofing", "stage", false));
+        Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
+        var workPackage = (await created.Content.ReadFromJsonAsync<WorkPackageSummary>())!;
+
+        async Task<WorkPackageValidation> Validate(Guid costCodeId) =>
+            (await actor.Client.GetFromJsonAsync<WorkPackageValidation>(
+                $"/api/v1/core/work-packages/validate?projectId={project.Id}&workPackageId={workPackage.Id}&costCodeId={costCodeId}"))!;
+
+        // No links yet: a code of the same trade passes with a warning, another trade's does not.
+        Assert.Equal(new WorkPackageValidation(true, CoreErrorCodes.WorkPackageNoCostCodes), await Validate(leaves[0].Id));
+        Assert.False((await Validate(foreign.Id)).Valid);
+
+        var linksUrl = $"/api/v1/core/work-packages/{workPackage.Id}/cost-codes";
+        var rejected = await actor.Client.PutAsJsonAsync(linksUrl, new SetWorkPackageCostCodesRequest([foreign.Id]));
+        Assert.Equal(CoreErrorCodes.CostCodeNotAllowedForWorkPackage, await ErrorCodeAsync(rejected));
+        var linked = await actor.Client.PutAsJsonAsync(
+            linksUrl, new SetWorkPackageCostCodesRequest([leaves[0].Id], leaves[0].Id));
+        Assert.True(linked.IsSuccessStatusCode, await linked.Content.ReadAsStringAsync());
+        Assert.Equal(new WorkPackageValidation(true), await Validate(leaves[0].Id));
+        Assert.False((await Validate(leaves[1].Id)).Valid);
+
+        // BR-COR-31: deactivating a code unlinks it from planned work packages.
+        var deactivated = await actor.Client.PostAsync($"/api/v1/core/cost-codes/{leaves[0].Id}/deactivate", null);
+        Assert.True(deactivated.IsSuccessStatusCode, await deactivated.Content.ReadAsStringAsync());
+        await InTenantAsync(factory, actor.TenantId, async (db, _) =>
+        {
+            Assert.False(await db.WorkPackageCostCodes.AnyAsync(l => l.WorkPackageId == workPackage.Id));
+            var row = await db.Trades.SingleAsync(t => t.Id == trade.Id);
+            db.Entry(row).Property(t => t.IsEnabled).CurrentValue = false;
+            await db.SaveChangesAsync();
+        });
+
+        var disabled = await actor.Client.PostAsJsonAsync("/api/v1/core/work-packages", new CreateWorkPackageRequest(
+            project.Id, trade.Id, "عزل ٢", "Waterproofing 2", "stage", false));
+        Assert.Equal(CoreErrorCodes.TradeDisabled, await ErrorCodeAsync(disabled));
+
+        var setup = $"/api/v1/core/projects/{project.Id}/setup";
+        var early = await actor.Client.PostAsync($"{setup}/review/complete", null);
+        Assert.Equal(CoreErrorCodes.SetupStepBlocked, await ErrorCodeAsync(early));
+        Assert.True((await actor.Client.PostAsync($"{setup}/details/complete", null)).IsSuccessStatusCode);
+        Assert.True((await actor.Client.PostAsync($"{setup}/review/complete", null)).IsSuccessStatusCode);
+        var unskippable = await actor.Client.PostAsJsonAsync($"{setup}/team/skip", new SkipSetupStepRequest("later"));
+        Assert.Equal(CoreErrorCodes.SetupStepNotSkippable, await ErrorCodeAsync(unskippable));
+        Assert.True((await actor.Client.PostAsJsonAsync(
+            $"{setup}/schedule/skip", new SkipSetupStepRequest("no schedule yet"))).IsSuccessStatusCode);
+        Assert.True((await actor.Client.PostAsync($"{setup}/details/reopen", null)).IsSuccessStatusCode);
+        var steps = (await actor.Client.GetFromJsonAsync<List<SetupStepSummary>>(setup))!;
+        Assert.Equal("in_progress", steps.Single(s => s.StepKey == "review").Status);
+        Assert.Equal("skipped", steps.Single(s => s.StepKey == "schedule").Status);
+
+        var party = await actor.Client.PostAsJsonAsync(
+            "/api/v1/core/parties", new CreatePartyRequest("company", "EG", NameEn: $"Sub {Guid.NewGuid():N}"));
+        var partyId = (await party.Content.ReadFromJsonAsync<PartySummary>())!.Id;
+        var scopesUrl = $"/api/v1/core/parties/{partyId}/scopes";
+        Assert.True((await actor.Client.PutAsJsonAsync(
+            scopesUrl, new SetPartyTradeScopesRequest([trade.Id]))).IsSuccessStatusCode);
+        var scopes = (await actor.Client.GetFromJsonAsync<PartyScopesResponse>(scopesUrl))!;
+        Assert.Equal([trade.Id], scopes.TradeIds);
     }
 
     [DockerFact]
@@ -454,8 +535,8 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
             WHERE n.nspname = 'core' AND c.relrowsecurity AND c.relforcerowsecurity
               AND c.relname IN ('trades','trade_templates','trade_template_items',
                                 'project_applied_templates','project_setup_steps','project_readiness_checks',
-                                'work_package_cost_codes','seed_runs')
+                                'work_package_cost_codes','seed_runs','party_scopes','party_block_history')
             """;
-        Assert.Equal(8L, (long)(await cmd.ExecuteScalarAsync())!);
+        Assert.Equal(10L, (long)(await cmd.ExecuteScalarAsync())!);
     }
 }

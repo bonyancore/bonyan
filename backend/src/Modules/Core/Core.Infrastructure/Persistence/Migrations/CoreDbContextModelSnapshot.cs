@@ -869,6 +869,49 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyScope", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("MaterialCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_category_id");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_party_scopes");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_party_scopes_party_id");
+
+                    b.HasIndex("TradeId")
+                        .HasDatabaseName("ix_party_scopes_trade_id");
+
+                    b.HasIndex("TenantId", "PartyId", "TradeId", "MaterialCategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_party_scopes_tenant_id_party_id_trade_id_material_category_");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "PartyId", "TradeId", "MaterialCategoryId"), false);
+
+                    b.ToTable("party_scopes", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_party_scopes_one_target", "(trade_id IS NULL) <> (material_category_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Projects.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1974,6 +2017,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("cost_code_id");
 
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_default");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -2293,6 +2340,22 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_party_roles_parties_tenant_id_party_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyScope", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_party_scopes_parties_party_id");
+
+                    b.HasOne("Construction.Core.Core.Domain.Trades.Trade", null)
+                        .WithMany()
+                        .HasForeignKey("TradeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_party_scopes_trades_trade_id");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Projects.Project", b =>

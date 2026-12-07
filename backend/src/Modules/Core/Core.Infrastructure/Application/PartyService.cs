@@ -270,6 +270,42 @@ internal sealed class PartyService(
         return Result.Success<IReadOnlyList<PartyBlockHistoryEntry>>(rows.Select(ToEntry).ToList());
     }
 
+    public async Task<Result<PartyScopesResponse>> GetScopesAsync(Guid id, CancellationToken ct = default)
+    {
+        if (!tenant.HasTenant) return NoTenant<PartyScopesResponse>();
+        if (!await db.Parties.AnyAsync(x => x.Id == id, ct).ConfigureAwait(false))
+            return NotFound<PartyScopesResponse>();
+
+        var trades = await db.PartyScopes.AsNoTracking()
+            .Where(x => x.PartyId == id && x.TradeId != null)
+            .Select(x => x.TradeId!.Value)
+            .ToListAsync(ct).ConfigureAwait(false);
+        return Result.Success(new PartyScopesResponse(id, trades));
+    }
+
+    public async Task<Result<PartyScopesResponse>> SetTradeScopesAsync(
+        Guid id, SetPartyTradeScopesRequest request, CancellationToken ct = default)
+    {
+        if (!tenant.HasTenant) return NoTenant<PartyScopesResponse>();
+        var party = await db.Parties.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct).ConfigureAwait(false);
+        if (party is null) return NotFound<PartyScopesResponse>();
+        if (party.Status == PartyStatus.Merged)
+            return Fail<PartyScopesResponse>("core.party_already_merged", "A merged party is read-only.");
+
+        var ids = (request.TradeIds ?? []).Distinct().ToArray();
+        var known = await db.Trades.CountAsync(t => ids.Contains(t.Id), ct).ConfigureAwait(false);
+        if (known != ids.Length)
+            return Fail<PartyScopesResponse>(CoreErrorCodes.TradeNotFound, "Unknown trade.");
+
+        var existing = await db.PartyScopes.Where(x => x.PartyId == id && x.TradeId != null)
+            .ToListAsync(ct).ConfigureAwait(false);
+        db.PartyScopes.RemoveRange(existing.Where(x => !ids.Contains(x.TradeId!.Value)));
+        db.PartyScopes.AddRange(ids.Where(t => existing.All(x => x.TradeId != t))
+            .Select(t => PartyScope.Create(tenant.Current, id, t, null)));
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        return Result.Success(new PartyScopesResponse(id, ids));
+    }
+
     private DateTimeOffset Now() => clock?.UtcNow ?? DateTimeOffset.UtcNow;
 
     private static PartyBlockHistoryEntry ToEntry(PartyBlockHistory h) =>

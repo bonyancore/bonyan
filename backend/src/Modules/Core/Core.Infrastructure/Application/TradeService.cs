@@ -408,6 +408,94 @@ internal sealed class TradeService(
                 : new SetupStepSummary(key, SetupStepStatuses.NotStarted, null))]);
     }
 
+    public async Task<Result<IReadOnlyList<SetupStepSummary>>> ChangeSetupStepAsync(
+        Guid projectId, Guid actorId, string stepKey, string action, string? reason = null,
+        CancellationToken ct = default)
+    {
+        static Result<IReadOnlyList<SetupStepSummary>> Invalid(string code, string message) =>
+            Result.Failure<IReadOnlyList<SetupStepSummary>>(Error.Validation(code, message));
+
+        if (!SetupSteps.All.Contains(stepKey))
+        {
+            return Invalid(CoreErrorCodes.SetupStepInvalid, "Unknown setup step.");
+        }
+
+        var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == projectId, ct).ConfigureAwait(false);
+        if (project is null)
+        {
+            return Result.Failure<IReadOnlyList<SetupStepSummary>>(Error.NotFound(
+                CoreErrorCodes.ProjectNotFound, "Project not found."));
+        }
+
+        if (project.Status is not (ProjectStatus.Draft or ProjectStatus.Setup))
+        {
+            return Invalid(CoreErrorCodes.ProjectInvalidTransition, "Setup steps can only change before activation.");
+        }
+
+        var rows = await db.ProjectSetupSteps
+            .Where(s => s.ProjectId == projectId)
+            .ToDictionaryAsync(s => s.StepKey, ct)
+            .ConfigureAwait(false);
+
+        ProjectSetupStep Row(string key)
+        {
+            if (!rows.TryGetValue(key, out var row))
+            {
+                row = ProjectSetupStep.Create(Guid.CreateVersion7(), project.TenantId, projectId, key);
+                db.ProjectSetupSteps.Add(row);
+                rows.Add(key, row);
+            }
+
+            return row;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var step = Row(stepKey);
+        switch (action)
+        {
+            case "complete":
+                if (stepKey == SetupSteps.Review && Row(SetupSteps.Details).Status != SetupStepStatuses.Complete)
+                {
+                    return Invalid(CoreErrorCodes.SetupStepBlocked, "Complete the details step before the review.");
+                }
+
+                step.Complete(actorId, now);
+                break;
+            case "skip":
+                if (!ProjectSetupStep.SkippableSteps.Contains(stepKey))
+                {
+                    return Invalid(CoreErrorCodes.SetupStepNotSkippable, "This step cannot be skipped.");
+                }
+
+                if (string.IsNullOrWhiteSpace(reason))
+                {
+                    return Invalid(CoreErrorCodes.ProjectReasonRequired, "A reason is required to skip a step.");
+                }
+
+                step.Skip(reason);
+                break;
+            case "reopen":
+                step.MarkInProgress();
+                // The review rests on the details, so reopening them reopens it too.
+                if (stepKey == SetupSteps.Details && rows.TryGetValue(SetupSteps.Review, out var review)
+                    && review.Status == SetupStepStatuses.Complete)
+                {
+                    review.MarkInProgress();
+                }
+
+                break;
+            default:
+                return Invalid(CoreErrorCodes.SetupStepInvalid, "Unknown setup action.");
+        }
+
+        project.SetCurrentSetupStep(SetupSteps.All.FirstOrDefault(key =>
+            !rows.TryGetValue(key, out var row)
+            || row.Status is not (SetupStepStatuses.Complete or SetupStepStatuses.Skipped)) ?? SetupSteps.Review);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        return await GetSetupStepsAsync(projectId, ct).ConfigureAwait(false);
+    }
+
     private async Task<List<(TradeTemplateItem Item, Trade Trade)>> LoadItems(Guid templateId, CancellationToken ct)
     {
         var rows = await db.TradeTemplateItems.AsNoTracking()

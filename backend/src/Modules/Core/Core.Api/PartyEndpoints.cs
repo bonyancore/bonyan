@@ -94,6 +94,24 @@ public static class PartyEndpoints
         })
             .RequireAuthorization(CorePermissions.PartyView).WithName("GetPartyBlockHistory");
 
+        group.MapGet("/{id:guid}/scopes", async (IPartyService service, Guid id, CancellationToken ct) =>
+        {
+            var result = await service.GetScopesAsync(id, ct);
+            if (result.IsSuccess) return Results.Ok(result.Value);
+            var (status, problem) = result.Error.ToProblemDetails();
+            return Results.Json(problem, statusCode: status, contentType: "application/problem+json");
+        })
+            .RequireAuthorization(CorePermissions.PartyView).WithName("GetPartyScopes");
+
+        group.MapPut("/{id:guid}/scopes", async (IPartyService service, Guid id, SetPartyTradeScopesRequest request, CancellationToken ct) =>
+        {
+            var result = await service.SetTradeScopesAsync(id, request, ct);
+            if (result.IsSuccess) return Results.Ok(result.Value);
+            var (status, problem) = result.Error.ToProblemDetails();
+            return Results.Json(problem, statusCode: status, contentType: "application/problem+json");
+        })
+            .RequireAuthorization(CorePermissions.PartyManage).WithName("SetPartyScopes");
+
         // fraud_suspected -> owner_executive only (state machine §5); the rule itself lives in Party.Unblock.
         group.MapPost("/{id:guid}/unblock", async (HttpContext http, IPartyService service, Guid id, UnblockPartyRequest request, CancellationToken ct) =>
             !TryGetActor(http.User, out var actor)

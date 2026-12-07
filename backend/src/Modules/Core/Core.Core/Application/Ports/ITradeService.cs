@@ -26,4 +26,9 @@ public interface ITradeService
 
     Task<Result<IReadOnlyList<SetupStepSummary>>> GetSetupStepsAsync(
         Guid projectId, CancellationToken ct = default);
+
+    /// <summary><paramref name="action"/> is complete, skip or reopen (BR-COR-14).</summary>
+    Task<Result<IReadOnlyList<SetupStepSummary>>> ChangeSetupStepAsync(
+        Guid projectId, Guid actorId, string stepKey, string action, string? reason = null,
+        CancellationToken ct = default);
 }

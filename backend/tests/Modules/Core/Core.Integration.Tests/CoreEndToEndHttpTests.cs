@@ -798,7 +798,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             "/api/v1/core/work-packages",
             new CreateWorkPackageRequest(
                 ProjectId: createdProject.Id,
-                TradeId: Guid.NewGuid(),
+                TradeId: await TestTrades.AddAsync(factory.Services, tenantId, "CIV"),
                 NameAr: "أعمال الحفر",
                 NameEn: "Excavation Works",
                 ProgressMethod: "quantity",
@@ -807,7 +807,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, createWpResp.StatusCode);
         var createdWp = await createWpResp.Content.ReadFromJsonAsync<WorkPackageSummary>();
         Assert.NotNull(createdWp);
-        Assert.Equal("PRJ-0001-WP-001", createdWp.Code);
+        Assert.Equal("CIV", createdWp.Code);
         Assert.Equal("active", createdWp.Status);
         var wpEtag = createWpResp.Headers.ETag?.Tag;
         Assert.Equal(ETagHelper.ToETag(createdWp.RowVersion), wpEtag);

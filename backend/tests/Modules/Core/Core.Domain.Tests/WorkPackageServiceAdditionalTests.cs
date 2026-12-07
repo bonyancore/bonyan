@@ -102,6 +102,7 @@ public sealed class WorkPackageServiceAdditionalTests : IDisposable
         _tenantContextMock.Setup(x => x.HasTenant).Returns(true);
         _tenantContextMock.Setup(x => x.Current).Returns(tenantId);
         _dbContext.Projects.Add(project);
+        TestHelpers.AddTrade(_dbContext, tenantId, tradeId);
         await _dbContext.SaveChangesAsync();
 
         var result = await _service.CreateAsync(actorId, request);
@@ -329,6 +330,7 @@ public sealed class WorkPackageServiceAdditionalTests : IDisposable
         _tenantContextMock.Setup(x => x.Current).Returns(tenantId);
         _clockMock.Setup(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
         _dbContext.Projects.Add(project);
+        TestHelpers.AddTrade(_dbContext, tenantId, tradeId);
         _dbContext.WorkPackages.AddRange(
             WorkPackage.Create(
                 Guid.NewGuid(),
@@ -336,7 +338,7 @@ public sealed class WorkPackageServiceAdditionalTests : IDisposable
                 projectId,
                 ProjectStatus.Setup,
                 tradeId,
-                "PRJ-001-WP-001",
+                "07",
                 "بند أعمال 1",
                 "Work Package 1",
                 ProgressMethod.Quantity,
@@ -357,7 +359,8 @@ public sealed class WorkPackageServiceAdditionalTests : IDisposable
         var result = await _service.CreateAsync(actorId, request);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("PRJ-001-WP-003", result.Value.Code);
+        // "07" is taken, so the next package of the trade gets a suffix.
+        Assert.Equal("07-2", result.Value.Code);
     }
 
     [Fact]

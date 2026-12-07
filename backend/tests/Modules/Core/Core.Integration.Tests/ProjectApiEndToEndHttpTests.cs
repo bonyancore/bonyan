@@ -216,7 +216,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         }
 
         var workPackage = await client.PostAsJsonAsync("/api/v1/core/work-packages", new CreateWorkPackageRequest(
-            project.Id, Guid.NewGuid(), "بند", "Item", "quantity", false));
+            project.Id, await TestTrades.AddAsync(factory.Services, tenantId), "بند", "Item", "quantity", false));
         Assert.Equal(HttpStatusCode.Created, workPackage.StatusCode);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -264,7 +264,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         for (var i = 0; i < 3; i++)
         {
             var response = await client.PostAsJsonAsync("/api/v1/core/work-packages", new CreateWorkPackageRequest(
-                project.Id, Guid.NewGuid(), $"بند {i}", $"Item {i}", "quantity", false));
+                project.Id, await TestTrades.AddAsync(factory.Services, tenantId), $"بند {i}", $"Item {i}", "quantity", false));
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             created.Add((await response.Content.ReadFromJsonAsync<WorkPackageSummary>())!);
         }
@@ -330,9 +330,15 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var project = await CreateProjectAsync(client, "مشروع التزامن");
         await CoreEndToEndHttpTests.SeedProjectMemberAsync(factory.Services, tenantId, project.Id, userId);
 
+        var trades = new List<Guid>();
+        for (var i = 0; i < 8; i++)
+        {
+            trades.Add(await TestTrades.AddAsync(factory.Services, tenantId, $"C{i}"));
+        }
+
         var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => client.PostAsJsonAsync(
             "/api/v1/core/work-packages",
-            new CreateWorkPackageRequest(project.Id, Guid.NewGuid(), $"بند {i}", $"Item {i}", "quantity", false))));
+            new CreateWorkPackageRequest(project.Id, trades[i], $"بند {i}", $"Item {i}", "quantity", false))));
 
         Assert.All(responses, r => Assert.Equal(HttpStatusCode.Created, r.StatusCode));
         var codes = new List<string>();
@@ -343,7 +349,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
 
         Assert.Equal(8, codes.Distinct().Count());
         Assert.Equal(
-            Enumerable.Range(1, 8).Select(n => $"{project.Code}-WP-{n:D3}"),
+            Enumerable.Range(0, 8).Select(n => $"C{n}"),
             codes.Order());
     }
 }

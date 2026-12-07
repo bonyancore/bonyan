@@ -25,6 +25,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
     public DbSet<PartyDuplicateCandidate> PartyDuplicateCandidates => Set<PartyDuplicateCandidate>();
     public DbSet<MergeLog> MergeLogs => Set<MergeLog>();
     public DbSet<PartyBlockHistory> PartyBlockHistory => Set<PartyBlockHistory>();
+    public DbSet<PartyScope> PartyScopes => Set<PartyScope>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<WorkPackage> WorkPackages => Set<WorkPackage>();
     public DbSet<ProjectZone> Zones => Set<ProjectZone>();

@@ -82,6 +82,7 @@ public static class CoreInfrastructureRegistration
         services.AddDataProtection();
         services.AddSingleton<ISecretProtector, Construction.Core.Infrastructure.Security.DataProtectionSecretProtector>();
         services.AddScoped<ReferenceUsageChecker>();
+        services.AddScoped<IWorkPackageCostCodeValidator, WorkPackageCostCodeValidatorAdapter>();
         services.AddScoped<IZoneService, ZoneService>();
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();

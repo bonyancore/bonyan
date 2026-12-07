@@ -49,6 +49,14 @@ public static class CoreErrorCodes
     public const string WorkPackageUnitUnknown       = "core.work_package_unit_unknown";
     public const string WorkPackageInUse             = "core.work_package_in_use";
     public const string WorkPackageOpenItems         = "core.work_package_open_items";
+    public const string WorkPackageNotOpen           = "core.work_package_not_open";
+    public const string WorkPackageNoCostCodes       = "core.work_package_no_cost_codes";
+    public const string CostCodeNotAllowedForWorkPackage = "core.cost_code_not_allowed_for_wp";
+    public const string TradeNotFound                = "core.trade_not_found";
+    public const string TradeDisabled                = "core.trade_disabled";
+    public const string SetupStepNotSkippable        = "core.setup_step_not_skippable";
+    public const string SetupStepBlocked             = "core.setup_step_blocked";
+    public const string PartyScopeInvalid            = "core.party_scope_invalid";
     public const string ProgressMethodInvalid        = "core.progress_method_invalid";
 
     // Not found
@@ -99,5 +107,6 @@ public static class CoreErrorCodes
     public const string CostCodeHasActiveChildren = "core.cost_code_has_active_children";
     public const string CostCodeInactive          = "core.cost_code_inactive";
     public const string CostCodeInUse             = "core.cost_code_in_use";
+    public const string CostCodeNotPostable       = "core.cost_code_not_postable";
     public const string CostCodeIsPostable        = "core.cost_code_is_postable";
 }

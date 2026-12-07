@@ -12,8 +12,9 @@ public sealed class WorkPackageCostCode : ITenantScopedEntity
     public TenantId TenantId { get; set; }
     public Guid WorkPackageId { get; private set; }
     public Guid CostCodeId { get; private set; }
+    public bool IsDefault { get; private set; }
 
-    public static WorkPackageCostCode Create(Guid id, TenantId tenantId, Guid workPackageId, Guid costCodeId)
+    public static WorkPackageCostCode Create(Guid id, TenantId tenantId, Guid workPackageId, Guid costCodeId, bool isDefault = false)
     {
         if (id == Guid.Empty || workPackageId == Guid.Empty || costCodeId == Guid.Empty)
             throw new ArgumentException("Ids cannot be empty.", nameof(id));
@@ -24,7 +25,8 @@ public sealed class WorkPackageCostCode : ITenantScopedEntity
             Id = id,
             TenantId = tenantId,
             WorkPackageId = workPackageId,
-            CostCodeId = costCodeId
+            CostCodeId = costCodeId,
+            IsDefault = isDefault
         };
     }
 }

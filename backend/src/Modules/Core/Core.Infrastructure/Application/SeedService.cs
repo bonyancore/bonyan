@@ -199,7 +199,7 @@ internal sealed class SeedService(CoreDbContext db, IClock clock, ITenantContext
             var created = CostCode.Create(
                 Guid.CreateVersion7(), tenantId, code, nameAr, nameEn,
                 level: parent is null ? 1 : parent.Level + 1,
-                path: parent is null ? code : $"{parent.Path}{CostCodeHierarchy.PathSeparator}{code}",
+                path: code, // the dotted code already is the full path
                 sortOrder: sortOrder,
                 isPostable: category is not null,
                 parentId: parent?.Id,

@@ -34,4 +34,5 @@ public sealed record CostCodeSummary(
     string? DefaultUnitCode,
     bool IsActive,
     int SortOrder,
-    uint RowVersion);
+    uint RowVersion,
+    string[]? Warnings = null);
