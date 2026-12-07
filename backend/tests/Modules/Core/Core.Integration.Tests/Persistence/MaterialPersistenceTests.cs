@@ -596,6 +596,23 @@ public sealed class MaterialPersistenceTests(CoreHttpPostgresFixture fixture)
 
         var log = await db.MergeLogs.AsNoTracking().SingleAsync(l => l.FromId == from.Id);
         Assert.Equal("material", log.EntityType);
+        Assert.Equal(log.Id, merged.Value.MergeLogId);
+        db.ChangeTracker.Clear();
+
+        var undone = await service.UndoMergeAsync(log.Id, Actor, new UndoMaterialMergeRequest("not the same"));
+        Assert.True(undone.IsSuccess, undone.IsFailure ? undone.Error.Code : null);
+        Assert.Equal("active", undone.Value.Status);
+        Assert.Null(undone.Value.MergedIntoId);
+        Assert.Equal("OPC", Assert.Single(undone.Value.Aliases).AliasText);
+        Assert.Equal(
+            new[] { other.Id, to.Id }.Order(),
+            undone.Value.Alternatives.Select(a => a.MaterialId).Order());
+        var target = await service.GetAsync(to.Id);
+        Assert.Empty(target.Value.Aliases);
+        Assert.Equal(from.Id, Assert.Single(target.Value.Alternatives).MaterialId);
+
+        var twice = await service.UndoMergeAsync(log.Id, Actor, new UndoMaterialMergeRequest("again"));
+        Assert.Equal("core.merge_undo_unavailable", twice.Error.Code);
     }
 
     [DockerFact]
@@ -677,7 +694,7 @@ public sealed class MaterialPersistenceTests(CoreHttpPostgresFixture fixture)
             SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'core'
-              AND c.relname IN ('material_categories','material_category_attributes','materials','material_aliases','material_alternatives')
+              AND c.relname IN ('material_categories','material_category_attributes','materials','material_aliases','material_alternatives','material_merge_journal')
             ORDER BY c.relname
             """;
         var rows = new List<(string Table, bool Enabled, bool Forced)>();
@@ -685,7 +702,7 @@ public sealed class MaterialPersistenceTests(CoreHttpPostgresFixture fixture)
             while (await reader.ReadAsync())
                 rows.Add((reader.GetString(0), reader.GetBoolean(1), reader.GetBoolean(2)));
 
-        Assert.Equal(5, rows.Count);
+        Assert.Equal(6, rows.Count);
         Assert.All(rows, r =>
         {
             Assert.True(r.Enabled, $"{r.Table} must have row level security enabled.");

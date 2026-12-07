@@ -51,6 +51,9 @@ public interface IMaterialService
     Task<Result<MaterialDetail>> MergeAsync(
         Guid id, Guid actorId, MergeMaterialRequest request, CancellationToken ct = default);
 
+    Task<Result<MaterialDetail>> UndoMergeAsync(
+        Guid mergeLogId, Guid actorId, UndoMaterialMergeRequest request, CancellationToken ct = default);
+
     Task<Result<MaterialMatchResult>> MatchAsync(MatchMaterialRequest request, CancellationToken ct = default);
 
     Task<Result<AlternativeSummary>> AddAlternativeAsync(

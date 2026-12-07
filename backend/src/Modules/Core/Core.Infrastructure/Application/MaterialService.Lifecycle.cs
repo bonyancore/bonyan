@@ -3,10 +3,12 @@ using System.Text.Json;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Contracts.Events;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Domain.Materials;
 using Construction.Core.Core.Domain.Parties;
 using Construction.Kernel;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Construction.Core.Infrastructure.Application;
 
@@ -120,8 +122,10 @@ internal sealed partial class MaterialService
         var aliases = await db.MaterialAliases.Where(a => a.MaterialId == from.Id).ToListAsync(ct).ConfigureAwait(false);
         foreach (var alias in aliases) alias.MoveTo(to.Id);
 
+        var fromStatus = from.Status.ToDbValue();
+
         // The old names and code keep finding the surviving material.
-        var added = 0;
+        var added = new List<Guid>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var text in new[] { from.NameAr, from.NameEn, from.Code })
         {
@@ -135,7 +139,7 @@ internal sealed partial class MaterialService
             alias.CreatedBy = actorId;
             alias.UpdatedBy = actorId;
             db.MaterialAliases.Add(alias);
-            added++;
+            added.Add(alias.Id);
         }
 
         // Substitutes are re-pointed; self pairs and pairs the target already has are dropped.
@@ -145,7 +149,7 @@ internal sealed partial class MaterialService
             .ToListAsync(ct).ConfigureAwait(false);
         var moved = pairs.Where(a => a.MaterialId == from.Id || a.AlternativeMaterialId == from.Id).ToList();
         var known = pairs.Except(moved).Select(a => (a.MaterialId, a.AlternativeMaterialId)).ToHashSet();
-        var repointedAlternatives = 0;
+        var createdPairs = new List<Guid>();
         foreach (var pair in moved)
         {
             db.MaterialAlternatives.Remove(pair);
@@ -156,7 +160,7 @@ internal sealed partial class MaterialService
             replacement.CreatedBy = actorId;
             replacement.UpdatedBy = actorId;
             db.MaterialAlternatives.Add(replacement);
-            repointedAlternatives++;
+            createdPairs.Add(replacement.Id);
         }
 
         var earlier = await db.Materials.Where(m => m.MergedIntoId == from.Id).ToListAsync(ct).ConfigureAwait(false);
@@ -166,17 +170,31 @@ internal sealed partial class MaterialService
         from.UpdatedAt = now.UtcDateTime;
         from.UpdatedBy = actorId;
 
-        var counts = JsonSerializer.Serialize(new Dictionary<string, int>
+        var counts = new Dictionary<string, int>
         {
             ["core.material_aliases"] = aliases.Count,
-            ["core.material_aliases_added"] = added,
-            ["core.material_alternatives"] = repointedAlternatives,
+            ["core.material_aliases_added"] = added.Count,
+            ["core.material_alternatives"] = createdPairs.Count,
             ["core.materials.merged_into_id"] = earlier.Count
-        });
+        };
+        var logId = Guid.CreateVersion7();
+        var context = new MaterialMergeContext(
+            logId, from.Id, to.Id, db.Database.GetDbConnection(), tx.GetDbTransaction());
+        foreach (var participant in _participants)
+            counts[participant.Module] = await participant.RepointAsync(context, ct).ConfigureAwait(false);
+
         var log = MergeLog.Create(
-            Guid.CreateVersion7(), tenant.Current.Value, "material", from.Id, to.Id,
-            actorId, now, request.Reason, counts, now + MergeUndoWindow);
+            logId, tenant.Current.Value, "material", from.Id, to.Id,
+            actorId, now, request.Reason, JsonSerializer.Serialize(counts), now + MergeUndoWindow);
         db.MergeLogs.Add(log);
+        db.MaterialMergeJournal.Add(MaterialMergeJournal.Create(logId, tenant.Current, JsonSerializer.Serialize(
+            new MergeSnapshot(
+                fromStatus,
+                aliases.Select(a => a.Id).ToArray(),
+                added.ToArray(),
+                createdPairs.ToArray(),
+                moved.Select(p => new PairBefore(p.MaterialId, p.AlternativeMaterialId, p.Note)).ToArray(),
+                earlier.Select(m => m.Id).ToArray()))));
         outbox.Publish(new MaterialMergedV1(from.Id, to.Id, log.Id), actorId: actorId);
 
         try
@@ -191,8 +209,99 @@ internal sealed partial class MaterialService
         }
 
         db.ChangeTracker.Clear();
-        return await LoadDetailAsync(to.Id, ct).ConfigureAwait(false);
+        var detail = await LoadDetailAsync(to.Id, ct).ConfigureAwait(false);
+        return detail.IsSuccess ? Result.Success(detail.Value with { MergeLogId = log.Id }) : detail;
     }
+
+    // ------------------------------------------------------------------ undo
+    public async Task<Result<MaterialDetail>> UndoMergeAsync(
+        Guid mergeLogId, Guid actorId, UndoMaterialMergeRequest request, CancellationToken ct = default)
+    {
+        if (!tenant.HasTenant) return NoTenant<MaterialDetail>();
+        if (string.IsNullOrWhiteSpace(request.Reason)) return MergeInvalid("An undo reason is required.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        var log = await db.MergeLogs.AsNoTracking()
+            .SingleOrDefaultAsync(l => l.Id == mergeLogId && l.EntityType == "material", ct).ConfigureAwait(false);
+        if (log is null)
+            return Result.Failure<MaterialDetail>(Error.NotFound(CoreErrorCodes.MaterialMergeNotFound, "Merge not found."));
+
+        var now = clock.UtcNow;
+        if (now > log.UndoUntil)
+            return Fail<MaterialDetail>(CoreErrorCodes.MaterialMergeUndoExpired, "The undo period of this merge has ended.");
+
+        var journal = await db.MaterialMergeJournal.AsNoTracking()
+            .SingleOrDefaultAsync(j => j.MergeLogId == mergeLogId, ct).ConfigureAwait(false);
+        var from = await db.Materials.SingleOrDefaultAsync(m => m.Id == log.FromId, ct).ConfigureAwait(false);
+        var to = await db.Materials.SingleOrDefaultAsync(m => m.Id == log.ToId, ct).ConfigureAwait(false);
+        if (journal is null || journal.UndoneAt is not null || from is null || to is null
+            || from.MergedIntoId != to.Id || to.Status == MaterialStatus.Merged)
+            return UndoUnavailable();
+
+        // Claim the journal row first: a second undo running at the same time updates nothing.
+        var claimed = await db.MaterialMergeJournal
+            .Where(j => j.MergeLogId == mergeLogId && j.UndoneAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(j => j.UndoneAt, now)
+                .SetProperty(j => j.UndoneBy, actorId)
+                .SetProperty(j => j.UndoReason, request.Reason.Trim()), ct)
+            .ConfigureAwait(false);
+        if (claimed != 1) return UndoUnavailable();
+
+        var snapshot = JsonSerializer.Deserialize<MergeSnapshot>(journal.Snapshot)!;
+
+        db.MaterialAliases.RemoveRange(await db.MaterialAliases
+            .Where(a => snapshot.AddedAliases.Contains(a.Id)).ToListAsync(ct).ConfigureAwait(false));
+        foreach (var alias in await db.MaterialAliases
+                     .Where(a => snapshot.MovedAliases.Contains(a.Id) && a.MaterialId == to.Id)
+                     .ToListAsync(ct).ConfigureAwait(false))
+            alias.MoveTo(from.Id);
+
+        db.MaterialAlternatives.RemoveRange(await db.MaterialAlternatives
+            .Where(a => snapshot.CreatedPairs.Contains(a.Id)).ToListAsync(ct).ConfigureAwait(false));
+        foreach (var pair in snapshot.RemovedPairs)
+        {
+            if (await db.MaterialAlternatives.AnyAsync(
+                    a => a.MaterialId == pair.First && a.AlternativeMaterialId == pair.Second, ct).ConfigureAwait(false))
+                continue;
+
+            var restored = MaterialAlternative.Create(
+                Guid.CreateVersion7(), tenant.Current, pair.First, pair.Second, pair.Note);
+            restored.CreatedBy = actorId;
+            restored.UpdatedBy = actorId;
+            db.MaterialAlternatives.Add(restored);
+        }
+
+        foreach (var material in await db.Materials
+                     .Where(m => snapshot.EarlierMerges.Contains(m.Id) && m.MergedIntoId == to.Id)
+                     .ToListAsync(ct).ConfigureAwait(false))
+            material.RedirectMergedTo(from.Id);
+
+        from.UndoMerge(MaterialEnumExtensions.ParseMaterialStatus(snapshot.FromStatus));
+        from.UpdatedAt = now.UtcDateTime;
+        from.UpdatedBy = actorId;
+
+        var context = new MaterialMergeContext(
+            log.Id, from.Id, to.Id, db.Database.GetDbConnection(), tx.GetDbTransaction());
+        foreach (var participant in _participants)
+            await participant.UndoAsync(context, ct).ConfigureAwait(false);
+
+        await PublishUpdatedAsync(from, ["status", "mergedIntoId"], actorId, ct).ConfigureAwait(false);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await tx.CommitAsync(ct).ConfigureAwait(false);
+
+        db.ChangeTracker.Clear();
+        return await LoadDetailAsync(log.FromId, ct).ConfigureAwait(false);
+    }
+
+    private static Result<MaterialDetail> UndoUnavailable() => Fail<MaterialDetail>(
+        CoreErrorCodes.MaterialMergeUndoUnavailable, "This merge cannot be undone; undo any later merge first.");
+
+    private sealed record MergeSnapshot(
+        string FromStatus, Guid[] MovedAliases, Guid[] AddedAliases, Guid[] CreatedPairs,
+        PairBefore[] RemovedPairs, Guid[] EarlierMerges);
+
+    private sealed record PairBefore(Guid First, Guid Second, string? Note);
 
     private static Result<MaterialDetail> MergeInvalid(string message) =>
         Fail<MaterialDetail>(CoreErrorCodes.MaterialMergeInvalid, message);

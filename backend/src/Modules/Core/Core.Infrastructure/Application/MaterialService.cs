@@ -28,8 +28,10 @@ internal sealed partial class MaterialService(
     ITenantContext tenant,
     IOutbox outbox,
     IUnitConverter units,
-    bool requiresReview = false) : IMaterialService
+    bool requiresReview = false,
+    IEnumerable<IMaterialMergeParticipant>? participants = null) : IMaterialService
 {
+    private readonly IMaterialMergeParticipant[] _participants = participants?.ToArray() ?? [];
     // ------------------------------------------------------------ categories
     public async Task<Result<IReadOnlyList<MaterialCategorySummary>>> ListCategoriesAsync(
         bool? isActive = null, CancellationToken ct = default)

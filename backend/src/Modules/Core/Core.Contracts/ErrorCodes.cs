@@ -82,6 +82,9 @@ public static class CoreErrorCodes
     public const string MaterialSpecsInvalid        = "core.material_spec_invalid";
     public const string MaterialAliasInvalid        = "core.material_alias_invalid";
     public const string MaterialMergeInvalid        = "core.material_merge_invalid";
+    public const string MaterialMergeNotFound       = "core.merge_log_not_found";
+    public const string MaterialMergeUndoExpired    = "core.merge_undo_expired";
+    public const string MaterialMergeUndoUnavailable = "core.merge_undo_unavailable";
     public const string MaterialAlternativeInvalid  = "core.material_alternative_invalid";
     public const string MaterialAlternativeNotFound = "core.material_alternative_not_found";
     public const string MaterialDuplicateWarning    = "core.material_duplicate_warning";

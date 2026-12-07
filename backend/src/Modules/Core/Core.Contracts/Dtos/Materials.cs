@@ -54,7 +54,8 @@ public sealed record MaterialDetail(
     List<AliasSummary> Aliases,
     List<AlternativeSummary> Alternatives,
     Guid? MergedIntoId = null,
-    List<MaterialWarning>? Warnings = null);
+    List<MaterialWarning>? Warnings = null,
+    Guid? MergeLogId = null);
 
 public sealed record AliasSummary(
     Guid Id, string AliasText, Guid? SupplierPartyId, string Language = "mixed", string AliasKind = "synonym");
@@ -73,6 +74,8 @@ public sealed record UpdateMaterialRequest(
 public sealed record MaterialWarning(string Code, Guid MaterialId, string MaterialCode);
 
 public sealed record MergeMaterialRequest(Guid TargetMaterialId, string Reason);
+
+public sealed record UndoMaterialMergeRequest(string Reason);
 
 public sealed record AddAlternativeRequest(Guid AlternativeMaterialId, string? Note = null);
 

@@ -109,7 +109,8 @@ public static class CoreInfrastructureRegistration
                 new EfOutboxWriter(db, tenantContext, clock),
                 sp.GetRequiredService<IUnitConverter>(),
                 // material_review_required is off unless switched on (no tenant-settings store yet).
-                config.GetValue("Core:Materials:RequireReview", false));
+                config.GetValue("Core:Materials:RequireReview", false),
+                sp.GetServices<IMaterialMergeParticipant>());
         });
         services.AddScoped<IMaterialCatalog, MaterialCatalogAdapter>();
         // PLT-210: materials are importable through the platform pipeline (dry run, then commit).

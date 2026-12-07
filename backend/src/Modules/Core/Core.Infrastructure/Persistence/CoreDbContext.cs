@@ -34,6 +34,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
     public DbSet<Material> Materials => Set<Material>();
     public DbSet<MaterialAlias> MaterialAliases => Set<MaterialAlias>();
     public DbSet<MaterialAlternative> MaterialAlternatives => Set<MaterialAlternative>();
+    public DbSet<MaterialMergeJournal> MaterialMergeJournal => Set<MaterialMergeJournal>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

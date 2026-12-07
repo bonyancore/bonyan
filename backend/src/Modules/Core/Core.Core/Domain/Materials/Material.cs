@@ -180,6 +180,16 @@ public sealed class Material : ITenantScopedEntity, IAuditableEntity, IConcurren
         MergedIntoId = targetId;
     }
 
+    /// <summary>Returns a merged material to the status it had before the merge (BR-COR-36 undo).</summary>
+    public void UndoMerge(MaterialStatus previous)
+    {
+        if (Status != MaterialStatus.Merged || previous is not (MaterialStatus.Active or MaterialStatus.Inactive))
+            throw new DomainRuleViolation("core.material_invalid_transition");
+
+        Status = previous;
+        MergedIntoId = null;
+    }
+
     public void Approve()
     {
         if (Status != MaterialStatus.PendingReview)

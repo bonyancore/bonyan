@@ -240,6 +240,22 @@ public static class MaterialEndpoints
             .WithSummary("Merge a duplicate material")
             .WithDescription("Merges the material into the target and returns the target (BR-COR-36). Requires core.material.merge.");
 
+        group.MapPost("/merges/{mergeLogId:guid}/undo", async (
+                HttpContext http, IMaterialService service, Guid mergeLogId, UndoMaterialMergeRequest request,
+                CancellationToken ct) =>
+            {
+                if (!TryGetActor(http.User, out var actorId)) return Results.Forbid();
+
+                var result = await service.UndoMergeAsync(mergeLogId, actorId, request, ct).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(http, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.MaterialMerge)
+            .WithName("UndoMaterialMerge")
+            .WithSummary("Undo a material merge")
+            .WithDescription("Restores the merged material within 90 days (BR-COR-36). Requires core.material.merge.");
+
         group.MapPost("/match", async (
                 IMaterialService service, MatchMaterialRequest request, CancellationToken ct) =>
             {
