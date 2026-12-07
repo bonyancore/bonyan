@@ -56,6 +56,7 @@ public static class CoreErrorCodes
     public const string ZoneHasActiveChildren = "core.zone_has_active_children";
     public const string ZoneInUse             = "core.zone_in_use";
     public const string ZoneParentInvalid     = "core.zone_parent_invalid";
+    public const string ZoneFloorRangeInvalid = "core.zone_floor_range_invalid";
 
     // Unit
     public const string UnitNotFound                 = "core.unit_not_found";
