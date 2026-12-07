@@ -79,8 +79,13 @@ public static class CoreErrorCodes
     public const string MaterialValidityInvalid     = "core.material_validity_invalid";
     public const string MaterialInvalidTransition   = "core.material_invalid_transition";
     public const string MaterialCodeDuplicate       = "core.material_code_duplicate";
-    public const string MaterialSpecsInvalid        = "core.material_specs_invalid";
+    public const string MaterialSpecsInvalid        = "core.material_spec_invalid";
     public const string MaterialAliasInvalid        = "core.material_alias_invalid";
+    public const string MaterialMergeInvalid        = "core.material_merge_invalid";
+    public const string MaterialAlternativeInvalid  = "core.material_alternative_invalid";
+    public const string MaterialAlternativeNotFound = "core.material_alternative_not_found";
+    public const string MaterialDuplicateWarning    = "core.material_duplicate_warning";
+    public const string MaterialMatchTextRequired   = "core.material_match_text_required";
     public const string AliasConflict               = "core.alias_conflict";
     public const string AliasNotFound               = "core.alias_not_found";
     public const string MaterialCategoryNotFound    = "core.material_category_not_found";

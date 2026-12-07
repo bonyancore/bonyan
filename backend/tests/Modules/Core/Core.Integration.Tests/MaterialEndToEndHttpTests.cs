@@ -57,6 +57,9 @@ public sealed class MaterialEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Contains("\"/api/v1/core/materials/{id}/reactivate\"", json, StringComparison.Ordinal);
         Assert.Contains("\"/api/v1/core/materials/{id}/aliases\"", json, StringComparison.Ordinal);
         Assert.Contains("\"/api/v1/core/materials/{id}/aliases/{aliasId}\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/materials/{id}/merge\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/materials/match\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"/api/v1/core/materials/{id}/alternatives\"", json, StringComparison.Ordinal);
         Assert.Contains("\"/api/v1/core/material-categories\"", json, StringComparison.Ordinal);
         Assert.Contains("\"/api/v1/core/material-categories/{id}\"", json, StringComparison.Ordinal);
         Assert.Contains("\"/api/v1/core/material-categories/{id}/deactivate\"", json, StringComparison.Ordinal);
@@ -96,12 +99,16 @@ public sealed class MaterialEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     public async Task Materials_FullHttpFlow_Category_Material_Approve_Alias()
     {
         await using var factory = CreateFactory();
-        var (_, _, token) = await CoreEndToEndHttpTests.SeedTenantUserAsync(
+        var (tenantId, _, token) = await CoreEndToEndHttpTests.SeedTenantUserAsync(
             factory.Services,
             CorePermissions.MaterialView, CorePermissions.MaterialCreate, CorePermissions.MaterialManage,
-            CorePermissions.MaterialManageCatalog, CorePermissions.MaterialApprove,
+            CorePermissions.MaterialManageCatalog,
             CorePermissions.UnitView, CorePermissions.UnitManage);
         var client = AuthClient(factory, token);
+        var (_, approverToken) = await CoreEndToEndHttpTests.SeedSecondUserAsync(
+            factory.Services, tenantId, CorePermissions.MaterialView, CorePermissions.MaterialApprove,
+            CorePermissions.MaterialMerge);
+        var approver = AuthClient(factory, approverToken);
 
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/v1/core/units",
             new CreateUnitRequest("kg", "كيلوجرام", "Kilogram", UnitDimensions.Mass, 1))).StatusCode);
@@ -156,7 +163,7 @@ public sealed class MaterialEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             new UpdateCategoryAttributeRequest("فئة المقاومة", "Strength class", IsRequired: false, SortOrder: 2));
         Assert.Equal(HttpStatusCode.OK, attributePatch.StatusCode);
 
-        // 4. material: the code comes from the MAT series, review is required by default
+        // 4. material: the code comes from the MAT series, review is switched on, so a creator without approve waits
         var materialResponse = await client.PostAsJsonAsync("/api/v1/core/materials",
             new CreateMaterialRequest(category.Id, "أسمنت بورتلاندي", "Portland Cement", "kg",
                 StandardRef: "EN 197-1", Specs: JsonDocument.Parse("""{"strength_class":"42.5N"}"""),
@@ -177,10 +184,10 @@ public sealed class MaterialEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.NotEqual(material.Code, secondMaterial!.Code);
 
         // 5. approve -> active, approving twice is rejected
-        var approve = await client.PostAsync($"/api/v1/core/materials/{material.Id}/approve", null);
+        var approve = await approver.PostAsync($"/api/v1/core/materials/{material.Id}/approve", null);
         Assert.Equal(HttpStatusCode.OK, approve.StatusCode);
         Assert.Equal("active", (await approve.Content.ReadFromJsonAsync<MaterialDetail>(WebJson))!.Status);
-        var approveAgain = await client.PostAsync($"/api/v1/core/materials/{material.Id}/approve", null);
+        var approveAgain = await approver.PostAsync($"/api/v1/core/materials/{material.Id}/approve", null);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, approveAgain.StatusCode);
         Assert.Equal(CoreErrorCodes.MaterialInvalidTransition,
             (await approveAgain.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
@@ -209,6 +216,30 @@ public sealed class MaterialEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var searched = await client.GetFromJsonAsync<List<MaterialSummary>>(
             "/api/v1/core/materials?q=%D8%A7%D8%B3%D9%85%D9%86%D8%AA", WebJson);
         Assert.Contains(searched!, m => m.Id == material.Id);
+
+        // PATCH needs If-Match; match and alternatives are reachable over HTTP; merge needs its own permission
+        var edit = new UpdateMaterialRequest("أسمنت بورتلاندي", "Portland Cement CEM I",
+            Specs: JsonDocument.Parse("""{"strength_class":"42.5N"}"""));
+        Assert.Equal(HttpStatusCode.PreconditionRequired,
+            (await client.PatchAsJsonAsync($"/api/v1/core/materials/{material.Id}", edit)).StatusCode);
+        var editRequest = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/core/materials/{material.Id}")
+        { Content = JsonContent.Create(edit) };
+        editRequest.Headers.TryAddWithoutValidation("If-Match", get.Headers.ETag!.Tag);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(editRequest)).StatusCode);
+
+        var match = await client.PostAsJsonAsync("/api/v1/core/materials/match",
+            new MatchMaterialRequest("اسمنت اسيوط"));
+        Assert.Equal(HttpStatusCode.OK, match.StatusCode);
+        Assert.Equal(material.Id,
+            (await match.Content.ReadFromJsonAsync<MaterialMatchResult>(WebJson))!.Candidates[0].MaterialId);
+
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(
+            $"/api/v1/core/materials/{material.Id}/alternatives",
+            new AddAlternativeRequest(secondMaterial.Id))).StatusCode);
+
+        var mergeBody = new MergeMaterialRequest(material.Id, "duplicate");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(
+            $"/api/v1/core/materials/{secondMaterial.Id}/merge", mergeBody)).StatusCode);
 
         // 8. deactivate / reactivate
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/v1/core/materials/{material.Id}/deactivate", null)).StatusCode);

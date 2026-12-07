@@ -2,11 +2,14 @@ using System.Globalization;
 using System.Text.Json;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Events;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Materials;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Messaging;
 using Construction.Platform.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -18,12 +21,14 @@ namespace Construction.Core.Infrastructure.Application;
 /// Create follows plan §5: category check, specs validation (BR-COR-34), MAT number (PLT-206),
 /// search text, then one transaction.
 /// </summary>
-internal sealed class MaterialService(
+internal sealed partial class MaterialService(
     CoreDbContext db,
     ICorePlatformGateway platform,
     IClock clock,
     ITenantContext tenant,
-    bool requiresReview = true) : IMaterialService
+    IOutbox outbox,
+    IUnitConverter units,
+    bool requiresReview = false) : IMaterialService
 {
     // ------------------------------------------------------------ categories
     public async Task<Result<IReadOnlyList<MaterialCategorySummary>>> ListCategoriesAsync(
@@ -320,7 +325,8 @@ internal sealed class MaterialService(
     }
 
     public async Task<Result<MaterialDetail>> CreateAsync(
-        Guid actorId, CreateMaterialRequest request, CancellationToken ct = default)
+        Guid actorId, CreateMaterialRequest request, bool creatorCanApprove = false,
+        CancellationToken ct = default)
     {
         if (actorId == Guid.Empty) return Fail<MaterialDetail>("core.actor_id_invalid", "Actor ID cannot be empty.");
         if (!tenant.HasTenant) return NoTenant<MaterialDetail>();
@@ -366,7 +372,7 @@ internal sealed class MaterialService(
             var now = clock.UtcNow.UtcDateTime;
             var material = Material.Create(
                 id, tenant.Current, code, category.Id, request.NameAr, request.NameEn,
-                request.BaseUnitCode, searchText, requiresReview,
+                request.BaseUnitCode, searchText, requiresReview && !creatorCanApprove,
                 request.SpecTextAr, request.SpecTextEn, request.StandardRef, request.Specs,
                 request.DefaultPurchaseUnitCode, null, request.DefaultCostCodeId, request.ValidityDaysOverride);
             material.CreatedAt = now;
@@ -376,10 +382,14 @@ internal sealed class MaterialService(
 
             // 6. tx -> Add -> SaveChanges -> Commit
             db.Materials.Add(material);
+            outbox.Publish(new MaterialCreatedV1(
+                material.Id, material.Code, material.NameAr, material.CategoryId, material.BaseUnitCode,
+                material.Status.ToDbValue(), material.ValidityDaysOverride ?? category.ValidityDays), actorId: actorId);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            var warnings = await FindSimilarAsync(material.Id, material.SearchText, ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
 
-            return Result.Success(ToDetail(material, category.ValidityDays, []));
+            return Result.Success(ToDetail(material, category.ValidityDays, [], [], warnings));
         }
         catch (DomainRuleViolation ex)
         {
@@ -415,6 +425,7 @@ internal sealed class MaterialService(
         {
             apply(material);
             material.UpdatedAt = clock.UtcNow.UtcDateTime;
+            await PublishUpdatedAsync(material, ["status"], null, ct).ConfigureAwait(false);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
         }
@@ -460,7 +471,7 @@ internal sealed class MaterialService(
         {
             var now = clock.UtcNow.UtcDateTime;
             var alias = MaterialAlias.Create(Guid.CreateVersion7(), tenant.Current, materialId,
-                request.AliasText, normalized, supplierId);
+                request.AliasText, normalized, supplierId, request.Language, request.AliasKind);
             alias.CreatedAt = now;
             alias.CreatedBy = actorId;
             alias.UpdatedAt = now;
@@ -469,7 +480,8 @@ internal sealed class MaterialService(
             db.MaterialAliases.Add(alias);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
-            return Result.Success(new AliasSummary(alias.Id, alias.AliasText, alias.SupplierPartyId));
+            return Result.Success(new AliasSummary(
+                alias.Id, alias.AliasText, alias.SupplierPartyId, alias.Language, alias.AliasKind));
         }
         catch (DomainRuleViolation ex)
         {
@@ -509,10 +521,15 @@ internal sealed class MaterialService(
             .Where(c => c.Id == material.CategoryId).Select(c => c.ValidityDays).SingleAsync(ct).ConfigureAwait(false);
         var aliases = await db.MaterialAliases.AsNoTracking()
             .Where(a => a.MaterialId == id).OrderBy(a => a.AliasText)
-            .Select(a => new AliasSummary(a.Id, a.AliasText, a.SupplierPartyId))
+            .Select(a => new AliasSummary(a.Id, a.AliasText, a.SupplierPartyId, a.Language, a.AliasKind))
+            .ToListAsync(ct).ConfigureAwait(false);
+        var alternatives = await db.MaterialAlternatives.AsNoTracking()
+            .Where(a => a.MaterialId == id || a.AlternativeMaterialId == id)
+            .Select(a => new AlternativeSummary(
+                a.Id, a.MaterialId == id ? a.AlternativeMaterialId : a.MaterialId, a.Note))
             .ToListAsync(ct).ConfigureAwait(false);
 
-        return Result.Success(ToDetail(material, categoryValidity, aliases));
+        return Result.Success(ToDetail(material, categoryValidity, aliases, alternatives));
     }
 
     /// <summary>Checks that referenced units / cost code exist (and units are active).</summary>
@@ -535,7 +552,7 @@ internal sealed class MaterialService(
     }
 
     /// <summary>BR-COR-34: required attributes must be present, and present values must match their data type.</summary>
-    private static Error? ValidateSpecs(JsonDocument? specs, IReadOnlyList<CategoryAttributeDefinition> attributes)
+    internal static Error? ValidateSpecs(JsonDocument? specs, IReadOnlyList<CategoryAttributeDefinition> attributes)
     {
         // A JSON null deserialises to a JsonDocument of kind Null; treat it as "no specs".
         if (specs is not null && specs.RootElement.ValueKind == JsonValueKind.Null)
@@ -647,9 +664,12 @@ internal sealed class MaterialService(
         m.Id, m.Code, m.CategoryId, m.NameAr, m.NameEn, m.BaseUnitCode, m.DefaultPurchaseUnitCode,
         m.Status.ToDbValue(), validityDays, m.IsStandard, m.RowVersion);
 
-    private static MaterialDetail ToDetail(Material m, int categoryValidityDays, List<AliasSummary> aliases) => new(
+    private static MaterialDetail ToDetail(
+        Material m, int categoryValidityDays, List<AliasSummary> aliases,
+        List<AlternativeSummary> alternatives, List<MaterialWarning>? warnings = null) => new(
         m.Id, m.Code, m.CategoryId, m.NameAr, m.NameEn, m.SpecTextAr, m.SpecTextEn, m.StandardRef,
         m.Specs, m.BaseUnitCode, m.DefaultPurchaseUnitCode, m.DefaultCostCodeId,
         m.ValidityDaysOverride ?? categoryValidityDays,
-        m.Status.ToDbValue(), m.IsStandard, m.IsCustomized, m.RowVersion, aliases);
+        m.Status.ToDbValue(), m.IsStandard, m.IsCustomized, m.RowVersion, aliases,
+        alternatives, m.MergedIntoId, warnings);
 }

@@ -33,6 +33,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
     public DbSet<CategoryAttributeDefinition> MaterialCategoryAttributes => Set<CategoryAttributeDefinition>();
     public DbSet<Material> Materials => Set<Material>();
     public DbSet<MaterialAlias> MaterialAliases => Set<MaterialAlias>();
+    public DbSet<MaterialAlternative> MaterialAlternatives => Set<MaterialAlternative>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

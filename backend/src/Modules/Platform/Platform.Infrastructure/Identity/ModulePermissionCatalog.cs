@@ -47,6 +47,7 @@ public static class ModulePermissionCatalog
             ["core.material.manage"] = ["tenant_admin", "owner_executive", "procurement_officer", "cost_qs_engineer"],
             ["core.material.manage_catalog"] = ["tenant_admin", "owner_executive", "cost_qs_engineer"],
             ["core.material.approve"] = ["tenant_admin", "owner_executive", "procurement_officer", "cost_qs_engineer"],
+            ["core.material.merge"] = ["tenant_admin"],
             ["cost.budget.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
             ["cost.budget.create"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
             ["cost.budget.update"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
@@ -152,6 +153,9 @@ public static class ModulePermissionCatalog
         new(
             "core.material.approve", "core", "material", "approve",
             "اعتماد مادة", "Approve Material", "Approve materials that are pending review"),
+        new(
+            "core.material.merge", "core", "material", "merge",
+            "دمج المواد", "Merge Materials", "Merge a duplicate material into another one"),
         new(
             "cost.budget.view", "cost", "budget", "view",
             "عرض الموازنات", "View Project Budgets", "View budget versions, their lines and status"),

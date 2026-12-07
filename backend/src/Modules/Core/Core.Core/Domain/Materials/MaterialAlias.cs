@@ -18,6 +18,18 @@ public sealed class MaterialAlias : ITenantScopedEntity, IAuditableEntity
     /// <summary>Null means the alias is global for the tenant.</summary>
     public Guid? SupplierPartyId { get; private set; }
 
+    /// <summary>ar, en or mixed.</summary>
+    public string Language { get; private set; } = "mixed";
+
+    /// <summary>synonym, abbreviation, brand_term, misspelling or supplier_term.</summary>
+    public string AliasKind { get; private set; } = "synonym";
+
+    public static readonly IReadOnlyList<string> Languages = ["ar", "en", "mixed"];
+    public static readonly IReadOnlyList<string> Kinds =
+        ["synonym", "abbreviation", "brand_term", "misspelling", "supplier_term"];
+
+    public void MoveTo(Guid materialId) => MaterialId = materialId;
+
     public DateTime CreatedAt { get; set; }
     public Guid? CreatedBy { get; set; }
     public DateTime UpdatedAt { get; set; }
@@ -29,7 +41,9 @@ public sealed class MaterialAlias : ITenantScopedEntity, IAuditableEntity
         Guid materialId,
         string aliasText,
         string normalizedAlias,
-        Guid? supplierPartyId = null)
+        Guid? supplierPartyId = null,
+        string? language = null,
+        string? aliasKind = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("Id cannot be empty.", nameof(id));
@@ -39,8 +53,15 @@ public sealed class MaterialAlias : ITenantScopedEntity, IAuditableEntity
         if (string.IsNullOrWhiteSpace(aliasText) || string.IsNullOrWhiteSpace(normalizedAlias))
             throw new DomainRuleViolation("core.material_alias_invalid");
 
+        var lang = string.IsNullOrWhiteSpace(language) ? "mixed" : language.Trim().ToLowerInvariant();
+        var kind = string.IsNullOrWhiteSpace(aliasKind) ? "synonym" : aliasKind.Trim().ToLowerInvariant();
+        if (!Languages.Contains(lang) || !Kinds.Contains(kind))
+            throw new DomainRuleViolation("core.material_alias_invalid");
+
         return new MaterialAlias
         {
+            Language = lang,
+            AliasKind = kind,
             Id = id,
             TenantId = tenantId,
             MaterialId = materialId,

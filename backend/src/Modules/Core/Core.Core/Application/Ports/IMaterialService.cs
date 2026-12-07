@@ -41,7 +41,22 @@ public interface IMaterialService
     Task<Result<MaterialDetail>> GetAsync(Guid id, CancellationToken ct = default);
 
     Task<Result<MaterialDetail>> CreateAsync(
-        Guid actorId, CreateMaterialRequest request, CancellationToken ct = default);
+        Guid actorId, CreateMaterialRequest request, bool creatorCanApprove = false,
+        CancellationToken ct = default);
+
+    Task<Result<MaterialDetail>> UpdateAsync(
+        Guid id, Guid actorId, UpdateMaterialRequest request, uint? expectedRowVersion = null,
+        CancellationToken ct = default);
+
+    Task<Result<MaterialDetail>> MergeAsync(
+        Guid id, Guid actorId, MergeMaterialRequest request, CancellationToken ct = default);
+
+    Task<Result<MaterialMatchResult>> MatchAsync(MatchMaterialRequest request, CancellationToken ct = default);
+
+    Task<Result<AlternativeSummary>> AddAlternativeAsync(
+        Guid materialId, Guid actorId, AddAlternativeRequest request, CancellationToken ct = default);
+
+    Task<Result<bool>> DeleteAlternativeAsync(Guid materialId, Guid alternativeId, CancellationToken ct = default);
 
     Task<Result<MaterialDetail>> ApproveAsync(Guid id, CancellationToken ct = default);
 

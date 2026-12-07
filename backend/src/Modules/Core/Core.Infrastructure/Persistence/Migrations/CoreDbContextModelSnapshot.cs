@@ -408,6 +408,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AliasKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("synonym")
+                        .HasColumnName("alias_kind");
+
                     b.Property<string>("AliasText")
                         .IsRequired()
                         .HasColumnType("text")
@@ -420,6 +427,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("mixed")
+                        .HasColumnName("language");
 
                     b.Property<Guid>("MaterialId")
                         .HasColumnType("uuid")
@@ -456,6 +470,60 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_material_aliases_tenant_id_material_id");
 
                     b.ToTable("material_aliases", "core");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialAlternative", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AlternativeMaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("alternative_material_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_material_alternatives");
+
+                    b.HasIndex("TenantId", "AlternativeMaterialId")
+                        .HasDatabaseName("ix_material_alternatives_tenant_id_alternative_material_id");
+
+                    b.HasIndex("TenantId", "MaterialId", "AlternativeMaterialId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_material_alternatives_pair");
+
+                    b.ToTable("material_alternatives", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_material_alternatives_order", "material_id < alternative_material_id");
+                        });
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialCategory", b =>
@@ -1996,6 +2064,25 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_material_aliases_materials_tenant_id_material_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialAlternative", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Materials.Material", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AlternativeMaterialId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_alternatives_materials_tenant_id_alternative_mater");
+
+                    b.HasOne("Construction.Core.Core.Domain.Materials.Material", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "MaterialId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_alternatives_materials_tenant_id_material_id");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Materials.MaterialCategory", b =>

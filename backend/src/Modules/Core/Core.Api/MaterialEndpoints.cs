@@ -5,6 +5,7 @@ using Construction.Core.Core.Application.Ports;
 using Construction.Modules;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -185,11 +186,14 @@ public static class MaterialEndpoints
 
         // POST /api/v1/core/materials
         group.MapPost("", async (
-                HttpContext http, IMaterialService service, CreateMaterialRequest request, CancellationToken ct) =>
+                HttpContext http, IMaterialService service, IAuthorizationService authorization,
+                CreateMaterialRequest request, CancellationToken ct) =>
             {
                 if (!TryGetActor(http.User, out var actorId)) return Results.Forbid();
 
-                var result = await service.CreateAsync(actorId, request, ct).ConfigureAwait(false);
+                var canApprove = (await authorization
+                    .AuthorizeAsync(http.User, CorePermissions.MaterialApprove).ConfigureAwait(false)).Succeeded;
+                var result = await service.CreateAsync(actorId, request, canApprove, ct).ConfigureAwait(false);
                 return result.IsSuccess
                     ? CoreApiIfMatch.CreatedWithETag(http, $"/api/v1/core/materials/{result.Value.Id}",
                         result.Value, result.Value.RowVersion)
@@ -199,6 +203,80 @@ public static class MaterialEndpoints
             .WithName("CreateMaterial")
             .WithSummary("Create a material")
             .WithDescription("Creates a material with a MAT code; required category specs are validated (BR-COR-34). Requires core.material.create.");
+
+        group.MapPatch("/{id:guid}", async (
+                HttpContext http, IMaterialService service, IIfMatchAccessor ifMatch, Guid id,
+                UpdateMaterialRequest request, CancellationToken ct) =>
+            {
+                if (!TryGetActor(http.User, out var actorId)) return Results.Forbid();
+
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expected, out var invalid))
+                    return invalid!;
+
+                var result = await service.UpdateAsync(id, actorId, request, expected, ct).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(http, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.MaterialManage)
+            .WithIfMatchRequired()
+            .WithName("UpdateMaterial")
+            .WithSummary("Edit a material")
+            .WithDescription("Replaces the editable fields; category and base unit are fixed. Requires core.material.manage and If-Match.");
+
+        group.MapPost("/{id:guid}/merge", async (
+                HttpContext http, IMaterialService service, Guid id, MergeMaterialRequest request,
+                CancellationToken ct) =>
+            {
+                if (!TryGetActor(http.User, out var actorId)) return Results.Forbid();
+
+                var result = await service.MergeAsync(id, actorId, request, ct).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(http, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.MaterialMerge)
+            .WithName("MergeMaterial")
+            .WithSummary("Merge a duplicate material")
+            .WithDescription("Merges the material into the target and returns the target (BR-COR-36). Requires core.material.merge.");
+
+        group.MapPost("/match", async (
+                IMaterialService service, MatchMaterialRequest request, CancellationToken ct) =>
+            {
+                var result = await service.MatchAsync(request, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.MaterialView)
+            .WithName("MatchMaterial")
+            .WithSummary("Match free text to materials")
+            .WithDescription("Returns up to five scored candidates (BR-COR-37). Requires core.material.view.");
+
+        group.MapPost("/{id:guid}/alternatives", async (
+                HttpContext http, IMaterialService service, Guid id, AddAlternativeRequest request,
+                CancellationToken ct) =>
+            {
+                if (!TryGetActor(http.User, out var actorId)) return Results.Forbid();
+
+                var result = await service.AddAlternativeAsync(id, actorId, request, ct).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? Results.Created($"/api/v1/core/materials/{id}/alternatives/{result.Value.Id}", result.Value)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.MaterialManage)
+            .WithName("AddMaterialAlternative")
+            .WithSummary("Add a substitute material")
+            .WithDescription("Links two materials as alternatives of each other. Requires core.material.manage.");
+
+        group.MapDelete("/{id:guid}/alternatives/{alternativeId:guid}", async (
+                IMaterialService service, Guid id, Guid alternativeId, CancellationToken ct) =>
+            {
+                var result = await service.DeleteAlternativeAsync(id, alternativeId, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.NoContent() : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.MaterialManage)
+            .WithName("DeleteMaterialAlternative")
+            .WithSummary("Remove a substitute material")
+            .WithDescription("Removes an alternative link. Requires core.material.manage.");
 
         MapTransition(group, "approve", "ApproveMaterial", "Approve a material",
             "Moves a pending_review material to active. Requires core.material.approve.",

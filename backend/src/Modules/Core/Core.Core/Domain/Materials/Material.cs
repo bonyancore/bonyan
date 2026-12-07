@@ -116,6 +116,70 @@ public sealed class Material : ITenantScopedEntity, IAuditableEntity, IConcurren
         };
     }
 
+    /// <summary>Applies an edit and returns the camelCase names of the fields that changed.</summary>
+    public IReadOnlyList<string> UpdateDetails(
+        string nameAr,
+        string nameEn,
+        string? specTextAr,
+        string? specTextEn,
+        string? standardRef,
+        JsonDocument? specs,
+        string? defaultPurchaseUnitCode,
+        Guid? defaultCostCodeId,
+        int? validityDaysOverride,
+        string searchText)
+    {
+        if (Status == MaterialStatus.Merged)
+            throw new DomainRuleViolation("core.material_invalid_transition");
+
+        if (string.IsNullOrWhiteSpace(nameAr) || string.IsNullOrWhiteSpace(nameEn))
+            throw new DomainRuleViolation("core.material_name_required");
+
+        if (validityDaysOverride is < 1)
+            throw new DomainRuleViolation("core.material_validity_invalid");
+
+        static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        var changed = new List<string>();
+        void Set<T>(string field, T current, T next, Action<T> assign)
+        {
+            if (EqualityComparer<T>.Default.Equals(current, next)) return;
+            assign(next);
+            changed.Add(field);
+        }
+
+        Set("nameAr", NameAr, nameAr.Trim(), v => NameAr = v);
+        Set("nameEn", NameEn, nameEn.Trim(), v => NameEn = v);
+        Set("specTextAr", SpecTextAr, Clean(specTextAr), v => SpecTextAr = v);
+        Set("specTextEn", SpecTextEn, Clean(specTextEn), v => SpecTextEn = v);
+        Set("standardRef", StandardRef, Clean(standardRef), v => StandardRef = v);
+        Set("defaultPurchaseUnitCode", DefaultPurchaseUnitCode,
+            Clean(defaultPurchaseUnitCode)?.ToLowerInvariant(), v => DefaultPurchaseUnitCode = v);
+        Set("defaultCostCodeId", DefaultCostCodeId,
+            defaultCostCodeId == Guid.Empty ? null : defaultCostCodeId, v => DefaultCostCodeId = v);
+        Set("validityDays", ValidityDaysOverride, validityDaysOverride, v => ValidityDaysOverride = v);
+
+        var next = specs is null || specs.RootElement.ValueKind == JsonValueKind.Null ? JsonDocument.Parse("{}") : specs;
+        if (!JsonElement.DeepEquals(Specs.RootElement, next.RootElement))
+        {
+            Specs = next;
+            changed.Add("specs");
+        }
+
+        SearchText = searchText;
+        if (changed.Count > 0) IsCustomized = true;
+        return changed;
+    }
+
+    /// <summary>Keeps redirects one step long when the target of an earlier merge is merged again.</summary>
+    public void RedirectMergedTo(Guid targetId)
+    {
+        if (Status != MaterialStatus.Merged)
+            throw new DomainRuleViolation("core.material_invalid_transition");
+
+        MergedIntoId = targetId;
+    }
+
     public void Approve()
     {
         if (Status != MaterialStatus.PendingReview)

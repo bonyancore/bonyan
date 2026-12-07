@@ -32,4 +32,5 @@ public static class CorePermissions
     public const string MaterialManage        = "core.material.manage";
     public const string MaterialManageCatalog = "core.material.manage_catalog";
     public const string MaterialApprove       = "core.material.approve";
+    public const string MaterialMerge         = "core.material.merge";
 }

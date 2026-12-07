@@ -8,9 +8,13 @@ using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel.Tenancy;
+using Construction.Persistence;
+using Construction.Platform.Core.Application.Imports;
+using Construction.Platform.Core.Domain.Imports;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -201,16 +205,16 @@ public sealed class MaterialPersistenceTests(CoreHttpPostgresFixture fixture)
         // missing required spec
         var missing = await service.CreateAsync(Actor, MaterialRequest(category.Id));
         Assert.True(missing.IsFailure);
-        Assert.Equal("core.material_specs_invalid", missing.Error.Code);
+        Assert.Equal("core.material_spec_invalid", missing.Error.Code);
 
         // value outside the enum
         var badEnum = await service.CreateAsync(Actor, MaterialRequest(category.Id, specs: JsonDocument.Parse("""{"grade":"52.5R"}""")));
-        Assert.Equal("core.material_specs_invalid", badEnum.Error.Code);
+        Assert.Equal("core.material_spec_invalid", badEnum.Error.Code);
 
         // wrong data type for an optional spec
         var badType = await service.CreateAsync(Actor, MaterialRequest(category.Id,
             specs: JsonDocument.Parse("""{"grade":"42.5N","bag_kg":"fifty"}""")));
-        Assert.Equal("core.material_specs_invalid", badType.Error.Code);
+        Assert.Equal("core.material_spec_invalid", badType.Error.Code);
 
         var ok = await service.CreateAsync(Actor, MaterialRequest(category.Id,
             specs: JsonDocument.Parse("""{"grade":"42.5N","bag_kg":50}""")));
@@ -522,6 +526,148 @@ public sealed class MaterialPersistenceTests(CoreHttpPostgresFixture fixture)
     }
 
     [DockerFact]
+    public async Task Update_Changes_Fields_And_Publishes_Events()
+    {
+        await using var factory = BuildFactory();
+        var provider = factory.Services;
+        var tenant = await NewTenantAsync(provider);
+        await SeedUnitsAsync(provider, tenant);
+
+        using var scope = OpenTenantScope(provider, tenant, out var db);
+        var service = scope.ServiceProvider.GetRequiredService<IMaterialService>();
+        var category = await CreateCategoryAsync(scope);
+        var material = await CreateMaterialAsync(scope, category.Id);
+
+        var updated = await service.UpdateAsync(material.Id, Actor,
+            new UpdateMaterialRequest("أسمنت معدل", "Portland Cement", ValidityDaysOverride: 3),
+            material.RowVersion);
+        Assert.True(updated.IsSuccess, updated.IsFailure ? updated.Error.Code : null);
+        Assert.Equal(3, updated.Value.ValidityDays);
+
+        var stale = await service.UpdateAsync(material.Id, Actor,
+            new UpdateMaterialRequest("x", "y"), material.RowVersion);
+        Assert.Equal("concurrency.precondition_failed", stale.Error.Code);
+
+        var types = await db.Set<OutboxMessage>().AsNoTracking()
+            .Where(o => o.TenantId == tenant.Value && o.AggregateId == material.Id)
+            .Select(o => o.Type).ToListAsync();
+        Assert.Contains("core.material.created.v1", types);
+        Assert.Contains("core.material.updated.v1", types);
+    }
+
+    [DockerFact]
+    public async Task Merge_Repoints_Aliases_And_Alternatives_And_Redirects()
+    {
+        await using var factory = BuildFactory();
+        var provider = factory.Services;
+        var tenant = await NewTenantAsync(provider);
+        await SeedUnitsAsync(provider, tenant);
+
+        using var scope = OpenTenantScope(provider, tenant, out var db);
+        var service = scope.ServiceProvider.GetRequiredService<IMaterialService>();
+        var category = await CreateCategoryAsync(scope);
+        var from = await CreateMaterialAsync(scope, category.Id, "Cement Old");
+        var to = await CreateMaterialAsync(scope, category.Id, "Cement New");
+        var other = await CreateMaterialAsync(scope, category.Id, "White Cement");
+        Assert.NotEmpty(to.Warnings!);
+
+        Assert.True((await service.AddAliasAsync(from.Id, Actor,
+            new AddAliasRequest("OPC", Language: "en", AliasKind: "abbreviation"))).IsSuccess);
+        Assert.True((await service.AddAlternativeAsync(from.Id, Actor, new AddAlternativeRequest(other.Id))).IsSuccess);
+        Assert.True((await service.AddAlternativeAsync(from.Id, Actor, new AddAlternativeRequest(to.Id))).IsSuccess);
+        var self = await service.AddAlternativeAsync(from.Id, Actor, new AddAlternativeRequest(from.Id));
+        Assert.Equal("core.material_alternative_invalid", self.Error.Code);
+        db.ChangeTracker.Clear();
+
+        var merged = await service.MergeAsync(from.Id, Actor, new MergeMaterialRequest(to.Id, "duplicate"));
+        Assert.True(merged.IsSuccess, merged.IsFailure ? merged.Error.Code : null);
+        Assert.Contains(merged.Value.Aliases, a => a.AliasText == "OPC" && a.AliasKind == "abbreviation");
+        Assert.Contains(merged.Value.Aliases, a => a.AliasText == "Cement Old");
+        Assert.Equal(other.Id, Assert.Single(merged.Value.Alternatives).MaterialId);
+
+        var source = await service.GetAsync(from.Id);
+        Assert.Equal("merged", source.Value.Status);
+        Assert.Equal(to.Id, source.Value.MergedIntoId);
+        var catalog = scope.ServiceProvider.GetRequiredService<IMaterialCatalog>();
+        Assert.Equal(to.Id, await catalog.ResolveAsync(from.Id));
+
+        var again = await service.MergeAsync(from.Id, Actor, new MergeMaterialRequest(to.Id, "again"));
+        Assert.Equal("core.material_merge_invalid", again.Error.Code);
+
+        var log = await db.MergeLogs.AsNoTracking().SingleAsync(l => l.FromId == from.Id);
+        Assert.Equal("material", log.EntityType);
+    }
+
+    [DockerFact]
+    public async Task Match_Scores_Alias_Category_And_Excludes_Inactive()
+    {
+        await using var factory = BuildFactory();
+        var provider = factory.Services;
+        var tenant = await NewTenantAsync(provider);
+        await SeedUnitsAsync(provider, tenant);
+
+        using var scope = OpenTenantScope(provider, tenant, out var db);
+        var service = scope.ServiceProvider.GetRequiredService<IMaterialService>();
+        var category = await CreateCategoryAsync(scope);
+        var cement = await CreateMaterialAsync(scope, category.Id, "Portland Cement");
+        var inactive = await CreateMaterialAsync(scope, category.Id, "Portland Cement Retired");
+        Assert.True((await service.DeactivateAsync(inactive.Id)).IsSuccess);
+        Assert.True((await service.AddAliasAsync(cement.Id, Actor, new AddAliasRequest("اسمنت ٥٠ كيلو"))).IsSuccess);
+        db.ChangeTracker.Clear();
+
+        var match = await service.MatchAsync(new MatchMaterialRequest("أسمنت 50 كيلو", "cement"));
+        Assert.True(match.IsSuccess, match.IsFailure ? match.Error.Code : null);
+        var top = match.Value.Candidates[0];
+        Assert.Equal(cement.Id, top.MaterialId);
+        Assert.Contains("alias_global", top.Reasons);
+        Assert.Contains("category_hint", top.Reasons);
+        Assert.True(top.Score >= 0.40m);
+        Assert.DoesNotContain(match.Value.Candidates, c => c.MaterialId == inactive.Id);
+
+        var empty = await service.MatchAsync(new MatchMaterialRequest("  "));
+        Assert.Equal("core.material_match_text_required", empty.Error.Code);
+    }
+
+    [DockerFact]
+    public async Task Import_Handler_Validates_And_Commits_Rows()
+    {
+        await using var factory = BuildFactory();
+        var provider = factory.Services;
+        var tenant = await NewTenantAsync(provider);
+        await SeedUnitsAsync(provider, tenant);
+
+        using var scope = OpenTenantScope(provider, tenant, out var db);
+        await CreateCategoryAsync(scope);
+        var handler = scope.ServiceProvider.GetServices<IImportTypeHandler>().Single(h => h.Code == "core.materials");
+        var context = new ImportContext(tenant, Actor, null, ImportMode.AllOrNothing, null);
+
+        static ImportRowInput Row(int no, string category, string unit) => new(
+            no,
+            new Dictionary<string, string?>
+            {
+                ["categoryCode"] = category, ["nameAr"] = "رمل", ["nameEn"] = "Sand", ["baseUnitCode"] = unit
+            },
+            new Dictionary<string, object?>());
+
+        var checkedRows = await handler.ValidateAsync([Row(2, "CEM", "kg"), Row(3, "NOPE", "ton")], context);
+        Assert.DoesNotContain(checkedRows.Issues, i => i.RowNo == 2);
+        Assert.Contains(checkedRows.Issues, i => i.RowNo == 3 && i.Code == "core.material_category_not_found");
+        Assert.Contains(checkedRows.Issues, i => i.RowNo == 3 && i.Code == "core.unit_not_found");
+
+        IReadOnlyList<Guid> ids;
+        await using (var tx = await db.Database.BeginTransactionAsync())
+        {
+            ids = await handler.CommitChunkAsync(
+                [Row(2, "CEM", "kg")], context, db.Database.GetDbConnection(), tx.GetDbTransaction());
+            await tx.CommitAsync();
+        }
+
+        var imported = await db.Materials.AsNoTracking().SingleAsync(m => m.Id == ids[0]);
+        Assert.StartsWith("MAT-", imported.Code, StringComparison.Ordinal);
+        Assert.Equal(MaterialStatus.Active, imported.Status);
+    }
+
+    [DockerFact]
     public async Task Migration_AddMaterials_Applies_And_RLS_Works()
     {
         await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
@@ -531,7 +677,7 @@ public sealed class MaterialPersistenceTests(CoreHttpPostgresFixture fixture)
             SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'core'
-              AND c.relname IN ('material_categories','material_category_attributes','materials','material_aliases')
+              AND c.relname IN ('material_categories','material_category_attributes','materials','material_aliases','material_alternatives')
             ORDER BY c.relname
             """;
         var rows = new List<(string Table, bool Enabled, bool Forced)>();
@@ -539,7 +685,7 @@ public sealed class MaterialPersistenceTests(CoreHttpPostgresFixture fixture)
             while (await reader.ReadAsync())
                 rows.Add((reader.GetString(0), reader.GetBoolean(1), reader.GetBoolean(2)));
 
-        Assert.Equal(4, rows.Count);
+        Assert.Equal(5, rows.Count);
         Assert.All(rows, r =>
         {
             Assert.True(r.Enabled, $"{r.Table} must have row level security enabled.");

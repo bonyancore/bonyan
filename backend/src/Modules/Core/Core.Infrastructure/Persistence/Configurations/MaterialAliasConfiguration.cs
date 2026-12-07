@@ -22,6 +22,8 @@ internal sealed class MaterialAliasConfiguration : IEntityTypeConfiguration<Mate
         b.Property(a => a.AliasText).IsRequired();
         b.Property(a => a.NormalizedAlias).IsRequired();
         b.Property(a => a.SupplierPartyId);
+        b.Property(a => a.Language).HasDefaultValue("mixed").IsRequired();
+        b.Property(a => a.AliasKind).HasDefaultValue("synonym").IsRequired();
 
         b.Property(a => a.CreatedAt).IsRequired();
         b.Property(a => a.UpdatedAt).IsRequired();

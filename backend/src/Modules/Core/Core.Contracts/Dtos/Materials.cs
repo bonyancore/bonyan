@@ -51,8 +51,35 @@ public sealed record MaterialDetail(
     JsonDocument Specs, string BaseUnitCode, string? DefaultPurchaseUnitCode,
     Guid? DefaultCostCodeId, int ValidityDays,
     string Status, bool IsStandard, bool IsCustomized, uint RowVersion,
-    List<AliasSummary> Aliases);
+    List<AliasSummary> Aliases,
+    List<AlternativeSummary> Alternatives,
+    Guid? MergedIntoId = null,
+    List<MaterialWarning>? Warnings = null);
 
-public sealed record AliasSummary(Guid Id, string AliasText, Guid? SupplierPartyId);
+public sealed record AliasSummary(
+    Guid Id, string AliasText, Guid? SupplierPartyId, string Language = "mixed", string AliasKind = "synonym");
 
-public sealed record AddAliasRequest(string AliasText, Guid? SupplierPartyId = null);
+public sealed record AddAliasRequest(
+    string AliasText, Guid? SupplierPartyId = null, string? Language = null, string? AliasKind = null);
+
+/// <summary>Full replacement of the editable fields; category and base unit are fixed after creation.</summary>
+public sealed record UpdateMaterialRequest(
+    string NameAr, string NameEn,
+    string? SpecTextAr = null, string? SpecTextEn = null,
+    string? StandardRef = null, JsonDocument? Specs = null,
+    string? DefaultPurchaseUnitCode = null,
+    Guid? DefaultCostCodeId = null, int? ValidityDaysOverride = null);
+
+public sealed record MaterialWarning(string Code, Guid MaterialId, string MaterialCode);
+
+public sealed record MergeMaterialRequest(Guid TargetMaterialId, string Reason);
+
+public sealed record AddAlternativeRequest(Guid AlternativeMaterialId, string? Note = null);
+
+public sealed record AlternativeSummary(Guid Id, Guid MaterialId, string? Note);
+
+public sealed record MatchMaterialRequest(string Text, string? CategoryHint = null, Guid? SupplierId = null);
+
+public sealed record MaterialMatchCandidate(Guid MaterialId, decimal Score, List<string> Reasons);
+
+public sealed record MaterialMatchResult(bool AutoMatch, int MatchVersion, List<MaterialMatchCandidate> Candidates);

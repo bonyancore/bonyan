@@ -18,6 +18,9 @@ public interface IMaterialCatalog
     Task<int> GetValidityDaysAsync(Guid materialId, CancellationToken ct = default);
 
     Task<bool> ExistsAsync(Guid materialId, CancellationToken ct = default);
+
+    /// <summary>Follows the permanent merge redirect: a merged id resolves to its target, any other id to itself.</summary>
+    Task<Guid> ResolveAsync(Guid materialId, CancellationToken ct = default);
 }
 
 public sealed record MaterialInfo(

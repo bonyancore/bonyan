@@ -41,6 +41,12 @@ internal sealed class MaterialCatalogAdapter(CoreDbContext db) : IMaterialCatalo
     public Task<bool> ExistsAsync(Guid materialId, CancellationToken ct = default) =>
         db.Materials.AnyAsync(m => m.Id == materialId, ct);
 
+    public async Task<Guid> ResolveAsync(Guid materialId, CancellationToken ct = default) =>
+        await db.Materials.AsNoTracking()
+            .Where(m => m.Id == materialId)
+            .Select(m => m.MergedIntoId)
+            .SingleOrDefaultAsync(ct).ConfigureAwait(false) ?? materialId;
+
     private async Task<MaterialRow?> LoadAsync(Guid materialId, CancellationToken ct) =>
         await db.Materials.AsNoTracking()
             .Where(m => m.Id == materialId)
