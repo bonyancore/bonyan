@@ -11,6 +11,7 @@ using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Construction.Platform.Contracts;
+using Construction.Platform.Core.Application.Imports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,22 @@ namespace Construction.Core.Infrastructure;
 
 public static class CoreInfrastructureRegistration
 {
+    private static void RegisterImportMessages()
+    {
+        ImportErrorCodes.Register(CoreErrorCodes.MaterialCategoryNotFound,
+            "تصنيف المادة غير موجود أو غير مفعل.", "The material category was not found or is inactive.");
+        ImportErrorCodes.Register(CoreErrorCodes.MaterialNameRequired,
+            "اسم المادة بالعربية والإنجليزية مطلوب.", "Both Arabic and English material names are required.");
+        ImportErrorCodes.Register(CoreErrorCodes.UnitNotFound,
+            "وحدة القياس غير موجودة أو غير مفعلة.", "The unit does not exist or is inactive.");
+        ImportErrorCodes.Register(CoreErrorCodes.MaterialValidityInvalid,
+            "أيام الصلاحية يجب ألا تقل عن 1.", "Validity days must be at least 1.");
+        ImportErrorCodes.Register(CoreErrorCodes.MaterialSpecsInvalid,
+            "خصائص المادة لا تطابق تعريف التصنيف.", "The specs do not match the category definition.");
+        ImportErrorCodes.Register(CoreErrorCodes.MaterialDuplicateWarning,
+            "توجد مادة مشابهة.", "A similar material exists.");
+    }
+
     public static IServiceCollection AddCoreInfrastructure(
         this IServiceCollection services,
         IConfiguration config)
@@ -101,6 +118,31 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<ReferenceUsageChecker>());
         });
         services.AddScoped<ICostCodeDirectory, CostCodeDirectoryAdapter>();
+        services.AddScoped<IMaterialService>(sp =>
+        {
+            var db = sp.GetRequiredService<CoreDbContext>();
+            var tenantContext = sp.GetRequiredService<ITenantContext>();
+            var clock = sp.GetRequiredService<IClock>();
+            return new MaterialService(
+                db,
+                sp.GetRequiredService<ICorePlatformGateway>(),
+                clock,
+                tenantContext,
+                new EfOutboxWriter(db, tenantContext, clock),
+                sp.GetRequiredService<IUnitConverter>(),
+                // material_review_required is off unless switched on (no tenant-settings store yet).
+                config.GetValue("Core:Materials:RequireReview", false),
+                sp.GetServices<IMaterialMergeParticipant>());
+        });
+        services.AddScoped<IMaterialCatalog, MaterialCatalogAdapter>();
+        // PLT-210: materials are importable through the platform pipeline (dry run, then commit).
+        services.AddScoped<IImportTypeHandler>(sp => new Imports.MaterialsImportHandler(
+            sp.GetRequiredService<CoreDbContext>(),
+            sp.GetRequiredService<ITenantContext>(),
+            sp.GetRequiredService<ICorePlatformGateway>(),
+            sp.GetRequiredService<IClock>(),
+            config.GetValue("Core:Materials:RequireReview", false)));
+        RegisterImportMessages();
         // Register outbox event types and application services
         services.AddSingleton<IOutboxEventTypeRegistration, CoreOutboxEventTypeRegistration>();
         services.AddScoped<IProjectService>(sp =>

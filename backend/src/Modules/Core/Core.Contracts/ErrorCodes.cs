@@ -94,4 +94,31 @@ public static class CoreErrorCodes
     public const string CostCodeInactive          = "core.cost_code_inactive";
     public const string CostCodeInUse             = "core.cost_code_in_use";
     public const string CostCodeIsPostable        = "core.cost_code_is_postable";
+
+    // Material
+    public const string MaterialNotFound            = "core.material_not_found";
+    public const string MaterialInactive            = "core.material_inactive";
+    public const string MaterialNameRequired        = "core.material_name_required";
+    public const string MaterialValidityInvalid     = "core.material_validity_invalid";
+    public const string MaterialInvalidTransition   = "core.material_invalid_transition";
+    public const string MaterialCodeDuplicate       = "core.material_code_duplicate";
+    public const string MaterialSpecsInvalid        = "core.material_spec_invalid";
+    public const string MaterialAliasInvalid        = "core.material_alias_invalid";
+    public const string MaterialMergeInvalid        = "core.material_merge_invalid";
+    public const string MaterialMergeNotFound       = "core.merge_log_not_found";
+    public const string MaterialMergeUndoExpired    = "core.merge_undo_expired";
+    public const string MaterialMergeUndoUnavailable = "core.merge_undo_unavailable";
+    public const string MaterialAlternativeInvalid  = "core.material_alternative_invalid";
+    public const string MaterialAlternativeNotFound = "core.material_alternative_not_found";
+    public const string MaterialDuplicateWarning    = "core.material_duplicate_warning";
+    public const string MaterialMatchTextRequired   = "core.material_match_text_required";
+    public const string AliasConflict               = "core.alias_conflict";
+    public const string AliasNotFound               = "core.alias_not_found";
+    public const string MaterialCategoryNotFound    = "core.material_category_not_found";
+    public const string MaterialCategoryInactive    = "core.material_category_inactive";
+    public const string MaterialCategoryCodeDuplicate = "core.material_category_code_duplicate";
+    public const string MaterialCategoryInvalid     = "core.material_category_invalid";
+    public const string MaterialAttributeNotFound   = "core.material_attribute_not_found";
+    public const string MaterialAttributeDuplicate  = "core.material_attribute_duplicate";
+    public const string MaterialAttributeInvalid    = "core.material_attribute_invalid";
 }
