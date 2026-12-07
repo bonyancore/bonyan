@@ -5,6 +5,7 @@ using Construction.Core.Contracts.Events;
 using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Core.Domain.WorkPackages;
 using Construction.Core.Infrastructure.Adapters;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;
@@ -22,11 +23,13 @@ internal sealed class ProjectService(
     ICorePlatformGateway platform,
     IClock clock,
     ITenantContext tenantContext,
-    IPartyDirectory? partyDirectory = null) : IProjectService
+    IPartyDirectory? partyDirectory = null,
+    ReferenceUsageChecker? usageChecker = null) : IProjectService
 {
     private const int MaxPageSize = 200;
 
     private readonly IPartyDirectory _parties = partyDirectory ?? new PartyDirectoryAdapter(db);
+    private readonly ReferenceUsageChecker _usage = usageChecker ?? ReferenceUsageChecker.None;
 
     public async Task<Result<ProjectSummary>> CreateAsync(
         Guid actorId,
@@ -411,6 +414,8 @@ internal sealed class ProjectService(
             project.UpdatedAt = clock.UtcNow.UtcDateTime;
             project.UpdatedBy = actorId;
 
+            await ActivatePlannedWorkPackages(project.Id, actorId, ct).ConfigureAwait(false);
+
             await outbox.PublishAsync(
                 new ProjectActivatedV1(
                     ProjectId: project.Id,
@@ -480,8 +485,25 @@ internal sealed class ProjectService(
     public async Task<Result<ProjectSummary>> CloseAsync(
         Guid id, Guid actorId, DateOnly actualEndDate, string? reason,
         uint? expectedRowVersion = null,
+        bool overrideBlockers = false,
         CancellationToken ct = default)
     {
+        // BR-COR-17: open items in other modules block closing unless overridden with a written reason.
+        var usage = await _usage.CheckAsync(ReferenceEntityTypes.Project, id, ct).ConfigureAwait(false);
+        if (usage.IsFailure)
+        {
+            return Result.Failure<ProjectSummary>(usage.Error);
+        }
+
+        var blockers = usage.Value.Where(u => u.OpenCount > 0).ToList();
+        if (blockers.Count > 0 && (!overrideBlockers || (reason?.Trim().Length ?? 0) < 10))
+        {
+            var detail = string.Join(", ", blockers.Select(u => $"{u.Module}: {u.OpenCount}"));
+            return Result.Failure<ProjectSummary>(Error.Validation(
+                CoreErrorCodes.ProjectCloseBlocked,
+                $"The project has open items ({detail}). Resolve them or override with a reason of at least 10 characters."));
+        }
+
         return await ExecuteLifecycleAction(
                 id, actorId, expectedRowVersion,
                 p => p.Close(actualEndDate, clock.UtcNow, reason),
@@ -490,7 +512,7 @@ internal sealed class ProjectService(
                             ProjectId: p.Id,
                             ActualEndDate: actualEndDate,
                             ClosedAt: p.ClosedAt ?? clock.UtcNow,
-                            Overridden: false),
+                            Overridden: blockers.Count > 0),
                         projectId: p.Id,
                         actorId: actorId,
                         cancellationToken: token)
@@ -517,12 +539,52 @@ internal sealed class ProjectService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
+        var usage = await _usage.CheckAsync(ReferenceEntityTypes.Project, id, ct).ConfigureAwait(false);
+        if (usage.IsFailure)
+        {
+            return Result.Failure<ProjectSummary>(usage.Error);
+        }
+
+        if (usage.Value.Any(u => u.UsageCount > 0 || u.OpenCount > 0))
+        {
+            return Result.Failure<ProjectSummary>(Error.Conflict(
+                CoreErrorCodes.ProjectInUse, "The project is already used by other modules and cannot be cancelled."));
+        }
+
         return await ExecuteLifecycleAction(
                 id, null, expectedRowVersion,
                 p => p.Cancel(),
                 (p, from, token) => PublishStatusChanged(p, from, null, null, token),
                 ct)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>Spec 02 §5.1: activating a project activates its planned work packages.</summary>
+    private async Task ActivatePlannedWorkPackages(Guid projectId, Guid actorId, CancellationToken ct)
+    {
+        var planned = await db.WorkPackages
+            .Where(w => w.ProjectId == projectId && w.Status == WorkPackageStatus.Planned)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        foreach (var workPackage in planned)
+        {
+            workPackage.Activate();
+            workPackage.UpdatedAt = clock.UtcNow.UtcDateTime;
+            workPackage.UpdatedBy = actorId;
+
+            await outbox.PublishAsync(
+                    new WorkPackageUpdatedV1(
+                        WorkPackageId: workPackage.Id,
+                        ProjectId: projectId,
+                        ChangedFields: ["status"],
+                        Status: workPackage.Status.ToDbValue(),
+                        PreviousStatus: WorkPackageStatus.Planned.ToDbValue()),
+                    projectId: projectId,
+                    actorId: actorId,
+                    cancellationToken: ct)
+                .ConfigureAwait(false);
+        }
     }
 
     private Task PublishStatusChanged(

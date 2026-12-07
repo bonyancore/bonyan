@@ -71,6 +71,7 @@ public static class CoreInfrastructureRegistration
             TimeSpan.FromHours(config.GetValue("Core:Parties:MergeUndoGraceHours", 24.0))));
         services.AddDataProtection();
         services.AddSingleton<ISecretProtector, Construction.Core.Infrastructure.Security.DataProtectionSecretProtector>();
+        services.AddScoped<ReferenceUsageChecker>();
         services.AddScoped<IZoneService, ZoneService>();
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
@@ -92,7 +93,8 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<ICorePlatformGateway>(),
                 clock,
                 tenantContext,
-                sp.GetRequiredService<Construction.Core.Contracts.Queries.IPartyDirectory>());
+                sp.GetRequiredService<Construction.Core.Contracts.Queries.IPartyDirectory>(),
+                sp.GetRequiredService<ReferenceUsageChecker>());
         });
         services.AddScoped<Construction.Core.Contracts.Queries.IProjectDirectory, ProjectDirectoryAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
@@ -105,7 +107,8 @@ public static class CoreInfrastructureRegistration
                 db,
                 new EfOutboxWriter(db, tenantContext, clock),
                 clock,
-                tenantContext);
+                tenantContext,
+                sp.GetRequiredService<ReferenceUsageChecker>());
         });
 
         return services;

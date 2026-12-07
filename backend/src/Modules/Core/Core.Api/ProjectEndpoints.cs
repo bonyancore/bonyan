@@ -352,8 +352,18 @@ public static class ProjectEndpoints
                     return ifMatchError!;
                 }
 
+                if (request.Override)
+                {
+                    // BR-COR-17: closing over open items needs the same authority as overriding go-live.
+                    var overrideAccess = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectActivateOverride, cancellationToken).ConfigureAwait(false);
+                    if (overrideAccess.IsFailure)
+                    {
+                        return FromError(overrideAccess.Error);
+                    }
+                }
+
                 var result = await service.CloseAsync(
-                    id, actorId, request.ActualEndDate, request.Reason, expectedRowVersion, cancellationToken)
+                    id, actorId, request.ActualEndDate, request.Reason, expectedRowVersion, request.Override, cancellationToken)
                     .ConfigureAwait(false);
 
                 return result.IsSuccess
