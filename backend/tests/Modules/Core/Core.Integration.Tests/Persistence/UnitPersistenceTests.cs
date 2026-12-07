@@ -362,6 +362,28 @@ public sealed class UnitPersistenceTests(CorePostgresFixture fixture)
         Assert.Equal(CoreErrorCodes.UnitInUse, deactivate.Error.Code);
     }
 
+    [DockerFact]
+    public async Task ValidatePrecision_RejectsMoreDecimalsThanTheUnitAllows()
+    {
+        await using var provider = BuildAppServiceProvider();
+        var tenantId = TenantId.New();
+
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<CoreDbContext>();
+        db.Units.Add(NewUnit(tenantId, "kg"));
+        await db.SaveChangesAsync();
+        var converter = scope.ServiceProvider.GetRequiredService<IUnitConverter>();
+
+        Assert.True((await converter.ValidatePrecisionAsync(12.50m, "kg")).IsSuccess);
+        Assert.Equal(
+            CoreErrorCodes.QuantityPrecisionExceeded,
+            (await converter.ValidatePrecisionAsync(12.505m, "kg")).Error.Code);
+        Assert.Equal(
+            CoreErrorCodes.UnitNotFound,
+            (await converter.ValidatePrecisionAsync(1m, "nope")).Error.Code);
+    }
+
     private sealed class FixedUserContext(Guid userId) : IUserContext
     {
         public bool IsAuthenticated => true;

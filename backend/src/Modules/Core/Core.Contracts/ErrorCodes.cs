@@ -69,6 +69,7 @@ public static class CoreErrorCodes
     public const string UnitSystemImmutable          = "core.unit_system_immutable";
     public const string UnitInUse                    = "core.unit_in_use";
     public const string UnitBaseUnitInvalid          = "core.unit_base_unit_invalid";
+    public const string QuantityPrecisionExceeded    = "core.quantity_precision_exceeded";
 
     // Unit conversion
     public const string UnitConversionNotFound       = "core.unit_conversion_not_found";
