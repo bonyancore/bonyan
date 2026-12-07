@@ -432,6 +432,9 @@ internal sealed class ProjectService(
 
             await ReadinessCache.StageAsync(db, tenantContext.Current, project.Id, evaluation, clock.UtcNow, ct)
                 .ConfigureAwait(false);
+            await ReadinessCache.CompleteStepsAsync(
+                    db, tenantContext.Current, project.Id, evaluation, actorId, clock.UtcNow, ct)
+                .ConfigureAwait(false);
             project.UpdatedAt = clock.UtcNow.UtcDateTime;
             project.UpdatedBy = actorId;
 
@@ -666,9 +669,9 @@ internal sealed class ProjectService(
     private static Error? CheckOverride(
         ActivateProjectRequest request, bool mayOverride, List<string> blockerKeys)
     {
-        if (!request.BlockerOverride)
+        if (!request.Override)
         {
-            return Error.Validation(CoreErrorCodes.ProjectNotReady,
+            return Error.Validation(CoreErrorCodes.ReadinessBlockersOpen,
                 "The project is not ready to activate: " + string.Join(", ", blockerKeys));
         }
 
@@ -678,8 +681,9 @@ internal sealed class ProjectService(
                 "Overriding readiness blockers requires core.project.activate_override.");
         }
 
-        return string.IsNullOrWhiteSpace(request.Reason)
-            ? Error.Validation(CoreErrorCodes.ProjectOverrideReasonRequired, "A reason is required to override blockers.")
+        return (request.Reason?.Trim().Length ?? 0) < 10
+            ? Error.Validation(CoreErrorCodes.ActivationOverrideReasonRequired,
+                "An override reason of at least 10 characters is required.")
             : null;
     }
 

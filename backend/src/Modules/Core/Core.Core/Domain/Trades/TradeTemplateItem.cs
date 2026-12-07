@@ -56,4 +56,16 @@ public sealed class TradeTemplateItem : ITenantScopedEntity, IAuditableEntity
             CostCodeMode = costCodeMode
         };
     }
+
+    /// <summary>Seed refresh; the caller skips items of customised templates.</summary>
+    public bool ApplySeed(TemplateItemScope scope, bool includeByDefault, int sortOrder)
+    {
+        if (Scope == scope && IncludeByDefault == includeByDefault && SortOrder == sortOrder)
+        {
+            return false;
+        }
+
+        (Scope, IncludeByDefault, SortOrder) = (scope, includeByDefault, sortOrder);
+        return true;
+    }
 }

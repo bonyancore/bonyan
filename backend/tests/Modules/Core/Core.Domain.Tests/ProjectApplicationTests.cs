@@ -56,6 +56,17 @@ public sealed class ProjectApplicationTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
+    /// <summary>Readiness needs the client to be an active party (Spec 02 §4.2.4).</summary>
+    private async Task AddClientAsync(Project p)
+    {
+        var client = Construction.Core.Core.Domain.Parties.Party.Create(
+            p.ClientPartyId!.Value, _tenantId, "PTY-1", Construction.Core.Core.Domain.Parties.PartyKind.Company,
+            normalizedName: "client", countryCode: "EG", requiresReview: false, nameEn: "Client");
+        client.CreatedAt = client.UpdatedAt = DateTime.UtcNow;
+        _db.Parties.Add(client);
+        await _db.SaveChangesAsync();
+    }
+
     private async Task<Project> SeedAsync(
         string code, ProjectStatus target = ProjectStatus.Setup, DateTime? createdAt = null,
         ProjectType type = ProjectType.Residential, string nameAr = "مشروع")
@@ -96,8 +107,8 @@ public sealed class ProjectApplicationTests : IDisposable
 
         var result = await _service.ActivateAsync(p.Id, _actor, new ActivateProjectRequest(new DateOnly(2027, 1, 10)));
 
-        Assert.Equal(CoreErrorCodes.ProjectNotReady, result.Error.Code);
-        Assert.Contains("core.at_least_one_wp", result.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(CoreErrorCodes.ReadinessBlockersOpen, result.Error.Code);
+        Assert.Contains("core.work_packages_exist", result.Error.Message, StringComparison.Ordinal);
         Assert.Empty(_published);
     }
 
@@ -108,28 +119,29 @@ public sealed class ProjectApplicationTests : IDisposable
         var date = new DateOnly(2027, 1, 10);
 
         var noPermission = await _service.ActivateAsync(
-            p.Id, _actor, new ActivateProjectRequest(date, "owner asked", BlockerOverride: true));
+            p.Id, _actor, new ActivateProjectRequest(date, "owner asked", Override: true));
         Assert.Equal(CoreErrorCodes.ProjectOverrideNotAllowed, noPermission.Error.Code);
 
         _db.ChangeTracker.Clear();
         var noReason = await _service.ActivateAsync(
-            p.Id, _actor, new ActivateProjectRequest(date, null, BlockerOverride: true), mayOverrideBlockers: true);
-        Assert.Equal(CoreErrorCodes.ProjectOverrideReasonRequired, noReason.Error.Code);
+            p.Id, _actor, new ActivateProjectRequest(date, "too short", Override: true), mayOverrideBlockers: true);
+        Assert.Equal(CoreErrorCodes.ActivationOverrideReasonRequired, noReason.Error.Code);
     }
 
     [Fact]
     public async Task Activate_AllowedOverride_RecordsWhoAndWhy_AndTheEventSaysSo()
     {
         var p = await SeedAsync("PRJ-R3");
+        await AddClientAsync(p);
 
         var result = await _service.ActivateAsync(
-            p.Id, _actor, new ActivateProjectRequest(new DateOnly(2027, 1, 10), "owner asked", BlockerOverride: true),
+            p.Id, _actor, new ActivateProjectRequest(new DateOnly(2027, 1, 10), "owner asked", Override: true),
             mayOverrideBlockers: true);
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
         var evt = Assert.Single(_published.OfType<ProjectActivatedV1>());
         Assert.True(evt.GoLiveOverridden);
-        Assert.Equal(["core.at_least_one_wp"], evt.OverriddenCheckKeys);
+        Assert.Equal(["core.work_packages_exist"], evt.OverriddenCheckKeys);
         var stored = _db.Projects.Single(x => x.Id == p.Id);
         Assert.Equal("owner asked", stored.GoLiveOverrideReason);
         Assert.Equal(_actor, stored.GoLiveOverrideBy);
@@ -141,6 +153,7 @@ public sealed class ProjectApplicationTests : IDisposable
     public async Task Activate_PublishesProjectActivatedV1()
     {
         var p = await SeedAsync("PRJ-A");
+        await AddClientAsync(p);
         await AddWorkPackageAsync(p);
 
         var result = await _service.ActivateAsync(p.Id, _actor, new ActivateProjectRequest(new DateOnly(2027, 1, 10)));

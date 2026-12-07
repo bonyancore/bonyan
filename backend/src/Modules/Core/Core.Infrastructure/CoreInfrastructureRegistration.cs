@@ -86,6 +86,7 @@ public static class CoreInfrastructureRegistration
         // Activation readiness (BR-COR-15). Other modules add their own IReadinessProvider.
         services.AddScoped<IReadinessProvider, CoreReadinessProvider>();
         services.AddScoped<ProjectReadinessEvaluator>();
+        services.AddScoped<ISeedService, SeedService>();
         services.AddScoped<ITradeService>(sp =>
         {
             var db = sp.GetRequiredService<CoreDbContext>();

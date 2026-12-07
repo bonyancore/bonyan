@@ -222,6 +222,12 @@ public sealed class ProjectServiceTests : IDisposable
             Construction.Core.Core.Domain.WorkPackages.ProgressMethod.Quantity, isTimeRelated: false);
         workPackage.CreatedAt = workPackage.UpdatedAt = DateTime.UtcNow;
         _dbContext.WorkPackages.Add(workPackage);
+        // ... and the client has to be an active party.
+        var client = Construction.Core.Core.Domain.Parties.Party.Create(
+            project.ClientPartyId!.Value, tenantId, "PTY-1", Construction.Core.Core.Domain.Parties.PartyKind.Company,
+            normalizedName: "client", countryCode: "EG", requiresReview: false, nameEn: "Client");
+        client.CreatedAt = client.UpdatedAt = DateTime.UtcNow;
+        _dbContext.Parties.Add(client);
         await _dbContext.SaveChangesAsync();
 
         var result = await _service.ActivateAsync(projectId, actorId, request);

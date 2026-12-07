@@ -5,7 +5,7 @@ using Construction.Kernel.Tenancy;
 
 namespace Construction.Core.Core.Domain.Trades;
 
-/// <summary>A trade of the tenant's library (Spec 02 §4.3.5: core.trades). Seeded by GLD-201.</summary>
+/// <summary>A trade of the tenant's library (Spec 02 §4.3.2: core.trades).</summary>
 public sealed class Trade : ITenantScopedEntity, IAuditableEntity, IConcurrencyVersioned
 {
     private Trade() { } // For EF Core
@@ -16,10 +16,12 @@ public sealed class Trade : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
     public string NameAr { get; private set; } = default!;
     public string NameEn { get; private set; } = default!;
     public string PrimaryUnitCode { get; private set; } = default!;
-    public string? SecondUnitCode { get; private set; }
+    public string? SecondaryUnitCode { get; private set; }
+    public string? TypicalMeasureText { get; private set; }
     public ProgressMethod DefaultProgressMethod { get; private set; }
+    public bool IsTimeRelated { get; private set; }
     public bool IsOptional { get; private set; }
-    public bool IsActive { get; private set; }
+    public bool IsEnabled { get; private set; }
     public string? SeedKey { get; private set; }
     public bool IsCustomized { get; private set; }
     public int SortOrder { get; private set; }
@@ -39,9 +41,11 @@ public sealed class Trade : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
         string primaryUnitCode,
         ProgressMethod defaultProgressMethod,
         int sortOrder,
-        string? secondUnitCode = null,
+        string? secondaryUnitCode = null,
         bool isOptional = false,
-        string? seedKey = null)
+        string? seedKey = null,
+        bool isTimeRelated = false,
+        string? typicalMeasureText = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("TradeId cannot be empty.", nameof(id));
@@ -61,16 +65,36 @@ public sealed class Trade : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
             NameAr = nameAr.Trim(),
             NameEn = nameEn.Trim(),
             PrimaryUnitCode = primaryUnitCode.Trim().ToLowerInvariant(),
-            SecondUnitCode = string.IsNullOrWhiteSpace(secondUnitCode) ? null : secondUnitCode.Trim().ToLowerInvariant(),
+            SecondaryUnitCode = string.IsNullOrWhiteSpace(secondaryUnitCode)
+                ? null
+                : secondaryUnitCode.Trim().ToLowerInvariant(),
+            TypicalMeasureText = typicalMeasureText,
+            IsTimeRelated = isTimeRelated,
             DefaultProgressMethod = defaultProgressMethod,
             SortOrder = sortOrder,
             IsOptional = isOptional,
-            IsActive = true,
+            // Optional trades are switched off until the tenant asks for them (Spec 02 §4.3.6).
+            IsEnabled = !isOptional,
             SeedKey = seedKey
         };
     }
 
-    public void Deactivate() => IsActive = false;
+    public void Disable() => IsEnabled = false;
 
-    public void Reactivate() => IsActive = true;
+    public void Enable() => IsEnabled = true;
+
+    /// <summary>BR-COR-30: a re-run of the seed refreshes rows the tenant has not customised.</summary>
+    public bool ApplySeed(string nameAr, string nameEn, ProgressMethod method, bool isTimeRelated, int sortOrder)
+    {
+        if (IsCustomized
+            || (NameAr == nameAr && NameEn == nameEn && DefaultProgressMethod == method
+                && IsTimeRelated == isTimeRelated && SortOrder == sortOrder))
+        {
+            return false;
+        }
+
+        (NameAr, NameEn, DefaultProgressMethod, IsTimeRelated, SortOrder) =
+            (nameAr, nameEn, method, isTimeRelated, sortOrder);
+        return true;
+    }
 }

@@ -18,9 +18,11 @@ public static class CorePermissions
     public const string ProjectActivateOverride = "core.project.activate_override";
     public const string ProjectClose  = "core.project.close";
     public const string ProjectReopen = "core.project.reopen";
-    public const string TemplateApply = "core.project.apply_template";
 
     public const string TradeView = "core.trade.view";
+    public const string TemplateView = "core.template.view";
+    public const string TemplateApply = "core.template.apply";
+    public const string SeedRun = "core.seed.run";
 
     public const string WorkPackageView   = "core.work_package.view";
     public const string WorkPackageManage = "core.work_package.manage";

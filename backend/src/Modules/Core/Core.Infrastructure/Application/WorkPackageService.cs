@@ -57,8 +57,6 @@ internal sealed class WorkPackageService(
 
         try
         {
-            // Generate work package code (format: ProjectCode-WP-001)
-            // Note: This is a simplified version. Real implementation might need numbering series.
             var project = await db.Projects
                 .AsNoTracking()
                 .SingleAsync(p => p.Id == request.ProjectId, ct)
@@ -79,11 +77,7 @@ internal sealed class WorkPackageService(
                     .ConfigureAwait(false);
             }
 
-            var workPackageCount = await db.WorkPackages
-                .CountAsync(wp => wp.ProjectId == request.ProjectId, ct)
-                .ConfigureAwait(false);
-
-            var workPackageCode = $"{project.Code}-WP-{workPackageCount + 1:D3}";
+            var workPackageCode = await AllocateCode(project, request, ct).ConfigureAwait(false);
 
             // Parse enums
             ProgressMethod progressMethod;
@@ -262,16 +256,17 @@ internal sealed class WorkPackageService(
                 id, expectedRowVersion,
                 wp => wp.UpdateDetails(request.NameAr, request.NameEn, request.DefaultUnitCode, request.ResponsibleUserId),
                 requireOpenProject: false,
-                publish: (wp, previous, token) => outbox.PublishAsync(
+                publish: async (wp, previous, token) => await outbox.PublishAsync(
                     new WorkPackageUpdatedV1(
                         WorkPackageId: wp.Id,
                         ProjectId: wp.ProjectId,
                         ChangedFields: [.. changed],
                         Status: wp.Status.ToDbValue(),
-                        PreviousStatus: null),
+                        PreviousStatus: null,
+                        CostCodeIds: await CostCodeIds(wp.Id, token).ConfigureAwait(false)),
                     projectId: wp.ProjectId,
                     actorId: actorId,
-                    cancellationToken: token),
+                    cancellationToken: token).ConfigureAwait(false),
                 actorId: actorId,
                 ct: ct)
             .ConfigureAwait(false);
@@ -394,16 +389,52 @@ internal sealed class WorkPackageService(
             .ConfigureAwait(false);
     }
 
-    private Task PublishStatusUpdated(WorkPackage wp, WorkPackageStatus previous, CancellationToken ct) =>
-        outbox.PublishAsync(
+    private async Task PublishStatusUpdated(WorkPackage wp, WorkPackageStatus previous, CancellationToken ct) =>
+        await outbox.PublishAsync(
             new WorkPackageUpdatedV1(
                 WorkPackageId: wp.Id,
                 ProjectId: wp.ProjectId,
                 ChangedFields: ["status"],
                 Status: wp.Status.ToDbValue(),
-                PreviousStatus: previous.ToDbValue()),
+                PreviousStatus: previous.ToDbValue(),
+                CostCodeIds: await CostCodeIds(wp.Id, ct).ConfigureAwait(false)),
             projectId: wp.ProjectId,
-            cancellationToken: ct);
+            cancellationToken: ct).ConfigureAwait(false);
+
+    private Task<Guid[]> CostCodeIds(Guid workPackageId, CancellationToken ct) =>
+        db.WorkPackageCostCodes
+            .Where(c => c.WorkPackageId == workPackageId)
+            .Select(c => c.CostCodeId)
+            .ToArrayAsync(ct);
+
+    // BR-COR-19: <zoneCode>-<tradeCode> for trades of the library. A trade id outside the library
+    // has no code, so it keeps the project sequence.
+    private async Task<string> AllocateCode(Project project, CreateWorkPackageRequest request, CancellationToken ct)
+    {
+        var taken = (await db.WorkPackages
+                .Where(w => w.ProjectId == project.Id)
+                .Select(w => w.Code)
+                .ToListAsync(ct)
+                .ConfigureAwait(false))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var tradeCode = await db.Trades
+            .Where(t => t.Id == request.TradeId)
+            .Select(t => t.Code)
+            .SingleOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+        if (tradeCode is null)
+        {
+            return $"{project.Code}-WP-{taken.Count + 1:D3}";
+        }
+
+        var zoneCode = request.ZoneId is { } zoneId
+            ? await db.Zones.Where(z => z.Id == zoneId).Select(z => z.Code).SingleOrDefaultAsync(ct)
+                .ConfigureAwait(false)
+            : null;
+
+        return WorkPackageCodes.Next(tradeCode, zoneCode, taken);
+    }
 
     private async Task<Result<WorkPackageSummary>> ExecuteLifecycleAction(
         Guid workPackageId,

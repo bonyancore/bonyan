@@ -24,19 +24,19 @@ internal sealed class TradeService(
     ProjectReadinessEvaluator readiness) : ITradeService
 {
     public async Task<Result<IReadOnlyList<TradeSummary>>> ListTradesAsync(
-        bool? isActive = null, CancellationToken ct = default)
+        bool? isEnabled = null, CancellationToken ct = default)
     {
         var trades = db.Trades.AsNoTracking().AsQueryable();
-        if (isActive is { } active)
+        if (isEnabled is { } enabled)
         {
-            trades = trades.Where(t => t.IsActive == active);
+            trades = trades.Where(t => t.IsEnabled == enabled);
         }
 
         var rows = await trades.OrderBy(t => t.SortOrder).ThenBy(t => t.Code).ToListAsync(ct).ConfigureAwait(false);
 
         return Result.Success<IReadOnlyList<TradeSummary>>([.. rows.Select(t => new TradeSummary(
-            t.Id, t.Code, t.NameAr, t.NameEn, t.PrimaryUnitCode,
-            t.DefaultProgressMethod.ToDbValue(), t.IsOptional, t.IsActive))]);
+            t.Id, t.Code, t.NameAr, t.NameEn, t.PrimaryUnitCode, t.SecondaryUnitCode, t.TypicalMeasureText,
+            t.DefaultProgressMethod.ToDbValue(), t.IsTimeRelated, t.IsOptional, t.IsEnabled, t.SortOrder))]);
     }
 
     public async Task<Result<IReadOnlyList<TemplateSummary>>> ListTemplatesAsync(
@@ -89,8 +89,9 @@ internal sealed class TradeService(
     }
 
     /// <summary>
-    /// BR-COR-32. The idempotency key is (project, trade, zone): a top-level work package that already
-    /// occupies it, archived ones included, is skipped, so applying twice creates nothing new.
+    /// BR-COR-32. The idempotency key is (template item, zone), archived work packages included, so an
+    /// archived one is never brought back. A slot already held by a live top-level work package of the
+    /// same trade and zone is skipped too.
     /// </summary>
     public async Task<Result<ApplyTemplateResult>> ApplyTemplateAsync(
         Guid projectId, Guid actorId, ApplyTemplateRequest request, CancellationToken ct = default)
@@ -140,6 +141,18 @@ internal sealed class TradeService(
             return Fail(Error.Validation(CoreErrorCodes.TemplateInactive, "The template is not active."));
         }
 
+        var options = request.Options ?? new ApplyTemplateOptions();
+        var areaTypes = new HashSet<ZoneType>();
+        foreach (var value in options.ZoneTypes is { Count: > 0 } requested ? requested : ["area"])
+        {
+            if (!Enum.TryParse<ZoneType>(value, ignoreCase: true, out var zoneType) || !Enum.IsDefined(zoneType))
+            {
+                return Fail(Error.Validation(CoreErrorCodes.TemplateZoneInvalid, "Unknown zone type."));
+            }
+
+            areaTypes.Add(zoneType);
+        }
+
         var zones = await db.Zones.AsNoTracking()
             .Where(z => z.ProjectId == projectId && z.Status == ZoneStatus.Active)
             .OrderBy(z => z.Path)
@@ -147,7 +160,7 @@ internal sealed class TradeService(
             .ConfigureAwait(false);
 
         // Chosen zones include everything beneath them, so picking a building also picks its floors.
-        if (request.ZoneIds is { Count: > 0 } zoneIds)
+        if (options.ZoneIds is { Count: > 0 } zoneIds)
         {
             if (zones.Count(z => zoneIds.Contains(z.Id)) != zoneIds.Distinct().Count())
             {
@@ -160,17 +173,37 @@ internal sealed class TradeService(
         }
 
         var items = await LoadItems(template.Id, ct).ConfigureAwait(false);
-        var selected = items.Where(x => x.Trade.IsActive && IsSelected(x.Item, x.Trade, request)).ToList();
+        if (items.Count == 0)
+        {
+            return Fail(Error.Validation(CoreErrorCodes.TemplateEmpty, "The template has no items."));
+        }
 
-        var existing = (await db.WorkPackages.AsNoTracking()
-                .Where(w => w.ProjectId == projectId && w.ParentId == null)
-                .Select(w => new { w.TradeId, w.ZoneId })
-                .ToListAsync(ct)
-                .ConfigureAwait(false))
+        var selected = items.Where(x => IsSelected(x.Item, x.Trade, options)).ToList();
+
+        var existing = await db.WorkPackages.AsNoTracking()
+            .Where(w => w.ProjectId == projectId)
+            .Select(w => new { w.TradeId, w.ZoneId, w.ParentId, w.TemplateItemId, w.Status, w.Code })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        var applied = existing.Where(w => w.TemplateItemId != null)
+            .Select(w => (w.TemplateItemId!.Value, w.ZoneId))
+            .ToHashSet();
+        var occupied = existing.Where(w => w.ParentId == null && w.Status != WorkPackageStatus.Archived)
             .Select(w => (w.TradeId, w.ZoneId))
             .ToHashSet();
+        var codes = existing.Select(w => w.Code).ToHashSet(StringComparer.Ordinal);
 
-        var sequence = await db.WorkPackages.CountAsync(w => w.ProjectId == projectId, ct).ConfigureAwait(false);
+        // BR-COR-21: only active, postable codes of the trade.
+        var tradeIds = selected.Select(x => x.Trade.Id).ToArray();
+        var costCodes = (await db.CostCodes.AsNoTracking()
+                .Where(c => c.IsActive && c.IsPostable && c.TradeId != null && tradeIds.Contains(c.TradeId.Value))
+                .OrderBy(c => c.Code)
+                .Select(c => new { TradeId = c.TradeId!.Value, c.Id })
+                .ToListAsync(ct)
+                .ConfigureAwait(false))
+            .ToLookup(c => c.TradeId, c => c.Id);
+
+        var warnings = new List<ApplyTemplateWarning>();
         var created = 0;
         var skipped = 0;
         var now = clock.UtcNow;
@@ -179,9 +212,17 @@ internal sealed class TradeService(
         {
             foreach (var (item, trade) in selected)
             {
-                foreach (var zone in TargetZones(item.Scope, zones))
+                var targets = TargetZones(item.Scope, zones, areaTypes).ToList();
+                if (targets.Count == 0)
                 {
-                    if (!existing.Add((trade.Id, zone?.Id)))
+                    warnings.Add(new ApplyTemplateWarning(
+                        CoreErrorCodes.TemplateItemNoZone, trade.Id, trade.Code, item.Scope.ToDbValue()));
+                    continue;
+                }
+
+                foreach (var zone in targets)
+                {
+                    if (applied.Contains((item.Id, zone?.Id)) || !occupied.Add((trade.Id, zone?.Id)))
                     {
                         skipped++;
                         continue;
@@ -193,16 +234,21 @@ internal sealed class TradeService(
                         projectId,
                         project.Status,
                         trade.Id,
-                        $"{project.Code}-WP-{++sequence:D3}",
+                        WorkPackageCodes.Next(trade.Code, zone?.Code, codes),
                         zone is null ? trade.NameAr : $"{trade.NameAr} - {zone.NameAr}",
                         zone is null ? trade.NameEn : $"{trade.NameEn} - {zone.NameEn ?? zone.Code}",
                         item.ProgressMethodOverride ?? trade.DefaultProgressMethod,
-                        isTimeRelated: false,
+                        trade.IsTimeRelated,
                         zoneId: zone?.Id,
-                        defaultUnitCode: trade.PrimaryUnitCode);
+                        defaultUnitCode: trade.PrimaryUnitCode,
+                        templateItemId: item.Id);
                     workPackage.CreatedAt = workPackage.UpdatedAt = now.UtcDateTime;
                     workPackage.CreatedBy = workPackage.UpdatedBy = actorId;
                     db.WorkPackages.Add(workPackage);
+
+                    Guid[] linked = item.CostCodeMode == CostCodeMode.TradeDefaults ? [.. costCodes[trade.Id]] : [];
+                    db.WorkPackageCostCodes.AddRange(linked.Select(costCodeId => WorkPackageCostCode.Create(
+                        Guid.CreateVersion7(), tenantId, workPackage.Id, costCodeId)));
 
                     await outbox.PublishAsync(
                             new WorkPackageCreatedV1(
@@ -214,7 +260,8 @@ internal sealed class TradeService(
                                 NameAr: workPackage.NameAr,
                                 Status: workPackage.Status.ToDbValue(),
                                 ProgressMethod: workPackage.ProgressMethod.ToDbValue(),
-                                IsTimeRelated: workPackage.IsTimeRelated),
+                                IsTimeRelated: workPackage.IsTimeRelated,
+                                CostCodeIds: linked),
                             projectId: projectId,
                             actorId: actorId,
                             cancellationToken: ct)
@@ -223,27 +270,35 @@ internal sealed class TradeService(
                 }
             }
 
-            db.ProjectAppliedTemplates.Add(ProjectAppliedTemplate.Create(
-                Guid.CreateVersion7(), tenantId, projectId, template.Id, now, actorId, created, skipped));
+            var applyRun = ProjectAppliedTemplate.Create(
+                Guid.CreateVersion7(), tenantId, projectId, template.Id, now, actorId, created, skipped);
+            db.ProjectAppliedTemplates.Add(applyRun);
 
             project.RecordAppliedTemplate(template.Id);
             project.UpdatedAt = now.UtcDateTime;
             project.UpdatedBy = actorId;
 
-            var step = await db.ProjectSetupSteps
-                .SingleOrDefaultAsync(s => s.ProjectId == projectId && s.StepKey == SetupSteps.Template, ct)
-                .ConfigureAwait(false);
-            if (step is null)
+            // The step is complete only once the project really has a work package.
+            if (created > 0 || occupied.Count > 0)
             {
-                // Projects created before the setup steps existed have no rows yet.
-                step = ProjectSetupStep.Create(Guid.CreateVersion7(), tenantId, projectId, SetupSteps.Template);
-                db.ProjectSetupSteps.Add(step);
-            }
+                var step = await db.ProjectSetupSteps
+                    .SingleOrDefaultAsync(s => s.ProjectId == projectId && s.StepKey == SetupSteps.Template, ct)
+                    .ConfigureAwait(false);
+                if (step is null)
+                {
+                    // Projects created before the setup steps existed have no rows yet.
+                    step = ProjectSetupStep.Create(Guid.CreateVersion7(), tenantId, projectId, SetupSteps.Template);
+                    db.ProjectSetupSteps.Add(step);
+                }
 
-            step.Complete(actorId, now);
+                step.Complete(actorId, now);
+            }
 
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+            return Result.Success(new ApplyTemplateResult(
+                applyRun.Id, projectId, template.Id, created, skipped, warnings));
         }
         catch (DomainRuleViolation ex)
         {
@@ -255,13 +310,47 @@ internal sealed class TradeService(
                 "concurrency.conflict", "The project changed while the template was applied. Retry."));
         }
 
-        return Result.Success(new ApplyTemplateResult(projectId, template.Id, created, skipped));
-
         static Result<ApplyTemplateResult> Fail(Error error) => Result.Failure<ApplyTemplateResult>(error);
     }
 
+    public async Task<Result<ReadinessSummary>> GetReadinessAsync(Guid projectId, CancellationToken ct = default)
+    {
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct).ConfigureAwait(false))
+        {
+            return Result.Failure<ReadinessSummary>(Error.NotFound(
+                CoreErrorCodes.ProjectNotFound, "Project not found."));
+        }
+
+        var rows = await db.ProjectReadinessChecks.AsNoTracking()
+            .Where(c => c.ProjectId == projectId)
+            .OrderBy(c => c.CheckKey)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        // Nothing cached yet: answer from a live evaluation, without writing on a GET.
+        if (rows.Count == 0)
+        {
+            return Result.Success(ToSummary(await readiness.EvaluateAsync(projectId, ct).ConfigureAwait(false)));
+        }
+
+        var blocked = rows.Any(r => r.IsBlocker);
+        return Result.Success(new ReadinessSummary(
+            CanActivate: !blocked,
+            HasBlockers: blocked,
+            Checks: [.. rows.Select(r => new ReadinessCheckResult(
+                r.CheckKey, r.StepKey, r.Severity, r.Result, r.MessageCode, r.IsBlocker))]));
+    }
+
+    private static ReadinessSummary ToSummary(ReadinessResult result) => new(
+        CanActivate: result.Blockers.Count == 0,
+        HasBlockers: result.Blockers.Count > 0,
+        Checks: [.. result.Checks
+            .OrderBy(c => c.Check.CheckKey, StringComparer.Ordinal)
+            .Select(c => new ReadinessCheckResult(
+                c.Check.CheckKey, c.Check.StepKey, c.Check.Severity, c.Check.Result, c.Check.MessageCode, c.IsBlocker))]);
+
     public async Task<Result<ReadinessSummary>> EvaluateReadinessAsync(
-        Guid projectId, CancellationToken ct = default)
+        Guid projectId, Guid actorId, CancellationToken ct = default)
     {
         if (!tenantContext.HasTenant)
         {
@@ -283,6 +372,9 @@ internal sealed class TradeService(
         {
             await ReadinessCache.StageAsync(db, tenantContext.Current, projectId, result, clock.UtcNow, ct)
                 .ConfigureAwait(false);
+            await ReadinessCache.CompleteStepsAsync(
+                    db, tenantContext.Current, projectId, result, actorId, clock.UtcNow, ct)
+                .ConfigureAwait(false);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
         }
@@ -292,11 +384,7 @@ internal sealed class TradeService(
             await transaction.RollbackAsync(ct).ConfigureAwait(false);
         }
 
-        return Result.Success(new ReadinessSummary(
-            CanActivate: result.Blockers.Count == 0,
-            HasBlockers: result.Blockers.Count > 0,
-            Checks: [.. result.Checks.Select(c => new ReadinessCheckResult(
-                c.Check.CheckKey, c.Check.Severity, c.Check.Result, c.Check.MessageCode, c.IsBlocker))]));
+        return Result.Success(ToSummary(result));
     }
 
     public async Task<Result<IReadOnlyList<SetupStepSummary>>> GetSetupStepsAsync(
@@ -332,24 +420,25 @@ internal sealed class TradeService(
             .Select(r => (r.Item, r.Trade))];
     }
 
-    // An explicit trade list wins. Otherwise: default items, and optional trades only on request.
-    private static bool IsSelected(TradeTemplateItem item, Trade trade, ApplyTemplateRequest request)
+    // An explicit trade list wins; otherwise the default items, plus optional trades on request.
+    // A trade the tenant disabled is left out, except an optional one the template or caller asks for.
+    private static bool IsSelected(TradeTemplateItem item, Trade trade, ApplyTemplateOptions options)
     {
-        if (request.TradeIds is { Count: > 0 } tradeIds)
-        {
-            return tradeIds.Contains(trade.Id);
-        }
+        var wanted = options.TradeIds is { Count: > 0 } tradeIds
+            ? tradeIds.Contains(trade.Id)
+            : item.IncludeByDefault || (options.IncludeOptionalTrades && trade.IsOptional);
 
-        return trade.IsOptional ? request.IncludeOptionalTrades : item.IncludeByDefault;
+        return wanted && (trade.IsEnabled || trade.IsOptional);
     }
 
-    private static IEnumerable<ProjectZone?> TargetZones(TemplateItemScope scope, List<ProjectZone> zones) =>
+    private static IEnumerable<ProjectZone?> TargetZones(
+        TemplateItemScope scope, List<ProjectZone> zones, HashSet<ZoneType> areaTypes) =>
         scope switch
         {
             TemplateItemScope.Project => (IEnumerable<ProjectZone?>)new ProjectZone?[] { null },
             TemplateItemScope.PerBuilding => zones.Where(z => z.ZoneType == ZoneType.Building),
             TemplateItemScope.PerFloor => zones.Where(z => z.ZoneType == ZoneType.Floor),
-            TemplateItemScope.PerZoneTypeArea => zones.Where(z => z.ZoneType == ZoneType.Area),
+            TemplateItemScope.PerZoneTypeArea => zones.Where(z => areaTypes.Contains(z.ZoneType)),
             _ => []
         };
 

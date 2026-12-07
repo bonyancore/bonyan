@@ -209,7 +209,7 @@ public static class ProjectEndpoints
                     return ifMatchError!;
                 }
 
-                var mayOverride = request.BlockerOverride
+                var mayOverride = request.Override
                     && (await projectContext
                         .EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectActivateOverride, cancellationToken)
                         .ConfigureAwait(false)).IsSuccess;
@@ -225,7 +225,7 @@ public static class ProjectEndpoints
             .WithIfMatchRequired()
             .WithName("ActivateProject")
             .WithSummary("Activate a project")
-            .WithDescription("Activates a project after a fresh readiness evaluation. Blockers refuse the activation unless blockerOverride is sent with a reason by a caller holding core.project.activate_override. Requires core.project.manage permission and If-Match header.");
+            .WithDescription("Activates a project after a fresh readiness evaluation. Blockers refuse the activation unless override is sent with a reason of at least 10 characters by a caller holding core.project.activate_override. Requires core.project.manage permission and If-Match header.");
 
         // POST /api/v1/core/projects/{id}/hold - Hold Project
         group.MapPost("/{id:guid}/hold", async (

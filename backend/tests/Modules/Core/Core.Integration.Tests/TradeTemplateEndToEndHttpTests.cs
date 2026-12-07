@@ -22,9 +22,8 @@ using Xunit;
 namespace Construction.Core.Integration.Tests;
 
 /// <summary>
-/// COR-109 over real HTTP and PostgreSQL (migration AddTradesAndSetup, RLS on): trade library, template
-/// apply and its idempotency, setup steps, readiness and the activation override.
-/// The trades and templates are test data: the real library is seeded by GLD-201.
+/// COR-109 over real HTTP and PostgreSQL (RLS on): seeding, template apply and its idempotency, setup
+/// steps, readiness and the activation override. Some tests use a small made-up library to keep counts short.
 /// </summary>
 public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     : IClassFixture<CoreHttpPostgresFixture>
@@ -33,7 +32,7 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
     [
         CorePermissions.ProjectCreate, CorePermissions.ProjectView, CorePermissions.ProjectManage,
         CorePermissions.WorkPackageView, CorePermissions.WorkPackageManage, CorePermissions.PartyCreate,
-        CorePermissions.TradeView, CorePermissions.TemplateApply,
+        CorePermissions.TradeView, CorePermissions.TemplateView, CorePermissions.TemplateApply,
     ];
 
     private WebApplicationFactory<Program> CreateFactory() =>
@@ -128,7 +127,7 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
             db.Trades.Add(Trade.Create(
                 optionalId, tenant, "OPT", "اختياري", "Optional", "m3", ProgressMethod.Milestone, 99, isOptional: true));
             db.TradeTemplateItems.Add(TradeTemplateItem.Create(
-                Guid.NewGuid(), tenant, templateId, optionalId, TemplateItemScope.Project, 99));
+                Guid.NewGuid(), tenant, templateId, optionalId, TemplateItemScope.Project, 99, includeByDefault: false));
 
             await db.SaveChangesAsync();
         });
@@ -163,6 +162,13 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
         return (await response.Content.ReadFromJsonAsync<ApplyTemplateResult>())!;
     }
 
+    private static async Task<ReadinessSummary> EvaluateAsync(Actor actor, Guid projectId)
+    {
+        var response = await actor.Client.PostAsync($"/api/v1/core/projects/{projectId}/readiness:evaluate", null);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<ReadinessSummary>())!;
+    }
+
     private static async Task<HttpResponseMessage> ActivateAsync(Actor actor, Guid projectId, ActivateProjectRequest body)
     {
         var url = $"/api/v1/core/projects/{projectId}";
@@ -187,36 +193,102 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
     }
 
     [DockerFact]
-    public async Task Apply_SixBuildings_Creates88WorkPackages_AndApplyingAgainCreatesNothing()
+    public async Task Seed_ThenApplyResidentialToSixBuildings_Creates88_WithCodesAndCostCodes()
     {
         await using var factory = CreateFactory();
-        var actor = await NewActorAsync(factory, Permissions);
-        // 13 trades per building x 6 buildings + 10 project-wide trades = 88.
-        var library = await SeedLibraryAsync(factory, actor.TenantId, perBuilding: 13, projectWide: 10);
+        var actor = await NewActorAsync(factory, [.. Permissions, CorePermissions.SeedRun]);
+
+        var seeded = await SeedAsync(actor);
+        Assert.Equal(["units", "trades", "cost_codes", "trade_templates"], seeded.Select(r => r.SeedName));
+        Assert.Equal(22, seeded[1].Inserted);
+
+        // BR-COR-30: a second run adds nothing, and leaves a customised row alone.
+        await InTenantAsync(factory, actor.TenantId, async (db, _) =>
+        {
+            var leaf = await db.CostCodes.SingleAsync(c => c.Code == "07.M.010");
+            leaf.Rename("اسم العميل", "Tenant name");
+            await db.SaveChangesAsync();
+        });
+        var again = await SeedAsync(actor);
+        Assert.All(again, r => Assert.Equal((0, 0), (r.Inserted, r.Updated)));
+        Assert.Equal(1, again.Single(r => r.SeedName == "cost_codes").SkippedCustomized);
+
+        var templates = (await actor.Client.GetFromJsonAsync<List<TemplateSummary>>("/api/v1/core/trade-templates"))!;
+        var residential = templates.Single(t => t.Code == "RES").Id;
+
         var project = await CreateProjectAsync(factory, actor);
         await SeedBuildingsAsync(factory, actor.TenantId, project.Id, 6);
 
-        var first = await ApplyAsync(actor, project.Id, new ApplyTemplateRequest(library.TemplateId));
-        var second = await ApplyAsync(actor, project.Id, new ApplyTemplateRequest(library.TemplateId));
+        var first = await ApplyAsync(actor, project.Id, new ApplyTemplateRequest(residential));
+        var second = await ApplyAsync(actor, project.Id, new ApplyTemplateRequest(residential));
 
-        Assert.Equal((88, 0), (first.CreatedWpCount, first.SkippedWpCount));
-        Assert.Equal((0, 88), (second.CreatedWpCount, second.SkippedWpCount));
+        Assert.Equal((88, 0), (first.Created, first.Skipped));
+        Assert.Equal((0, 88), (second.Created, second.Skipped));
+        Assert.Empty(first.Warnings);
+        Assert.NotEqual(first.ApplyRunId, second.ApplyRunId);
 
         Assert.Equal(88, await ScalarAsync(
             "SELECT COUNT(DISTINCT code) FROM core.work_packages WHERE tenant_id=@t AND project_id=@p", actor.TenantId, project.Id));
+        Assert.Equal(1, await ScalarAsync(
+            "SELECT COUNT(*) FROM core.work_packages WHERE tenant_id=@t AND project_id=@p AND code='B1-07' AND template_item_id IS NOT NULL", actor.TenantId, project.Id));
+        Assert.Equal(1, await ScalarAsync(
+            "SELECT COUNT(*) FROM core.work_packages WHERE tenant_id=@t AND project_id=@p AND code='19' AND is_time_related", actor.TenantId, project.Id));
+        // Trade 07 has six listed leaves plus the generic O.010.
+        Assert.Equal(7, await ScalarAsync(
+            """
+            SELECT COUNT(*) FROM core.work_package_cost_codes l JOIN core.work_packages w ON w.id = l.work_package_id
+            WHERE w.tenant_id=@t AND w.project_id=@p AND w.code='B1-07'
+            """, actor.TenantId, project.Id));
         Assert.Equal(88, await ScalarAsync(
-            "SELECT COUNT(*) FROM platform.outbox WHERE tenant_id=@t AND project_id=@p AND type='core.work_package.created.v1'", actor.TenantId, project.Id));
+            "SELECT COUNT(*) FROM platform.outbox WHERE tenant_id=@t AND project_id=@p AND type='core.work_package.created.v1' AND jsonb_array_length(payload->'costCodeIds') > 0", actor.TenantId, project.Id));
         Assert.Equal(2, await ScalarAsync(
             "SELECT COUNT(*) FROM core.project_applied_templates WHERE tenant_id=@t AND project_id=@p", actor.TenantId, project.Id));
+
+        // Archived work packages are not brought back.
+        await InTenantAsync(factory, actor.TenantId, async (db, _) =>
+        {
+            (await db.WorkPackages.SingleAsync(w => w.ProjectId == project.Id && w.Code == "B2-05")).Archive();
+            await db.SaveChangesAsync();
+        });
+        var third = await ApplyAsync(actor, project.Id, new ApplyTemplateRequest(residential));
+        Assert.Equal((0, 88), (third.Created, third.Skipped));
 
         var steps = (await actor.Client.GetFromJsonAsync<List<SetupStepSummary>>(
             $"/api/v1/core/projects/{project.Id}/setup-steps"))!;
         Assert.Equal(SetupSteps.All, steps.Select(s => s.StepKey));
         Assert.Equal("complete", steps.Single(s => s.StepKey == "template").Status);
-        Assert.All(steps.Where(s => s.StepKey != "template"), s => Assert.Equal("not_started", s.Status));
 
         var detail = (await actor.Client.GetFromJsonAsync<ProjectDetail>($"/api/v1/core/projects/{project.Id}"))!;
-        Assert.Equal(library.TemplateId, detail.TradeTemplateId);
+        Assert.Equal(residential, detail.TradeTemplateId);
+
+        // Manual creation of a library trade follows the same code rule.
+        var elevators = (await actor.Client.GetFromJsonAsync<List<TradeSummary>>("/api/v1/core/trades"))!
+            .Single(t => t.Code == "16");
+        var manual = await actor.Client.PostAsJsonAsync("/api/v1/core/work-packages", new CreateWorkPackageRequest(
+            project.Id, elevators.Id, "مصاعد", "Lifts", "stage", false));
+        Assert.True(manual.IsSuccessStatusCode, await manual.Content.ReadAsStringAsync());
+        Assert.Equal("16", (await manual.Content.ReadFromJsonAsync<WorkPackageSummary>())!.Code);
+    }
+
+    [DockerFact]
+    public async Task Seed_UnknownNameIsRejected_AndNeedsThePermission()
+    {
+        await using var factory = CreateFactory();
+        var admin = await NewActorAsync(factory, CorePermissions.SeedRun);
+        var viewer = await NewActorAsync(factory, Permissions);
+
+        var unknown = await admin.Client.PostAsJsonAsync("/api/v1/core/seed:run", new RunSeedRequest("materials"));
+        Assert.Equal(CoreErrorCodes.SeedNameUnknown, await ErrorCodeAsync(unknown));
+
+        var forbidden = await viewer.Client.PostAsJsonAsync("/api/v1/core/seed:run", new RunSeedRequest());
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+    }
+
+    private static async Task<List<SeedRunResult>> SeedAsync(Actor actor)
+    {
+        var response = await actor.Client.PostAsJsonAsync("/api/v1/core/seed:run", new RunSeedRequest());
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<List<SeedRunResult>>())!;
     }
 
     [DockerFact]
@@ -229,20 +301,21 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
         var buildings = await SeedBuildingsAsync(factory, actor.TenantId, project.Id, 3);
 
         var oneBuilding = await ApplyAsync(actor, project.Id,
-            new ApplyTemplateRequest(library.TemplateId, ZoneIds: [buildings[0]]));
-        Assert.Equal(3, oneBuilding.CreatedWpCount); // 2 per building x 1 + 1 project-wide, no optional
+            new ApplyTemplateRequest(library.TemplateId, new ApplyTemplateOptions(ZoneIds: [buildings[0]])));
+        Assert.Equal(3, oneBuilding.Created); // 2 per building x 1 + 1 project-wide, no optional
 
         var withOptional = await ApplyAsync(actor, project.Id,
-            new ApplyTemplateRequest(library.TemplateId, ZoneIds: [buildings[0]], IncludeOptionalTrades: true));
-        Assert.Equal((1, 3), (withOptional.CreatedWpCount, withOptional.SkippedWpCount));
+            new ApplyTemplateRequest(
+                library.TemplateId, new ApplyTemplateOptions(IncludeOptionalTrades: true, ZoneIds: [buildings[0]])));
+        Assert.Equal((1, 3), (withOptional.Created, withOptional.Skipped));
 
         var oneTrade = await ApplyAsync(actor, project.Id,
-            new ApplyTemplateRequest(library.TemplateId, TradeIds: [library.TradeIds[0]]));
-        Assert.Equal((2, 1), (oneTrade.CreatedWpCount, oneTrade.SkippedWpCount));
+            new ApplyTemplateRequest(library.TemplateId, new ApplyTemplateOptions(TradeIds: [library.TradeIds[0]])));
+        Assert.Equal((2, 1), (oneTrade.Created, oneTrade.Skipped));
 
         var url = $"/api/v1/core/projects/{project.Id}/apply-template";
         var foreignZone = await actor.Client.PostAsJsonAsync(
-            url, new ApplyTemplateRequest(library.TemplateId, ZoneIds: [Guid.NewGuid()]));
+            url, new ApplyTemplateRequest(library.TemplateId, new ApplyTemplateOptions(ZoneIds: [Guid.NewGuid()])));
         Assert.Equal(CoreErrorCodes.TemplateZoneInvalid, await ErrorCodeAsync(foreignZone));
 
         var unknownTemplate = await actor.Client.PostAsJsonAsync(url, new ApplyTemplateRequest(Guid.NewGuid()));
@@ -291,15 +364,26 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
         Assert.Equal(("fail", true), (clientCheck.Result, clientCheck.IsBlocker));
 
         var project = await CreateProjectAsync(factory, actor);
-        await ApplyAsync(actor, project.Id, new ApplyTemplateRequest(library.TemplateId));
         var url = $"/api/v1/core/projects/{project.Id}/readiness";
-        var ready = (await actor.Client.GetFromJsonAsync<ReadinessSummary>(url))!;
-        await actor.Client.GetFromJsonAsync<ReadinessSummary>(url); // second call updates the cache in place
+        var before = await EvaluateAsync(actor, project.Id);
+        Assert.Equal("fail", before.Checks.Single(c => c.CheckKey == "core.work_packages_exist").Result);
+
+        await ApplyAsync(actor, project.Id, new ApplyTemplateRequest(library.TemplateId));
+        var cached = (await actor.Client.GetFromJsonAsync<ReadinessSummary>(url))!;
+        Assert.False(cached.CanActivate); // GET returns what was last evaluated
+        var ready = await EvaluateAsync(actor, project.Id);
 
         Assert.True(ready.CanActivate);
-        Assert.All(ready.Checks, c => Assert.Equal("pass", c.Result));
-        Assert.Equal(3, await ScalarAsync(
+        Assert.Equal(
+            ["core.client_set:pass", "core.dates_set:pass", "core.fiscal_period_covers:not_applicable",
+             "core.fx_available:not_applicable", "core.work_packages_exist:pass",
+             "core.work_packages_have_cost_codes:fail", "core.zones_exist:fail"],
+            ready.Checks.Select(c => $"{c.CheckKey}:{c.Result}"));
+        Assert.Equal(7, await ScalarAsync(
             "SELECT COUNT(*) FROM core.project_readiness_checks WHERE tenant_id=@t AND project_id=@p", actor.TenantId, project.Id));
+        var steps = (await actor.Client.GetFromJsonAsync<List<SetupStepSummary>>(
+            $"/api/v1/core/projects/{project.Id}/setup-steps"))!;
+        Assert.Equal("complete", steps.Single(x => x.StepKey == "details").Status);
 
         var activated = await ActivateAsync(actor, project.Id, new ActivateProjectRequest(DateOnly.FromDateTime(DateTime.UtcNow)));
         Assert.Equal(HttpStatusCode.OK, activated.StatusCode);
@@ -315,10 +399,10 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
 
         var blocked = await ActivateAsync(actor, project.Id, new ActivateProjectRequest(today));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, blocked.StatusCode);
-        Assert.Equal(CoreErrorCodes.ProjectNotReady, await ErrorCodeAsync(blocked));
+        Assert.Equal(CoreErrorCodes.ReadinessBlockersOpen, await ErrorCodeAsync(blocked));
 
         var notAllowed = await ActivateAsync(actor, project.Id,
-            new ActivateProjectRequest(today, "please", BlockerOverride: true));
+            new ActivateProjectRequest(today, "please let me start", Override: true));
         Assert.Equal(HttpStatusCode.Forbidden, notAllowed.StatusCode);
 
         var (adminId, adminToken) = await CoreEndToEndHttpTests.SeedSecondUserAsync(
@@ -328,7 +412,7 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
         var admin = new Actor(actor.TenantId, adminId, Authorized(factory, adminToken));
 
         var overridden = await ActivateAsync(admin, project.Id,
-            new ActivateProjectRequest(today, "owner approved early start", BlockerOverride: true));
+            new ActivateProjectRequest(today, "owner approved early start", Override: true));
         Assert.True(overridden.IsSuccessStatusCode, await overridden.Content.ReadAsStringAsync());
 
         Assert.Equal(1, await ScalarAsync(
@@ -347,8 +431,8 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
         var other = await NewActorAsync(factory, Permissions);
         var library = await SeedLibraryAsync(factory, owner.TenantId, perBuilding: 1, projectWide: 1);
 
-        var trades = (await owner.Client.GetFromJsonAsync<List<TradeSummary>>("/api/v1/core/trades?isActive=true"))!;
-        Assert.Equal(3, trades.Count);
+        var trades = (await owner.Client.GetFromJsonAsync<List<TradeSummary>>("/api/v1/core/trades?isEnabled=true"))!;
+        Assert.Equal(2, trades.Count); // the optional trade starts disabled
         var templates = (await owner.Client.GetFromJsonAsync<List<TemplateSummary>>(
             "/api/v1/core/trade-templates?projectType=residential"))!;
         Assert.Equal("RES", Assert.Single(templates).Code);
@@ -361,7 +445,7 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
         var hidden = await other.Client.GetAsync($"/api/v1/core/trade-templates/{library.TemplateId}");
         Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
 
-        // RLS is forced on all six new tables.
+        // RLS is forced on all the new tables.
         await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
@@ -369,8 +453,9 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
             SELECT COUNT(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'core' AND c.relrowsecurity AND c.relforcerowsecurity
               AND c.relname IN ('trades','trade_templates','trade_template_items',
-                                'project_applied_templates','project_setup_steps','project_readiness_checks')
+                                'project_applied_templates','project_setup_steps','project_readiness_checks',
+                                'work_package_cost_codes','seed_runs')
             """;
-        Assert.Equal(6L, (long)(await cmd.ExecuteScalarAsync())!);
+        Assert.Equal(8L, (long)(await cmd.ExecuteScalarAsync())!);
     }
 }

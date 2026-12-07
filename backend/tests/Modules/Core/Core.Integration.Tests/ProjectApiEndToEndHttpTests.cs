@@ -256,7 +256,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var activate = await client.SendAsync(WithIfMatch(
             HttpMethod.Post, $"{projectUrl}/activate", etag,
             new ActivateProjectRequest(
-                DateOnly.FromDateTime(DateTime.UtcNow), "work packages follow", BlockerOverride: true)));
+                DateOnly.FromDateTime(DateTime.UtcNow), "work packages follow", Override: true)));
         Assert.Equal(HttpStatusCode.OK, activate.StatusCode);
 
         var created = new List<WorkPackageSummary>();

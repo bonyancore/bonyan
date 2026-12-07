@@ -1,6 +1,7 @@
 using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application;
 using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Core.Domain.Seeding;
 using Construction.Core.Core.Domain.Trades;
 using Construction.Core.Core.Domain.WorkPackages;
 using Construction.Kernel;
@@ -79,16 +80,79 @@ public sealed class TradeTemplateAndSetupTests
         Assert.Equal(expected, ReadinessCheck(severity, result).IsBlocker);
 
     [Fact]
-    public void Trade_Deactivate_SetsIsActiveFalse()
+    public void Trade_Disable_AndEnable()
     {
         var trade = Trade.Create(Guid.NewGuid(), Tenant, "07", "خرسانة", "Concrete", "M3", ProgressMethod.Quantity, 1);
 
-        trade.Deactivate();
-        Assert.False(trade.IsActive);
+        trade.Disable();
+        Assert.False(trade.IsEnabled);
         Assert.Equal("m3", trade.PrimaryUnitCode);
 
-        trade.Reactivate();
-        Assert.True(trade.IsActive);
+        trade.Enable();
+        Assert.True(trade.IsEnabled);
+    }
+
+    [Fact]
+    public void Trade_Optional_StartsDisabled() =>
+        Assert.False(Trade.Create(
+            Guid.NewGuid(), Tenant, "20", "طرق", "Roads", "m2", ProgressMethod.Quantity, 20, isOptional: true).IsEnabled);
+
+    [Fact]
+    public void SeedCatalog_MatchesTheSpecCounts()
+    {
+        Assert.Equal(22, SeedCatalog.Trades.Count);
+        Assert.Equal(["20", "21", "22"], SeedCatalog.Trades.Where(t => t.IsOptional).Select(t => t.Code));
+        Assert.Equal("19", Assert.Single(SeedCatalog.Trades, t => t.IsTimeRelated).Code);
+        Assert.Equal(["RES", "COM", "INF", "FIT"], SeedCatalog.Templates.Select(t => t.Code));
+
+        var residential = SeedCatalog.Templates[0].Items;
+        Assert.Equal(19, residential.Count);
+        // BR-COR-32 example: 14 per building x 6 + 4 project-wide = 88.
+        Assert.Equal(14, residential.Count(i => i.IncludeByDefault && i.Scope == TemplateItemScope.PerBuilding));
+        Assert.Equal(4, residential.Count(i => i.IncludeByDefault && i.Scope == TemplateItemScope.Project));
+    }
+
+    [Fact]
+    public void SeedCatalog_ReferencesOnlySeededUnitsAndTrades()
+    {
+        var units = SeedCatalog.Units.Select(u => u.Code).ToHashSet();
+        var trades = SeedCatalog.Trades.Select(t => t.Code).ToHashSet();
+
+        Assert.All(SeedCatalog.Trades, t =>
+        {
+            Assert.Contains(t.UnitCode, units);
+            Assert.True(t.SecondaryUnitCode is null || units.Contains(t.SecondaryUnitCode));
+        });
+        Assert.All(SeedCatalog.Templates.SelectMany(t => t.Items), i => Assert.Contains(i.TradeCode, trades));
+    }
+
+    [Fact]
+    public void WorkPackageCodes_UseZoneAndTrade_AndSuffixRepeats()
+    {
+        var taken = new HashSet<string>();
+
+        Assert.Equal("07", WorkPackageCodes.Next("07", null, taken));
+        Assert.Equal("B1-07", WorkPackageCodes.Next("07", "B1", taken));
+        Assert.Equal("B1-07-2", WorkPackageCodes.Next("07", "B1", taken));
+    }
+
+    [Fact]
+    public async Task Evaluator_ProviderThatDoesNotAnswer_IsAFailedBlocker()
+    {
+        var evaluator = new ProjectReadinessEvaluator([new SilentProvider()], TimeSpan.FromMilliseconds(50));
+
+        var result = await evaluator.EvaluateAsync(Guid.NewGuid());
+
+        var blocker = Assert.Single(result.Blockers);
+        Assert.Equal(ProjectReadinessEvaluator.ProviderUnavailable, blocker.Check.MessageCode);
+    }
+
+    private sealed class SilentProvider : IReadinessProvider
+    {
+        public string ProviderName => "cost";
+
+        public Task<IReadOnlyList<ReadinessCheckDto>> EvaluateAsync(Guid projectId, CancellationToken ct = default) =>
+            new TaskCompletionSource<IReadOnlyList<ReadinessCheckDto>>().Task;
     }
 
     [Fact]

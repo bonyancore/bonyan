@@ -1,4 +1,6 @@
+using Construction.Core.Core.Domain.CostCodes;
 using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Core.Domain.Seeding;
 using Construction.Core.Core.Domain.Trades;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Core.Domain.WorkPackages;
@@ -34,7 +36,7 @@ internal sealed class TradeConfiguration : IEntityTypeConfiguration<Trade>
             .HasPrincipalKey(u => new { u.TenantId, u.Code })
             .OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Unit>().WithMany()
-            .HasForeignKey(x => new { x.TenantId, x.SecondUnitCode })
+            .HasForeignKey(x => new { x.TenantId, x.SecondaryUnitCode })
             .HasPrincipalKey(u => new { u.TenantId, u.Code })
             .OnDelete(DeleteBehavior.Restrict);
 
@@ -189,5 +191,45 @@ internal sealed class ProjectReadinessCheckConfiguration : IEntityTypeConfigurat
 
         b.HasIndex(x => new { x.TenantId, x.ProjectId, x.CheckKey }).IsUnique()
             .HasDatabaseName("ux_project_readiness_checks_tenant_project_key");
+    }
+}
+
+internal sealed class WorkPackageCostCodeConfiguration : IEntityTypeConfiguration<WorkPackageCostCode>
+{
+    public void Configure(EntityTypeBuilder<WorkPackageCostCode> b)
+    {
+        b.ToTable("work_package_cost_codes", CoreDbContext.Schema);
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+
+        b.HasOne<WorkPackage>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.WorkPackageId })
+            .HasPrincipalKey(w => new { w.TenantId, w.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<CostCode>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.CostCodeId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        b.HasIndex(x => new { x.TenantId, x.WorkPackageId, x.CostCodeId }).IsUnique()
+            .HasDatabaseName("ux_work_package_cost_codes_tenant_wp_code");
+    }
+}
+
+internal sealed class SeedRunConfiguration : IEntityTypeConfiguration<SeedRun>
+{
+    public void Configure(EntityTypeBuilder<SeedRun> b)
+    {
+        b.ToTable("seed_runs", CoreDbContext.Schema);
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+        b.Property(x => x.SeedName).IsRequired();
+        b.Property(x => x.Summary).IsRequired().HasColumnType("jsonb");
+
+        b.HasIndex(x => new { x.TenantId, x.SeedName, x.SeedVersion });
     }
 }

@@ -6,7 +6,7 @@ namespace Construction.Core.Core.Application.Ports;
 public interface ITradeService
 {
     Task<Result<IReadOnlyList<TradeSummary>>> ListTradesAsync(
-        bool? isActive = null, CancellationToken ct = default);
+        bool? isEnabled = null, CancellationToken ct = default);
 
     Task<Result<IReadOnlyList<TemplateSummary>>> ListTemplatesAsync(
         string? projectType = null, CancellationToken ct = default);
@@ -16,8 +16,13 @@ public interface ITradeService
     Task<Result<ApplyTemplateResult>> ApplyTemplateAsync(
         Guid projectId, Guid actorId, ApplyTemplateRequest request, CancellationToken ct = default);
 
-    Task<Result<ReadinessSummary>> EvaluateReadinessAsync(
+    /// <summary>The cached checks (live, without saving, when nothing is cached yet).</summary>
+    Task<Result<ReadinessSummary>> GetReadinessAsync(
         Guid projectId, CancellationToken ct = default);
+
+    /// <summary>Runs every provider, refreshes the cache and the setup steps.</summary>
+    Task<Result<ReadinessSummary>> EvaluateReadinessAsync(
+        Guid projectId, Guid actorId, CancellationToken ct = default);
 
     Task<Result<IReadOnlyList<SetupStepSummary>>> GetSetupStepsAsync(
         Guid projectId, CancellationToken ct = default);

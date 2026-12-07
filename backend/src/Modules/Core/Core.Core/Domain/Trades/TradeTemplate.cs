@@ -68,6 +68,18 @@ public sealed class TradeTemplate : ITenantScopedEntity, IAuditableEntity, IConc
         };
     }
 
+    /// <summary>BR-COR-30: a re-run of the seed refreshes rows the tenant has not customised.</summary>
+    public bool ApplySeed(string nameAr, string nameEn, ProjectType? projectType)
+    {
+        if (IsCustomized || (NameAr == nameAr && NameEn == nameEn && ProjectType == projectType))
+        {
+            return false;
+        }
+
+        (NameAr, NameEn, ProjectType) = (nameAr, nameEn, projectType);
+        return true;
+    }
+
     public void Deactivate() => IsActive = false;
 
     public void Reactivate() => IsActive = true;

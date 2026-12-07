@@ -1,6 +1,7 @@
 using Construction.Core.Core.Domain.CostCodes;
 using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Core.Domain.Seeding;
 using Construction.Core.Core.Domain.Trades;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Core.Domain.WorkPackages;
@@ -35,6 +36,8 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
     public DbSet<ProjectAppliedTemplate> ProjectAppliedTemplates => Set<ProjectAppliedTemplate>();
     public DbSet<ProjectSetupStep> ProjectSetupSteps => Set<ProjectSetupStep>();
     public DbSet<ProjectReadinessCheck> ProjectReadinessChecks => Set<ProjectReadinessCheck>();
+    public DbSet<WorkPackageCostCode> WorkPackageCostCodes => Set<WorkPackageCostCode>();
+    public DbSet<SeedRun> SeedRuns => Set<SeedRun>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

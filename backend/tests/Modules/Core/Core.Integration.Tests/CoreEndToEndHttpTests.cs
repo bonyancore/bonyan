@@ -785,7 +785,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         validActivateReq.Headers.TryAddWithoutValidation("If-Match", initialProjectEtag!);
         validActivateReq.Content = JsonContent.Create(
             new ActivateProjectRequest(
-            DateOnly.FromDateTime(DateTime.UtcNow.Date), "work packages follow", BlockerOverride: true));
+            DateOnly.FromDateTime(DateTime.UtcNow.Date), "work packages follow", Override: true));
 
         var validActivateResp = await client.SendAsync(validActivateReq);
         Assert.Equal(HttpStatusCode.OK, validActivateResp.StatusCode);

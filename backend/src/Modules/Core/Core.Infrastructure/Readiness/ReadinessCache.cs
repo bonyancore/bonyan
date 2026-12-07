@@ -36,4 +36,44 @@ internal static class ReadinessCache
 
         db.ProjectReadinessChecks.RemoveRange(existing.Values);
     }
+
+    /// <summary>
+    /// Spec 02 §4.2.4: a step is complete when all its blockers pass; warnings do not hold it back.
+    /// Skipped and already complete steps are left alone. The caller saves.
+    /// </summary>
+    public static async Task CompleteStepsAsync(
+        CoreDbContext db, TenantId tenantId, Guid projectId, ReadinessResult result,
+        Guid actorId, DateTimeOffset at, CancellationToken ct)
+    {
+        var ready = result.Checks
+            .Where(c => c.Check.Severity == ReadinessSeverities.Blocker)
+            .GroupBy(c => c.Check.StepKey)
+            .Where(g => g.Any(c => c.Check.Result == ReadinessResults.Pass)
+                        && g.All(c => c.Check.Result != ReadinessResults.Fail))
+            .Select(g => g.Key)
+            .ToList();
+        if (ready.Count == 0)
+        {
+            return;
+        }
+
+        var steps = await db.ProjectSetupSteps
+            .Where(s => s.ProjectId == projectId)
+            .ToDictionaryAsync(s => s.StepKey, ct)
+            .ConfigureAwait(false);
+
+        foreach (var key in ready)
+        {
+            if (!steps.TryGetValue(key, out var step))
+            {
+                step = ProjectSetupStep.Create(Guid.CreateVersion7(), tenantId, projectId, key);
+                db.ProjectSetupSteps.Add(step);
+            }
+
+            if (step.Status is not (SetupStepStatuses.Complete or SetupStepStatuses.Skipped))
+            {
+                step.Complete(actorId, at);
+            }
+        }
+    }
 }
