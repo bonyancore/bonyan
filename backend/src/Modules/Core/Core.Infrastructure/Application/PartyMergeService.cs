@@ -1,11 +1,13 @@
 using System.Text.Json;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Events;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Construction.Core.Infrastructure.Application;
@@ -17,7 +19,8 @@ namespace Construction.Core.Infrastructure.Application;
 internal sealed class PartyMergeService(
     CoreDbContext db,
     ITenantContext tenant,
-    TimeSpan undoGrace) : IPartyMergeService
+    TimeSpan undoGrace,
+    IOutbox outbox) : IPartyMergeService
 {
     public async Task<Result<MergeLogSummary>> MergeAsync(
         Guid fromPartyId, Guid actorId, MergePartyRequest request, DateTimeOffset now, CancellationToken ct = default)
@@ -43,6 +46,9 @@ internal sealed class PartyMergeService(
             if (to.Status != PartyStatus.Active)
                 return Fail("core.party_merge_target_invalid", "The party to keep must be active.");
 
+            if (from.PartyKind != to.PartyKind)
+                return Fail("core.party_merge_kind_mismatch", "Only parties of the same kind can be merged.");
+
             from.MarkAsMerged(to.Id);
 
             // Re-point the references that exist today: Project.ClientPartyId. Other modules (Procurement,
@@ -60,6 +66,8 @@ internal sealed class PartyMergeService(
             var log = MergeLog.Create(Guid.CreateVersion7(), tenant.Current.Value, "party", from.Id, to.Id,
                 actorId, now, request.Reason, counts, now + undoGrace);
             db.MergeLogs.Add(log);
+            await outbox.PublishAsync(new PartyMergedV1(from.Id, to.Id, log.Id), actorId: actorId, cancellationToken: ct)
+                .ConfigureAwait(false);
 
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);

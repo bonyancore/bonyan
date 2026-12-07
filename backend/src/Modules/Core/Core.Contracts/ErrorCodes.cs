@@ -33,6 +33,9 @@ public static class CoreErrorCodes
     public const string ProjectAreaInvalid        = "core.project_area_invalid";
     public const string ProjectCoordinatesInvalid = "core.project_coordinates_invalid";
     public const string ProjectContractTypeInvalid = "core.project_contract_type_invalid";
+    public const string ProjectInUse              = "core.project_in_use";
+    public const string ProjectCloseBlocked       = "core.project_close_blocked";
+    public const string UsageCheckFailed          = "core.usage_check_failed";
     public const string ProjectTypeInvalid        = "core.project_type_invalid";
     public const string SetupStepInvalid          = "core.setup_step_invalid";
 
@@ -44,6 +47,8 @@ public static class CoreErrorCodes
     public const string WorkPackageZoneInvalid       = "core.work_package_zone_invalid";
     public const string WorkPackageParentInvalid     = "core.work_package_parent_invalid";
     public const string WorkPackageUnitUnknown       = "core.work_package_unit_unknown";
+    public const string WorkPackageInUse             = "core.work_package_in_use";
+    public const string WorkPackageOpenItems         = "core.work_package_open_items";
     public const string ProgressMethodInvalid        = "core.progress_method_invalid";
 
     // Not found
@@ -60,6 +65,7 @@ public static class CoreErrorCodes
     public const string ZoneHasActiveChildren = "core.zone_has_active_children";
     public const string ZoneInUse             = "core.zone_in_use";
     public const string ZoneParentInvalid     = "core.zone_parent_invalid";
+    public const string ZoneFloorRangeInvalid = "core.zone_floor_range_invalid";
 
     // Unit
     public const string UnitNotFound                 = "core.unit_not_found";
@@ -72,6 +78,7 @@ public static class CoreErrorCodes
     public const string UnitSystemImmutable          = "core.unit_system_immutable";
     public const string UnitInUse                    = "core.unit_in_use";
     public const string UnitBaseUnitInvalid          = "core.unit_base_unit_invalid";
+    public const string QuantityPrecisionExceeded    = "core.quantity_precision_exceeded";
 
     // Unit conversion
     public const string UnitConversionNotFound       = "core.unit_conversion_not_found";
@@ -91,5 +98,6 @@ public static class CoreErrorCodes
     public const string CostCodeCategoryInvalid   = "core.cost_code_category_invalid";
     public const string CostCodeHasActiveChildren = "core.cost_code_has_active_children";
     public const string CostCodeInactive          = "core.cost_code_inactive";
+    public const string CostCodeInUse             = "core.cost_code_in_use";
     public const string CostCodeIsPostable        = "core.cost_code_is_postable";
 }

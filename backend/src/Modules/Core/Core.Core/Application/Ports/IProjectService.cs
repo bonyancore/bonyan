@@ -66,6 +66,7 @@ public interface IProjectService
     Task<Result<ProjectSummary>> CloseAsync(
         Guid id, Guid actorId, DateOnly actualEndDate, string? reason,
         uint? expectedRowVersion = null,
+        bool overrideBlockers = false,
         CancellationToken ct = default);
 
     Task<Result<ProjectSummary>> ReopenAsync(

@@ -68,11 +68,27 @@ public sealed class CorePostgresFixture : IAsyncLifetime
 
                 GRANT CONNECT ON DATABASE construction_core_test TO app;
                 CREATE SCHEMA IF NOT EXISTS core;
-                GRANT USAGE ON SCHEMA core TO app;
+                CREATE SCHEMA IF NOT EXISTS platform;
+                GRANT USAGE ON SCHEMA core, platform TO app;
                 ALTER DEFAULT PRIVILEGES IN SCHEMA core GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app;
                 ALTER DEFAULT PRIVILEGES IN SCHEMA core GRANT USAGE, SELECT ON SEQUENCES TO app;
                 """;
             await cmd.ExecuteNonQueryAsync();
+        }
+
+        // Core services write their events to platform.outbox, so the platform schema is needed too.
+        var platformOptions = new DbContextOptionsBuilder<Construction.Platform.Infrastructure.Persistence.PlatformDbContext>()
+            .UseNpgsql(
+                AdminConnectionString,
+                n => n.MigrationsHistoryTable(
+                    "__ef_migrations_history",
+                    Construction.Platform.Infrastructure.Persistence.PlatformDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        await using (var platformCtx = new Construction.Platform.Infrastructure.Persistence.PlatformDbContext(
+            platformOptions, new SettableTenantContext()))
+        {
+            await platformCtx.Database.MigrateAsync();
         }
 
         // Apply EF Core migrations as owner (postgres)
@@ -91,7 +107,8 @@ public sealed class CorePostgresFixture : IAsyncLifetime
         {
             await conn.OpenAsync();
             await using var grantCmd = conn.CreateCommand();
-            grantCmd.CommandText = "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA core TO app;";
+            grantCmd.CommandText = "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA core, platform TO app; "
+                + "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA platform TO app;";
             await grantCmd.ExecuteNonQueryAsync();
         }
     }

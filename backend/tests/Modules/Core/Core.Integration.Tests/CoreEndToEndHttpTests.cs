@@ -495,14 +495,14 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         // The creator cannot verify their own account (BR-COR-26 separation of duties) ...
         var self = await client.PostAsJsonAsync(
             $"/api/v1/core/parties/{party.Id}/bank-accounts/{account.Id}/verify",
-            new VerifyBankAccountRequest("bank_letter"));
+            new VerifyBankAccountRequest("call_back"));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, self.StatusCode);
 
         // ... somebody else can.
         var verifier = AuthClient(factory, verifierToken);
         var verified = await verifier.PostAsJsonAsync(
             $"/api/v1/core/parties/{party.Id}/bank-accounts/{account.Id}/verify",
-            new VerifyBankAccountRequest("bank_letter"));
+            new VerifyBankAccountRequest("call_back"));
         Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
     }
 
@@ -539,7 +539,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var verifier = AuthClient(factory, verifierToken);
         var verified = await verifier.PostAsJsonAsync(
             $"/api/v1/core/parties/{party.Id}/bank-accounts/{mismatched.Id}/verify",
-            new VerifyBankAccountRequest("bank_letter"));
+            new VerifyBankAccountRequest("call_back"));
         Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
 
         var deactivated = await client.PostAsync(

@@ -1,6 +1,7 @@
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Contracts.Events;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.WorkPackages;
@@ -18,8 +19,32 @@ internal sealed class WorkPackageService(
     CoreDbContext db,
     IOutbox outbox,
     IClock clock,
-    ITenantContext tenantContext) : IWorkPackageService
+    ITenantContext tenantContext,
+    ReferenceUsageChecker? usageChecker = null) : IWorkPackageService
 {
+    private readonly ReferenceUsageChecker _usage = usageChecker ?? ReferenceUsageChecker.None;
+
+    public async Task<IReadOnlyList<BulkWorkPackageResult>> CreateBulkAsync(
+        Guid actorId,
+        IReadOnlyList<CreateWorkPackageRequest> requests,
+        CancellationToken ct = default)
+    {
+        var results = new List<BulkWorkPackageResult>(requests.Count);
+        for (var index = 0; index < requests.Count; index++)
+        {
+            // Each item is its own transaction: one bad row does not undo the others.
+            var created = await CreateAsync(actorId, requests[index], ct).ConfigureAwait(false);
+            results.Add(created.IsSuccess
+                ? new BulkWorkPackageResult(index, created.Value, null, null)
+                : new BulkWorkPackageResult(index, null, created.Error.Code, created.Error.Message));
+
+            // A failed item must not leave tracked rows behind for the next save.
+            db.ChangeTracker.Clear();
+        }
+
+        return results;
+    }
+
     public async Task<Result<WorkPackageSummary>> CreateAsync(
         Guid actorId,
         CreateWorkPackageRequest request,
@@ -341,6 +366,18 @@ internal sealed class WorkPackageService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
+        var usage = await _usage.CheckAsync(ReferenceEntityTypes.WorkPackage, id, ct).ConfigureAwait(false);
+        if (usage.IsFailure)
+        {
+            return Result.Failure<WorkPackageSummary>(usage.Error);
+        }
+
+        if (usage.Value.Any(u => u.OpenCount > 0))
+        {
+            return Result.Failure<WorkPackageSummary>(Error.Validation(
+                CoreErrorCodes.WorkPackageOpenItems, "The work package still has open requests in other modules."));
+        }
+
         return await ExecuteLifecycleAction(
                 id, expectedRowVersion, wp => wp.Complete(),
                 requireOpenProject: false, publish: PublishStatusUpdated, ct: ct)
@@ -363,6 +400,23 @@ internal sealed class WorkPackageService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
+        var usage = await _usage.CheckAsync(ReferenceEntityTypes.WorkPackage, id, ct).ConfigureAwait(false);
+        if (usage.IsFailure)
+        {
+            return Result.Failure<WorkPackageSummary>(usage.Error);
+        }
+
+        // BR-COR-22: no open items, and either completed or never used.
+        var hasOpen = usage.Value.Any(u => u.OpenCount > 0);
+        var isUsed = usage.Value.Any(u => u.UsageCount > 0);
+        if (hasOpen || (isUsed && !await db.WorkPackages
+                .AnyAsync(wp => wp.Id == id && wp.Status == WorkPackageStatus.Completed, ct)
+                .ConfigureAwait(false)))
+        {
+            return Result.Failure<WorkPackageSummary>(Error.Conflict(
+                CoreErrorCodes.WorkPackageInUse, "The work package is in use and cannot be archived."));
+        }
+
         return await ExecuteLifecycleAction(
                 id, expectedRowVersion, wp => wp.Archive(),
                 requireOpenProject: false,

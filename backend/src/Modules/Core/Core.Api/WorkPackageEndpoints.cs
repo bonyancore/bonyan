@@ -20,6 +20,65 @@ public static class WorkPackageEndpoints
             .WithTags("Core Work Packages")
             .WithMetadata(new ModuleCodeEndpointMetadata("core"));
 
+        // POST /api/v1/core/work-packages:bulk - Create up to 500 work packages, one result per item
+        endpoints.MapPost("/api/v1/core/work-packages:bulk", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                IWorkPackageService service,
+                BulkCreateWorkPackagesRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                if (request.Items is null || request.Items.Count is 0 or > 500 || request.Items.Any(i => i is null))
+                {
+                    return FromError(Construction.Kernel.Error.Validation(
+                        "core.bulk_size_invalid", "Send between 1 and 500 work packages."));
+                }
+
+                var results = new BulkWorkPackageResult[request.Items.Count];
+                var access = new Dictionary<Guid, Construction.Kernel.Error?>();
+                var allowed = new List<int>();
+                for (var index = 0; index < request.Items.Count; index++)
+                {
+                    var projectId = request.Items[index].ProjectId;
+                    if (!access.TryGetValue(projectId, out var denied))
+                    {
+                        var check = await projectContext.EnsureAccessAsync(projectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                        access[projectId] = denied = check.IsFailure ? check.Error : null;
+                    }
+
+                    if (denied is null)
+                    {
+                        allowed.Add(index);
+                    }
+                    else
+                    {
+                        results[index] = new BulkWorkPackageResult(index, null, denied.Code, denied.Message);
+                    }
+                }
+
+                var created = await service
+                    .CreateBulkAsync(actorId, allowed.Select(i => request.Items[i]).ToList(), cancellationToken)
+                    .ConfigureAwait(false);
+                foreach (var result in created)
+                {
+                    var index = allowed[result.Index];
+                    results[index] = result with { Index = index };
+                }
+
+                return Results.Ok(new BulkWorkPackagesResponse(results));
+            })
+            .WithTags("Core Work Packages")
+            .WithMetadata(new ModuleCodeEndpointMetadata("core"))
+            .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithName("CreateWorkPackagesBulk")
+            .WithSummary("Create work packages in bulk")
+            .WithDescription("Creates up to 500 work packages and returns one result per item. Requires core.work_package.manage.");
+
         // POST /api/v1/core/work-packages - Create Work Package
         group.MapPost("", async (
                 HttpContext httpContext,

@@ -232,6 +232,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             [
                 "core.project.created.v1",
                 "core.work_package.created.v1",
+                "core.work_package.updated.v1", // activating the project activates it
                 "core.project.activated.v1",
                 "core.project.status_changed.v1", // hold
                 "core.project.status_changed.v1", // resume

@@ -17,6 +17,11 @@ public sealed record WorkPackageListQuery(
 
 public interface IWorkPackageService
 {
+    Task<IReadOnlyList<BulkWorkPackageResult>> CreateBulkAsync(
+        Guid actorId,
+        IReadOnlyList<CreateWorkPackageRequest> requests,
+        CancellationToken ct = default);
+
     Task<Result<WorkPackagePage>> ListAsync(WorkPackageListQuery query, CancellationToken ct = default);
 
     Task<Result<WorkPackageSummary>> UpdateAsync(

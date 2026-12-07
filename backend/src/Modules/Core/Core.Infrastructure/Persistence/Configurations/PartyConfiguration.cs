@@ -190,6 +190,22 @@ internal sealed class PartyDuplicateCandidateConfiguration : IEntityTypeConfigur
     }
 }
 
+internal sealed class PartyBlockHistoryConfiguration : IEntityTypeConfiguration<PartyBlockHistory>
+{
+    public void Configure(EntityTypeBuilder<PartyBlockHistory> b)
+    {
+        b.ToTable("party_block_history", CoreDbContext.Schema, t =>
+            t.HasCheckConstraint("ck_party_block_history_action", "action IN ('block','unblock','request_block')"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+        b.Property(x => x.Action).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.PartyId, x.At });
+        b.HasOne<Party>().WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Restrict);
+        // Append-only: the migration installs a guard trigger.
+    }
+}
+
 internal sealed class MergeLogConfiguration : IEntityTypeConfiguration<MergeLog>
 {
     public void Configure(EntityTypeBuilder<MergeLog> b)

@@ -75,6 +75,25 @@ public static class PartyEndpoints
             !TryGetActor(http.User, out var actor) ? Results.Forbid() : Detail(http, await service.BlockAsync(id, actor, request, clock.UtcNow, ct)))
             .RequireAuthorization(CorePermissions.PartyBlock).WithName("BlockParty");
 
+        group.MapPost("/{id:guid}/request-block", async (HttpContext http, IPartyService service, Guid id, RequestPartyBlockRequest request, CancellationToken ct) =>
+        {
+            if (!TryGetActor(http.User, out var actor)) return Results.Forbid();
+            var result = await service.RequestBlockAsync(id, actor, request, ct);
+            if (result.IsSuccess) return Results.Ok(result.Value);
+            var (status, problem) = result.Error.ToProblemDetails();
+            return Results.Json(problem, statusCode: status, contentType: "application/problem+json");
+        })
+            .RequireAuthorization(CorePermissions.PartyRequestBlock).WithName("RequestPartyBlock");
+
+        group.MapGet("/{id:guid}/block-history", async (IPartyService service, Guid id, CancellationToken ct) =>
+        {
+            var result = await service.ListBlockHistoryAsync(id, ct);
+            if (result.IsSuccess) return Results.Ok(result.Value);
+            var (status, problem) = result.Error.ToProblemDetails();
+            return Results.Json(problem, statusCode: status, contentType: "application/problem+json");
+        })
+            .RequireAuthorization(CorePermissions.PartyView).WithName("GetPartyBlockHistory");
+
         // fraud_suspected -> owner_executive only (state machine §5); the rule itself lives in Party.Unblock.
         group.MapPost("/{id:guid}/unblock", async (HttpContext http, IPartyService service, Guid id, UnblockPartyRequest request, CancellationToken ct) =>
             !TryGetActor(http.User, out var actor)

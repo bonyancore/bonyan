@@ -31,7 +31,7 @@ public sealed class PartyBankAccountDomainTests
     public void Create_InvalidIban_ThrowsIbanInvalid()
     {
         var ex = Assert.Throws<DomainRuleViolation>(() => New(iban: "EG000019000500000000263180002"));
-        Assert.Equal("core.party_bank_iban_invalid", ex.Code);
+        Assert.Equal("core.iban_invalid", ex.Code);
     }
 
     [Fact]
