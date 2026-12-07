@@ -14,7 +14,7 @@ public sealed record ProjectSummary(
 public sealed record ProjectStateActionRequest(string? Reason = null);
 
 public sealed record ActivateProjectRequest(
-    DateOnly ActualStartDate, string? Reason = null);
+    DateOnly ActualStartDate, string? Reason = null, bool BlockerOverride = false);
 
 public sealed record CloseProjectRequest(
     DateOnly ActualEndDate, string? Reason = null);

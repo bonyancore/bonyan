@@ -3,10 +3,12 @@ using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Contracts.Events;
 using Construction.Core.Contracts.Queries;
+using Construction.Core.Core.Application;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Infrastructure.Adapters;
 using Construction.Core.Infrastructure.Persistence;
+using Construction.Core.Infrastructure.Readiness;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
@@ -22,11 +24,14 @@ internal sealed class ProjectService(
     ICorePlatformGateway platform,
     IClock clock,
     ITenantContext tenantContext,
-    IPartyDirectory? partyDirectory = null) : IProjectService
+    IPartyDirectory? partyDirectory = null,
+    ProjectReadinessEvaluator? readinessEvaluator = null) : IProjectService
 {
     private const int MaxPageSize = 200;
 
     private readonly IPartyDirectory _parties = partyDirectory ?? new PartyDirectoryAdapter(db);
+    private readonly ProjectReadinessEvaluator _readiness =
+        readinessEvaluator ?? new ProjectReadinessEvaluator([new CoreReadinessProvider(db)]);
 
     public async Task<Result<ProjectSummary>> CreateAsync(
         Guid actorId,
@@ -122,6 +127,8 @@ internal sealed class ProjectService(
 
             // Save to database (atomically commits both project and outbox message)
             db.Projects.Add(project);
+            db.ProjectSetupSteps.AddRange(SetupSteps.All.Select(step =>
+                ProjectSetupStep.Create(Guid.CreateVersion7(), tenantId, project.Id, step)));
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
             // Commit transaction
@@ -371,6 +378,7 @@ internal sealed class ProjectService(
         Guid actorId,
         ActivateProjectRequest request,
         uint? expectedRowVersion = null,
+        bool mayOverrideBlockers = false,
         CancellationToken ct = default)
     {
         if (id == Guid.Empty || actorId == Guid.Empty)
@@ -405,9 +413,25 @@ internal sealed class ProjectService(
 
         try
         {
-            // Known gap: the readiness evaluation (BR-COR-15/16) arrives with COR-109 (IReadinessProvider).
-            // Until then the domain guards (client, planned dates) are the only activation checks.
+            // The domain guards (status, client, planned dates) come first and can never be overridden.
             project.Activate(request.ActualStartDate, clock.UtcNow);
+
+            // BR-COR-15/16: evaluate again now, never trust the cache.
+            var evaluation = await _readiness.EvaluateAsync(project.Id, ct).ConfigureAwait(false);
+            var blockerKeys = evaluation.Blockers.Select(b => b.Check.CheckKey).ToList();
+            if (blockerKeys.Count > 0)
+            {
+                var refusal = CheckOverride(request, mayOverrideBlockers, blockerKeys);
+                if (refusal is not null)
+                {
+                    return Result.Failure<ProjectSummary>(refusal);
+                }
+
+                project.RecordGoLiveOverride(request.Reason!, actorId);
+            }
+
+            await ReadinessCache.StageAsync(db, tenantContext.Current, project.Id, evaluation, clock.UtcNow, ct)
+                .ConfigureAwait(false);
             project.UpdatedAt = clock.UtcNow.UtcDateTime;
             project.UpdatedBy = actorId;
 
@@ -415,8 +439,8 @@ internal sealed class ProjectService(
                 new ProjectActivatedV1(
                     ProjectId: project.Id,
                     ActualStartDate: request.ActualStartDate,
-                    GoLiveOverridden: false,
-                    OverriddenCheckKeys: [],
+                    GoLiveOverridden: blockerKeys.Count > 0,
+                    OverriddenCheckKeys: [.. blockerKeys],
                     TradeTemplateId: project.TradeTemplateId),
                 projectId: project.Id,
                 actorId: actorId,
@@ -637,6 +661,26 @@ internal sealed class ProjectService(
         var party = await _parties.ValidateActiveAsync(partyId.Value, requiredRole: null, ct)
             .ConfigureAwait(false);
         return party.IsFailure ? party.Error : null;
+    }
+
+    private static Error? CheckOverride(
+        ActivateProjectRequest request, bool mayOverride, List<string> blockerKeys)
+    {
+        if (!request.BlockerOverride)
+        {
+            return Error.Validation(CoreErrorCodes.ProjectNotReady,
+                "The project is not ready to activate: " + string.Join(", ", blockerKeys));
+        }
+
+        if (!mayOverride)
+        {
+            return Error.Forbidden(CoreErrorCodes.ProjectOverrideNotAllowed,
+                "Overriding readiness blockers requires core.project.activate_override.");
+        }
+
+        return string.IsNullOrWhiteSpace(request.Reason)
+            ? Error.Validation(CoreErrorCodes.ProjectOverrideReasonRequired, "A reason is required to override blockers.")
+            : null;
     }
 
     private static Error PreconditionFailed(uint currentVersion) => Error.PreconditionFailed(

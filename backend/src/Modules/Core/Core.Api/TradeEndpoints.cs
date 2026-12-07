@@ -1,0 +1,122 @@
+using System.Security.Claims;
+using Construction.Core.Contracts;
+using Construction.Core.Contracts.Dtos;
+using Construction.Core.Core.Application.Ports;
+using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
+using Construction.Web.Errors;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace Construction.Core.Api;
+
+public static class TradeEndpoints
+{
+    public static IEndpointRouteBuilder MapTradeEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var library = endpoints.MapGroup("/api/v1/core")
+            .WithTags("Core Trades")
+            .WithMetadata(new ModuleCodeEndpointMetadata("core"));
+
+        library.MapGet("/trades", async (ITradeService service, bool? isActive, CancellationToken ct) =>
+            {
+                var result = await service.ListTradesAsync(isActive, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.TradeView)
+            .WithName("ListTrades")
+            .WithSummary("List trades")
+            .WithDescription("Lists the tenant's trade library. Filter: isActive. Requires core.trade.view permission.");
+
+        library.MapGet("/trade-templates", async (ITradeService service, string? projectType, CancellationToken ct) =>
+            {
+                var result = await service.ListTemplatesAsync(projectType, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.TradeView)
+            .WithName("ListTradeTemplates")
+            .WithSummary("List trade templates")
+            .WithDescription("Lists trade templates. Filter: projectType. Requires core.trade.view permission.");
+
+        library.MapGet("/trade-templates/{id:guid}", async (ITradeService service, Guid id, CancellationToken ct) =>
+            {
+                var result = await service.GetTemplateAsync(id, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.TradeView)
+            .WithName("GetTradeTemplate")
+            .WithSummary("Get a trade template with its items")
+            .WithDescription("Requires core.trade.view permission.");
+
+        library.MapPost("/projects/{id:guid}/apply-template", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                ITradeService service,
+                Guid id,
+                ApplyTemplateRequest request,
+                CancellationToken ct) =>
+            {
+                var claim = httpContext.User.FindFirst(ClaimTypes.NameIdentifier) ?? httpContext.User.FindFirst("sub");
+                if (!Guid.TryParse(claim?.Value, out var actorId) || actorId == Guid.Empty)
+                {
+                    return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.TemplateApply, ct).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.ApplyTemplateAsync(id, actorId, request, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.TemplateApply)
+            .WithName("ApplyTradeTemplate")
+            .WithSummary("Apply a trade template to a project")
+            .WithDescription("Creates the template's work packages. Applying again skips the ones that already exist. Requires core.project.apply_template permission.");
+
+        library.MapGet("/projects/{id:guid}/setup-steps", async (
+                IProjectContext projectContext, ITradeService service, Guid id, CancellationToken ct) =>
+            {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectView, ct).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.GetSetupStepsAsync(id, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.ProjectView)
+            .WithName("GetProjectSetupSteps")
+            .WithSummary("Get the project's setup steps")
+            .WithDescription("Returns the six wizard steps in order. Requires core.project.view permission.");
+
+        library.MapGet("/projects/{id:guid}/readiness", async (
+                IProjectContext projectContext, ITradeService service, Guid id, CancellationToken ct) =>
+            {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectView, ct).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.EvaluateReadinessAsync(id, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.ProjectView)
+            .WithName("GetProjectReadiness")
+            .WithSummary("Evaluate the project's activation readiness")
+            .WithDescription("Runs every module's readiness checks and refreshes the cache. Requires core.project.view permission.");
+
+        return endpoints;
+    }
+
+    private static IResult FromError(Construction.Kernel.Error error)
+    {
+        var (statusCode, problem) = error.ToProblemDetails();
+        return Results.Json(problem, statusCode: statusCode, contentType: "application/problem+json");
+    }
+}

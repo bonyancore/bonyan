@@ -209,7 +209,12 @@ public static class ProjectEndpoints
                     return ifMatchError!;
                 }
 
-                var result = await service.ActivateAsync(id, actorId, request, expectedRowVersion, cancellationToken)
+                var mayOverride = request.BlockerOverride
+                    && (await projectContext
+                        .EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectActivateOverride, cancellationToken)
+                        .ConfigureAwait(false)).IsSuccess;
+
+                var result = await service.ActivateAsync(id, actorId, request, expectedRowVersion, mayOverride, cancellationToken)
                     .ConfigureAwait(false);
 
                 return result.IsSuccess
@@ -220,7 +225,7 @@ public static class ProjectEndpoints
             .WithIfMatchRequired()
             .WithName("ActivateProject")
             .WithSummary("Activate a project")
-            .WithDescription("Activates a project and sets actual start date. Requires core.project.manage permission and If-Match header for concurrency.");
+            .WithDescription("Activates a project after a fresh readiness evaluation. Blockers refuse the activation unless blockerOverride is sent with a reason by a caller holding core.project.activate_override. Requires core.project.manage permission and If-Match header.");
 
         // POST /api/v1/core/projects/{id}/hold - Hold Project
         group.MapPost("/{id:guid}/hold", async (

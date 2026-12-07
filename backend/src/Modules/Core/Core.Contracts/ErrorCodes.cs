@@ -12,6 +12,12 @@ public static class CoreErrorCodes
 
     // Project
     public const string ProjectNotFound = "core.project_not_found";
+    public const string ProjectNotReady = "core.project_not_ready";
+    public const string ProjectOverrideNotAllowed = "core.project_override_not_allowed";
+    public const string ProjectOverrideReasonRequired = "core.project_override_reason_required";
+    public const string TemplateNotFound = "core.template_not_found";
+    public const string TemplateInactive = "core.template_inactive";
+    public const string TemplateZoneInvalid = "core.template_zone_invalid";
     public const string ProjectNameRequired       = "core.project_name_required";
     public const string ProjectClosed             = "core.project_closed";
     public const string ProjectInvalidTransition  = "core.project_invalid_transition";

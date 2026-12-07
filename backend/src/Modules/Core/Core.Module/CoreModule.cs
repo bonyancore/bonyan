@@ -30,6 +30,8 @@ public sealed class CoreModule : IModule
         new(CorePermissions.ProjectActivateOverride, "Activate a project with open readiness blockers"),
         new(CorePermissions.ProjectClose, "Begin closing and close core projects"),
         new(CorePermissions.ProjectReopen, "Reopen closed core projects"),
+        new(CorePermissions.TemplateApply, "Apply a trade template to a project"),
+        new(CorePermissions.TradeView, "View trades and trade templates"),
         new(CorePermissions.WorkPackageView, "View core work packages"),
         new(CorePermissions.WorkPackageManage, "Create and manage core work packages"),
         new(CorePermissions.UnitView, "View units of measure and run conversions"),
