@@ -166,7 +166,7 @@ internal sealed class PartyMergeService(
                     && string.Equals(k.FullName, contact.FullName, StringComparison.OrdinalIgnoreCase)));
             contact.MoveTo(toId);
             if (kept.Any(k => k.IsPrimary)) contact.ClearPrimary();
-            if (duplicate) contact.Deactivate();
+            if (duplicate) contact.DeactivateAsDuplicate();
         }
 
         return moved.ToArray();

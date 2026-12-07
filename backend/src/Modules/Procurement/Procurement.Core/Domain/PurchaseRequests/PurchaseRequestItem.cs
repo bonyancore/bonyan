@@ -112,6 +112,35 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
         return line;
     }
 
+    public static PurchaseRequestItem CreateFromSiteRequest(
+        Guid id,
+        Guid? materialId,
+        string description,
+        Quantity requestedQuantity,
+        Guid workPackageId,
+        Guid costCodeId,
+        DateOnly neededByDate,
+        decimal estimatedUnitPrice,
+        Guid? zoneId = null)
+    {
+        if (workPackageId == Guid.Empty || costCodeId == Guid.Empty || neededByDate == default || zoneId == Guid.Empty)
+            throw new DomainRuleViolation("procurement.purchase_request_line_details_invalid");
+        if (!IsPositiveStoredAmount(requestedQuantity.Amount) || requestedQuantity.Unit is not { Length: <= 32 })
+            throw new DomainRuleViolation("procurement.purchase_request_quantity_invalid");
+        if (estimatedUnitPrice < 0m || estimatedUnitPrice > MaximumAmount || decimal.Round(estimatedUnitPrice, 4) != estimatedUnitPrice)
+            throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
+
+        var line = Create(id, materialId, description, requestedQuantity, materialSupportsAutoSourcing: false);
+        line.WorkPackageId = workPackageId;
+        line.CostCodeId = costCodeId;
+        line.ZoneId = zoneId;
+        line.NeededByDate = neededByDate;
+        line.EstimatedUnitPrice = estimatedUnitPrice == 0m ? null : estimatedUnitPrice;
+        if (line.EstimatedAmount is { } estimatedAmount && estimatedAmount is not (> 0m and <= MaximumAmount))
+            throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
+        return line;
+    }
+
     private static bool IsPositiveStoredAmount(decimal amount) =>
         amount is > 0m and <= MaximumAmount && decimal.Round(amount, 4) == amount;
 
