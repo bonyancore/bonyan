@@ -95,4 +95,55 @@ public sealed class PartyBlockAndMergeTests(CorePostgresFixture fixture)
         var evt = Assert.Single(_outbox.PublishedEvents.OfType<PartyMergedV1>());
         Assert.Equal((duplicate.Id, keep.Id, merged.Value.Id), (evt.FromPartyId, evt.ToPartyId, evt.MergeLogId));
     }
+
+    [DockerFact]
+    public async Task Merge_MovesRolesContactsAndIdentifiers_AndUndoPutsThemBack()
+    {
+        await using var db = CreateDbContext();
+        var keep = await AddParty(db);
+        var duplicate = await AddParty(db);
+        var tenantId = _tenant.Current;
+        var role = PartyRole.Create(Guid.CreateVersion7(), tenantId, duplicate.Id, PartyRoleType.Supplier, true);
+        var contact = PartyContact.Create(
+            Guid.CreateVersion7(), tenantId, duplicate.Id, "Mona", ContactType.Commercial, true, email: "m@x.test");
+        var identifier = PartyIdentifier.Create(
+            Guid.CreateVersion7(), tenantId, duplicate.Id, IdentifierType.Other, "A-1", Guid.NewGuid().ToString("N"));
+        var account = PartyBankAccount.Create(
+            Guid.CreateVersion7(), tenantId, duplicate.Id, "NBE", "Duplicate Co", "EGP",
+            accountNo: "x", accountNoHash: Guid.NewGuid().ToString("N"), isPrimary: true);
+        account.Verify(_actor, DateTimeOffset.UtcNow, VerificationMethod.CallBack, null);
+        db.AddRange(role, contact, identifier, account);
+        await db.SaveChangesAsync();
+
+        var merge = new PartyMergeService(db, _tenant, TimeSpan.FromDays(90), _outbox);
+        var now = DateTimeOffset.UtcNow;
+        var merged = await merge.MergeAsync(duplicate.Id, _actor, new MergePartyRequest(keep.Id, "same"), now);
+        Assert.True(merged.IsSuccess, merged.IsFailure ? merged.Error.Message : null);
+        db.ChangeTracker.Clear();
+        Assert.Equal(keep.Id, (await db.PartyRoles.SingleAsync(r => r.Id == role.Id)).PartyId);
+        Assert.Equal(keep.Id, (await db.PartyContacts.SingleAsync(c => c.Id == contact.Id)).PartyId);
+        Assert.Equal(keep.Id, (await db.PartyIdentifiers.SingleAsync(i => i.Id == identifier.Id)).PartyId);
+        Assert.Equal(keep.Id, (await db.PartyBankAccounts.SingleAsync(a => a.Id == account.Id)).PartyId);
+        db.ChangeTracker.Clear();
+
+        var late = await merge.UndoAsync(merged.Value.Id, _actor, new UndoMergeRequest("wrong"), now.AddDays(91));
+        Assert.Equal("core.merge_undo_expired", late.Error.Code);
+
+        var undone = await merge.UndoAsync(merged.Value.Id, _actor, new UndoMergeRequest("wrong"), now.AddDays(1));
+        Assert.True(undone.IsSuccess, undone.IsFailure ? undone.Error.Message : null);
+        db.ChangeTracker.Clear();
+        var restored = await db.Parties.SingleAsync(p => p.Id == duplicate.Id);
+        Assert.Equal(PartyStatus.Active, restored.Status);
+        Assert.Null(restored.MergedIntoId);
+        Assert.Equal(duplicate.Id, (await db.PartyRoles.SingleAsync(r => r.Id == role.Id)).PartyId);
+        var back = await db.PartyContacts.SingleAsync(c => c.Id == contact.Id);
+        Assert.Equal((duplicate.Id, true, true), (back.PartyId, back.IsPrimary, back.IsActive));
+        Assert.Equal(duplicate.Id, (await db.PartyIdentifiers.SingleAsync(i => i.Id == identifier.Id)).PartyId);
+
+        var restoredAccount = await db.PartyBankAccounts.SingleAsync(a => a.Id == account.Id);
+        Assert.Equal((duplicate.Id, true), (restoredAccount.PartyId, restoredAccount.IsPrimary));
+
+        var again = await merge.UndoAsync(merged.Value.Id, _actor, new UndoMergeRequest("wrong"), now.AddDays(2));
+        Assert.Equal("core.merge_undo_unavailable", again.Error.Code);
+    }
 }

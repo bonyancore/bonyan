@@ -203,6 +203,11 @@ public static class PartyEndpoints
             .WithTags("Core Parties").WithMetadata(new ModuleCodeEndpointMetadata("core"))
             .RequireAuthorization(CorePermissions.PartyMerge).WithName("DismissPartyDuplicate");
 
+        endpoints.MapPost("/api/v1/core/merge-log/{id:guid}/undo", async (HttpContext http, IPartyMergeService service, IClock clock, Guid id, UndoMergeRequest request, CancellationToken ct) =>
+            !TryGetActor(http.User, out var actor) ? Results.Forbid() : Respond(await service.UndoAsync(id, actor, request, clock.UtcNow, ct)))
+            .WithTags("Core Parties").WithMetadata(new ModuleCodeEndpointMetadata("core"))
+            .RequireAuthorization(CorePermissions.PartyMerge).WithName("UndoPartyMerge");
+
         endpoints.MapGet("/api/v1/core/merge-log", async (IPartyMergeService service, CancellationToken ct) =>
             Respond(await service.ListLogAsync(ct)))
             .WithTags("Core Parties").WithMetadata(new ModuleCodeEndpointMetadata("core"))

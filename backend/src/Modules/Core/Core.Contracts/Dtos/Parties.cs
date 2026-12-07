@@ -109,6 +109,8 @@ public sealed record BankAccountSummary(
 
 public sealed record MergePartyRequest(Guid KeepPartyId, string Reason);
 
+public sealed record UndoMergeRequest(string Reason);
+
 public sealed record DuplicateCandidateSummary(
     Guid Id, Guid PartyAId, Guid PartyBId,
     string MatchType, decimal Score, string Status);

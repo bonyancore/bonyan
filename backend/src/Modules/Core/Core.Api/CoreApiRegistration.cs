@@ -13,6 +13,7 @@ public static class CoreApiRegistration
         app.MapUnitEndpoints();
         app.MapCostCodeEndpoints();
         app.MapTradeEndpoints();
+        app.MapMaterialEndpoints();
         return app;
     }
 }

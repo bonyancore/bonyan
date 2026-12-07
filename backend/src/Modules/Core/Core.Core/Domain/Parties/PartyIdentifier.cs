@@ -23,6 +23,8 @@ public sealed class PartyIdentifier : ITenantScopedEntity, IAuditableEntity
     public DateTime UpdatedAt { get; set; }
     public Guid? UpdatedBy    { get; set; }
 
+    public void MoveTo(Guid partyId) => PartyId = partyId;
+
     public static PartyIdentifier Create(
         Guid id, TenantId tenantId, Guid partyId,
         IdentifierType idType, string value, string normalizedValue,

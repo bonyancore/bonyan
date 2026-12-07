@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Construction.Messaging;
 
 namespace Construction.Core.Contracts.Events;

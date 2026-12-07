@@ -33,4 +33,11 @@ public static class CorePermissions
 
     public const string CostCodeView   = "core.cost_code.view";
     public const string CostCodeManage = "core.cost_code.manage";
+
+    public const string MaterialView          = "core.material.view";
+    public const string MaterialCreate        = "core.material.create";
+    public const string MaterialManage        = "core.material.manage";
+    public const string MaterialManageCatalog = "core.material.manage_catalog";
+    public const string MaterialApprove       = "core.material.approve";
+    public const string MaterialMerge         = "core.material.merge";
 }

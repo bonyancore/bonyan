@@ -188,4 +188,13 @@ public sealed class Party : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
         Status       = PartyStatus.Merged;
         MergedIntoId = mergedIntoId;
     }
+
+    /// <summary>Returns a merged party to the status it had before the merge (BR-COR-28 undo).</summary>
+    public void UndoMerge(PartyStatus previous)
+    {
+        if (Status != PartyStatus.Merged || previous is not (PartyStatus.Active or PartyStatus.Inactive))
+            throw new DomainRuleViolation("core.party_invalid_transition");
+        Status       = previous;
+        MergedIntoId = null;
+    }
 }
