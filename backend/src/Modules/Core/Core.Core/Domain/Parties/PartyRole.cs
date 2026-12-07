@@ -21,6 +21,17 @@ public sealed class PartyRole : ITenantScopedEntity, IAuditableEntity
     public DateTime UpdatedAt { get; set; }
     public Guid? UpdatedBy    { get; set; }
 
+    public void MoveTo(Guid partyId) => PartyId = partyId;
+
+    public void SetQualification(
+        QualificationStatus status, DateOnly? until, DateTimeOffset? qualifiedAt, Guid? qualifiedBy)
+    {
+        QualificationStatus = status;
+        QualifiedUntil      = until;
+        QualifiedAt         = qualifiedAt;
+        QualifiedBy         = qualifiedBy;
+    }
+
     public static PartyRole Create(
         Guid id, TenantId tenantId, Guid partyId,
         PartyRoleType role, bool qualificationEnabled)

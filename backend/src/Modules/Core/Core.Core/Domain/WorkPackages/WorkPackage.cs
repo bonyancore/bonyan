@@ -98,6 +98,35 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
     }
 
 
+    /// <summary>
+    /// Edits the descriptive fields (PATCH). A null value leaves the field unchanged. Archived work
+    /// packages are read-only, and the names cannot be blanked (BR-COR-19).
+    /// </summary>
+    public void UpdateDetails(
+        string? nameAr = null,
+        string? nameEn = null,
+        string? defaultUnitCode = null,
+        Guid? responsibleUserId = null)
+    {
+        if (Status == WorkPackageStatus.Archived)
+            throw new DomainRuleViolation("core.work_package_invalid_transition");
+
+        if (nameAr is not null && string.IsNullOrWhiteSpace(nameAr))
+            throw new DomainRuleViolation("core.work_package_name_required");
+
+        if (nameEn is not null && string.IsNullOrWhiteSpace(nameEn))
+            throw new DomainRuleViolation("core.work_package_name_required");
+
+        if (responsibleUserId == Guid.Empty)
+            throw new ArgumentException("Responsible user id cannot be empty.", nameof(responsibleUserId));
+
+        if (nameAr is not null) NameAr = nameAr.Trim();
+        if (nameEn is not null) NameEn = nameEn.Trim();
+        if (defaultUnitCode is not null)
+            DefaultUnitCode = string.IsNullOrWhiteSpace(defaultUnitCode) ? null : defaultUnitCode.Trim();
+        if (responsibleUserId is not null) ResponsibleUserId = responsibleUserId;
+    }
+
     /// <summary>planned -> active (activate). "Project not closed/cancelled" is checked by the application layer.</summary>
     public void Activate()
     {

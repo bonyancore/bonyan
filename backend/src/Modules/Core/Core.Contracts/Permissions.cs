@@ -7,6 +7,7 @@ public static class CorePermissions
     public const string PartyManage = "core.party.manage";
     public const string PartyApprove = "core.party.approve";
     public const string PartyBlock = "core.party.block";
+    public const string PartyRequestBlock = "core.party.request_block";
     public const string PartyMerge = "core.party.merge";
     public const string PartyBankView = "core.party.bank_view";
 
@@ -15,6 +16,7 @@ public static class CorePermissions
     public const string ProjectView   = "core.project.view";
     public const string ProjectCreate = "core.project.create";
     public const string ProjectManage = "core.project.manage";
+    public const string ProjectActivateOverride = "core.project.activate_override";
     public const string ProjectClose  = "core.project.close";
     public const string ProjectReopen = "core.project.reopen";
 

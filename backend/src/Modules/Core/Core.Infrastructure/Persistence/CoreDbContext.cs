@@ -23,6 +23,8 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
     public DbSet<PartyBankAccount> PartyBankAccounts => Set<PartyBankAccount>();
     public DbSet<PartyDuplicateCandidate> PartyDuplicateCandidates => Set<PartyDuplicateCandidate>();
     public DbSet<MergeLog> MergeLogs => Set<MergeLog>();
+    public DbSet<PartyMergeJournal> PartyMergeJournal => Set<PartyMergeJournal>();
+    public DbSet<PartyBlockHistory> PartyBlockHistory => Set<PartyBlockHistory>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<WorkPackage> WorkPackages => Set<WorkPackage>();
     public DbSet<ProjectZone> Zones => Set<ProjectZone>();

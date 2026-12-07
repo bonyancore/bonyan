@@ -110,6 +110,8 @@ internal sealed class PartyBankAccountService(
         if (!tenant.HasTenant) return NoTenant();
         if (!TryParseMethod(request.VerificationMethod, out var method))
             return Fail("core.party_bank_verification_method_required", "A verification method is required.");
+        if (method is VerificationMethod.BankLetter or VerificationMethod.Document && request.EvidenceFileId is null)
+            return Fail("core.party_bank_evidence_required", "This verification method needs an evidence file.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         try

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PartyUnblockedV1",
+  "description": "Emitted when a party block is lifted.",
+  "type": "object",
+  "properties": {
+    "partyId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "unblockedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "partyId",
+    "unblockedAt"
+  ],
+  "additionalProperties": false
+}

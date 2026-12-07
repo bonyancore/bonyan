@@ -19,7 +19,8 @@ internal sealed class PartyService(
     IOutbox outbox,
     ITenantContext tenant,
     IPartyDuplicateService duplicates,
-    bool requiresReview = true) : IPartyService
+    bool requiresReview = true,
+    IClock? clock = null) : IPartyService
 {
     // ---------------------------------------------------------------- create
     // 1. party_no from PLT-206 (series PTY)  2. normalized_name  3. hard block on a repeated identifier
@@ -203,6 +204,9 @@ internal sealed class PartyService(
             if (!TryParse(request.ReasonCode, PartyEnumExtensions.ParseBlockReasonCode, out var reason))
                 throw new DomainRuleViolation("core.party_block_reason_required");
             p.Block(scope, reason, actorId, now);
+            _.PartyBlockHistory.Add(PartyBlockHistory.Create(
+                tenant.Current, p.Id, PartyBlockHistory.Block, actorId, now,
+                scope.ToDbValue(), reason.ToDbValue(), request.Reason));
             return new PartyBlockedV1(p.Id, scope.ToDbValue(), reason.ToDbValue());
         }, ct);
 
@@ -212,13 +216,64 @@ internal sealed class PartyService(
 
     public Task<Result<PartyDetail>> UnblockAsync(
         Guid id, Guid actorId, UnblockPartyRequest request, bool actorIsOwnerExecutive, CancellationToken ct = default)
-        => Mutate(id, null, actorId, (p, _) =>
+        => Mutate(id, null, actorId, (p, d) =>
         {
             if (string.IsNullOrWhiteSpace(request.Reason))
                 throw new DomainRuleViolation("core.party_block_reason_required");
             p.Unblock(actorId, actorIsOwnerExecutive);
-            return Updated(p);
+            var at = Now();
+            d.PartyBlockHistory.Add(PartyBlockHistory.Create(
+                tenant.Current, p.Id, PartyBlockHistory.Unblock, actorId, at, reasonText: request.Reason));
+            return new PartyUnblockedV1(p.Id, at);
         }, ct);
+
+    public async Task<Result<PartyBlockHistoryEntry>> RequestBlockAsync(
+        Guid id, Guid actorId, RequestPartyBlockRequest request, CancellationToken ct = default)
+    {
+        if (!tenant.HasTenant) return NoTenant<PartyBlockHistoryEntry>();
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            return Fail<PartyBlockHistoryEntry>("core.party_block_reason_required", "A reason is required.");
+
+        var scope = default(BlockScope);
+        if (request.Scope is not null && !TryParse(request.Scope, PartyEnumExtensions.ParseBlockScope, out scope))
+            return Fail<PartyBlockHistoryEntry>("core.party_block_scope_invalid", "Unknown block scope.");
+        var reasonCode = default(BlockReasonCode);
+        if (request.ReasonCode is not null
+            && !TryParse(request.ReasonCode, PartyEnumExtensions.ParseBlockReasonCode, out reasonCode))
+            return Fail<PartyBlockHistoryEntry>("core.party_block_reason_required", "Unknown block reason code.");
+
+        var party = await db.Parties.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct).ConfigureAwait(false);
+        if (party is null) return NotFound<PartyBlockHistoryEntry>();
+        if (party.Status != PartyStatus.Active)
+            return Fail<PartyBlockHistoryEntry>("core.party_invalid_transition", "Only an active party can be reported.");
+
+        var row = PartyBlockHistory.Create(
+            tenant.Current, id, PartyBlockHistory.RequestBlock, actorId, Now(),
+            request.Scope is null ? null : scope.ToDbValue(),
+            request.ReasonCode is null ? null : reasonCode.ToDbValue(),
+            request.Reason);
+        db.PartyBlockHistory.Add(row);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        return Result.Success(ToEntry(row));
+    }
+
+    public async Task<Result<IReadOnlyList<PartyBlockHistoryEntry>>> ListBlockHistoryAsync(
+        Guid id, CancellationToken ct = default)
+    {
+        if (!tenant.HasTenant) return NoTenant<IReadOnlyList<PartyBlockHistoryEntry>>();
+        if (!await db.Parties.AnyAsync(x => x.Id == id, ct).ConfigureAwait(false))
+            return NotFound<IReadOnlyList<PartyBlockHistoryEntry>>();
+
+        var rows = await db.PartyBlockHistory.AsNoTracking()
+            .Where(x => x.PartyId == id).OrderByDescending(x => x.At).ThenByDescending(x => x.Id)
+            .ToListAsync(ct).ConfigureAwait(false);
+        return Result.Success<IReadOnlyList<PartyBlockHistoryEntry>>(rows.Select(ToEntry).ToList());
+    }
+
+    private DateTimeOffset Now() => clock?.UtcNow ?? DateTimeOffset.UtcNow;
+
+    private static PartyBlockHistoryEntry ToEntry(PartyBlockHistory h) =>
+        new(h.Id, h.Action, h.Scope, h.ReasonCode, h.ReasonText, h.ActorId, h.At);
 
     public Task<Result<PartyDetail>> DeactivateAsync(Guid id, CancellationToken ct = default)
         => Mutate(id, null, null, (p, _) => { p.Deactivate(); return Updated(p); }, ct);
@@ -335,6 +390,7 @@ internal sealed class PartyService(
             switch (evt)
             {
                 case PartyBlockedV1 blocked: outbox.Publish(blocked, actorId: actorId); break;
+                case PartyUnblockedV1 unblocked: outbox.Publish(unblocked, actorId: actorId); break;
                 case PartyUpdatedV1 updated: outbox.Publish(updated, actorId: actorId); break;
                 default: throw new InvalidOperationException($"Unexpected party event {evt.GetType().Name}.");
             }

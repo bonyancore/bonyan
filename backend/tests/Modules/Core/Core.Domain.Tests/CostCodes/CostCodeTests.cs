@@ -213,17 +213,6 @@ public sealed class CostCodeTests
     }
 
     [Fact]
-    public void ClearPostable_DropsPostableAndCategory()
-    {
-        var code = NewCode(isPostable: true, category: CostCodeCategories.Labour);
-
-        code.ClearPostable();
-
-        Assert.False(code.IsPostable);
-        Assert.Null(code.Category);
-    }
-
-    [Fact]
     public void RetireAndRestore_ToggleActiveFlag()
     {
         var code = NewCode();

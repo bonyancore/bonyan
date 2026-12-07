@@ -41,6 +41,13 @@ public sealed class PartyDuplicateCandidate
         ReviewedAt = now;
     }
 
+    public void Reopen()
+    {
+        Status     = DuplicateCandidateStatus.Open;
+        ReviewedBy = null;
+        ReviewedAt = null;
+    }
+
     public void MarkMerged(Guid reviewedBy, DateTimeOffset now)
     {
         Status     = DuplicateCandidateStatus.Merged;

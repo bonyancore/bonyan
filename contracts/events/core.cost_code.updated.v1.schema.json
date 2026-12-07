@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CostCodeUpdatedV1",
+  "description": "Emitted when a cost code changes, moves or is (de)activated.",
+  "type": "object",
+  "properties": {
+    "costCodeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "changedFields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "isActive": {
+      "type": "boolean"
+    },
+    "isPostable": {
+      "type": "boolean"
+    },
+    "path": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "costCodeId",
+    "changedFields",
+    "isActive",
+    "isPostable",
+    "path"
+  ],
+  "additionalProperties": false
+}

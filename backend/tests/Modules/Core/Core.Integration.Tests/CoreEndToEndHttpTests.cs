@@ -495,14 +495,14 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         // The creator cannot verify their own account (BR-COR-26 separation of duties) ...
         var self = await client.PostAsJsonAsync(
             $"/api/v1/core/parties/{party.Id}/bank-accounts/{account.Id}/verify",
-            new VerifyBankAccountRequest("bank_letter"));
+            new VerifyBankAccountRequest("call_back"));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, self.StatusCode);
 
         // ... somebody else can.
         var verifier = AuthClient(factory, verifierToken);
         var verified = await verifier.PostAsJsonAsync(
             $"/api/v1/core/parties/{party.Id}/bank-accounts/{account.Id}/verify",
-            new VerifyBankAccountRequest("bank_letter"));
+            new VerifyBankAccountRequest("call_back"));
         Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
     }
 
@@ -539,7 +539,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var verifier = AuthClient(factory, verifierToken);
         var verified = await verifier.PostAsJsonAsync(
             $"/api/v1/core/parties/{party.Id}/bank-accounts/{mismatched.Id}/verify",
-            new VerifyBankAccountRequest("bank_letter"));
+            new VerifyBankAccountRequest("call_back"));
         Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
 
         var deactivated = await client.PostAsync(
@@ -692,10 +692,14 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             CorePermissions.ProjectView,
             CorePermissions.ProjectManage,
             CorePermissions.WorkPackageView,
-            CorePermissions.WorkPackageManage);
+            CorePermissions.WorkPackageManage,
+            CorePermissions.PartyCreate);
 
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // A project's client must be a real, active party (COR-103 / COR-107).
+        var clientParty = await CreatePartyAsync(client, "Riyadh Tower Owner");
 
         // 1. Create Project -> 201 Created, PRJ-0001, ETag header, real platform.outbox row
         var createProjectResponse = await client.PostAsJsonAsync(
@@ -705,7 +709,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
                 ProjectType: "commercial",
                 ContractCurrency: "SAR",
                 NameEn: "Riyadh Commercial Tower",
-                ClientPartyId: Guid.NewGuid(),
+                ClientPartyId: clientParty.Id,
                 PlannedStartDate: DateOnly.FromDateTime(DateTime.UtcNow.Date.AddDays(1)),
                 PlannedEndDate: DateOnly.FromDateTime(DateTime.UtcNow.Date.AddDays(90))));
 

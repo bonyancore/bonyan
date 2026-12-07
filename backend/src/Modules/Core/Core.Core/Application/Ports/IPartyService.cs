@@ -5,6 +5,11 @@ namespace Construction.Core.Core.Application.Ports;
 
 public interface IPartyService
 {
+    Task<Result<PartyBlockHistoryEntry>> RequestBlockAsync(
+        Guid id, Guid actorId, RequestPartyBlockRequest request, CancellationToken ct = default);
+
+    Task<Result<IReadOnlyList<PartyBlockHistoryEntry>>> ListBlockHistoryAsync(Guid id, CancellationToken ct = default);
+
     Task<Result<PartyDetail>> CreateAsync(
         Guid actorId, CreatePartyRequest request, CancellationToken ct = default);
 

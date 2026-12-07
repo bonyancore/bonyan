@@ -1035,6 +1035,64 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyBlockHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("ReasonCode")
+                        .HasColumnType("text")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("ReasonText")
+                        .HasColumnType("text")
+                        .HasColumnName("reason_text");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("Scope")
+                        .HasColumnType("text")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_party_block_history");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_party_block_history_party_id");
+
+                    b.HasIndex("TenantId", "PartyId", "At")
+                        .HasDatabaseName("ix_party_block_history_tenant_id_party_id_at");
+
+                    b.ToTable("party_block_history", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_party_block_history_action", "action IN ('block','unblock','request_block')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyContact", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1263,6 +1321,42 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyMergeJournal", b =>
+                {
+                    b.Property<Guid>("MergeLogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merge_log_id");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UndoReason")
+                        .HasColumnType("text")
+                        .HasColumnName("undo_reason");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undone_at");
+
+                    b.Property<Guid?>("UndoneBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("undone_by");
+
+                    b.HasKey("MergeLogId")
+                        .HasName("pk_party_merge_journal");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_party_merge_journal_tenant_id");
+
+                    b.ToTable("party_merge_journal", "core");
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyRole", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1354,6 +1448,14 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("actual_start_date");
 
+                    b.Property<string>("Address")
+                        .HasColumnType("text")
+                        .HasColumnName("address");
+
+                    b.Property<string>("City")
+                        .HasColumnType("text")
+                        .HasColumnName("city");
+
                     b.Property<Guid?>("ClientPartyId")
                         .HasColumnType("uuid")
                         .HasColumnName("client_party_id");
@@ -1371,10 +1473,36 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("code");
 
+                    b.Property<Guid?>("ConsultantPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consultant_party_id");
+
                     b.Property<string>("ContractCurrency")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("contract_currency");
+
+                    b.Property<string>("ContractType")
+                        .HasColumnType("text")
+                        .HasColumnName("contract_type");
+
+                    b.Property<decimal?>("ContractValueAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("contract_value_amount");
+
+                    b.Property<bool>("ContractValueIncludesVat")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("contract_value_includes_vat");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("EG")
+                        .HasColumnName("country_code");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1384,9 +1512,43 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("CurrentSetupStep")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("details")
+                        .HasColumnName("current_setup_step");
+
+                    b.Property<Guid?>("GoLiveOverrideBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("go_live_override_by");
+
+                    b.Property<string>("GoLiveOverrideReason")
+                        .HasColumnType("text")
+                        .HasColumnName("go_live_override_reason");
+
+                    b.Property<string>("Governorate")
+                        .HasColumnType("text")
+                        .HasColumnName("governorate");
+
+                    b.Property<decimal?>("GrossFloorAreaM2")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("gross_floor_area_m2");
+
                     b.Property<string>("HoldReason")
                         .HasColumnType("text")
                         .HasColumnName("hold_reason");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("latitude");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("longitude");
 
                     b.Property<string>("NameAr")
                         .IsRequired()
@@ -1425,6 +1587,19 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<bool>("SiteRolesSeeCosts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("site_roles_see_costs");
+
+                    b.Property<string>("SiteTimezone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Africa/Cairo")
+                        .HasColumnName("site_timezone");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1434,6 +1609,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<Guid?>("TradeTemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_template_id");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -1441,6 +1620,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
+
+                    b.Property<Guid?>("VatTaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vat_tax_code_id");
 
                     b.HasKey("Id")
                         .HasName("pk_projects");
@@ -1450,6 +1633,9 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ClientPartyId")
                         .HasDatabaseName("ix_projects_client_party_id");
+
+                    b.HasIndex("ConsultantPartyId")
+                        .HasDatabaseName("ix_projects_consultant_party_id");
 
                     b.HasIndex("CreatedAt", "Id")
                         .IsDescending()
@@ -1473,6 +1659,14 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
                     b.ToTable("projects", "core", t =>
                         {
+                            t.HasCheckConstraint("ck_projects_contract_type", "contract_type IS NULL OR contract_type IN ('lump_sum','remeasurable','cost_plus','design_build','other')");
+
+                            t.HasCheckConstraint("ck_projects_contract_value", "contract_value_amount IS NULL OR contract_value_amount >= 0");
+
+                            t.HasCheckConstraint("ck_projects_current_setup_step", "current_setup_step IN ('details','template','boq_budget','schedule','team','review')");
+
+                            t.HasCheckConstraint("ck_projects_origin_id", "origin_type <> 'manual' OR origin_id IS NULL");
+
                             t.HasCheckConstraint("ck_projects_origin_type", "origin_type IN ('manual','tender','import')");
 
                             t.HasCheckConstraint("ck_projects_planned_dates", "planned_end_date IS NULL OR planned_start_date IS NULL OR planned_end_date >= planned_start_date");
@@ -2176,6 +2370,16 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_party_bank_accounts_party_bank_accounts_replaces_id");
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyBlockHistory", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_party_block_history_parties_party_id");
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyContact", b =>
                 {
                     b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
@@ -2207,6 +2411,21 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_party_roles_parties_tenant_id_party_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Projects.Project", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("ClientPartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_projects_client_party");
+
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("ConsultantPartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_projects_consultant_party");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Units.Unit", b =>

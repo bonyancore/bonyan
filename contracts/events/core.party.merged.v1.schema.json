@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PartyMergedV1",
+  "description": "Emitted when a party is merged into another.",
+  "type": "object",
+  "properties": {
+    "fromPartyId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "toPartyId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "mergeLogId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "fromPartyId",
+    "toPartyId",
+    "mergeLogId"
+  ],
+  "additionalProperties": false
+}
