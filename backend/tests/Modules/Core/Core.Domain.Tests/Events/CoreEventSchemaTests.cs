@@ -86,6 +86,23 @@ public sealed class CoreEventSchemaTests
         Assert.False(JsonSchemaValidator.Validate("{\"workPackageId\":\"" + Id + "\"}", schema).IsValid);
     }
 
+    [Fact]
+    public void RootContractsFolder_HoldsTheSameSchemas_AsTheModule()
+    {
+        var moduleDir = Path.GetDirectoryName(SchemaPath("core.project.created.v1"))!;
+        var rootDir = Path.Combine(RepositoryRoot(), "contracts", "events");
+        var files = Directory.GetFiles(moduleDir, "*.schema.json");
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            var mirror = Path.Combine(rootDir, "core." + Path.GetFileName(file));
+            Assert.True(File.Exists(mirror), $"contracts/events is missing {Path.GetFileName(mirror)}");
+            Assert.Equal(
+                File.ReadAllText(file).ReplaceLineEndings(),
+                File.ReadAllText(mirror).ReplaceLineEndings());
+        }
+    }
+
     // core.project.created.v1 -> project.created.v1.schema.json (the module prefix is the folder, not the file)
     private static string LoadSchema(string eventType) => File.ReadAllText(SchemaPath(eventType));
 
