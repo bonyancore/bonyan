@@ -89,7 +89,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     [
         CorePermissions.ProjectCreate, CorePermissions.ProjectView, CorePermissions.ProjectManage,
         CorePermissions.ProjectClose, CorePermissions.ProjectReopen,
-        CorePermissions.WorkPackageView, CorePermissions.WorkPackageManage, CorePermissions.PartyCreate,
+        CorePermissions.WorkPackageView, CorePermissions.WorkPackageManage, CorePermissions.PartyCreate, CorePermissions.ProjectActivateOverride,
     ];
 
     [DockerFact]
@@ -215,6 +215,10 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             return response.Headers.ETag!.Tag;
         }
 
+        var workPackage = await client.PostAsJsonAsync("/api/v1/core/work-packages", new CreateWorkPackageRequest(
+            project.Id, await TestTrades.AddAsync(factory.Services, tenantId), "بند", "Item", "quantity", false));
+        Assert.Equal(HttpStatusCode.Created, workPackage.StatusCode);
+
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         await Step("activate", new ActivateProjectRequest(today));
         await Step("hold", new ProjectStateActionRequest("rain"));
@@ -227,6 +231,8 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Equal(
             [
                 "core.project.created.v1",
+                "core.work_package.created.v1",
+                "core.work_package.updated.v1", // activating the project activates it
                 "core.project.activated.v1",
                 "core.project.status_changed.v1", // hold
                 "core.project.status_changed.v1", // resume
@@ -250,14 +256,15 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var etag = (await client.GetAsync(projectUrl)).Headers.ETag!.Tag;
         var activate = await client.SendAsync(WithIfMatch(
             HttpMethod.Post, $"{projectUrl}/activate", etag,
-            new ActivateProjectRequest(DateOnly.FromDateTime(DateTime.UtcNow))));
+            new ActivateProjectRequest(
+                DateOnly.FromDateTime(DateTime.UtcNow), "work packages follow", Override: true)));
         Assert.Equal(HttpStatusCode.OK, activate.StatusCode);
 
         var created = new List<WorkPackageSummary>();
         for (var i = 0; i < 3; i++)
         {
             var response = await client.PostAsJsonAsync("/api/v1/core/work-packages", new CreateWorkPackageRequest(
-                project.Id, Guid.NewGuid(), $"بند {i}", $"Item {i}", "quantity", false));
+                project.Id, await TestTrades.AddAsync(factory.Services, tenantId), $"بند {i}", $"Item {i}", "quantity", false));
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             created.Add((await response.Content.ReadFromJsonAsync<WorkPackageSummary>())!);
         }
@@ -323,9 +330,15 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var project = await CreateProjectAsync(client, "مشروع التزامن");
         await CoreEndToEndHttpTests.SeedProjectMemberAsync(factory.Services, tenantId, project.Id, userId);
 
+        var trades = new List<Guid>();
+        for (var i = 0; i < 8; i++)
+        {
+            trades.Add(await TestTrades.AddAsync(factory.Services, tenantId, $"C{i}"));
+        }
+
         var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => client.PostAsJsonAsync(
             "/api/v1/core/work-packages",
-            new CreateWorkPackageRequest(project.Id, Guid.NewGuid(), $"بند {i}", $"Item {i}", "quantity", false))));
+            new CreateWorkPackageRequest(project.Id, trades[i], $"بند {i}", $"Item {i}", "quantity", false))));
 
         Assert.All(responses, r => Assert.Equal(HttpStatusCode.Created, r.StatusCode));
         var codes = new List<string>();
@@ -336,7 +349,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
 
         Assert.Equal(8, codes.Distinct().Count());
         Assert.Equal(
-            Enumerable.Range(1, 8).Select(n => $"{project.Code}-WP-{n:D3}"),
+            Enumerable.Range(0, 8).Select(n => $"C{n}"),
             codes.Order());
     }
 }

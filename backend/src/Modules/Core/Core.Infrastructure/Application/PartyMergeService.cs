@@ -65,6 +65,7 @@ internal sealed class PartyMergeService(
             var identifiers = await MoveIdentifiersAsync(from.Id, to.Id, ct).ConfigureAwait(false);
             var contacts = await MoveContactsAsync(from.Id, to.Id, ct).ConfigureAwait(false);
             var accounts = await MoveBankAccountsAsync(from.Id, to.Id, ct).ConfigureAwait(false);
+            var scopes = await MoveScopesAsync(from.Id, to.Id, ct).ConfigureAwait(false);
 
             var pair = await db.PartyDuplicateCandidates
                 .Where(c => c.Status == DuplicateCandidateStatus.Open &&
@@ -78,7 +79,8 @@ internal sealed class PartyMergeService(
                 ["core.party_roles"] = roles.Moved.Length,
                 ["core.party_identifiers"] = identifiers.Length,
                 ["core.party_contacts"] = contacts.Length,
-                ["core.party_bank_accounts"] = accounts.Length
+                ["core.party_bank_accounts"] = accounts.Length,
+                ["core.party_scopes"] = scopes.Length
             };
             var logId = Guid.CreateVersion7();
             var context = new PartyMergeContext(
@@ -91,7 +93,7 @@ internal sealed class PartyMergeService(
             db.MergeLogs.Add(log);
             db.PartyMergeJournal.Add(PartyMergeJournal.Create(logId, tenant.Current, JsonSerializer.Serialize(
                 new Snapshot(fromStatus, projects, roles.Moved, roles.Upgraded, identifiers, contacts, accounts,
-                    pair.Select(c => c.Id).ToArray()))));
+                    pair.Select(c => c.Id).ToArray(), scopes))));
             await outbox.PublishAsync(new PartyMergedV1(from.Id, to.Id, log.Id), actorId: actorId, cancellationToken: ct)
                 .ConfigureAwait(false);
 
@@ -141,6 +143,19 @@ internal sealed class PartyMergeService(
         QualificationStatus.Expired => 1,
         _ => 0
     };
+
+    // Scopes are a union; one the target already has stays on the merged party.
+    private async Task<Guid[]> MoveScopesAsync(Guid fromId, Guid toId, CancellationToken ct)
+    {
+        var rows = await db.PartyScopes.Where(s => s.PartyId == fromId || s.PartyId == toId)
+            .ToListAsync(ct).ConfigureAwait(false);
+        var held = rows.Where(s => s.PartyId == toId)
+            .Select(s => (s.TradeId, s.MaterialCategoryId)).ToHashSet();
+        var moved = rows.Where(s => s.PartyId == fromId && !held.Contains((s.TradeId, s.MaterialCategoryId)))
+            .ToList();
+        foreach (var scope in moved) scope.MoveTo(toId);
+        return moved.Select(s => s.Id).ToArray();
+    }
 
     // (type, normalised value) is unique per tenant, so the two parties cannot hold the same identifier.
     private async Task<Guid[]> MoveIdentifiersAsync(Guid fromId, Guid toId, CancellationToken ct)
@@ -273,6 +288,12 @@ internal sealed class PartyMergeService(
             if (snapshot.Accounts.Single(a => a.Id == account.Id).WasPrimary) account.SetPrimary();
         }
 
+        // Merges journalled before scopes were moved have none recorded.
+        var scopeIds = snapshot.Scopes ?? [];
+        foreach (var scope in await db.PartyScopes.Where(s => scopeIds.Contains(s.Id) && s.PartyId == to.Id)
+                     .ToListAsync(ct).ConfigureAwait(false))
+            scope.MoveTo(from.Id);
+
         foreach (var candidate in await db.PartyDuplicateCandidates
                      .Where(c => snapshot.Candidates.Contains(c.Id))
                      .ToListAsync(ct).ConfigureAwait(false))
@@ -292,7 +313,7 @@ internal sealed class PartyMergeService(
 
     private sealed record Snapshot(
         string FromStatus, Guid[] Projects, Guid[] Roles, RoleBefore[] UpgradedRoles, Guid[] Identifiers,
-        ContactBefore[] Contacts, AccountBefore[] Accounts, Guid[] Candidates);
+        ContactBefore[] Contacts, AccountBefore[] Accounts, Guid[] Candidates, Guid[]? Scopes = null);
 
     private sealed record RoleBefore(
         Guid Id, string Status, DateOnly? Until, DateTimeOffset? QualifiedAt, Guid? QualifiedBy);

@@ -4,6 +4,7 @@ using Construction.Core.Contracts.Events;
 using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.CostCodes;
+using Construction.Core.Core.Domain.WorkPackages;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Core.Infrastructure.Telemetry;
 using Construction.Kernel;
@@ -636,6 +637,20 @@ internal sealed class CostCodeService(
             costCode.UpdatedAt = clock.UtcNow.UtcDateTime;
             await PublishUpdated(costCode, ["isActive"], null, ct).ConfigureAwait(false);
 
+            // BR-COR-31: planned work packages lose the link; active ones keep it and are flagged.
+            var usedByActive = false;
+            if (!isActive)
+            {
+                var links = await db.WorkPackageCostCodes
+                    .Where(l => l.CostCodeId == id)
+                    .Join(db.WorkPackages, l => l.WorkPackageId, w => w.Id, (l, w) => new { Link = l, w.Status })
+                    .ToListAsync(ct)
+                    .ConfigureAwait(false);
+                db.WorkPackageCostCodes.RemoveRange(
+                    links.Where(x => x.Status == WorkPackageStatus.Planned).Select(x => x.Link));
+                usedByActive = links.Any(x => x.Status == WorkPackageStatus.Active);
+            }
+
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
@@ -655,7 +670,10 @@ internal sealed class CostCodeService(
                 1,
                 new KeyValuePair<string, object?>("is_active", isActive));
 
-            return Result.Success(ToSummary(costCode));
+            var summary = ToSummary(costCode);
+            return Result.Success(usedByActive
+                ? summary with { Warnings = ["core.cost_code_used_by_active_work_packages"] }
+                : summary);
         }
         catch (DbUpdateConcurrencyException)
         {
