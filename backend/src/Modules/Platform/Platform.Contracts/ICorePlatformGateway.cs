@@ -15,6 +15,10 @@ public interface ICorePlatformGateway
         DbConnection connection, DbTransaction transaction, Guid recordId,
         CancellationToken cancellationToken = default);
 
+    Task<string> AllocateMaterialNumberAsync(
+        DbConnection connection, DbTransaction transaction, Guid recordId,
+        CancellationToken cancellationToken = default);
+
     Task<string> AllocateProjectNumberAsync(
         DbConnection connection, DbTransaction transaction, Guid recordId,
         CancellationToken cancellationToken = default);

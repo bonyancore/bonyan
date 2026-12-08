@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProjectStatusChangedV1",
+  "description": "Emitted on hold, resume, begin-closing and reopen.",
+  "type": "object",
+  "properties": {
+    "projectId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "from": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "setup",
+        "active",
+        "on_hold",
+        "closing",
+        "closed",
+        "cancelled"
+      ]
+    },
+    "to": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "setup",
+        "active",
+        "on_hold",
+        "closing",
+        "closed",
+        "cancelled"
+      ]
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "changedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "projectId",
+    "from",
+    "to",
+    "changedAt"
+  ],
+  "additionalProperties": false
+}

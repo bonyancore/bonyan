@@ -11,31 +11,217 @@ internal sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
     {
         b.ToTable("parties", CoreDbContext.Schema, t =>
         {
-            t.HasCheckConstraint("ck_parties_name", "name_ar IS NOT NULL OR name_en IS NOT NULL");
-            t.HasCheckConstraint("ck_parties_kind", "party_kind IN ('company','individual_business')");
             t.HasCheckConstraint("ck_parties_status", "status IN ('pending_review','active','blocked','inactive','merged')");
-            t.HasCheckConstraint("ck_parties_merged_target", "status <> 'merged' OR merged_into_id IS NOT NULL");
             t.HasCheckConstraint("ck_parties_payment_terms", "payment_terms_days IS NULL OR payment_terms_days >= 0");
-            t.HasCheckConstraint("ck_parties_credit_limit", "credit_limit_amount IS NULL OR credit_limit_amount >= 0");
-            t.HasCheckConstraint("ck_parties_rating", "rating_score IS NULL OR (rating_score >= 0 AND rating_score <= 100)");
-            t.HasCheckConstraint("ck_parties_block_state", "(status = 'blocked' AND block_scope IS NOT NULL AND block_reason_code IS NOT NULL AND blocked_at IS NOT NULL AND blocked_by IS NOT NULL) OR (status <> 'blocked' AND block_scope IS NULL AND block_reason_code IS NULL AND blocked_at IS NULL AND blocked_by IS NULL)");
+            t.HasCheckConstraint("ck_parties_block_scope_state", "(status = 'blocked') = (block_scope IS NOT NULL)");
+            t.HasCheckConstraint("ck_parties_merged_target", "NOT (status = 'merged' AND merged_into_id IS NULL)");
+            t.HasCheckConstraint("ck_parties_name", "(name_ar IS NOT NULL OR name_en IS NOT NULL)");
+            t.HasCheckConstraint("ck_parties_kind", "party_kind IN ('company','individual_business')");
             t.HasCheckConstraint("ck_parties_block_scope", "block_scope IS NULL OR block_scope IN ('new_orders','all')");
             t.HasCheckConstraint("ck_parties_block_reason", "block_reason_code IS NULL OR block_reason_code IN ('poor_performance','legal','fraud_suspected','documents_expired','client_request','other')");
         });
-        b.HasKey(x => x.Id); b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
-        b.Property(x => x.PartyNo).IsRequired(); b.Property(x => x.PartyKind).HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.Parse<PartyKind>(v)).IsRequired();
-        b.Property(x => x.NameAr); b.Property(x => x.NameEn); b.Property(x => x.LegalName); b.Property(x => x.NormalizedName).IsRequired();
-        b.Property(x => x.Status).HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.Parse<PartyStatus>(v)).IsRequired(); b.Property(x => x.CountryCode).IsRequired();
-        b.Property(x => x.BlockScope).HasConversion(v => v.HasValue ? v.Value.ToDbValue() : null, v => v == null ? null : PartyEnumExtensions.Parse<PartyBlockScope>(v));
-        b.Property(x => x.BlockReasonCode).HasConversion(v => v.HasValue ? v.Value.ToDbValue() : null, v => v == null ? null : PartyEnumExtensions.Parse<PartyBlockReasonCode>(v));
-        b.Property(x => x.CreditLimitAmount).HasPrecision(18,4); b.Property(x => x.RatingScore).HasPrecision(5,2);
-        b.Property(x => x.CreatedAt).IsRequired(); b.Property(x => x.UpdatedAt).IsRequired(); b.Property<Guid?>("CreatedBy"); b.Property<Guid?>("UpdatedBy");
-        b.HasAlternateKey(x => new { x.TenantId, x.Id }); b.HasIndex(x => new { x.TenantId, x.PartyNo }).IsUnique(); b.HasIndex(x => new { x.TenantId, x.Status }); b.HasIndex(x => new { x.TenantId, x.NormalizedName });
-        b.OwnsMany(x=>x.Roles,r=>{r.ToTable("party_roles",CoreDbContext.Schema);r.WithOwner().HasForeignKey(x=>x.PartyId);r.Property(x=>x.TenantId).HasConversion<TenantIdValueConverter>();r.HasKey(x=>x.Id);r.Property(x=>x.Role).HasConversion(v=>v.ToDbValue(),v=>PartyEnumExtensions.Parse<PartyRoleType>(v));r.Property(x=>x.QualificationStatus).HasConversion(v=>v.ToDbValue(),v=>PartyEnumExtensions.Parse<PartyQualificationStatus>(v));r.HasIndex(x=>new{x.TenantId,x.PartyId,x.Role}).IsUnique();});
-        b.OwnsMany(x=>x.Identifiers,i=>{i.ToTable("party_identifiers",CoreDbContext.Schema);i.WithOwner().HasForeignKey(x=>x.PartyId);i.Property(x=>x.TenantId).HasConversion<TenantIdValueConverter>();i.HasKey(x=>x.Id);i.Property(x=>x.IdType).HasConversion(v=>v.ToDbValue(),v=>PartyEnumExtensions.Parse<PartyIdentifierType>(v));i.Property(x=>x.Value).IsRequired();i.Property(x=>x.NormalizedValue).IsRequired();i.HasIndex(x=>new{x.TenantId,x.IdType,x.NormalizedValue}).IsUnique();i.HasIndex(x=>new{x.TenantId,x.PartyId});i.HasIndex(x=>x.ValidTo);});
-        b.OwnsMany(x=>x.Contacts,c=>{c.ToTable("party_contacts",CoreDbContext.Schema);c.WithOwner().HasForeignKey(x=>x.PartyId);c.Property(x=>x.TenantId).HasConversion<TenantIdValueConverter>();c.HasKey(x=>x.Id);c.Property(x=>x.ContactType).HasConversion(v=>v.ToDbValue(),v=>PartyEnumExtensions.Parse<PartyContactType>(v));c.Property(x=>x.Language).HasConversion(v=>v.ToDbValue(),v=>PartyEnumExtensions.Parse<PartyLanguage>(v));c.HasIndex(x=>new{x.TenantId,x.PartyId});c.HasIndex(x=>new{x.TenantId,x.Email});});
-        b.OwnsMany(x=>x.BankAccounts,a=>{a.ToTable("party_bank_accounts",CoreDbContext.Schema);a.WithOwner().HasForeignKey(x=>x.PartyId);a.Property(x=>x.TenantId).HasConversion<TenantIdValueConverter>();a.HasKey(x=>x.Id);a.Property(x=>x.Status).HasConversion(v=>v.ToDbValue(),v=>PartyEnumExtensions.Parse<PartyBankAccountStatus>(v)).IsRequired();a.Property(x=>x.EncryptedIban).IsRequired();a.Property(x=>x.MaskedIban).IsRequired();a.Property(x=>x.IbanHash).IsRequired();a.Property(x=>x.BankName).IsRequired();a.Property(x=>x.AccountName).IsRequired();a.Property(x=>x.Currency).IsRequired();a.HasIndex(x=>new{x.TenantId,x.IbanHash}).IsUnique();a.HasIndex(x=>new{x.TenantId,x.PartyId});a.HasIndex(x=>new{x.TenantId,x.Status});});
-        b.Navigation(x=>x.Roles).UsePropertyAccessMode(PropertyAccessMode.Field);b.Navigation(x=>x.Identifiers).UsePropertyAccessMode(PropertyAccessMode.Field);b.Navigation(x=>x.Contacts).UsePropertyAccessMode(PropertyAccessMode.Field);
+        b.Property(x => x.PartyNo).IsRequired();
+        b.Property(x => x.NormalizedName).IsRequired();
+        b.Property(x => x.CountryCode).IsRequired();
+        b.Property(x => x.PartyKind)
+            .HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.ParsePartyKind(v)).IsRequired();
+        b.Property(x => x.Status)
+            .HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.ParsePartyStatus(v)).IsRequired();
+        b.Property(x => x.BlockScopeValue).HasColumnName("block_scope")
+            .HasConversion(v => v.HasValue ? v.Value.ToDbValue() : null,
+                           v => v == null ? (BlockScope?)null : PartyEnumExtensions.ParseBlockScope(v));
+        b.Property(x => x.BlockReasonCodeValue).HasColumnName("block_reason_code")
+            .HasConversion(v => v.HasValue ? v.Value.ToDbValue() : null,
+                           v => v == null ? (BlockReasonCode?)null : PartyEnumExtensions.ParseBlockReasonCode(v));
+        b.Property(x => x.CreditLimitAmount).HasPrecision(18, 4);
+        b.Property(x => x.RatingScore).HasPrecision(5, 2);
+        b.Property(x => x.CreatedAt).IsRequired();
+        b.Property(x => x.UpdatedAt).IsRequired();
+
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.HasIndex(x => new { x.TenantId, x.PartyNo }).IsUnique().HasDatabaseName("ux_parties_tenant_party_no");
+        b.HasIndex(x => new { x.TenantId, x.Status });
+        b.HasIndex(x => new { x.TenantId, x.NormalizedName });
+        b.HasOne<Party>().WithMany().HasForeignKey(x => x.MergedIntoId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PartyRoleConfiguration : IEntityTypeConfiguration<PartyRole>
+{
+    public void Configure(EntityTypeBuilder<PartyRole> b)
+    {
+        b.ToTable("party_roles", CoreDbContext.Schema, t =>
+        {
+            t.HasCheckConstraint("ck_party_roles_role", "role IN ('supplier','subcontractor','client','bank','consultant')");
+            t.HasCheckConstraint("ck_party_roles_qualification", "qualification_status IN ('not_required','pending','approved','conditional','expired')");
+        });
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+        b.Property(x => x.Role)
+            .HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.ParsePartyRole(v)).IsRequired();
+        b.Property(x => x.QualificationStatus)
+            .HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.ParseQualificationStatus(v)).IsRequired();
+        b.Property(x => x.QualifiedUntil).HasColumnType("date");
+
+        b.HasIndex(x => new { x.TenantId, x.PartyId, x.Role }).IsUnique().HasDatabaseName("ux_party_roles_party_role");
+        b.HasIndex(x => x.PartyId);
+        b.HasIndex(x => new { x.Role, x.QualificationStatus });
+        b.HasOne<Party>().WithMany(p => p.Roles)
+            .HasForeignKey(x => new { x.TenantId, x.PartyId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PartyIdentifierConfiguration : IEntityTypeConfiguration<PartyIdentifier>
+{
+    public void Configure(EntityTypeBuilder<PartyIdentifier> b)
+    {
+        b.ToTable("party_identifiers", CoreDbContext.Schema, t =>
+        {
+            t.HasCheckConstraint("ck_party_identifiers_type", "id_type IN ('tax_registration','commercial_register','tax_card','vat_registration','social_insurance','contractor_union','other')");
+        });
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+        b.Property(x => x.IdType)
+            .HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.ParseIdentifierType(v)).IsRequired();
+        b.Property(x => x.Value).IsRequired();
+        b.Property(x => x.NormalizedValue).IsRequired();
+        b.Property(x => x.ValidTo).HasColumnType("date");
+
+        b.HasIndex(x => new { x.TenantId, x.IdType, x.NormalizedValue }).IsUnique()
+            .HasDatabaseName("ux_party_identifiers_type_normalized");
+        b.HasIndex(x => x.PartyId);
+        b.HasIndex(x => x.ValidTo);
+        b.HasOne<Party>().WithMany(p => p.Identifiers)
+            .HasForeignKey(x => new { x.TenantId, x.PartyId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PartyContactConfiguration : IEntityTypeConfiguration<PartyContact>
+{
+    public void Configure(EntityTypeBuilder<PartyContact> b)
+    {
+        b.ToTable("party_contacts", CoreDbContext.Schema, t =>
+        {
+            t.HasCheckConstraint("ck_party_contacts_type", "contact_type IN ('commercial','technical','accounts','legal','site','management')");
+            t.HasCheckConstraint("ck_party_contacts_language", "language IN ('ar','en')");
+        });
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+        b.Property(x => x.FullName).IsRequired();
+        b.Property(x => x.ContactType)
+            .HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.ParseContactType(v)).IsRequired();
+        b.Property(x => x.Language).IsRequired();
+
+        b.HasIndex(x => x.PartyId);
+        // (tenant_id, lower(email)) is an expression index: it is added by hand in the migration.
+        b.HasOne<Party>().WithMany(p => p.Contacts)
+            .HasForeignKey(x => new { x.TenantId, x.PartyId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+// ---- 107-B ----
+internal sealed class PartyBankAccountConfiguration : IEntityTypeConfiguration<PartyBankAccount>
+{
+    public void Configure(EntityTypeBuilder<PartyBankAccount> b)
+    {
+        b.ToTable("party_bank_accounts", CoreDbContext.Schema, t =>
+        {
+            t.HasCheckConstraint("ck_party_bank_accounts_status", "status IN ('pending_verification','verified','rejected','inactive')");
+            t.HasCheckConstraint("ck_party_bank_accounts_method", "verification_method IS NULL OR verification_method IN ('call_back','bank_letter','document','portal_confirmation')");
+        });
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+        b.Property(x => x.BankName).IsRequired();
+        b.Property(x => x.AccountName).IsRequired();
+        b.Property(x => x.Currency).IsRequired();
+        b.Property(x => x.Status)
+            .HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.ParseBankAccountStatus(v)).IsRequired();
+        b.Property(x => x.VerificationMethodValue).HasColumnName("verification_method")
+            .HasConversion(v => v.HasValue ? v.Value.ToDbValue() : null,
+                           v => v == null ? (VerificationMethod?)null : PartyEnumExtensions.ParseVerificationMethod(v));
+
+        // Unique (tenant_id, party_id, coalesce(iban,''), coalesce(account_no_hash,'')) is an expression
+        // index and is added by hand in the migration (plan 107-B).
+        b.HasIndex(x => new { x.PartyId, x.Status });
+        b.HasOne<Party>().WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Party>().WithMany().HasForeignKey(x => x.BankPartyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PartyBankAccount>().WithMany().HasForeignKey(x => x.ReplacesId).OnDelete(DeleteBehavior.Restrict);
+        // append-only by definition: no IConcurrencyVersioned
+    }
+}
+
+// ---- 107-C ----
+internal sealed class PartyDuplicateCandidateConfiguration : IEntityTypeConfiguration<PartyDuplicateCandidate>
+{
+    public void Configure(EntityTypeBuilder<PartyDuplicateCandidate> b)
+    {
+        b.ToTable("party_duplicate_candidates", CoreDbContext.Schema, t =>
+        {
+            t.HasCheckConstraint("ck_party_duplicate_candidates_order", "party_a_id < party_b_id");
+            t.HasCheckConstraint("ck_party_duplicate_candidates_score", "score >= 0 AND score <= 100");
+            t.HasCheckConstraint("ck_party_duplicate_candidates_match", "match_type IN ('tax_id','name_exact','name_similar','phone','iban')");
+            t.HasCheckConstraint("ck_party_duplicate_candidates_status", "status IN ('open','dismissed','merged')");
+        });
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Score).HasPrecision(5, 2).IsRequired();
+        b.Property(x => x.MatchType)
+            .HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.ParseDuplicateMatchType(v)).IsRequired();
+        b.Property(x => x.Status)
+            .HasConversion(v => v.ToDbValue(), v => PartyEnumExtensions.ParseDuplicateCandidateStatus(v)).IsRequired();
+
+        b.HasIndex(x => new { x.TenantId, x.PartyAId, x.PartyBId, x.MatchType }).IsUnique()
+            .HasDatabaseName("ux_party_duplicate_candidates_pair");
+        b.HasIndex(x => new { x.TenantId, x.Status });
+    }
+}
+
+internal sealed class PartyBlockHistoryConfiguration : IEntityTypeConfiguration<PartyBlockHistory>
+{
+    public void Configure(EntityTypeBuilder<PartyBlockHistory> b)
+    {
+        b.ToTable("party_block_history", CoreDbContext.Schema, t =>
+            t.HasCheckConstraint("ck_party_block_history_action", "action IN ('block','unblock','request_block')"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+        b.Property(x => x.Action).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.PartyId, x.At });
+        b.HasOne<Party>().WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Restrict);
+        // Append-only: the migration installs a guard trigger.
+    }
+}
+
+internal sealed class MergeLogConfiguration : IEntityTypeConfiguration<MergeLog>
+{
+    public void Configure(EntityTypeBuilder<MergeLog> b)
+    {
+        b.ToTable("merge_log", CoreDbContext.Schema, t =>
+        {
+            t.HasCheckConstraint("ck_merge_log_entity_type", "entity_type IN ('party','material')");
+            t.HasCheckConstraint("ck_merge_log_distinct", "from_id <> to_id");
+        });
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.EntityType).IsRequired();
+        b.Property(x => x.Reason).IsRequired();
+        b.Property(x => x.RepointedCounts).HasColumnType("jsonb").IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.FromId });
+        b.HasIndex(x => new { x.TenantId, x.ToId });
+        // Append-only (architecture rule): the migration revokes UPDATE/DELETE and installs a guard trigger.
     }
 }

@@ -35,6 +35,30 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrenc
     public DateTimeOffset? ClosedAt { get; private set; }
     public string? CloseReason { get; private set; }
 
+    // Contract, site and setup details (Spec 02 §4.2.1). Optional until the project is activated.
+    public Guid? ConsultantPartyId { get; private set; }
+    public ContractType? ContractType { get; private set; }
+    public decimal? ContractValueAmount { get; private set; }
+    public bool ContractValueIncludesVat { get; private set; }
+    public Guid? VatTaxCodeId { get; private set; }
+    public string? Address { get; private set; }
+    public string? City { get; private set; }
+    public string? Governorate { get; private set; }
+    public string CountryCode { get; private set; } = DefaultCountryCode;
+    public decimal? Latitude { get; private set; }
+    public decimal? Longitude { get; private set; }
+    public string SiteTimezone { get; private set; } = DefaultSiteTimezone;
+    public decimal? GrossFloorAreaM2 { get; private set; }
+    public Guid? TradeTemplateId { get; private set; }
+    public bool SiteRolesSeeCosts { get; private set; }
+    public string CurrentSetupStep { get; private set; } = SetupSteps.Details;
+    public string? GoLiveOverrideReason { get; private set; }
+    public Guid? GoLiveOverrideBy { get; private set; }
+
+    /// <summary>Used when the tenant has no company default yet (the spec defaults come from tenant settings).</summary>
+    public const string DefaultCountryCode = "EG";
+    public const string DefaultSiteTimezone = "Africa/Cairo";
+
     // IConcurrencyVersioned
     public uint RowVersion { get; set; }
 
@@ -86,6 +110,84 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrenc
         return Build(id, tenantId, code, nameAr, projectType, contractCurrency, nameEn,
             clientPartyId, plannedStartDate, plannedEndDate,
             ProjectStatus.Draft, ProjectOriginType.Tender, tenderId);
+    }
+
+    /// <summary>
+    /// Edits the project details (PATCH). Only the values that are passed change; a closed or
+    /// cancelled project is read-only (<c>core.project_closed</c>). Dates are validated against
+    /// the values the project ends up with, so changing one date cannot break the other.
+    /// </summary>
+    public void UpdateDetails(ProjectDetailsUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        if (Status is ProjectStatus.Closed or ProjectStatus.Cancelled)
+            throw new DomainRuleViolation("core.project_closed");
+
+        var nameAr = update.NameAr is null ? NameAr : update.NameAr.Trim();
+        if (string.IsNullOrWhiteSpace(nameAr))
+            throw new DomainRuleViolation("core.project_name_required");
+
+        var start = update.PlannedStartDate ?? PlannedStartDate;
+        var end = update.PlannedEndDate ?? PlannedEndDate;
+        if (start is not null && end is not null && end < start)
+            throw new DomainRuleViolation("core.project_dates_invalid");
+
+        if (update.ClientPartyId == Guid.Empty || update.ConsultantPartyId == Guid.Empty)
+            throw new DomainRuleViolation("core.project_client_required");
+
+        if (update.ContractValueAmount is < 0)
+            throw new DomainRuleViolation("core.project_contract_value_invalid");
+
+        if (update.GrossFloorAreaM2 is < 0)
+            throw new DomainRuleViolation("core.project_area_invalid");
+
+        if (update.Latitude is < -90 or > 90 || update.Longitude is < -180 or > 180)
+            throw new DomainRuleViolation("core.project_coordinates_invalid");
+
+        NameAr = nameAr;
+        if (update.NameEn is not null) NameEn = NullIfBlank(update.NameEn);
+        if (update.ClientPartyId is not null) ClientPartyId = update.ClientPartyId;
+        if (update.ConsultantPartyId is not null) ConsultantPartyId = update.ConsultantPartyId;
+        if (update.ContractType is not null) ContractType = update.ContractType;
+        if (update.ContractValueAmount is not null) ContractValueAmount = update.ContractValueAmount;
+        if (update.ContractValueIncludesVat is not null) ContractValueIncludesVat = update.ContractValueIncludesVat.Value;
+        if (update.VatTaxCodeId is not null) VatTaxCodeId = update.VatTaxCodeId;
+        if (update.Address is not null) Address = NullIfBlank(update.Address);
+        if (update.City is not null) City = NullIfBlank(update.City);
+        if (update.Governorate is not null) Governorate = NullIfBlank(update.Governorate);
+        if (update.Latitude is not null) Latitude = update.Latitude;
+        if (update.Longitude is not null) Longitude = update.Longitude;
+        if (update.GrossFloorAreaM2 is not null) GrossFloorAreaM2 = update.GrossFloorAreaM2;
+        if (!string.IsNullOrWhiteSpace(update.SiteTimezone)) SiteTimezone = update.SiteTimezone.Trim();
+        if (update.SiteRolesSeeCosts is not null) SiteRolesSeeCosts = update.SiteRolesSeeCosts.Value;
+        PlannedStartDate = start;
+        PlannedEndDate = end;
+    }
+
+    /// <summary>Moves the setup wizard pointer (Spec 02 §4.2.1 current_setup_step).</summary>
+    public void SetCurrentSetupStep(string stepKey)
+    {
+        if (!SetupSteps.All.Contains(stepKey))
+            throw new DomainRuleViolation("core.setup_step_invalid");
+        CurrentSetupStep = stepKey;
+    }
+
+    /// <summary>Remembers the last trade template that was applied to the project.</summary>
+    public void RecordAppliedTemplate(Guid templateId)
+    {
+        if (templateId == Guid.Empty)
+            throw new ArgumentException("Template id cannot be empty.", nameof(templateId));
+        TradeTemplateId = templateId;
+    }
+
+    /// <summary>Marks an activation that went live with open blockers (BR-COR-15). The reason is mandatory.</summary>
+    public void RecordGoLiveOverride(string reason, Guid by)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new DomainRuleViolation("core.project_reason_required");
+        GoLiveOverrideReason = reason.Trim();
+        GoLiveOverrideBy = by;
     }
 
     /// <summary>draft -> setup (start-setup). Needs a client and planned dates (BR-COR-11).</summary>
@@ -234,6 +336,8 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrenc
             OriginId = originId
         };
     }
+
+    private static string? NullIfBlank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     // The action must start from one of the allowed statuses AND be a legal transition (Spec 02 §5.1).
     private void EnsureTransition(ProjectStatus to, params ProjectStatus[] allowedFrom)

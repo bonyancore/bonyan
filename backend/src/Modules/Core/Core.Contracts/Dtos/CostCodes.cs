@@ -18,6 +18,8 @@ public sealed record UpdateCostCodeRequest(
     string? Category = null,
     string? DefaultUnitCode = null);
 
+public sealed record MoveCostCodeRequest(Guid? NewParentId);
+
 public sealed record CostCodeSummary(
     Guid Id,
     string Code,

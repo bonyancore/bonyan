@@ -312,15 +312,36 @@ public sealed class ZonePersistenceTests(CorePostgresFixture fixture)
         Assert.True(tooDeep.IsFailure);
         Assert.Equal(CoreErrorCodes.ZoneDepthExceeded, tooDeep.Error.Code);
 
-        // Attach WP to F1 -> moving F1 is blocked with core.zone_in_use
+        // A zone with a live work package can be moved but not archived (BR-COR-18)
+        Assert.True((await service.ArchiveAsync(a1.Id)).IsSuccess);
         db.WorkPackages.Add(WorkPackage.Create(
             Guid.NewGuid(), tenantId, project.Id, ProjectStatus.Setup,
             Guid.NewGuid(), "WP-ZN-1", "بند", "Zone WP", ProgressMethod.Quantity, false, zoneId: f1.Id));
         await db.SaveChangesAsync();
 
+        var archiveUsed = await service.ArchiveAsync(f1.Id);
+        Assert.True(archiveUsed.IsFailure);
+        Assert.Equal(CoreErrorCodes.ZoneInUse, archiveUsed.Error.Code);
+
         var moveUsed = await service.MoveAsync(f1.Id, new MoveZoneRequest(ph1.Id, 1));
-        Assert.True(moveUsed.IsFailure);
-        Assert.Equal(CoreErrorCodes.ZoneInUse, moveUsed.Error.Code);
+        Assert.True(moveUsed.IsSuccess);
+        Assert.Equal("/PH1/B2-F1", moveUsed.Value.Path);
+
+        // Floor generator: one basement, ground + 2 floors, roof; running it twice is refused
+        var floors = await service.GenerateFloorsAsync(
+            actorId, project.Id, new GenerateFloorsRequest(b1.Id, Basements: 1, Floors: 2, Roof: true));
+        Assert.True(floors.IsSuccess);
+        Assert.Equal(["B1-B1", "B1-F0", "B1-F1", "B1-F2", "B1-RF"], floors.Value.Select(z => z.Code));
+        Assert.Equal([-1, 0, 1, 2, 3], floors.Value.Select(z => z.LevelNo!.Value));
+        Assert.All(floors.Value, z => Assert.Equal("/PH1/B1/" + z.Code, z.Path));
+
+        var again = await service.GenerateFloorsAsync(
+            actorId, project.Id, new GenerateFloorsRequest(b1.Id, Basements: 0, Floors: 1));
+        Assert.Equal(CoreErrorCodes.ZoneCodeDuplicate, again.Error.Code);
+
+        var notABuilding = await service.GenerateFloorsAsync(
+            actorId, project.Id, new GenerateFloorsRequest(ph1.Id, Basements: 0, Floors: 1));
+        Assert.Equal(CoreErrorCodes.ZoneParentInvalid, notABuilding.Error.Code);
     }
 
     [DockerFact]
@@ -391,6 +412,15 @@ public sealed class ZonePersistenceTests(CorePostgresFixture fixture)
             coreDb.Projects.Add(project);
             await coreDb.SaveChangesAsync();
             projectId = project.Id;
+
+            // The project access gate (BR-PLT-12) only lets a member through, and in production the
+            // creator becomes a member when the Worker consumes core.project.created.v1. This test
+            // hosts the API alone, so that membership has to be seeded here or every zone call 404s.
+            platformDb.ProjectMembers.Add(ProjectMember.Create(
+                Guid.NewGuid(), tenantIdVo, projectId, userId,
+                Array.Empty<string>(), ProjectMember.EmptyLimitsJson,
+                canSeeCosts: null, addedBy: userId, nowUtc: now));
+            await platformDb.SaveChangesAsync();
         }
 
         string token;

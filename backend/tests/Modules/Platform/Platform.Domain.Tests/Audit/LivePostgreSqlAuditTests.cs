@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using System.Security.Cryptography;
 using Construction.Kernel;
 using Construction.Kernel.Audit;
@@ -422,6 +422,15 @@ public sealed class LivePostgreSqlAuditTests : IAsyncLifetime
         var tenantId = Guid.NewGuid();
         var writer = new PostgresAuditLog();
 
+        // Step 1 asserts serialization correctness (contiguous chain, no deadlock), not the lock
+        // budget: ten writers queued on one tenant's advisory lock on a containerised PostgreSQL can
+        // legitimately exceed the 250 ms production budget. The budget itself is asserted on its own
+        // in step 3 below, where a held lock must make the write fail fast.
+        var serializingWriter = new PostgresAuditLog(Options.Create(new AuditOptions
+        {
+            LockAcquireBudget = TimeSpan.FromSeconds(30)
+        }));
+
         // 1. 10-way concurrent writes on the same tenant -> 10 contiguous rows, 0 deadlocks
         var tasks = Enumerable.Range(1, 10).Select(async i =>
         {
@@ -429,7 +438,7 @@ public sealed class LivePostgreSqlAuditTests : IAsyncLifetime
             await conn.OpenAsync();
             await using var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted);
             await SetLocalTenantAsync(conn, tx, tenantId);
-            await writer.WriteAsync(conn, tx, new AuditEntry(tenantId, null, "concurrent", Guid.NewGuid(), $"op-{i}"));
+            await serializingWriter.WriteAsync(conn, tx, new AuditEntry(tenantId, null, "concurrent", Guid.NewGuid(), $"op-{i}"));
             await tx.CommitAsync();
         });
         await Task.WhenAll(tasks);

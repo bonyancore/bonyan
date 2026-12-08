@@ -43,7 +43,7 @@ public sealed class ProjectIntegrationTests(CorePostgresFixture fixture)
             ProjectType: "infrastructure",
             ContractCurrency: "USD",
             NameEn: "Integration Test Project",
-            ClientPartyId: Guid.NewGuid(),
+            ClientPartyId: null,
             PlannedStartDate: DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
             PlannedEndDate: DateOnly.FromDateTime(DateTime.Today.AddDays(30)));
 
@@ -133,6 +133,16 @@ public sealed class TestCorePlatformGateway : ICorePlatformGateway
         CancellationToken cancellationToken = default)
     {
         var number = $"PTY-{Guid.NewGuid():N}"[..12];
+        return Task.FromResult(number);
+    }
+
+    public Task<string> AllocateMaterialNumberAsync(
+        System.Data.Common.DbConnection connection,
+        System.Data.Common.DbTransaction transaction,
+        Guid recordId,
+        CancellationToken cancellationToken = default)
+    {
+        var number = $"MAT-{Guid.NewGuid():N}"[..12];
         return Task.FromResult(number);
     }
 

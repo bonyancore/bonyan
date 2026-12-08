@@ -3,17 +3,23 @@ using Construction.Kernel;
 
 namespace Construction.Core.Core.Application.Ports;
 
+/// <summary>107-B: party bank accounts and the verification workflow.</summary>
 public interface IPartyBankAccountService
 {
-    Task<Result<PartyBankAccountSummary>> AddAsync(Guid partyId, Guid actor, AddPartyBankAccountRequest request, CancellationToken ct = default);
-    Task<Result<PartyBankAccountSummary>> VerifyAsync(Guid partyId, Guid accountId, Guid actor, CancellationToken ct = default);
-    Task<Result<PartyBankAccountSummary>> RejectAsync(Guid partyId, Guid accountId, Guid actor, string reason, CancellationToken ct = default);
-    Task<Result<PartyBankAccountSummary>> SupersedeAsync(Guid partyId, Guid accountId, Guid actor, Guid replacementAccountId, CancellationToken ct = default);
-    Task<Result<IReadOnlyList<PartyBankAccountSummary>>> ListAsync(Guid partyId, CancellationToken ct = default);}
+    /// <param name="revealAccountNo">True only for callers holding <c>core.party.bank_view</c>; otherwise the account number is masked.</param>
+    Task<Result<IReadOnlyList<BankAccountSummary>>> ListAsync(
+        Guid partyId, bool revealAccountNo, CancellationToken ct = default);
 
-public interface IPartyMergeService
-{
-    Task<Result<IReadOnlyList<PartyDuplicateCandidateSummary>>> ListCandidatesAsync(Guid partyId, CancellationToken ct = default);
-    Task<Result<PartyDuplicateCandidateSummary>> ReviewAsync(Guid candidateId, Guid actor, string decision, CancellationToken ct = default);
-    Task<Result<PartyMergeResult>> MergeAsync(Guid sourcePartyId, Guid actor, MergePartyRequest request, CancellationToken ct = default);
+    Task<Result<BankAccountSummary>> CreateAsync(
+        Guid partyId, Guid actorId, CreateBankAccountRequest request, CancellationToken ct = default);
+
+    Task<Result<BankAccountSummary>> VerifyAsync(
+        Guid partyId, Guid accountId, Guid actorId, VerifyBankAccountRequest request, DateTimeOffset now,
+        CancellationToken ct = default);
+
+    Task<Result<BankAccountSummary>> RejectAsync(
+        Guid partyId, Guid accountId, RejectBankAccountRequest request, CancellationToken ct = default);
+
+    Task<Result<BankAccountSummary>> DeactivateAsync(
+        Guid partyId, Guid accountId, CancellationToken ct = default);
 }
