@@ -44,7 +44,7 @@ internal sealed class MaterialsImportHandler(
 
     public string OwnerModule => "core";
 
-    public string PermissionCode => CorePermissions.MaterialManage;
+    public string PermissionCode => CorePermissions.MaterialImport;
 
     public string NameAr => "المواد";
 
@@ -157,6 +157,7 @@ internal sealed class MaterialsImportHandler(
                 Text(row, "baseUnitCode")!, SearchText(row), requiresReview,
                 Text(row, "specTextAr"), Text(row, "specTextEn"), Text(row, "standardRef"), specs,
                 Text(row, "purchaseUnitCode"), validityDaysOverride: (int?)Number(row, "validityDays"));
+            material.MarkImported();
             material.CreatedAt = now;
             material.CreatedBy = context.ActorId;
             material.UpdatedAt = now;
