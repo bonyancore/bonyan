@@ -2,6 +2,7 @@ namespace Construction.Procurement.Contracts;
 
 public static class ProcurementErrorCodes
 {
+    public const string WorkPackageProjectMismatch = "procurement.work_package_project_mismatch";
     public const string SupplierNotFound = "procurement.supplier_not_found";
     public const string SupplierPartyIdentityInvalid = "procurement.supplier_party_identity_invalid";
     public const string SupplierProfileValuesInvalid = "procurement.supplier_profile_values_invalid";

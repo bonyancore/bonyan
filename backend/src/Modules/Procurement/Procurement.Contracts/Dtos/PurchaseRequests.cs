@@ -6,7 +6,7 @@ public sealed record CreatePurchaseRequest(
 
 public sealed record CreatePurchaseRequestLine(
     Guid WorkPackageId, Guid CostCodeId, Guid? MaterialId, string ItemDescription,
-    decimal Quantity, string UnitCode, DateOnly NeededByDate, decimal EstimatedUnitPrice,
+    decimal Quantity, string UnitCode, DateOnly NeededByDate, decimal? EstimatedUnitPrice = null,
     Guid? ZoneId = null);
 
 public sealed record PurchaseRequestDetails(
