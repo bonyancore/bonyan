@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\src\Shared\Construction.Kernel\Construction.Kernel.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Procurement\Procurement.Core\Procurement.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Procurement\Procurement.Infrastructure\Procurement.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

@@ -12,6 +12,8 @@ internal sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
         b.ToTable("units", CoreDbContext.Schema);
 
         b.HasKey(u => u.Id);
+        b.Property(x => x.Source).HasDefaultValue("ui").IsRequired();
+        b.Property(x => x.ImportBatchId);
         b.Property(u => u.Id).ValueGeneratedNever();
 
         b.Property(u => u.TenantId)

@@ -8,6 +8,7 @@ public static class CoreErrorCodes
     public const string PartyNameRequired = "core.party_name_required";
     public const string PartyTypeInvalid = "core.party_type_invalid";
     public const string PartyDuplicate = "core.party_duplicate";
+    public const string PartyDuplicateWarning = "core.party_duplicate_warning";
     public const string PartyActionInvalid = "core.party_action_invalid";
     public const string MergeLogNotFound = "core.merge_log_not_found";
     public const string MergeUndoExpired = "core.merge_undo_expired";
