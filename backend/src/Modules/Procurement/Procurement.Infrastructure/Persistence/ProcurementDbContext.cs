@@ -1,6 +1,7 @@
 using Construction.Kernel.Tenancy;
 using Construction.Persistence;
 using Construction.Procurement.Core.Domain.PurchaseRequests;
+using Construction.Procurement.Core.Domain.Suppliers;
 using Construction.Procurement.Infrastructure.ReadModels;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,7 @@ public sealed class ProcurementDbContext(
     public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
     public DbSet<PurchaseRequestItem> PurchaseRequestLines => Set<PurchaseRequestItem>();
     public DbSet<WorkPackageReadModel> WorkPackages => Set<WorkPackageReadModel>();
+    public DbSet<SupplierProfile> SupplierProfiles => Set<SupplierProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
