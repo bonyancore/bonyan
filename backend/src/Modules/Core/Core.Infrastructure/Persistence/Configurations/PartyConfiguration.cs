@@ -22,6 +22,8 @@ internal sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
         });
 
         b.HasKey(x => x.Id);
+        b.Property(x => x.Source).HasDefaultValue("ui").IsRequired();
+        b.Property(x => x.ImportBatchId);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
         b.Property(x => x.PartyNo).IsRequired();
