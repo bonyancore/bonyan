@@ -187,6 +187,15 @@ public static class PlatformInfrastructureRegistration
                     Task.FromResult<DbConnection>(
                         new NpgsqlConnection(connectionString))));
 
+        // PLT-210 import pipeline. The API host serves the import endpoints, so the reader and the
+        // service belong to the shared infrastructure registration, not to the Worker-only block;
+        // registering them only for jobs left every import endpoint without a resolvable service.
+        services.AddSingleton(new Imports.Parsing.ImportLimits());
+        services.AddSingleton<Construction.Platform.Core.Application.Imports.IImportFileReader,
+            Imports.ImportFileReader>();
+        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportService,
+            Imports.ImportService>();
+
         return services;
     }
 
@@ -246,12 +255,6 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJobLock>(_ => useInMemory
             ? new InMemoryJobLock()
             : new PostgresJobLock(JobConnectionFactory(config)));
-
-        services.AddSingleton(new Imports.Parsing.ImportLimits());
-        services.AddSingleton<Construction.Platform.Core.Application.Imports.IImportFileReader,
-            Imports.ImportFileReader>();
-        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportService,
-            Imports.ImportService>();
 
         services.AddSingleton(sp => new JobCatalog(
             sp.GetServices<IJob>(),
