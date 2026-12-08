@@ -1,6 +1,7 @@
 using Construction.Cost.Contracts;
 using Construction.Cost.Contracts.Ledger;
 using Construction.Kernel;
+using Construction.Modules;
 using Construction.Web.Errors;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -17,7 +18,9 @@ public static class LedgerEndpoints
 {
     public static IEndpointRouteBuilder MapLedgerEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup("/api/v1/cost/ledger").WithTags("Cost Ledger");
+        var group = endpoints.MapGroup("/api/v1/cost/ledger")
+            .WithTags("Cost Ledger")
+            .WithMetadata(new ModuleCodeEndpointMetadata("cost"));
 
         group.MapGet("", async (
                 ILedgerReader reader,
