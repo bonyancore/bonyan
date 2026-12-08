@@ -5,6 +5,11 @@ namespace Construction.Core.Core.Application.Ports;
 
 public interface IPartyService
 {
+    Task<Result<PartyScopesResponse>> GetScopesAsync(Guid id, CancellationToken ct = default);
+
+    Task<Result<PartyScopesResponse>> SetTradeScopesAsync(
+        Guid id, SetPartyTradeScopesRequest request, CancellationToken ct = default);
+
     Task<Result<PartyBlockHistoryEntry>> RequestBlockAsync(
         Guid id, Guid actorId, RequestPartyBlockRequest request, CancellationToken ct = default);
 

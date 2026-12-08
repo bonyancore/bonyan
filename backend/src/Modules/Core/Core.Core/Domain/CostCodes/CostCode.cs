@@ -140,6 +140,18 @@ public sealed class CostCode : ITenantScopedEntity, IAuditableEntity, IConcurren
         IsCustomized = true;
     }
 
+    /// <summary>BR-COR-30: a re-run of the seed refreshes rows the tenant has not customised.</summary>
+    public bool ApplySeed(string nameAr, string nameEn, int sortOrder)
+    {
+        if (IsCustomized || (NameAr == nameAr && NameEn == nameEn && SortOrder == sortOrder))
+        {
+            return false;
+        }
+
+        (NameAr, NameEn, SortOrder) = (nameAr, nameEn, sortOrder);
+        return true;
+    }
+
     public void Retire() => IsActive = false;
 
     public void Restore() => IsActive = true;

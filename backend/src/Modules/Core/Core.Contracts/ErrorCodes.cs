@@ -15,6 +15,15 @@ public static class CoreErrorCodes
 
     // Project
     public const string ProjectNotFound = "core.project_not_found";
+    public const string ReadinessBlockersOpen = "core.readiness_blockers_open";
+    public const string ProjectOverrideNotAllowed = "core.project_override_not_allowed";
+    public const string ActivationOverrideReasonRequired = "core.activation_override_reason_required";
+    public const string TemplateNotFound = "core.template_not_found";
+    public const string TemplateInactive = "core.template_inactive";
+    public const string TemplateZoneInvalid = "core.template_zone_invalid";
+    public const string TemplateEmpty = "core.template_empty";
+    public const string TemplateItemNoZone = "core.template_item_no_zone";
+    public const string SeedNameUnknown = "core.seed_name_unknown";
     public const string ProjectNameRequired       = "core.project_name_required";
     public const string ProjectClosed             = "core.project_closed";
     public const string ProjectInvalidTransition  = "core.project_invalid_transition";
@@ -43,6 +52,14 @@ public static class CoreErrorCodes
     public const string WorkPackageUnitUnknown       = "core.work_package_unit_unknown";
     public const string WorkPackageInUse             = "core.work_package_in_use";
     public const string WorkPackageOpenItems         = "core.work_package_open_items";
+    public const string WorkPackageNotOpen           = "core.work_package_not_open";
+    public const string WorkPackageNoCostCodes       = "core.work_package_no_cost_codes";
+    public const string CostCodeNotAllowedForWorkPackage = "core.cost_code_not_allowed_for_wp";
+    public const string TradeNotFound                = "core.trade_not_found";
+    public const string TradeDisabled                = "core.trade_disabled";
+    public const string SetupStepNotSkippable        = "core.setup_step_not_skippable";
+    public const string SetupStepBlocked             = "core.setup_step_blocked";
+    public const string PartyScopeInvalid            = "core.party_scope_invalid";
     public const string ProgressMethodInvalid        = "core.progress_method_invalid";
 
     // Not found
@@ -93,6 +110,7 @@ public static class CoreErrorCodes
     public const string CostCodeHasActiveChildren = "core.cost_code_has_active_children";
     public const string CostCodeInactive          = "core.cost_code_inactive";
     public const string CostCodeInUse             = "core.cost_code_in_use";
+    public const string CostCodeNotPostable       = "core.cost_code_not_postable";
     public const string CostCodeIsPostable        = "core.cost_code_is_postable";
 
     // Material

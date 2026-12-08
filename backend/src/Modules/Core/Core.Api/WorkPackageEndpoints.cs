@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Modules;
 using Construction.Platform.Contracts.Identity;
@@ -78,6 +79,56 @@ public static class WorkPackageEndpoints
             .WithName("CreateWorkPackagesBulk")
             .WithSummary("Create work packages in bulk")
             .WithDescription("Creates up to 500 work packages and returns one result per item. Requires core.work_package.manage.");
+
+        // GET /api/v1/core/work-packages/validate - any authenticated user of the tenant
+        group.MapGet("/validate", async (
+                IWorkPackageCostCodeValidator validator,
+                Guid projectId,
+                Guid workPackageId,
+                Guid costCodeId,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await validator
+                    .ValidateAsync(projectId, workPackageId, costCodeId, cancellationToken)
+                    .ConfigureAwait(false)))
+            .RequireAuthorization()
+            .WithName("ValidateWorkPackageCostCode")
+            .WithSummary("Validate a project, work package and cost code combination")
+            .WithDescription("Returns {valid, reasonCode}; a valid result may carry a warning.");
+
+        // PUT /api/v1/core/work-packages/{id}/cost-codes
+        group.MapPut("/{id:guid}/cost-codes", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                IWorkPackageService service,
+                Guid id,
+                SetWorkPackageCostCodesRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var workPackage = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (workPackage.IsFailure)
+                {
+                    return FromError(workPackage.Error);
+                }
+
+                var access = await projectContext.EnsureAccessAsync(workPackage.Value.ProjectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.SetCostCodesAsync(id, actorId, request, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithName("SetWorkPackageCostCodes")
+            .WithSummary("Set a work package's cost codes")
+            .WithDescription("Replaces the allowed cost codes and the default one. Requires core.work_package.manage.");
 
         // POST /api/v1/core/work-packages - Create Work Package
         group.MapPost("", async (
