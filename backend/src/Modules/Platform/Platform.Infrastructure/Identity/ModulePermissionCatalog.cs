@@ -56,7 +56,12 @@ public static class ModulePermissionCatalog
             ["cost.budget.submit"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
             ["cost.budget.cancel"] = ["tenant_admin", "project_manager"],
             ["cost.budget.approve"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller"],
-            ["cost.budget.import"] = ["tenant_admin", "cost_qs_engineer"]
+            ["cost.budget.import"] = ["tenant_admin", "cost_qs_engineer"],
+            ["cost.period.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
+            ["cost.period.prepare"] = ["tenant_admin", "finance_controller", "cost_qs_engineer"],
+            ["cost.period.close"] = ["tenant_admin", "project_manager", "finance_controller"],
+            ["cost.period.reopen"] = ["tenant_admin", "finance_controller"],
+            ["cost.ledger.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -184,7 +189,22 @@ public static class ModulePermissionCatalog
             "اعتماد الموازنة", "Approve Budgets", "Approve or reject a submitted budget"),
         new(
             "cost.budget.import", "cost", "budget", "import",
-            "استيراد بنود الموازنة", "Import Budget Lines", "Import budget lines from a spreadsheet")
+            "استيراد بنود الموازنة", "Import Budget Lines", "Import budget lines from a spreadsheet"),
+        new(
+            "cost.period.view", "cost", "period", "view",
+            "عرض فترات التكلفة", "View Cost Periods", "View cost periods and their close state"),
+        new(
+            "cost.period.prepare", "cost", "period", "prepare",
+            "تحضير فترة التكلفة", "Prepare Cost Periods", "Prepare a cost period for accrual review and close"),
+        new(
+            "cost.period.close", "cost", "period", "close",
+            "إغلاق فترة التكلفة", "Close Cost Periods", "Close a prepared cost period and write its snapshot"),
+        new(
+            "cost.period.reopen", "cost", "period", "reopen",
+            "إعادة فتح فترة التكلفة", "Reopen Cost Periods", "Reopen the latest closed cost period with a reason"),
+        new(
+            "cost.ledger.view", "cost", "ledger", "view",
+            "عرض دفتر التكلفة", "View Cost Ledger", "View ledger entries and the totals per cost measure")
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(
