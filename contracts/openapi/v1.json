@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:5199/"
+      "url": "http://localhost:5045/"
     }
   ],
   "paths": {
@@ -56,6 +56,160 @@
         "summary": "Outbox lag for the current tenant",
         "description": "Returns lagSeconds and pendingCount. Requires platform.outbox.view.",
         "operationId": "GetOutboxLag",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/party-duplicates": {
+      "get": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "ListPartyDuplicates",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/party-duplicates/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "DismissPartyDuplicate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/merge-log/{id}/undo": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "UndoPartyMerge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoMergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/merge-log": {
+      "get": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "ListMergeLog",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/projects/{id}/zones:generate-floors": {
+      "post": {
+        "tags": [
+          "Core Zones"
+        ],
+        "summary": "Generate floor zones under a building",
+        "description": "Creates basement, floor and roof zones under a building zone. Requires core.zone.manage.",
+        "operationId": "GenerateFloorZones",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateFloorsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/work-packages:bulk": {
+      "post": {
+        "tags": [
+          "Core Work Packages"
+        ],
+        "summary": "Create work packages in bulk",
+        "description": "Creates up to 500 work packages and returns one result per item. Requires core.work_package.manage.",
+        "operationId": "CreateWorkPackagesBulk",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCreateWorkPackagesRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -877,6 +1031,265 @@
         }
       }
     },
+    "/api/v1/platform/import-types": {
+      "get": {
+        "tags": [
+          "Platform Imports"
+        ],
+        "summary": "Import types the caller may run",
+        "description": "Filtered by the permission each type declares (spec 01 §7.8).",
+        "operationId": "ListImportTypes",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/imports": {
+      "post": {
+        "tags": [
+          "Platform Imports"
+        ],
+        "summary": "Upload a file and queue the parse",
+        "description": "Requires the import type's own permission. Parsing runs in platform_import_parse, so this answers 202.",
+        "operationId": "CreateImport",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/imports/{id}": {
+      "get": {
+        "tags": [
+          "Platform Imports"
+        ],
+        "summary": "Read one import batch",
+        "operationId": "GetImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/imports/{id}/rows": {
+      "get": {
+        "tags": [
+          "Platform Imports"
+        ],
+        "summary": "Preview rows (first 200 by default)",
+        "operationId": "ListImportRows",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/imports/{id}/errors": {
+      "get": {
+        "tags": [
+          "Platform Imports"
+        ],
+        "summary": "Arabic and English row messages",
+        "operationId": "ListImportErrors",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/imports/{id}/mapping": {
+      "put": {
+        "tags": [
+          "Platform Imports"
+        ],
+        "summary": "Re-map columns and re-parse",
+        "operationId": "RemapImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemapImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/imports/{id}/commit": {
+      "post": {
+        "tags": [
+          "Platform Imports"
+        ],
+        "summary": "Commit the batch (resumable; one chunk per transaction in skip_errors mode)",
+        "operationId": "CommitImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/imports/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Platform Imports"
+        ],
+        "summary": "Cancel an uploaded or preview-ready batch",
+        "operationId": "CancelImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/imports/{id}/verify": {
+      "post": {
+        "tags": [
+          "Platform Imports"
+        ],
+        "summary": "Mark the batch verified or rejected (BR-PLT-124)",
+        "operationId": "VerifyImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "verified",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/imports/{id}/error-file": {
+      "get": {
+        "tags": [
+          "Platform Imports"
+        ],
+        "summary": "Errors as an xlsx whose risky cells are prefixed",
+        "operationId": "DownloadImportErrorFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/platform/auth/login": {
       "post": {
         "tags": [
@@ -1286,6 +1699,378 @@
         }
       }
     },
+    "/api/v1/platform/projects/{projectId}/members": {
+      "get": {
+        "tags": [
+          "Platform Project Membership"
+        ],
+        "summary": "List members assigned to a project",
+        "operationId": "ListProjectMembers",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "includeEnded",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Platform Project Membership"
+        ],
+        "summary": "Add a user to a project",
+        "operationId": "AddProjectMember",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddProjectMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/projects/{projectId}/members/{userId}": {
+      "patch": {
+        "tags": [
+          "Platform Project Membership"
+        ],
+        "summary": "Update or reactivate a project membership",
+        "operationId": "UpdateProjectMember",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProjectMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Platform Project Membership"
+        ],
+        "summary": "End a user's project membership immediately",
+        "operationId": "EndProjectMember",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/me/permissions": {
+      "get": {
+        "tags": [
+          "Platform Project Membership"
+        ],
+        "summary": "Get effective permissions and visible projects for the authenticated user",
+        "operationId": "GetMyPermissions",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/audit": {
+      "get": {
+        "tags": [
+          "Platform Audit"
+        ],
+        "summary": "Search tenant audit log",
+        "description": "Keyset-paginated audit log search ordered by -at. Requires platform.audit.view.",
+        "operationId": "SearchAuditLog",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursorAt",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursorId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/audit/records/{entityType}/{entityId}": {
+      "get": {
+        "tags": [
+          "Platform Audit"
+        ],
+        "summary": "Get audit history for a single record",
+        "description": "Requires platform.audit.view_record plus record-level read authorization (fail-closed).",
+        "operationId": "GetAuditRecordHistory",
+        "parameters": [
+          {
+            "name": "entityType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursorAt",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursorId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/audit/verify-chain": {
+      "post": {
+        "tags": [
+          "Platform Audit"
+        ],
+        "summary": "Verify cryptographic hash chain integrity",
+        "description": "Verifies full chain from Genesis (when from/to omitted) or bounded range with boundary checks. Requires platform.audit.verify.",
+        "operationId": "VerifyAuditChain",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AuditVerifyChainRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/entitlements/me": {
+      "get": {
+        "tags": [
+          "Platform Entitlements"
+        ],
+        "summary": "Get the current tenant's module entitlement snapshot",
+        "description": "Returns sections, module catalogue metadata, effective statuses, features, and limits for the authenticated tenant.",
+        "operationId": "GetMyEntitlements",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/procurement/purchase-requests": {
       "post": {
         "tags": [
@@ -1356,6 +2141,1007 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/suppliers": {
+      "get": {
+        "tags": [
+          "Procurement Suppliers"
+        ],
+        "summary": "List supplier profiles",
+        "description": "Filters the tenant's supplier profiles by status and party name or number.",
+        "operationId": "ListProcurementSuppliers",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/suppliers/{partyId}/profile": {
+      "get": {
+        "tags": [
+          "Procurement Suppliers"
+        ],
+        "summary": "Read a supplier profile",
+        "operationId": "GetSupplierProfile",
+        "parameters": [
+          {
+            "name": "partyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Procurement Suppliers"
+        ],
+        "summary": "Update Procurement-owned supplier profile fields",
+        "operationId": "UpdateSupplierProfile",
+        "parameters": [
+          {
+            "name": "partyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UpdateSupplierProfile"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/suppliers/{partyId}/status": {
+      "post": {
+        "tags": [
+          "Procurement Suppliers"
+        ],
+        "summary": "Approve, hold, block, or unblock a supplier",
+        "description": "Approval is stored in Procurement. Hold, block, and unblock are executed by Core; Procurement updates its supplier projection and reconciles it from Core events.",
+        "operationId": "ChangeSupplierStatus",
+        "parameters": [
+          {
+            "name": "partyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ChangeSupplierStatus"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties": {
+      "get": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "ListParties",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "CreateParty",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePartyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}": {
+      "get": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "GetParty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "UpdateParty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePartyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/approve": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "ApproveParty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/reject": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "RejectParty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPartyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/block": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "BlockParty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockPartyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/request-block": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "RequestPartyBlock",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestPartyBlockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/block-history": {
+      "get": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "GetPartyBlockHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/scopes": {
+      "get": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "GetPartyScopes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "SetPartyScopes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPartyTradeScopesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/unblock": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "UnblockParty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnblockPartyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "DeactivateParty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/reactivate": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "ReactivateParty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/roles": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "AddPartyRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/roles/{roleId}": {
+      "delete": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "RemovePartyRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/identifiers": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "AddPartyIdentifier",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIdentifierRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/identifiers/{iid}": {
+      "patch": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "UpdatePartyIdentifier",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "iid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIdentifierRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/contacts": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "AddPartyContact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/contacts/{cid}": {
+      "patch": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "UpdatePartyContact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateContactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/contacts/{cid}/deactivate": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "DeactivatePartyContact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/bank-accounts": {
+      "get": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "ListPartyBankAccounts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "CreatePartyBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBankAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/bank-accounts/{bid}/verify": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "VerifyPartyBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyBankAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/bank-accounts/{bid}/reject": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "RejectPartyBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectBankAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/bank-accounts/{bid}/deactivate": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "DeactivatePartyBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/parties/{id}/merge": {
+      "post": {
+        "tags": [
+          "Core Parties"
+        ],
+        "operationId": "MergeParty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergePartyRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -1568,6 +3354,69 @@
             "description": "OK"
           }
         }
+      },
+      "get": {
+        "tags": [
+          "Core Projects"
+        ],
+        "summary": "List projects",
+        "description": "Lists the projects the caller can see, newest first, with keyset pagination (cursor, limit). Filters: status, projectType, clientPartyId, q. Requires core.project.view permission.",
+        "operationId": "ListProjects",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "clientPartyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/api/v1/core/projects/{id}": {
@@ -1576,8 +3425,68 @@
           "Core Projects"
         ],
         "summary": "Get project details",
-        "description": "Retrieves project details by ID. Requires core.project.view permission.",
+        "description": "Retrieves project details by ID. The contract value is omitted unless the caller has core.project.manage on the project. Requires core.project.view permission.",
         "operationId": "GetProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Core Projects"
+        ],
+        "summary": "Edit project details",
+        "description": "Partial update: only the fields that are sent change. Closed and cancelled projects are read-only. Requires core.project.manage permission and If-Match header.",
+        "operationId": "UpdateProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/projects/{id}/start-setup": {
+      "post": {
+        "tags": [
+          "Core Projects"
+        ],
+        "summary": "Start setup of a draft project",
+        "description": "Moves a draft project (for example one created from a won tender) to setup. Needs a client and planned dates. Requires core.project.manage permission and If-Match header.",
+        "operationId": "StartProjectSetup",
         "parameters": [
           {
             "name": "id",
@@ -1602,7 +3511,7 @@
           "Core Projects"
         ],
         "summary": "Activate a project",
-        "description": "Activates a project and sets actual start date. Requires core.project.manage permission and If-Match header for concurrency.",
+        "description": "Activates a project after a fresh readiness evaluation. Blockers refuse the activation unless override is sent with a reason of at least 10 characters by a caller holding core.project.activate_override. Requires core.project.manage permission and If-Match header.",
         "operationId": "ActivateProject",
         "parameters": [
           {
@@ -1818,6 +3727,86 @@
         }
       }
     },
+    "/api/v1/core/work-packages/validate": {
+      "get": {
+        "tags": [
+          "Core Work Packages"
+        ],
+        "summary": "Validate a project, work package and cost code combination",
+        "description": "Returns {valid, reasonCode}; a valid result may carry a warning.",
+        "operationId": "ValidateWorkPackageCostCode",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workPackageId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "costCodeId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/work-packages/{id}/cost-codes": {
+      "put": {
+        "tags": [
+          "Core Work Packages"
+        ],
+        "summary": "Set a work package's cost codes",
+        "description": "Replaces the allowed cost codes and the default one. Requires core.work_package.manage.",
+        "operationId": "SetWorkPackageCostCodes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkPackageCostCodesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/core/work-packages": {
       "post": {
         "tags": [
@@ -1836,6 +3825,63 @@
           },
           "required": true
         },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Core Work Packages"
+        ],
+        "summary": "List work packages",
+        "description": "Lists the work packages of the projects the caller can see, newest first, with keyset pagination (cursor, limit). Filters: projectId, status, tradeId. Requires core.work_package.view permission.",
+        "operationId": "ListWorkPackages",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tradeId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -1862,6 +3908,40 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Core Work Packages"
+        ],
+        "summary": "Edit work package details",
+        "description": "Partial update of the names, default unit and responsible user. Archived work packages are read-only. Requires core.work_package.manage permission and If-Match header.",
+        "operationId": "UpdateWorkPackage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkPackageRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2376,7 +4456,7 @@
           "Core Cost Codes"
         ],
         "summary": "Create a cost code",
-        "description": "Creates a root or child cost code (max 6 levels). A postable code requires a category, and a parent that gains its first child stops being postable. Requires core.cost_code.manage.",
+        "description": "Creates a root or child cost code (max 6 levels). A postable code requires a category and cannot have children; the stored code is the parent's code plus the given segment. Requires core.cost_code.manage.",
         "operationId": "CreateCostCode",
         "requestBody": {
           "content": {
@@ -2521,6 +4601,2718 @@
           }
         }
       }
+    },
+    "/api/v1/core/cost-codes/{id}/usage": {
+      "get": {
+        "tags": [
+          "Core Cost Codes"
+        ],
+        "summary": "Get where a cost code is used",
+        "description": "Returns the usage and open counts reported by each module. Requires core.cost_code.view.",
+        "operationId": "GetCostCodeUsage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/cost-codes/{id}/move": {
+      "post": {
+        "tags": [
+          "Core Cost Codes"
+        ],
+        "summary": "Move a cost code",
+        "description": "Moves an unused cost code and its descendants under another parent. Requires core.cost_code.manage and If-Match.",
+        "operationId": "MoveCostCode",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveCostCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/trades": {
+      "get": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "List trades",
+        "description": "Lists the tenant's trade library. Filter: isEnabled. Requires core.trade.view permission.",
+        "operationId": "ListTrades",
+        "parameters": [
+          {
+            "name": "isEnabled",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/trade-templates": {
+      "get": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "List trade templates",
+        "description": "Lists trade templates. Filter: projectType. Requires core.template.view permission.",
+        "operationId": "ListTradeTemplates",
+        "parameters": [
+          {
+            "name": "projectType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/trade-templates/{id}": {
+      "get": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Get a trade template with its items",
+        "description": "Requires core.template.view permission.",
+        "operationId": "GetTradeTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/projects/{id}/apply-template": {
+      "post": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Apply a trade template to a project",
+        "description": "Creates the template's work packages. Applying again skips the ones that already exist. Requires core.template.apply permission.",
+        "operationId": "ApplyTradeTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/projects/{id}/setup": {
+      "get": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Get the project's setup wizard",
+        "operationId": "GetProjectSetup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/projects/{id}/setup/{step}/complete": {
+      "post": {
+        "tags": [
+          "Core Trades"
+        ],
+        "operationId": "ProjectSetupStep_complete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/projects/{id}/setup/{step}/reopen": {
+      "post": {
+        "tags": [
+          "Core Trades"
+        ],
+        "operationId": "ProjectSetupStep_reopen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/projects/{id}/setup/{step}/skip": {
+      "post": {
+        "tags": [
+          "Core Trades"
+        ],
+        "operationId": "ProjectSetupStep_skip",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipSetupStepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/projects/{id}/setup-steps": {
+      "get": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Get the project's setup steps",
+        "description": "Returns the six wizard steps in order. Requires core.project.view permission.",
+        "operationId": "GetProjectSetupSteps",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/projects/{id}/readiness": {
+      "get": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Get the project's activation readiness",
+        "description": "Returns the cached checks. Requires core.project.view permission.",
+        "operationId": "GetProjectReadiness",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/projects/{id}/readiness:evaluate": {
+      "post": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Evaluate the project's activation readiness",
+        "description": "Runs every module's checks and refreshes the cache. Requires core.project.manage permission.",
+        "operationId": "EvaluateProjectReadiness",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/seed:run": {
+      "post": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Seed units, trades, cost codes and trade templates",
+        "description": "Safe to run again. Requires core.seed.run permission.",
+        "operationId": "RunCoreSeed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RunSeedRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/material-categories": {
+      "get": {
+        "tags": [
+          "Core Material Categories"
+        ],
+        "summary": "List material categories",
+        "description": "Returns material categories ordered by sort order, optionally filtered by active state. Requires core.material.view.",
+        "operationId": "ListMaterialCategories",
+        "parameters": [
+          {
+            "name": "isActive",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Material Categories"
+        ],
+        "summary": "Create a material category",
+        "description": "Creates a category with its validity period (BR-COR-33) and volatility class. Requires core.material.manage_catalog.",
+        "operationId": "CreateMaterialCategory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMaterialCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/material-categories/{id}": {
+      "patch": {
+        "tags": [
+          "Core Material Categories"
+        ],
+        "summary": "Update a material category",
+        "description": "Updates names, validity days, sort order and defaults. Requires core.material.manage_catalog and If-Match.",
+        "operationId": "UpdateMaterialCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMaterialCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/material-categories/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "Core Material Categories"
+        ],
+        "summary": "Deactivate a material category",
+        "description": "Stops new materials from being created in the category. Requires core.material.manage_catalog.",
+        "operationId": "DeactivateMaterialCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/material-categories/{id}/reactivate": {
+      "post": {
+        "tags": [
+          "Core Material Categories"
+        ],
+        "summary": "Reactivate a material category",
+        "description": "Brings a deactivated category back into use. Requires core.material.manage_catalog.",
+        "operationId": "ReactivateMaterialCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/material-categories/{id}/attributes": {
+      "get": {
+        "tags": [
+          "Core Material Categories"
+        ],
+        "summary": "List a category's specs schema",
+        "description": "Returns the attributes a material of this category must describe in its specs. Requires core.material.view.",
+        "operationId": "ListMaterialCategoryAttributes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Material Categories"
+        ],
+        "summary": "Add a specs attribute to a category",
+        "description": "Adds a snake_case attribute (text, number, enum or bool). Requires core.material.manage_catalog.",
+        "operationId": "AddMaterialCategoryAttribute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCategoryAttributeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/material-categories/{id}/attributes/{attrId}": {
+      "patch": {
+        "tags": [
+          "Core Material Categories"
+        ],
+        "summary": "Update a specs attribute",
+        "description": "Updates names, flags, unit and enum values; the key and data type are fixed. Requires core.material.manage_catalog.",
+        "operationId": "UpdateMaterialCategoryAttribute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "attrId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCategoryAttributeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials": {
+      "get": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "List materials",
+        "description": "Returns materials filtered by category, status and free text. Requires core.material.view.",
+        "operationId": "ListMaterials",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Create a material",
+        "description": "Creates a material with a MAT code; required category specs are validated (BR-COR-34). Requires core.material.create.",
+        "operationId": "CreateMaterial",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMaterialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/{id}": {
+      "get": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Get a material",
+        "description": "Returns a material with its specs and aliases. Requires core.material.view.",
+        "operationId": "GetMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Edit a material",
+        "description": "Replaces the editable fields; category and base unit are fixed. Requires core.material.manage and If-Match.",
+        "operationId": "UpdateMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMaterialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/{id}/merge": {
+      "post": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Merge a duplicate material",
+        "description": "Merges the material into the target and returns the target (BR-COR-36). Requires core.material.merge.",
+        "operationId": "MergeMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeMaterialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/merges/{mergeLogId}/undo": {
+      "post": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Undo a material merge",
+        "description": "Restores the merged material within 90 days (BR-COR-36). Requires core.material.merge.",
+        "operationId": "UndoMaterialMerge",
+        "parameters": [
+          {
+            "name": "mergeLogId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoMaterialMergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/match": {
+      "post": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Match free text to materials",
+        "description": "Returns up to five scored candidates (BR-COR-37). Requires core.material.view.",
+        "operationId": "MatchMaterial",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchMaterialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/{id}/alternatives": {
+      "post": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Add a substitute material",
+        "description": "Links two materials as alternatives of each other. Requires core.material.manage.",
+        "operationId": "AddMaterialAlternative",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAlternativeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/{id}/alternatives/{alternativeId}": {
+      "delete": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Remove a substitute material",
+        "description": "Removes an alternative link. Requires core.material.manage.",
+        "operationId": "DeleteMaterialAlternative",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "alternativeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/{id}/approve": {
+      "post": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Approve a material",
+        "description": "Moves a pending_review material to active. Requires core.material.approve.",
+        "operationId": "ApproveMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Deactivate a material",
+        "description": "Moves an active material to inactive. Requires core.material.manage.",
+        "operationId": "DeactivateMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/{id}/reactivate": {
+      "post": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Reactivate a material",
+        "description": "Moves an inactive material back to active. Requires core.material.manage.",
+        "operationId": "ReactivateMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/{id}/aliases": {
+      "post": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Add a material alias",
+        "description": "Adds an alternative name; a normalised alias must be unique per supplier scope (BR-COR-35). Requires core.material.create.",
+        "operationId": "AddMaterialAlias",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAliasRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/materials/{id}/aliases/{aliasId}": {
+      "delete": {
+        "tags": [
+          "Core Materials"
+        ],
+        "summary": "Remove a material alias",
+        "description": "Deletes an alias from a material. Requires core.material.manage.",
+        "operationId": "DeleteMaterialAlias",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "aliasId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/budgets/{id}": {
+      "get": {
+        "tags": [
+          "Cost Budgets"
+        ],
+        "summary": "Get a budget version with its lines",
+        "description": "Returns one budget version, its lines and status. Requires cost.budget.view. Amount fields are omitted unless the caller also holds cost.budget.view_amounts.",
+        "operationId": "GetBudget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/budgets": {
+      "post": {
+        "tags": [
+          "Cost Budgets"
+        ],
+        "summary": "Create a budget draft",
+        "description": "Starts version 1 of a project budget. One draft per project is enforced by a partial unique index. Requires cost.budget.create.",
+        "operationId": "CreateBudget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBudgetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/budgets/{id}/versions": {
+      "post": {
+        "tags": [
+          "Cost Budgets"
+        ],
+        "summary": "Start the next budget version",
+        "description": "Copies an approved version into a new draft with supersedesId and a mandatory changeReason (BR-X-03). Requires cost.budget.create.",
+        "operationId": "CreateBudgetVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBudgetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/budgets/{id}/lines": {
+      "put": {
+        "tags": [
+          "Cost Budgets"
+        ],
+        "summary": "Replace every line of a draft",
+        "description": "Replaces the lines atomically and recomputes the total from them. Drafts only; requires cost.budget.update and If-Match.",
+        "operationId": "ReplaceBudgetLines",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkBudgetLinesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/budgets/{id}/lines/{lineId}": {
+      "delete": {
+        "tags": [
+          "Cost Budgets"
+        ],
+        "summary": "Remove one line from a draft",
+        "description": "Removes a single line and recomputes the total. Drafts only; requires cost.budget.update and If-Match.",
+        "operationId": "RemoveBudgetLine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/budgets/{id}/submit": {
+      "post": {
+        "tags": [
+          "Cost Budgets"
+        ],
+        "summary": "Submit a budget for approval",
+        "description": "Allocates the BUD number and creates the approval instance in the same transaction; a rollback consumes neither. Requires cost.budget.submit.",
+        "operationId": "SubmitBudget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/budgets/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Cost Budgets"
+        ],
+        "summary": "Cancel a draft or a submitted budget",
+        "description": "Cancels a budget that has not been decided; a decided version is terminal. Requires cost.budget.cancel and If-Match.",
+        "operationId": "CancelBudget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/periods": {
+      "get": {
+        "tags": [
+          "Cost Periods"
+        ],
+        "summary": "List a project's cost periods",
+        "description": "Returns the periods of one project, oldest first. Requires cost.period.view.",
+        "operationId": "ListCostPeriods",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Cost Periods"
+        ],
+        "summary": "Get or create the period for a month",
+        "description": "Returns the existing period for a project month, creating it open if absent. Requires cost.period.prepare.",
+        "operationId": "GetOrCreateCostPeriod",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePeriodRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/periods/{id}": {
+      "get": {
+        "tags": [
+          "Cost Periods"
+        ],
+        "summary": "Get one cost period",
+        "description": "Returns one period with its status and snapshot version. Requires cost.period.view.",
+        "operationId": "GetCostPeriod",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/periods/{id}/prepare": {
+      "post": {
+        "tags": [
+          "Cost Periods"
+        ],
+        "summary": "Record who prepared the period",
+        "description": "Marks the period prepared by the caller. Requires cost.period.prepare.",
+        "operationId": "PrepareCostPeriod",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/periods/{id}/close": {
+      "post": {
+        "tags": [
+          "Cost Periods"
+        ],
+        "summary": "Close a prepared period",
+        "description": "Closes the period and writes its snapshot. The preparer cannot close it. Requires cost.period.close and If-Match.",
+        "operationId": "CloseCostPeriod",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/periods/{id}/reopen": {
+      "post": {
+        "tags": [
+          "Cost Periods"
+        ],
+        "summary": "Reopen a closed period with a reason",
+        "description": "Reopens the latest closed period of the project. A reason is mandatory. Requires cost.period.reopen and If-Match.",
+        "operationId": "ReopenCostPeriod",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenPeriodRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/ledger": {
+      "get": {
+        "tags": [
+          "Cost Ledger"
+        ],
+        "summary": "List cost ledger entries",
+        "description": "Filters by project, work package, cost code, measure, period and posting date; pages by cursor with at most 200 rows. Requires cost.ledger.view.",
+        "operationId": "ListCostLedgerEntries",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workPackageId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "costCodeId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "measure",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "periodId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/ledger/summary": {
+      "get": {
+        "tags": [
+          "Cost Ledger"
+        ],
+        "summary": "Read the cost ledger totals per measure",
+        "description": "Returns one row per measure (committed, accrued, invoiced, paid) and per category, plus open commitment and accrued-not-paid. The measures are never summed together. Requires cost.ledger.view.",
+        "operationId": "GetCostLedgerSummary",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "periodId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/projects/{projectId}/schedule": {
+      "get": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Get a project's working schedule and activities",
+        "operationId": "GetProjectSchedule",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Create the project's working schedule",
+        "operationId": "CreateProjectSchedule",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/schedules/{scheduleId}": {
+      "get": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Get a schedule with its activities and dependencies",
+        "operationId": "GetSchedule",
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Update schedule details and status date",
+        "operationId": "UpdateSchedule",
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/schedules/{scheduleId}/activities": {
+      "post": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Add a task, milestone, or summary activity",
+        "operationId": "CreateScheduleActivity",
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/activities/{activityId}": {
+      "patch": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Edit activity details",
+        "operationId": "UpdateScheduleActivity",
+        "parameters": [
+          {
+            "name": "activityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Remove an activity that has no children or dependencies",
+        "operationId": "DeleteScheduleActivity",
+        "parameters": [
+          {
+            "name": "activityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/activities/{successorActivityId}/dependencies": {
+      "post": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Connect two activities with a dependency",
+        "operationId": "CreateActivityDependency",
+        "parameters": [
+          {
+            "name": "successorActivityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDependencyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/schedules/{scheduleId}/dependencies/{dependencyId}": {
+      "delete": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Remove an activity dependency",
+        "operationId": "DeleteActivityDependency",
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dependencyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/daily-reports": {
+      "post": {
+        "tags": [
+          "Planning Daily Reports"
+        ],
+        "operationId": "CreateDailyReport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDailyReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Planning Daily Reports"
+        ],
+        "operationId": "ListDailyReports",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/daily-reports/{id}": {
+      "get": {
+        "tags": [
+          "Planning Daily Reports"
+        ],
+        "operationId": "GetDailyReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Planning Daily Reports"
+        ],
+        "operationId": "EditDailyReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditDailyReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/daily-reports/{id}/submit": {
+      "post": {
+        "tags": [
+          "Planning Daily Reports"
+        ],
+        "operationId": "SubmitDailyReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/daily-reports/{id}/review": {
+      "post": {
+        "tags": [
+          "Planning Daily Reports"
+        ],
+        "operationId": "ReviewDailyReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDailyReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/daily-reports/{id}/return": {
+      "post": {
+        "tags": [
+          "Planning Daily Reports"
+        ],
+        "operationId": "ReturnDailyReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDailyReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/site-requests": {
+      "post": {
+        "tags": [
+          "Planning Site Requests"
+        ],
+        "operationId": "CreateSiteRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSiteRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Planning Site Requests"
+        ],
+        "operationId": "ListSiteRequests",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/site-requests/{id}": {
+      "get": {
+        "tags": [
+          "Planning Site Requests"
+        ],
+        "operationId": "GetSiteRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/site-requests/queue": {
+      "get": {
+        "tags": [
+          "Planning Site Requests"
+        ],
+        "operationId": "SiteRequestQueue",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/site-requests/{id}/submit": {
+      "post": {
+        "tags": [
+          "Planning Site Requests"
+        ],
+        "operationId": "SubmitSiteRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/site-requests/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Planning Site Requests"
+        ],
+        "operationId": "ConfirmSiteRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmSiteRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/site-requests/{id}/reject": {
+      "post": {
+        "tags": [
+          "Planning Site Requests"
+        ],
+        "operationId": "SiteRequestReject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteRequestDecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/site-requests/{id}/return": {
+      "post": {
+        "tags": [
+          "Planning Site Requests"
+        ],
+        "operationId": "SiteRequestReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteRequestDecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/site-requests/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Planning Site Requests"
+        ],
+        "operationId": "SiteRequestCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteRequestDecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/progress-entries": {
+      "post": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "operationId": "CreateProgressEntry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProgressEntryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "operationId": "ListProgressEntries",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/progress-entries/{id}": {
+      "get": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "operationId": "GetProgressEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/progress-entries/verification-queue": {
+      "get": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "operationId": "ProgressVerificationQueue",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/progress-entries/{id}/verify": {
+      "post": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "operationId": "VerifyProgressEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyProgressEntryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/progress-entries/{id}/reject": {
+      "post": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "operationId": "RejectProgressEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectProgressEntryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/work-packages/{workPackageId}/stages": {
+      "get": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "operationId": "GetWorkPackageStages",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workPackageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "operationId": "ConfigureWorkPackageStages",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workPackageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigureWorkPackageStagesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/docs/documents": {
+      "post": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "RegisterDocument",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "ListDocuments",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/docs/documents/{id}": {
+      "get": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "GetDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/docs/documents/{id}/revisions": {
+      "post": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "AddDocumentRevision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDocumentRevisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/docs/documents/{id}/revisions/{revisionId}/decision": {
+      "post": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "RecordDocumentDecision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordDocumentDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2539,6 +7331,203 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "override": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "AddAliasRequest": {
+        "required": [
+          "aliasText"
+        ],
+        "type": "object",
+        "properties": {
+          "aliasText": {
+            "type": "string"
+          },
+          "supplierPartyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "aliasKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AddAlternativeRequest": {
+        "required": [
+          "alternativeMaterialId"
+        ],
+        "type": "object",
+        "properties": {
+          "alternativeMaterialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AddDocumentRevisionRequest": {
+        "required": [
+          "fileId",
+          "revisionLabel",
+          "issueDate",
+          "changeNote"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revisionLabel": {
+            "type": "string"
+          },
+          "issueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "changeNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AddProjectMemberRequest": {
+        "required": [
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleCodes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProjectMemberLimitDto"
+            }
+          },
+          "canSeeCosts": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "endedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "AddRoleRequest": {
+        "required": [
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "ApplyTemplateOptions": {
+        "type": "object",
+        "properties": {
+          "includeOptionalTrades": {
+            "type": "boolean",
+            "default": false
+          },
+          "zoneIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "tradeIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "zoneTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApplyTemplateRequest": {
+        "required": [
+          "templateId"
+        ],
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "options": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ApplyTemplateOptions"
+              }
             ]
           }
         }
@@ -2618,6 +7607,189 @@
           }
         }
       },
+      "AuditVerifyChainRequest": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "BlockPartyRequest": {
+        "required": [
+          "scope",
+          "reasonCode"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BudgetLineInput": {
+        "required": [
+          "workPackageId",
+          "costCodeId",
+          "material",
+          "labour",
+          "subcontract",
+          "equipment",
+          "other"
+        ],
+        "type": "object",
+        "properties": {
+          "workPackageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "costCodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "material": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "labour": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "subcontract": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "equipment": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "other": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "budgetQty": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "budgetUnitRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BulkBudgetLinesRequest": {
+        "required": [
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetLineInput"
+            }
+          },
+          "changeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BulkCreateWorkPackagesRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateWorkPackageRequest"
+            }
+          }
+        }
+      },
+      "ChangeSupplierStatus": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reasonCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CloseProjectRequest": {
         "required": [
           "actualEndDate"
@@ -2633,6 +7805,71 @@
               "null",
               "string"
             ]
+          },
+          "override": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ConfigureWorkPackageStagesInput": {
+        "required": [
+          "stages"
+        ],
+        "type": "object",
+        "properties": {
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPackageStageInput"
+            }
+          }
+        }
+      },
+      "ConfirmSiteRequestInput": {
+        "required": [
+          "lines",
+          "overBudgetAcknowledged"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ConfirmSiteRequestLineInput"
+            }
+          },
+          "overBudgetAcknowledged": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConfirmSiteRequestLineInput": {
+        "required": [
+          "lineId",
+          "quantity",
+          "neededByDate"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "neededByDate": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -2659,6 +7896,105 @@
             "type": "string"
           },
           "materialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateActivityRequest": {
+        "required": [
+          "wbsCode",
+          "activityCode",
+          "nameAr",
+          "nameEn",
+          "type",
+          "durationDays"
+        ],
+        "type": "object",
+        "properties": {
+          "wbsCode": {
+            "type": "string"
+          },
+          "activityCode": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "durationDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "parentActivityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "plannedQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plannedStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "plannedFinish": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "responsibleUserId": {
             "type": [
               "null",
               "string"
@@ -2782,6 +8118,180 @@
           }
         }
       },
+      "CreateBankAccountRequest": {
+        "required": [
+          "bankName",
+          "accountName",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "bankName": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "bankPartyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "branch": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "swift": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "default": false
+          },
+          "replacesId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateBudgetRequest": {
+        "required": [
+          "projectId"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supersedesId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "changeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreateCategoryAttributeRequest": {
+        "required": [
+          "attrKey",
+          "nameAr",
+          "nameEn",
+          "dataType"
+        ],
+        "type": "object",
+        "properties": {
+          "attrKey": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "dataType": {
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean",
+            "default": false
+          },
+          "isMatchingKey": {
+            "type": "boolean",
+            "default": false
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enumValues": { }
+        }
+      },
+      "CreateContactRequest": {
+        "required": [
+          "fullName",
+          "contactType",
+          "isPrimary"
+        ],
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "contactType": {
+            "type": "string"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "jobTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "default": "ar"
+          }
+        }
+      },
       "CreateCostCodeRequest": {
         "required": [
           "code",
@@ -2840,6 +8350,48 @@
           }
         }
       },
+      "CreateDailyReportRequest": {
+        "required": [
+          "projectId",
+          "reportDate"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reportDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "CreateDependencyRequest": {
+        "required": [
+          "predecessorActivityId",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "predecessorActivityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "lagDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
       "CreateFileLinkRequest": {
         "required": [
           "entityType",
@@ -2867,6 +8419,352 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateIdentifierRequest": {
+        "required": [
+          "idType",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "idType": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "issuedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "CreateMaterialCategoryRequest": {
+        "required": [
+          "code",
+          "nameAr",
+          "nameEn",
+          "validityDays",
+          "volatilityClass",
+          "sortOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "validityDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "volatilityClass": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "tradeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "defaultCostCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "defaultUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreateMaterialRequest": {
+        "required": [
+          "categoryId",
+          "nameAr",
+          "nameEn",
+          "baseUnitCode"
+        ],
+        "type": "object",
+        "properties": {
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "baseUnitCode": {
+            "type": "string"
+          },
+          "specTextAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "specTextEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "standardRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "specs": { },
+          "defaultPurchaseUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultCostCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "validityDaysOverride": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CreatePartyRequest": {
+        "required": [
+          "partyKind",
+          "countryCode"
+        ],
+        "type": "object",
+        "properties": {
+          "partyKind": {
+            "type": "string"
+          },
+          "countryCode": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "legalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "roles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "identifiers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateIdentifierRequest"
+            }
+          },
+          "contacts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateContactRequest"
+            }
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "governorate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "website": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentTermsDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreatePeriodRequest": {
+        "required": [
+          "projectId",
+          "year",
+          "month"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CreateProgressEntryInput": {
+        "required": [
+          "activityId",
+          "entryDate",
+          "quantityDone",
+          "unitCode",
+          "milestoneDone"
+        ],
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "quantityDone": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "milestoneDone": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "stages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StageProgressInput"
+            }
           }
         }
       },
@@ -3044,6 +8942,95 @@
             ]
           },
           "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreateScheduleRequest": {
+        "required": [
+          "name",
+          "startDate",
+          "dataDate"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "dataDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "CreateSiteRequestInput": {
+        "required": [
+          "projectId",
+          "workPackageId",
+          "activityId",
+          "zoneId",
+          "clientRequestId",
+          "neededByDate",
+          "requestType",
+          "priority",
+          "currency",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workPackageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "neededByDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "requestType": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteRequestLineInput"
+            }
+          },
+          "notes": {
             "type": [
               "null",
               "string"
@@ -3373,6 +9360,100 @@
           }
         }
       },
+      "DocumentLinkInput": {
+        "required": [
+          "linkType",
+          "targetModule",
+          "targetId"
+        ],
+        "type": "object",
+        "properties": {
+          "linkType": {
+            "type": "string"
+          },
+          "targetModule": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "EditDailyReportRequest": {
+        "required": [
+          "weather",
+          "manpowerTotal",
+          "workStopped",
+          "summaryNote"
+        ],
+        "type": "object",
+        "properties": {
+          "weather": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "manpowerTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "workStopped": {
+            "type": "boolean"
+          },
+          "summaryNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "GenerateFloorsRequest": {
+        "required": [
+          "buildingZoneId",
+          "basements",
+          "floors"
+        ],
+        "type": "object",
+        "properties": {
+          "buildingZoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "basements": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "floors": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "roof": {
+            "type": "boolean",
+            "default": false
+          },
+          "namePattern": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "LoginRequest": {
         "required": [
           "email",
@@ -3394,6 +9475,62 @@
           }
         }
       },
+      "MatchMaterialRequest": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "categoryHint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "MergeMaterialRequest": {
+        "required": [
+          "targetMaterialId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "targetMaterialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "MergePartyRequest": {
+        "required": [
+          "keepPartyId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "keepPartyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "MessagingTestRequest": {
         "required": [
           "eventId",
@@ -3412,6 +9549,21 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "MoveCostCodeRequest": {
+        "required": [
+          "newParentId"
+        ],
+        "type": "object",
+        "properties": {
+          "newParentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -3439,10 +9591,48 @@
           }
         }
       },
+      "ProjectMemberLimitDto": {
+        "required": [
+          "maxAmount",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "maxAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
       "ProjectStateActionRequest": {
         "type": "object",
         "properties": {
           "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecordDocumentDecisionRequest": {
+        "required": [
+          "decisionCode",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "decisionCode": {
+            "type": "string"
+          },
+          "note": {
             "type": [
               "null",
               "string"
@@ -3458,6 +9648,140 @@
         "properties": {
           "refreshToken": {
             "type": "string"
+          }
+        }
+      },
+      "RegisterDocumentRequest": {
+        "required": [
+          "projectId",
+          "documentTypeCode",
+          "titleAr",
+          "titleEn",
+          "externalRef",
+          "fileId",
+          "revisionLabel",
+          "issueDate"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentTypeCode": {
+            "type": "string"
+          },
+          "titleAr": {
+            "type": "string"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revisionLabel": {
+            "type": "string"
+          },
+          "issueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "links": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DocumentLinkInput"
+            }
+          },
+          "disciplineCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "partyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "receivedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "RejectBankAccountRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RejectPartyRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RejectProgressEntryInput": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RemapImportRequest": {
+        "required": [
+          "mapping"
+        ],
+        "type": "object",
+        "properties": {
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -3478,6 +9802,20 @@
           }
         }
       },
+      "ReopenPeriodRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ReplayDeadOutboxRequest": {
         "required": [
           "reason"
@@ -3486,6 +9824,43 @@
         "properties": {
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "RequestPartyBlockRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "reasonCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scope": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ReviewDailyReportRequest": {
+        "required": [
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3532,6 +9907,32 @@
           }
         }
       },
+      "RunSeedRequest": {
+        "type": "object",
+        "properties": {
+          "seedName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SetPartyTradeScopesRequest": {
+        "required": [
+          "tradeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "tradeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "SetRoleLimitsRequest": {
         "required": [
           "limits"
@@ -3559,6 +9960,319 @@
             }
           },
           "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SetWorkPackageCostCodesRequest": {
+        "required": [
+          "costCodeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "costCodeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "defaultCostCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "SiteRequestDecisionInput": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "SiteRequestLineInput": {
+        "required": [
+          "costCodeId",
+          "materialId",
+          "itemDescription",
+          "quantity",
+          "unitCode",
+          "neededByDate",
+          "estimatedUnitPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "costCodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "materialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "itemDescription": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "neededByDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "estimatedUnitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "SkipSetupStepRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "StageProgressInput": {
+        "required": [
+          "stageId",
+          "pctDone"
+        ],
+        "type": "object",
+        "properties": {
+          "stageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pctDone": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "UnblockPartyRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "UndoMaterialMergeRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "UndoMergeRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateActivityRequest": {
+        "required": [
+          "nameAr",
+          "nameEn",
+          "durationDays",
+          "plannedQuantity",
+          "unitCode",
+          "plannedStart",
+          "plannedFinish",
+          "isPinned",
+          "responsibleUserId"
+        ],
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "durationDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "plannedQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plannedStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "plannedFinish": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "responsibleUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "UpdateCategoryAttributeRequest": {
+        "required": [
+          "nameAr",
+          "nameEn"
+        ],
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean",
+            "default": false
+          },
+          "isMatchingKey": {
+            "type": "boolean",
+            "default": false
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enumValues": { }
+        }
+      },
+      "UpdateContactRequest": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jobTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "whatsappPhone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
             "type": [
               "null",
               "string"
@@ -3599,6 +10313,138 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "UpdateIdentifierRequest": {
+        "type": "object",
+        "properties": {
+          "idType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "UpdateMaterialCategoryRequest": {
+        "required": [
+          "nameAr",
+          "nameEn",
+          "validityDays",
+          "sortOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "validityDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "defaultCostCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "defaultUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdateMaterialRequest": {
+        "required": [
+          "nameAr",
+          "nameEn"
+        ],
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "specTextAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "specTextEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "standardRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "specs": { },
+          "defaultPurchaseUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultCostCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "validityDaysOverride": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -3682,6 +10528,214 @@
           }
         }
       },
+      "UpdatePartyRequest": {
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "legalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "governorate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "website": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentTermsDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "creditLimitAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdateProjectMemberRequest": { },
+      "UpdateProjectRequest": {
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientPartyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "consultantPartyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contractType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractValueAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "contractValueIncludesVat": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "vatTaxCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "governorate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plannedStartDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "plannedEndDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "grossFloorAreaM2": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "siteTimezone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "siteRolesSeeCosts": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "UpdateRoleRequest": {
         "type": "object",
         "properties": {
@@ -3698,6 +10752,90 @@
             ]
           },
           "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdateScheduleRequest": {
+        "required": [
+          "name",
+          "startDate",
+          "dataDate"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dataDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "UpdateSupplierProfile": {
+        "type": "object",
+        "properties": {
+          "paymentTermsCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "creditLimitAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "deliversToSites": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "leadTimeDaysTypical": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "taxRegistrationCheckedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "notes": {
             "type": [
               "null",
               "string"
@@ -3741,6 +10879,36 @@
           }
         }
       },
+      "UpdateWorkPackageRequest": {
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "responsibleUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "UserRoleAssignmentInput": {
         "required": [
           "roleCode"
@@ -3763,6 +10931,61 @@
               "string"
             ],
             "format": "date"
+          }
+        }
+      },
+      "VerifyBankAccountRequest": {
+        "required": [
+          "verificationMethod"
+        ],
+        "type": "object",
+        "properties": {
+          "verificationMethod": {
+            "type": "string"
+          },
+          "evidenceFileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "VerifyProgressEntryInput": {
+        "required": [
+          "verifiedQty"
+        ],
+        "type": "object",
+        "properties": {
+          "verifiedQty": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "WorkPackageStageInput": {
+        "required": [
+          "name",
+          "weightPct"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "weightPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -3798,6 +11021,15 @@
       "name": "Platform Outbox Dead Letters"
     },
     {
+      "name": "Core Parties"
+    },
+    {
+      "name": "Core Zones"
+    },
+    {
+      "name": "Core Work Packages"
+    },
+    {
       "name": "Platform Notifications"
     },
     {
@@ -3810,28 +11042,70 @@
       "name": "Platform Number Series"
     },
     {
+      "name": "Platform Imports"
+    },
+    {
       "name": "Platform Auth"
     },
     {
       "name": "Platform RBAC"
     },
     {
+      "name": "Platform Project Membership"
+    },
+    {
+      "name": "Platform Audit"
+    },
+    {
+      "name": "Platform Entitlements"
+    },
+    {
       "name": "Procurement Purchase Requests"
     },
     {
-      "name": "Core Zones"
+      "name": "Procurement Suppliers"
     },
     {
       "name": "Core Projects"
-    },
-    {
-      "name": "Core Work Packages"
     },
     {
       "name": "Core Units"
     },
     {
       "name": "Core Cost Codes"
+    },
+    {
+      "name": "Core Trades"
+    },
+    {
+      "name": "Core Material Categories"
+    },
+    {
+      "name": "Core Materials"
+    },
+    {
+      "name": "Cost Budgets"
+    },
+    {
+      "name": "Cost Periods"
+    },
+    {
+      "name": "Cost Ledger"
+    },
+    {
+      "name": "Planning Schedules"
+    },
+    {
+      "name": "Planning Daily Reports"
+    },
+    {
+      "name": "Planning Site Requests"
+    },
+    {
+      "name": "Planning Progress"
+    },
+    {
+      "name": "Docs Documents"
     }
   ]
 }

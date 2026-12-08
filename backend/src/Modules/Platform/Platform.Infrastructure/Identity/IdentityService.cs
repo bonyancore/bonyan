@@ -384,6 +384,7 @@ public sealed class IdentityService : IIdentityService
                 ip: ip,
                 userAgent: userAgent);
 
+            _tenantSetter?.SetTenant(TenantId.From(lockedToken.TenantId));
             _dbContext.RefreshTokens.Add(successorToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
