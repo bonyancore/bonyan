@@ -339,6 +339,138 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.Suppliers.SupplierProfile", b =>
+                {
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<DateTimeOffset?>("BlockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("blocked_at");
+
+                    b.Property<Guid?>("BlockedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("blocked_by");
+
+                    b.Property<string>("CoreStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("core_status");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int?>("CreditDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("credit_days");
+
+                    b.Property<decimal?>("CreditLimitAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("credit_limit_amount");
+
+                    b.Property<bool>("DeliversToSites")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("delivers_to_sites");
+
+                    b.Property<int?>("LeadTimeDaysTypical")
+                        .HasColumnType("integer")
+                        .HasColumnName("lead_time_days_typical");
+
+                    b.Property<string>("NameAr")
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("PartyKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("party_kind");
+
+                    b.Property<string>("PartyNo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("party_no");
+
+                    b.Property<string>("PaymentTermsCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payment_terms_code");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StatusBeforeCoreBlock")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status_before_core_block");
+
+                    b.Property<string>("StatusReason")
+                        .HasColumnType("text")
+                        .HasColumnName("status_reason");
+
+                    b.Property<DateOnly?>("TaxRegistrationCheckedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("tax_registration_checked_on");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("TenantId", "PartyId")
+                        .HasName("pk_supplier_profiles");
+
+                    b.HasIndex("TenantId", "NameAr")
+                        .HasDatabaseName("ix_supplier_profiles_tenant_name_ar");
+
+                    b.HasIndex("TenantId", "Status", "PartyNo")
+                        .HasDatabaseName("ix_supplier_profiles_tenant_status_party_no");
+
+                    b.ToTable("supplier_profiles", "procurement", t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_profiles_profile_values", "(credit_days IS NULL OR credit_days >= 0) AND (credit_limit_amount IS NULL OR credit_limit_amount >= 0) AND (lead_time_days_typical IS NULL OR lead_time_days_typical >= 0)");
+
+                            t.HasCheckConstraint("ck_supplier_profiles_status", "status IN ('candidate', 'approved', 'on_hold', 'blocked')");
+
+                            t.HasCheckConstraint("ck_supplier_profiles_status_before_core_block", "status_before_core_block IS NULL OR status_before_core_block IN ('candidate', 'approved')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Procurement.Infrastructure.ReadModels.WorkPackageReadModel", b =>
                 {
                     b.Property<Guid>("TenantId")

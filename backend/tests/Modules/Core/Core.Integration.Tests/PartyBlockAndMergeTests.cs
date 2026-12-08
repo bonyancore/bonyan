@@ -112,7 +112,11 @@ public sealed class PartyBlockAndMergeTests(CorePostgresFixture fixture)
             Guid.CreateVersion7(), tenantId, duplicate.Id, "NBE", "Duplicate Co", "EGP",
             accountNo: "x", accountNoHash: Guid.NewGuid().ToString("N"), isPrimary: true);
         account.Verify(_actor, DateTimeOffset.UtcNow, VerificationMethod.CallBack, null);
-        db.AddRange(role, contact, identifier, account);
+        var sharedCategory = Guid.CreateVersion7();
+        var scope = PartyScope.Create(tenantId, duplicate.Id, null, Guid.CreateVersion7());
+        var duplicateScope = PartyScope.Create(tenantId, duplicate.Id, null, sharedCategory);
+        db.AddRange(role, contact, identifier, account, scope, duplicateScope,
+            PartyScope.Create(tenantId, keep.Id, null, sharedCategory));
         await db.SaveChangesAsync();
 
         var merge = new PartyMergeService(db, _tenant, TimeSpan.FromDays(90), _outbox);
@@ -124,6 +128,9 @@ public sealed class PartyBlockAndMergeTests(CorePostgresFixture fixture)
         Assert.Equal(keep.Id, (await db.PartyContacts.SingleAsync(c => c.Id == contact.Id)).PartyId);
         Assert.Equal(keep.Id, (await db.PartyIdentifiers.SingleAsync(i => i.Id == identifier.Id)).PartyId);
         Assert.Equal(keep.Id, (await db.PartyBankAccounts.SingleAsync(a => a.Id == account.Id)).PartyId);
+        Assert.Equal(keep.Id, (await db.PartyScopes.SingleAsync(s => s.Id == scope.Id)).PartyId);
+        Assert.Equal(duplicate.Id, (await db.PartyScopes.SingleAsync(s => s.Id == duplicateScope.Id)).PartyId);
+        Assert.Equal(2, await db.PartyScopes.CountAsync(s => s.PartyId == keep.Id));
         db.ChangeTracker.Clear();
 
         var late = await merge.UndoAsync(merged.Value.Id, _actor, new UndoMergeRequest("wrong"), now.AddDays(91));
@@ -142,6 +149,9 @@ public sealed class PartyBlockAndMergeTests(CorePostgresFixture fixture)
 
         var restoredAccount = await db.PartyBankAccounts.SingleAsync(a => a.Id == account.Id);
         Assert.Equal((duplicate.Id, true), (restoredAccount.PartyId, restoredAccount.IsPrimary));
+
+        Assert.Equal(2, await db.PartyScopes.CountAsync(s => s.PartyId == duplicate.Id));
+        Assert.Equal(1, await db.PartyScopes.CountAsync(s => s.PartyId == keep.Id));
 
         var again = await merge.UndoAsync(merged.Value.Id, _actor, new UndoMergeRequest("wrong"), now.AddDays(2));
         Assert.Equal("core.merge_undo_unavailable", again.Error.Code);

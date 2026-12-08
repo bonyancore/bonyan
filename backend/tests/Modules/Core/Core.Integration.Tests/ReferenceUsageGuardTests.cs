@@ -57,15 +57,18 @@ public sealed class ReferenceUsageGuardTests(CorePostgresFixture fixture)
         return created.Value.Id;
     }
 
-    private static CreateWorkPackageRequest WorkPackage(Guid projectId, Guid? tradeId = null) =>
-        new(projectId, tradeId ?? Guid.NewGuid(), "حزمة", "Package", "quantity", false);
+    private static CreateWorkPackageRequest WorkPackage(Guid projectId, Guid tradeId) =>
+        new(projectId, tradeId, "حزمة", "Package", "quantity", false);
+
+    private async Task<CreateWorkPackageRequest> WorkPackage(CoreDbContext db, Guid projectId) =>
+        WorkPackage(projectId, await TestTrades.AddAsync(db, _tenant.Current));
 
     [DockerFact]
     public async Task Activate_ActivatesPlannedWorkPackages()
     {
         await using var db = CreateDbContext();
         var projectId = await CreateProject(db);
-        var package = await WorkPackages(db).CreateAsync(_actor, WorkPackage(projectId));
+        var package = await WorkPackages(db).CreateAsync(_actor, await WorkPackage(db, projectId));
         Assert.Equal("planned", package.Value.Status);
 
         var activated = await Projects(db).ActivateAsync(
@@ -122,7 +125,7 @@ public sealed class ReferenceUsageGuardTests(CorePostgresFixture fixture)
     {
         await using var db = CreateDbContext();
         var projectId = await CreateProject(db);
-        var id = (await WorkPackages(db).CreateAsync(_actor, WorkPackage(projectId))).Value.Id;
+        var id = (await WorkPackages(db).CreateAsync(_actor, await WorkPackage(db, projectId))).Value.Id;
 
         // Used but not completed: cannot be archived.
         var used = await WorkPackages(db, Used(3, 0)).ArchiveAsync(id);
@@ -141,10 +144,11 @@ public sealed class ReferenceUsageGuardTests(CorePostgresFixture fixture)
     {
         await using var db = CreateDbContext();
         var projectId = await CreateProject(db);
-        var trade = Guid.NewGuid();
+        var trade = await TestTrades.AddAsync(db, _tenant.Current);
+        var other = await WorkPackage(db, projectId);
 
         var results = await WorkPackages(db).CreateBulkAsync(
-            _actor, [WorkPackage(projectId, trade), WorkPackage(projectId, trade), WorkPackage(projectId)]);
+            _actor, [WorkPackage(projectId, trade), WorkPackage(projectId, trade), other]);
 
         Assert.NotNull(results[0].Item);
         Assert.Equal(CoreErrorCodes.WorkPackageDuplicate, results[1].ErrorCode);

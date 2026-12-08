@@ -1,10 +1,12 @@
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Queries;
+using Construction.Core.Core.Application;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Infrastructure.Adapters;
 using Construction.Core.Infrastructure.Application;
 using Construction.Core.Infrastructure.Outbox;
 using Construction.Core.Infrastructure.Persistence;
+using Construction.Core.Infrastructure.Readiness;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
@@ -98,6 +100,7 @@ public static class CoreInfrastructureRegistration
         services.AddDataProtection();
         services.AddSingleton<ISecretProtector, Construction.Core.Infrastructure.Security.DataProtectionSecretProtector>();
         services.AddScoped<ReferenceUsageChecker>();
+        services.AddScoped<IWorkPackageCostCodeValidator, WorkPackageCostCodeValidatorAdapter>();
         services.AddScoped<IZoneService, ZoneService>();
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
@@ -145,6 +148,22 @@ public static class CoreInfrastructureRegistration
         RegisterImportMessages();
         // Register outbox event types and application services
         services.AddSingleton<IOutboxEventTypeRegistration, CoreOutboxEventTypeRegistration>();
+        // Activation readiness (BR-COR-15). Other modules add their own IReadinessProvider.
+        services.AddScoped<IReadinessProvider, CoreReadinessProvider>();
+        services.AddScoped<ProjectReadinessEvaluator>();
+        services.AddScoped<ISeedService, SeedService>();
+        services.AddScoped<ITradeService>(sp =>
+        {
+            var db = sp.GetRequiredService<CoreDbContext>();
+            var tenantContext = sp.GetRequiredService<ITenantContext>();
+            var clock = sp.GetRequiredService<IClock>();
+            return new TradeService(
+                db,
+                new EfOutboxWriter(db, tenantContext, clock),
+                clock,
+                tenantContext,
+                sp.GetRequiredService<ProjectReadinessEvaluator>());
+        });
         services.AddScoped<IProjectService>(sp =>
         {
             var db = sp.GetRequiredService<CoreDbContext>();
@@ -157,6 +176,7 @@ public static class CoreInfrastructureRegistration
                 clock,
                 tenantContext,
                 sp.GetRequiredService<Construction.Core.Contracts.Queries.IPartyDirectory>(),
+                sp.GetRequiredService<ProjectReadinessEvaluator>(),
                 sp.GetRequiredService<ReferenceUsageChecker>());
         });
         services.AddScoped<Construction.Core.Contracts.Queries.IProjectDirectory, ProjectDirectoryAdapter>();

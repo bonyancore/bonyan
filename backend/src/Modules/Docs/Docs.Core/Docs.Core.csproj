@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Docs.Contracts\Docs.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Construction.Kernel\Construction.Kernel.csproj" />
+  </ItemGroup>
+</Project>

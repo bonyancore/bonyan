@@ -35,9 +35,13 @@ public static class ModulePermissionCatalog
             ["core.project.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.project.create"] = ["tenant_admin", "owner_executive", "project_manager"],
             ["core.project.manage"] = ["tenant_admin", "owner_executive", "project_manager"],
-            ["core.project.activate_override"] = ["tenant_admin", "owner_executive"],
+            ["core.project.activate_override"] = ["owner_executive"],
             ["core.project.close"] = ["tenant_admin", "owner_executive", "project_manager"],
             ["core.project.reopen"] = ["tenant_admin", "owner_executive"],
+            ["core.trade.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.template.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.template.apply"] = ["project_manager", "cost_qs_engineer"],
+            ["core.seed.run"] = ["tenant_admin"],
             ["core.work_package.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.work_package.manage"] = ["tenant_admin", "project_manager", "superintendent"],
             ["core.unit.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
@@ -121,6 +125,20 @@ public static class ModulePermissionCatalog
             "core.project.activate_override", "core", "project", "activate_override",
             "تفعيل المشروع رغم العوائق", "Activate Project Over Blockers", "Activate a project even though readiness blockers are open",
             IsProjectScoped: true,
+            IsSensitive: true),
+        new(
+            "core.trade.view", "core", "trade", "view",
+            "عرض بنود الأعمال", "View Trades", "View the trade library"),
+        new(
+            "core.template.view", "core", "template", "view",
+            "عرض قوالب الأعمال", "View Trade Templates", "View trade templates and their items"),
+        new(
+            "core.template.apply", "core", "template", "apply",
+            "تطبيق قالب الأعمال", "Apply Trade Template", "Create a project's work packages from a trade template",
+            IsProjectScoped: true),
+        new(
+            "core.seed.run", "core", "seed", "run",
+            "تهيئة البيانات المرجعية", "Seed Reference Data", "Create or refresh the tenant's seeded units, trades, cost codes and templates",
             IsSensitive: true),
         new(
             "core.project.close", "core", "project", "close",

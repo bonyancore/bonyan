@@ -17,6 +17,12 @@ public sealed record WorkPackageListQuery(
 
 public interface IWorkPackageService
 {
+    Task<Result<WorkPackageCostCodesResponse>> SetCostCodesAsync(
+        Guid id,
+        Guid actorId,
+        SetWorkPackageCostCodesRequest request,
+        CancellationToken ct = default);
+
     Task<IReadOnlyList<BulkWorkPackageResult>> CreateBulkAsync(
         Guid actorId,
         IReadOnlyList<CreateWorkPackageRequest> requests,
