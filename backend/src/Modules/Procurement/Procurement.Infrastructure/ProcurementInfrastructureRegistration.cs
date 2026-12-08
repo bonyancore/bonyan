@@ -2,6 +2,7 @@ using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Construction.Messaging;
 using Construction.Core.Contracts.Events;
+using Construction.Cost.Contracts.Events;
 using Construction.Platform.Contracts;
 using Construction.Planning.Contracts.Events;
 using Construction.Procurement.Core.Application.Ports;
@@ -42,6 +43,10 @@ public static class ProcurementInfrastructureRegistration
             IEventHandler<PartyBlockedV1>, SupplierPartyBlockedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<PartyUnblockedV1>, SupplierPartyUnblockedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<BudgetApprovedV1>, BudgetApprovedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<BudgetRevisedV1>, BudgetRevisedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IOutboxEventTypeRegistration, ProcurementOutboxEventTypeRegistration>());
 
