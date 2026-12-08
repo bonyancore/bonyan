@@ -30,6 +30,10 @@ public static class ModulePermissionCatalog
             ["core.party.request_block"] = ["tenant_admin", "owner_executive", "procurement_officer", "project_manager"],
             ["core.party.merge"] = ["tenant_admin", "owner_executive"],
             ["core.party.bank_view"] = ["tenant_admin", "owner_executive", "finance_controller"],
+            ["core.party.import"] = ["tenant_admin", "owner_executive", "procurement_officer"],
+            ["core.unit.import"] = ["tenant_admin", "owner_executive", "project_manager", "cost_qs_engineer"],
+            ["core.cost_code.import"] = ["tenant_admin", "owner_executive", "cost_qs_engineer", "finance_controller"],
+            ["core.material.import"] = ["tenant_admin", "owner_executive", "procurement_officer", "cost_qs_engineer"],
             ["core.zone.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.zone.manage"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent"],
             ["core.project.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
@@ -178,6 +182,10 @@ public static class ModulePermissionCatalog
         new(
             "core.material.manage", "core", "material", "manage",
             "إدارة المواد", "Manage Materials", "Deactivate and reactivate materials and remove aliases"),
+        new("core.unit.import", "core", "unit", "import", "استيراد وحدات القياس", "Import Units of Measure", "Import units of measure from a file"),
+        new("core.cost_code.import", "core", "cost_code", "import", "استيراد أكواد التكلفة", "Import Cost Codes", "Import cost codes from a file"),
+        new("core.party.import", "core", "party", "import", "استيراد الأطراف", "Import Parties", "Import parties from a file"),
+        new("core.material.import", "core", "material", "import", "استيراد المواد", "Import Materials", "Import materials from a file"),
         new(
             "core.material.manage_catalog", "core", "material", "manage_catalog",
             "إدارة كتالوج المواد", "Manage Material Catalog", "Manage material categories and their specs schema"),
