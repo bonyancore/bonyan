@@ -131,11 +131,29 @@ jobs:
           psql -v ON_ERROR_STOP=1 --dbname "$PGDATABASE" -c \
             "DELETE FROM platform.permissions WHERE code LIKE 'ci.probe%';"
 
+      - name: Unit, host, and domain suites
+        run: |
+          set -euo pipefail
+          dotnet test backend/tests/Shared/Construction.Kernel.Tests/Construction.Kernel.Tests.csproj --no-build
+          dotnet test backend/tests/Shared/Construction.Modules.Tests/Construction.Modules.Tests.csproj --no-build
+          dotnet test backend/tests/Shared/Construction.Web.Tests/Construction.Web.Tests.csproj --no-build
+          dotnet test backend/tests/Host/Construction.Api.Tests/Construction.Api.Tests.csproj --no-build
+          dotnet test backend/tests/Modules/Core/Core.Domain.Tests/Core.Domain.Tests.csproj --no-build
+          dotnet test backend/tests/Modules/Cost/Cost.Domain.Tests/Cost.Domain.Tests.csproj --no-build
+          dotnet test backend/tests/Modules/Planning/Planning.Domain.Tests/Planning.Domain.Tests.csproj --no-build
+          dotnet test backend/tests/Modules/Procurement/Procurement.Domain.Tests/Procurement.Domain.Tests.csproj --no-build
+
       - name: Platform live PostgreSQL suites (migrations, seed, approvals isolation)
         run: |
           dotnet test backend/tests/Modules/Platform/Platform.Domain.Tests/Platform.Domain.Tests.csproj \
-            --no-build \
-            --filter "FullyQualifiedName~LivePostgreSqlNumberSeriesTests|FullyQualifiedName~LivePostgreSqlApprovalPolicyIsolationTests|FullyQualifiedName~LivePostgreSqlPermissionCodeFormatTests"
+            --no-build
+
+      - name: Platform integration suites (outbox claim and idempotency concurrency)
+        run: |
+          if [ -f backend/tests/Modules/Platform/Platform.Integration.Tests/Platform.Integration.Tests.csproj ]; then
+            dotnet test backend/tests/Modules/Platform/Platform.Integration.Tests/Platform.Integration.Tests.csproj \
+              --no-build
+          fi
 
       - name: Cost integration suites
         run: |
