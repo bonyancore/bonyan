@@ -50,6 +50,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("default_unit_code");
 
+                    b.Property<Guid?>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -98,6 +102,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ui")
+                        .HasColumnName("source");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -278,6 +289,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("default_purchase_unit_code");
 
+                    b.Property<Guid?>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
+
                     b.Property<bool>("IsCustomized")
                         .HasColumnType("boolean")
                         .HasColumnName("is_customized");
@@ -314,6 +329,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Property<string>("SeedKey")
                         .HasColumnType("text")
                         .HasColumnName("seed_key");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ui")
+                        .HasColumnName("source");
 
                     b.Property<string>("SpecTextAr")
                         .HasColumnType("text")
@@ -799,6 +821,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("governorate");
 
+                    b.Property<Guid?>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
+
                     b.Property<string>("LegalName")
                         .HasColumnType("text")
                         .HasColumnName("legal_name");
@@ -852,6 +878,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ui")
+                        .HasColumnName("source");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2255,6 +2288,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("dimension");
 
+                    b.Property<Guid?>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -2286,6 +2323,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ui")
+                        .HasColumnName("source");
 
                     b.Property<string>("SymbolAr")
                         .HasColumnType("text")

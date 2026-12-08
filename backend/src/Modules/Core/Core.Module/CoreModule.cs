@@ -41,6 +41,10 @@ public sealed class CoreModule : IModule
         new(CorePermissions.UnitManage, "Create, update, deactivate and convert units of measure"),
         new(CorePermissions.CostCodeView, "View cost codes"),
         new(CorePermissions.CostCodeManage, "Create, update and deactivate cost codes"),
+        new(CorePermissions.UnitImport, "Import units of measure from a file"),
+        new(CorePermissions.CostCodeImport, "Import cost codes from a file"),
+        new(CorePermissions.PartyImport, "Import parties from a file"),
+        new(CorePermissions.MaterialImport, "Import materials from a file"),
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>

@@ -90,7 +90,7 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
 
     public static PurchaseRequestItem CreateManual(Guid id, Guid? materialId, string description,
         Quantity requestedQuantity, Guid workPackageId, Guid costCodeId, DateOnly neededByDate,
-        decimal estimatedUnitPrice, Guid? zoneId = null)
+        decimal? estimatedUnitPrice = null, Guid? zoneId = null)
     {
         if (workPackageId == Guid.Empty || costCodeId == Guid.Empty || neededByDate == default)
             throw new DomainRuleViolation("procurement.purchase_request_line_details_invalid");
@@ -98,7 +98,8 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
             throw new DomainRuleViolation("procurement.purchase_request_line_details_invalid");
         if (!IsPositiveStoredAmount(requestedQuantity.Amount) || requestedQuantity.Unit is not { Length: <= 32 })
             throw new DomainRuleViolation("procurement.purchase_request_quantity_invalid");
-        if (!IsPositiveStoredAmount(estimatedUnitPrice))
+        if (estimatedUnitPrice is < 0m or > MaximumAmount ||
+            (estimatedUnitPrice.HasValue && decimal.Round(estimatedUnitPrice.Value, 4) != estimatedUnitPrice.Value))
             throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
 
         var line = Create(id, materialId, description, requestedQuantity, materialSupportsAutoSourcing: false);
@@ -106,8 +107,8 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
         line.CostCodeId = costCodeId;
         line.ZoneId = zoneId;
         line.NeededByDate = neededByDate;
-        line.EstimatedUnitPrice = estimatedUnitPrice;
-        if (line.EstimatedAmount is not (> 0m and <= MaximumAmount))
+        line.EstimatedUnitPrice = estimatedUnitPrice is 0m ? null : estimatedUnitPrice;
+        if (line.EstimatedAmount is { } estimatedAmount && estimatedAmount is not (> 0m and <= MaximumAmount))
             throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
         return line;
     }

@@ -5,6 +5,7 @@ using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Core.Domain.Imports;
 using Construction.Platform.Core.Domain.Jobs;
 using Construction.Platform.Core.Domain.Messaging;
+using Construction.Platform.Core.Domain.Operators;
 using Construction.Platform.Core.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,9 +29,13 @@ public sealed class PlatformDbContext(
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
     public DbSet<SectionCatalogItem> SectionCatalog => Set<SectionCatalogItem>();
     public DbSet<ModuleCatalogItem> ModuleCatalog => Set<ModuleCatalogItem>();
+    public DbSet<PlatformPlan> Plans => Set<PlatformPlan>();
     public DbSet<PlanModuleDefault> PlanModuleDefaults => Set<PlanModuleDefault>();
+    public DbSet<PlanDowngradeReview> PlanDowngradeReviews => Set<PlanDowngradeReview>();
     public DbSet<TenantModuleEntitlement> TenantModuleEntitlements => Set<TenantModuleEntitlement>();
     public DbSet<EntitlementHistoryEntry> EntitlementHistory => Set<EntitlementHistoryEntry>();
+    public DbSet<OperatorUser> OperatorUsers => Set<OperatorUser>();
+    public DbSet<OperatorRoleAssignment> OperatorRoleAssignments => Set<OperatorRoleAssignment>();
     public DbSet<ProcessedEvent> ProcessedEvents => Set<ProcessedEvent>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<JobRun> JobRuns => Set<JobRun>();
