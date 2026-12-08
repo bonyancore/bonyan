@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Construction.Cost.Contracts;
+using Construction.Cost.Contracts.Ledger;
 using Construction.Cost.Contracts.Periods;
 using Construction.Cost.Core.Application.Periods;
 using Construction.Cost.Core.Domain.Periods;
@@ -17,6 +19,7 @@ namespace Construction.Cost.Infrastructure.Periods;
 internal sealed class CostPeriodService(
     CostDbContext db,
     ITenantContext tenantContext,
+    ILedgerReader ledger,
     IClock clock) : ICostPeriodService
 {
     public async Task<Result<CostPeriodDto>> GetAsync(
@@ -189,13 +192,18 @@ internal sealed class CostPeriodService(
         if (period.Status == CostPeriodStatus.Closed && period.ClosedBy is { } closedBy
             && period.ClosedAt is { } closedAt)
         {
+            // CST-202's final slice: the snapshot holds the ledger's real per-measure figures at the
+            // moment of the close, in the same transaction as the status change.
+            var totals = await SerializeTotalsAsync(period, cancellationToken).ConfigureAwait(false);
+
             db.PeriodSnapshots.Add(PeriodSnapshot.Create(
                 Guid.CreateVersion7(),
                 period.TenantId,
                 period.Id,
                 period.SnapshotVersion,
                 closedBy,
-                closedAt));
+                closedAt,
+                totals));
         }
 
         try
@@ -214,6 +222,37 @@ internal sealed class CostPeriodService(
         }
 
         return Result.Success(ToDto(period));
+    }
+
+    /// <summary>
+    /// The close totals: one figure per measure plus the two derived figures the spec names (open
+    /// commitment and accrued-not-paid). Written as JSON so an older snapshot keeps the exact numbers it
+    /// was signed off on, and no property ever adds the four measures together.
+    /// </summary>
+    private async Task<string> SerializeTotalsAsync(CostPeriod period, CancellationToken cancellationToken)
+    {
+        var summary = await ledger.SummaryAsync(period.ProjectId, period.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        return JsonSerializer.Serialize(new
+        {
+            currency = summary.Currency,
+            byMeasure = summary.ByMeasure.Select(row => new
+            {
+                measure = row.Measure,
+                amountBase = row.AmountBase,
+                entryCount = row.EntryCount
+            }),
+            byCategory = summary.ByCategory.Select(row => new
+            {
+                category = row.Category,
+                measure = row.Measure,
+                amountBase = row.AmountBase,
+                entryCount = row.EntryCount
+            }),
+            openCommitment = summary.OpenCommitment,
+            accruedNotPaid = summary.AccruedNotPaid
+        });
     }
 
     private Task<CostPeriod?> FindAsync(Guid projectId, PeriodKey key, CancellationToken cancellationToken) =>
