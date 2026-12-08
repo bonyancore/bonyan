@@ -269,11 +269,74 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.PlanDowngradeReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AppliedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at");
+
+                    b.Property<Guid?>("ConfirmedByOperatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("confirmed_by_operator_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CurrentPlanCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("current_plan_code");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RequestedByOperatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_operator_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TargetPlanCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("target_plan_code");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plan_downgrade_reviews");
+
+                    b.HasIndex("TenantId", "CreatedAt")
+                        .HasDatabaseName("ix_plan_downgrade_reviews_tenant");
+
+                    b.ToTable("plan_downgrade_reviews", "platform");
+                });
+
             modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.PlanModuleDefault", b =>
                 {
                     b.Property<string>("PlanCode")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("plan_code");
 
                     b.Property<string>("ModuleCode")
@@ -298,9 +361,149 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                     b.HasIndex("ModuleCode")
                         .HasDatabaseName("ix_plan_module_defaults_module_code");
 
-                    b.ToTable("plan_module_defaults", "platform", t =>
+                    b.ToTable("plan_module_defaults", "platform");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.PlatformPlan", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsAvailableForNewSubscriptions")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_available_for_new_subscriptions");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_en");
+
+                    b.Property<int>("TierRank")
+                        .HasColumnType("integer")
+                        .HasColumnName("tier_rank");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Code")
+                        .HasName("pk_plans");
+
+                    b.HasIndex("TierRank")
+                        .HasDatabaseName("ix_plans_tier_rank");
+
+                    b.ToTable("plans", "platform", t =>
                         {
-                            t.HasCheckConstraint("ck_plan_module_defaults_plan", "plan_code IN ('starter', 'growth', 'enterprise')");
+                            t.HasCheckConstraint("ck_plans_tier_rank", "tier_rank >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Operators.OperatorRoleAssignment", b =>
+                {
+                    b.Property<Guid>("OperatorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operator_user_id");
+
+                    b.Property<string>("RoleCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("role_code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("OperatorUserId", "RoleCode")
+                        .HasName("pk_operator_role_assignments");
+
+                    b.ToTable("operator_role_assignments", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_operator_role_assignments_role", "role_code IN ('super_admin', 'operator_sales', 'operator_support', 'operator_fde', 'operator_finance')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Operators.OperatorUser", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("FullNameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("full_name_ar");
+
+                    b.Property<string>("FullNameEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("full_name_en");
+
+                    b.Property<bool>("MfaEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("mfa_enabled");
+
+                    b.Property<long?>("MfaLastUsedStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("mfa_last_used_step");
+
+                    b.Property<byte[]>("MfaSecretEnc")
+                        .HasColumnType("bytea")
+                        .HasColumnName("mfa_secret_enc");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("active")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_operator_users");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ux_operator_users_email");
+
+                    b.ToTable("operator_users", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_operator_users_status", "status IN ('active', 'deactivated', 'locked')");
                         });
                 });
 
@@ -765,6 +968,16 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_module_catalog_section_catalog_section_code");
                 });
 
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.PlanDowngradeReview", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plan_downgrade_reviews_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.PlanModuleDefault", b =>
                 {
                     b.HasOne("Construction.Platform.Core.Domain.Entitlements.ModuleCatalogItem", null)
@@ -773,6 +986,33 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_plan_module_defaults_module_catalog_module_code");
+
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.PlatformPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_plan_module_defaults_plans_plan_code");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Operators.OperatorRoleAssignment", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Operators.OperatorUser", null)
+                        .WithMany()
+                        .HasForeignKey("OperatorUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_operator_role_assignments_operator_users_operator_user_id");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Tenancy.Tenant", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.PlatformPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tenants_plans_plan_code");
                 });
 
             modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.TenantModuleEntitlement", b =>
@@ -1657,7 +1897,8 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("PlanCode")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("plan_code");
 
                     b.Property<string>("Status")
@@ -1689,8 +1930,6 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_tenants_name", "name_ar is not null or name_en is not null");
 
-                            t.HasCheckConstraint("ck_tenants_plan", "plan_code in ('starter','growth','enterprise')");
-
                             t.HasCheckConstraint("ck_tenants_status", "status in ('provisioning','active','trial','suspended','pending_deletion','deleted')");
                         });
                 });
@@ -1716,6 +1955,16 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_module_catalog_section_catalog_section_code");
                 });
 
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.PlanDowngradeReview", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plan_downgrade_reviews_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.PlanModuleDefault", b =>
                 {
                     b.HasOne("Construction.Platform.Core.Domain.Entitlements.ModuleCatalogItem", null)
@@ -1724,6 +1973,33 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_plan_module_defaults_module_catalog_module_code");
+
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.PlatformPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_plan_module_defaults_plans_plan_code");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Operators.OperatorRoleAssignment", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Operators.OperatorUser", null)
+                        .WithMany()
+                        .HasForeignKey("OperatorUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_operator_role_assignments_operator_users_operator_user_id");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.Tenancy.Tenant", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Entitlements.PlatformPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tenants_plans_plan_code");
                 });
 
             modelBuilder.Entity("Construction.Platform.Core.Domain.Entitlements.TenantModuleEntitlement", b =>

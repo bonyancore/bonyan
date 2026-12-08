@@ -120,6 +120,12 @@ public sealed class PlanModuleDefault
             LimitsJson = string.IsNullOrWhiteSpace(limitsJson) ? EmptyLimitsJson : limitsJson.Trim()
         };
     }
+
+    public void Update(bool included, string? limitsJson = null)
+    {
+        Included = included;
+        LimitsJson = string.IsNullOrWhiteSpace(limitsJson) ? EmptyLimitsJson : limitsJson.Trim();
+    }
 }
 
 /// <summary>

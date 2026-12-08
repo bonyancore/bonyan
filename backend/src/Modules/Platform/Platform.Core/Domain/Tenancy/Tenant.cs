@@ -33,4 +33,62 @@ public sealed class Tenant
             PlanCode = planCode,
         };
     }
+
+    public static Tenant Create(
+        Guid id,
+        string code,
+        string? nameAr,
+        string? nameEn,
+        string planCode,
+        string baseCurrency,
+        string timeZone,
+        string defaultLocale,
+        string countryCode)
+    {
+        if (string.IsNullOrWhiteSpace(nameAr) && string.IsNullOrWhiteSpace(nameEn))
+            throw new DomainRuleViolation("platform.tenant_name_required");
+
+        return new Tenant
+        {
+            Id = id,
+            Code = code.Trim().ToLowerInvariant(),
+            NameAr = nameAr?.Trim(),
+            NameEn = nameEn?.Trim(),
+            Status = "provisioning",
+            PlanCode = planCode.Trim().ToLowerInvariant(),
+            BaseCurrency = string.IsNullOrWhiteSpace(baseCurrency) ? "EGP" : baseCurrency.Trim().ToUpperInvariant(),
+            TimeZone = string.IsNullOrWhiteSpace(timeZone) ? "Africa/Cairo" : timeZone.Trim(),
+            DefaultLocale = string.IsNullOrWhiteSpace(defaultLocale) ? "ar" : defaultLocale.Trim().ToLowerInvariant(),
+            CountryCode = string.IsNullOrWhiteSpace(countryCode) ? "EG" : countryCode.Trim().ToUpperInvariant(),
+        };
+    }
+
+    public void Activate(string targetStatus = "active")
+    {
+        if (!string.Equals(Status, "provisioning", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainRuleViolation(
+                "platform.tenant_provisioning_invalid_state",
+                $"Cannot activate tenant from status '{Status}'.");
+        }
+
+        if (targetStatus is not ("active" or "trial"))
+        {
+            throw new DomainRuleViolation(
+                "platform.validation_failed",
+                $"Invalid target status '{targetStatus}'.");
+        }
+
+        Status = targetStatus;
+    }
+
+    public void SetPlan(string planCode)
+    {
+        if (string.IsNullOrWhiteSpace(planCode))
+        {
+            throw new DomainRuleViolation("platform.validation_failed", "Plan code is required.");
+        }
+
+        PlanCode = planCode.Trim().ToLowerInvariant();
+    }
 }
