@@ -1,0 +1,34 @@
+using Construction.Core.Contracts.Dtos;
+using Construction.Kernel;
+
+namespace Construction.Core.Core.Application.Ports;
+
+public interface ITradeService
+{
+    Task<Result<IReadOnlyList<TradeSummary>>> ListTradesAsync(
+        bool? isEnabled = null, CancellationToken ct = default);
+
+    Task<Result<IReadOnlyList<TemplateSummary>>> ListTemplatesAsync(
+        string? projectType = null, CancellationToken ct = default);
+
+    Task<Result<TemplateDetail>> GetTemplateAsync(Guid templateId, CancellationToken ct = default);
+
+    Task<Result<ApplyTemplateResult>> ApplyTemplateAsync(
+        Guid projectId, Guid actorId, ApplyTemplateRequest request, CancellationToken ct = default);
+
+    /// <summary>The cached checks (live, without saving, when nothing is cached yet).</summary>
+    Task<Result<ReadinessSummary>> GetReadinessAsync(
+        Guid projectId, CancellationToken ct = default);
+
+    /// <summary>Runs every provider, refreshes the cache and the setup steps.</summary>
+    Task<Result<ReadinessSummary>> EvaluateReadinessAsync(
+        Guid projectId, Guid actorId, CancellationToken ct = default);
+
+    Task<Result<IReadOnlyList<SetupStepSummary>>> GetSetupStepsAsync(
+        Guid projectId, CancellationToken ct = default);
+
+    /// <summary><paramref name="action"/> is complete, skip or reopen (BR-COR-14).</summary>
+    Task<Result<IReadOnlyList<SetupStepSummary>>> ChangeSetupStepAsync(
+        Guid projectId, Guid actorId, string stepKey, string action, string? reason = null,
+        CancellationToken ct = default);
+}

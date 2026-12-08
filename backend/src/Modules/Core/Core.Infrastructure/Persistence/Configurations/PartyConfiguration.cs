@@ -22,6 +22,8 @@ internal sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
         });
 
         b.HasKey(x => x.Id);
+        b.Property(x => x.Source).HasDefaultValue("ui").IsRequired();
+        b.Property(x => x.ImportBatchId);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
         b.Property(x => x.PartyNo).IsRequired();
@@ -187,6 +189,39 @@ internal sealed class PartyDuplicateCandidateConfiguration : IEntityTypeConfigur
         b.HasIndex(x => new { x.TenantId, x.PartyAId, x.PartyBId, x.MatchType }).IsUnique()
             .HasDatabaseName("ux_party_duplicate_candidates_pair");
         b.HasIndex(x => new { x.TenantId, x.Status });
+    }
+}
+
+internal sealed class PartyBlockHistoryConfiguration : IEntityTypeConfiguration<PartyBlockHistory>
+{
+    public void Configure(EntityTypeBuilder<PartyBlockHistory> b)
+    {
+        b.ToTable("party_block_history", CoreDbContext.Schema, t =>
+            t.HasCheckConstraint("ck_party_block_history_action", "action IN ('block','unblock','request_block')"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+        b.Property(x => x.Action).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.PartyId, x.At });
+        b.HasOne<Party>().WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Restrict);
+        // Append-only: the migration installs a guard trigger.
+    }
+}
+
+internal sealed class PartyScopeConfiguration : IEntityTypeConfiguration<PartyScope>
+{
+    public void Configure(EntityTypeBuilder<PartyScope> b)
+    {
+        b.ToTable("party_scopes", CoreDbContext.Schema, t =>
+            t.HasCheckConstraint("ck_party_scopes_one_target", "(trade_id IS NULL) <> (material_category_id IS NULL)"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.PartyId, x.TradeId, x.MaterialCategoryId })
+            .IsUnique().AreNullsDistinct(false);
+        b.HasOne<Party>().WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Construction.Core.Core.Domain.Trades.Trade>().WithMany()
+            .HasForeignKey(x => x.TradeId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

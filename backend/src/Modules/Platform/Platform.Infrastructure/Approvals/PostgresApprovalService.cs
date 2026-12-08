@@ -87,7 +87,7 @@ public sealed class PostgresApprovalService : IApprovalService
         }
 
         var tenantId = CurrentTenant();
-        var policies = await LoadPoliciesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var policies = await LoadPoliciesAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
         var match = ApprovalPolicyMatcher.Match(
             policies,
             new ApprovalMatchInput(
@@ -342,7 +342,7 @@ public sealed class PostgresApprovalService : IApprovalService
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
 
-        var policies = await LoadPoliciesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var policies = await LoadPoliciesAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
         var match = ApprovalPolicyMatcher.Match(
             policies,
             new ApprovalMatchInput(
@@ -378,7 +378,7 @@ public sealed class PostgresApprovalService : IApprovalService
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
 
-        var policies = await LoadPoliciesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var policies = await LoadPoliciesAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return policies
@@ -413,7 +413,7 @@ public sealed class PostgresApprovalService : IApprovalService
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
 
-        var existing = await LoadPoliciesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var existing = await LoadPoliciesAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
         var policyId = Guid.CreateVersion7();
 
         var candidate = new ApprovalPolicyCandidate(
@@ -638,6 +638,7 @@ public sealed class PostgresApprovalService : IApprovalService
     private static async Task<IReadOnlyList<ApprovalPolicyCandidate>> LoadPoliciesAsync(
         DbConnection connection,
         DbTransaction transaction,
+        Guid tenantId,
         CancellationToken cancellationToken)
     {
         var steps = new Dictionary<Guid, List<ApprovalStepSpec>>();
@@ -645,9 +646,11 @@ public sealed class PostgresApprovalService : IApprovalService
         await using (var stepCommand = Command(connection, transaction, """
             SELECT policy_id, step_order, approver_source, approver_ids, limit_amount
             FROM platform.approval_policy_steps
+            WHERE tenant_id = @tenantId
             ORDER BY step_order;
             """))
         {
+            Add(stepCommand, "tenantId", tenantId);
             await using var reader = await stepCommand.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -670,9 +673,11 @@ public sealed class PostgresApprovalService : IApprovalService
         await using (var command = Command(connection, transaction, """
             SELECT id, code, record_type, min_amount, max_amount, currency, project_id, trade,
                    priority, is_active, effective_from, effective_to, version
-            FROM platform.approval_policies;
+            FROM platform.approval_policies
+            WHERE tenant_id = @tenantId;
             """))
         {
+            Add(command, "tenantId", tenantId);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {

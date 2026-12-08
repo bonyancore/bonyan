@@ -1,6 +1,9 @@
 using Construction.Core.Core.Domain.CostCodes;
+using Construction.Core.Core.Domain.Materials;
 using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Core.Domain.Seeding;
+using Construction.Core.Core.Domain.Trades;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Core.Domain.WorkPackages;
 using Construction.Core.Core.Domain.Zones;
@@ -22,12 +25,29 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
     public DbSet<PartyBankAccount> PartyBankAccounts => Set<PartyBankAccount>();
     public DbSet<PartyDuplicateCandidate> PartyDuplicateCandidates => Set<PartyDuplicateCandidate>();
     public DbSet<MergeLog> MergeLogs => Set<MergeLog>();
+    public DbSet<PartyMergeJournal> PartyMergeJournal => Set<PartyMergeJournal>();
+    public DbSet<PartyBlockHistory> PartyBlockHistory => Set<PartyBlockHistory>();
+    public DbSet<PartyScope> PartyScopes => Set<PartyScope>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<WorkPackage> WorkPackages => Set<WorkPackage>();
     public DbSet<ProjectZone> Zones => Set<ProjectZone>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<UnitConversion> UnitConversions => Set<UnitConversion>();
     public DbSet<CostCode> CostCodes => Set<CostCode>();
+    public DbSet<Trade> Trades => Set<Trade>();
+    public DbSet<TradeTemplate> TradeTemplates => Set<TradeTemplate>();
+    public DbSet<TradeTemplateItem> TradeTemplateItems => Set<TradeTemplateItem>();
+    public DbSet<ProjectAppliedTemplate> ProjectAppliedTemplates => Set<ProjectAppliedTemplate>();
+    public DbSet<ProjectSetupStep> ProjectSetupSteps => Set<ProjectSetupStep>();
+    public DbSet<ProjectReadinessCheck> ProjectReadinessChecks => Set<ProjectReadinessCheck>();
+    public DbSet<WorkPackageCostCode> WorkPackageCostCodes => Set<WorkPackageCostCode>();
+    public DbSet<SeedRun> SeedRuns => Set<SeedRun>();
+    public DbSet<MaterialCategory> MaterialCategories => Set<MaterialCategory>();
+    public DbSet<CategoryAttributeDefinition> MaterialCategoryAttributes => Set<CategoryAttributeDefinition>();
+    public DbSet<Material> Materials => Set<Material>();
+    public DbSet<MaterialAlias> MaterialAliases => Set<MaterialAlias>();
+    public DbSet<MaterialAlternative> MaterialAlternatives => Set<MaterialAlternative>();
+    public DbSet<MaterialMergeJournal> MaterialMergeJournal => Set<MaterialMergeJournal>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

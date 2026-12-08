@@ -39,7 +39,7 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                     created_at        timestamptz  NOT NULL DEFAULT now(),
 
                     CONSTRAINT uq_permissions_code UNIQUE (code),
-                    CONSTRAINT ck_permissions_code_format CHECK (code ~ '^[a-z_]+\.[a-z_]+\.[a-z_]+$'),
+                    CONSTRAINT ck_permissions_code_format CHECK (code ~ '^[a-z_]+(\.[a-z_]+){2,3}$'),
                     CONSTRAINT ck_permissions_min_plan CHECK (min_plan IN ('starter', 'growth', 'enterprise')),
                     CONSTRAINT ck_permissions_release CHECK (release IN ('R1', 'R2', 'R3'))
                 );

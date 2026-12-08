@@ -43,6 +43,7 @@ public sealed class WorkPackageServiceTests : IDisposable
         var tenantId = new TenantId(Guid.NewGuid());
         var projectId = Guid.NewGuid();
         var tradeId = Guid.NewGuid();
+        var zoneId = Guid.NewGuid();
 
         var request = new CreateWorkPackageRequest(
             ProjectId: projectId,
@@ -51,7 +52,7 @@ public sealed class WorkPackageServiceTests : IDisposable
             NameEn: "Test Work Package",
             ProgressMethod: "quantity",
             IsTimeRelated: true,
-            ZoneId: Guid.NewGuid(),
+            ZoneId: zoneId,
             ParentId: null,
             DefaultUnitCode: "M2",
             ResponsibleUserId: Guid.NewGuid());
@@ -68,6 +69,11 @@ public sealed class WorkPackageServiceTests : IDisposable
         _tenantContextMock.Setup(x => x.Current).Returns(tenantId);
         _clockMock.Setup(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
         _dbContext.Projects.Add(project);
+        _dbContext.Zones.Add(Construction.Core.Core.Domain.Zones.ProjectZone.Create(
+            zoneId, tenantId, projectId, "B3", "مبنى 3", Construction.Core.Core.Domain.Zones.ZoneType.Building, "/B3", 1, 1));
+        _dbContext.Units.Add(Construction.Core.Core.Domain.Units.Unit.Create(
+            Guid.NewGuid(), tenantId, "m2", "متر مربع", "Square metre", "area", 1));
+        TestHelpers.AddTrade(_dbContext, tenantId, tradeId);
         await _dbContext.SaveChangesAsync();
 
         var result = await _service.CreateAsync(actorId, request);

@@ -69,6 +69,22 @@ public static class CostInfrastructureRegistration
             "cost.line_duplicate",
             "بند مكرر لنفس حزمة العمل وكود التكلفة.",
             "A duplicate line for the same work package and cost code.");
+        // CST-205: periods, the posting guard and the tenant time zone the month key needs.
+        services.AddScoped<Construction.Cost.Core.Application.Periods.ICostPeriodService,
+            Periods.CostPeriodService>();
+        services.AddScoped<Construction.Cost.Core.Application.Periods.ITenantTimeZone,
+            Periods.PlatformTenantTimeZone>();
+        services.AddScoped<Construction.Cost.Contracts.Periods.ICostPeriodGuard,
+            Periods.CostPeriodGuard>();
+
+        // CST-202: the single ledger write path, its read side and the tenant base currency the
+        // amount_base column is expressed in.
+        services.AddScoped<Construction.Cost.Core.Application.Ledger.ITenantBaseCurrency,
+            Ledger.TenantBaseCurrency>();
+        services.AddScoped<Construction.Cost.Contracts.Ledger.ILedgerWriter,
+            Ledger.LedgerWriter>();
+        services.AddScoped<Construction.Cost.Contracts.Ledger.ILedgerReader,
+            Ledger.LedgerReader>();
 
         return services;
     }

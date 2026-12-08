@@ -1,47 +1,70 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ProjectCreatedV1",
-  "description": "Event emitted when a new project is created in the Core module",
+  "description": "Emitted after a project is created in Core.",
   "type": "object",
   "properties": {
     "projectId": {
       "type": "string",
-      "format": "uuid",
-      "description": "Unique identifier of the created project"
+      "format": "uuid"
     },
     "code": {
       "type": "string",
-      "description": "Project code generated from PRJ number series"
+      "description": "Project code from the PRJ number series"
     },
     "nameAr": {
-      "type": "string",
-      "description": "Arabic name of the project"
+      "type": "string"
     },
     "projectType": {
       "type": "string",
-      "enum": ["infrastructure", "building", "industrial", "residential"],
-      "description": "Type of the project"
+      "enum": [
+        "residential",
+        "commercial",
+        "infrastructure",
+        "fit_out",
+        "industrial",
+        "mixed"
+      ]
     },
     "contractCurrency": {
-      "type": "string",
-      "description": "Currency code for the project contract"
+      "type": "string"
     },
     "clientPartyId": {
-      "type": ["string", "null"],
-      "format": "uuid",
-      "description": "Client party identifier if specified"
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
     },
     "status": {
       "type": "string",
-      "enum": ["draft", "setup", "active", "on_hold", "closing", "closed", "cancelled"],
-      "description": "Current status of the project"
+      "enum": [
+        "draft",
+        "setup",
+        "active",
+        "on_hold",
+        "closing",
+        "closed",
+        "cancelled"
+      ]
     },
     "origin": {
       "type": "string",
-      "enum": ["manual", "tender"],
-      "description": "Origin type of the project"
+      "enum": [
+        "manual",
+        "tender",
+        "import"
+      ]
     }
   },
-  "required": ["projectId", "code", "nameAr", "projectType", "contractCurrency", "status", "origin"],
+  "required": [
+    "projectId",
+    "code",
+    "nameAr",
+    "projectType",
+    "contractCurrency",
+    "status",
+    "origin"
+  ],
   "additionalProperties": false
 }

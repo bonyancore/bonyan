@@ -50,7 +50,7 @@ public sealed class PartyBankAccount : ITenantScopedEntity, IAuditableEntity
         if (string.IsNullOrWhiteSpace(accountName))
             throw new DomainRuleViolation("core.party_bank_account_name_required");
         if (iban is not null && !IsValidIban(iban))
-            throw new DomainRuleViolation("core.party_bank_iban_invalid");
+            throw new DomainRuleViolation("core.iban_invalid");
 
         return new PartyBankAccount {
             Id               = id,
@@ -102,6 +102,7 @@ public sealed class PartyBankAccount : ITenantScopedEntity, IAuditableEntity
         Status = BankAccountStatus.Inactive;
     }
 
+    public void MoveTo(Guid partyId) => PartyId = partyId;
     public void SetPrimary() => IsPrimary = true;
     public void ClearPrimary() => IsPrimary = false;
 
@@ -109,7 +110,9 @@ public sealed class PartyBankAccount : ITenantScopedEntity, IAuditableEntity
     private static bool IsValidIban(string iban)
     {
         var clean = iban.Replace(" ", "").ToUpperInvariant();
-        if (clean.Length < 15) return false;
+        if (clean.Length < 15 || !clean.All(char.IsAsciiLetterOrDigit)) return false;
+        // BR-COR-27: an Egyptian IBAN is exactly 29 characters.
+        if (clean.StartsWith("EG", StringComparison.Ordinal) && clean.Length != 29) return false;
         var rearranged = clean[4..] + clean[..4];
         var numeric = string.Concat(rearranged.Select(c =>
             char.IsLetter(c) ? (c - 'A' + 10).ToString(System.Globalization.CultureInfo.InvariantCulture) : c.ToString()));

@@ -17,7 +17,10 @@ public sealed class ProcurementModule : IModule
     [
         new(PurchaseRequestPermissions.Create, "Create and submit purchase requests"),
         new(PurchaseRequestPermissions.View, "View purchase requests"),
-        new(PurchaseRequestPermissions.ViewPrice, "View estimated purchase prices")
+        new(PurchaseRequestPermissions.ViewPrice, "View estimated purchase prices"),
+        new(SupplierPermissions.View, "View supplier profiles"),
+        new(SupplierPermissions.Manage, "Manage supplier profiles"),
+        new(SupplierPermissions.OverrideStatus, "Override supplier status restrictions")
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>
@@ -33,5 +36,6 @@ public sealed class ProcurementModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
         app.MapPurchaseRequestEndpoints();
+        app.MapSupplierEndpoints();
     }
 }

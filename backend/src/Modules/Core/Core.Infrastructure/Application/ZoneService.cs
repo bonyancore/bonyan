@@ -1,5 +1,6 @@
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.WorkPackages;
 using Construction.Core.Core.Domain.Zones;
@@ -13,8 +14,131 @@ namespace Construction.Core.Infrastructure.Application;
 internal sealed class ZoneService(
     CoreDbContext db,
     IClock clock,
-    ITenantContext tenantContext) : IZoneService
+    ITenantContext tenantContext,
+    ReferenceUsageChecker? usageChecker = null) : IZoneService
 {
+    private readonly ReferenceUsageChecker _usage = usageChecker ?? ReferenceUsageChecker.None;
+
+    /// <summary>
+    /// BR-COR-18: creates &lt;building&gt;-B1..Bn below ground, F0 (ground) .. Fm above it and an
+    /// optional roof, all or nothing.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<ZoneSummary>>> GenerateFloorsAsync(
+        Guid actorId,
+        Guid projectId,
+        GenerateFloorsRequest request,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<IReadOnlyList<ZoneSummary>>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        if (request.Basements is < 0 or > 10 || request.Floors is < 0 or > 200)
+        {
+            return Result.Failure<IReadOnlyList<ZoneSummary>>(Error.Validation(
+                CoreErrorCodes.ZoneFloorRangeInvalid, "Basements must be 0-10 and floors 0-200."));
+        }
+
+        var building = await db.Zones
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == request.BuildingZoneId && x.ProjectId == projectId, ct)
+            .ConfigureAwait(false);
+        if (building is null)
+        {
+            return Result.Failure<IReadOnlyList<ZoneSummary>>(Error.NotFound(
+                CoreErrorCodes.ZoneNotFound, "Building zone not found in this project."));
+        }
+
+        if (building.ZoneType != ZoneType.Building || building.Status == ZoneStatus.Archived)
+        {
+            return Result.Failure<IReadOnlyList<ZoneSummary>>(Error.Validation(
+                CoreErrorCodes.ZoneParentInvalid, "Floors can only be generated under an active building zone."));
+        }
+
+        if (building.Depth >= 5)
+        {
+            return Result.Failure<IReadOnlyList<ZoneSummary>>(Error.Validation(
+                CoreErrorCodes.ZoneDepthExceeded, "Zone hierarchy depth cannot exceed 5."));
+        }
+
+        var levels = new List<(string Suffix, int Level, string NameAr)>();
+        for (var b = request.Basements; b >= 1; b--)
+        {
+            levels.Add(($"B{b}", -b, $"البدروم {b}"));
+        }
+
+        levels.Add(("F0", 0, "الدور الأرضي"));
+        for (var f = 1; f <= request.Floors; f++)
+        {
+            levels.Add(($"F{f}", f, $"الدور {f}"));
+        }
+
+        if (request.Roof)
+        {
+            levels.Add(("RF", request.Floors + 1, "السطح"));
+        }
+
+        var codes = levels.Select(l => $"{building.Code}-{l.Suffix}").ToList();
+        var taken = await db.Zones
+            .Where(x => x.ProjectId == projectId && codes.Contains(x.Code))
+            .Select(x => x.Code)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        if (taken.Count > 0)
+        {
+            return Result.Failure<IReadOnlyList<ZoneSummary>>(Error.Conflict(
+                CoreErrorCodes.ZoneCodeDuplicate, $"Zone codes already exist: {string.Join(", ", taken)}."));
+        }
+
+        var now = clock.UtcNow.UtcDateTime;
+        var created = new List<ProjectZone>(levels.Count);
+        try
+        {
+            for (var index = 0; index < levels.Count; index++)
+            {
+                var level = levels[index];
+                var code = codes[index];
+                var nameAr = string.IsNullOrWhiteSpace(request.NamePattern)
+                    ? level.NameAr
+                    : request.NamePattern.Replace("{n}", level.Suffix, StringComparison.Ordinal);
+
+                var zone = ProjectZone.Create(
+                    id: Guid.CreateVersion7(),
+                    tenantId: tenantContext.Current,
+                    projectId: projectId,
+                    code: code,
+                    nameAr: nameAr,
+                    zoneType: ZoneType.Floor,
+                    path: $"{building.Path}/{code}",
+                    depth: building.Depth + 1,
+                    sortOrder: index,
+                    parentId: building.Id,
+                    levelNo: level.Level);
+                zone.CreatedAt = now;
+                zone.CreatedBy = actorId;
+                zone.UpdatedAt = now;
+                zone.UpdatedBy = actorId;
+                created.Add(zone);
+            }
+
+            db.Zones.AddRange(created);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return Result.Failure<IReadOnlyList<ZoneSummary>>(Error.Validation(ex.Code, ex.Message));
+        }
+        catch (DbUpdateException)
+        {
+            return Result.Failure<IReadOnlyList<ZoneSummary>>(Error.Conflict(
+                CoreErrorCodes.ZoneCodeDuplicate, "One of the floor codes already exists in this project."));
+        }
+
+        return Result.Success<IReadOnlyList<ZoneSummary>>(created.Select(ToSummary).ToList());
+    }
+
     public async Task<Result<ZoneSummary>> CreateAsync(
         Guid actorId,
         CreateZoneRequest request,
@@ -322,6 +446,22 @@ internal sealed class ZoneService(
                 CoreErrorCodes.ZoneHasActiveChildren, "Cannot archive a zone that has active child zones."));
         }
 
+        // BR-COR-18 / BR-COR-39: live work packages here, or open items elsewhere, block archiving.
+        var hasWorkPackages = await db.WorkPackages
+            .AnyAsync(wp => wp.ZoneId == id && wp.Status != WorkPackageStatus.Archived, ct)
+            .ConfigureAwait(false);
+        var usage = await _usage.CheckAsync(ReferenceEntityTypes.Zone, id, ct).ConfigureAwait(false);
+        if (usage.IsFailure)
+        {
+            return Result.Failure<ZoneSummary>(usage.Error);
+        }
+
+        if (hasWorkPackages || usage.Value.Any(u => u.OpenCount > 0))
+        {
+            return Result.Failure<ZoneSummary>(Error.Conflict(
+                CoreErrorCodes.ZoneInUse, "Cannot archive a zone that is still in use."));
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct)
             .ConfigureAwait(false);
 
@@ -405,16 +545,6 @@ internal sealed class ZoneService(
             return Result.Failure<ZoneSummary>(Error.PreconditionFailed(
                 "concurrency.precondition_failed",
                 $"The resource current version ({zone.RowVersion}) does not match the supplied If-Match precondition."));
-        }
-
-        var inUse = await db.WorkPackages
-            .AnyAsync(wp => wp.ZoneId == id && wp.Status != WorkPackageStatus.Archived, ct)
-            .ConfigureAwait(false);
-        if (inUse)
-        {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result.Failure<ZoneSummary>(Error.Conflict(
-                CoreErrorCodes.ZoneInUse, "Cannot move a zone referenced by active work packages."));
         }
 
         var projectZones = await db.Zones

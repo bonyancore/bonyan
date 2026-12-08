@@ -1,3 +1,4 @@
+using Construction.Core.Core.Domain;
 using Construction.Kernel;
 using Construction.Kernel.Persistence;
 using Construction.Kernel.Tenancy;
@@ -33,6 +34,18 @@ public sealed class Party : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
     public decimal?     RatingScore    { get; private set; }
     public DateTimeOffset? RatingAsOf  { get; private set; }
     public string?      Notes          { get; private set; }
+
+    /// <summary>00 §3.2: how the row was created ("ui" unless an import wrote it).</summary>
+    public string Source { get; private set; } = RecordSources.Ui;
+
+    /// <summary>The platform import batch that created the row; null until Platform passes it to handlers.</summary>
+    public Guid? ImportBatchId { get; private set; }
+
+    public void MarkImported(Guid? importBatchId = null)
+    {
+        Source = RecordSources.Import;
+        ImportBatchId = importBatchId;
+    }
 
     public uint         RowVersion     { get; set; }
     public DateTime     CreatedAt      { get; set; }
@@ -187,5 +200,14 @@ public sealed class Party : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
             throw new DomainRuleViolation("core.party_merge_self");
         Status       = PartyStatus.Merged;
         MergedIntoId = mergedIntoId;
+    }
+
+    /// <summary>Returns a merged party to the status it had before the merge (BR-COR-28 undo).</summary>
+    public void UndoMerge(PartyStatus previous)
+    {
+        if (Status != PartyStatus.Merged || previous is not (PartyStatus.Active or PartyStatus.Inactive))
+            throw new DomainRuleViolation("core.party_invalid_transition");
+        Status       = previous;
+        MergedIntoId = null;
     }
 }

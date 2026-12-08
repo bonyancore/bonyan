@@ -70,7 +70,12 @@ public sealed class PartyContact : ITenantScopedEntity, IAuditableEntity
         Language      = language;
     }
 
+    public void MoveTo(Guid partyId) => PartyId = partyId;
     public void Deactivate() => IsActive = false;
+    public void Activate() => IsActive = true;
+
+    /// <summary>Switches off a contact that a merge found to be a duplicate of one the target already has.</summary>
+    public void DeactivateAsDuplicate() => IsActive = false;
     public void SetPrimary()  => IsPrimary = true;
     public void ClearPrimary() => IsPrimary = false;
 }

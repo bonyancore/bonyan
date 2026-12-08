@@ -10,6 +10,7 @@ using Construction.Platform.Core.Application.NumberSeries;
 using Construction.Platform.Core.Domain.NumberSeries;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace Construction.Platform.Infrastructure.NumberSeries;
 
@@ -247,10 +248,24 @@ public sealed class PostgresNumberSeriesStore : INumberSeriesStore
             LIMIT @limit;
             """;
         command.Parameters.Add(new NpgsqlParameter("code", code));
-        command.Parameters.Add(new NpgsqlParameter("from", (object?)from ?? DBNull.Value));
-        command.Parameters.Add(new NpgsqlParameter("to", (object?)to ?? DBNull.Value));
-        command.Parameters.Add(new NpgsqlParameter("cursorAt", (object?)cursorAllocatedAt ?? DBNull.Value));
-        command.Parameters.Add(new NpgsqlParameter("cursorId", (object?)cursorId ?? DBNull.Value));
+        // Npgsql cannot infer a type from an untyped NULL, and the filters are optional, so every
+        // nullable parameter is declared explicitly (42P08 otherwise).
+        command.Parameters.Add(new NpgsqlParameter("from", NpgsqlDbType.TimestampTz)
+        {
+            Value = (object?)from ?? DBNull.Value
+        });
+        command.Parameters.Add(new NpgsqlParameter("to", NpgsqlDbType.TimestampTz)
+        {
+            Value = (object?)to ?? DBNull.Value
+        });
+        command.Parameters.Add(new NpgsqlParameter("cursorAt", NpgsqlDbType.TimestampTz)
+        {
+            Value = (object?)cursorAllocatedAt ?? DBNull.Value
+        });
+        command.Parameters.Add(new NpgsqlParameter("cursorId", NpgsqlDbType.Uuid)
+        {
+            Value = (object?)cursorId ?? DBNull.Value
+        });
         command.Parameters.Add(new NpgsqlParameter("limit", pageSize + 1));
 
         var items = new List<NumberAllocationDto>();
@@ -315,6 +330,7 @@ public sealed class PostgresNumberSeriesStore : INumberSeriesStore
                 ('BUD', 'موازنة',                'Budget',                      'BUD', 4, 'tenant',  '{prefix}-{seq}'),
                 ('PRJ', 'مشروع',                 'Project',                     'PRJ', 4, 'tenant',  '{prefix}-{seq}'),
                 ('PTY', 'طرف',                    'Party',                       'PTY', 4, 'tenant',  '{prefix}-{seq}'),
+                ('MAT', 'مادة',                   'Material',                    'MAT', 4, 'tenant',  '{prefix}-{seq}'),
                 ('PLN_PE', 'تسجيل تقدم',          'Progress entry',              'PE',  5, 'tenant',  '{prefix}-{seq}'),
                 ('PLN_SR', 'طلب موقع',             'Site request',                'SR',  4, 'tenant',  '{prefix}-{seq}'),
                 ('PLN_DR', 'تقرير يومي',           'Daily report',                'DR',  4, 'tenant',  '{prefix}-{seq}')
