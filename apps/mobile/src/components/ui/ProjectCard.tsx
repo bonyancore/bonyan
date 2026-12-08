@@ -11,11 +11,14 @@ export type ProjectCardProps = {
   typeSubtitle: string;
   status?: StatusName;
   statusLabel?: string;
-  progress: number;
+  progress?: number;
   plan?: number;
   budgetLabel?: string;
   tasksCount?: number;
   approvalsCount?: number;
+  footerLeft?: string;
+  footerRight?: string;
+  selected?: boolean;
   onPress?: () => void;
   onTasksPress?: () => void;
   onApprovalsPress?: () => void;
@@ -28,12 +31,21 @@ export function ProjectCard({
   statusLabel = 'At risk',
   progress,
   plan,
-  tasksCount = 12,
-  approvalsCount = 3,
+  tasksCount,
+  approvalsCount,
+  footerLeft,
+  footerRight,
+  selected = false,
   onPress,
   onTasksPress,
   onApprovalsPress,
 }: ProjectCardProps) {
+  const showFooter =
+    footerLeft !== undefined ||
+    footerRight !== undefined ||
+    tasksCount !== undefined ||
+    approvalsCount !== undefined;
+
   const CardContent = (
     <View className="gap-3">
       <View className="flex-row items-center justify-between">
@@ -48,51 +60,69 @@ export function ProjectCard({
         <StatusBadge status={status} label={statusLabel} size="compact" />
       </View>
 
-      <View className="gap-1.5">
-        <View className="flex-row items-center justify-between">
-          <Text variant="caption" tone="muted">
-            Progress
-          </Text>
-          <Text variant="caption" tone="soft">
-            {plan !== undefined ? `${progress}% · plan ${plan}%` : `${progress}%`}
-          </Text>
+      {progress !== undefined ? (
+        <View className="gap-1.5">
+          <View className="flex-row items-center justify-between">
+            <Text variant="caption" tone="muted">
+              Progress
+            </Text>
+            <Text variant="caption" tone="soft">
+              {plan !== undefined ? `${progress}% · plan ${plan}%` : `${progress}%`}
+            </Text>
+          </View>
+          <ProgressBar
+            value={progress}
+            plan={plan}
+            tone={plan && progress < plan ? 'warning' : progress >= 100 ? 'success' : 'info'}
+            label={`Progress ${progress}%`}
+          />
         </View>
-        <ProgressBar
-          value={progress}
-          plan={plan}
-          tone={plan && progress < plan ? 'warning' : progress >= 100 ? 'success' : 'info'}
-          label={`Progress ${progress}%`}
-        />
-      </View>
+      ) : null}
 
-      <View className="flex-row items-center justify-between border-t border-line pt-2.5">
-        <PressableScale
-          onPress={onTasksPress ?? onPress}
-          disabled={!onTasksPress && !onPress}
-          accessibilityRole="button"
-          accessibilityLabel={`${tasksCount} open tasks`}
-        >
-          <Text variant="footnote" tone="soft">
-            {`${tasksCount} open tasks`}
-          </Text>
-        </PressableScale>
+      {showFooter ? (
+        <View className="flex-row items-center justify-between border-t border-line pt-2.5">
+          {footerLeft !== undefined ? (
+            <Text variant="footnote" tone="soft">
+              {footerLeft}
+            </Text>
+          ) : tasksCount !== undefined ? (
+            <PressableScale
+              onPress={onTasksPress ?? onPress}
+              disabled={!onTasksPress && !onPress}
+              accessibilityRole="button"
+              accessibilityLabel={`${tasksCount} open tasks`}
+            >
+              <Text variant="footnote" tone="soft">
+                {`${tasksCount} open tasks`}
+              </Text>
+            </PressableScale>
+          ) : (
+            <View />
+          )}
 
-        <PressableScale
-          onPress={onApprovalsPress ?? onPress}
-          disabled={!onApprovalsPress && !onPress}
-          accessibilityRole="button"
-          accessibilityLabel={`${approvalsCount} approvals`}
-        >
-          <Text variant="footnote" tone="action">
-            {`${approvalsCount} approvals`}
-          </Text>
-        </PressableScale>
-      </View>
+          {footerRight !== undefined ? (
+            <Text variant="footnote" tone="action">
+              {footerRight}
+            </Text>
+          ) : approvalsCount !== undefined ? (
+            <PressableScale
+              onPress={onApprovalsPress ?? onPress}
+              disabled={!onApprovalsPress && !onPress}
+              accessibilityRole="button"
+              accessibilityLabel={`${approvalsCount} approvals`}
+            >
+              <Text variant="footnote" tone="action">
+                {`${approvalsCount} approvals`}
+              </Text>
+            </PressableScale>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 
   return (
-    <ElevatedCard style={{ padding: 16 }}>
+    <ElevatedCard selected={selected} style={{ padding: 16 }}>
       {onPress ? (
         <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={name}>
           {CardContent}
