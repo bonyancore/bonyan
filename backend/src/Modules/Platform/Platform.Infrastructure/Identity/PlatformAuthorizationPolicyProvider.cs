@@ -1,3 +1,5 @@
+using Construction.Platform.Core.Domain.Operators;
+using Construction.Platform.Infrastructure.Operators;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
@@ -55,6 +57,27 @@ public sealed class PlatformAuthorizationPolicyProvider : DefaultAuthorizationPo
             // 3. Fail-closed Deny Policy for any unrecognized "platform." policy string
             return Task.FromResult<AuthorizationPolicy?>(
                 new AuthorizationPolicyBuilder()
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(_ => false)
+                    .Build());
+        }
+
+        if (policyName.StartsWith("operator.", StringComparison.OrdinalIgnoreCase))
+        {
+            if (policyName is OperatorPermissionCatalog.TenantRead
+                or OperatorPermissionCatalog.TenantCreate
+                or OperatorPermissionCatalog.EntitlementGrant
+                or OperatorPermissionCatalog.CatalogManage)
+            {
+                return Task.FromResult<AuthorizationPolicy?>(
+                    new AuthorizationPolicyBuilder(OperatorJwtDefaults.Scheme)
+                        .RequireAuthenticatedUser()
+                        .AddRequirements(new OperatorPermissionRequirement(policyName))
+                        .Build());
+            }
+
+            return Task.FromResult<AuthorizationPolicy?>(
+                new AuthorizationPolicyBuilder(OperatorJwtDefaults.Scheme)
                     .RequireAuthenticatedUser()
                     .RequireAssertion(_ => false)
                     .Build());

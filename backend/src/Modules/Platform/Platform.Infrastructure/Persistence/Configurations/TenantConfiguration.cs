@@ -13,7 +13,6 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             t.HasCheckConstraint("ck_tenants_name", "name_ar is not null or name_en is not null");
             t.HasCheckConstraint("ck_tenants_status",
                 "status in ('provisioning','active','trial','suspended','pending_deletion','deleted')");
-            t.HasCheckConstraint("ck_tenants_plan", "plan_code in ('starter','growth','enterprise')");
             t.HasCheckConstraint("ck_tenants_code", "code ~ '^[a-z0-9-]{3,40}$'");
         });
 
@@ -22,8 +21,14 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.HasIndex(x => x.Code).IsUnique();
         b.HasIndex(x => x.Status);
         b.HasIndex(x => x.PlanCode);
+        b.Property(x => x.PlanCode).HasMaxLength(64).IsRequired();
         b.Property(x => x.BaseCurrency).HasColumnType("char(3)");
         b.Property(x => x.CountryCode).HasColumnType("char(2)");
         b.Property(x => x.EntitlementsVersion).HasDefaultValue(1L);
+
+        b.HasOne<Construction.Platform.Core.Domain.Entitlements.PlatformPlan>()
+            .WithMany()
+            .HasForeignKey(x => x.PlanCode)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

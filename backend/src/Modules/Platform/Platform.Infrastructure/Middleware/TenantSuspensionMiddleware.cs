@@ -64,6 +64,24 @@ public sealed class TenantSuspensionMiddleware
                 await context.Response.WriteAsJsonAsync(problem, cancellationToken: context.RequestAborted);
                 return;
             }
+
+            if (tenant != null && tenant.Status.Equals("provisioning", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                context.Response.ContentType = "application/problem+json";
+
+                var problem = new Microsoft.AspNetCore.Mvc.ProblemDetails
+                {
+                    Status = StatusCodes.Status403Forbidden,
+                    Title = "platform.tenant_provisioning",
+                    Detail = "Tenant provisioning is not complete yet.",
+                    Type = "https://errors.constructionconnect.example/platform/tenant_provisioning"
+                };
+                problem.Extensions["code"] = "platform.tenant_provisioning";
+
+                await context.Response.WriteAsJsonAsync(problem, cancellationToken: context.RequestAborted);
+                return;
+            }
         }
 
         await _next(context);
