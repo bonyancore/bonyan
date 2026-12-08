@@ -53,6 +53,37 @@ public sealed class RfqTests
     }
 
     [Fact]
+    public void AddQuoteRevision_RequiresMatchingLineageAndLateCapturePermission()
+    {
+        var supplierId = Guid.NewGuid();
+        var rfq = CreateRfq(withLine: true);
+        rfq.AddInvitation(supplierId, "email");
+        rfq.Send(Guid.NewGuid(), Now);
+        var original = CreateQuote(rfq.TenantId, rfq.Id, supplierId, Guid.NewGuid(), rfq.Lines[0].Id);
+        rfq.AddQuote(original, Now, mayCaptureLate: false);
+
+        var wrongLineage = CreateQuote(rfq.TenantId, rfq.Id, supplierId, Guid.NewGuid(), rfq.Lines[0].Id,
+            revisionNo: 2, supersedesId: Guid.NewGuid());
+        var lineageError = Assert.Throws<DomainRuleViolation>(() => rfq.AddQuoteRevision(
+            wrongLineage, original.Id, Now, mayCaptureLate: false));
+        Assert.Equal("procurement.quote_revision_invalid", lineageError.Code);
+        Assert.True(original.IsCurrent);
+
+        var lateRevision = CreateQuote(rfq.TenantId, rfq.Id, supplierId, Guid.NewGuid(), rfq.Lines[0].Id,
+            revisionNo: 2, supersedesId: original.Id);
+        var lateError = Assert.Throws<DomainRuleViolation>(() => rfq.AddQuoteRevision(
+            lateRevision, original.Id, rfq.DeadlineAt.AddMinutes(1), mayCaptureLate: false));
+        Assert.Equal("procurement.rfq_closed_late_capture_denied", lateError.Code);
+        Assert.True(original.IsCurrent);
+
+        rfq.AddQuoteRevision(lateRevision, original.Id, rfq.DeadlineAt.AddMinutes(1), mayCaptureLate: true);
+
+        Assert.False(original.IsCurrent);
+        Assert.True(lateRevision.IsCurrent);
+        Assert.True(lateRevision.IsLate);
+    }
+
+    [Fact]
     public void Award_RequiresReasonWhenTheSelectedQuoteIsNotRankOne()
     {
         var supplierId = Guid.NewGuid();
@@ -67,7 +98,11 @@ public sealed class RfqTests
         rfq.AddQuote(quote, rfq.DeadlineAt, mayCaptureLate: false);
         rfq.AddQuote(otherQuote, rfq.DeadlineAt, mayCaptureLate: false);
         var comparison = QuoteComparisonCalculator.Compute(rfq, [quote, otherQuote],
-            new Dictionary<Guid, SupplierComparisonFacts>(), 0m, null,
+            new Dictionary<Guid, SupplierComparisonFacts>
+            {
+                [supplierId] = new(false, null),
+                [otherSupplierId] = new(false, null)
+            }, 0m, null,
             DateOnly.FromDateTime(Now.UtcDateTime));
         rfq.FreezeComparison(comparison, rfq.DeadlineAt);
         var nonRankOne = comparison.Lines.Single(line => line.Rank == 2).QuoteId;
@@ -90,7 +125,7 @@ public sealed class RfqTests
         var quote = CreateQuote(rfq.TenantId, rfq.Id, supplierId, Guid.NewGuid(), rfq.Lines[0].Id);
         rfq.AddQuote(quote, rfq.DeadlineAt, mayCaptureLate: false);
         rfq.FreezeComparison(QuoteComparisonCalculator.Compute(rfq, [quote],
-            new Dictionary<Guid, SupplierComparisonFacts>(), 0m, null,
+            new Dictionary<Guid, SupplierComparisonFacts> { [supplierId] = new(false, null) }, 0m, null,
             DateOnly.FromDateTime(Now.UtcDateTime)), rfq.DeadlineAt);
 
         var error = Assert.Throws<DomainRuleViolation>(() => rfq.AddQuote(
@@ -109,9 +144,17 @@ public sealed class RfqTests
             Now.AddHours(3), DateOnly.FromDateTime(Now.UtcDateTime.AddDays(5)), null, Guid.NewGuid(), Now, lines);
     }
 
-    private static Quote CreateQuote(TenantId tenantId, Guid rfqId, Guid supplierId, Guid quoteId, Guid rfqLineId) => Quote.Capture(
+    private static Quote CreateQuote(
+        TenantId tenantId,
+        Guid rfqId,
+        Guid supplierId,
+        Guid quoteId,
+        Guid rfqLineId,
+        int revisionNo = 1,
+        Guid? supersedesId = null) => Quote.Capture(
         quoteId, tenantId, "Q-001", rfqId, supplierId, null, QuoteChannel.Email, "EGP", 1m,
         DateOnly.FromDateTime(Now.UtcDateTime), DateOnly.FromDateTime(Now.UtcDateTime.AddDays(5)),
         30, 0m, 0m, 0m, 0m, 0m, false, null, null,
-        [new QuoteLineInput(rfqLineId, 100m, 100m, 0m, 14m, QuoteSpecMatch.Match, 2)]);
+        [new QuoteLineInput(rfqLineId, 100m, 100m, 0m, 14m, QuoteSpecMatch.Match, 2)],
+        revisionNo, supersedesId);
 }
