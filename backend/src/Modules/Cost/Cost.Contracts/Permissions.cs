@@ -28,4 +28,12 @@ public static class CostPermissions
     /// signed off, so it carries its own permission and is marked sensitive.
     /// </summary>
     public const string PeriodReopen = "cost.period.reopen";
+
+    // Ledger (CST-202)
+
+    /// <summary>
+    /// Reading the ledger and its per-measure summary. There is no write permission: postings arrive
+    /// from other modules' events, never from a browser.
+    /// </summary>
+    public const string LedgerView = "cost.ledger.view";
 }

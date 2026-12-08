@@ -243,6 +243,264 @@ namespace Construction.Cost.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Ledger.CostEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal>("AmountBase")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount_base");
+
+                    b.Property<string>("CostCategory")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("cost_category");
+
+                    b.Property<Guid?>("CostCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_code_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("FxRate")
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("fx_rate");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<bool>("IsLatePosting")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_late_posting");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("entry_kind");
+
+                    b.Property<string>("Measure")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("measure");
+
+                    b.Property<DateOnly?>("OriginalPostingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("original_posting_date");
+
+                    b.Property<Guid>("PeriodId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("period_id");
+
+                    b.Property<DateOnly>("PostingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("posting_date");
+
+                    b.Property<string>("PostingKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("posting_key");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("ReversesEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reverses_entry_id");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<Guid?>("SourceLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_line_id");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("source_type");
+
+                    b.Property<int>("SourceVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_version");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("VatAmountBase")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("vat_amount_base");
+
+                    b.Property<Guid?>("WorkPackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_package_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cost_entries");
+
+                    b.HasIndex("ReversesEntryId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_cost_entries_reverses_entry")
+                        .HasFilter("reverses_entry_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "PostingKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_cost_entries_tenant_posting_key");
+
+                    b.HasIndex("TenantId", "ProjectId", "PeriodId", "Measure")
+                        .HasDatabaseName("ix_cost_entries_tenant_project_period_measure");
+
+                    b.HasIndex("TenantId", "ProjectId", "WorkPackageId", "CostCodeId", "Measure")
+                        .HasDatabaseName("ix_cost_entries_tenant_project_wp_cc_measure");
+
+                    b.ToTable("cost_entries", "cost", t =>
+                        {
+                            t.HasCheckConstraint("ck_cost_entries_amount_nonzero", "amount <> 0");
+
+                            t.HasCheckConstraint("ck_cost_entries_category", "cost_category IS NULL OR cost_category IN ('material','labour','subcontract','equipment','other','unclassified')");
+
+                            t.HasCheckConstraint("ck_cost_entries_entry_kind", "entry_kind IN ('commitment','commitment_change','commitment_release','commitment_consumed','accrual','accrual_trueup','manual_accrual','accrual_auto_reversal','invoice','payment','backcharge','reversal','reclass')");
+
+                            t.HasCheckConstraint("ck_cost_entries_fx_rate", "fx_rate > 0");
+
+                            t.HasCheckConstraint("ck_cost_entries_measure", "measure IN ('committed','accrued','invoiced','paid')");
+
+                            t.HasCheckConstraint("ck_cost_entries_sign", "sign(amount) = sign(amount_base)");
+
+                            t.HasCheckConstraint("ck_cost_entries_source_version", "source_version >= 1");
+
+                            t.HasCheckConstraint("ck_cost_entries_vat", "vat_amount_base >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Ledger.PostingSuspense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal?>("FxRate")
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("fx_rate");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("entry_kind");
+
+                    b.Property<string>("Measure")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("measure");
+
+                    b.Property<Guid?>("PeriodId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("period_id");
+
+                    b.Property<DateOnly>("PostingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("posting_date");
+
+                    b.Property<string>("PostingKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("posting_key");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<Guid?>("SourceLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_line_id");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("source_type");
+
+                    b.Property<int>("SourceVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_version");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("VatAmountBase")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("vat_amount_base");
+
+                    b.HasKey("Id")
+                        .HasName("pk_posting_suspense");
+
+                    b.HasIndex("TenantId", "PostingKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_posting_suspense_tenant_posting_key");
+
+                    b.HasIndex("TenantId", "ProjectId", "PostingDate")
+                        .HasDatabaseName("ix_posting_suspense_tenant_project_date");
+
+                    b.ToTable("posting_suspense", "cost");
+                });
+
             modelBuilder.Entity("Construction.Cost.Core.Domain.Periods.CostPeriod", b =>
                 {
                     b.Property<Guid>("Id")
