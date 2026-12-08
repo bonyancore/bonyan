@@ -21,7 +21,6 @@ using Construction.Platform.Core.Domain.Tenancy;
 using Construction.Platform.Infrastructure.Identity;
 using Construction.Persistence.Tenancy;
 using Construction.Platform.Core.Application.Identity;
-using Construction.Platform.Contracts.Entitlements;
 using Construction.Platform.Core.Application.Entitlements;
 using Construction.Platform.Infrastructure.Persistence;
 using Construction.Web.ETag;
@@ -40,9 +39,12 @@ namespace Construction.Cost.Integration.Tests.Http;
 /// E01–E08 / S01–S03 / C01–C02 on the real HTTP surface: bearer token, DB-backed permissions,
 /// If-Match (428/412), Idempotency-Key replay and tenant isolation, all on real PostgreSQL.
 /// </summary>
-public sealed class BudgetEndToEndHttpTests
+public sealed class BudgetEndToEndHttpTests(CostPostgresFixture fixture)
+    : IClassFixture<CostPostgresFixture>
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private string AdminConnectionString => fixture.AdminConnectionString;
 
     /// <summary>Captures host errors so a 500 can be explained instead of guessed.</summary>
     private static class CapturedLogs
@@ -89,29 +91,14 @@ public sealed class BudgetEndToEndHttpTests
         }
     }
 
-    private static string AdminConnectionString =>
-        new Npgsql.NpgsqlConnectionStringBuilder(ConnectionString)
-        {
-            Username = Environment.GetEnvironmentVariable("COST_PG_ADMIN_USER") ?? "postgres",
-            Password = Environment.GetEnvironmentVariable("COST_PG_ADMIN_PASSWORD") ?? "postgres_dev"
-        }.ConnectionString;
-
-    /// <summary>
-    /// The provisioned development database: it carries every module migration and the platform
-    /// extensions, and the suite isolates itself by creating a fresh tenant for each test.
-    /// </summary>
-    private static readonly string ConnectionString =
-        Environment.GetEnvironmentVariable("ConnectionStrings__Default")
-        ?? "Host=127.0.0.1;Port=5432;Database=construction;Username=app;Password=app_dev_pw";
-
-    private static WebApplicationFactory<Program> CreateFactory() =>
+    private WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["ConnectionStrings:Default"] = ConnectionString
+                    ["ConnectionStrings:Default"] = fixture.AppBuilder().ConnectionString
                 }));
             builder.ConfigureLogging(logging =>
             {
@@ -340,7 +327,7 @@ public sealed class BudgetEndToEndHttpTests
     /// Real Core references for the freshly provisioned tenant: an active work package and a postable
     /// cost code, written with the tenant set so the Core query filter and RLS accept them.
     /// </summary>
-    private static async Task<(Guid ProjectId, Guid WorkPackageId, Guid CostCodeId)> SeedCoreReferencesAsync(
+    private async Task<(Guid ProjectId, Guid WorkPackageId, Guid CostCodeId)> SeedCoreReferencesAsync(
         TenantId tenant)
     {
         var tenantContext = new SettableTenantContext();
@@ -489,13 +476,13 @@ public sealed class BudgetEndToEndHttpTests
     /// the module permission catalogue), then the user and its <c>tenant_admin</c> assignment. Nothing
     /// is hand-seeded and no role or grant is invented by the test.
     /// </summary>
-    private static async Task<(Guid TenantId, Guid UserId, string Token, Guid ProjectId, Guid WorkPackageId, Guid CostCodeId)>
+    private async Task<(Guid TenantId, Guid UserId, string Token, Guid ProjectId, Guid WorkPackageId, Guid CostCodeId)>
         SeedAsync(
         IServiceProvider services, params string[] expectedPermissions) =>
         await SeedWithRoleAsync(services, Role.TenantAdminCode, expectedPermissions);
 
     /// <summary>Same provisioning path, but the user is assigned the requested system role.</summary>
-    private static async Task<(Guid TenantId, Guid UserId, string Token, Guid ProjectId, Guid WorkPackageId, Guid CostCodeId)>
+    private async Task<(Guid TenantId, Guid UserId, string Token, Guid ProjectId, Guid WorkPackageId, Guid CostCodeId)>
         SeedWithRoleAsync(
         IServiceProvider services, string roleCode, params string[] expectedPermissions)
     {
