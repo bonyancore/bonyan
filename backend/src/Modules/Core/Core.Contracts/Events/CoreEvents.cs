@@ -70,3 +70,28 @@ public sealed record WorkPackageUpdatedV1(
 [EventType("core.work_package.archived.v1")]
 public sealed record WorkPackageArchivedV1(
     Guid WorkPackageId, Guid ProjectId, string Code) : IIntegrationEvent;
+
+[EventType("core.material.created.v1")]
+public sealed record MaterialCreatedV1(
+    Guid MaterialId, string Code, string NameAr, Guid CategoryId,
+    string BaseUnitCode, string Status, int ValidityDays) : IIntegrationEvent
+{
+    [JsonIgnore]
+    public Guid AggregateId => MaterialId;
+}
+
+[EventType("core.material.updated.v1")]
+public sealed record MaterialUpdatedV1(
+    Guid MaterialId, string[] ChangedFields, string Status, int ValidityDays) : IIntegrationEvent
+{
+    [JsonIgnore]
+    public Guid AggregateId => MaterialId;
+}
+
+[EventType("core.material.merged.v1")]
+public sealed record MaterialMergedV1(
+    Guid FromMaterialId, Guid ToMaterialId, Guid MergeLogId) : IIntegrationEvent
+{
+    [JsonIgnore]
+    public Guid AggregateId => FromMaterialId;
+}
