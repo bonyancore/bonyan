@@ -37,6 +37,12 @@ public sealed class PlatformPostgresFixture : IAsyncLifetime
 
     public string AdminConnectionString { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// The RLS-enforced application role on the same database. Used where the test must prove tenant
+    /// isolation rather than bypass it (a superuser ignores row-level security).
+    /// </summary>
+    public string AppConnectionString { get; private set; } = string.Empty;
+
     public async Task InitializeAsync()
     {
         Enabled = string.Equals(
@@ -89,6 +95,12 @@ public sealed class PlatformPostgresFixture : IAsyncLifetime
         {
             await db.Database.MigrateAsync();
         }
+
+        AppConnectionString = new NpgsqlConnectionStringBuilder(AdminConnectionString)
+        {
+            Username = Environment.GetEnvironmentVariable("COST_PG_APP_USERNAME") ?? "app",
+            Password = Environment.GetEnvironmentVariable("COST_PG_APP_PASSWORD") ?? "app_dev_pw"
+        }.ConnectionString;
 
         // The extensions are created on an already-open connection whose type catalogue predates them.
         NpgsqlConnection.ClearAllPools();
