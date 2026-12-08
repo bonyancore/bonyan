@@ -28,6 +28,9 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
     public string? DefaultUnitCode { get; private set; }
     public bool IsTimeRelated { get; private set; }
     public Guid? ResponsibleUserId { get; private set; }
+
+    /// <summary>Set when a trade template created the work package; part of the apply key (BR-COR-32).</summary>
+    public Guid? TemplateItemId { get; private set; }
     public WorkPackageStatus Status { get; private set; }
 
     // IConcurrencyVersioned
@@ -59,7 +62,8 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
         Guid? zoneId = null,
         Guid? parentId = null,
         string? defaultUnitCode = null,
-        Guid? responsibleUserId = null)
+        Guid? responsibleUserId = null,
+        Guid? templateItemId = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("WorkPackageId cannot be empty.", nameof(id));
@@ -93,6 +97,7 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
             DefaultUnitCode = string.IsNullOrWhiteSpace(defaultUnitCode) ? null : defaultUnitCode.Trim(),
             IsTimeRelated = isTimeRelated,
             ResponsibleUserId = responsibleUserId,
+            TemplateItemId = templateItemId,
             Status = InitialStatusFor(projectStatus)
         };
     }

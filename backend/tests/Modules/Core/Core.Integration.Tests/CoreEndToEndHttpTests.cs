@@ -693,7 +693,8 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             CorePermissions.ProjectManage,
             CorePermissions.WorkPackageView,
             CorePermissions.WorkPackageManage,
-            CorePermissions.PartyCreate);
+            CorePermissions.PartyCreate,
+            CorePermissions.ProjectActivateOverride);
 
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -783,7 +784,8 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             $"/api/v1/core/projects/{createdProject.Id}/activate");
         validActivateReq.Headers.TryAddWithoutValidation("If-Match", initialProjectEtag!);
         validActivateReq.Content = JsonContent.Create(
-            new ActivateProjectRequest(DateOnly.FromDateTime(DateTime.UtcNow.Date)));
+            new ActivateProjectRequest(
+            DateOnly.FromDateTime(DateTime.UtcNow.Date), "work packages follow", Override: true));
 
         var validActivateResp = await client.SendAsync(validActivateReq);
         Assert.Equal(HttpStatusCode.OK, validActivateResp.StatusCode);
@@ -796,7 +798,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             "/api/v1/core/work-packages",
             new CreateWorkPackageRequest(
                 ProjectId: createdProject.Id,
-                TradeId: Guid.NewGuid(),
+                TradeId: await TestTrades.AddAsync(factory.Services, tenantId, "CIV"),
                 NameAr: "أعمال الحفر",
                 NameEn: "Excavation Works",
                 ProgressMethod: "quantity",
@@ -805,7 +807,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, createWpResp.StatusCode);
         var createdWp = await createWpResp.Content.ReadFromJsonAsync<WorkPackageSummary>();
         Assert.NotNull(createdWp);
-        Assert.Equal("PRJ-0001-WP-001", createdWp.Code);
+        Assert.Equal("CIV", createdWp.Code);
         Assert.Equal("active", createdWp.Status);
         var wpEtag = createWpResp.Headers.ETag?.Tag;
         Assert.Equal(ETagHelper.ToETag(createdWp.RowVersion), wpEtag);

@@ -41,6 +41,16 @@
         "archived",
         null
       ]
+    },
+    "costCodeIds": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
     }
   },
   "required": [

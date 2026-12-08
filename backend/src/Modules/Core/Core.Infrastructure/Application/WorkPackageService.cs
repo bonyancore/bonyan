@@ -82,8 +82,6 @@ internal sealed class WorkPackageService(
 
         try
         {
-            // Generate work package code (format: ProjectCode-WP-001)
-            // Note: This is a simplified version. Real implementation might need numbering series.
             var project = await db.Projects
                 .AsNoTracking()
                 .SingleAsync(p => p.Id == request.ProjectId, ct)
@@ -104,11 +102,7 @@ internal sealed class WorkPackageService(
                     .ConfigureAwait(false);
             }
 
-            var workPackageCount = await db.WorkPackages
-                .CountAsync(wp => wp.ProjectId == request.ProjectId, ct)
-                .ConfigureAwait(false);
-
-            var workPackageCode = $"{project.Code}-WP-{workPackageCount + 1:D3}";
+            var workPackageCode = await AllocateCode(project, request, ct).ConfigureAwait(false);
 
             // Parse enums
             ProgressMethod progressMethod;
@@ -186,6 +180,81 @@ internal sealed class WorkPackageService(
         {
             return Result.Failure<WorkPackageSummary>(DuplicateError());
         }
+    }
+
+    public async Task<Result<WorkPackageCostCodesResponse>> SetCostCodesAsync(
+        Guid id,
+        Guid actorId,
+        SetWorkPackageCostCodesRequest request,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<WorkPackageCostCodesResponse>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var ids = (request.CostCodeIds ?? []).Distinct().ToArray();
+        if (request.DefaultCostCodeId is { } defaultId && !ids.Contains(defaultId))
+        {
+            return Result.Failure<WorkPackageCostCodesResponse>(Error.Validation(
+                CoreErrorCodes.CostCodeNotAllowedForWorkPackage, "The default cost code must be one of the list."));
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        var workPackage = await db.WorkPackages.SingleOrDefaultAsync(w => w.Id == id, ct).ConfigureAwait(false);
+        if (workPackage is null)
+        {
+            return Result.Failure<WorkPackageCostCodesResponse>(Error.NotFound(
+                CoreErrorCodes.WorkPackageNotFound, "Work package not found."));
+        }
+
+        if (workPackage.Status == WorkPackageStatus.Archived)
+        {
+            return Result.Failure<WorkPackageCostCodesResponse>(Error.Validation(
+                CoreErrorCodes.WorkPackageInvalidTransition, "An archived work package is read-only."));
+        }
+
+        // BR-COR-21: only active postable codes of the work package's trade, or shared ones.
+        var allowed = await db.CostCodes
+            .CountAsync(c => ids.Contains(c.Id) && c.IsActive && c.IsPostable
+                && (c.TradeId == null || c.TradeId == workPackage.TradeId), ct)
+            .ConfigureAwait(false);
+        if (allowed != ids.Length)
+        {
+            return Result.Failure<WorkPackageCostCodesResponse>(Error.Validation(
+                CoreErrorCodes.CostCodeNotAllowedForWorkPackage,
+                "Every cost code must be active, postable and belong to the work package's trade or to none."));
+        }
+
+        var existing = await db.WorkPackageCostCodes.Where(l => l.WorkPackageId == id)
+            .ToListAsync(ct).ConfigureAwait(false);
+        db.WorkPackageCostCodes.RemoveRange(existing);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        db.WorkPackageCostCodes.AddRange(ids.Select(costCodeId => WorkPackageCostCode.Create(
+            Guid.CreateVersion7(), tenantContext.Current, id, costCodeId, costCodeId == request.DefaultCostCodeId)));
+
+        workPackage.UpdatedAt = clock.UtcNow.UtcDateTime;
+        workPackage.UpdatedBy = actorId;
+        await outbox.PublishAsync(
+                new WorkPackageUpdatedV1(
+                    WorkPackageId: workPackage.Id,
+                    ProjectId: workPackage.ProjectId,
+                    ChangedFields: ["costCodes"],
+                    Status: workPackage.Status.ToDbValue(),
+                    PreviousStatus: null,
+                    CostCodeIds: ids),
+                projectId: workPackage.ProjectId,
+                actorId: actorId,
+                cancellationToken: ct)
+            .ConfigureAwait(false);
+
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+        return Result.Success(new WorkPackageCostCodesResponse(id, ids, request.DefaultCostCodeId));
     }
 
     public async Task<Result<WorkPackagePage>> ListAsync(
@@ -287,16 +356,17 @@ internal sealed class WorkPackageService(
                 id, expectedRowVersion,
                 wp => wp.UpdateDetails(request.NameAr, request.NameEn, request.DefaultUnitCode, request.ResponsibleUserId),
                 requireOpenProject: false,
-                publish: (wp, previous, token) => outbox.PublishAsync(
+                publish: async (wp, previous, token) => await outbox.PublishAsync(
                     new WorkPackageUpdatedV1(
                         WorkPackageId: wp.Id,
                         ProjectId: wp.ProjectId,
                         ChangedFields: [.. changed],
                         Status: wp.Status.ToDbValue(),
-                        PreviousStatus: null),
+                        PreviousStatus: null,
+                        CostCodeIds: await CostCodeIds(wp.Id, token).ConfigureAwait(false)),
                     projectId: wp.ProjectId,
                     actorId: actorId,
-                    cancellationToken: token),
+                    cancellationToken: token).ConfigureAwait(false),
                 actorId: actorId,
                 ct: ct)
             .ConfigureAwait(false);
@@ -448,16 +518,47 @@ internal sealed class WorkPackageService(
             .ConfigureAwait(false);
     }
 
-    private Task PublishStatusUpdated(WorkPackage wp, WorkPackageStatus previous, CancellationToken ct) =>
-        outbox.PublishAsync(
+    private async Task PublishStatusUpdated(WorkPackage wp, WorkPackageStatus previous, CancellationToken ct) =>
+        await outbox.PublishAsync(
             new WorkPackageUpdatedV1(
                 WorkPackageId: wp.Id,
                 ProjectId: wp.ProjectId,
                 ChangedFields: ["status"],
                 Status: wp.Status.ToDbValue(),
-                PreviousStatus: previous.ToDbValue()),
+                PreviousStatus: previous.ToDbValue(),
+                CostCodeIds: await CostCodeIds(wp.Id, ct).ConfigureAwait(false)),
             projectId: wp.ProjectId,
-            cancellationToken: ct);
+            cancellationToken: ct).ConfigureAwait(false);
+
+    private Task<Guid[]> CostCodeIds(Guid workPackageId, CancellationToken ct) =>
+        db.WorkPackageCostCodes
+            .Where(c => c.WorkPackageId == workPackageId)
+            .Select(c => c.CostCodeId)
+            .ToArrayAsync(ct);
+
+    // BR-COR-19: <zoneCode>-<tradeCode>. The trade was validated before this is called.
+    private async Task<string> AllocateCode(Project project, CreateWorkPackageRequest request, CancellationToken ct)
+    {
+        var taken = (await db.WorkPackages
+                .Where(w => w.ProjectId == project.Id)
+                .Select(w => w.Code)
+                .ToListAsync(ct)
+                .ConfigureAwait(false))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var tradeCode = await db.Trades
+            .Where(t => t.Id == request.TradeId)
+            .Select(t => t.Code)
+            .SingleAsync(ct)
+            .ConfigureAwait(false);
+
+        var zoneCode = request.ZoneId is { } zoneId
+            ? await db.Zones.Where(z => z.Id == zoneId).Select(z => z.Code).SingleOrDefaultAsync(ct)
+                .ConfigureAwait(false)
+            : null;
+
+        return WorkPackageCodes.Next(tradeCode, zoneCode, taken);
+    }
 
     private async Task<Result<WorkPackageSummary>> ExecuteLifecycleAction(
         Guid workPackageId,
@@ -568,6 +669,21 @@ internal sealed class WorkPackageService(
                 return Error.Validation(
                     CoreErrorCodes.WorkPackageZoneInvalid, "The zone does not exist in this project or is archived.");
             }
+        }
+
+        var tradeEnabled = await db.Trades
+            .Where(t => t.Id == request.TradeId)
+            .Select(t => (bool?)t.IsEnabled)
+            .SingleOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+        if (tradeEnabled is null)
+        {
+            return Error.Validation(CoreErrorCodes.TradeNotFound, "The trade does not exist.");
+        }
+
+        if (tradeEnabled is false)
+        {
+            return Error.Validation(CoreErrorCodes.TradeDisabled, "The trade is disabled.");
         }
 
         if (request.ParentId is { } parentId)

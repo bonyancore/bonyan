@@ -22,14 +22,26 @@ public static class ProcurementInfrastructureRegistration
         IConfiguration config)
     {
         services.AddPersistenceInfrastructure();
+        services.AddHttpContextAccessor();
+        services.AddHttpClient("procurement.core_party_api");
+        services.AddScoped<ICorePartyApiClient, CorePartyApiClient>();
 
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
+        services.AddScoped<ISupplierProfileService, SupplierProfileService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, ApprovalOutcomeConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<SiteRequestConfirmedV1>, SiteRequestConfirmedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<WorkPackageCreatedV1>, WorkPackageCreatedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PartyCreatedV1>, SupplierPartyCreatedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PartyUpdatedV1>, SupplierPartyUpdatedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PartyBlockedV1>, SupplierPartyBlockedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PartyUnblockedV1>, SupplierPartyUnblockedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IOutboxEventTypeRegistration, ProcurementOutboxEventTypeRegistration>());
 

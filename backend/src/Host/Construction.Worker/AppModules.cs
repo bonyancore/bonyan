@@ -8,6 +8,7 @@ using Construction.Platform.Infrastructure.Jobs.Runner;
 using Construction.Cost;
 using Construction.Procurement;
 using Construction.Planning;
+using Construction.Docs;
 using Construction.Worker.Integration;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +28,7 @@ internal static class AppModules
         services.AddModule<CoreModule>(config);
         services.AddModule<CostModule>(config);
         services.AddModule<PlanningModule>(config);
+        services.AddModule<DocsModule>(config);
 
         var modules = PlatformInfrastructureRegistration.BindModuleOptions(config);
         if (modules.Platform)
