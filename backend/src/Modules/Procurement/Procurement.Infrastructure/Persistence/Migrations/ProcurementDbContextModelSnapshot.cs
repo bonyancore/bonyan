@@ -24,6 +24,335 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClientRef")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_ref");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DeliveryNoteNo")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("delivery_note_no");
+
+                    b.Property<DateTimeOffset?>("DeviceCapturedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("device_captured_at");
+
+                    b.Property<string>("GrnNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("grn_number");
+
+                    b.Property<string>("OverToleranceReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("over_tolerance_reason");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid?>("PostedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("posted_by");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<Guid>("PurchaseOrderVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_version_id");
+
+                    b.Property<DateOnly>("ReceiptDate")
+                        .HasColumnType("date")
+                        .HasColumnName("receipt_date");
+
+                    b.Property<Guid>("ReceivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("received_by");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reversal_reason");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reversed_at");
+
+                    b.Property<Guid?>("ReversedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversed_by");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid?>("SiteZoneId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_zone_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("VehicleRef")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("vehicle_ref");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goods_receipts");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_goods_receipts_tenant_id");
+
+                    b.HasIndex("TenantId", "ClientRef")
+                        .IsUnique()
+                        .HasDatabaseName("ux_goods_receipts_tenant_client_ref");
+
+                    b.HasIndex("TenantId", "GrnNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_goods_receipts_tenant_number")
+                        .HasFilter("grn_number IS NOT NULL");
+
+                    b.HasIndex("TenantId", "PurchaseOrderVersionId")
+                        .HasDatabaseName("ix_goods_receipts_tenant_id_purchase_order_version_id");
+
+                    b.HasIndex("TenantId", "ProjectId", "ReceiptDate")
+                        .HasDatabaseName("ix_goods_receipts_tenant_project_date");
+
+                    b.HasIndex("TenantId", "PurchaseOrderId", "Status")
+                        .HasDatabaseName("ix_goods_receipts_tenant_po_status");
+
+                    b.HasIndex("TenantId", "SupplierId", "DeliveryNoteNo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_goods_receipts_tenant_supplier_delivery_note_posted")
+                        .HasFilter("status = 'posted' AND delivery_note_no IS NOT NULL");
+
+                    b.ToTable("goods_receipts", "procurement", t =>
+                        {
+                            t.HasCheckConstraint("ck_goods_receipts_dates", "receipt_date <= CURRENT_DATE");
+
+                            t.HasCheckConstraint("ck_goods_receipts_status", "status IN ('draft', 'posted', 'cancelled', 'reversed')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceiptAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<Guid>("GoodsReceiptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_id");
+
+                    b.Property<Guid?>("GoodsReceiptLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_line_id");
+
+                    b.Property<string>("GpsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("gps_json");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("TakenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("taken_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goods_receipt_attachments");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_goods_receipt_attachments_tenant_id");
+
+                    b.HasIndex("TenantId", "GoodsReceiptLineId")
+                        .HasDatabaseName("ix_goods_receipt_attachments_tenant_id_goods_receipt_line_id");
+
+                    b.HasIndex("TenantId", "GoodsReceiptId", "Kind")
+                        .HasDatabaseName("ix_goods_receipt_attachments_tenant_receipt_kind");
+
+                    b.ToTable("goods_receipt_attachments", "procurement");
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceiptLine", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("GoodsReceiptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("AcceptedAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("accepted_amount");
+
+                    b.Property<decimal>("AcceptedQty")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("accepted_qty");
+
+                    b.Property<decimal?>("AcceptedUnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("accepted_unit_price");
+
+                    b.Property<string>("BatchRef")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("batch_ref");
+
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("condition");
+
+                    b.Property<decimal>("ConversionFactor")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("conversion_factor");
+
+                    b.Property<decimal>("DeliveredQty")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("delivered_qty");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expiry_date");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("OriginalUnitCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("original_unit_code");
+
+                    b.Property<Guid>("PurchaseOrderLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_line_id");
+
+                    b.Property<int>("PurchaseOrderLineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("purchase_order_line_no");
+
+                    b.Property<decimal>("RejectedQty")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("rejected_qty");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<string>("ToleranceDecision")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tolerance_decision");
+
+                    b.Property<string>("UnitCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("unit_code");
+
+                    b.HasKey("TenantId", "GoodsReceiptId", "Id")
+                        .HasName("pk_goods_receipt_lines");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_goods_receipt_lines_tenant_id");
+
+                    b.HasIndex("TenantId", "PurchaseOrderLineId")
+                        .HasDatabaseName("ix_goods_receipt_lines_tenant_po_line");
+
+                    b.HasIndex("TenantId", "GoodsReceiptId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_goods_receipt_lines_tenant_receipt_line_no");
+
+                    b.ToTable("goods_receipt_lines", "procurement", t =>
+                        {
+                            t.HasCheckConstraint("ck_goods_receipt_lines_amounts", "accepted_unit_price IS NULL OR accepted_unit_price >= 0");
+
+                            t.HasCheckConstraint("ck_goods_receipt_lines_quantities", "line_no > 0 AND delivered_qty > 0 AND accepted_qty >= 0 AND rejected_qty >= 0 AND accepted_qty + rejected_qty = delivered_qty AND conversion_factor > 0");
+
+                            t.HasCheckConstraint("ck_goods_receipt_lines_tolerance_decision", "tolerance_decision IN ('within', 'over_accepted_with_permission', 'under_noted')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrder", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1335,6 +1664,301 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.SupplierInvoices.SupplierInvoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AmountPaid")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount_paid");
+
+                    b.Property<Guid?>("ApprovalInstanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approval_instance_id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("DeductionAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("deduction_amount");
+
+                    b.Property<string>("DisputeReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("dispute_reason");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<DateOnly>("InvoiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("invoice_date");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("invoice_number");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<Guid?>("PurchaseOrderVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_version_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<decimal>("SubtotalAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("subtotal_amount");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<string>("SupplierInvoiceNumber")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("supplier_invoice_number");
+
+                    b.Property<string>("SupplierInvoiceNumberNormalized")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("supplier_invoice_number_normalized");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("total_amount");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_invoices");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_supplier_invoices_tenant_id");
+
+                    b.HasIndex("TenantId", "InvoiceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_invoices_tenant_number")
+                        .HasFilter("invoice_number IS NOT NULL");
+
+                    b.HasIndex("TenantId", "PurchaseOrderId")
+                        .HasDatabaseName("ix_supplier_invoices_tenant_id_purchase_order_id");
+
+                    b.HasIndex("TenantId", "PurchaseOrderVersionId")
+                        .HasDatabaseName("ix_supplier_invoices_tenant_id_purchase_order_version_id");
+
+                    b.HasIndex("TenantId", "SupplierId", "SupplierInvoiceNumberNormalized")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_invoices_tenant_supplier_number");
+
+                    b.HasIndex("TenantId", "ProjectId", "Status", "InvoiceDate")
+                        .HasDatabaseName("ix_supplier_invoices_tenant_project_status_date");
+
+                    b.ToTable("supplier_invoices", "procurement", t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_invoices_amounts", "subtotal_amount >= 0 AND tax_amount >= 0 AND deduction_amount >= 0 AND total_amount >= 0 AND amount_paid >= 0 AND amount_paid <= total_amount");
+
+                            t.HasCheckConstraint("ck_supplier_invoices_dates", "due_date >= invoice_date");
+
+                            t.HasCheckConstraint("ck_supplier_invoices_status", "status IN ('draft', 'matched', 'requires_review', 'disputed', 'pending_approval', 'approved', 'posted', 'cancelled', 'reversed')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.SupplierInvoices.SupplierInvoiceLine", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("SupplierInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_invoice_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AccruedAmountMatched")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("accrued_amount_matched");
+
+                    b.Property<decimal>("AmountVariance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount_variance");
+
+                    b.Property<decimal>("ConversionFactor")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("conversion_factor");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("LineAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("line_amount");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("MatchResult")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("match_result");
+
+                    b.Property<decimal>("MatchableQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("matchable_quantity");
+
+                    b.Property<string>("OriginalUnitCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("original_unit_code");
+
+                    b.Property<decimal?>("PriceVariancePct")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("price_variance_pct");
+
+                    b.Property<Guid>("PurchaseOrderLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_line_id");
+
+                    b.Property<int>("PurchaseOrderLineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("purchase_order_line_no");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("QuantityVariance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity_variance");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxRatePct")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("tax_rate_pct");
+
+                    b.Property<string>("UnitCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("unit_code");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("unit_price");
+
+                    b.HasKey("TenantId", "SupplierInvoiceId", "Id")
+                        .HasName("pk_supplier_invoice_lines");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_supplier_invoice_lines_tenant_id");
+
+                    b.HasIndex("TenantId", "PurchaseOrderLineId")
+                        .HasDatabaseName("ix_supplier_invoice_lines_tenant_id_purchase_order_line_id");
+
+                    b.HasIndex("TenantId", "SupplierInvoiceId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_supplier_invoice_lines_tenant_invoice_line_no");
+
+                    b.ToTable("supplier_invoice_lines", "procurement", t =>
+                        {
+                            t.HasCheckConstraint("ck_supplier_invoice_lines_match_result", "match_result IN ('matched', 'within_tolerance', 'qty_over_received', 'qty_over_ordered', 'no_receipt', 'receipt_not_accepted', 'price_variance', 'unordered_item')");
+
+                            t.HasCheckConstraint("ck_supplier_invoice_lines_values", "line_no > 0 AND quantity > 0 AND conversion_factor > 0 AND unit_price >= 0 AND tax_rate_pct BETWEEN 0 AND 100 AND line_amount >= 0 AND tax_amount >= 0 AND matchable_quantity >= 0 AND accrued_amount_matched >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Procurement.Core.Domain.Suppliers.SupplierProfile", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1591,6 +2215,61 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                     b.ToTable("rm_work_packages", "procurement");
                 });
 
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceipt", b =>
+                {
+                    b.HasOne("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipts_purchase_orders_tenant_id_purchase_order_id");
+
+                    b.HasOne("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrderVersion", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PurchaseOrderVersionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipts_purchase_order_versions_tenant_id_purchase_o");
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceiptAttachment", b =>
+                {
+                    b.HasOne("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceipt", null)
+                        .WithMany("Attachments")
+                        .HasForeignKey("TenantId", "GoodsReceiptId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_attachments_goods_receipts_tenant_id_goods_re");
+
+                    b.HasOne("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceiptLine", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "GoodsReceiptLineId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_goods_receipt_attachments_goods_receipt_lines_tenant_id_goo");
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceiptLine", b =>
+                {
+                    b.HasOne("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceipt", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("TenantId", "GoodsReceiptId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_lines_goods_receipts_tenant_id_goods_receipt_");
+
+                    b.HasOne("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrderLine", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PurchaseOrderLineId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_lines_purchase_order_lines_tenant_id_purchase");
+                });
+
             modelBuilder.Entity("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrderDeliverySlot", b =>
                 {
                     b.HasOne("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrderLine", null)
@@ -1714,6 +2393,49 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_rfq_lines_rfqs_tenant_id_rfq_id");
                 });
 
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.SupplierInvoices.SupplierInvoice", b =>
+                {
+                    b.HasOne("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_invoices_purchase_orders_tenant_id_purchase_order_");
+
+                    b.HasOne("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrderVersion", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PurchaseOrderVersionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_invoices_purchase_order_versions_tenant_id_purchas");
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.SupplierInvoices.SupplierInvoiceLine", b =>
+                {
+                    b.HasOne("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrderLine", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PurchaseOrderLineId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_invoice_lines_purchase_order_lines_tenant_id_purch");
+
+                    b.HasOne("Construction.Procurement.Core.Domain.SupplierInvoices.SupplierInvoice", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("TenantId", "SupplierInvoiceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_invoice_lines_supplier_invoices_tenant_id_supplier");
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceipt", b =>
+                {
+                    b.Navigation("Attachments");
+
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrder", b =>
                 {
                     b.Navigation("Versions");
@@ -1753,6 +2475,11 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                     b.Navigation("Lines");
 
                     b.Navigation("Quotes");
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.SupplierInvoices.SupplierInvoice", b =>
+                {
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

@@ -20,7 +20,19 @@ public sealed class ProcurementModule : IModule
         new(PurchaseRequestPermissions.ViewPrice, "View estimated purchase prices"),
         new(SupplierPermissions.View, "View supplier profiles"),
         new(SupplierPermissions.Manage, "Manage supplier profiles"),
-        new(SupplierPermissions.OverrideStatus, "Override supplier status restrictions")
+        new(SupplierPermissions.OverrideStatus, "Override supplier status restrictions"),
+        new(GoodsReceiptPermissions.Create, "Create goods receipt drafts"),
+        new(GoodsReceiptPermissions.View, "View goods receipts"),
+        new(GoodsReceiptPermissions.Edit, "Edit goods receipt drafts"),
+        new(GoodsReceiptPermissions.Post, "Post goods receipts"),
+        new(GoodsReceiptPermissions.Reverse, "Reverse posted goods receipts"),
+        new(GoodsReceiptPermissions.AcceptOverTolerance, "Accept deliveries over PO tolerance"),
+        new(SupplierInvoicePermissions.Create, "Register supplier invoices"),
+        new(SupplierInvoicePermissions.View, "View supplier invoices"),
+        new(SupplierInvoicePermissions.Match, "Match supplier invoices"),
+        new(SupplierInvoicePermissions.Dispute, "Dispute supplier invoices"),
+        new(SupplierInvoicePermissions.Approve, "Submit invoices for approval"),
+        new(SupplierInvoicePermissions.Post, "Post approved supplier invoices")
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>
@@ -37,5 +49,7 @@ public sealed class ProcurementModule : IModule
     {
         app.MapPurchaseRequestEndpoints();
         app.MapSupplierEndpoints();
+        app.MapGoodsReceiptEndpoints();
+        app.MapSupplierInvoiceEndpoints();
     }
 }
