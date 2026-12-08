@@ -243,6 +243,79 @@ namespace Construction.Cost.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Cost.Core.Domain.EarnedValue.VerifiedProgressPoint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<DateOnly>("AsOfDate")
+                        .HasColumnType("date")
+                        .HasColumnName("as_of_date");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<decimal>("Percentage")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("percentage");
+
+                    b.Property<Guid>("ProgressRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("progress_record_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid?>("SupersedesProgressRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supersedes_progress_record_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WorkPackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_package_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_wp_progress_points");
+
+                    b.HasIndex("TenantId", "EventId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_wp_progress_points_tenant_event");
+
+                    b.HasIndex("TenantId", "ProgressRecordId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ux_wp_progress_points_tenant_record_version");
+
+                    b.HasIndex("TenantId", "WorkPackageId", "AsOfDate")
+                        .HasDatabaseName("ix_wp_progress_points_tenant_wp_as_of_date");
+
+                    b.ToTable("wp_progress_points", "cost", t =>
+                        {
+                            t.HasCheckConstraint("ck_wp_progress_points_percentage", "percentage BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_wp_progress_points_version", "version >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Cost.Core.Domain.Ledger.CostEntry", b =>
                 {
                     b.Property<Guid>("Id")

@@ -1,4 +1,5 @@
 using Construction.Cost.Core.Domain.Budgets;
+using Construction.Cost.Core.Domain.EarnedValue;
 using Construction.Cost.Core.Domain.Ledger;
 using Construction.Cost.Core.Domain.Periods;
 using Construction.Kernel.Tenancy;
@@ -21,6 +22,7 @@ public sealed class CostDbContext(DbContextOptions<CostDbContext> options, ITena
     // CST-202. The ledger is append-only and its suspense table parks postings a closed period refused.
     public DbSet<CostEntry> Entries => Set<CostEntry>();
     public DbSet<PostingSuspense> PostingSuspenses => Set<PostingSuspense>();
+    public DbSet<VerifiedProgressPoint> VerifiedProgressPoints => Set<VerifiedProgressPoint>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
