@@ -1,113 +1,156 @@
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Events;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Parties;
-using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Messaging;
+using Construction.Platform.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Construction.Core.Infrastructure.Application;
 
+/// <summary>
+/// 107-B. Account number / IBAN / SWIFT are never edited in place: a change is a new row
+/// (<c>pending_verification</c>, <c>replaces_id = old</c>). The old row stays <c>verified</c> until the new one is verified (BR-COR-26).
+/// </summary>
 internal sealed class PartyBankAccountService(
     CoreDbContext db,
     ISecretProtector protector,
-    IClock clock,
+    IFileEvidenceGateway files,
+    IOutbox outbox,
     ITenantContext tenant) : IPartyBankAccountService
 {
-    public async Task<Result<PartyBankAccountSummary>> AddAsync(
-        Guid partyId, Guid actor, AddPartyBankAccountRequest request, CancellationToken ct = default)
+    public async Task<Result<IReadOnlyList<BankAccountSummary>>> ListAsync(
+        Guid partyId, bool revealAccountNo, CancellationToken ct = default)
     {
-        if (actor == Guid.Empty) return Fail(CoreErrorCodes.PartyRequired, "A valid actor is required.");
-        if (!tenant.HasTenant) return Result.Failure<PartyBankAccountSummary>(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
+        if (!await db.Parties.AsNoTracking().AnyAsync(x => x.Id == partyId, ct).ConfigureAwait(false))
+            return Result.Failure<IReadOnlyList<BankAccountSummary>>(
+                Error.NotFound(CoreErrorCodes.PartyNotFound, "Party not found."));
 
-        // Real ISO 13616 mod-97 validation. A malformed IBAN is rejected before it can be stored.
-        if (!IbanValidator.TryNormalize(request.Iban, out var normalizedIban))
-            return Fail("core.party_bank_account_iban_invalid", "The IBAN failed its mod-97 check digit validation.");
+        var rows = await db.PartyBankAccounts.AsNoTracking()
+            .Where(x => x.PartyId == partyId).OrderBy(x => x.CreatedAt).ToListAsync(ct).ConfigureAwait(false);
+        return Result.Success<IReadOnlyList<BankAccountSummary>>(rows.Select(a => ToSummary(a, revealAccountNo)).ToList());
+    }
+
+    public async Task<Result<BankAccountSummary>> CreateAsync(
+        Guid partyId, Guid actorId, CreateBankAccountRequest request, CancellationToken ct = default)
+    {
+        if (actorId == Guid.Empty) return Fail(CoreErrorCodes.PartyRequired, "A valid actor is required.");
+        if (!tenant.HasTenant) return NoTenant();
+
+        var iban = string.IsNullOrWhiteSpace(request.Iban) ? null : request.Iban.Replace(" ", "");
+        var accountNo = string.IsNullOrWhiteSpace(request.AccountNo) ? null : request.AccountNo.Trim();
+        if (iban is null && accountNo is null)
+            return Fail("core.party_bank_account_number_required", "An account number or an IBAN is required.");
+        if (string.IsNullOrWhiteSpace(request.Currency))
+            return Fail("core.party_bank_currency_required", "Currency is required.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         try
         {
-            var party = await db.Parties.Include(x => x.BankAccounts)
-                .SingleOrDefaultAsync(x => x.Id == partyId, ct).ConfigureAwait(false);
-            if (party is null) return Fail(CoreErrorCodes.PartyNotFound, "Party not found.", conflict: true);
+            var party = await db.Parties.AsNoTracking().SingleOrDefaultAsync(x => x.Id == partyId, ct).ConfigureAwait(false);
+            if (party is null) return Result.Failure<BankAccountSummary>(Error.NotFound(CoreErrorCodes.PartyNotFound, "Party not found."));
+            if (party.Status == PartyStatus.Merged) return Fail("core.party_already_merged", "A merged party is read-only.");
 
-            var encrypted = protector.Protect(normalizedIban);
-            var masked = IbanValidator.Mask(normalizedIban);
-            var hash = protector.Fingerprint(normalizedIban);
+            if (request.BankPartyId is { } bankPartyId)
+            {
+                var isBank = await db.PartyRoles.AnyAsync(
+                    r => r.PartyId == bankPartyId && r.Role == PartyRoleType.Bank, ct).ConfigureAwait(false);
+                if (!isBank) return Fail("core.party_bank_party_invalid", "The bank party must exist and hold the 'bank' role.");
+            }
 
-            var accountId = Guid.CreateVersion7();
-            party.AddBankAccount(accountId, request.BankName, request.BranchName, request.AccountName,
-                request.Currency, encrypted, masked, hash);
+            if (request.ReplacesId is { } replacesId)
+            {
+                var old = await db.PartyBankAccounts.AsNoTracking()
+                    .SingleOrDefaultAsync(x => x.Id == replacesId && x.PartyId == partyId, ct).ConfigureAwait(false);
+                if (old is null || old.Status != BankAccountStatus.Verified)
+                    return Fail("core.party_bank_replaces_invalid", "Only a verified account of the same party can be replaced.");
+            }
 
-            if (request.EvidenceFileId is { } fileId) party.AttachBankAccountEvidence(accountId, fileId);
+            var account = PartyBankAccount.Create(
+                Guid.CreateVersion7(), tenant.Current, partyId, request.BankName, request.AccountName, request.Currency,
+                request.BankPartyId, request.Branch,
+                accountNo is null ? null : protector.Protect(accountNo),
+                accountNo is null ? null : protector.Fingerprint(accountNo),
+                iban, request.Swift, request.IsPrimary, request.ReplacesId);
+            account.CreatedBy = actorId; // separation of duties on verify compares against it
 
-            Stamp(party, actor);
+            db.PartyBankAccounts.Add(account);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
 
-            var created = party.BankAccounts.Single(x => x.Id == accountId);
-            return Result.Success(ToSummary(created));
+            // BR-COR-27: the account name should resemble the party's legal name. A warning, never an error.
+            var summary = ToSummary(account, reveal: false);
+            if (!AccountNameMatchesParty(request.AccountName, party))
+                summary = summary with { Warnings = ["core.party_bank_account_name_mismatch"] };
+            return Result.Success(summary);
         }
         catch (DomainRuleViolation ex)
         {
             await tx.RollbackAsync(ct).ConfigureAwait(false);
             return Fail(ex.Code, ex.Message);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" })
         {
             await tx.RollbackAsync(ct).ConfigureAwait(false);
-            return Fail("core.party_bank_account_duplicate", "This bank account already exists for the tenant.", conflict: true);
+            return Result.Failure<BankAccountSummary>(Error.Conflict(
+                "core.party_bank_account_duplicate", "This bank account already exists for the party."));
         }
     }
 
-    public async Task<Result<PartyBankAccountSummary>> VerifyAsync(
-        Guid partyId, Guid accountId, Guid actor, CancellationToken ct = default)
-        => await Mutate(partyId, accountId, actor, (p, a) => p.VerifyBankAccount(a, actor, clock.UtcNow.UtcDateTime), ct);
-
-    public async Task<Result<PartyBankAccountSummary>> RejectAsync(
-        Guid partyId, Guid accountId, Guid actor, string reason, CancellationToken ct = default)
-        => await Mutate(partyId, accountId, actor, (p, a) => p.RejectBankAccount(a, reason), ct);
-
-    public async Task<Result<PartyBankAccountSummary>> SupersedeAsync(
-        Guid partyId, Guid accountId, Guid actor, Guid replacementAccountId, CancellationToken ct = default)
-        => await Mutate(partyId, accountId, actor, (p, a) => p.SupersedeBankAccount(a, replacementAccountId), ct);
-
-    public async Task<Result<IReadOnlyList<PartyBankAccountSummary>>> ListAsync(
-        Guid partyId, CancellationToken ct = default)
+    public async Task<Result<BankAccountSummary>> VerifyAsync(
+        Guid partyId, Guid accountId, Guid actorId, VerifyBankAccountRequest request, DateTimeOffset now,
+        CancellationToken ct = default)
     {
-        var party = await db.Parties.AsNoTracking().Include(x => x.BankAccounts)
-            .SingleOrDefaultAsync(x => x.Id == partyId, ct).ConfigureAwait(false);
-        if (party is null) return FailList(CoreErrorCodes.PartyNotFound, "Party not found.", conflict: true);
-
-        IReadOnlyList<PartyBankAccountSummary> items = party.BankAccounts
-            .OrderBy(x => x.CreatedAt)
-            .Select(ToSummary)
-            .ToArray();
-        return Result.Success(items);
-    }
-
-    private async Task<Result<PartyBankAccountSummary>> Mutate(
-        Guid partyId, Guid accountId, Guid actor,
-        Action<Party, Guid> action, CancellationToken ct)
-    {
-        if (actor == Guid.Empty) return Fail(CoreErrorCodes.PartyRequired, "A valid actor is required.");
-        if (!tenant.HasTenant) return Result.Failure<PartyBankAccountSummary>(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
+        if (actorId == Guid.Empty) return Fail(CoreErrorCodes.PartyRequired, "A valid actor is required.");
+        if (!tenant.HasTenant) return NoTenant();
+        if (!TryParseMethod(request.VerificationMethod, out var method))
+            return Fail("core.party_bank_verification_method_required", "A verification method is required.");
+        if (method is VerificationMethod.BankLetter or VerificationMethod.Document && request.EvidenceFileId is null)
+            return Fail("core.party_bank_evidence_required", "This verification method needs an evidence file.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         try
         {
-            var party = await db.Parties.Include(x => x.BankAccounts)
-                .SingleOrDefaultAsync(x => x.Id == partyId, ct).ConfigureAwait(false);
-            if (party is null) return Fail(CoreErrorCodes.PartyNotFound, "Party not found.", conflict: true);
+            var account = await db.PartyBankAccounts.SingleOrDefaultAsync(
+                x => x.Id == accountId && x.PartyId == partyId, ct).ConfigureAwait(false);
+            if (account is null) return BankNotFound();
 
-            action(party, accountId);
-            Stamp(party, actor);
+            if (request.EvidenceFileId is { } fileId)
+            {
+                var state = await files.GetStateAsync(
+                    db.Database.GetDbConnection(), tx.GetDbTransaction(), fileId, ct).ConfigureAwait(false);
+                if (state is null) return Fail("core.party_bank_evidence_not_found", "The evidence file does not exist in this tenant.");
+                if (!state.IsUsableAsEvidence)
+                    return Fail("core.party_bank_evidence_unusable", "The evidence file must be stored and scanned clean.");
+            }
+
+            account.Verify(actorId, now, method, request.EvidenceFileId);
+
+            // The row being replaced becomes inactive once its replacement is verified.
+            if (account.ReplacesId is { } oldId)
+            {
+                var old = await db.PartyBankAccounts.SingleOrDefaultAsync(x => x.Id == oldId, ct).ConfigureAwait(false);
+                if (old is { Status: BankAccountStatus.Verified }) old.Deactivate();
+            }
+
+            // One verified primary per party and currency.
+            if (account.IsPrimary)
+            {
+                var others = await db.PartyBankAccounts.Where(x =>
+                    x.PartyId == partyId && x.Id != account.Id && x.IsPrimary &&
+                    x.Currency == account.Currency && x.Status == BankAccountStatus.Verified).ToListAsync(ct).ConfigureAwait(false);
+                foreach (var other in others) other.ClearPrimary();
+            }
+
+            outbox.Publish(new PartyBankAccountVerifiedV1(partyId, account.Id, account.Currency, account.IsPrimary), actorId: actorId);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
-
-            return Result.Success(ToSummary(party.BankAccounts.Single(x => x.Id == accountId)));
+            return Result.Success(ToSummary(account, reveal: false));
         }
         catch (DomainRuleViolation ex)
         {
@@ -116,129 +159,90 @@ internal sealed class PartyBankAccountService(
         }
     }
 
-    private void Stamp(Party p, Guid actor)
-    {
-        var now = clock.UtcNow.UtcDateTime;
-        p.UpdatedBy = actor;
-        p.UpdatedAt = now;
-        foreach (var account in p.BankAccounts)
+    public Task<Result<BankAccountSummary>> RejectAsync(
+        Guid partyId, Guid accountId, RejectBankAccountRequest request, CancellationToken ct = default)
+        => Transition(partyId, accountId, a => a.Reject(request.Reason), ct);
+
+    public Task<Result<BankAccountSummary>> DeactivateAsync(Guid partyId, Guid accountId, CancellationToken ct = default)
+        => Transition(partyId, accountId, a => a.Deactivate(), ct, async (a, token) =>
         {
-            account.CreatedBy ??= actor;
-            account.CreatedAt = account.CreatedAt == default ? now : account.CreatedAt;
-            account.UpdatedBy = actor;
-            account.UpdatedAt = now;
-        }
-    }
+            // Plan 107-B: warn when this is the party's last verified account. The plan's second condition,
+            // open payments, lives in Procurement/Cash, which Core cannot query yet, so the warning is raised
+            // on the first condition alone and the caller decides.
+            var otherVerified = await db.PartyBankAccounts.AnyAsync(x =>
+                x.PartyId == partyId && x.Id != a.Id && x.Status == BankAccountStatus.Verified, token).ConfigureAwait(false);
+            return otherVerified ? null : "core.party_bank_last_verified_account";
+        });
 
-    private static PartyBankAccountSummary ToSummary(PartyBankAccount a) => new(
-        a.Id, a.BankName, a.BranchName, a.AccountName, a.Currency, a.MaskedIban, a.Status.ToDbValue(),
-        a.EvidenceFileId, a.VerifiedAt, a.VerifiedBy, a.RejectionReason, a.SupersededByAccountId);
-
-    private static Result<PartyBankAccountSummary> Fail(string code, string message, bool conflict = false)
-        => Result.Failure<PartyBankAccountSummary>(conflict ? Error.Conflict(code, message) : Error.Validation(code, message));
-
-    private static Result<IReadOnlyList<PartyBankAccountSummary>> FailList(string code, string message, bool conflict = false)
-        => Result.Failure<IReadOnlyList<PartyBankAccountSummary>>(conflict ? Error.Conflict(code, message) : Error.Validation(code, message));
-}
-
-internal sealed class PartyMergeService(
-    CoreDbContext db,
-    IClock clock,
-    ITenantContext tenant) : IPartyMergeService
-{
-    public async Task<Result<IReadOnlyList<PartyDuplicateCandidateSummary>>> ListCandidatesAsync(
-        Guid partyId, CancellationToken ct = default)
+    private async Task<Result<BankAccountSummary>> Transition(
+        Guid partyId, Guid accountId, Action<PartyBankAccount> action, CancellationToken ct,
+        Func<PartyBankAccount, CancellationToken, Task<string?>>? warn = null)
     {
-        var rows = await db.PartyDuplicateCandidates.AsNoTracking()
-            .Where(x => x.PrimaryPartyId == partyId || x.CandidatePartyId == partyId)
-            .OrderByDescending(x => x.Score)
-            .Select(x => new PartyDuplicateCandidateSummary(
-                x.Id, x.PrimaryPartyId, x.CandidatePartyId, x.Score, x.ReasonCodes,
-                x.Status.ToDbValue(), x.ReviewedBy, x.ReviewedAt, x.CreatedAt))
-            .ToListAsync(ct).ConfigureAwait(false);
-
-        return Result.Success<IReadOnlyList<PartyDuplicateCandidateSummary>>(rows);
-    }
-
-    public async Task<Result<PartyDuplicateCandidateSummary>> ReviewAsync(
-        Guid candidateId, Guid actor, string decision, CancellationToken ct = default)
-    {
-        if (actor == Guid.Empty) return Fail("A valid actor is required.");
-
-        var candidate = await db.PartyDuplicateCandidates.SingleOrDefaultAsync(x => x.Id == candidateId, ct).ConfigureAwait(false);
-        if (candidate is null) return Fail("Duplicate candidate not found.", conflict: true);
-
+        if (!tenant.HasTenant) return NoTenant();
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         try
         {
-            var now = clock.UtcNow.UtcDateTime;
-            if (string.Equals(decision, "confirm", StringComparison.OrdinalIgnoreCase)) candidate.Confirm(actor, now);
-            else if (string.Equals(decision, "dismiss", StringComparison.OrdinalIgnoreCase)) candidate.Dismiss(actor, now);
-            else return Fail("Decision must be 'confirm' or 'dismiss'.");
-
+            var account = await db.PartyBankAccounts.SingleOrDefaultAsync(
+                x => x.Id == accountId && x.PartyId == partyId, ct).ConfigureAwait(false);
+            if (account is null) return BankNotFound();
+            action(account);
+            var warning = warn is null ? null : await warn(account, ct).ConfigureAwait(false);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            return Result.Success(new PartyDuplicateCandidateSummary(
-                candidate.Id, candidate.PrimaryPartyId, candidate.CandidatePartyId, candidate.Score,
-                candidate.ReasonCodes, candidate.Status.ToDbValue(), candidate.ReviewedBy,
-                candidate.ReviewedAt, candidate.CreatedAt));
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+            var summary = ToSummary(account, reveal: false);
+            return Result.Success(warning is null ? summary : summary with { Warnings = [warning] });
         }
         catch (DomainRuleViolation ex)
         {
-            return Fail(ex.Message);
+            await tx.RollbackAsync(ct).ConfigureAwait(false);
+            return Fail(ex.Code, ex.Message);
         }
+    }
+
+    private static bool TryParseMethod(string? raw, out VerificationMethod method)
+    {
+        method = default;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        try { method = PartyEnumExtensions.ParseVerificationMethod(raw.Trim().ToLowerInvariant()); return true; }
+        catch (ArgumentOutOfRangeException) { return false; }
+    }
+
+    /// <summary>Masked as <c>******1234</c> unless the caller holds core.party.bank_view.</summary>
+    private BankAccountSummary ToSummary(PartyBankAccount a, bool reveal)
+    {
+        string? shown = null;
+        if (a.AccountNo is not null)
+        {
+            var clear = protector.Unprotect(a.AccountNo);
+            shown = reveal ? clear : "******" + (clear.Length <= 4 ? clear : clear[^4..]);
+        }
+        return new BankAccountSummary(a.Id, a.BankName, a.AccountName, a.Currency, shown, a.Iban, a.Swift,
+            a.IsPrimary, a.Status.ToDbValue(), a.ReplacesId);
     }
 
     /// <summary>
-    /// Merges <paramref name="sourcePartyId"/> into <paramref name="targetPartyId"/>: reassigns every
-    /// project whose client is the source, marks the source as merged, and appends the merge log entry.
-    /// All three happen in one transaction.
+    /// BR-COR-27. Compares the normalised account name with the legal name (falling back to the party's
+    /// own names when no legal name is recorded); containment either way counts as a match.
     /// </summary>
-    public async Task<Result<PartyMergeResult>> MergeAsync(
-        Guid sourcePartyId, Guid actor, MergePartyRequest request, CancellationToken ct = default)
+    private static bool AccountNameMatchesParty(string accountName, Party party)
     {
-        if (actor == Guid.Empty) return FailMerge("A valid actor is required.");
-        if (!tenant.HasTenant) return Result.Failure<PartyMergeResult>(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
-        if (request.TargetPartyId == Guid.Empty) return FailMerge("A merge target is required.");
+        var account = PartyNormalization.Name(accountName);
+        if (account.Length == 0) return false;
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
-        try
-        {
-            var source = await db.Parties.SingleOrDefaultAsync(x => x.Id == sourcePartyId, ct).ConfigureAwait(false);
-            var target = await db.Parties.SingleOrDefaultAsync(x => x.Id == request.TargetPartyId, ct).ConfigureAwait(false);
-            if (source is null || target is null) return FailMerge("Party not found.", conflict: true);
+        var candidates = !string.IsNullOrWhiteSpace(party.LegalName)
+            ? new[] { party.LegalName }
+            : new[] { party.NameAr, party.NameEn };
 
-            // Reassign real references that exist in this codebase today: projects point at a client party.
-            var projects = await db.Projects
-                .Where(p => p.ClientPartyId == sourcePartyId)
-                .ToListAsync(ct).ConfigureAwait(false);
-
-            foreach (var project in projects)
-            {
-                project.ReassignClient(target.Id);
-            }
-
-            source.MarkMergedInto(target.Id);
-
-            var now = clock.UtcNow.UtcDateTime;
-            var log = new PartyMergeLog(
-                Guid.CreateVersion7(), tenant.Current, source.Id, target.Id,
-                source.PartyNo, target.PartyNo, request.Reason, projects.Count, actor, now);
-            db.PartyMergeLogs.Add(log);
-
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            await tx.CommitAsync(ct).ConfigureAwait(false);
-
-            return Result.Success(new PartyMergeResult(source.Id, target.Id, projects.Count, now));
-        }
-        catch (DomainRuleViolation ex)
-        {
-            await tx.RollbackAsync(ct).ConfigureAwait(false);
-            return FailMerge(ex.Message);
-        }
+        return candidates
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Select(n => PartyNormalization.Name(n!))
+            .Any(n => n.Length > 0 && (n.Contains(account, StringComparison.Ordinal) || account.Contains(n, StringComparison.Ordinal)));
     }
 
-    private static Result<PartyDuplicateCandidateSummary> Fail(string message, bool conflict = false)
-        => Result.Failure<PartyDuplicateCandidateSummary>(conflict ? Error.Conflict("core.party_duplicate_candidate_not_found", message) : Error.Validation("core.party_duplicate_candidate_invalid", message));
-
-    private static Result<PartyMergeResult> FailMerge(string message, bool conflict = false)
-        => Result.Failure<PartyMergeResult>(conflict ? Error.Conflict("core.party_merge_invalid", message) : Error.Validation("core.party_merge_invalid", message));
+    private static Result<BankAccountSummary> Fail(string code, string message)
+        => Result.Failure<BankAccountSummary>(Error.Validation(code, message));
+    private static Result<BankAccountSummary> BankNotFound()
+        => Result.Failure<BankAccountSummary>(Error.NotFound("core.party_bank_account_not_found", "Bank account not found."));
+    private static Result<BankAccountSummary> NoTenant()
+        => Result.Failure<BankAccountSummary>(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
 }

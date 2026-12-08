@@ -12,6 +12,10 @@ public static class PlanningApiRegistration
         _ = app.MapGroup("/api/v1/planning")
             .WithMetadata(new ModuleCodeEndpointMetadata(ModuleInfo.Code));
         app.MapPlanningEndpoints();
+        app.MapDailyReportEndpoints();
+        app.MapSiteRequestEndpoints();
+        app.MapProgressEntryEndpoints();
+        app.MapWorkPackageStageEndpoints();
         return app;
     }
 }

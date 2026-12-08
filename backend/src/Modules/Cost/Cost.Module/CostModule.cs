@@ -23,6 +23,10 @@ public sealed class CostModule : IModule
         new(CostPermissions.BudgetApprove, "Approve or reject a submitted budget"),
         new(CostPermissions.BudgetImport, "Import budget lines from a spreadsheet"),
         new(CostPermissions.BudgetViewAmounts, "See the money on a budget (amounts are hidden without it)"),
+        new(CostPermissions.PeriodView, "View project cost periods"),
+        new(CostPermissions.PeriodPrepare, "Prepare a cost period for closing"),
+        new(CostPermissions.PeriodClose, "Close a prepared cost period"),
+        new(CostPermissions.PeriodReopen, "Reopen a closed cost period with a reason"),
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>

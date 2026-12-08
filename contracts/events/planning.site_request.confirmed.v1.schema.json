@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SiteRequestConfirmedV1",
+  "description": "Confirmed site request including Procurement draft currency and cost information.",
+  "type": "object",
+  "properties": {
+    "siteRequestId": {"type": "string", "format": "uuid"},
+    "requestNo": {"type": "string"},
+    "requestType": {"enum": ["material", "equipment", "labour"]},
+    "workPackageId": {"type": "string", "format": "uuid"},
+    "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "activityId": {"type": ["string", "null"], "format": "uuid"},
+    "zoneId": {"type": ["string", "null"], "format": "uuid"},
+    "neededByDate": {"type": "string", "format": "date"},
+    "priority": {"enum": ["normal", "urgent"]},
+    "requestedBy": {"type": "string", "format": "uuid"},
+    "confirmedBy": {"type": "string", "format": "uuid"},
+    "budgetStatus": {"enum": ["ok", "warning", "over", "unknown"]},
+    "overBudgetAcknowledged": {"type": "boolean"},
+    "notes": {"type": ["string", "null"]},
+    "lines": {
+      "type": "array", "minItems": 1,
+      "items": {"type": "object", "properties": {
+        "lineId": {"type": "string", "format": "uuid"},
+        "lineNo": {"type": "integer", "minimum": 1},
+        "costCodeId": {"type": "string", "format": "uuid"},
+        "materialId": {"type": ["string", "null"], "format": "uuid"},
+        "itemDescription": {"type": ["string", "null"]},
+        "specification": {"type": ["string", "null"]},
+        "quantity": {"type": "number", "exclusiveMinimum": 0},
+        "estimatedUnitPrice": {"type": "number", "exclusiveMinimum": 0},
+        "unitCode": {"type": "string"},
+        "neededByDate": {"type": "string", "format": "date"},
+        "photoFileIds": {"type": "array", "items": {"type": "string", "format": "uuid"}}
+      }, "required": ["lineId", "lineNo", "costCodeId", "quantity", "unitCode", "neededByDate", "estimatedUnitPrice", "photoFileIds"], "additionalProperties": false}
+    }
+  },
+  "required": ["siteRequestId", "requestNo", "requestType", "workPackageId", "currency", "neededByDate", "priority", "requestedBy", "confirmedBy", "budgetStatus", "overBudgetAcknowledged", "lines"],
+  "additionalProperties": false
+}

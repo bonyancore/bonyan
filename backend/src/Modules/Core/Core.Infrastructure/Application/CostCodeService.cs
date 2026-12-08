@@ -1,11 +1,14 @@
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Events;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.CostCodes;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Core.Infrastructure.Telemetry;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -15,8 +18,181 @@ internal sealed class CostCodeService(
     CoreDbContext db,
     IClock clock,
     ITenantContext tenantContext,
-    ILogger<CostCodeService> logger) : ICostCodeService
+    ILogger<CostCodeService> logger,
+    IOutbox outbox,
+    ReferenceUsageChecker? usageChecker = null) : ICostCodeService
 {
+    private readonly ReferenceUsageChecker _usage = usageChecker ?? ReferenceUsageChecker.None;
+
+    public async Task<Result<IReadOnlyList<ReferenceUsage>>> GetUsageAsync(Guid id, CancellationToken ct = default)
+    {
+        var code = await GetAsync(id, ct).ConfigureAwait(false);
+        return code.IsFailure
+            ? Result.Failure<IReadOnlyList<ReferenceUsage>>(code.Error)
+            : await _usage.CheckAsync(ReferenceEntityTypes.CostCode, id, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// BR-COR-23: moves an unused code with its descendants. The dotted code and the path are rewritten
+    /// from the new parent.
+    /// </summary>
+    public async Task<Result<CostCodeSummary>> MoveAsync(
+        Guid id,
+        Guid actorId,
+        MoveCostCodeRequest request,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<CostCodeSummary>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        var all = await db.CostCodes.ToListAsync(ct).ConfigureAwait(false);
+        var node = all.SingleOrDefault(c => c.Id == id);
+        if (node is null)
+        {
+            return Result.Failure<CostCodeSummary>(Error.NotFound(
+                CoreErrorCodes.CostCodeNotFound, "Cost code not found."));
+        }
+
+        if (expectedRowVersion.HasValue && node.RowVersion != expectedRowVersion.Value)
+        {
+            return Result.Failure<CostCodeSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                $"The resource current version ({node.RowVersion}) does not match the supplied If-Match precondition."));
+        }
+
+        // Parents come before their children, so new codes can be derived in order.
+        var subtree = new List<CostCode> { node };
+        for (var i = 0; i < subtree.Count; i++)
+        {
+            subtree.AddRange(all.Where(c => c.ParentId == subtree[i].Id));
+        }
+
+        CostCode? parent = null;
+        if (request.NewParentId is { } parentId)
+        {
+            if (subtree.Any(c => c.Id == parentId))
+            {
+                return Result.Failure<CostCodeSummary>(Error.Validation(
+                    CoreErrorCodes.CostCodeCycle, "A cost code cannot be moved under itself or its descendants."));
+            }
+
+            parent = all.SingleOrDefault(c => c.Id == parentId);
+            if (parent is null)
+            {
+                return Result.Failure<CostCodeSummary>(Error.NotFound(
+                    CoreErrorCodes.CostCodeNotFound, "Target parent cost code not found."));
+            }
+
+            if (!parent.IsActive)
+            {
+                return Result.Failure<CostCodeSummary>(Error.Validation(
+                    CoreErrorCodes.CostCodeInactive, "The target parent is inactive."));
+            }
+
+            if (parent.IsPostable)
+            {
+                return Result.Failure<CostCodeSummary>(Error.Validation(
+                    CoreErrorCodes.CostCodeIsPostable, "A postable cost code cannot have children."));
+            }
+        }
+
+        var levelDelta = (parent?.Level + 1 ?? CostCodeHierarchy.MinLevel) - node.Level;
+        if (subtree.Max(c => c.Level) + levelDelta > CostCodeHierarchy.MaxLevel)
+        {
+            return Result.Failure<CostCodeSummary>(Error.Validation(
+                CoreErrorCodes.CostCodeLevelInvalid,
+                $"Cost code hierarchy cannot exceed {CostCodeHierarchy.MaxLevel} levels."));
+        }
+
+        foreach (var item in subtree)
+        {
+            var usage = await _usage.CheckAsync(ReferenceEntityTypes.CostCode, item.Id, ct).ConfigureAwait(false);
+            if (usage.IsFailure)
+            {
+                return Result.Failure<CostCodeSummary>(usage.Error);
+            }
+
+            if (usage.Value.Any(u => u.UsageCount > 0 || u.OpenCount > 0))
+            {
+                return Result.Failure<CostCodeSummary>(Error.Conflict(
+                    CoreErrorCodes.CostCodeInUse, $"Cost code '{item.Code}' is already used and cannot be moved."));
+            }
+        }
+
+        var newCodes = new Dictionary<Guid, string> { [node.Id] = ChildCode(parent, Segment(node.Code)) };
+        foreach (var item in subtree.Skip(1))
+        {
+            newCodes[item.Id] = $"{newCodes[item.ParentId!.Value]}{CostCodeHierarchy.PathSeparator}{Segment(item.Code)}";
+        }
+
+        var moving = subtree.Select(c => c.Id).ToHashSet();
+        var codes = newCodes.Values.ToHashSet(StringComparer.Ordinal);
+        if (codes.Count != newCodes.Count || all.Any(c => !moving.Contains(c.Id) && codes.Contains(c.Code)))
+        {
+            return Result.Failure<CostCodeSummary>(Error.Conflict(
+                CoreErrorCodes.CostCodeCodeDuplicate, "The move would produce a code that already exists."));
+        }
+
+        var now = clock.UtcNow.UtcDateTime;
+        try
+        {
+            foreach (var item in subtree)
+            {
+                var newParentId = item.Id == node.Id ? request.NewParentId : item.ParentId;
+                item.Reparent(newParentId, newCodes[item.Id], item.Level + levelDelta);
+                item.UpdatedAt = now;
+                item.UpdatedBy = actorId;
+                await PublishUpdated(item, ["parentId", "code", "path"], actorId, ct).ConfigureAwait(false);
+            }
+
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure<CostCodeSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                "The resource was modified concurrently. Refresh and retry with the latest ETag."));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return Result.Failure<CostCodeSummary>(Error.Validation(ex.Code, ex.Message));
+        }
+
+        return Result.Success(ToSummary(node));
+    }
+
+    /// <summary>The code of a child is its parent's code, a dot, and its own segment (code = path).</summary>
+    private static string ChildCode(CostCode? parent, string code)
+    {
+        if (parent is null)
+        {
+            return code;
+        }
+
+        var prefix = $"{parent.Code}{CostCodeHierarchy.PathSeparator}";
+        return code.StartsWith(prefix, StringComparison.Ordinal) ? code : prefix + code;
+    }
+
+    private static string Segment(string code)
+    {
+        var separator = $"{CostCodeHierarchy.PathSeparator}";
+        var index = code.LastIndexOf(separator, StringComparison.Ordinal);
+        return index < 0 ? code : code[(index + separator.Length)..];
+    }
+
+    private Task PublishUpdated(CostCode code, string[] changedFields, Guid? actorId, CancellationToken ct) =>
+        outbox.PublishAsync(
+            new CostCodeUpdatedV1(code.Id, changedFields, code.IsActive, code.IsPostable, code.Path),
+            actorId: actorId,
+            cancellationToken: ct);
+
     public async Task<Result<IReadOnlyList<CostCodeSummary>>> ListAsync(
         Guid? parentId = null,
         bool? isActive = null,
@@ -119,19 +295,8 @@ internal sealed class CostCodeService(
 
         var normalizedCode = request.Code.Trim();
 
-        var duplicateExists = await db.CostCodes
-            .AnyAsync(c => c.Code == normalizedCode, ct)
-            .ConfigureAwait(false);
-        if (duplicateExists)
-        {
-            return Result.Failure<CostCodeSummary>(Error.Conflict(
-                CoreErrorCodes.CostCodeCodeDuplicate,
-                $"Cost code '{normalizedCode}' already exists."));
-        }
-
         CostCode? parent = null;
         var level = CostCodeHierarchy.MinLevel;
-        var path = normalizedCode;
 
         if (request.ParentId.HasValue)
         {
@@ -153,7 +318,24 @@ internal sealed class CostCodeService(
                     $"Cost code hierarchy cannot exceed {CostCodeHierarchy.MaxLevel} levels."));
             }
 
-            path = $"{parent.Path}{CostCodeHierarchy.PathSeparator}{normalizedCode}";
+            // BR-COR-23: only leaves are postable, so a postable code takes no children.
+            if (parent.IsPostable)
+            {
+                return Result.Failure<CostCodeSummary>(Error.Validation(
+                    CoreErrorCodes.CostCodeIsPostable, "A postable cost code cannot have children."));
+            }
+
+            normalizedCode = ChildCode(parent, normalizedCode);
+        }
+
+        var duplicateExists = await db.CostCodes
+            .AnyAsync(c => c.Code == normalizedCode, ct)
+            .ConfigureAwait(false);
+        if (duplicateExists)
+        {
+            return Result.Failure<CostCodeSummary>(Error.Conflict(
+                CoreErrorCodes.CostCodeCodeDuplicate,
+                $"Cost code '{normalizedCode}' already exists."));
         }
 
         if (request.DefaultUnitCode is not null)
@@ -182,7 +364,7 @@ internal sealed class CostCodeService(
                 nameAr: request.NameAr,
                 nameEn: request.NameEn,
                 level: level,
-                path: path,
+                path: normalizedCode,
                 sortOrder: request.SortOrder,
                 isPostable: request.IsPostable,
                 parentId: request.ParentId,
@@ -195,13 +377,13 @@ internal sealed class CostCodeService(
             costCode.UpdatedAt = now;
             costCode.UpdatedBy = actorId;
 
-            // A code that gains its first child becomes a grouping node.
-            if (parent is not null && parent.IsPostable)
-            {
-                parent.ClearPostable();
-                parent.UpdatedAt = now;
-                parent.UpdatedBy = actorId;
-            }
+            await outbox.PublishAsync(
+                    new CostCodeCreatedV1(
+                        costCode.Id, costCode.Code, costCode.NameAr, costCode.Category,
+                        costCode.TradeId, costCode.ParentId, costCode.IsPostable, costCode.Path),
+                    actorId: actorId,
+                    cancellationToken: ct)
+                .ConfigureAwait(false);
 
             db.CostCodes.Add(costCode);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -313,6 +495,8 @@ internal sealed class CostCodeService(
 
         try
         {
+            var before = (costCode.NameAr, costCode.NameEn, costCode.SortOrder, costCode.Category, costCode.DefaultUnitCode);
+
             costCode.UpdateDetails(
                 request.NameAr,
                 request.NameEn,
@@ -322,6 +506,17 @@ internal sealed class CostCodeService(
 
             costCode.UpdatedAt = clock.UtcNow.UtcDateTime;
             costCode.UpdatedBy = actorId;
+
+            var changed = new List<string>();
+            if (before.NameAr != costCode.NameAr) changed.Add("nameAr");
+            if (before.NameEn != costCode.NameEn) changed.Add("nameEn");
+            if (before.SortOrder != costCode.SortOrder) changed.Add("sortOrder");
+            if (before.Category != costCode.Category) changed.Add("category");
+            if (before.DefaultUnitCode != costCode.DefaultUnitCode) changed.Add("defaultUnitCode");
+            if (changed.Count > 0)
+            {
+                await PublishUpdated(costCode, [.. changed], actorId, ct).ConfigureAwait(false);
+            }
 
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
@@ -439,6 +634,7 @@ internal sealed class CostCodeService(
             }
 
             costCode.UpdatedAt = clock.UtcNow.UtcDateTime;
+            await PublishUpdated(costCode, ["isActive"], null, ct).ConfigureAwait(false);
 
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);

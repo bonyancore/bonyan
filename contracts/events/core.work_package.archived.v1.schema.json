@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkPackageArchivedV1",
+  "description": "Emitted when a work package is archived.",
+  "type": "object",
+  "properties": {
+    "workPackageId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "projectId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "code": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "workPackageId",
+    "projectId",
+    "code"
+  ],
+  "additionalProperties": false
+}

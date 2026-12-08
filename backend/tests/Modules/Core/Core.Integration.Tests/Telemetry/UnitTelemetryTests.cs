@@ -231,6 +231,9 @@ public sealed class UnitTelemetryTests(CorePostgresFixture fixture) : IClassFixt
     private static async Task<Construction.Core.Core.Domain.Projects.Project> SeedProjectAsync(
         CoreDbContext db, TenantId tenantId)
     {
+        var clientParty = TestParties.New(tenantId);
+        db.Parties.Add(clientParty);
+        await db.SaveChangesAsync();
         var project = Construction.Core.Core.Domain.Projects.Project.Create(
             Guid.NewGuid(),
             tenantId,
@@ -238,7 +241,7 @@ public sealed class UnitTelemetryTests(CorePostgresFixture fixture) : IClassFixt
             "مشروع قياس",
             Construction.Core.Core.Domain.Projects.ProjectType.Infrastructure,
             "USD",
-            clientPartyId: Guid.NewGuid(),
+            clientPartyId: clientParty.Id,
             plannedStartDate: DateOnly.FromDateTime(DateTime.Today),
             plannedEndDate: DateOnly.FromDateTime(DateTime.Today.AddDays(30)));
         project.CreatedAt = DateTime.UtcNow;

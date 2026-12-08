@@ -25,6 +25,8 @@ public sealed class PurchaseRequestItemConfiguration : IEntityTypeConfiguration<
         });
 
         builder.HasKey(item => new { item.TenantId, item.PurchaseRequestId, item.Id });
+        builder.HasAlternateKey(item => new { item.TenantId, item.Id })
+            .HasName("ak_purchase_request_lines_tenant_id_id");
         builder.Property(item => item.Id).ValueGeneratedNever();
         builder.Property(item => item.TenantId).IsRequired();
         builder.Property(item => item.PurchaseRequestId).IsRequired();
@@ -89,22 +91,17 @@ public sealed class PurchaseRequestItemConfiguration : IEntityTypeConfiguration<
 
         builder.HasOne<PurchaseRequestItem>()
             .WithMany()
-            .HasForeignKey(item => new
-            {
-                item.TenantId,
-                item.PurchaseRequestId,
-                item.DuplicateOfItemId
-            })
-            .HasPrincipalKey(item => new
-            {
-                item.TenantId,
-                item.PurchaseRequestId,
-                item.Id
-            })
+            .HasForeignKey(item => new { item.TenantId, item.DuplicateOfItemId })
+            .HasPrincipalKey(item => new { item.TenantId, item.Id })
+            .HasConstraintName("fk_purchase_request_lines_duplicate_source")
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(item => new { item.TenantId, item.MaterialId })
             .HasDatabaseName("ix_purchase_request_lines_tenant_material");
+        builder.HasIndex(item => new { item.TenantId, item.WorkPackageId, item.CreatedAt })
+            .HasDatabaseName("ix_purchase_request_lines_tenant_work_package_created");
+        builder.HasIndex(item => new { item.TenantId, item.DuplicateOfItemId })
+            .HasDatabaseName("ix_purchase_request_lines_tenant_duplicate_of_item");
         builder.HasIndex(item => new { item.TenantId, item.PurchaseRequestId, item.Status })
             .HasDatabaseName("ix_purchase_request_lines_tenant_request_status");
     }

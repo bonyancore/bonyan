@@ -5,6 +5,12 @@ namespace Construction.Core.Core.Application.Ports;
 
 public interface IZoneService
 {
+    Task<Result<IReadOnlyList<ZoneSummary>>> GenerateFloorsAsync(
+        Guid actorId,
+        Guid projectId,
+        GenerateFloorsRequest request,
+        CancellationToken ct = default);
+
     Task<Result<ZoneSummary>> CreateAsync(
         Guid actorId,
         CreateZoneRequest request,

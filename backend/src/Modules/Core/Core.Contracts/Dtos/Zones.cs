@@ -30,3 +30,10 @@ public sealed record ZoneSummary(
 public sealed record RenameZoneRequest(string NameAr, string? NameEn = null);
 
 public sealed record MoveZoneRequest(Guid? NewParentId, int SortOrder);
+
+/// <summary>
+/// <c>Floors</c> counts the floors above the ground floor (F0 is always created).
+/// <c>{n}</c> in <c>NamePattern</c> is replaced by B1, F0, F1, RF.
+/// </summary>
+public sealed record GenerateFloorsRequest(
+    Guid BuildingZoneId, int Basements, int Floors, bool Roof = false, string? NamePattern = null);

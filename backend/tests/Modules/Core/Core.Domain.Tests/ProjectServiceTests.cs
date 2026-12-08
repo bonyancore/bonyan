@@ -29,12 +29,19 @@ public sealed class ProjectServiceTests : IDisposable
         _tenantContextMock = new Mock<ITenantContext>();
         _dbContext = TestHelpers.CreateInMemoryContext(_tenantContextMock.Object);
 
+        // The party directory is its own unit (covered by the party tests); here every party is active.
+        var parties = new Mock<Construction.Core.Contracts.Queries.IPartyDirectory>();
+        parties.Setup(x => x.ValidateActiveAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid id, string? _, CancellationToken _) =>
+                Result.Success(new Construction.Core.Contracts.Queries.PartyInfo(id, "PTY-1", "عميل", null, "active", [])));
+
         _service = new ProjectService(
             _dbContext,
             _outboxMock.Object,
             _platformMock.Object,
             _clockMock.Object,
-            _tenantContextMock.Object);
+            _tenantContextMock.Object,
+            parties.Object);
     }
 
     public void Dispose() => _dbContext.Dispose();

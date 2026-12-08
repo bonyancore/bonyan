@@ -48,6 +48,7 @@ public static class CostInfrastructureRegistration
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
 
         services.AddScoped<IBudgetService, Budgets.BudgetService>();
+        services.AddScoped<Construction.Cost.Contracts.Queries.IApprovedBudgetWeights, Budgets.ApprovedBudgetWeights>();
 
         // PLT-210: the first real import type. Platform owns the pipeline; this handler owns the rules.
         services.AddScoped<Construction.Platform.Core.Application.Imports.IImportTypeHandler,
@@ -68,6 +69,13 @@ public static class CostInfrastructureRegistration
             "cost.line_duplicate",
             "بند مكرر لنفس حزمة العمل وكود التكلفة.",
             "A duplicate line for the same work package and cost code.");
+        // CST-205: periods, the posting guard and the tenant time zone the month key needs.
+        services.AddScoped<Construction.Cost.Core.Application.Periods.ICostPeriodService,
+            Periods.CostPeriodService>();
+        services.AddScoped<Construction.Cost.Core.Application.Periods.ITenantTimeZone,
+            Periods.PlatformTenantTimeZone>();
+        services.AddScoped<Construction.Cost.Contracts.Periods.ICostPeriodGuard,
+            Periods.CostPeriodGuard>();
 
         return services;
     }
