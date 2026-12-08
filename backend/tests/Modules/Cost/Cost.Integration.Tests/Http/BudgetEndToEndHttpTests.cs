@@ -13,7 +13,9 @@ using Construction.Kernel;
 using Construction.Kernel.Identity;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Entitlements;
 using Construction.Platform.Contracts.Identity;
+using Construction.Platform.Core.Domain.Entitlements;
 using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Core.Domain.Tenancy;
 using Construction.Platform.Infrastructure.Identity;
@@ -456,6 +458,18 @@ public sealed class BudgetEndToEndHttpTests
             await db.SaveChangesAsync();
 
             using var tenantScope = setter.BeginScope(tenantIdVo);
+
+            db.TenantModuleEntitlements.Add(TenantModuleEntitlement.Create(
+                Guid.NewGuid(),
+                tenantIdVo,
+                "cost",
+                EntitlementSource.Plan,
+                "growth",
+                EntitlementStatus.Active,
+                DateOnly.FromDateTime(now.UtcDateTime),
+                endsOn: null,
+                now));
+            await db.SaveChangesAsync();
 
             var provisioned = await scope.ServiceProvider
                 .GetRequiredService<ITenantRoleProvisioner>()
