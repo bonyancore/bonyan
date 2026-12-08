@@ -3,6 +3,7 @@ using Construction.Cost.Core.Application.Budgets;
 using Construction.Cost.Infrastructure;
 using Construction.Cost.Infrastructure.Persistence;
 using Construction.Core.Core.Domain.CostCodes;
+using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.WorkPackages;
 using Construction.Core.Infrastructure;
@@ -345,6 +346,20 @@ public sealed class BudgetGapTests(CostPostgresFixture fixture) : IClassFixture<
             // The project row must exist for the work package to be a real reference.
             if (!await db.Projects.AnyAsync(project => project.Id == targetProjectId))
             {
+                // COR-107 made the project's client a real party; the project cannot be inserted
+                // with a client id that no party row carries.
+                var clientPartyId = Guid.CreateVersion7();
+                db.Parties.Add(Party.Create(
+                    clientPartyId,
+                    tenant,
+                    "PTY-" + clientPartyId.ToString("N")[^8..],
+                    PartyKind.Company,
+                    "another project client",
+                    "EG",
+                    requiresReview: false,
+                    nameAr: "طرف آخر",
+                    nameEn: "Another client"));
+
                 db.Projects.Add(Project.Create(
                     targetProjectId,
                     tenant,
@@ -353,7 +368,7 @@ public sealed class BudgetGapTests(CostPostgresFixture fixture) : IClassFixture<
                     ProjectType.Commercial,
                     "SAR",
                     nameEn: "Another project",
-                    clientPartyId: Guid.CreateVersion7(),
+                    clientPartyId: clientPartyId,
                     plannedStartDate: new DateOnly(2026, 1, 1),
                     plannedEndDate: new DateOnly(2026, 12, 31)));
             }
