@@ -63,6 +63,21 @@
         }
       }
     },
+    "/api/v1/platform/plans": {
+      "get": {
+        "tags": [
+          "Platform Entitlements"
+        ],
+        "summary": "Get publicly available subscription plans",
+        "description": "Returns subscription plans currently available for new subscriptions and their included modules.",
+        "operationId": "GetPublicPlans",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/core/party-duplicates": {
       "get": {
         "tags": [
@@ -2064,6 +2079,381 @@
         "summary": "Get the current tenant's module entitlement snapshot",
         "description": "Returns sections, module catalogue metadata, effective statuses, features, and limits for the authenticated tenant.",
         "operationId": "GetMyEntitlements",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/auth/mfa/enroll": {
+      "post": {
+        "tags": [
+          "Operator Auth"
+        ],
+        "operationId": "OperatorEnrollMfa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorMfaEnrollRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/auth/mfa/activate": {
+      "post": {
+        "tags": [
+          "Operator Auth"
+        ],
+        "operationId": "OperatorActivateMfa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorMfaActivateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Operator Auth"
+        ],
+        "operationId": "OperatorLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/tenants": {
+      "get": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorListTenants",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorCreateTenant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/tenants/{id}": {
+      "get": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorGetTenant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/tenants/{id}/retry-provisioning": {
+      "post": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorRetryTenantProvisioning",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/tenants/{id}/entitlements": {
+      "post": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorGrantEntitlement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantTenantEntitlementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/tenants/{id}/entitlements/{moduleCode}/change-plan": {
+      "post": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorChangeModuleSubPlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "moduleCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeModuleSubPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/tenants/{id}/plan": {
+      "post": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorChangeTenantPlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeTenantPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/tenants/{id}/plan/confirm-downgrade": {
+      "post": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorConfirmPlanDowngrade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPlanDowngradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/catalog": {
+      "get": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorGetCatalog",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/plans": {
+      "get": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorListPlans",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorCreatePlan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/operator/v1/plans/{code}": {
+      "patch": {
+        "tags": [
+          "Operator Control Plane"
+        ],
+        "operationId": "OperatorUpdatePlan",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -7767,6 +8157,72 @@
           }
         }
       },
+      "ChangeModuleSubPlanRequest": {
+        "type": "object",
+        "properties": {
+          "planCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EntitlementStatus"
+              }
+            ]
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "limitsOverride": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          "featuresAdd": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "featuresRemove": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ChangeSupplierStatus": {
         "required": [
           "status"
@@ -7787,6 +8243,21 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ChangeTenantPlanRequest": {
+        "required": [
+          "targetPlanCode",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "targetPlanCode": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -7823,6 +8294,22 @@
             "items": {
               "$ref": "#/components/schemas/WorkPackageStageInput"
             }
+          }
+        }
+      },
+      "ConfirmPlanDowngradeRequest": {
+        "required": [
+          "reviewId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -8718,6 +9205,45 @@
           }
         }
       },
+      "CreatePlanRequest": {
+        "required": [
+          "code",
+          "nameAr",
+          "nameEn",
+          "tierRank",
+          "isAvailableForNewSubscriptions",
+          "modules"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "tierRank": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isAvailableForNewSubscriptions": {
+            "type": "boolean"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanModuleInput"
+            }
+          }
+        }
+      },
       "CreateProgressEntryInput": {
         "required": [
           "activityId",
@@ -8857,8 +9383,7 @@
           "itemDescription",
           "quantity",
           "unitCode",
-          "neededByDate",
-          "estimatedUnitPrice"
+          "neededByDate"
         ],
         "type": "object",
         "properties": {
@@ -8898,6 +9423,7 @@
           "estimatedUnitPrice": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -9035,6 +9561,67 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateTenantRequest": {
+        "required": [
+          "code",
+          "nameAr",
+          "nameEn",
+          "planCode",
+          "adminEmail"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "planCode": {
+            "type": "string"
+          },
+          "adminEmail": {
+            "type": "string"
+          },
+          "adminFullNameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "adminFullNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "baseCurrency": {
+            "type": "string",
+            "default": "EGP"
+          },
+          "timeZone": {
+            "type": "string",
+            "default": "Africa/Cairo"
+          },
+          "defaultLocale": {
+            "type": "string",
+            "default": "ar"
+          },
+          "countryCode": {
+            "type": "string",
+            "default": "EG"
           }
         }
       },
@@ -9414,6 +10001,12 @@
           }
         }
       },
+      "EntitlementSource": {
+        "type": "integer"
+      },
+      "EntitlementStatus": {
+        "type": "integer"
+      },
       "GenerateFloorsRequest": {
         "required": [
           "buildingZoneId",
@@ -9447,6 +10040,89 @@
             "default": false
           },
           "namePattern": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "GrantTenantEntitlementRequest": {
+        "required": [
+          "moduleCode",
+          "source",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "moduleCode": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/EntitlementSource"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EntitlementStatus"
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "planCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "limitsOverride": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          "featuresAdd": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "featuresRemove": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "contractRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
             "type": [
               "null",
               "string"
@@ -9588,6 +10264,88 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "OperatorLoginRequest": {
+        "required": [
+          "email",
+          "password",
+          "totpCode"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "totpCode": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorMfaActivateRequest": {
+        "required": [
+          "email",
+          "password",
+          "totpCode"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "totpCode": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorMfaEnrollRequest": {
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "PlanModuleInput": {
+        "required": [
+          "moduleCode",
+          "included"
+        ],
+        "type": "object",
+        "properties": {
+          "moduleCode": {
+            "type": "string"
+          },
+          "included": {
+            "type": "boolean"
+          },
+          "limits": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
           }
         }
       },
@@ -10605,6 +11363,41 @@
           }
         }
       },
+      "UpdatePlanRequest": {
+        "required": [
+          "nameAr",
+          "nameEn",
+          "tierRank",
+          "isAvailableForNewSubscriptions",
+          "modules"
+        ],
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "tierRank": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isAvailableForNewSubscriptions": {
+            "type": "boolean"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanModuleInput"
+            }
+          }
+        }
+      },
       "UpdateProjectMemberRequest": { },
       "UpdateProjectRequest": {
         "type": "object",
@@ -11021,6 +11814,9 @@
       "name": "Platform Outbox Dead Letters"
     },
     {
+      "name": "Platform Entitlements"
+    },
+    {
       "name": "Core Parties"
     },
     {
@@ -11057,7 +11853,10 @@
       "name": "Platform Audit"
     },
     {
-      "name": "Platform Entitlements"
+      "name": "Operator Auth"
+    },
+    {
+      "name": "Operator Control Plane"
     },
     {
       "name": "Procurement Purchase Requests"
