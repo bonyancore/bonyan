@@ -43,7 +43,6 @@ describe('getApiBaseUrl', () => {
     process.env.EXPO_PUBLIC_API_URL = 'https://api.bonyan.example///';
     assert.equal(getApiBaseUrl(), 'https://api.bonyan.example');
   });
-
   it('uses the Expo development host when the configured URL points to localhost', () => {
     assert.equal(
       resolveLocalhostToExpoHost(

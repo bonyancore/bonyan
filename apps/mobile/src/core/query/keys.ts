@@ -78,4 +78,17 @@ export const queryKeys = {
     list: (tenantId?: string | null, filters: CostCodeListFilters = {}) =>
       ['tenant', tenantId ?? ANON_TENANT, 'cost-codes', 'list', filters] as const,
   },
+  files: {
+    detail: (tenantId?: string | null, fileId?: string | null) =>
+      ['tenant', tenantId ?? ANON_TENANT, 'files', 'detail', fileId ?? 'none'] as const,
+    links: (tenantId?: string | null, fileId?: string | null) =>
+      ['tenant', tenantId ?? ANON_TENANT, 'files', 'links', fileId ?? 'none'] as const,
+  },
+
+  purchaseRequests: {
+    all: (tenantId?: string | null, userId?: string | null) =>
+      [...scope(tenantId, userId), 'purchase-requests'] as const,
+    detail: (tenantId?: string | null, userId?: string | null, id?: string | null) =>
+      [...scope(tenantId, userId), 'purchase-requests', 'detail', id ?? 'none'] as const,
+  },
 } as const;
