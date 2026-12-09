@@ -159,6 +159,22 @@ export const en = {
     signOutConfirmTitle: 'Sign out?',
     signOutConfirmBody: 'Cached company and project data on this device will be cleared.',
   },
+  files: {
+    title: 'Photo evidence',
+    takePhoto: 'Take photo',
+    chooseGallery: 'Gallery',
+    preparing: 'Preparing...',
+    uploading: 'Uploading',
+    completing: 'Verifying...',
+    scanning: 'Scanning...',
+    available: 'Ready',
+    linking: 'Linking...',
+    linked: 'Attached',
+    failed: 'Failed',
+    cancelled: 'Cancelled',
+    remove: 'Remove',
+    empty: 'No photos attached yet.',
+  },
 } as const;
 
 export type Resources = typeof en;

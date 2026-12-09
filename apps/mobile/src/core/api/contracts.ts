@@ -7,6 +7,54 @@ export type OpenApiSchemas = components['schemas'];
  */
 export type LoginRequest = OpenApiSchemas['LoginRequest'];
 export type RefreshTokenRequest = OpenApiSchemas['RefreshTokenRequest'];
+export type CreateUploadRequest = OpenApiSchemas['CreateUploadRequest'];
+export type CreateFileLinkRequest = OpenApiSchemas['CreateFileLinkRequest'];
+
+export interface CreateUploadResponse {
+  fileId: string;
+  uploadSessionId: string;
+  uploadUrl: string;
+  expiresAt: string;
+  requiredHeaders: Record<string, string>;
+}
+
+export interface FileMetadataDto {
+  id: string;
+  originalName: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string | null;
+  status: string;
+  scanStatus: string;
+  category: string | null;
+  visibility: string;
+  projectId: string | null;
+  legalHold: boolean;
+  rowVersion: number;
+  createdAt: string;
+}
+
+export interface CompleteUploadResponse {
+  fileId: string;
+  status: string;
+  scanStatus: string;
+}
+
+export interface FileDownloadResponse {
+  url: string;
+  expiresAt: string;
+  fileName: string;
+}
+
+export interface FileLinkDto {
+  id: string;
+  fileId: string;
+  entityType: string;
+  entityId: string;
+  linkRole: string | null;
+  caption: string | null;
+  createdAt: string;
+}
 
 /**
  * Response DTO shapes matching backend `Platform.Contracts.Identity` and `Core.Contracts.Dtos`.
