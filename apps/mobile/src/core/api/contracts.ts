@@ -9,6 +9,38 @@ export type LoginRequest = OpenApiSchemas['LoginRequest'];
 export type RefreshTokenRequest = OpenApiSchemas['RefreshTokenRequest'];
 export type CreateUploadRequest = OpenApiSchemas['CreateUploadRequest'];
 export type CreateFileLinkRequest = OpenApiSchemas['CreateFileLinkRequest'];
+export type CreatePurchaseRequest = OpenApiSchemas['CreatePurchaseRequest'];
+export type CreatePurchaseRequestLine = OpenApiSchemas['CreatePurchaseRequestLine'];
+
+export interface PurchaseRequestLineDetails {
+  id: string;
+  workPackageId: string | null;
+  costCodeId: string | null;
+  materialId: string | null;
+  itemDescription: string;
+  quantity: number;
+  unitCode: string;
+  neededByDate: string | null;
+  estimatedUnitPrice: number | null;
+  zoneId: string | null;
+}
+
+export interface PurchaseRequestDetails {
+  id: string;
+  prNumber: string | null;
+  projectId: string;
+  status: string;
+  requestedBy: string | null;
+  priority: string | null;
+  notes: string | null;
+  currency: string | null;
+  estimatedAmount: number | null;
+  approvalInstanceId: string | null;
+  budgetStatus: string | null;
+  rejectionReason: string | null;
+  rowVersion: number;
+  lines: PurchaseRequestLineDetails[];
+}
 
 export interface CreateUploadResponse {
   fileId: string;

@@ -85,4 +85,11 @@ export const queryKeys = {
     links: (tenantId?: string | null, fileId?: string | null) =>
       ['tenant', tenantId ?? ANON_TENANT, 'files', 'links', fileId ?? 'none'] as const,
   },
+
+  purchaseRequests: {
+    all: (tenantId?: string | null, userId?: string | null) =>
+      [...scope(tenantId, userId), 'purchase-requests'] as const,
+    detail: (tenantId?: string | null, userId?: string | null, id?: string | null) =>
+      [...scope(tenantId, userId), 'purchase-requests', 'detail', id ?? 'none'] as const,
+  },
 } as const;
