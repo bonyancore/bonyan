@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PartyBlockedV1",
+  "description": "Emitted when a party is blocked.",
+  "type": "object",
+  "properties": {
+    "partyId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "new_orders",
+        "all"
+      ]
+    },
+    "reasonCode": {
+      "type": "string",
+      "enum": [
+        "poor_performance",
+        "legal",
+        "fraud_suspected",
+        "documents_expired",
+        "client_request",
+        "other"
+      ]
+    }
+  },
+  "required": [
+    "partyId",
+    "scope",
+    "reasonCode"
+  ],
+  "additionalProperties": false
+}

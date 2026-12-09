@@ -178,6 +178,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             "شركة اختبار",
             "E2E Construction Co",
             "growth");
+        tenant.Activate();
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync();
 

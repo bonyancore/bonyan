@@ -385,6 +385,7 @@ public sealed class ZonePersistenceTests(CorePostgresFixture fixture)
             using var _ = tenantSetter.BeginScope(tenantIdVo);
 
             var tenant = Tenant.Create(tenantId, "zn-" + tenantId.ToString("N")[..8], "شركة", "Zone Co", "growth");
+            tenant.Activate();
             platformDb.Tenants.Add(tenant);
             await platformDb.SaveChangesAsync();
 
