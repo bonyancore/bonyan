@@ -69,4 +69,3 @@ namespace Construction.Cost.Infrastructure.Persistence.Migrations
         }
     }
 }
-

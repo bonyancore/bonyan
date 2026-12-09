@@ -163,4 +163,3 @@ public static class EarnedValueCalculator
         }
     }
 }
-

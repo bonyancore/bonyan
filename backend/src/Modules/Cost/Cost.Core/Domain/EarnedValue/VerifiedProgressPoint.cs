@@ -68,5 +68,3 @@ public sealed class VerifiedProgressPoint : ITenantScopedEntity
         };
     }
 }
-
-

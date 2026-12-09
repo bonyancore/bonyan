@@ -75,4 +75,3 @@ internal sealed class ProgressVerifiedConsumer(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 }
-
