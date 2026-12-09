@@ -1,0 +1,67 @@
+# CST-203 — Procurement events to the cost ledger · Status: BLOCKED
+
+Branch: `feat/cst-203-ledger-consumers-r2` · Base: `origin/main` @ `dcc720e21838831db913b686014b251d82a2e1ab`
+(fetched 2026-12-09) · Depends on: Procurement producers that do not exist on `main`.
+
+## 1. What is needed and what exists
+
+BR-CST-11 needs four event families, each published by a real Procurement workflow through its
+transactional outbox. On `dcc720e` only one Procurement event exists at all.
+
+| Event family | Contract on `main` | Outbox producer | Result |
+|---|---|---|---|
+| `purchase_order.issued` / changed / cancelled | **absent** | absent | blocked |
+| `goods_receipt.posted` | **absent** | absent | blocked |
+| `invoice.matched` | **absent** | absent | blocked |
+| `payment.executed` | **absent** | absent | blocked |
+
+Evidence: `contracts/events/` contains no `purchase_order.*`, `goods_receipt.*`, `invoice.*` or
+`payment.*` schema. Searching `backend/src/Modules/Procurement` finds exactly one registered
+integration event, `procurement.purchase_request.approved.v1`
+(`Procurement.Infrastructure/Outbox/ProcurementOutboxEventTypeRegistration.cs`). A purchase-request
+approval is not a purchase-order commitment, and it carries no line, version, receipt, invoice,
+payment, VAT or FX data, so it cannot stand in for the four missing producers.
+
+PR #90 was open at planning time and described procurement event contracts, but contracts alone are
+not a producer; nothing on `main` writes those rows to `platform.outbox`.
+
+## 2. Why nothing was implemented
+
+Building a consumer for an event that no producer publishes would mean inventing the event contract
+and testing a hand-written envelope as if it were producer proof. The task instructions forbid exactly
+that, so the ledger consumer work stops here and the missing producers are reported instead.
+
+The ledger itself is ready and does not need changes: `ILedgerWriter` is the single write path, it
+enforces measure/kind agreement, signs, the posting key, period resolution and the late-posting policy,
+and it is already covered on real PostgreSQL by CST-202. `docs/modules/cost.md` documents the exact
+contract a producer must satisfy (draft mapping, posting-key format, reversal rules), so the CST-203
+consumer can be added as soon as the events exist.
+
+## 3. What the upstream teams must deliver
+
+1. `purchase_order.issued.v1` (and changed/cancelled variants or versions) with project, work package,
+   cost code, source line ids, currency, FX rate, amount ex VAT, issue date, version, and the reversal
+   identity for cancellations.
+2. `goods_receipt.posted.v1` with receipt lines, quantities, values, the PO line they consume, and the
+   group identity so accrual + commitment consumption post atomically.
+3. `invoice.matched.v1` distinguishing matched material invoices from service accruals, with the VAT
+   amount separate from the cost amount and the true-up value against the accrual.
+4. `payment.executed.v1` with the ex-VAT cash amount, VAT evidence and the source version.
+   Each needs a JSON schema in `contracts/events/`, a registered event type, and a producer that writes
+   the outbox row inside the same transaction as the state change.
+
+## 4. What was kept from the old branch
+
+`feat/cst-203-cost-ledger-consumers` (PR #94) contained only four test files that are byte-identical to
+the ones in PR #93 (`AssemblyInfo.cs`, `CostPostgresFixture.cs`, `BudgetEndToEndHttpTests.cs`,
+`BudgetRouteWiringTests.cs`). They contain no CST-203 code, so no independent work is lost by closing
+that PR. The commits remain reachable on the old branch until it is deleted, and its tip SHA is recorded
+in the replacement PR description.
+
+## 5. Next action
+
+When the four producers land, this branch takes the consumer slice: one `IdempotentConsumer<T>` per
+event family translating the payload into `LedgerEntryDraft`s (via `Integration/Acl`), posting through
+`ILedgerWriter` inside the consumer transaction, with contract tests against the producer schemas and
+the PostgreSQL cases listed in the task (replay, tenant isolation, reclassification, true-up, close
+race).
