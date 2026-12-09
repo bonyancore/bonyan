@@ -115,6 +115,21 @@ module metadata · 10 producer payload validated against its JSON schema.
 - **D-204-3** Amounts are masked (omitted) unless the caller holds `cost.budget.view_amounts`, matching
   the budget endpoints.
 
+## 9a. Schedule-baseline source: evidence (2026-12-09, main `dcc720e`)
+
+Planning has a schedule model (`Schedules/Schedule.cs`: `Status` `Active|Frozen`, `Revision`,
+`DataDate`, activities and dependencies, `Freeze()`), but **no baseline concept and no event**:
+
+- no `planning.schedule.*` schema in `contracts/events/`
+- `PlanningOutboxEventTypeRegistration` registers only `progress.verified`, `daily_report.submitted`,
+  `site_request.confirmed`
+- `ScheduleConfiguration` stores the schedule itself, not a versioned baseline curve
+- no `wp_planned_curve` table or replica exists in `cost`
+
+So PV cannot be computed from a real source. A baseline producer (a versioned, approved curve per
+project and work package, published through Planning's outbox) is a Planning ticket, not a Cost change.
+The Cost side needs only a consumer for that event plus the curve table it already leaves null.
+
 ## 10. Gaps
 
 - **G-204-1 (blocker for BR-CST-31):** Planning publishes no `schedule.baselined.v1` or baseline curve.
