@@ -22,6 +22,9 @@ integration event, `procurement.purchase_request.approved.v1`
 approval is not a purchase-order commitment, and it carries no line, version, receipt, invoice,
 payment, VAT or FX data, so it cannot stand in for the four missing producers.
 
+Re-checked on 2026-12-09 against `origin/main` `dcc720e` (the same SHA the branch is based on):
+still no procurement order, receipt, invoice or payment schema file and no producer.
+
 PR #90 was open at planning time and described procurement event contracts, but contracts alone are
 not a producer; nothing on `main` writes those rows to `platform.outbox`.
 
