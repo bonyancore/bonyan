@@ -181,3 +181,26 @@ ran on that SHA:
 2. Read `EarnedValueProjection.Calculate`; note PV is nullable by design.
 3. Run the two test commands in §6.
 4. Inspect the migration: RLS, unique calculation index, revoke + triggers.
+
+## 12. Local re-verification (2026-12-09, after the CI run)
+
+Re-run on this machine against the live PostgreSQL container, not taken from the earlier report:
+
+| Command | Result |
+|---|---|
+| `dotnet build Cost.Api.csproj -warnaserror` | succeeded, 0 warnings |
+| `dotnet build Cost.Domain.Tests.csproj -warnaserror` | succeeded, 0 warnings |
+| `dotnet build Cost.Integration.Tests.csproj -warnaserror` | succeeded, 0 warnings |
+| `dotnet test Cost.Domain.Tests --filter EarnedValue` | **19 passed**, 0 failed |
+| `dotnet test Cost.Integration.Tests --filter EarnedValue` (live PostgreSQL) | **14 passed**, 0 failed |
+| `dotnet test Cost.Domain.Tests` (full) | **116 passed**, 0 failed, 0 skipped |
+| `dotnet test Cost.Integration.Tests` (full, live PostgreSQL) | **116 passed**, 0 failed, 0 skipped |
+
+These match the CI figures in section 10a, so the counts are confirmed twice: once on GitHub and once
+locally.
+
+**Environment note.** A whole-solution `dotnet build backend/Construction.sln` could not complete on
+this machine because the system drive was full (0 bytes free at the time). The three Cost projects and
+both Cost test projects build and run clean; the solution-wide build is the only step not reproduced
+locally. This is an environment limit, not a code defect, and it is why the CI run remains the
+authority for the full-solution build.
