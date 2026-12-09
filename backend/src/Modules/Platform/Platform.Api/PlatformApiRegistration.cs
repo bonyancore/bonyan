@@ -50,6 +50,17 @@ public static class PlatformApiRegistration
                         QueueLimit = 0,
                         AutoReplenishment = true
                     }));
+
+            options.AddPolicy("operator-auth", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 20,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
         });
 
         return services;
@@ -270,6 +281,7 @@ public static class PlatformApiRegistration
         Endpoints.ProjectMemberEndpoints.MapProjectMemberEndpoints(endpoints);
         Endpoints.AuditEndpoints.MapAuditEndpoints(endpoints);
         Endpoints.EntitlementEndpoints.MapEntitlementEndpoints(endpoints);
+        Endpoints.OperatorEndpoints.MapOperatorEndpoints(endpoints);
 
         return endpoints;
     }

@@ -78,7 +78,6 @@ export const queryKeys = {
     list: (tenantId?: string | null, filters: CostCodeListFilters = {}) =>
       ['tenant', tenantId ?? ANON_TENANT, 'cost-codes', 'list', filters] as const,
   },
-
   files: {
     detail: (tenantId?: string | null, fileId?: string | null) =>
       ['tenant', tenantId ?? ANON_TENANT, 'files', 'detail', fileId ?? 'none'] as const,

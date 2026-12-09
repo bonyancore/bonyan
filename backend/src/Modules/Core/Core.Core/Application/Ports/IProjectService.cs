@@ -45,6 +45,7 @@ public interface IProjectService
     Task<Result<ProjectSummary>> ActivateAsync(
         Guid id, Guid actorId, ActivateProjectRequest request,
         uint? expectedRowVersion = null,
+        bool mayOverrideBlockers = false,
         CancellationToken ct = default);
 
     Task<Result<ProjectSummary>> HoldAsync(

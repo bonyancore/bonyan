@@ -28,12 +28,14 @@ builder.Services.AddWebInfrastructure(builder.Configuration);
 builder.Services.AddAppModules(builder.Configuration);
 
 // PLT-106: Authentication & JWT Bearer configuration. In Development, falls back to DevHeaderAuthenticationHandler if bearer token is missing.
+// PLT-111: OperatorBearer scheme validates aud=operator JWTs exclusively (DevHeaderAuthenticationHandler never applies to /operator/v1/*).
 builder.Services.AddAuthentication(options =>
     {
         options.DefaultAuthenticateScheme = Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme;
         options.DefaultChallengeScheme = Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme;
     })
     .AddJwtBearer()
+    .AddJwtBearer(Construction.Platform.Infrastructure.Operators.OperatorJwtDefaults.Scheme)
     .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DevHeaderAuthenticationHandler>(
         DevHeaderAuthenticationHandler.SchemeName,
         _ => { });
@@ -54,6 +56,27 @@ builder.Services.AddOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBea
                 ValidIssuer = identityOptions.Issuer,
                 ValidateAudience = !string.IsNullOrWhiteSpace(identityOptions.Audience),
                 ValidAudience = identityOptions.Audience,
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.Zero
+            };
+        });
+
+builder.Services.AddOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>(Construction.Platform.Infrastructure.Operators.OperatorJwtDefaults.Scheme)
+    .Configure<Microsoft.Extensions.Options.IOptions<Construction.Platform.Infrastructure.Identity.IdentityOptions>, Microsoft.Extensions.Hosting.IHostEnvironment>(
+        (jwtOptions, identityOptionsAccessor, env) =>
+        {
+            var identityOptions = identityOptionsAccessor.Value;
+            jwtOptions.MapInboundClaims = false;
+            jwtOptions.RequireHttpsMetadata = !env.IsDevelopment();
+            jwtOptions.SaveToken = true;
+            jwtOptions.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(identityOptions.JwtSigningKey)),
+                ValidateIssuer = !string.IsNullOrWhiteSpace(identityOptions.Issuer),
+                ValidIssuer = identityOptions.Issuer,
+                ValidateAudience = true,
+                ValidAudience = Construction.Platform.Infrastructure.Operators.OperatorJwtDefaults.Audience,
                 ValidateLifetime = true,
                 ClockSkew = TimeSpan.Zero
             };

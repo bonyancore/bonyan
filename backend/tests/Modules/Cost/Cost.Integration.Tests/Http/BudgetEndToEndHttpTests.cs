@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Construction.Core.Core.Domain.CostCodes;
+using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Core.Domain.WorkPackages;
@@ -12,12 +13,15 @@ using Construction.Kernel;
 using Construction.Kernel.Identity;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Entitlements;
 using Construction.Platform.Contracts.Identity;
+using Construction.Platform.Core.Domain.Entitlements;
 using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Core.Domain.Tenancy;
 using Construction.Platform.Infrastructure.Identity;
 using Construction.Persistence.Tenancy;
 using Construction.Platform.Core.Application.Identity;
+using Construction.Platform.Core.Application.Entitlements;
 using Construction.Platform.Infrastructure.Persistence;
 using Construction.Web.ETag;
 using Microsoft.AspNetCore.Hosting;
@@ -243,6 +247,44 @@ public sealed class BudgetEndToEndHttpTests
         Assert.Equal(HttpStatusCode.OK, read.StatusCode);
     }
 
+    /// <summary>
+    /// Policy overlap is a per-tenant rule. Two tenants registering the same policy shape must both
+    /// succeed, and each catalogue must stay its own. Before the tenant filter on the policy read,
+    /// the second tenant's create failed with <c>409 platform.approval_policy_overlap</c> because
+    /// the service saw the first tenant's policy.
+    /// </summary>
+    [DockerFact]
+    public async Task TwoTenants_MayEachOwnTheSamePolicyShape_AndSeeOnlyTheirOwn()
+    {
+        await using var factory = CreateFactory();
+
+        var (_, _, firstToken, _, _, _) = await SeedAsync(
+            factory.Services,
+            CostPermissions.BudgetView,
+            CostPermissions.BudgetCreate,
+            CostPermissions.BudgetUpdate,
+            CostPermissions.BudgetSubmit,
+            "platform.approval_policy.view",
+            "platform.approval_policy.manage");
+        var (_, _, secondToken, _, _, _) = await SeedAsync(
+            factory.Services,
+            CostPermissions.BudgetView,
+            CostPermissions.BudgetCreate,
+            CostPermissions.BudgetUpdate,
+            CostPermissions.BudgetSubmit,
+            "platform.approval_policy.view",
+            "platform.approval_policy.manage");
+
+        var firstClient = Authorized(factory, firstToken);
+        var secondClient = Authorized(factory, secondToken);
+
+        var firstPolicyId = await CreateBudgetPolicyAsync(firstClient);
+        var secondPolicyId = await CreateBudgetPolicyAsync(secondClient);
+
+        Assert.Equal([firstPolicyId], await ListPolicyIdsAsync(firstClient));
+        Assert.Equal([secondPolicyId], await ListPolicyIdsAsync(secondClient));
+    }
+
     [DockerFact]
     public async Task AnotherTenant_Gets404_ForAForeignBudget()
     {
@@ -310,6 +352,8 @@ public sealed class BudgetEndToEndHttpTests
 
         await using var db = new CoreDbContext(options, tenantContext);
 
+        var clientPartyId = SeedClientParty(db, tenant);
+
         var projectId = Guid.CreateVersion7();
         db.Projects.Add(Project.Create(
             projectId,
@@ -319,7 +363,7 @@ public sealed class BudgetEndToEndHttpTests
             ProjectType.Commercial,
             "SAR",
             nameEn: "Reference project",
-            clientPartyId: Guid.CreateVersion7(),
+            clientPartyId: clientPartyId,
             plannedStartDate: new DateOnly(2026, 1, 1),
             plannedEndDate: new DateOnly(2026, 12, 31)));
 
@@ -379,7 +423,7 @@ public sealed class BudgetEndToEndHttpTests
         return created;
     }
 
-    private static async Task CreateBudgetPolicyAsync(HttpClient client)
+    private static async Task<Guid> CreateBudgetPolicyAsync(HttpClient client)
     {
         var response = await client.PostAsJsonAsync("/api/v1/platform/approvals/policies",
             new CreateApprovalPolicyRequest(
@@ -398,6 +442,44 @@ public sealed class BudgetEndToEndHttpTests
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode is HttpStatusCode.Created or HttpStatusCode.OK,
             $"policy: {(int)response.StatusCode} {body}");
+
+        var created = JsonSerializer.Deserialize<ApprovalPolicyDto>(body, JsonOptions);
+        Assert.NotNull(created);
+        return created.Id;
+    }
+
+    private static async Task<Guid[]> ListPolicyIdsAsync(HttpClient client)
+    {
+        var response = await client.GetAsync("/api/v1/platform/approvals/policies");
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"list policies: {(int)response.StatusCode} {body}");
+
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("id").GetGuid())
+            .OrderBy(id => id)
+            .ToArray();
+    }
+
+    /// <summary>
+    /// COR-107 made a project's client a real party, so the reference project needs one row.
+    /// </summary>
+    private static Guid SeedClientParty(CoreDbContext db, TenantId tenant)
+    {
+        var partyId = Guid.CreateVersion7();
+
+        db.Parties.Add(Party.Create(
+            partyId,
+            tenant,
+            "PTY-" + partyId.ToString("N")[^8..],
+            PartyKind.Company,
+            "client party",
+            "EG",
+            requiresReview: false,
+            nameAr: "طرف عميل",
+            nameEn: "Client party"));
+
+        return partyId;
     }
 
     /// <summary>
@@ -426,11 +508,24 @@ public sealed class BudgetEndToEndHttpTests
             var setter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
             var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
 
-            db.Tenants.Add(Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "ط·آ·ط¢آ´ط·آ·ط¢آ±ط·آ¸ط¦â€™ط·آ·ط¢آ©", "Company", "growth"));
+            // One tenant row per test: a second Tenant.Create for the same id makes EF refuse the batch
+            // (it was added twice, once with a corrupted name).
             db.Tenants.Add(Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "شركة", "Company", "growth"));
             await db.SaveChangesAsync();
 
             using var tenantScope = setter.BeginScope(tenantIdVo);
+
+            db.TenantModuleEntitlements.Add(TenantModuleEntitlement.Create(
+                Guid.NewGuid(),
+                tenantIdVo,
+                "cost",
+                EntitlementSource.Plan,
+                "growth",
+                EntitlementStatus.Active,
+                DateOnly.FromDateTime(now.UtcDateTime),
+                endsOn: null,
+                now));
+            await db.SaveChangesAsync();
 
             var provisioned = await scope.ServiceProvider
                 .GetRequiredService<ITenantRoleProvisioner>()
@@ -461,6 +556,25 @@ public sealed class BudgetEndToEndHttpTests
                     Assert.Contains(code, granted);
                 }
             }
+        }
+
+        // PLT-110: every non-foundation module sits behind the entitlement gate, so the tenant is
+        // granted the Cost module through the product's own entitlement service (never a hand-written
+        // row). Its own scope keeps the mutation transaction away from the seeding DbContext.
+        using (var entitlementScope = services.CreateScope())
+        {
+            entitlementScope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenantIdVo);
+            var entitlements = entitlementScope.ServiceProvider
+                .GetRequiredService<IEntitlementManagementService>();
+            var costEntitlement = await entitlements.GrantOrUpdateAsync(new GrantOrUpdateEntitlementCommand(
+                tenantId,
+                "cost",
+                EntitlementSource.Plan,
+                "growth",
+                EntitlementStatus.Active,
+                DateOnly.FromDateTime(now.UtcDateTime),
+                null));
+            Assert.True(costEntitlement.IsSuccess, costEntitlement.IsSuccess ? string.Empty : costEntitlement.Error.Code);
         }
 
         using var tokenScope = services.CreateScope();
