@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PartyCreatedV1",
+  "description": "Emitted after a party is created, by hand or by import.",
+  "type": "object",
+  "properties": {
+    "partyId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "partyNo": {
+      "type": "string"
+    },
+    "nameAr": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "nameEn": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "partyKind": {
+      "type": "string",
+      "enum": [
+        "company",
+        "individual_business"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending_review",
+        "active",
+        "blocked",
+        "inactive",
+        "merged"
+      ]
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "supplier",
+          "subcontractor",
+          "client",
+          "bank",
+          "consultant"
+        ]
+      }
+    }
+  },
+  "required": [
+    "partyId",
+    "partyNo",
+    "partyKind",
+    "status",
+    "roles"
+  ],
+  "additionalProperties": false
+}

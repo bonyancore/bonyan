@@ -87,6 +87,7 @@ public sealed class RbacHttpAuthorizationTests : IClassFixture<WebApplicationFac
         var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
 
         var tenant = Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "شركة", "Company", "growth");
+        tenant.Activate();
         db.Tenants.Add(tenant);
 
         var user = User.Create(userId, tenantIdVo, $"u-{userId:N}@acme.test", "مستخدم", "User");

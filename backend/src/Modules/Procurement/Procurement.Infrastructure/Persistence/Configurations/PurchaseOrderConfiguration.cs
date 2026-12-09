@@ -13,7 +13,7 @@ public sealed class PurchaseOrderConfiguration : IEntityTypeConfiguration<Purcha
             table.HasCheckConstraint("ck_purchase_orders_status", "status IN ('draft', 'pending_approval', 'approved', 'issued', 'cancelled', 'closed')");
             table.HasCheckConstraint("ck_purchase_orders_origin", "origin IN ('manual', 'purchase_request', 'rfq_award')");
         });
-        builder.HasKey(order => new { order.TenantId, order.Id });
+        builder.HasKey(order => new { order.TenantId, order.Id }).HasName("pk_purchase_orders");
         builder.HasAlternateKey(order => new { order.TenantId, order.PoNumber }).HasName("ak_purchase_orders_tenant_po_number");
         builder.Property(order => order.Id).ValueGeneratedNever();
         builder.Property(order => order.TenantId).IsRequired();

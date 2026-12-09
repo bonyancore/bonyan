@@ -5,7 +5,9 @@ import { ComingSoon } from "@/components/shell/coming-soon";
 import { PageHeader } from "@/components/shell/page-header";
 import { systemTabs } from "@/config/navigation";
 import { NotificationsInbox } from "@/features/notifications/notifications-inbox";
+import { OperatorConsole } from "@/features/operator/operator-console";
 import { RolesAdmin } from "@/features/roles/roles-admin";
+import { UserRolesAdmin } from "@/features/roles/user-roles-admin";
 
 export const generateStaticParams = () => systemTabs.map(({ slug }) => ({ tab: slug }));
 
@@ -27,6 +29,10 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
         <RolesAdmin />
       ) : tab.slug === "notifications" ? (
         <NotificationsInbox />
+      ) : tab.slug === "users" ? (
+        <UserRolesAdmin />
+      ) : tab.slug === "operator" ? (
+        <OperatorConsole />
       ) : (
         <ComingSoon />
       )}

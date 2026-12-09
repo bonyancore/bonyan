@@ -3,6 +3,11 @@ import { openapiRequest } from "@/lib/api/openapi";
 
 export type CreateRoleRequest = components["schemas"]["CreateRoleRequest"];
 export type UpdateRoleRequest = components["schemas"]["UpdateRoleRequest"];
+export type SetRolePermissionsRequest = components["schemas"]["SetRolePermissionsRequest"];
+export type SetRoleLimitsRequest = components["schemas"]["SetRoleLimitsRequest"];
+export type AssignUserRolesRequest = components["schemas"]["AssignUserRolesRequest"];
+export type RoleLimitInput = components["schemas"]["RoleLimitInput"];
+export type RolePermissionGrantInput = components["schemas"]["RolePermissionGrantInput"];
 
 export type RolePermissionEntry =
   | string
@@ -68,5 +73,75 @@ export async function createRole(body: CreateRoleRequest): Promise<RoleSummary> 
 export async function deleteRole(id: string): Promise<void> {
   await openapiRequest("/api/v1/platform/roles/{id}", "delete", {
     pathParams: { id },
+  });
+}
+
+export async function setRolePermissions(
+  id: string,
+  body: SetRolePermissionsRequest,
+): Promise<void> {
+  await openapiRequest("/api/v1/platform/roles/{id}/permissions", "put", {
+    pathParams: { id },
+    body,
+  });
+}
+
+export async function setRoleLimits(
+  id: string,
+  body: SetRoleLimitsRequest,
+): Promise<void> {
+  await openapiRequest("/api/v1/platform/roles/{id}/limits", "put", {
+    pathParams: { id },
+    body,
+  });
+}
+
+export async function assignUserRoles(
+  userId: string,
+  body: AssignUserRolesRequest,
+): Promise<void> {
+  await openapiRequest("/api/v1/platform/users/{id}/roles", "put", {
+    pathParams: { id: userId },
+    body,
+  });
+}
+
+export async function updateRole(id: string, body: UpdateRoleRequest): Promise<void> {
+  await openapiRequest("/api/v1/platform/roles/{id}", "patch", {
+    pathParams: { id },
+    body,
+  });
+}
+
+export async function fetchMyPermissions(): Promise<unknown> {
+  const res = await openapiRequest("/api/v1/platform/me/permissions", "get");
+  return res.data;
+}
+
+export async function fetchProjectMembers(projectId: string): Promise<unknown[]> {
+  const res = await openapiRequest("/api/v1/platform/projects/{projectId}/members", "get", {
+    pathParams: { projectId },
+  });
+  const raw = res.data as unknown as unknown[] | { items?: unknown[] } | undefined;
+  if (Array.isArray(raw)) return raw;
+  return Array.isArray(raw?.items) ? raw.items : [];
+}
+
+export async function addProjectMember(
+  projectId: string,
+  body: components["schemas"]["AddProjectMemberRequest"],
+): Promise<void> {
+  await openapiRequest("/api/v1/platform/projects/{projectId}/members", "post", {
+    pathParams: { projectId },
+    body,
+  });
+}
+
+export async function removeProjectMember(
+  projectId: string,
+  userId: string,
+): Promise<void> {
+  await openapiRequest("/api/v1/platform/projects/{projectId}/members/{userId}", "delete", {
+    pathParams: { projectId, userId },
   });
 }

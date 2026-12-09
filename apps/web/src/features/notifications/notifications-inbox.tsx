@@ -58,9 +58,14 @@ export function NotificationsInbox() {
       </div>
 
       {inbox.isLoading ? (
-        <Card className="border border-border bg-card p-6 text-center text-caption text-muted-foreground">
-          {t("loading")}
-        </Card>
+        <div className="space-y-2">
+          {[1, 2, 3].map((row) => (
+            <Card key={row} className="border border-border bg-card p-4">
+              <div className="h-4 w-1/3 animate-pulse rounded bg-sand-200" />
+              <div className="mt-2 h-3 w-2/3 animate-pulse rounded bg-sand-200" />
+            </Card>
+          ))}
+        </div>
       ) : inbox.isError ? (
         <Card className="border border-danger-700/30 bg-danger-100 p-6 text-center">
           <p className="text-caption text-danger-900">{t("loadError")}</p>

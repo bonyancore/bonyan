@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "procurement.supplier_invoice.disputed.v1",
+  "title": "SupplierInvoiceDisputedV1",
+  "type": "object",
+  "properties": {
+    "supplierInvoiceId": { "type": "string", "format": "uuid" },
+    "invoiceNumber": { "type": ["string", "null"] },
+    "supplierInvoiceNumber": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "projectId": { "type": "string", "format": "uuid" },
+    "supplierId": { "type": "string", "format": "uuid" },
+    "purchaseOrderId": { "type": "string", "format": "uuid" },
+    "totalAmount": { "type": "number", "minimum": 0 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "reason": { "type": "string", "minLength": 1 }
+  },
+  "required": ["supplierInvoiceId", "invoiceNumber", "supplierInvoiceNumber", "projectId", "supplierId", "purchaseOrderId", "totalAmount", "currency", "reason"],
+  "additionalProperties": false
+}
