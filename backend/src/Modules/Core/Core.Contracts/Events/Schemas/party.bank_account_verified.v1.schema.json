@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PartyBankAccountVerifiedV1",
+  "description": "Emitted when a second person verifies a bank account.",
+  "type": "object",
+  "properties": {
+    "partyId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "bankAccountId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "isPrimary": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "partyId",
+    "bankAccountId",
+    "currency",
+    "isPrimary"
+  ],
+  "additionalProperties": false
+}

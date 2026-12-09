@@ -21,7 +21,6 @@ using Construction.Platform.Core.Domain.Tenancy;
 using Construction.Platform.Infrastructure.Identity;
 using Construction.Persistence.Tenancy;
 using Construction.Platform.Core.Application.Identity;
-using Construction.Platform.Contracts.Entitlements;
 using Construction.Platform.Core.Application.Entitlements;
 using Construction.Platform.Infrastructure.Persistence;
 using Construction.Web.ETag;
