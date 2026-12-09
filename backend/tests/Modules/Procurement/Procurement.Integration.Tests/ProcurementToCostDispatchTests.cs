@@ -93,11 +93,12 @@ public sealed class ProcurementToCostDispatchTests(ProcurementPostgresFixture fi
     }
 
     /// <summary>
-    /// The blocker this test records: nothing in the running system consumes a procurement cost event, so
-    /// no ledger entry can follow one. CST-203 needs a Cost consumer plus the mapping decision it rests on.
+    /// The wiring invariant of CST-203: the payload types are declared for the shared dispatcher, and
+    /// any consumer that appears for them belongs to Cost. On this branch no consumer exists yet —
+    /// they are in the draft Cost PR #96 — so the test asserts the rule instead of the current absence.
     /// </summary>
     [PostgresFact]
-    public void No_cost_consumer_is_registered_for_the_procurement_cost_events()
+    public void Procurement_cost_events_are_routed_to_the_cost_module_only()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(Configuration());
@@ -106,14 +107,19 @@ public sealed class ProcurementToCostDispatchTests(ProcurementPostgresFixture fi
 
         using var provider = services.BuildServiceProvider();
 
-        Assert.Empty(provider.GetServices<IEventHandler<GoodsReceiptPostedV1>>());
-        Assert.Empty(provider.GetServices<IEventHandler<GoodsReceiptReversedV1>>());
-        Assert.Empty(provider.GetServices<IEventHandler<SupplierInvoicePostedV1>>());
-        Assert.Empty(provider.GetServices<IEventHandler<PaymentScheduledV1>>());
-        Assert.Empty(provider.GetServices<IEventHandler<PaymentExecutedV1>>());
+        string[] consumers =
+        [
+            .. provider.GetServices<IEventHandler<GoodsReceiptPostedV1>>().Select(handler => handler.ModuleCode),
+            .. provider.GetServices<IEventHandler<GoodsReceiptReversedV1>>().Select(handler => handler.ModuleCode),
+            .. provider.GetServices<IEventHandler<SupplierInvoicePostedV1>>().Select(handler => handler.ModuleCode),
+            .. provider.GetServices<IEventHandler<PaymentScheduledV1>>().Select(handler => handler.ModuleCode),
+            .. provider.GetServices<IEventHandler<PaymentExecutedV1>>().Select(handler => handler.ModuleCode)
+        ];
 
-        // The events themselves are declared for the shared dispatcher, so the gap is the consumer,
-        // not the registration of the payload type.
+        Assert.All(consumers, moduleCode => Assert.StartsWith("cost", moduleCode, StringComparison.Ordinal));
+
+        // The event payloads are declared for the shared dispatcher, so a missing ledger entry can only
+        // come from a missing consumer or a missing mapping rule, never from an unknown event type.
         var registrar = new RecordingRegistrar();
         foreach (var registration in provider.GetServices<IOutboxEventTypeRegistration>())
         {
