@@ -32,6 +32,10 @@ public static class CostErrorCodes
     public const string PeriodAlreadyPrepared = "cost.period_already_prepared";
     public const string PeriodProjectRequired = "cost.period_project_required";
 
+    // Earned value (CST-204)
+    public const string EarnedValueBacUnavailable = "cost.earned_value_bac_unavailable";
+    public const string EarnedValueRangeInvalid = "cost.earned_value_range_invalid";
+
     // Ledger (CST-202)
     public const string EntryNotFound = "cost.entry_not_found";
     public const string EntryAlreadyReversed = "cost.entry_already_reversed";
@@ -107,6 +111,12 @@ public static class CostErrorCodes
             [PeriodProjectRequired] = (
                 "A cost period must belong to a project.",
                 "يجب أن تنتمي فترة التكلفة إلى مشروع."),
+            [EarnedValueBacUnavailable] = (
+                "The project has no current approved budget, so BAC and earned value cannot be calculated.",
+                "لا توجد موازنة معتمدة سارية لهذا المشروع، لذلك لا يمكن حساب الموازنة الكلية أو القيمة المكتسبة."),
+            [EarnedValueRangeInvalid] = (
+                "The end date is before the start date.",
+                "تاريخ النهاية قبل تاريخ البداية."),
             [EntryNotFound] = (
                 "The ledger entry was not found.",
                 "قيد التكلفة غير موجود."),

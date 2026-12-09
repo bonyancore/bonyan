@@ -243,6 +243,122 @@ namespace Construction.Cost.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Cost.Core.Domain.EarnedValue.EarnedValueSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AccruedCost")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("accrued_cost");
+
+                    b.Property<decimal>("ActualPercent")
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("actual_percent");
+
+                    b.Property<decimal>("Bac")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("bac");
+
+                    b.Property<Guid?>("BaselineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<int?>("BaselineVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("baseline_version");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<int>("BudgetVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("budget_version");
+
+                    b.Property<decimal?>("Cpi")
+                        .HasColumnType("numeric(9,8)")
+                        .HasColumnName("cpi");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<decimal>("Cv")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("cv");
+
+                    b.Property<decimal>("Ev")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("ev");
+
+                    b.Property<string>("FormulaVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("formula_version");
+
+                    b.Property<decimal?>("PlannedPercent")
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("planned_percent");
+
+                    b.Property<Guid?>("ProgressRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("progress_record_id");
+
+                    b.Property<int?>("ProgressVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("progress_version");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<decimal?>("Pv")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("pv");
+
+                    b.Property<decimal?>("Spi")
+                        .HasColumnType("numeric(9,8)")
+                        .HasColumnName("spi");
+
+                    b.Property<DateOnly>("StatusDate")
+                        .HasColumnType("date")
+                        .HasColumnName("status_date");
+
+                    b.Property<decimal?>("Sv")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("sv");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("WorkPackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_package_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_earned_value_snapshots");
+
+                    b.HasIndex("TenantId", "ProjectId", "StatusDate")
+                        .HasDatabaseName("ix_earned_value_snapshots_tenant_project_date");
+
+                    b.ToTable("earned_value_snapshots", "cost", t =>
+                        {
+                            t.HasCheckConstraint("ck_earned_value_snapshots_bac", "bac >= 0");
+
+                            t.HasCheckConstraint("ck_earned_value_snapshots_budget_version", "budget_version >= 1");
+
+                            t.HasCheckConstraint("ck_earned_value_snapshots_percent", "actual_percent BETWEEN 0 AND 100 AND (planned_percent IS NULL OR planned_percent BETWEEN 0 AND 100)");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Cost.Core.Domain.EarnedValue.VerifiedProgressPoint", b =>
                 {
                     b.Property<Guid>("Id")

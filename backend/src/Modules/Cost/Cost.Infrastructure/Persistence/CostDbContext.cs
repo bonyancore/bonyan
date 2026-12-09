@@ -22,7 +22,10 @@ public sealed class CostDbContext(DbContextOptions<CostDbContext> options, ITena
     // CST-202. The ledger is append-only and its suspense table parks postings a closed period refused.
     public DbSet<CostEntry> Entries => Set<CostEntry>();
     public DbSet<PostingSuspense> PostingSuspenses => Set<PostingSuspense>();
+
+    // CST-204. Verified Planning progress and the calculations stored for BR-CST-36.
     public DbSet<VerifiedProgressPoint> VerifiedProgressPoints => Set<VerifiedProgressPoint>();
+    public DbSet<EarnedValueSnapshot> EarnedValueSnapshots => Set<EarnedValueSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
