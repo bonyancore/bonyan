@@ -565,6 +565,17 @@ public sealed class BudgetEndToEndHttpTests(CostPostgresFixture fixture)
             Assert.True(costEntitlement.IsSuccess, costEntitlement.IsSuccess ? string.Empty : costEntitlement.Error.Code);
         }
 
+        // The current Platform request gate rejects tenants until role and plan provisioning finish.
+        // Mirror the final state transition from OperatorTenantService after the real role and
+        // entitlement services have completed; do not bypass the production gate in the test host.
+        using (var activationScope = services.CreateScope())
+        {
+            var db = activationScope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var tenant = await db.Tenants.SingleAsync(item => item.Id == tenantId);
+            tenant.Activate();
+            await db.SaveChangesAsync();
+        }
+
         using var tokenScope = services.CreateScope();
         var token = tokenScope.ServiceProvider.GetRequiredService<ITokenService>().GenerateAccessToken(
             UserId.From(userId), tenantIdVo, $"u-{userId:N}@acme.test",
