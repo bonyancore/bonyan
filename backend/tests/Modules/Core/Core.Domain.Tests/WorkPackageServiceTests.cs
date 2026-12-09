@@ -73,6 +73,7 @@ public sealed class WorkPackageServiceTests : IDisposable
             zoneId, tenantId, projectId, "B3", "مبنى 3", Construction.Core.Core.Domain.Zones.ZoneType.Building, "/B3", 1, 1));
         _dbContext.Units.Add(Construction.Core.Core.Domain.Units.Unit.Create(
             Guid.NewGuid(), tenantId, "m2", "متر مربع", "Square metre", "area", 1));
+        TestHelpers.AddTrade(_dbContext, tenantId, tradeId);
         await _dbContext.SaveChangesAsync();
 
         var result = await _service.CreateAsync(actorId, request);

@@ -1,4 +1,6 @@
-const DEV_FALLBACK_API_URL = 'http://localhost:5000';
+import Constants from 'expo-constants';
+
+const DEV_FALLBACK_API_URL = 'http://localhost:5045';
 
 function isDevelopmentRuntime(): boolean {
   if (typeof __DEV__ === 'boolean') {
@@ -7,24 +9,55 @@ function isDevelopmentRuntime(): boolean {
   return process.env.NODE_ENV !== 'production';
 }
 
+function getExpoHost(hostUri: string | undefined): string | undefined {
+  if (!hostUri) {
+    return undefined;
+  }
+
+  try {
+    const parsed = new URL(hostUri.includes('://') ? hostUri : `http://${hostUri}`);
+    if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+      return undefined;
+    }
+    return parsed.hostname;
+  } catch {
+    return undefined;
+  }
+}
+
+export function resolveLocalhostToExpoHost(
+  raw: string,
+  hostUri: string | undefined,
+): string {
+  const expoHost = getExpoHost(hostUri);
+  if (!expoHost) {
+    return raw;
+  }
+
+  const parsed = new URL(raw);
+  if (parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+    return raw;
+  }
+
+  parsed.hostname = expoHost;
+  return parsed.toString().replace(/\/+$/, '');
+}
 /**
  * Returns the validated backend API base URL without a trailing slash.
  * Fails fast outside development if EXPO_PUBLIC_API_URL is missing or invalid;
  * localhost is never shipped as a production fallback.
  */
 export function getApiBaseUrl(): string {
-  const raw = process.env.EXPO_PUBLIC_API_URL?.trim();
+  const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
   const isDev = isDevelopmentRuntime();
 
-  if (!raw) {
-    if (!isDev) {
-      throw new Error(
-        'EXPO_PUBLIC_API_URL is required in staging/production builds and cannot fall back to localhost.',
-      );
-    }
-    return DEV_FALLBACK_API_URL;
+  if (!configuredUrl && !isDev) {
+    throw new Error(
+      'EXPO_PUBLIC_API_URL is required in staging/production builds and cannot fall back to localhost.',
+    );
   }
 
+  const raw = configuredUrl ?? DEV_FALLBACK_API_URL;
   let parsed: URL;
   try {
     parsed = new URL(raw);
@@ -44,5 +77,7 @@ export function getApiBaseUrl(): string {
     );
   }
 
-  return raw.replace(/\/+$/, '');
+  return isDev
+    ? resolveLocalhostToExpoHost(raw, Constants.expoConfig?.hostUri)
+    : raw.replace(/\/+$/, '');
 }

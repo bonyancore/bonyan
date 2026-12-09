@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Construction.Cost.Contracts;
 using Construction.Cost.Core.Application.Periods;
 using Construction.Kernel;
+using Construction.Modules;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
 using Construction.Web.Idempotency;
@@ -21,7 +22,8 @@ public static class PeriodEndpoints
     public static IEndpointRouteBuilder MapPeriodEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/cost/periods")
-            .WithTags("Cost Periods");
+            .WithTags("Cost Periods")
+            .WithMetadata(new ModuleCodeEndpointMetadata("cost"));
 
         group.MapGet("", async (
                 ICostPeriodService service,

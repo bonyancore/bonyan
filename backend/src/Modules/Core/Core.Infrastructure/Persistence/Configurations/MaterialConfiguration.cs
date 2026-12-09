@@ -15,6 +15,8 @@ internal sealed class MaterialConfiguration : IEntityTypeConfiguration<Material>
         b.ToTable("materials", CoreDbContext.Schema);
 
         b.HasKey(m => m.Id);
+        b.Property(x => x.Source).HasDefaultValue("ui").IsRequired();
+        b.Property(x => x.ImportBatchId);
         b.Property(m => m.Id).ValueGeneratedNever();
 
         b.Property(m => m.TenantId)

@@ -8,6 +8,11 @@ internal sealed class EnumToSnakeCaseConverter<TEnum>() : ValueConverter<TEnum, 
     value => EnumStorageName.FromSnakeCase<TEnum>(value))
     where TEnum : struct, Enum;
 
+internal sealed class NullableEnumToSnakeCaseConverter<TEnum>() : ValueConverter<TEnum?, string?>(
+    value => value.HasValue ? EnumStorageName.ToSnakeCase(value.Value.ToString()) : null,
+    value => value == null ? null : EnumStorageName.FromSnakeCase<TEnum>(value))
+    where TEnum : struct, Enum;
+
 internal static class EnumStorageName
 {
     public static string ToSnakeCase(string name) =>

@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Suspense } from "react";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 import type { Locale } from "@/i18n/locales";
 import { cn } from "@/lib/utils";
 import { project } from "@/mocks/session";
@@ -43,6 +44,9 @@ export function TopBar() {
       </div>
       <div className={segment}>
         <OnlineStatus />
+      </div>
+      <div className="flex items-center gap-2 px-3">
+        <NotificationBell />
       </div>
       <div className="flex items-center px-5">
         <LocaleSwitcher />

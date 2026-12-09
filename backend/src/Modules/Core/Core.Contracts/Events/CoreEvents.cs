@@ -44,7 +44,8 @@ public sealed record ProjectCreatedV1(
 public sealed record WorkPackageCreatedV1(
     Guid WorkPackageId, Guid ProjectId, Guid TradeId, Guid? ZoneId,
     string Code, string NameAr, string Status,
-    string ProgressMethod, bool IsTimeRelated) : IIntegrationEvent;
+    string ProgressMethod, bool IsTimeRelated,
+    Guid[]? CostCodeIds = null) : IIntegrationEvent;
 
 [EventType("core.project.activated.v1")]
 public sealed record ProjectActivatedV1(
@@ -65,7 +66,8 @@ public sealed record ProjectStatusChangedV1(
 [EventType("core.work_package.updated.v1")]
 public sealed record WorkPackageUpdatedV1(
     Guid WorkPackageId, Guid ProjectId,
-    string[] ChangedFields, string Status, string? PreviousStatus) : IIntegrationEvent;
+    string[] ChangedFields, string Status, string? PreviousStatus,
+    Guid[]? CostCodeIds = null) : IIntegrationEvent;
 
 [EventType("core.work_package.archived.v1")]
 public sealed record WorkPackageArchivedV1(

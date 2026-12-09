@@ -9,7 +9,7 @@ import {
   resetApiAuth,
   serializeQuery,
 } from '../client';
-import { getApiBaseUrl } from '../config';
+import { getApiBaseUrl, resolveLocalhostToExpoHost } from '../config';
 
 const originalFetch = globalThis.fetch;
 const originalEnv = { ...process.env };
@@ -34,7 +34,7 @@ describe('getApiBaseUrl', () => {
 
   it('fails fast in production when EXPO_PUBLIC_API_URL targets localhost', () => {
     process.env.NODE_ENV = 'production';
-    process.env.EXPO_PUBLIC_API_URL = 'http://localhost:5000';
+    process.env.EXPO_PUBLIC_API_URL = 'http://localhost:5045';
     assert.throws(() => getApiBaseUrl(), /cannot target localhost/);
   });
 
@@ -42,6 +42,15 @@ describe('getApiBaseUrl', () => {
     process.env.NODE_ENV = 'production';
     process.env.EXPO_PUBLIC_API_URL = 'https://api.bonyan.example///';
     assert.equal(getApiBaseUrl(), 'https://api.bonyan.example');
+  });
+  it('uses the Expo development host when the configured URL points to localhost', () => {
+    assert.equal(
+      resolveLocalhostToExpoHost(
+        'http://localhost:5045',
+        '192.168.1.42:8081',
+      ),
+      'http://192.168.1.42:5045',
+    );
   });
 });
 

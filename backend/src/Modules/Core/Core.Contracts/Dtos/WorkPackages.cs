@@ -25,5 +25,11 @@ public sealed record BulkWorkPackageResult(
 
 public sealed record BulkWorkPackagesResponse(IReadOnlyList<BulkWorkPackageResult> Results);
 
+public sealed record SetWorkPackageCostCodesRequest(
+    IReadOnlyList<Guid> CostCodeIds, Guid? DefaultCostCodeId = null);
+
+public sealed record WorkPackageCostCodesResponse(
+    Guid WorkPackageId, IReadOnlyList<Guid> CostCodeIds, Guid? DefaultCostCodeId);
+
 /// <summary>One page of a keyset-paged list. <c>NextCursor</c> is null on the last page.</summary>
 public sealed record WorkPackagePage(IReadOnlyList<WorkPackageSummary> Items, string? NextCursor);

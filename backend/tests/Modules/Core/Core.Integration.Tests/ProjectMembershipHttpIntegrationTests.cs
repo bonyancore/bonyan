@@ -166,7 +166,9 @@ public sealed class ProjectMembershipHttpIntegrationTests : IAsyncLifetime
             var tokenService = scope.ServiceProvider.GetRequiredService<ITokenService>();
             using var _ = tenantSetter.BeginScope(tenantIdVo);
 
-            db.Tenants.Add(Tenant.Create(tenantId, "http108-" + tenantId.ToString("N")[^10..], "شركة", "HTTP Co", "growth"));
+            var tenant = Tenant.Create(tenantId, "http108-" + tenantId.ToString("N")[^10..], "شركة", "HTTP Co", "growth");
+            tenant.Activate();
+            db.Tenants.Add(tenant);
             await db.SaveChangesAsync();
 
             var managerUser = User.Create(managerUserId, tenantIdVo, $"mgr-{managerUserId:N}@acme.test", "مدير", "Manager");

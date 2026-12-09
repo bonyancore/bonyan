@@ -16,4 +16,10 @@ public static class TestHelpers
 
         return new CoreDbContext(options, tenantContext);
     }
+
+    /// <summary>A work package needs an existing, enabled trade.</summary>
+    public static void AddTrade(CoreDbContext db, TenantId tenantId, Guid tradeId, string code = "07") =>
+        db.Trades.Add(Construction.Core.Core.Domain.Trades.Trade.Create(
+            tradeId, tenantId, code, "عزل", "Waterproofing", "m2",
+            Construction.Core.Core.Domain.WorkPackages.ProgressMethod.Quantity, 1));
 }

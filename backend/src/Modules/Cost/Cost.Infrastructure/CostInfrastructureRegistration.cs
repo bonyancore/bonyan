@@ -77,6 +77,15 @@ public static class CostInfrastructureRegistration
         services.AddScoped<Construction.Cost.Contracts.Periods.ICostPeriodGuard,
             Periods.CostPeriodGuard>();
 
+        // CST-202: the single ledger write path, its read side and the tenant base currency the
+        // amount_base column is expressed in.
+        services.AddScoped<Construction.Cost.Core.Application.Ledger.ITenantBaseCurrency,
+            Ledger.TenantBaseCurrency>();
+        services.AddScoped<Construction.Cost.Contracts.Ledger.ILedgerWriter,
+            Ledger.LedgerWriter>();
+        services.AddScoped<Construction.Cost.Contracts.Ledger.ILedgerReader,
+            Ledger.LedgerReader>();
+
         return services;
     }
 }

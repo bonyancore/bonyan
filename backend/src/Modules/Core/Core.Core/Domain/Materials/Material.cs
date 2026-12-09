@@ -1,3 +1,4 @@
+using Construction.Core.Core.Domain;
 using System.Text.Json;
 using Construction.Kernel;
 using Construction.Kernel.Persistence;
@@ -35,6 +36,18 @@ public sealed class Material : ITenantScopedEntity, IAuditableEntity, IConcurren
     public bool IsStandard { get; private set; }
     public string? SeedKey { get; private set; }
     public bool IsCustomized { get; private set; }
+
+    /// <summary>00 §3.2: how the row was created ("ui" unless an import wrote it).</summary>
+    public string Source { get; private set; } = RecordSources.Ui;
+
+    /// <summary>The platform import batch that created the row; null until Platform passes it to handlers.</summary>
+    public Guid? ImportBatchId { get; private set; }
+
+    public void MarkImported(Guid? importBatchId = null)
+    {
+        Source = RecordSources.Import;
+        ImportBatchId = importBatchId;
+    }
 
     // IConcurrencyVersioned
     public uint RowVersion { get; set; }

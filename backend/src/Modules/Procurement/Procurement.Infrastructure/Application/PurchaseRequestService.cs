@@ -41,6 +41,21 @@ internal sealed class PurchaseRequestService(
 
         try
         {
+            var workPackageIds = request.Lines.Select(line => line.WorkPackageId).Distinct().ToArray();
+            var workPackages = await db.WorkPackages
+                .AsNoTracking()
+                .Where(workPackage => workPackageIds.Contains(workPackage.WorkPackageId))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (workPackages.Count != workPackageIds.Length ||
+                workPackages.Any(workPackage => workPackage.ProjectId != request.ProjectId))
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                    ProcurementErrorCodes.WorkPackageProjectMismatch,
+                    "Every work package must exist for the active tenant and belong to the request project."));
+            }
+
             var prNumber = await platform.AllocatePurchaseRequestNumberAsync(
                 db.Database.GetDbConnection(), transaction.GetDbTransaction(), requestId, cancellationToken)
                 .ConfigureAwait(false);
@@ -229,7 +244,8 @@ internal sealed class PurchaseRequestService(
                 line.MaterialId == Guid.Empty || line.ZoneId == Guid.Empty ||
                 string.IsNullOrWhiteSpace(line.ItemDescription) ||
                 string.IsNullOrWhiteSpace(line.UnitCode) || line.UnitCode.Length > 32 ||
-                line.NeededByDate == default || line.Quantity <= 0m || line.EstimatedUnitPrice <= 0m)
+                line.NeededByDate == default || line.Quantity <= 0m ||
+                line.EstimatedUnitPrice is < 0m or > PurchaseRequestItem.MaximumAmount)
             {
                 return Error.Validation(
                     "procurement.purchase_request_line_invalid", "Each line must include valid item, quantity, unit, work package, cost code, needed-by date, and estimate values.");

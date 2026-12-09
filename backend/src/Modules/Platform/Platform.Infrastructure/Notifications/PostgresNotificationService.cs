@@ -244,7 +244,7 @@ public sealed class PostgresNotificationService :
             WHERE recipient_id = @userId
               AND (@unreadOnly = false OR read_at IS NULL)
               AND (@includeArchived = true OR archived_at IS NULL)
-              AND (@cursorAt IS NULL OR (created_at, id) < (@cursorAt, @cursorId))
+              AND (CAST(@cursorAt AS timestamptz) IS NULL OR (created_at, id) < (CAST(@cursorAt AS timestamptz), CAST(@cursorId AS uuid)))
             ORDER BY created_at DESC, id DESC
             LIMIT @limit;
             """);

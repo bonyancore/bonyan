@@ -216,6 +216,18 @@ public sealed class ProjectServiceTests : IDisposable
         _tenantContextMock.Setup(x => x.Current).Returns(tenantId);
         _clockMock.Setup(x => x.UtcNow).Returns(DateTimeOffset.UtcNow);
         _dbContext.Projects.Add(project);
+        // Readiness (COR-109) needs at least one work package.
+        var workPackage = Construction.Core.Core.Domain.WorkPackages.WorkPackage.Create(
+            Guid.NewGuid(), tenantId, projectId, project.Status, Guid.NewGuid(), "WP-1", "بند", "Item",
+            Construction.Core.Core.Domain.WorkPackages.ProgressMethod.Quantity, isTimeRelated: false);
+        workPackage.CreatedAt = workPackage.UpdatedAt = DateTime.UtcNow;
+        _dbContext.WorkPackages.Add(workPackage);
+        // ... and the client has to be an active party.
+        var client = Construction.Core.Core.Domain.Parties.Party.Create(
+            project.ClientPartyId!.Value, tenantId, "PTY-1", Construction.Core.Core.Domain.Parties.PartyKind.Company,
+            normalizedName: "client", countryCode: "EG", requiresReview: false, nameEn: "Client");
+        client.CreatedAt = client.UpdatedAt = DateTime.UtcNow;
+        _dbContext.Parties.Add(client);
         await _dbContext.SaveChangesAsync();
 
         var result = await _service.ActivateAsync(projectId, actorId, request);

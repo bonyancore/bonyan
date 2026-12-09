@@ -13,6 +13,7 @@ public static class CostApiRegistration
 
         app.MapBudgetEndpoints();
         app.MapPeriodEndpoints();
+        app.MapLedgerEndpoints();
 
         return app;
     }

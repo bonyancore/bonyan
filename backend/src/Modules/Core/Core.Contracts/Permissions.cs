@@ -10,6 +10,7 @@ public static class CorePermissions
     public const string PartyRequestBlock = "core.party.request_block";
     public const string PartyMerge = "core.party.merge";
     public const string PartyBankView = "core.party.bank_view";
+    public const string PartyImport = "core.party.import";
 
     public const string ZoneView   = "core.zone.view";
     public const string ZoneManage = "core.zone.manage";
@@ -20,14 +21,21 @@ public static class CorePermissions
     public const string ProjectClose  = "core.project.close";
     public const string ProjectReopen = "core.project.reopen";
 
+    public const string TradeView = "core.trade.view";
+    public const string TemplateView = "core.template.view";
+    public const string TemplateApply = "core.template.apply";
+    public const string SeedRun = "core.seed.run";
+
     public const string WorkPackageView   = "core.work_package.view";
     public const string WorkPackageManage = "core.work_package.manage";
 
     public const string UnitView   = "core.unit.view";
     public const string UnitManage = "core.unit.manage";
+    public const string UnitImport = "core.unit.import";
 
     public const string CostCodeView   = "core.cost_code.view";
     public const string CostCodeManage = "core.cost_code.manage";
+    public const string CostCodeImport = "core.cost_code.import";
 
     public const string MaterialView          = "core.material.view";
     public const string MaterialCreate        = "core.material.create";
@@ -35,4 +43,5 @@ public static class CorePermissions
     public const string MaterialManageCatalog = "core.material.manage_catalog";
     public const string MaterialApprove       = "core.material.approve";
     public const string MaterialMerge         = "core.material.merge";
+    public const string MaterialImport        = "core.material.import";
 }
