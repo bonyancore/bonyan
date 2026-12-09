@@ -4,6 +4,8 @@ using Construction.Procurement.Core.Domain.PurchaseRequests;
 using Construction.Procurement.Core.Domain.PurchaseOrders;
 using Construction.Procurement.Core.Domain.RequestsForQuotation;
 using Construction.Procurement.Core.Domain.Suppliers;
+using Construction.Procurement.Core.Domain.GoodsReceipts;
+using Construction.Procurement.Core.Domain.SupplierInvoices;
 using Construction.Procurement.Infrastructure.ReadModels;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +33,11 @@ public sealed class ProcurementDbContext(
     public DbSet<PurchaseOrderVersion> PurchaseOrderVersions => Set<PurchaseOrderVersion>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
     public DbSet<PurchaseOrderDeliverySlot> PurchaseOrderDeliverySlots => Set<PurchaseOrderDeliverySlot>();
+    public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
+    public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
+    public DbSet<GoodsReceiptAttachment> GoodsReceiptAttachments => Set<GoodsReceiptAttachment>();
+    public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
+    public DbSet<SupplierInvoiceLine> SupplierInvoiceLines => Set<SupplierInvoiceLine>();
     public DbSet<ProcurementBudgetLineReadModel> BudgetLines => Set<ProcurementBudgetLineReadModel>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
