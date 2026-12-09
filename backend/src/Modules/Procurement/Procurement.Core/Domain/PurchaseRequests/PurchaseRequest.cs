@@ -130,6 +130,8 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
         if (Currency is null || PrNumber is null ||
             EstimatedAmount is not (> 0m and <= PurchaseRequestItem.MaximumAmount))
             throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
+        if (BudgetResult == BudgetReviewResult.HardBlock)
+            throw new DomainRuleViolation("procurement.purchase_request_budget_hard_block");
 
         foreach (var item in _items)
             item.EnsureCanStartSourcing();

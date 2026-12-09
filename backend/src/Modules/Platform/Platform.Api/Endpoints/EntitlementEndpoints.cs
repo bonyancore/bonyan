@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Construction.Modules;
 using Construction.Platform.Contracts.Entitlements;
+using Construction.Platform.Core.Application.Operators;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -37,6 +38,21 @@ public static class EntitlementEndpoints
             .WithName("GetMyEntitlements")
             .WithSummary("Get the current tenant's module entitlement snapshot")
             .WithDescription("Returns sections, module catalogue metadata, effective statuses, features, and limits for the authenticated tenant.");
+
+        // PLT-111: Public plan catalogue for prospective customers before registration.
+        endpoints.MapGet("/api/v1/platform/plans", async (
+                IOperatorCatalogService catalogService,
+                CancellationToken cancellationToken) =>
+            {
+                var plans = await catalogService.ListPublicPlansAsync(cancellationToken);
+                return Results.Ok(plans);
+            })
+            .AllowAnonymous()
+            .WithTags("Platform Entitlements")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"))
+            .WithName("GetPublicPlans")
+            .WithSummary("Get publicly available subscription plans")
+            .WithDescription("Returns subscription plans currently available for new subscriptions and their included modules.");
 
         return endpoints;
     }

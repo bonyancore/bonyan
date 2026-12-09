@@ -25,4 +25,5 @@
     <ProjectReference Include="..\..\..\Shared\Construction.Persistence\Construction.Persistence.csproj" />
   </ItemGroup>
 
+
 </Project>

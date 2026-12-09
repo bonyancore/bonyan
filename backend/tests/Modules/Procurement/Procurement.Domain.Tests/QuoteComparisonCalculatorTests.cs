@@ -35,6 +35,40 @@ public sealed class QuoteComparisonCalculatorTests
         Assert.Equal("manual-1", result.FormulaVersion);
     }
 
+    [Fact]
+    public void Compute_UsesTheConfiguredCreditValueFormulaWithoutAnUnspecifiedCap()
+    {
+        var (rfq, lineId, supplierId, _) = CreateRfq();
+        var quote = Quote.Capture(Guid.NewGuid(), rfq.TenantId, "Q-CREDIT", rfq.Id, supplierId, null,
+            QuoteChannel.Email, "EGP", 1m, Today, Today.AddDays(10), 60, 0m, 0m, 0m, 0m, 0m,
+            false, null, null, [new QuoteLineInput(lineId, 10m, 10m, 0m, 0m, QuoteSpecMatch.Match, 1)]);
+
+        var result = QuoteComparisonCalculator.Compute(rfq, [quote],
+            new Dictionary<Guid, SupplierComparisonFacts> { [supplierId] = new(false, null) },
+            100m, null, Today);
+
+        var comparison = Assert.Single(result.Lines);
+        Assert.Equal(100m, comparison.LandedAmount);
+        Assert.Equal(200m, comparison.CreditValueAmount);
+        Assert.Equal(-100m, comparison.EffectiveAmount);
+    }
+
+    [Fact]
+    public void Compute_ExcludesQuotesWhenSupplierEligibilityFactsAreMissing()
+    {
+        var (rfq, lineId, supplierId, _) = CreateRfq();
+        var quote = Quote.Capture(Guid.NewGuid(), rfq.TenantId, "Q-1", rfq.Id, supplierId, null,
+            QuoteChannel.Email, "EGP", 1m, Today, Today.AddDays(10), 0, 0m, 0m, 0m, 0m, 0m,
+            false, null, null, [new QuoteLineInput(lineId, 10m, 100m, 0m, 0m, QuoteSpecMatch.Match, 1)]);
+
+        var result = QuoteComparisonCalculator.Compute(rfq, [quote],
+            new Dictionary<Guid, SupplierComparisonFacts>(), 0m, null, Today);
+
+        var comparison = Assert.Single(result.Lines);
+        Assert.Equal(QuoteExclusionReason.NotEligible, comparison.ExclusionReason);
+        Assert.Null(comparison.Rank);
+    }
+
     [Theory]
     [InlineData(true, null, null, "supplier_blocked")]
     [InlineData(false, true, null, "expired")]
@@ -90,15 +124,16 @@ public sealed class QuoteComparisonCalculatorTests
         rfq.AddQuote(lateQuote, rfq.DeadlineAt.AddMinutes(1), mayCaptureLate: true);
 
         var result = QuoteComparisonCalculator.Compute(rfq, [lateQuote],
-            new Dictionary<Guid, SupplierComparisonFacts>(), 0m, null, Today);
+            new Dictionary<Guid, SupplierComparisonFacts> { [supplierId] = new(false, null) }, 0m, null, Today);
 
         Assert.Equal(QuoteExclusionReason.Late, Assert.Single(result.Lines).ExclusionReason);
 
-        var partialSpecQuote = Quote.Capture(Guid.NewGuid(), rfq.TenantId, "Q-PARTIAL", rfq.Id, Guid.NewGuid(), null,
+        var partialSpecSupplierId = Guid.NewGuid();
+        var partialSpecQuote = Quote.Capture(Guid.NewGuid(), rfq.TenantId, "Q-PARTIAL", rfq.Id, partialSpecSupplierId, null,
             QuoteChannel.Email, "EGP", 1m, Today, Today.AddDays(10), 0, 0m, 0m, 0m, 0m, 0m,
             false, null, null, [new QuoteLineInput(lineId, 10m, 100m, 0m, 0m, QuoteSpecMatch.Partial, 1)]);
         var specResult = QuoteComparisonCalculator.Compute(rfq, [partialSpecQuote],
-            new Dictionary<Guid, SupplierComparisonFacts>(), 0m, null, Today);
+            new Dictionary<Guid, SupplierComparisonFacts> { [partialSpecSupplierId] = new(false, null) }, 0m, null, Today);
 
         Assert.Equal(QuoteExclusionReason.SpecPartial, Assert.Single(specResult.Lines).ExclusionReason);
     }
@@ -119,7 +154,7 @@ public sealed class QuoteComparisonCalculatorTests
             [new QuoteLineInput(rfq.Lines[0].Id, 10m, 100m, 0m, 0m, QuoteSpecMatch.Match, 1)]);
 
         var result = QuoteComparisonCalculator.Compute(rfq, [quote],
-            new Dictionary<Guid, SupplierComparisonFacts>(), 0m, null, Today);
+            new Dictionary<Guid, SupplierComparisonFacts> { [supplierId] = new(false, null) }, 0m, null, Today);
 
         Assert.Equal(QuoteExclusionReason.PartialQuantity, Assert.Single(result.Lines).ExclusionReason);
     }
