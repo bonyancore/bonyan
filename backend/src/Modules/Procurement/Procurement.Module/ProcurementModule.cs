@@ -18,6 +18,11 @@ public sealed class ProcurementModule : IModule
         new(PurchaseRequestPermissions.Create, "Create and submit purchase requests"),
         new(PurchaseRequestPermissions.View, "View purchase requests"),
         new(PurchaseRequestPermissions.ViewPrice, "View estimated purchase prices"),
+        new(PurchaseOrderPermissions.Create, "Create, edit and submit purchase orders"),
+        new(PurchaseOrderPermissions.View, "View purchase orders"),
+        new(PurchaseOrderPermissions.Issue, "Issue approved purchase orders"),
+        new(PurchaseOrderPermissions.Amend, "Amend issued purchase orders"),
+        new(PurchaseOrderPermissions.Cancel, "Cancel purchase orders"),
         new(SupplierPermissions.View, "View supplier profiles"),
         new(SupplierPermissions.Manage, "Manage supplier profiles"),
         new(SupplierPermissions.OverrideStatus, "Override supplier status restrictions"),
@@ -48,6 +53,7 @@ public sealed class ProcurementModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
         app.MapPurchaseRequestEndpoints();
+        app.MapPurchaseOrderEndpoints();
         app.MapSupplierEndpoints();
         app.MapGoodsReceiptEndpoints();
         app.MapSupplierInvoiceEndpoints();
