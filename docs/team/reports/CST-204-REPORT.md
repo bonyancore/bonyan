@@ -131,7 +131,17 @@ module metadata · 10 producer payload validated against its JSON schema.
 PostgreSQL 18, applies `deploy/docker/initdb/01-roles-schemas.sql`, restores, builds the solution and
 runs the Cost domain and integration suites with `INTEGRATION_TESTS_ENABLED=true`. Actions use version
 tags (`@v4`), not commit SHAs, which the repository rules prefer; pin them before enabling branch
-protection. The workflow has not run yet on the pushed head.
+protection.
+
+First run on `fac8107`: **success** —
+https://github.com/bonyancore/bonyan/actions/runs/48308757351
+
+| Step | Result |
+|---|---|
+| Create roles and schemas | success |
+| Restore / Build | success |
+| Cost domain tests | 116 passed, 0 skipped |
+| Cost integration tests (PostgreSQL 18 service) | 116 passed, 0 skipped |
 
 ## 11. How to review
 
