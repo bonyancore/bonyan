@@ -210,6 +210,17 @@
     "colProcurement": "Procurement",
     "colSite": "Site",
     "yes": "Yes",
-    "securityNote": "Site engineer cannot see prices or budget. Fields are stripped from the API response, not merely hidden."
+    "securityNote": "Site engineer cannot see prices or budget. Fields are stripped from the API response, not merely hidden.",
+    "permissionsTab": "Permissions",
+    "limitsTab": "Approval Limits",
+    "save": "Save changes",
+    "saving": "Saving...",
+    "saveError": "Could not save changes.",
+    "savedSuccess": "Changes saved.",
+    "addLimit": "Add limit",
+    "noLimits": "No amount limits configured for this role.",
+    "unlimited": "Unlimited",
+    "userRolesTitle": "User Role Assignment",
+    "userIdLabel": "User ID (UUID)"
   }
 }

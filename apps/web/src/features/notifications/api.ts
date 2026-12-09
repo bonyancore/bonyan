@@ -68,3 +68,21 @@ export async function fetchNotificationPreferences(): Promise<Record<string, unk
   );
   return (res.data as unknown as Record<string, unknown>) ?? {};
 }
+
+export async function updateNotificationPreferences(
+  body: Record<string, unknown>,
+): Promise<void> {
+  await openapiRequest("/api/v1/platform/notifications/preferences", "put", {
+    body: body as never,
+  });
+}
+
+export async function fetchNotificationTemplates(): Promise<unknown[]> {
+  const res = await openapiRequest(
+    "/api/v1/platform/notifications/templates",
+    "get",
+  );
+  const raw = res.data as unknown as unknown[] | { items?: unknown[] } | undefined;
+  if (Array.isArray(raw)) return raw;
+  return Array.isArray(raw?.items) ? raw.items : [];
+}

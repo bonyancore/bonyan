@@ -57,6 +57,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get publicly available subscription plans
+         * @description Returns subscription plans currently available for new subscriptions and their included modules.
+         */
+        get: operations["GetPublicPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/core/party-duplicates": {
         parameters: {
             query?: never;
@@ -1124,6 +1144,214 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/auth/mfa/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OperatorEnrollMfa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/auth/mfa/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OperatorActivateMfa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OperatorLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OperatorListTenants"];
+        put?: never;
+        post: operations["OperatorCreateTenant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/tenants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OperatorGetTenant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/tenants/{id}/retry-provisioning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OperatorRetryTenantProvisioning"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/tenants/{id}/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OperatorGrantEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/tenants/{id}/entitlements/{moduleCode}/change-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OperatorChangeModuleSubPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/tenants/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OperatorChangeTenantPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/tenants/{id}/plan/confirm-downgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OperatorConfirmPlanDowngrade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OperatorGetCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OperatorListPlans"];
+        put?: never;
+        post: operations["OperatorCreatePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/plans/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["OperatorUpdatePlan"];
         trace?: never;
     };
     "/api/v1/procurement/purchase-requests": {
@@ -3907,10 +4135,26 @@ export interface components {
         BulkCreateWorkPackagesRequest: {
             items: components["schemas"]["CreateWorkPackageRequest"][];
         };
+        ChangeModuleSubPlanRequest: {
+            planCode?: null | string;
+            status?: null | components["schemas"]["EntitlementStatus"];
+            /** Format: date */
+            endsOn?: null | string;
+            limitsOverride?: null | {
+                [key: string]: number | string;
+            };
+            featuresAdd?: null | string[];
+            featuresRemove?: null | string[];
+            reason?: null | string;
+        };
         ChangeSupplierStatus: {
             status: string;
             reason?: null | string;
             reasonCode?: null | string;
+        };
+        ChangeTenantPlanRequest: {
+            targetPlanCode: string;
+            reason: string;
         };
         CloseProjectRequest: {
             /** Format: date */
@@ -3921,6 +4165,11 @@ export interface components {
         };
         ConfigureWorkPackageStagesInput: {
             stages: components["schemas"]["WorkPackageStageInput"][];
+        };
+        ConfirmPlanDowngradeRequest: {
+            /** Format: uuid */
+            reviewId: string;
+            reason: string;
         };
         ConfirmSiteRequestInput: {
             lines: null | components["schemas"]["ConfirmSiteRequestLineInput"][];
@@ -4145,6 +4394,15 @@ export interface components {
             /** Format: int32 */
             month: number | string;
         };
+        CreatePlanRequest: {
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            /** Format: int32 */
+            tierRank: number | string;
+            isAvailableForNewSubscriptions: boolean;
+            modules: components["schemas"]["PlanModuleInput"][];
+        };
         CreateProgressEntryInput: {
             /** Format: uuid */
             activityId: string;
@@ -4190,7 +4448,7 @@ export interface components {
             /** Format: date */
             neededByDate: string;
             /** Format: double */
-            estimatedUnitPrice: number | string;
+            estimatedUnitPrice?: null | number | string;
             /** Format: uuid */
             zoneId?: null | string;
         };
@@ -4227,6 +4485,23 @@ export interface components {
             currency: string;
             lines: components["schemas"]["SiteRequestLineInput"][];
             notes?: null | string;
+        };
+        CreateTenantRequest: {
+            code: string;
+            nameAr: null | string;
+            nameEn: null | string;
+            planCode: string;
+            adminEmail: string;
+            adminFullNameAr?: null | string;
+            adminFullNameEn?: null | string;
+            /** @default EGP */
+            baseCurrency: string;
+            /** @default Africa/Cairo */
+            timeZone: string;
+            /** @default ar */
+            defaultLocale: string;
+            /** @default EG */
+            countryCode: string;
         };
         CreateUnitConversionRequest: {
             fromUnitCode: string;
@@ -4320,6 +4595,8 @@ export interface components {
             workStopped: boolean;
             summaryNote: null | string;
         };
+        EntitlementSource: number;
+        EntitlementStatus: number;
         GenerateFloorsRequest: {
             /** Format: uuid */
             buildingZoneId: string;
@@ -4330,6 +4607,23 @@ export interface components {
             /** @default false */
             roof: boolean;
             namePattern?: null | string;
+        };
+        GrantTenantEntitlementRequest: {
+            moduleCode: string;
+            source: components["schemas"]["EntitlementSource"];
+            status: components["schemas"]["EntitlementStatus"];
+            /** Format: date */
+            startsOn?: null | string;
+            /** Format: date */
+            endsOn?: null | string;
+            planCode?: null | string;
+            limitsOverride?: null | {
+                [key: string]: number | string;
+            };
+            featuresAdd?: null | string[];
+            featuresRemove?: null | string[];
+            contractRef?: null | string;
+            reason?: null | string;
         };
         LoginRequest: {
             email: string;
@@ -4368,6 +4662,27 @@ export interface components {
             newParentId: null | string;
             /** Format: int32 */
             sortOrder: number | string;
+        };
+        OperatorLoginRequest: {
+            email: string;
+            password: string;
+            totpCode: string;
+        };
+        OperatorMfaActivateRequest: {
+            email: string;
+            password: string;
+            totpCode: string;
+        };
+        OperatorMfaEnrollRequest: {
+            email: string;
+            password: string;
+        };
+        PlanModuleInput: {
+            moduleCode: string;
+            included: boolean;
+            limits?: null | {
+                [key: string]: number | string;
+            };
         };
         ProjectMemberLimitDto: {
             /** Format: double */
@@ -4615,6 +4930,14 @@ export interface components {
             creditLimitAmount?: null | number | string;
             notes?: null | string;
         };
+        UpdatePlanRequest: {
+            nameAr: string;
+            nameEn: string;
+            /** Format: int32 */
+            tierRank: number | string;
+            isAvailableForNewSubscriptions: boolean;
+            modules: components["schemas"]["PlanModuleInput"][];
+        };
         UpdateProjectMemberRequest: unknown;
         UpdateProjectRequest: {
             nameAr?: null | string;
@@ -4759,6 +5082,24 @@ export interface operations {
         };
     };
     GetOutboxLag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetPublicPlans: {
         parameters: {
             query?: never;
             header?: never;
@@ -6238,6 +6579,331 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorEnrollMfa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorMfaEnrollRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorActivateMfa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorMfaActivateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorListTenants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorCreateTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTenantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorGetTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorRetryTenantProvisioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorGrantEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantTenantEntitlementRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorChangeModuleSubPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                moduleCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeModuleSubPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorChangeTenantPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeTenantPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorConfirmPlanDowngrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPlanDowngradeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorGetCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorListPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorCreatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OperatorUpdatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

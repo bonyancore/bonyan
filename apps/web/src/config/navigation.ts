@@ -27,12 +27,12 @@ export const navItems = [
 ] as const;
 
 export const systemTabs = [
-  { slug: "roles", key: "roles" },
+  { slug: "roles", key: "roles", permission: "platform.roles.read" },
   { slug: "approvals", key: "approvals" },
   { slug: "automation", key: "automation" },
   { slug: "master-data", key: "masterData" },
   { slug: "notifications", key: "notifications" },
-  { slug: "users", key: "users" },
+  { slug: "users", key: "users", permission: "platform.roles.manage" },
   { slug: "operator", key: "operator" },
 ] as const;
 
