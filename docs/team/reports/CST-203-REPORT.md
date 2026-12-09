@@ -23,17 +23,16 @@ none of which may be modified from this branch.
 BR-CST-11 needs four event families, each published by a real Procurement workflow through its
 transactional outbox. On `dcc720e` only one Procurement event exists at all.
 
-| Event family | Contract on `main` | Outbox producer | Result |
+| Event family | Contract on `main` | Outbox producer on `main` | Result |
 |---|---|---|---|
-| `purchase_order.issued` / changed / cancelled | **absent** | absent | blocked |
-| `goods_receipt.posted` | **absent** | absent | blocked |
-| `invoice.matched` | **absent** | absent | blocked |
-| `payment.executed` | **absent** | absent | blocked |
+| `purchase_order.issued` / changed / cancelled | **yes** (`PurchaseOrderEvents.cs` + 3 schemas + registration) | **absent** — the `PurchaseOrder` aggregate exists, but no service or endpoint publishes the event | blocked on PRC-408 |
+| `goods_receipt.posted` | absent | absent | blocked on PR #90 (PRC-409) |
+| `invoice.matched` | absent | absent | blocked on PR #90 (PRC-410) |
+| `payment.executed` | absent | absent | blocked on PRC-411 (no payment aggregate) |
 
-Evidence: `contracts/events/` contains no `purchase_order.*`, `goods_receipt.*`, `invoice.*` or
-`payment.*` schema. Searching `backend/src/Modules/Procurement` finds exactly one registered
-integration event, `procurement.purchase_request.approved.v1`
-(`Procurement.Infrastructure/Outbox/ProcurementOutboxEventTypeRegistration.cs`). A purchase-request
+Evidence: `git ls-tree -r origin/main | grep -i payment` returns nothing, and the only PO-related
+files are `Procurement.Contracts/Events/PurchaseOrderEvents.cs`, `Procurement.Core/Domain/PurchaseOrders/*`,
+their EF configurations and the `20261208193357_AddRfqAndPurchaseOrders` migration. A purchase-request
 approval is not a purchase-order commitment, and it carries no line, version, receipt, invoice,
 payment, VAT or FX data, so it cannot stand in for the four missing producers.
 
@@ -76,7 +75,13 @@ the ones in PR #93 (`AssemblyInfo.cs`, `CostPostgresFixture.cs`, `BudgetEndToEnd
 that PR. The commits remain reachable on the old branch until it is deleted, and its tip SHA is recorded
 in the replacement PR description.
 
-## 5. Next action
+## 5. CI
+
+This branch changes documentation only. GitHub does not run the workflow on it (the workflow triggers on
+`pull_request` to `main` and `push` to `main`), so there is no run to report and no test result to claim
+for this commit. The evidence for the Cost suites lives in PR #95.
+
+## 6. Next action
 
 When the four producers land, this branch takes the consumer slice: one `IdempotentConsumer<T>` per
 event family translating the payload into `LedgerEntryDraft`s (via `Integration/Acl`), posting through

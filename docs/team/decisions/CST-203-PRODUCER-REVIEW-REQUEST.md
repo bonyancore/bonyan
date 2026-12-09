@@ -25,26 +25,42 @@ So the Cost consumers can only be tested end to end after #90 is merged (receipt
 
 ## 3. Blocking interface in Platform
 
-The producer cannot be finished without a Platform change. Evidence:
+The producer cannot be finished without a Platform change. Evidence on `main` @ `dcc720e`:
 
 - `Platform.Contracts/IProcurementPlatformGateway.cs` hardcodes `const string RecordType = "procurement.purchase_request"`.
 - `ProcurementPlatformGateway.AllocatePurchaseRequestNumberAsync` allocates from the `PR` series only.
 
-A purchase order needs its own record type (`procurement.purchase_order`) and its own number series (`PO`). Both live in `Platform.Infrastructure/Approvals` and `Platform.Core/Application/NumberSeries`.
+Two of the three settings are already fixed outside the gateway, so they are no longer open questions:
 
-I did not change Platform, because that module has its own owner and the change adds a number series to every tenant.
+| Setting | Value | Where it is already fixed |
+|---|---|---|
+| Approval record type | `procurement.purchase_order` | Notion 06 §2 lists it with `procurement.purchase_order_amendment`, `procurement.supplier_invoice` and `procurement.payment_batch`; `platform.project_members.limits` already uses this key in Platform code and tests |
+| Number series | `PO`, prefix `PO`, padding 4, scope `tenant` | `PostgresNumberSeriesStore.EnsureDefaultsAsync` already seeds this row |
+| Approval amount | `version.BaseTotalAmount` (base currency, without VAT) | Notion 06 §2 (limits by amount, no hard-coded value) |
 
-**Request to the Platform owner:** confirm these two values, then the gateway change is about 40 lines plus one seed row:
+So the remaining change is code, not a product decision: add a purchase-order method to the gateway (or generalize the two methods to take a record type and a series code) and let `ApprovalOutcomeConsumer` accept `procurement.purchase_order`.
 
-| Setting | Proposed value |
-|---|---|
-| Approval record type | `procurement.purchase_order` |
-| Number series prefix | `PO` |
-| Approval amount | `version.BaseTotalAmount` (base currency, without VAT) |
+**Request to the Platform owner (`@D1`, `@D2`):** approve that code change. It touches `Platform.Contracts`, `Platform.Infrastructure/Approvals` and the consumer in `Procurement.Infrastructure/Outbox`. No new number series and no migration are needed.
 
 ## 4. Payment producer (PRC-411)
 
-There is no payment aggregate at all. A real payment needs a batch, a payment row, allocation rows with `PaidExVatAmount` and `SettledFraction`, and a bank reference. Those are product decisions that are not in the repository, and the Notion rules for payments could not be read. I did not design it from assumptions.
+**Owner:** Procurement, module code `@D4` (`.github/CODEOWNERS: /backend/src/Modules/Procurement/ @D4`).
+
+**Existing requirements (Notion 06, read on 2026-12-09):**
+
+| Item | Requirement |
+|---|---|
+| Scope | R1 includes "payment batches and execution records (no bank integration; bank file export for manual upload)" |
+| Aggregates | `PaymentBatch` (batch with payments and allocations; approval; execution recording) and `PaymentAllocator` (allocates payments to invoices, updates outstanding amounts and PO payment status) |
+| Statuses | `payment_batch.status`: `draft`, `pending_approval`, `approved`, `released`, `partly_executed`, `executed`, `cancelled`. `payment.status`: `scheduled`, `released`, `executed`, `failed`, `cancelled`, `reversed` |
+| Methods | `bank_transfer`, `cheque`, `cash`, `other` |
+| Approval | Record type `procurement.payment_batch` through `platform.approval`, limits by amount |
+| Who acts | `finance_controller` builds and approves batches and records execution; `owner_executive` approves large payments |
+| Downstream | `cost` receives the paid amount excluding VAT; `cash` receives payables |
+
+**What the code has today:** nothing. `main` has no payment file, no `PaymentBatch` and no `procurement.payment.*` contract; PR #90 adds the contract and the schema only. So the gap is the whole Procurement payment slice, and its owner is `@D4`, not this ticket.
+
+**What I need:** the Procurement owner to own PRC-411 and say which part is in scope for this release (batch only, or batch plus execution recording and bank-file export). I did not create a payment aggregate from the event contract alone, because a payment needs the batch, allocation and approval rules above.
 
 ## 5. What is ready to build now
 
@@ -54,4 +70,12 @@ There is no payment aggregate at all. A real payment needs a batch, a payment ro
 | Consumer idempotency, replay, dead letter, tenant isolation | existing `IdempotentConsumer` and ledger unique index | patterns already used in CST-202 |
 | End-to-end PostgreSQL tests | #90 merged + PO producer + payment producer | not started, because a synthetic event is not allowed |
 
-CST-203 stays BLOCKED until the Platform owner answers section 3, #90 merges, and a payment rule is agreed.
+## 6. Decision tracking
+
+| Item | Owner | Status | Next executable task |
+|---|---|---|---|
+| Gateway + consumer accept `procurement.purchase_order` | Platform `@D1`, `@D2` | OPEN — code approval needed; the three values are already fixed (section 3) | After approval: gateway method, `ApprovalOutcomeConsumer` branch, then the PO service/endpoints on a Procurement branch |
+| Receipt and invoice producers | Procurement `@D4`, PR #90 | OPEN — PR #90 not merged | After merge: Cost consumer plus producer-to-outbox-to-ledger tests |
+| Payment slice (PRC-411) | Procurement `@D4` | OPEN — scope and ownership of PRC-411 | After scope: batch aggregate, execution recording, `procurement.payment.executed.v1`, then the Cost paid consumer |
+
+CST-203 stays BLOCKED until the Platform owner approves the gateway change, #90 merges, and the Procurement owner accepts the payment slice.
