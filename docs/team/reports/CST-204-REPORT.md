@@ -140,7 +140,14 @@ The Cost side needs only a consumer for that event plus the curve table it alrea
 - **G-204-3 (closed):** a two-work-package project now proves the roll-up sums money (EV 500,000 from
   800,000 × 50% + 400,000 × 25%) and derives the ratio (41.67%), not the average of child ratios (37.5%).
 
-## 10a. CI
+## 10a. CI verification of the reported test counts
+
+The 116 / 116 figures in §6 are the totals of run `48314645438` on head
+`1889e4ce7da325f05abb60eff9223d942cac1609`, which is the same commit this PR points at. Both suite
+steps report `Failed: 0, Skipped: 0`. Later commits to this branch touch documentation only; a docs-only
+commit does not change these test results.
+
+## 10b. CI
 
 `.github/workflows/ci.yml` was added: on `pull_request` to `main` and `push` to `main` it starts
 PostgreSQL 18, applies `deploy/docker/initdb/01-roles-schemas.sql`, restores, builds the solution and
@@ -150,6 +157,16 @@ protection.
 
 First run on `fac8107`: **success** —
 https://github.com/bonyancore/bonyan/actions/runs/48308757351
+
+Latest run on the current head `1889e4ce7da325f05abb60eff9223d942cac1609`: **success** —
+https://github.com/bonyancore/bonyan/actions/runs/48314645438 (attempt 1, event `pull_request`,
+2026-12-09T13:39:02Z). The run `head_sha` equals the PR head exactly, and the job `build-and-test`
+ran on that SHA:
+
+| Step | Result |
+|---|---|
+| `Cost domain tests` | Failed 0, Passed 116, Skipped 0, Total 116 (144 ms) |
+| `Cost integration tests (real PostgreSQL)` | Failed 0, Passed 116, Skipped 0, Total 116 (35 s) |
 
 | Step | Result |
 |---|---|

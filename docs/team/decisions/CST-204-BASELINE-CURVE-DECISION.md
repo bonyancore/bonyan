@@ -1,6 +1,6 @@
 # CST-204 / BR-CST-31 — decision request: planned baseline curve
 
-Date: 2026-12-09 · Base: `origin/main` @ `dcc720e` · Owner of the decision: Planning (schedule baseline)
+Date: 2026-12-09 · Base: `origin/main` @ `dcc720e` · Decision owner: Planning, module code `@D3` (`.github/CODEOWNERS: /backend/src/Modules/Planning/ @D3`)
 
 ## 1. What the ticket already does
 
@@ -53,3 +53,18 @@ Steps 1 and 3 need Q1–Q3 answered. Step 4 is done.
 Approve or replace Q1, Q2 and Q3 with the Planning rule. Then the remaining work is one Planning PR (baseline + event) and one Cost consumer plus six tests in #95.
 
 I did not implement Q1–Q3 myself, because a wrong weight or spread silently changes every reported PV and SPI.
+
+## 6. Decision tracking
+
+| Item | Owner | Status | Next executable task when answered |
+|---|---|---|---|
+| Q1 activity weight inside a work package | Planning `@D3` | OPEN — waiting for answer | Add `ScheduleBaseline` + weights in Planning, then the curve rows |
+| Q2 spread of planned progress between start and finish | Planning `@D3` | OPEN — waiting for answer | Build the cumulative points from the approved spread rule |
+| Q3 curve granularity in the event payload | Planning `@D3` | OPEN — waiting for answer | Define `planning.schedule.baselined.v1` payload and JSON schema |
+
+Split of the follow-up work, so no PR crosses an owner boundary:
+
+1. Planning PR (owner `@D3`): baseline aggregate, atomic current-version replacement, `planning.schedule.baselined.v1` and `planning.schedule.revised.v1` through the Planning outbox, plus tests.
+2. Cost PR (owner `@D2`): consumer that writes `cost.wp_planned_curve.is_current`, plus the PostgreSQL tests, on top of this branch.
+
+This branch stays open and unchanged until the three answers exist. Nothing in it assumes a weight, a spread or a granularity.
