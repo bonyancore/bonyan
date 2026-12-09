@@ -79,7 +79,9 @@ public static class QuoteComparisonCalculator
         var minimumLead = Math.Max(eligible.Min(line => line.LeadTimeDays), 1);
         var ranked = eligible.Select(line =>
         {
-            var costScore = Round(100m * minimumEffective / Math.Max(line.EffectiveAmount, 0.0001m));
+            var costScore = line.EffectiveAmount == 0m
+                ? (minimumEffective == 0m ? 100m : 0m)
+                : Round(100m * minimumEffective / line.EffectiveAmount);
             var leadScore = Round(100m * minimumLead / Math.Max(line.LeadTimeDays, 1));
             var totalScore = Round((activeWeights.Cost * costScore + activeWeights.LeadTime * leadScore +
                                     activeWeights.Reliability * line.ReliabilityScore) / 100m);
@@ -111,7 +113,7 @@ public static class QuoteComparisonCalculator
         if (quote.Lines.Any(line => !rfqLines.ContainsKey(line.RfqLineId)))
             throw new DomainRuleViolation("procurement.quote_line_reference_invalid", "The quote contains a line that is not part of its RFQ.");
 
-        var supplier = supplierFacts.GetValueOrDefault(quote.SupplierId) ?? new SupplierComparisonFacts(false, null);
+        var hasSupplierFacts = supplierFacts.TryGetValue(quote.SupplierId, out var supplier);
         var lineAmounts = quote.Lines.Select(line =>
         {
             var price = quote.VatIncluded && line.VatRatePct > 0
@@ -122,13 +124,15 @@ public static class QuoteComparisonCalculator
         var landedInQuoteCurrency = Round(lineAmounts.Sum() + quote.TransportAmount + quote.OtherChargesAmount - quote.DiscountAmount);
         var landed = Round(landedInQuoteCurrency * quote.FxRate);
         var leadTime = quote.Lines.Max(line => line.LeadTimeDays);
-        var creditValue = Round(Math.Min(landed, landed * financingRateMonthlyPct / 100m * quote.CreditDays / 30m));
+        var creditValue = Round(landed * financingRateMonthlyPct / 100m * quote.CreditDays / 30m);
         var advanceCost = Round(landed * quote.AdvancePct / 100m * financingRateMonthlyPct / 100m * leadTime / 30m);
         var effective = Round(landed - creditValue + advanceCost);
-        var reliability = supplier.ReliabilityScore ?? DefaultReliabilityScore;
+        var reliability = supplier?.ReliabilityScore ?? DefaultReliabilityScore;
 
         string? exclusion = null;
-        if (supplier.IsBlocked)
+        if (!hasSupplierFacts)
+            exclusion = QuoteExclusionReason.NotEligible;
+        else if (supplier!.IsBlocked)
             exclusion = QuoteExclusionReason.SupplierBlocked;
         else if (quote.IsLate)
             exclusion = QuoteExclusionReason.Late;
@@ -149,7 +153,7 @@ public static class QuoteComparisonCalculator
                      line.Quantity < requested.Quantity) && !includePartial)
             exclusion = QuoteExclusionReason.PartialQuantity;
 
-        var priceAboveRecent = supplier.RecentUnitPrice is > 0 && quote.Lines.Any(line =>
+        var priceAboveRecent = supplier?.RecentUnitPrice is > 0 && quote.Lines.Any(line =>
             line.UnitPrice > supplier.RecentUnitPrice.Value * (1m + PriceAboveRecentPct / 100m));
 
         return new QuoteComparisonLine(quote.Id, landed, creditValue, advanceCost, effective, leadTime,

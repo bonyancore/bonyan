@@ -153,16 +153,23 @@ public sealed class Rfq : ITenantScopedEntity, IAuditableEntity, IConcurrencyVer
         invitation.MarkQuoted(now);
     }
 
-    public void AddQuoteRevision(Quote revised, Guid supersedesQuoteId)
+    public void AddQuoteRevision(Quote revised, Guid supersedesQuoteId, DateTimeOffset now, bool mayCaptureLate)
     {
         EnsureComparisonNotFrozen();
         EnsureStatus(RfqStatus.Sent, RfqStatus.Closed);
         var previous = Quotes.SingleOrDefault(quote => quote.Id == supersedesQuoteId);
-        if (previous is null || previous.RfqId != Id || previous.SupplierId != revised.SupplierId || !previous.IsCurrent)
+        if (previous is null || previous.RfqId != Id || previous.SupplierId != revised.SupplierId ||
+            !previous.IsCurrent || previous.Status != QuoteStatus.Received)
             throw new DomainRuleViolation("procurement.quote_revision_invalid", "The quote being revised must be the current quote from the same supplier.");
-        if (revised.RfqId != Id || revised.TenantId != TenantId || revised.RevisionNo != previous.RevisionNo + 1)
+        if (revised.Id == previous.Id || Quotes.Any(quote => quote.Id == revised.Id) ||
+            revised.RfqId != Id || revised.TenantId != TenantId || revised.RevisionNo != previous.RevisionNo + 1 ||
+            revised.SupersedesId != previous.Id)
             throw new DomainRuleViolation("procurement.quote_revision_invalid", "A quote revision must belong to this RFQ and increment the revision number.");
+        if (now > DeadlineAt && !mayCaptureLate)
+            throw new DomainRuleViolation("procurement.rfq_closed_late_capture_denied", "The deadline passed and late capture is not permitted.");
 
+        if (now > DeadlineAt)
+            revised.MarkLate();
         previous.MarkSuperseded(revised.Id);
         Quotes.Add(revised);
     }
