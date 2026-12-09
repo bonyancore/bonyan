@@ -42,7 +42,6 @@ export function resolveLocalhostToExpoHost(
   parsed.hostname = expoHost;
   return parsed.toString().replace(/\/+$/, '');
 }
-
 /**
  * Returns the validated backend API base URL without a trailing slash.
  * Fails fast outside development if EXPO_PUBLIC_API_URL is missing or invalid;

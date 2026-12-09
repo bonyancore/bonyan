@@ -270,6 +270,14 @@ export default function FieldHomeScreen() {
         </SectionContainer>
 
         {ctx.selectedProject ? (
+          <Button
+            label={t('procurement.newRequest')}
+            variant="primary"
+            onPress={() => router.push('/(app)/requests/new')}
+          />
+        ) : null}
+
+        {ctx.selectedProject ? (
           <SectionContainer title={t('project.referenceData')} solidBody>
             <ListRow
               leading={
