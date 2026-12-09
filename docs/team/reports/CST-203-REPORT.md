@@ -3,6 +3,21 @@
 Branch: `feat/cst-203-ledger-consumers-r2` · Base: `origin/main` @ `dcc720e21838831db913b686014b251d82a2e1ab`
 (fetched 2026-12-09) · Depends on: Procurement producers that do not exist on `main`.
 
+## 0. Re-check 2026-12-09 (second pass, latest main `dcc720e`)
+
+Contracts now exist for the purchase-order family, but no producer does:
+
+| Event | Contract on main | Producer on main | Producer in open PR #90 |
+|---|---|---|---|
+| `purchase_order.issued/changed/cancelled` | yes (`Procurement.Contracts/Events/PurchaseOrderEvents.cs`, 3 schemas, registered in `ProcurementOutboxEventTypeRegistration`) | **no** — no PO service or endpoint exists (`Procurement.Api` has purchase requests and suppliers only; no class publishes `PurchaseOrderIssuedV1`) | no |
+| `goods_receipt.posted` | no | no | yes (`GoodsReceiptService`) |
+| `supplier_invoice.matched` | no | no | yes (`SupplierInvoiceService`, `ThreeWayMatcher`) |
+| `payment.executed` | no | no | schema + contract + registration only, **no payment service** |
+
+So the four families still have no producer on `main`. Publication requires the owning tickets:
+PRC-408 (purchase order issue workflow) plus PRC-409/410 (PR #90, unmerged) and PRC-411 (payment),
+none of which may be modified from this branch.
+
 ## 1. What is needed and what exists
 
 BR-CST-11 needs four event families, each published by a real Procurement workflow through its
