@@ -18,20 +18,20 @@ internal sealed class ProcurementPlatformGateway(
         DbConnection connection, DbTransaction transaction, Guid recordId,
         CancellationToken cancellationToken = default) =>
         AllocateDocumentNumberAsync(
-            connection, transaction, "PR", ProcurementDocumentTypes.PurchaseRequest, recordId, cancellationToken);
+            connection, transaction, "PR", ProcurementApprovalRecordTypes.PurchaseRequest, recordId, cancellationToken);
 
     public Task<Result<Guid>> RequestPurchaseApprovalAsync(
         DbConnection connection, DbTransaction transaction, Guid actorId, Guid requestId,
         Guid projectId, decimal amount, string currency, CancellationToken cancellationToken = default) =>
         RequestDocumentApprovalAsync(
-            connection, transaction, ProcurementDocumentTypes.PurchaseRequest, actorId, requestId,
+            connection, transaction, ProcurementApprovalRecordTypes.PurchaseRequest, actorId, requestId,
             projectId, amount, currency, cancellationToken);
 
     public async Task<string> AllocateDocumentNumberAsync(
         DbConnection connection, DbTransaction transaction, string seriesCode, string recordType,
         Guid recordId, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(seriesCode) || !ProcurementDocumentTypes.IsKnown(recordType))
+        if (string.IsNullOrWhiteSpace(seriesCode) || !ProcurementApprovalRecordTypes.IsKnown(recordType))
         {
             throw new ArgumentException(
                 $"A known procurement record type and a series code are required; got '{recordType}' / '{seriesCode}'.",
@@ -50,7 +50,7 @@ internal sealed class ProcurementPlatformGateway(
         Guid recordId, Guid projectId, decimal amount, string currency,
         CancellationToken cancellationToken = default)
     {
-        if (!ProcurementDocumentTypes.IsKnown(recordType))
+        if (!ProcurementApprovalRecordTypes.IsKnown(recordType))
         {
             return Result.Failure<Guid>(Error.Validation(
                 "platform.unknown_record_type",

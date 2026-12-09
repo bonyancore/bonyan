@@ -4,11 +4,11 @@ using Construction.Kernel;
 namespace Construction.Platform.Contracts;
 
 /// <summary>
-/// The Platform record types Procurement raises approvals for (Notion 06 §2) and the number series each
-/// one uses. The values are fixed by the specification and by the Platform series seed; a producer must
-/// not invent a new one.
+/// The procurement record types Platform raises approvals for (Notion 06 §2) and the tenant number
+/// series each document uses. The values are fixed by the specification; a producer must not invent
+/// a new one. This list lives in Platform because Platform owns the approval policy and the series.
 /// </summary>
-public static class ProcurementDocumentTypes
+public static class ProcurementApprovalRecordTypes
 {
     public const string PurchaseRequest = "procurement.purchase_request";
     public const string PurchaseOrder = "procurement.purchase_order";
@@ -32,7 +32,13 @@ public static class ProcurementDocumentTypes
 public interface IProcurementPlatformGateway
 {
     /// <summary>Approval record type of a purchase request (kept for the existing callers).</summary>
-    const string RecordType = ProcurementDocumentTypes.PurchaseRequest;
+    const string RecordType = ProcurementApprovalRecordTypes.PurchaseRequest;
+
+    /// <summary>Approval record type of a purchase order (Notion 06 §2).</summary>
+    const string PurchaseOrderRecordType = ProcurementApprovalRecordTypes.PurchaseOrder;
+
+    /// <summary>Approval record type of a payment batch (Notion 06 §2).</summary>
+    const string PaymentBatchRecordType = ProcurementApprovalRecordTypes.PaymentBatch;
 
     Task<string> AllocatePurchaseRequestNumberAsync(
         DbConnection connection, DbTransaction transaction, Guid recordId,
