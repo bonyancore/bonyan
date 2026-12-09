@@ -143,6 +143,28 @@ internal sealed class EarnedValueService(
         return Result.Success(ToDto(snapshot, includeAmounts: true));
     }
 
+    /// <summary>
+    /// One stored calculation by id. Forced RLS makes another tenant's row invisible, so a foreign id
+    /// and an unknown id are both 404 and never leak existence.
+    /// </summary>
+    public async Task<Result<EarnedValueSnapshotDto>> GetSnapshotAsync(
+        Guid id,
+        bool includeAmounts,
+        CancellationToken cancellationToken = default)
+    {
+        var snapshot = id == Guid.Empty
+            ? null
+            : await db.EarnedValueSnapshots.AsNoTracking()
+                .FirstOrDefaultAsync(row => row.Id == id, cancellationToken)
+                .ConfigureAwait(false);
+
+        return snapshot is null
+            ? Result.Failure<EarnedValueSnapshotDto>(Error.NotFound(
+                CostErrorCodes.EarnedValueSnapshotNotFound,
+                "cost.error.earned_value_snapshot_not_found"))
+            : Result.Success(ToDto(snapshot, includeAmounts));
+    }
+
     public async Task<Result<IReadOnlyList<EarnedValueSnapshotDto>>> ListSnapshotsAsync(
         Guid projectId,
         Guid? workPackageId,

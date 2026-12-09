@@ -67,7 +67,8 @@ migration `20261209123737_AddEarnedValueSnapshots`, `Cost.Api/EarnedValueEndpoin
 plus the kept PR #93 files (consumer, entity, RLS migration, calculator, tests) and small edits to
 `CostDbContext`, `CostApiRegistration`, `CostInfrastructureRegistration`, `CostErrorCodes`.
 Tests: `Cost.Domain.Tests/EarnedValue/EarnedValueProjectionTests.cs`,
-`Cost.Integration.Tests/EarnedValue/{EarnedValueProjectionTests,ProgressVerifiedContractTests}.cs`.
+`Cost.Integration.Tests/EarnedValue/{EarnedValueProjectionTests,ProgressVerifiedContractTests}.cs`,
+`Cost.Integration.Tests/Http/EarnedValueHttpTests.cs`.
 Docs: `docs/modules/cost.md` (earned-value section), this report, `docs/team/D2-PROGRESS.md`.
 Review-flagged files: none.
 
@@ -75,11 +76,16 @@ Review-flagged files: none.
 
 | Command | Result |
 |---|---|
-| `dotnet test Cost.Domain.Tests --filter "FullyQualifiedName~EarnedValue"` | **19 passed, 0 failed, 0 skipped** |
-| `INTEGRATION_TESTS_ENABLED=true COST_PG_ADMIN=… dotnet test Cost.Integration.Tests --filter "FullyQualifiedName~EarnedValue"` | **8 passed, 0 failed, 0 skipped** (real PostgreSQL) |
-| `dotnet build Cost.Api.csproj` and `Construction.Api.csproj` | succeeded, 0 warnings |
+| `dotnet test Cost.Domain.Tests` | **116 passed, 0 failed, 0 skipped** |
+| `INTEGRATION_TESTS_ENABLED=true COST_PG_ADMIN=… dotnet test Cost.Integration.Tests` | **116 passed, 0 failed, 0 skipped** (real PostgreSQL) |
+| Earned-value filter (domain) | **19 passed** |
+| Earned-value filter (integration + HTTP + contract) | **14 passed** |
+| `dotnet build Cost.Api.csproj`, `Construction.Api.csproj`, `Cost.Integration.Tests.csproj` | succeeded, 0 warnings |
 
-Skipped live-DB tests: 0 in the filtered runs. The full-project suite run is recorded in the PR.
+New in this round: `Multiple_work_packages_sum_their_money_then_derive_the_ratio`,
+`An_unknown_snapshot_is_not_found`, and `EarnedValueHttpTests` (401 anonymous on five routes, 403 for the
+`foreman` role, 404 unknown snapshot, 404 another tenant's snapshot, 200 for the owner).
+Skipped live-DB tests: 0.
 
 ## 7. Case catalogue
 
@@ -114,10 +120,18 @@ module metadata · 10 producer payload validated against its JSON schema.
 - **G-204-1 (blocker for BR-CST-31):** Planning publishes no `schedule.baselined.v1` or baseline curve.
   Until it does, PV, SV and SPI cannot be real. Needed: a versioned current baseline contract with
   project/WP, effective dates and curve points, published through Planning's outbox.
-- **G-204-2:** endpoint-level HTTP tests (401/403/404, amount masking, paging) are not written; the
-  service and policy wiring are covered, the HTTP matrix is not. Owner: this ticket's follow-up.
-- **G-204-3:** BR-CST-35 multi-work-package roll-up is implemented by summing per-WP money, but only a
-  single-WP project is exercised by a test today.
+- **G-204-2 (partly closed):** 401/403/404 and cross-tenant 404 are now covered by HTTP tests. Amount
+  masking and paging are still not exercised over HTTP.
+- **G-204-3 (closed):** a two-work-package project now proves the roll-up sums money (EV 500,000 from
+  800,000 × 50% + 400,000 × 25%) and derives the ratio (41.67%), not the average of child ratios (37.5%).
+
+## 10a. CI
+
+`.github/workflows/ci.yml` was added: on `pull_request` to `main` and `push` to `main` it starts
+PostgreSQL 18, applies `deploy/docker/initdb/01-roles-schemas.sql`, restores, builds the solution and
+runs the Cost domain and integration suites with `INTEGRATION_TESTS_ENABLED=true`. Actions use version
+tags (`@v4`), not commit SHAs, which the repository rules prefer; pin them before enabling branch
+protection. The workflow has not run yet on the pushed head.
 
 ## 11. How to review
 

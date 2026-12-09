@@ -123,7 +123,7 @@ when the authentication ticket lands; it is Development-only and refuses to auth
 | 14 | CST-205 Period tables + guard + close/reopen | TODO | | | |
 | 15 | CST-202 Cost ledger | TODO | | | |
 | 16 | CST-203 Cost consumers | BLOCKED | `feat/cst-203-ledger-consumers-r2` (report only) | 0 new (nothing in scope can run) | No procurement `purchase_order.issued` / `goods_receipt.posted` / `invoice.matched` / `payment.executed` contract or producer on `main`; see `docs/team/reports/CST-203-REPORT.md` |
-| 17 | CST-204 Earned value | DONE_WITH_GAPS | `feat/cst-204-earned-value-r2` | 19 domain + 8 live-PostgreSQL (0 failed, 0 skipped) | BAC from the approved budget, AC from the accrued ledger, EV/CV/CPI real; PV/SV/SPI blocked on the missing schedule baseline (G-204-1); see `docs/team/reports/CST-204-REPORT.md` |
+| 17 | CST-204 Earned value | DONE_WITH_GAPS | `feat/cst-204-earned-value-r2` | 116 domain + 116 live-PostgreSQL (0 failed, 0 skipped); 6 new tests this round | BAC from the approved budget, AC from the accrued ledger, EV/CV/CPI real; PV/SV/SPI blocked on the missing schedule baseline (G-204-1); see `docs/team/reports/CST-204-REPORT.md` |
 | 18 | CSH-201 Schedules from events | TODO | | | |
 | 19 | CSH-202 13-week forecast | TODO | | | |
 

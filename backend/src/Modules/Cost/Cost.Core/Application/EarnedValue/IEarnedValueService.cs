@@ -19,6 +19,9 @@ public interface IEarnedValueService
     Task<Result<EarnedValueSnapshotDto>> CreateSnapshotAsync(
         EarnedValueQuery query, Guid actorId, CancellationToken cancellationToken = default);
 
+    Task<Result<EarnedValueSnapshotDto>> GetSnapshotAsync(
+        Guid id, bool includeAmounts, CancellationToken cancellationToken = default);
+
     Task<Result<IReadOnlyList<EarnedValueSnapshotDto>>> ListSnapshotsAsync(
         Guid projectId,
         Guid? workPackageId,

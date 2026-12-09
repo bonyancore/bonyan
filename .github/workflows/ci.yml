@@ -1,0 +1,74 @@
+name: CI
+
+# Builds the solution and runs the Cost suites against a real PostgreSQL, which is the only way the
+# ledger, earned-value and RLS behaviour is proven. Slow suites outside Cost are not run here yet.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-test:
+    name: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      INTEGRATION_TESTS_ENABLED: 'true'
+      COST_PG_ADMIN: 'Host=127.0.0.1;Port=5432;Username=postgres;Password=postgres_dev'
+      ConnectionStrings__Default: 'Host=127.0.0.1;Port=5432;Username=app;Password=app_dev_pw;Database=postgres'
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Create roles and schemas
+        run: >
+          PGPASSWORD=postgres_dev psql -h 127.0.0.1 -U postgres -d postgres
+          -v ON_ERROR_STOP=1 -f deploy/docker/initdb/01-roles-schemas.sql
+
+      - name: Restore
+        run: dotnet restore backend/Construction.sln
+
+      - name: Build
+        run: dotnet build backend/Construction.sln --no-restore
+
+      - name: Cost domain tests
+        run: >
+          dotnet test backend/tests/Modules/Cost/Cost.Domain.Tests --no-build
+          --logger "trx;LogFileName=cost-domain.trx"
+
+      - name: Cost integration tests (real PostgreSQL)
+        run: >
+          dotnet test backend/tests/Modules/Cost/Cost.Integration.Tests --no-build
+          --logger "trx;LogFileName=cost-integration.trx"

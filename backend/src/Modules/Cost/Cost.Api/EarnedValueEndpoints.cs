@@ -113,6 +113,28 @@ public static class EarnedValueEndpoints
                 "cost, every result and formulaVersion so a past figure can be rebuilt. A second call for " +
                 "the same project, work package, date and formula returns the stored row.");
 
+        group.MapGet("/snapshots/{id:guid}", async (
+                HttpContext httpContext,
+                IEarnedValueService service,
+                IAuthorizationContext authorization,
+                Guid id,
+                CancellationToken cancellationToken) =>
+            {
+                var includeAmounts = await CanViewAmountsAsync(httpContext, authorization, cancellationToken)
+                    .ConfigureAwait(false);
+
+                var result = await service.GetSnapshotAsync(id, includeAmounts, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CostPermissions.BudgetView)
+            .WithName("GetEarnedValueSnapshot")
+            .WithSummary("Read one stored earned-value calculation")
+            .WithDescription(
+                "Returns the stored inputs and results. A foreign tenant's id and an unknown id both " +
+                "return 404. Requires cost.budget.view.");
+
         group.MapGet("/snapshots", async (
                 HttpContext httpContext,
                 IEarnedValueService service,

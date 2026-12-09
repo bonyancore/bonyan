@@ -35,6 +35,7 @@ public static class CostErrorCodes
     // Earned value (CST-204)
     public const string EarnedValueBacUnavailable = "cost.earned_value_bac_unavailable";
     public const string EarnedValueRangeInvalid = "cost.earned_value_range_invalid";
+    public const string EarnedValueSnapshotNotFound = "cost.earned_value_snapshot_not_found";
 
     // Ledger (CST-202)
     public const string EntryNotFound = "cost.entry_not_found";
@@ -117,6 +118,9 @@ public static class CostErrorCodes
             [EarnedValueRangeInvalid] = (
                 "The end date is before the start date.",
                 "تاريخ النهاية قبل تاريخ البداية."),
+            [EarnedValueSnapshotNotFound] = (
+                "The stored earned-value calculation was not found.",
+                "حساب القيمة المكتسبة المحفوظ غير موجود."),
             [EntryNotFound] = (
                 "The ledger entry was not found.",
                 "قيد التكلفة غير موجود."),

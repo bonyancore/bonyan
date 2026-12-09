@@ -43,9 +43,11 @@ public sealed class EarnedValueProjectionTests(CostPostgresFixture fixture)
 
         var db = scope.ServiceProvider.GetRequiredService<CostDbContext>();
 
-        await SeedApprovedBudgetAsync(db, tenant, references.ProjectId, references.WorkPackageId, references.CostCodeId);
-        await SeedAccruedCostAsync(db, tenant, references.ProjectId, references.WorkPackageId, references.CostCodeId);
-        await ProjectVerifiedProgressAsync(scope, tenant, references.ProjectId, references.WorkPackageId);
+        await SeedApprovedBudgetAsync(db, tenant, references.ProjectId,
+            [(references.WorkPackageId, references.CostCodeId, 1_200_000m)]);
+        await SeedAccruedCostAsync(db, tenant, references.ProjectId,
+            references.WorkPackageId, references.CostCodeId, 540_000m);
+        await ProjectVerifiedProgressAsync(scope, tenant, references.ProjectId, references.WorkPackageId, 40m);
 
         var service = scope.ServiceProvider.GetRequiredService<IEarnedValueService>();
         var result = await service.GetAsync(new EarnedValueQuery(references.ProjectId, StatusDate), includeAmounts: true);
@@ -76,9 +78,11 @@ public sealed class EarnedValueProjectionTests(CostPostgresFixture fixture)
         scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenant);
 
         var db = scope.ServiceProvider.GetRequiredService<CostDbContext>();
-        await SeedApprovedBudgetAsync(db, tenant, references.ProjectId, references.WorkPackageId, references.CostCodeId);
-        await SeedAccruedCostAsync(db, tenant, references.ProjectId, references.WorkPackageId, references.CostCodeId);
-        await ProjectVerifiedProgressAsync(scope, tenant, references.ProjectId, references.WorkPackageId);
+        await SeedApprovedBudgetAsync(db, tenant, references.ProjectId,
+            [(references.WorkPackageId, references.CostCodeId, 1_200_000m)]);
+        await SeedAccruedCostAsync(db, tenant, references.ProjectId,
+            references.WorkPackageId, references.CostCodeId, 540_000m);
+        await ProjectVerifiedProgressAsync(scope, tenant, references.ProjectId, references.WorkPackageId, 40m);
 
         var service = scope.ServiceProvider.GetRequiredService<IEarnedValueService>();
         var query = new EarnedValueQuery(references.ProjectId, StatusDate);
@@ -137,6 +141,66 @@ public sealed class EarnedValueProjectionTests(CostPostgresFixture fixture)
         Assert.Equal("cost.earned_value_bac_unavailable", result.Error.Code);
     }
 
+    [DockerFact]
+    public async Task Multiple_work_packages_sum_their_money_then_derive_the_ratio()
+    {
+        var tenant = TenantId.New();
+        var bulk = await fixture.SeedBulkReferencesAsync(tenant, workPackageCount: 2, costCodeCount: 1);
+        await using var provider = BuildProvider();
+        await using var scope = provider.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenant);
+
+        var db = scope.ServiceProvider.GetRequiredService<CostDbContext>();
+        var costCodeId = bulk.CostCodeIds[0];
+
+        await SeedApprovedBudgetAsync(db, tenant, bulk.ProjectId,
+        [
+            (bulk.WorkPackageIds[0], costCodeId, 800_000m),
+            (bulk.WorkPackageIds[1], costCodeId, 400_000m)
+        ]);
+        await SeedAccruedCostAsync(db, tenant, bulk.ProjectId,
+            bulk.WorkPackageIds[0], costCodeId, 300_000m);
+
+        await ProjectVerifiedProgressAsync(scope, tenant, bulk.ProjectId, bulk.WorkPackageIds[0], 50m);
+        await ProjectVerifiedProgressAsync(scope, tenant, bulk.ProjectId, bulk.WorkPackageIds[1], 25m);
+
+        var service = scope.ServiceProvider.GetRequiredService<IEarnedValueService>();
+        var result = await service.GetAsync(
+            new EarnedValueQuery(bulk.ProjectId, StatusDate), includeAmounts: true);
+
+        Assert.True(result.IsSuccess, result.IsSuccess ? null : result.Error.Message);
+
+        var value = result.Value;
+
+        // EV = 800,000 x 50% + 400,000 x 25% = 500,000. Averaging the two child ratios would give
+        // 37.5% and a different EV, which BR-CST-35 forbids.
+        Assert.Equal(1_200_000m, value.Bac);
+        Assert.Equal(500_000m, value.Ev);
+        Assert.Equal(300_000m, value.AccruedCost);
+        Assert.Equal(200_000m, value.Cv);
+        Assert.Equal(41.66666667m, value.ActualPercent);
+        Assert.Equal(1.66666667m, value.Cpi);
+        Assert.NotEqual(37.5m, value.ActualPercent);
+        Assert.Null(value.Pv);
+        Assert.Null(value.Sv);
+        Assert.Null(value.Spi);
+    }
+
+    [DockerFact]
+    public async Task An_unknown_snapshot_is_not_found()
+    {
+        var tenant = TenantId.New();
+        await using var provider = BuildProvider();
+        await using var scope = provider.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenant);
+
+        var service = scope.ServiceProvider.GetRequiredService<IEarnedValueService>();
+        var result = await service.GetSnapshotAsync(Guid.CreateVersion7(), includeAmounts: true);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("cost.earned_value_snapshot_not_found", result.Error.Code);
+    }
+
     private ServiceProvider BuildProvider()
     {
         var configuration = new ConfigurationBuilder()
@@ -165,25 +229,26 @@ public sealed class EarnedValueProjectionTests(CostPostgresFixture fixture)
         CostDbContext db,
         TenantId tenant,
         Guid projectId,
-        Guid workPackageId,
-        Guid costCodeId)
+        IReadOnlyList<(Guid WorkPackageId, Guid CostCodeId, decimal Amount)> lines)
     {
         var budgetId = Guid.CreateVersion7();
         var budget = CostBudget.CreateDraft(budgetId, tenant, projectId, "SAR");
-        var line = CostBudgetLine.Create(
-            Guid.CreateVersion7(),
-            tenant,
-            budgetId,
-            workPackageId,
-            costCodeId,
-            material: 1_200_000m,
-            labour: 0m,
-            subcontract: 0m,
-            equipment: 0m,
-            other: 0m,
-            referenceStatus: BudgetReferenceStatus.Verified);
+        var budgetLines = lines
+            .Select(item => CostBudgetLine.Create(
+                Guid.CreateVersion7(),
+                tenant,
+                budgetId,
+                item.WorkPackageId,
+                item.CostCodeId,
+                material: item.Amount,
+                labour: 0m,
+                subcontract: 0m,
+                equipment: 0m,
+                other: 0m,
+                referenceStatus: BudgetReferenceStatus.Verified))
+            .ToList();
 
-        budget.ReplaceLines([line]);
+        budget.ReplaceLines(budgetLines);
 
         // The database freezes the lines of a non-draft budget, so the draft is stored first and the
         // approval is an update of the same row, exactly as the service does it.
@@ -200,8 +265,9 @@ public sealed class EarnedValueProjectionTests(CostPostgresFixture fixture)
         CostDbContext db,
         TenantId tenant,
         Guid projectId,
-        Guid workPackageId,
-        Guid costCodeId)
+        Guid? workPackageId,
+        Guid? costCodeId,
+        decimal amount)
     {
         var sourceId = Guid.CreateVersion7();
         var draft = new LedgerEntryDraft(
@@ -211,7 +277,7 @@ public sealed class EarnedValueProjectionTests(CostPostgresFixture fixture)
             "material",
             CostMeasure.Accrued,
             EntryKind.Accrual,
-            Amount: 540_000m,
+            Amount: amount,
             Currency: "SAR",
             FxRate: 1m,
             VatAmountBase: 0m,
@@ -240,7 +306,8 @@ public sealed class EarnedValueProjectionTests(CostPostgresFixture fixture)
         AsyncServiceScope scope,
         TenantId tenant,
         Guid projectId,
-        Guid workPackageId)
+        Guid workPackageId,
+        decimal percentage)
     {
         var payload = new ProgressVerifiedV1(
             ProgressRecordId: Guid.CreateVersion7(),
@@ -252,9 +319,9 @@ public sealed class EarnedValueProjectionTests(CostPostgresFixture fixture)
             VerifiedQty: null,
             VerifiedCumulativeQty: null,
             UnitCode: null,
-            ActivityPctVerified: 40m,
-            WpPctVerified: 40m,
-            ProjectPctVerified: 40m,
+            ActivityPctVerified: percentage,
+            WpPctVerified: percentage,
+            ProjectPctVerified: percentage,
             WeightBasis: "budget",
             AsOfDate: new DateOnly(2026, 11, 30),
             VerifiedBy: Guid.CreateVersion7(),
