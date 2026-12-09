@@ -4,12 +4,35 @@ using Construction.Kernel;
 namespace Construction.Platform.Contracts;
 
 /// <summary>
-/// Enlists Platform numbering and approval writes in the purchase request's open,
-/// tenant-scoped transaction. The caller owns commit and rollback.
+/// The Platform record types Procurement raises approvals for (Notion 06 §2) and the number series each
+/// one uses. The values are fixed by the specification and by the Platform series seed; a producer must
+/// not invent a new one.
+/// </summary>
+public static class ProcurementDocumentTypes
+{
+    public const string PurchaseRequest = "procurement.purchase_request";
+    public const string PurchaseOrder = "procurement.purchase_order";
+    public const string PaymentBatch = "procurement.payment_batch";
+
+    public const string PurchaseOrderSeries = "PO";
+    public const string PaymentBatchSeries = "PAY";
+
+    public static IReadOnlyCollection<string> All { get; } =
+        [PurchaseRequest, PurchaseOrder, PaymentBatch];
+
+    public static bool IsKnown(string? recordType) =>
+        recordType is not null && All.Contains(recordType, StringComparer.Ordinal);
+}
+
+/// <summary>
+/// Enlists Platform numbering and approval writes in the procurement document's open, tenant-scoped
+/// transaction. The caller owns commit and rollback, so the number or approval instance never exists
+/// without the record that uses it.
 /// </summary>
 public interface IProcurementPlatformGateway
 {
-    const string RecordType = "procurement.purchase_request";
+    /// <summary>Approval record type of a purchase request (kept for the existing callers).</summary>
+    const string RecordType = ProcurementDocumentTypes.PurchaseRequest;
 
     Task<string> AllocatePurchaseRequestNumberAsync(
         DbConnection connection, DbTransaction transaction, Guid recordId,
@@ -18,4 +41,21 @@ public interface IProcurementPlatformGateway
     Task<Result<Guid>> RequestPurchaseApprovalAsync(
         DbConnection connection, DbTransaction transaction, Guid actorId, Guid requestId,
         Guid projectId, decimal amount, string currency, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Allocates the next number from <paramref name="seriesCode"/> inside the caller's transaction.
+    /// <paramref name="recordType"/> is stored on the allocation so a number can be traced to its record.
+    /// </summary>
+    Task<string> AllocateDocumentNumberAsync(
+        DbConnection connection, DbTransaction transaction, string seriesCode, string recordType,
+        Guid recordId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Creates an approval instance for <paramref name="recordType"/> inside the caller's transaction.
+    /// The approval policy and amount limits stay Platform-owned.
+    /// </summary>
+    Task<Result<Guid>> RequestDocumentApprovalAsync(
+        DbConnection connection, DbTransaction transaction, string recordType, Guid actorId,
+        Guid recordId, Guid projectId, decimal amount, string currency,
+        CancellationToken cancellationToken = default);
 }
