@@ -87,6 +87,17 @@ public sealed record LedgerMeasureRow(string Measure, decimal AmountBase, int En
 
 public sealed record LedgerCategoryRow(string? Category, string Measure, decimal AmountBase, int EntryCount);
 
+/// <summary>
+/// One line of the unallocated report (BR-CST-14): entries whose source line had no work package or
+/// no cost code. They count in project totals but never in work package roll-ups or earned value.
+/// </summary>
+public sealed record LedgerUnallocatedRow(string? CostCategory, string Measure, decimal AmountBase, int EntryCount);
+
+public sealed record LedgerUnallocated(
+    Guid ProjectId,
+    Guid? PeriodId,
+    IReadOnlyList<LedgerUnallocatedRow> Rows);
+
 public sealed record LedgerSummary(
     Guid ProjectId,
     Guid? PeriodId,

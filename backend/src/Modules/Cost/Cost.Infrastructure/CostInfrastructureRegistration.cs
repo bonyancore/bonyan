@@ -30,6 +30,27 @@ public static class CostInfrastructureRegistration
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, Outbox.ApprovalOutcomeConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.PurchaseOrderIssuedV1>,
+            Outbox.PurchaseOrderIssuedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.PurchaseOrderChangedV1>,
+            Outbox.PurchaseOrderChangedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.PurchaseOrderCancelledV1>,
+            Outbox.PurchaseOrderCancelledCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.GoodsReceiptPostedV1>,
+            Outbox.GoodsReceiptPostedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.GoodsReceiptReversedV1>,
+            Outbox.GoodsReceiptReversedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.SupplierInvoiceMatchedV1>,
+            Outbox.SupplierInvoiceMatchedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.PaymentExecutedV1>,
+            Outbox.PaymentExecutedCostConsumer>());
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ProgressVerifiedV1>, Outbox.ProgressVerifiedConsumer>());

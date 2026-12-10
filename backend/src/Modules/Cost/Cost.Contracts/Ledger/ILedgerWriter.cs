@@ -45,4 +45,13 @@ public interface ILedgerReader
         Guid? periodId,
         CostMeasure measure,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// BR-CST-14: the unallocated list. Rows whose entry has no work package or no cost code, grouped
+    /// per measure and category. The amounts are already inside the project totals.
+    /// </summary>
+    Task<LedgerUnallocated> UnallocatedAsync(
+        Guid projectId,
+        Guid? periodId,
+        CancellationToken cancellationToken = default);
 }
