@@ -1,0 +1,28 @@
+export const PERMISSIONS = {
+  TENANT_MANAGE: "platform.tenant.manage",
+  TENANT_VIEW_SETTINGS: "platform.tenant.view_settings",
+  USER_VIEW: "platform.user.view",
+  USER_MANAGE: "platform.user.manage",
+  ROLE_VIEW: "platform.role.view",
+  ROLE_MANAGE: "platform.role.manage",
+  PROJECT_VIEW_ALL: "platform.project.view_all",
+  PROJECT_MEMBER_MANAGE: "platform.project_member.manage",
+  VISIBILITY_MANAGE: "platform.visibility.manage",
+  APPROVAL_POLICY_VIEW: "platform.approval_policy.view",
+  APPROVAL_POLICY_MANAGE: "platform.approval_policy.manage",
+  APPROVAL_POLICY_MANAGE_CUSTOM: "platform.approval_policy.manage_custom",
+  APPROVAL_VIEW_ALL: "platform.approval.view_all",
+  APPROVAL_DECIDE: "platform.approval.decide",
+  APPROVAL_CANCEL_ANY: "platform.approval.cancel_any",
+  APPROVAL_REASSIGN: "platform.approval.reassign",
+  APPROVAL_DELEGATE: "platform.approval.delegate",
+  APPROVAL_MANAGE: "platform.approval.manage",
+  AUDIT_VIEW: "platform.audit.view",
+  AUDIT_VIEW_RECORD: "platform.audit.view_record",
+  AUDIT_VERIFY: "platform.audit.verify",
+  NOTIFICATION_MANAGE_TEMPLATES: "platform.notification.manage_templates",
+  PLAN_VIEW: "platform.plan.view",
+  ENTITLEMENT_READ: "platform.entitlement.read",
+} as const;
+
+export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

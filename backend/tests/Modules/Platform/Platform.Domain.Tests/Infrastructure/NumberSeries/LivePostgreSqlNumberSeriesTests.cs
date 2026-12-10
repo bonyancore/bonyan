@@ -21,7 +21,9 @@ namespace Construction.Platform.Domain.Tests.Infrastructure.NumberSeries;
 /// </summary>
 public sealed class LivePostgreSqlNumberSeriesTests : IAsyncLifetime
 {
-    private const int DefaultSeriesCount = 18;
+    // The seed holds 23 rows: PO, PR, VO, PA, PAY, RFQ, GRN, INV, NCR, RFI, TN, EST, SUB, VAL, TASK,
+    // IMP, BUD, PRJ, PTY, MAT, PLN_PE, PLN_SR and PLN_DR. PAY is the payment-batch series (PRC-411).
+    private const int DefaultSeriesCount = 23;
 
     private PostgreSqlContainer? _container;
     private NpgsqlDataSource _dataSource = default!;
@@ -133,6 +135,7 @@ public sealed class LivePostgreSqlNumberSeriesTests : IAsyncLifetime
         Assert.Contains("IMP", codes);
         Assert.Contains("PTY", codes);
         Assert.Contains("PO", codes);
+        Assert.Contains("PAY", codes);
         Assert.Equal(DefaultSeriesCount, codes.Count);
     }
 
