@@ -3,30 +3,86 @@
 import { create } from "zustand";
 import { configureApiAuth } from "@/lib/api/client";
 import { refreshSessionWithBff } from "./api";
-import type { CurrentUser } from "./types";
+import {
+  clearCoordinatorState,
+  setCoordinatorToken,
+} from "./session-coordinator";
+import type { CurrentUser, MePermissionsResponse, ProjectScopeDto } from "./types";
 
 interface AuthStoreState {
   accessToken: string | null;
   user: CurrentUser | null;
+  lastUserId: string | null;
   status: "idle" | "loading" | "authenticated" | "unauthenticated";
-  setSession: (accessToken: string, user: CurrentUser) => void;
-  setAccessToken: (accessToken: string | null) => void;
+  reconnecting: boolean;
+  effectivePermissions: string[] | null;
+  hasProjectViewAll: boolean;
+  visibleProjectIds: string[];
+  projectScope: ProjectScopeDto | null;
+  setSession: (accessToken: string, user: CurrentUser, expiresIn?: number) => void;
+  setAccessToken: (accessToken: string | null, expiresIn?: number) => void;
   setUser: (user: CurrentUser | null) => void;
   setStatus: (status: AuthStoreState["status"]) => void;
+  setReconnecting: (reconnecting: boolean) => void;
+  setProjectPermissions: (payload: MePermissionsResponse) => void;
+  clearProjectPermissions: () => void;
   clearSession: () => void;
 }
 
 export const useAuthStore = create<AuthStoreState>((set) => ({
   accessToken: null,
   user: null,
+  lastUserId: null,
   status: "idle",
-  setSession: (accessToken, user) =>
-    set({ accessToken, user, status: "authenticated" }),
-  setAccessToken: (accessToken) => set({ accessToken }),
+  reconnecting: false,
+  effectivePermissions: null,
+  hasProjectViewAll: false,
+  visibleProjectIds: [],
+  projectScope: null,
+  setSession: (accessToken, user, expiresIn = 900) => {
+    setCoordinatorToken(accessToken, expiresIn);
+    set({
+      accessToken,
+      user,
+      lastUserId: user.id,
+      status: "authenticated",
+      reconnecting: false,
+    });
+  },
+  setAccessToken: (accessToken, expiresIn = 900) => {
+    setCoordinatorToken(accessToken, expiresIn);
+    set({ accessToken, reconnecting: false });
+  },
   setUser: (user) => set({ user }),
   setStatus: (status) => set({ status }),
-  clearSession: () =>
-    set({ accessToken: null, user: null, status: "unauthenticated" }),
+  setReconnecting: (reconnecting) => set({ reconnecting }),
+  setProjectPermissions: (payload) =>
+    set({
+      effectivePermissions: payload.permissions,
+      hasProjectViewAll: payload.hasProjectViewAll,
+      visibleProjectIds: payload.visibleProjectIds,
+      projectScope: payload.projectScope,
+    }),
+  clearProjectPermissions: () =>
+    set({
+      effectivePermissions: null,
+      hasProjectViewAll: false,
+      visibleProjectIds: [],
+      projectScope: null,
+    }),
+  clearSession: () => {
+    clearCoordinatorState();
+    set({
+      accessToken: null,
+      user: null,
+      status: "unauthenticated",
+      reconnecting: false,
+      effectivePermissions: null,
+      hasProjectViewAll: false,
+      visibleProjectIds: [],
+      projectScope: null,
+    });
+  },
 }));
 
 let authConfigured = false;
@@ -39,26 +95,28 @@ export function ensureApiAuthConfigured() {
   configureApiAuth(
     () => useAuthStore.getState().accessToken,
     async () => {
-      const refreshed = await refreshSessionWithBff();
-      if (!refreshed?.accessToken) {
-        useAuthStore.getState().clearSession();
+      try {
+        const refreshed = await refreshSessionWithBff();
+        if (!refreshed?.accessToken) {
+          useAuthStore.getState().clearSession();
+          return null;
+        }
+        useAuthStore.getState().setAccessToken(refreshed.accessToken, refreshed.expiresIn);
+        return refreshed.accessToken;
+      } catch {
+        useAuthStore.getState().setReconnecting(true);
         return null;
       }
-      useAuthStore.getState().setAccessToken(refreshed.accessToken);
-      return refreshed.accessToken;
     },
   );
 }
 
-export function hasPermission(
-  user: CurrentUser | null,
-  permission: string,
-): boolean {
+export function getUserDisplayName(user: CurrentUser | null, locale: string): string {
   if (!user) {
-    return false;
+    return "";
   }
-  if (user.permissions.includes("*") || user.permissions.includes(permission)) {
-    return true;
+  if (locale === "ar") {
+    return user.fullNameAr ?? user.fullNameEn ?? user.email;
   }
-  return false;
+  return user.fullNameEn ?? user.fullNameAr ?? user.email;
 }

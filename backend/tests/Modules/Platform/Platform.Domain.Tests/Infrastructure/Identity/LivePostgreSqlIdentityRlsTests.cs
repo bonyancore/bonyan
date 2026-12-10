@@ -478,7 +478,7 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
         // Login to obtain initial refresh token
         await using var loginCtx = new PlatformDbContext(options, new DummyTenantContext());
         var tokenService = new JwtTokenService(idOptions);
-        var loginService = new IdentityService(loginCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+        var loginService = new IdentityService(loginCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance, new PostgresAuditLog());
         var loginResult = await loginService.LoginAsync(new LoginRequest(email, rawPassword));
         Assert.True(loginResult.IsSuccess);
         var initialRawRefreshToken = loginResult.Value.RefreshToken;
@@ -505,6 +505,7 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
             tokenService,
             idOptions,
             NullLogger<IdentityService>.Instance,
+            new PostgresAuditLog(),
             tenantSetter: tenantContext);
 
         var refreshResult = await refreshService.RefreshTokenAsync(initialRawRefreshToken);
@@ -567,6 +568,7 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
             tokenService,
             idOptions,
             NullLogger<IdentityService>.Instance,
+            new PostgresAuditLog(),
             tenantSetter: tenantContext);
 
         // 1. Failed login must update FailedLoginCount without throwing and restore HasTenant == false
