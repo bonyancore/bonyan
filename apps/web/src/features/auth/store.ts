@@ -14,6 +14,7 @@ interface AuthStoreState {
   user: CurrentUser | null;
   lastUserId: string | null;
   status: "idle" | "loading" | "authenticated" | "unauthenticated";
+  reconnecting: boolean;
   effectivePermissions: string[] | null;
   hasProjectViewAll: boolean;
   visibleProjectIds: string[];
@@ -22,6 +23,7 @@ interface AuthStoreState {
   setAccessToken: (accessToken: string | null, expiresIn?: number) => void;
   setUser: (user: CurrentUser | null) => void;
   setStatus: (status: AuthStoreState["status"]) => void;
+  setReconnecting: (reconnecting: boolean) => void;
   setProjectPermissions: (payload: MePermissionsResponse) => void;
   clearProjectPermissions: () => void;
   clearSession: () => void;
@@ -32,6 +34,7 @@ export const useAuthStore = create<AuthStoreState>((set) => ({
   user: null,
   lastUserId: null,
   status: "idle",
+  reconnecting: false,
   effectivePermissions: null,
   hasProjectViewAll: false,
   visibleProjectIds: [],
@@ -43,14 +46,16 @@ export const useAuthStore = create<AuthStoreState>((set) => ({
       user,
       lastUserId: user.id,
       status: "authenticated",
+      reconnecting: false,
     });
   },
   setAccessToken: (accessToken, expiresIn = 900) => {
     setCoordinatorToken(accessToken, expiresIn);
-    set({ accessToken });
+    set({ accessToken, reconnecting: false });
   },
   setUser: (user) => set({ user }),
   setStatus: (status) => set({ status }),
+  setReconnecting: (reconnecting) => set({ reconnecting }),
   setProjectPermissions: (payload) =>
     set({
       effectivePermissions: payload.permissions,
@@ -71,6 +76,7 @@ export const useAuthStore = create<AuthStoreState>((set) => ({
       accessToken: null,
       user: null,
       status: "unauthenticated",
+      reconnecting: false,
       effectivePermissions: null,
       hasProjectViewAll: false,
       visibleProjectIds: [],
@@ -89,13 +95,18 @@ export function ensureApiAuthConfigured() {
   configureApiAuth(
     () => useAuthStore.getState().accessToken,
     async () => {
-      const refreshed = await refreshSessionWithBff();
-      if (!refreshed?.accessToken) {
-        useAuthStore.getState().clearSession();
+      try {
+        const refreshed = await refreshSessionWithBff();
+        if (!refreshed?.accessToken) {
+          useAuthStore.getState().clearSession();
+          return null;
+        }
+        useAuthStore.getState().setAccessToken(refreshed.accessToken, refreshed.expiresIn);
+        return refreshed.accessToken;
+      } catch {
+        useAuthStore.getState().setReconnecting(true);
         return null;
       }
-      useAuthStore.getState().setAccessToken(refreshed.accessToken, refreshed.expiresIn);
-      return refreshed.accessToken;
     },
   );
 }

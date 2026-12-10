@@ -55,9 +55,8 @@ export function useSimulateApprovalPolicy() {
 export function useDecideApproval(instanceId: string) {
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
   const queryClient = useQueryClient();
-  const idempotencyKeyRef = useRef<string>(newKey());
 
-  const mutation = useMutation({
+  return useMutation({
     mutationFn: async (input: {
       decision: "approve" | "reject";
       rowVersion: number;
@@ -68,36 +67,21 @@ export function useDecideApproval(instanceId: string) {
           instanceId,
           input.rowVersion,
           { comment: input.comment ?? null },
-          idempotencyKeyRef.current,
         );
       }
       return rejectApprovalInstance(
         instanceId,
         input.rowVersion,
         { comment: input.comment ?? null },
-        idempotencyKeyRef.current,
       );
     },
-    onSuccess: (updated) => {
-      idempotencyKeyRef.current = newKey();
+    onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: tenantQueryKey(tenantId, "approvals", "instance", instanceId),
       });
       queryClient.invalidateQueries({
         queryKey: tenantQueryKey(tenantId, "notifications", "unread-count"),
       });
-      if (updated?.recordType && updated?.recordId) {
-        queryClient.invalidateQueries({
-          queryKey: tenantQueryKey(tenantId, updated.recordType, updated.recordId),
-        });
-      }
     },
   });
-
-  return {
-    ...mutation,
-    resetIdempotencyKey: () => {
-      idempotencyKeyRef.current = newKey();
-    },
-  };
 }

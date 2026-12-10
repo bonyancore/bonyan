@@ -34,7 +34,8 @@
     "code": "Code",
     "date": "Date",
     "online": "Online",
-    "offline": "Offline"
+    "offline": "Offline",
+    "reconnecting": "Reconnecting…"
   },
   "locale": {
     "label": "Language",
@@ -165,6 +166,7 @@
     "signingIn": "Signing in...",
     "loginFailed": "Unable to sign in. Please check your credentials.",
     "sessionExpired": "Your session has expired. Please sign in again.",
+    "logoutUnconfirmed": "Your session was cleared on this device, but the server could not confirm closing the session.",
     "forbiddenTitle": "Access restricted",
     "forbiddenDescription": "Your role does not have permission to view this section."
   },
@@ -242,6 +244,9 @@
     "deleteRole": "Delete role",
     "deleteConfirmTitle": "Delete this role?",
     "deleteConfirmBody": "This custom role will be permanently removed if no users are assigned to it.",
+    "unsavedTitle": "Unsaved changes",
+    "unsavedBody": "You have unsaved changes. Close the editor and discard them?",
+    "discardChanges": "Discard changes",
     "matrixTitle": "What each role can do",
     "colRole": "Role",
     "colApprovals": "Approvals",
@@ -466,7 +471,71 @@
     "approvedSuccess": "Request approved.",
     "rejectedSuccess": "Request rejected.",
     "conflictRefetched": "The request changed elsewhere. Review the latest details.",
-    "decisionLoadError": "Could not load approval request."
+    "decisionLoadError": "Could not load approval request.",
+    "activeSection": "Active policies",
+    "draftsSection": "Drafts",
+    "saveModeLabel": "Save mode",
+    "saveModeActivate": "Activate now",
+    "saveModeDraft": "Save as draft",
+    "missingTenantCurrency": "Tenant currency is missing from your company profile or active project. Configure it before creating an approval policy.",
+    "overlapErrorNamed": "Amount range overlaps with policy: {policy}",
+    "approverForbiddenHint": "You are an approver, but the server does not yet allow you to open this request.",
+    "notApproverReason": "You are not listed as an approver for this request — read-only view.",
+    "alreadyDecidedReason": "This request has already been decided ({status}).",
+    "backToApprovals": "Back",
+    "validation": {
+      "codeRequired": "Policy code is required.",
+      "minNonNegative": "Minimum amount must be 0 or greater.",
+      "maxGreaterThanMin": "Maximum amount must be greater than minimum amount.",
+      "priorityNonNegativeInt": "Priority must be a whole number 0 or greater.",
+      "limitNonNegative": "Step limit must be 0 or greater.",
+      "effectiveFromRequired": "Effective from date is required.",
+      "effectiveToAfterFrom": "Effective to date must be on or after effective from."
+    },
+    "statuses": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "recordTypes": {
+      "purchase_order": "Purchase orders",
+      "payment_certificate": "Payment certificates",
+      "change_order": "Change orders",
+      "site_request": "Site requests",
+      "invoice": "Invoices",
+      "contract": "Contracts",
+      "purchase_request": "Purchase requests",
+      "subcontract_certificate": "Subcontract certificates"
+    },
+    "roles": {
+      "tenant_admin": "Tenant Administrator",
+      "owner_executive": "Owner / Executive",
+      "project_manager": "Project Manager",
+      "superintendent": "Site Superintendent",
+      "foreman": "Site Foreman",
+      "procurement_officer": "Procurement Officer",
+      "finance_controller": "Finance Controller",
+      "cost_qs_engineer": "Cost & QS Engineer",
+      "contracts_manager": "Contracts Manager",
+      "document_controller": "Document Controller",
+      "qa_qc_engineer": "QA/QC Engineer",
+      "safety_officer": "Safety Officer",
+      "estimator": "Estimator",
+      "supplier_user": "Supplier User",
+      "subcontractor_user": "Subcontractor User",
+      "client_user": "Client User"
+    },
+    "sentence": {
+      "titleUpTo": "{record} up to {max}",
+      "titleRange": "{record}: from {min} to {max}",
+      "titleAbove": "{record} above {min}",
+      "stepsEmpty": "Approval steps not set yet.",
+      "singleStep": "Approved by {role}. Single step.",
+      "thenJoiner": " then ",
+      "multiStep": "{roles}."
+    }
   },
   "operator": {
     "consoleTitle": "Bonyan Operator",
@@ -556,7 +625,15 @@
     "availableLabel": "Available for new subscriptions",
     "catalogTitle": "Module Catalog",
     "catalogSubtitle": "Sections, modules, dependencies, and features.",
-    "emptyTenants": "No companies found"
+    "emptyTenants": "No companies found",
+    "planUpdated": "Plan updated.",
+    "planDowngradeConfirmed": "Plan downgrade confirmed.",
+    "entitlementGranted": "Entitlement granted.",
+    "usageUnavailableDetail": "Current usage verification is unavailable while downgrading from {currentPlan} to {targetPlan}. You can proceed with explicit confirmation.",
+    "confirmDowngradeAck": "I confirm downgrading this tenant from {currentPlan} to {targetPlan}.",
+    "emptyPlans": "No plans yet.",
+    "emptyCatalog": "No modules in the catalog.",
+    "retryAfterCountdown": "Retry ({seconds}s)"
   },
   "audit": {
     "title": "Audit Log",

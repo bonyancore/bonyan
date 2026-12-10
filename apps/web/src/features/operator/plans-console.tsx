@@ -7,12 +7,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Switch } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { resolveErrorKey } from "@/lib/api/errors";
 import type { PlanDto } from "./api";
 import { useCreatePlan, useOperatorSession, usePlans } from "./queries";
+import { OperatorRetryButton } from "./retry-button";
 
 export function PlansConsole() {
   const t = useTranslations("operator");
@@ -27,7 +29,7 @@ export function PlansConsole() {
       session?.roles.includes("super_admin"),
   );
 
-  const { data: plans = [], isLoading } = usePlans(operatorId);
+  const { data: plans = [], isLoading, isError, error: loadError, refetch } = usePlans(operatorId);
   const createPlan = useCreatePlan(operatorId);
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -115,12 +117,38 @@ export function PlansConsole() {
         />
       </div>
 
-      <DataTable
-        columns={columns}
-        rows={plans}
-        getRowKey={(p) => p.code}
-        loading={isLoading}
-      />
+      {isError ? (
+        <InfoBanner
+          tone="danger"
+          action={<OperatorRetryButton error={loadError} onRetry={() => refetch()} />}
+        >
+          {tErrors(resolveErrorKey(loadError))}
+        </InfoBanner>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={plans}
+          getRowKey={(p) => p.code}
+          loading={isLoading}
+          emptyState={
+            <EmptyState
+              title={t("emptyPlans")}
+              action={
+                canManageCatalog ? (
+                  <Button
+                    onClick={() => {
+                      createPlan.resetIdempotencyKey();
+                      setCreateOpen(true);
+                    }}
+                  >
+                    {t("newPlan")}
+                  </Button>
+                ) : null
+              }
+            />
+          }
+        />
+      )}
 
       <Dialog.Root open={createOpen} onOpenChange={setCreateOpen}>
         <Dialog.Portal>

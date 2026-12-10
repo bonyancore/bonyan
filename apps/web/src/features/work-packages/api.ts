@@ -15,6 +15,7 @@ export interface WorkPackageItem {
 }
 
 export interface TradeItem {
+  id: string;
   code: string;
   nameAr: string;
   nameEn?: string | null;

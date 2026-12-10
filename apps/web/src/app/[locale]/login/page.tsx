@@ -47,6 +47,7 @@ function LoginContent() {
   const [submitting, setSubmitting] = useState(false);
 
   const isExpired = searchParams.get("reason") === "expired";
+  const isLogoutUnconfirmed = searchParams.get("reason") === "logout_unconfirmed";
 
   useEffect(() => {
     if (status === "authenticated") {
@@ -119,6 +120,12 @@ function LoginContent() {
           {isExpired && !error ? (
             <InfoBanner tone="warn" className="mb-5">
               {t("sessionExpired")}
+            </InfoBanner>
+          ) : null}
+
+          {isLogoutUnconfirmed && !error ? (
+            <InfoBanner tone="warn" className="mb-5">
+              {t("logoutUnconfirmed")}
             </InfoBanner>
           ) : null}
 

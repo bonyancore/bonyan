@@ -45,10 +45,13 @@ export function RoleEditorDrawer({
   onOpenChange: (open: boolean) => void;
   onCloneRole?: (sourceRoleCode: string) => void;
 }) {
+  const t = useTranslations("roles");
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const { data: detail } = useRoleDetail(open && role ? role.id : null);
   const { data: catalogue = [] } = usePermissionsCatalogue();
+  const [dirty, setDirty] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
   const resolvedRole = detail ?? role;
   const title = resolvedRole
@@ -57,26 +60,56 @@ export function RoleEditorDrawer({
       : resolvedRole.nameEn || resolvedRole.nameAr || resolvedRole.code
     : "";
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && dirty) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    setDirty(false);
+    onOpenChange(nextOpen);
+  };
+
   return (
-    <Drawer
-      open={open && Boolean(role)}
-      onOpenChange={onOpenChange}
-      title={title}
-      description={resolvedRole?.description ?? undefined}
-      closeLabel={tCommon("cancel")}
-      size="lg"
-    >
-      {resolvedRole ? (
-        <RoleEditorContent
-          key={`${resolvedRole.id}-${detail ? "loaded" : "summary"}`}
-          role={resolvedRole}
-          detail={detail}
-          catalogue={catalogue}
-          onClose={() => onOpenChange(false)}
-          onCloneRole={onCloneRole}
-        />
-      ) : null}
-    </Drawer>
+    <>
+      <Drawer
+        open={open && Boolean(role)}
+        onOpenChange={handleOpenChange}
+        title={title}
+        description={resolvedRole?.description ?? undefined}
+        closeLabel={tCommon("cancel")}
+        size="lg"
+      >
+        {resolvedRole ? (
+          <RoleEditorContent
+            key={`${resolvedRole.id}-${detail ? "loaded" : "summary"}`}
+            role={resolvedRole}
+            detail={detail}
+            catalogue={catalogue}
+            onDirtyChange={setDirty}
+            onClose={() => {
+              setDirty(false);
+              onOpenChange(false);
+            }}
+            onCloneRole={onCloneRole}
+          />
+        ) : null}
+      </Drawer>
+
+      <ConfirmDialog
+        open={confirmDiscardOpen}
+        onOpenChange={setConfirmDiscardOpen}
+        title={t("unsavedTitle")}
+        description={t("unsavedBody")}
+        confirmLabel={t("discardChanges")}
+        cancelLabel={tCommon("cancel")}
+        tone="danger"
+        onConfirm={() => {
+          setConfirmDiscardOpen(false);
+          setDirty(false);
+          onOpenChange(false);
+        }}
+      />
+    </>
   );
 }
 
@@ -84,19 +117,21 @@ function RoleEditorContent({
   role,
   detail,
   catalogue,
+  onDirtyChange,
   onClose,
   onCloneRole,
 }: {
   role: RoleSummary;
   detail: RoleDetail | undefined;
   catalogue: PermissionItem[];
+  onDirtyChange: (dirty: boolean) => void;
   onClose: () => void;
   onCloneRole?: (sourceRoleCode: string) => void;
 }) {
   const t = useTranslations("roles");
   const tCommon = useTranslations("common");
-  const tErrors = useTranslations("errors");
   const locale = useLocale();
+  const tErrors = useTranslations("errors");
   const { push } = useToast();
   const canManage = useCan(PERMISSIONS.ROLE_MANAGE);
   const isReadOnlyModule = useModuleReadOnly();
@@ -166,6 +201,7 @@ function RoleEditorContent({
   }, [grants, catalogue]);
 
   const togglePermission = (code: string) => {
+    onDirtyChange(true);
     setGrants((prev) => {
       const next = new Map(prev);
       if (next.has(code)) {
@@ -194,6 +230,7 @@ function RoleEditorContent({
         permissions: payload,
         reason: reason.trim() || null,
       });
+      onDirtyChange(false);
       push(t("savedSuccess"), "ok");
     } catch (err) {
       setErrorMsg(tErrors(resolveErrorKey(err)));
@@ -204,6 +241,7 @@ function RoleEditorContent({
     setErrorMsg(null);
     try {
       await setLimits.mutateAsync({ limits });
+      onDirtyChange(false);
       push(t("savedSuccess"), "ok");
     } catch (err) {
       setErrorMsg(tErrors(resolveErrorKey(err)));

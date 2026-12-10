@@ -20,6 +20,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
       - name: Verify OpenAPI TypeScript contract is up to date
         working-directory: .
         run: bash scripts/gen-contracts.sh --check
@@ -31,3 +32,9 @@ jobs:
         run: pnpm lint
       - name: Unit & component tests
         run: pnpm test
+      - name: Build
+        run: pnpm build
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run Playwright E2E
+        run: pnpm exec playwright test

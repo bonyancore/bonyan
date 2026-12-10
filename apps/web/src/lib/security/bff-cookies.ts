@@ -18,16 +18,14 @@ export function getRefreshCookieName(req: NextRequest): string {
 export function readRefreshCookie(req: NextRequest): string | undefined {
   return (
     req.cookies.get(PROD_REFRESH_COOKIE)?.value ??
-    req.cookies.get(DEV_REFRESH_COOKIE)?.value ??
-    req.cookies.get(LEGACY_REFRESH_COOKIE)?.value
+    req.cookies.get(DEV_REFRESH_COOKIE)?.value
   );
 }
 
 export function hasAnyRefreshCookie(req: NextRequest): boolean {
   return (
     req.cookies.has(PROD_REFRESH_COOKIE) ||
-    req.cookies.has(DEV_REFRESH_COOKIE) ||
-    req.cookies.has(LEGACY_REFRESH_COOKIE)
+    req.cookies.has(DEV_REFRESH_COOKIE)
   );
 }
 
@@ -40,12 +38,40 @@ export function setRefreshCookie(res: NextResponse, req: NextRequest, token: str
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });
+  if (req.cookies.has(LEGACY_REFRESH_COOKIE)) {
+    res.cookies.set(LEGACY_REFRESH_COOKIE, "", {
+      httpOnly: true,
+      secure,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
+  }
 }
 
-export function deleteRefreshCookie(res: NextResponse) {
-  res.cookies.delete(PROD_REFRESH_COOKIE);
-  res.cookies.delete(DEV_REFRESH_COOKIE);
-  res.cookies.delete(LEGACY_REFRESH_COOKIE);
+export function deleteRefreshCookie(res: NextResponse, req?: NextRequest) {
+  const secure = req ? isHttpsRequest(req) : false;
+  res.cookies.set(PROD_REFRESH_COOKIE, "", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+  res.cookies.set(DEV_REFRESH_COOKIE, "", {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+  res.cookies.set(LEGACY_REFRESH_COOKIE, "", {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
 export function buildForwardedHeaders(req: NextRequest): Record<string, string> {

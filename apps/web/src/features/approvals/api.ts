@@ -56,13 +56,11 @@ export async function approveApprovalInstance(
   id: string,
   rowVersion: number,
   body: ApprovalDecisionRequest,
-  idempotencyKey: string,
 ): Promise<ApprovalInstanceDto> {
   const res = await openapiRequest("/api/v1/platform/approvals/instances/{id}/approve", "post", {
     pathParams: { id },
     ifMatch: String(rowVersion),
     body,
-    idempotent: idempotencyKey,
   });
   return res.data as unknown as ApprovalInstanceDto;
 }
@@ -71,13 +69,11 @@ export async function rejectApprovalInstance(
   id: string,
   rowVersion: number,
   body: ApprovalDecisionRequest,
-  idempotencyKey: string,
 ): Promise<ApprovalInstanceDto> {
   const res = await openapiRequest("/api/v1/platform/approvals/instances/{id}/reject", "post", {
     pathParams: { id },
     ifMatch: String(rowVersion),
     body,
-    idempotent: idempotencyKey,
   });
   return res.data as unknown as ApprovalInstanceDto;
 }

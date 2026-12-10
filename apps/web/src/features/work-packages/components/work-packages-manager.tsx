@@ -22,24 +22,25 @@ export function WorkPackagesManager({ projectId }: { projectId: string }) {
 
   const [nameAr, setNameAr] = useState("");
   const [nameEn, setNameEn] = useState("");
-  const [tradeCode, setTradeCode] = useState("");
+  const [tradeId, setTradeId] = useState("");
 
   const items = wpQuery.data?.data?.items ?? [];
   const trades = tradesQuery.data?.data ?? [];
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
-    if (!nameAr.trim() || !tradeCode) return;
+    if (!nameAr.trim() || !tradeId) return;
     await createWp.mutateAsync({
       projectId,
       nameAr: nameAr.trim(),
       nameEn: nameEn.trim() || nameAr.trim(),
-      tradeId: tradeCode,
-      progressMethod: "PHYSICAL",
+      tradeId,
+      progressMethod: "quantity",
       isTimeRelated: false,
     });
     setNameAr("");
     setNameEn("");
+    setTradeId("");
   }
 
   return (
@@ -82,13 +83,13 @@ export function WorkPackagesManager({ projectId }: { projectId: string }) {
             </span>
             <select
               required
-              value={tradeCode}
-              onChange={(e) => setTradeCode(e.target.value)}
+              value={tradeId}
+              onChange={(e) => setTradeId(e.target.value)}
               className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3"
             >
               <option value="">{isAr ? "اختر الحِرفة" : "Select trade"}</option>
               {trades.map((t) => (
-                <option key={t.code} value={t.code}>
+                <option key={t.id} value={t.id}>
                   {isAr ? t.nameAr : t.nameEn || t.nameAr}
                 </option>
               ))}

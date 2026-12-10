@@ -5,19 +5,25 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import arMessages from "../../../messages/ar.json";
 import { ToastProvider } from "@/components/ui/toast";
+import { ApiError } from "@/lib/api/client";
 import { changeTenantPlan, createTenant } from "./api";
+import { shouldDropIdempotencyKey } from "./queries";
 
-vi.mock("./queries", () => ({
-  useOperatorSession: vi.fn(),
-  useTenants: vi.fn(),
-  usePlans: () => ({ data: [] }),
-  useCreateTenant: () => ({ mutateAsync: vi.fn(), isPending: false, resetIdempotencyKey: vi.fn() }),
-  useRetryProvisioning: () => ({ mutate: vi.fn(), isPending: false }),
-  useChangeTenantPlan: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useConfirmPlanDowngrade: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useGrantEntitlement: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useTenantDetail: () => ({ data: undefined, isLoading: false }),
-}));
+vi.mock("./queries", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./queries")>();
+  return {
+    ...actual,
+    useOperatorSession: vi.fn(),
+    useTenants: vi.fn(),
+    usePlans: () => ({ data: [] }),
+    useCreateTenant: () => ({ mutateAsync: vi.fn(), isPending: false, resetIdempotencyKey: vi.fn() }),
+    useRetryProvisioning: () => ({ mutate: vi.fn(), isPending: false }),
+    useChangeTenantPlan: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useConfirmPlanDowngrade: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useGrantEntitlement: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useTenantDetail: () => ({ data: undefined, isLoading: false }),
+  };
+});
 
 import { useOperatorSession, useTenants } from "./queries";
 import { TenantsConsole } from "./tenants-console";
@@ -68,6 +74,15 @@ describe("operator", () => {
     expect(url2).toBe("/api/operator/proxy/tenants/t1/plan");
     const h2 = init2?.headers as Record<string, string>;
     expect(h2["Idempotency-Key"]).toBe("idem-plan-1");
+  });
+
+  it("drops idempotency key on 4xx and keeps it on 5xx or network error", () => {
+    expect(shouldDropIdempotencyKey(new ApiError(400, { title: "Bad Request", status: 400 }))).toBe(true);
+    expect(shouldDropIdempotencyKey(new ApiError(409, { title: "Conflict", status: 409 }))).toBe(true);
+    expect(shouldDropIdempotencyKey(new ApiError(422, { title: "Unprocessable", status: 422 }))).toBe(true);
+    expect(shouldDropIdempotencyKey(new ApiError(500, { title: "Server Error", status: 500 }))).toBe(false);
+    expect(shouldDropIdempotencyKey(new ApiError(503, { title: "Unavailable", status: 503 }))).toBe(false);
+    expect(shouldDropIdempotencyKey(new ApiError(0, { title: "Network", status: 0 }))).toBe(false);
   });
 
   it("renders real tenant tiles and hides create button for read-only operator_support", () => {

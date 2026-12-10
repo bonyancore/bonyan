@@ -54,6 +54,7 @@ export function TenantDrawer({
   const [targetPlan, setTargetPlan] = useState("growth");
   const [planReason, setPlanReason] = useState("");
   const [pendingPlanRes, setPendingPlanRes] = useState<ChangeTenantPlanResponse | null>(null);
+  const [confirmDowngradeChecked, setConfirmDowngradeChecked] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
 
   const [grantModule, setGrantModule] = useState("cost");
@@ -70,13 +71,14 @@ export function TenantDrawer({
     e.preventDefault();
     setPlanError(null);
     setPendingPlanRes(null);
+    setConfirmDowngradeChecked(false);
     try {
       const res = await changePlan.mutateAsync({
         targetPlanCode: targetPlan,
         reason: planReason.trim(),
       });
       if (res.status === "Applied") {
-        push(t("savedSuccess" as never) || "Plan updated", "ok");
+        push(t("planUpdated"), "ok");
         setPlanReason("");
       } else {
         setPendingPlanRes(res);
@@ -87,7 +89,7 @@ export function TenantDrawer({
   };
 
   const handleConfirmDowngrade = async () => {
-    if (!pendingPlanRes?.reviewId) return;
+    if (!pendingPlanRes?.reviewId || !confirmDowngradeChecked) return;
     setPlanError(null);
     try {
       await confirmDowngrade.mutateAsync({
@@ -95,8 +97,9 @@ export function TenantDrawer({
         reason: planReason.trim(),
       });
       setPendingPlanRes(null);
+      setConfirmDowngradeChecked(false);
       setPlanReason("");
-      push("Plan downgrade confirmed", "ok");
+      push(t("planDowngradeConfirmed"), "ok");
     } catch (err) {
       setPlanError(tErrors(resolveErrorKey(err)));
     }
@@ -113,7 +116,7 @@ export function TenantDrawer({
         reason: grantReason.trim() || null,
       });
       setGrantReason("");
-      push("Entitlement granted", "ok");
+      push(t("entitlementGranted"), "ok");
     } catch (err) {
       setGrantError(tErrors(resolveErrorKey(err)));
     }
@@ -200,25 +203,39 @@ export function TenantDrawer({
                 <h3 className="text-h2 text-foreground">{t("changePlanTitle")}</h3>
                 {planError ? <InfoBanner tone="danger">{planError}</InfoBanner> : null}
 
-                {pendingPlanRes?.status === "UsageVerificationUnavailable" ? (
-                  <InfoBanner tone="warn">{t("usageUnavailable")}</InfoBanner>
-                ) : null}
-
-                {pendingPlanRes?.status === "PendingConfirmation" ? (
+                {pendingPlanRes &&
+                (pendingPlanRes.status === "PendingConfirmation" ||
+                  pendingPlanRes.status === "UsageVerificationUnavailable") ? (
                   <InfoBanner
                     tone="warn"
-                    title={t("pendingConfirmTitle")}
+                    title={
+                      pendingPlanRes.status === "UsageVerificationUnavailable"
+                        ? t("usageUnavailable")
+                        : t("pendingConfirmTitle")
+                    }
                     action={
-                      <Button
-                        size="sm"
-                        onClick={handleConfirmDowngrade}
-                        disabled={confirmDowngrade.isPending}
-                      >
-                        {t("confirmDowngrade")}
-                      </Button>
+                      pendingPlanRes.reviewId ? (
+                        <Button
+                          size="sm"
+                          onClick={handleConfirmDowngrade}
+                          disabled={
+                            !confirmDowngradeChecked || confirmDowngrade.isPending
+                          }
+                        >
+                          {t("confirmDowngrade")}
+                        </Button>
+                      ) : null
                     }
                   >
-                    <div className="space-y-1 text-caption">
+                    <div className="space-y-2 text-caption">
+                      {pendingPlanRes.status === "UsageVerificationUnavailable" ? (
+                        <div>
+                          {t("usageUnavailableDetail", {
+                            currentPlan: pendingPlanRes.currentPlanCode,
+                            targetPlan: pendingPlanRes.targetPlanCode,
+                          })}
+                        </div>
+                      ) : null}
                       {pendingPlanRes.expiresAt ? (
                         <div>
                           {t("expiresAtLabel")}:{" "}
@@ -230,6 +247,21 @@ export function TenantDrawer({
                           {v.metric}: {v.currentUsage} / {v.targetLimit}
                         </div>
                       ))}
+                      {pendingPlanRes.reviewId ? (
+                        <label className="flex items-center gap-2 pt-1 font-medium text-foreground">
+                          <input
+                            type="checkbox"
+                            checked={confirmDowngradeChecked}
+                            onChange={(e) => setConfirmDowngradeChecked(e.target.checked)}
+                          />
+                          <span>
+                            {t("confirmDowngradeAck", {
+                              currentPlan: pendingPlanRes.currentPlanCode,
+                              targetPlan: pendingPlanRes.targetPlanCode,
+                            })}
+                          </span>
+                        </label>
+                      ) : null}
                     </div>
                   </InfoBanner>
                 ) : null}

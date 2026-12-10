@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -35,7 +35,6 @@ export function SimulateDialog({
   const t = useTranslations("approvals");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
-  const locale = useLocale();
   const { activeProject } = useActiveProject();
   const { resolveUserName } = useUserDirectory();
   const simulate = useSimulateApprovalPolicy();
@@ -98,7 +97,7 @@ export function SimulateDialog({
                 >
                   {RECORD_TYPES.map((rt) => (
                     <option key={rt} value={rt}>
-                      {getRecordTypeLabel(rt, locale)}
+                      {getRecordTypeLabel(rt, t)}
                     </option>
                   ))}
                 </Select>

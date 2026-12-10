@@ -3,14 +3,19 @@
 import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/shell/page-header";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
+import { resolveErrorKey } from "@/lib/api/errors";
 import { useCatalog, useOperatorSession } from "./queries";
+import { OperatorRetryButton } from "./retry-button";
 
 export function CatalogConsole() {
   const t = useTranslations("operator");
+  const tErrors = useTranslations("errors");
   const locale = useLocale();
   const { data: session } = useOperatorSession();
-  const { data: catalog, isLoading } = useCatalog(session?.operatorId);
+  const { data: catalog, isLoading, isError, error, refetch } = useCatalog(session?.operatorId);
 
   return (
     <div className="space-y-6">
@@ -21,8 +26,17 @@ export function CatalogConsole() {
         <PageHeader title={t("catalogTitle")} subtitle={t("catalogSubtitle")} />
       </div>
 
-      {isLoading || !catalog ? (
+      {isError ? (
+        <InfoBanner
+          tone="danger"
+          action={<OperatorRetryButton error={error} onRetry={() => refetch()} />}
+        >
+          {tErrors(resolveErrorKey(error))}
+        </InfoBanner>
+      ) : isLoading || !catalog ? (
         <Card className="h-48 animate-pulse p-5" />
+      ) : catalog.sections.length === 0 ? (
+        <EmptyState title={t("emptyCatalog")} />
       ) : (
         <div className="space-y-4">
           {catalog.sections.map((section) => {
@@ -51,7 +65,7 @@ export function CatalogConsole() {
                       </div>
                       {mod.dependsOn.length > 0 ? (
                         <div className="text-caption text-muted-foreground">
-                          Depends on: {mod.dependsOn.join(", ")}
+                          {mod.dependsOn.join(", ")}
                         </div>
                       ) : null}
                     </div>

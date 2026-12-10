@@ -62,9 +62,34 @@ export function setOperatorCookies(
   res.cookies.set(getOperatorMetaCookieName(req), JSON.stringify(meta), common);
 }
 
-export function deleteOperatorCookies(res: NextResponse) {
-  res.cookies.delete(PROD_OP_TOKEN_COOKIE);
-  res.cookies.delete(DEV_OP_TOKEN_COOKIE);
-  res.cookies.delete(PROD_OP_META_COOKIE);
-  res.cookies.delete(DEV_OP_META_COOKIE);
+export function deleteOperatorCookies(res: NextResponse, req?: NextRequest) {
+  const secure = req ? isHttpsRequest(req) : false;
+  res.cookies.set(PROD_OP_TOKEN_COOKIE, "", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
+  res.cookies.set(DEV_OP_TOKEN_COOKIE, "", {
+    httpOnly: true,
+    secure,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
+  res.cookies.set(PROD_OP_META_COOKIE, "", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
+  res.cookies.set(DEV_OP_META_COOKIE, "", {
+    httpOnly: true,
+    secure,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
 }

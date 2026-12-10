@@ -8,7 +8,7 @@ export default async function ApprovalInstancePage({
   const { id } = await params;
 
   return (
-    <RequirePermission permission={PERMISSIONS.APPROVAL_VIEW_ALL}>
+    <RequirePermission permission={[PERMISSIONS.APPROVAL_DECIDE, PERMISSIONS.APPROVAL_VIEW_ALL]}>
       <ApprovalDecision instanceId={id} />
     </RequirePermission>
   );

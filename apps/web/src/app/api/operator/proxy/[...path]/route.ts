@@ -9,6 +9,32 @@ import {
 
 const ALLOWED_PREFIXES = new Set(["tenants", "plans", "catalog"]);
 
+function isSafeProxyPath(path: string[] | undefined): path is string[] {
+  if (!path || path.length === 0 || !ALLOWED_PREFIXES.has(path[0])) {
+    return false;
+  }
+  return path.every((segment) => {
+    if (!segment || segment === "." || segment === ".." || /%2e/i.test(segment)) {
+      return false;
+    }
+    try {
+      const decoded = decodeURIComponent(segment);
+      if (
+        !decoded ||
+        decoded === "." ||
+        decoded === ".." ||
+        decoded.includes("/") ||
+        decoded.includes("\\")
+      ) {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+    return true;
+  });
+}
+
 async function handleProxy(
   req: NextRequest,
   context: { params: Promise<{ path: string[] }> },
@@ -20,7 +46,7 @@ async function handleProxy(
   }
 
   const { path } = await context.params;
-  if (!path || path.length === 0 || !ALLOWED_PREFIXES.has(path[0])) {
+  if (!isSafeProxyPath(path)) {
     return NextResponse.json({ title: "Not found", status: 404 }, { status: 404 });
   }
 
@@ -30,7 +56,7 @@ async function handleProxy(
       { code: "operator_session_expired", status: 401 },
       { status: 401 },
     );
-    deleteOperatorCookies(res);
+    deleteOperatorCookies(res, req);
     return res;
   }
 
@@ -76,21 +102,21 @@ async function handleProxy(
       { code: "operator_session_expired", status: 401 },
       { status: 401 },
     );
-    deleteOperatorCookies(res);
+    deleteOperatorCookies(res, req);
     return res;
   }
 
+  const outHeaders = new Headers();
+  for (const h of ["content-type", "etag", "retry-after", "idempotent-replay"]) {
+    const val = upstream.headers.get(h);
+    if (val) outHeaders.set(h, val);
+  }
+
   if (upstream.status === 204) {
-    return new NextResponse(null, { status: 204 });
+    return new NextResponse(null, { status: 204, headers: outHeaders });
   }
 
   const text = await upstream.text();
-  const outHeaders = new Headers();
-  const ct = upstream.headers.get("content-type");
-  if (ct) outHeaders.set("content-type", ct);
-  const etag = upstream.headers.get("etag");
-  if (etag) outHeaders.set("etag", etag);
-
   return new NextResponse(text, {
     status: upstream.status,
     headers: outHeaders,

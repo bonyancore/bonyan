@@ -29,6 +29,7 @@ export function ApprovalsPolicies() {
   const tErrors = useTranslations("errors");
   const locale = useLocale();
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
+  const numerals = useAuthStore((s) => s.user?.numerals ?? null);
   const { activeProject } = useActiveProject();
   const canManage = useCan(PERMISSIONS.APPROVAL_POLICY_MANAGE);
   const isReadOnly = useModuleReadOnly();
@@ -43,7 +44,6 @@ export function ApprovalsPolicies() {
   });
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [prefillPolicy, setPrefillPolicy] = useState<ApprovalPolicyDto | null>(null);
   const [simulateOpen, setSimulateOpen] = useState(false);
 
   const roleMap = useMemo(() => {
@@ -56,24 +56,45 @@ export function ApprovalsPolicies() {
     return map;
   }, [roles]);
 
-  const sortedPolicies = useMemo(() => {
-    return [...policies].sort((a, b) => {
+  const { activePolicies, draftPolicies } = useMemo(() => {
+    const sortFn = (a: ApprovalPolicyDto, b: ApprovalPolicyDto) => {
       const rtCmp = a.recordType.localeCompare(b.recordType);
       if (rtCmp !== 0) {
         return rtCmp;
       }
       return a.minAmount - b.minAmount;
-    });
+    };
+    const sorted = [...policies].sort(sortFn);
+    return {
+      activePolicies: sorted.filter((p) => p.isActive),
+      draftPolicies: sorted.filter((p) => !p.isActive),
+    };
   }, [policies]);
 
-  const openNewDrawer = () => {
-    setPrefillPolicy(null);
-    setDrawerOpen(true);
-  };
+  const renderPolicyCard = (policy: ApprovalPolicyDto) => {
+    const isDraft = !policy.isActive;
+    const statusLabel = isDraft
+      ? t("draftStatus")
+      : t("activeStatus", { code: policy.code });
+    const title = formatPolicyTitle({
+      recordType: policy.recordType,
+      minAmount: policy.minAmount,
+      maxAmount: policy.maxAmount,
+      locale,
+      numerals,
+      t,
+    });
+    const sentence = formatPolicySentence(policy.steps, locale, t, roleMap);
 
-  const openCompleteDrawer = (policy: ApprovalPolicyDto) => {
-    setPrefillPolicy(policy);
-    setDrawerOpen(true);
+    return (
+      <PolicyCard
+        key={policy.id}
+        statusLabel={statusLabel}
+        statusTone={isDraft ? "warn" : "ok"}
+        title={title}
+        sentence={sentence}
+      />
+    );
   };
 
   return (
@@ -93,7 +114,7 @@ export function ApprovalsPolicies() {
           subtitle={t("subtitle")}
           action={
             canManage && !isReadOnly ? (
-              <Button onClick={openNewDrawer}>{t("newPolicy")}</Button>
+              <Button onClick={() => setDrawerOpen(true)}>{t("newPolicy")}</Button>
             ) : null
           }
         />
@@ -116,62 +137,45 @@ export function ApprovalsPolicies() {
         >
           {tErrors(resolveErrorKey(error))}
         </InfoBanner>
-      ) : sortedPolicies.length === 0 ? (
+      ) : policies.length === 0 ? (
         <EmptyState
           title={t("emptyTitle")}
           description={t("emptyDescription")}
           action={
             canManage && !isReadOnly ? (
-              <Button onClick={openNewDrawer}>{t("newPolicy")}</Button>
+              <Button onClick={() => setDrawerOpen(true)}>{t("newPolicy")}</Button>
             ) : null
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {sortedPolicies.map((policy) => {
-            const isDraft = !policy.isActive;
-            const statusLabel = isDraft
-              ? t("draftStatus")
-              : t("activeStatus", { code: policy.code });
-            const title = formatPolicyTitle({
-              recordType: policy.recordType,
-              minAmount: policy.minAmount,
-              maxAmount: policy.maxAmount,
-              locale,
-            });
-            const sentence = formatPolicySentence(policy.steps, locale, roleMap);
+        <div className="space-y-6">
+          {activePolicies.length > 0 ? (
+            <section className="space-y-3" aria-labelledby="active-policies-heading">
+              <h2
+                id="active-policies-heading"
+                className="text-overline font-semibold text-ink-600"
+              >
+                {t("activeSection")}
+              </h2>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {activePolicies.map(renderPolicyCard)}
+              </div>
+            </section>
+          ) : null}
 
-            return (
-              <PolicyCard
-                key={policy.id}
-                statusLabel={statusLabel}
-                statusTone={isDraft ? "warn" : "ok"}
-                title={title}
-                sentence={sentence}
-                action={
-                  isDraft ? (
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      disabled={!canManage || isReadOnly}
-                      onClick={() => openCompleteDrawer(policy)}
-                    >
-                      {t("completeAction")}
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      disabled
-                      title={t("editDisabledTooltip")}
-                    >
-                      {t("editAction")}
-                    </Button>
-                  )
-                }
-              />
-            );
-          })}
+          {draftPolicies.length > 0 ? (
+            <section className="space-y-3" aria-labelledby="draft-policies-heading">
+              <h2
+                id="draft-policies-heading"
+                className="text-overline font-semibold text-ink-600"
+              >
+                {t("draftsSection")}
+              </h2>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {draftPolicies.map(renderPolicyCard)}
+              </div>
+            </section>
+          ) : null}
         </div>
       )}
 
@@ -186,11 +190,7 @@ export function ApprovalsPolicies() {
         {t("bannerText")}
       </InfoBanner>
 
-      <PolicyDrawer
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
-        prefill={prefillPolicy}
-      />
+      <PolicyDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
 
       <SimulateDialog open={simulateOpen} onOpenChange={setSimulateOpen} />
     </div>

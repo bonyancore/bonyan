@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/navigation";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,8 +16,9 @@ import { useModuleReadOnly } from "@/features/entitlements";
 import { useUserDirectory } from "@/features/users/use-user-directory";
 import { ApiError } from "@/lib/api/client";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { formatCurrency } from "@/lib/format";
 import { useDecideApproval } from "./mutations";
-import { getRecordTypeLabel } from "./policy-sentence";
+import { getApprovalStatusMeta, getRecordTypeLabel } from "./policy-sentence";
 import { useApprovalInstance } from "./queries";
 
 export function ApprovalDecision({ instanceId }: { instanceId: string }) {
@@ -24,8 +26,10 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
+  const router = useRouter();
   const { push } = useToast();
   const userId = useAuthStore((s) => s.user?.id ?? null);
+  const numerals = useAuthStore((s) => s.user?.numerals ?? null);
   const canDecide = useCan(PERMISSIONS.APPROVAL_DECIDE);
   const isReadOnly = useModuleReadOnly();
   const { resolveUserName } = useUserDirectory();
@@ -44,24 +48,46 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
   }
 
   if (isError || !instance) {
+    const isForbidden = error instanceof ApiError && error.isForbidden;
     return (
       <InfoBanner
-        tone="danger"
+        tone={isForbidden ? "warn" : "danger"}
         action={
-          <Button size="sm" variant="outline" onClick={() => refetch()}>
-            {tCommon("retry")}
-          </Button>
+          isForbidden ? (
+            <Button size="sm" variant="outline" onClick={() => router.back()}>
+              {t("backToApprovals")}
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => refetch()}>
+              {tCommon("retry")}
+            </Button>
+          )
         }
       >
-        {error ? tErrors(resolveErrorKey(error)) : t("decisionLoadError")}
+        {isForbidden
+          ? t("approverForbiddenHint")
+          : error
+            ? tErrors(resolveErrorKey(error))
+            : t("decisionLoadError")}
       </InfoBanner>
     );
   }
 
-  const isSelf = Boolean(userId && instance.requestedBy === userId);
   const isPending = instance.status.toLowerCase() === "pending";
-  const controlsDisabled =
-    !canDecide || isReadOnly || isSelf || !isPending || decide.isPending;
+  const isSelf = Boolean(userId && instance.requestedBy === userId);
+  const isAssignedApprover = Boolean(userId && instance.approverIds.includes(userId));
+  const canSubmitDecision =
+    isPending && canDecide && isAssignedApprover && !isSelf && !isReadOnly;
+
+  const statusMeta = getApprovalStatusMeta(instance.status, t);
+
+  const readOnlyReason = !isPending
+    ? t("alreadyDecidedReason", { status: statusMeta.label })
+    : isSelf
+      ? t("selfApprovalHint")
+      : !isAssignedApprover || !canDecide
+        ? t("notApproverReason")
+        : null;
 
   const handleDecision = async (decision: "approve" | "reject") => {
     setReasonError(null);
@@ -87,6 +113,7 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
       push(decision === "approve" ? t("approvedSuccess") : t("rejectedSuccess"), "ok");
       setRejectMode(false);
       setComment("");
+      router.back();
     } catch (err) {
       if (err instanceof ApiError && err.status === 412) {
         setConflictBanner(t("conflictRefetched"));
@@ -97,24 +124,22 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
     }
   };
 
-  const statusTone =
-    instance.status.toLowerCase() === "approved"
-      ? "ok"
-      : instance.status.toLowerCase() === "rejected"
-        ? "danger"
-        : "warn";
-
   return (
     <div className="space-y-6">
       <PageHeader
         title={t("decisionTitle")}
-        subtitle={`${getRecordTypeLabel(instance.recordType, locale)} · ${instance.policyCode} v${instance.policyVersion}`}
+        subtitle={`${getRecordTypeLabel(instance.recordType, t)} · ${instance.policyCode} v${instance.policyVersion}`}
+        action={
+          <Button variant="outline" size="sm" onClick={() => router.back()}>
+            {t("backToApprovals")}
+          </Button>
+        }
       />
 
       {conflictBanner ? <InfoBanner tone="warn">{conflictBanner}</InfoBanner> : null}
       {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
-      {isSelf && isPending ? (
-        <InfoBanner tone="warn">{t("selfApprovalHint")}</InfoBanner>
+      {readOnlyReason ? (
+        <InfoBanner tone={isSelf ? "warn" : "info"}>{readOnlyReason}</InfoBanner>
       ) : null}
 
       <Card className="space-y-5 p-6">
@@ -122,13 +147,13 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
           <div>
             <div className="text-overline text-ink-600">{t("recordLabel")}</div>
             <div className="mt-1 font-semibold text-foreground">
-              {getRecordTypeLabel(instance.recordType, locale)}
+              {getRecordTypeLabel(instance.recordType, t)}
             </div>
           </div>
           <div>
             <div className="text-overline text-ink-600">{t("amountLabel")}</div>
             <div className="num mt-1 font-semibold text-foreground">
-              {instance.amount.toLocaleString("en-US")} {instance.currency}
+              {formatCurrency(instance.amount, instance.currency, { locale, numerals })}
             </div>
           </div>
           <div>
@@ -140,7 +165,7 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
           <div>
             <div className="text-overline text-ink-600">{t("statusLabel")}</div>
             <div className="mt-1">
-              <StatusChip tone={statusTone}>{instance.status}</StatusChip>
+              <StatusChip tone={statusMeta.tone}>{statusMeta.label}</StatusChip>
             </div>
           </div>
         </div>
@@ -156,7 +181,7 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
           </div>
         </div>
 
-        {isPending && canDecide && !isReadOnly ? (
+        {canSubmitDecision ? (
           <div className="space-y-4 border-t border-border pt-4">
             <Field
               id="approval-comment"
@@ -172,14 +197,14 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
             </Field>
             <div className="flex flex-wrap items-center gap-2">
               <Button
-                disabled={controlsDisabled}
+                disabled={decide.isPending}
                 onClick={() => handleDecision("approve")}
               >
                 {t("approveButton")}
               </Button>
               <Button
                 variant="danger"
-                disabled={controlsDisabled}
+                disabled={decide.isPending}
                 onClick={() => handleDecision("reject")}
               >
                 {t("rejectButton")}

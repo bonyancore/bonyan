@@ -1,3 +1,8 @@
+import type { useTranslations } from "next-intl";
+import { formatNumber } from "@/lib/format";
+
+export type ApprovalsTranslator = ReturnType<typeof useTranslations<"approvals">>;
+
 export interface PolicyStepSummary {
   order: number;
   approverSource: string;
@@ -8,41 +13,55 @@ export interface PolicyTitleInput {
   minAmount: number;
   maxAmount: number | null;
   locale: string;
+  numerals?: string | null;
+  t: ApprovalsTranslator;
 }
 
-const RECORD_TYPE_LABELS: Record<string, { ar: string; en: string }> = {
-  purchase_order: { ar: "أوامر الشراء", en: "Purchase orders" },
-  payment_certificate: { ar: "مستخلصات العميل", en: "Payment certificates" },
-  change_order: { ar: "أوامر التغيير", en: "Change orders" },
-  site_request: { ar: "طلبات الموقع", en: "Site requests" },
-  invoice: { ar: "الفواتير", en: "Invoices" },
-  contract: { ar: "العقود", en: "Contracts" },
-  purchase_request: { ar: "طلبات الشراء", en: "Purchase requests" },
-  subcontract_certificate: { ar: "مستخلصات المقاولين", en: "Subcontract certificates" },
-};
+const KNOWN_RECORD_TYPES = new Set([
+  "purchase_order",
+  "payment_certificate",
+  "change_order",
+  "site_request",
+  "invoice",
+  "contract",
+  "purchase_request",
+  "subcontract_certificate",
+]);
 
-const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
-  project_manager: { ar: "مدير المشروع", en: "Project Manager" },
-  finance_controller: { ar: "المراقب المالي", en: "Finance Controller" },
-  procurement_officer: { ar: "مسؤول المشتريات", en: "Procurement Officer" },
-  owner_executive: { ar: "المدير التنفيذي", en: "Owner Executive" },
-  tenant_admin: { ar: "مدير النظام", en: "Tenant Admin" },
-  site_engineer: { ar: "مهندس الموقع", en: "Site Engineer" },
-  quantity_surveyor: { ar: "مهندس الكميات", en: "Quantity Surveyor" },
-};
+const KNOWN_ROLES = new Set([
+  "tenant_admin",
+  "owner_executive",
+  "project_manager",
+  "superintendent",
+  "foreman",
+  "procurement_officer",
+  "finance_controller",
+  "cost_qs_engineer",
+  "contracts_manager",
+  "document_controller",
+  "qa_qc_engineer",
+  "safety_officer",
+  "estimator",
+  "supplier_user",
+  "subcontractor_user",
+  "client_user",
+]);
 
-export function getRecordTypeLabel(recordType: string, locale: string): string {
-  const entry = RECORD_TYPE_LABELS[recordType];
-  if (!entry) {
+export function getRecordTypeLabel(recordType: string, t: ApprovalsTranslator): string {
+  if (!KNOWN_RECORD_TYPES.has(recordType)) {
     return recordType;
   }
-  return locale === "ar" ? entry.ar : entry.en;
+  return t(`recordTypes.${recordType}` as never);
 }
 
 export function getRoleDisplayLabel(
   roleCode: string,
   locale: string,
-  roleMap?: ReadonlyMap<string, { nameAr?: string | null; nameEn?: string | null; name?: string | null }>,
+  t: ApprovalsTranslator,
+  roleMap?: ReadonlyMap<
+    string,
+    { nameAr?: string | null; nameEn?: string | null; name?: string | null }
+  >,
 ): string {
   const custom = roleMap?.get(roleCode);
   if (custom) {
@@ -54,39 +73,36 @@ export function getRoleDisplayLabel(
       return resolved;
     }
   }
-  const builtIn = ROLE_LABELS[roleCode];
-  if (builtIn) {
-    return locale === "ar" ? builtIn.ar : builtIn.en;
+  if (KNOWN_ROLES.has(roleCode)) {
+    return t(`roles.${roleCode}` as never);
   }
   return roleCode;
 }
 
-function formatAmount(value: number): string {
-  return new Intl.NumberFormat("en-US", {
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export function formatPolicyTitle(input: PolicyTitleInput): string {
-  const recordLabel = getRecordTypeLabel(input.recordType, input.locale);
-  const isAr = input.locale === "ar";
+  const recordLabel = getRecordTypeLabel(input.recordType, input.t);
+  const fmtOpts = { locale: input.locale, numerals: input.numerals };
 
   if (input.minAmount === 0 && input.maxAmount !== null) {
-    return isAr
-      ? `${recordLabel} حتى ${formatAmount(input.maxAmount)}`
-      : `${recordLabel} up to ${formatAmount(input.maxAmount)}`;
+    return input.t("sentence.titleUpTo", {
+      record: recordLabel,
+      max: formatNumber(input.maxAmount, fmtOpts),
+    });
   }
 
   if (input.minAmount > 0 && input.maxAmount !== null) {
-    return isAr
-      ? `من ${formatAmount(input.minAmount)} إلى ${formatAmount(input.maxAmount)}`
-      : `From ${formatAmount(input.minAmount)} to ${formatAmount(input.maxAmount)}`;
+    return input.t("sentence.titleRange", {
+      record: recordLabel,
+      min: formatNumber(input.minAmount, fmtOpts),
+      max: formatNumber(input.maxAmount, fmtOpts),
+    });
   }
 
   if (input.minAmount > 0 && input.maxAmount === null) {
-    return isAr
-      ? `فوق ${formatAmount(input.minAmount)}`
-      : `Above ${formatAmount(input.minAmount)}`;
+    return input.t("sentence.titleAbove", {
+      record: recordLabel,
+      min: formatNumber(input.minAmount, fmtOpts),
+    });
   }
 
   return recordLabel;
@@ -95,22 +111,45 @@ export function formatPolicyTitle(input: PolicyTitleInput): string {
 export function formatPolicySentence(
   steps: readonly PolicyStepSummary[],
   locale: string,
-  roleMap?: ReadonlyMap<string, { nameAr?: string | null; nameEn?: string | null; name?: string | null }>,
+  t: ApprovalsTranslator,
+  roleMap?: ReadonlyMap<
+    string,
+    { nameAr?: string | null; nameEn?: string | null; name?: string | null }
+  >,
 ): string {
-  const isAr = locale === "ar";
   if (steps.length === 0) {
-    return isAr ? "عدد الخطوات لم يُحسم بعد." : "Approval steps not set yet.";
+    return t("sentence.stepsEmpty");
   }
 
   const ordered = [...steps].sort((a, b) => a.order - b.order);
-  const labels = ordered.map((s) => getRoleDisplayLabel(s.approverSource, locale, roleMap));
+  const labels = ordered.map((s) =>
+    getRoleDisplayLabel(s.approverSource, locale, t, roleMap),
+  );
 
   if (labels.length === 1) {
-    return isAr
-      ? `يعتمدها ${labels[0]}. خطوة واحدة.`
-      : `Approved by ${labels[0]}. Single step.`;
+    return t("sentence.singleStep", { role: labels[0] });
   }
 
-  const joined = isAr ? labels.join(" ثم ") : labels.join(" then ");
-  return `${joined}.`;
+  const joined = labels.join(t("sentence.thenJoiner"));
+  return t("sentence.multiStep", { roles: joined });
+}
+
+export function getApprovalStatusMeta(
+  status: string,
+  t: ApprovalsTranslator,
+): { label: string; tone: "ok" | "warn" | "danger" | "info" | "neutral" } {
+  const normalized = status.toLowerCase();
+  if (normalized === "approved") {
+    return { label: t("statuses.approved"), tone: "ok" };
+  }
+  if (normalized === "rejected") {
+    return { label: t("statuses.rejected"), tone: "danger" };
+  }
+  if (normalized === "cancelled") {
+    return { label: t("statuses.cancelled"), tone: "neutral" };
+  }
+  if (normalized === "expired") {
+    return { label: t("statuses.expired"), tone: "info" };
+  }
+  return { label: t("statuses.pending"), tone: "warn" };
 }

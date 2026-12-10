@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "@/lib/api/client";
 import {
   changeModulePlan,
   changeTenantPlan,
@@ -92,6 +93,10 @@ export function useCatalog(operatorId: string | null | undefined) {
   });
 }
 
+export function shouldDropIdempotencyKey(error: unknown): boolean {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500;
+}
+
 function useStableKeyMutation<TInput, TOutput>(
   fn: (input: TInput, idempotencyKey: string) => Promise<TOutput>,
   onSuccessInvalidate: (qc: ReturnType<typeof useQueryClient>) => void,
@@ -109,6 +114,11 @@ function useStableKeyMutation<TInput, TOutput>(
     onSuccess: () => {
       keyRef.current = null;
       onSuccessInvalidate(qc);
+    },
+    onError: (err) => {
+      if (shouldDropIdempotencyKey(err)) {
+        keyRef.current = null;
+      }
     },
   });
 

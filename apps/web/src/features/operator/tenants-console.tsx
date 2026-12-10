@@ -23,6 +23,7 @@ import {
   useTenants,
 } from "./queries";
 import { TenantDrawer } from "./tenant-drawer";
+import { OperatorRetryButton } from "./retry-button";
 
 export function TenantsConsole() {
   const t = useTranslations("operator");
@@ -221,11 +222,7 @@ export function TenantsConsole() {
         {isError ? (
           <InfoBanner
             tone="danger"
-            action={
-              <Button size="sm" variant="outline" onClick={() => refetch()}>
-                {tCommon("retry")}
-              </Button>
-            }
+            action={<OperatorRetryButton error={error} onRetry={() => refetch()} />}
           >
             {tErrors(resolveErrorKey(error))}
           </InfoBanner>
@@ -236,7 +233,24 @@ export function TenantsConsole() {
             getRowKey={(r) => r.id}
             loading={isLoading}
             onRowClick={(r) => setSelectedTenantId(r.id)}
-            emptyState={<EmptyState title={t("emptyTenants")} />}
+            emptyState={
+              <EmptyState
+                title={t("emptyTenants")}
+                action={
+                  canCreate ? (
+                    <Button
+                      onClick={() => {
+                        createTenant.resetIdempotencyKey();
+                        setCreateError(null);
+                        setCreateOpen(true);
+                      }}
+                    >
+                      {t("newTenant")}
+                    </Button>
+                  ) : null
+                }
+              />
+            }
           />
         )}
       </Card>

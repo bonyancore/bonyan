@@ -7,6 +7,6 @@ export async function POST(req: NextRequest) {
   if (originError) return originError;
 
   const response = NextResponse.json({ ok: true }, { status: 200 });
-  deleteOperatorCookies(response);
+  deleteOperatorCookies(response, req);
   return response;
 }

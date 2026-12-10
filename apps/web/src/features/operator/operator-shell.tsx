@@ -96,7 +96,7 @@ export function OperatorShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const showCountdown = secondsLeft !== null && secondsLeft <= 120;
+  const isExpiringSoon = secondsLeft !== null && secondsLeft <= 120;
   const formattedCountdown =
     secondsLeft !== null
       ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`
@@ -158,9 +158,9 @@ export function OperatorShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
-            {showCountdown ? (
+            {secondsLeft !== null ? (
               <Button size="sm" variant="outline" onClick={() => setReauthOpen(true)}>
-                <span className="num text-warn-900">
+                <span className={cn("num", isExpiringSoon ? "text-warn-900" : "text-foreground")}>
                   {t("sessionCountdown", { time: formattedCountdown })}
                 </span>
               </Button>

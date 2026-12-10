@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
       { code: "operator_session_expired", status: 401 },
       { status: 401 },
     );
-    deleteOperatorCookies(res);
+    deleteOperatorCookies(res, req);
     return res;
   }
 

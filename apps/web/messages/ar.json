@@ -34,7 +34,8 @@
     "code": "الرمز",
     "date": "التاريخ",
     "online": "متصل",
-    "offline": "غير متصل"
+    "offline": "غير متصل",
+    "reconnecting": "جاري إعادة الاتصال…"
   },
   "locale": {
     "label": "اللغة",
@@ -165,6 +166,7 @@
     "signingIn": "جاري تسجيل الدخول...",
     "loginFailed": "تعذر تسجيل الدخول. يرجى التحقق من البيانات.",
     "sessionExpired": "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مجدداً.",
+    "logoutUnconfirmed": "تم مسح جلستك على هذا الجهاز، لكن تعذّر تأكيد إغلاق الجلسة على الخادم.",
     "forbiddenTitle": "الوصول مقيد",
     "forbiddenDescription": "لا يملك دورك الحالي صلاحية عرض هذا القسم."
   },
@@ -242,6 +244,9 @@
     "deleteRole": "حذف الدور",
     "deleteConfirmTitle": "حذف هذا الدور؟",
     "deleteConfirmBody": "سيتم حذف الدور المخصص نهائياً إذا لم يكن مرتبطاً بأي مستخدم.",
+    "unsavedTitle": "تغييرات غير محفوظة",
+    "unsavedBody": "لديك تعديلات لم تُحفظ بعد. هل تريد إغلاق المحرر وتجاهلها؟",
+    "discardChanges": "تجاهل التغييرات",
     "matrixTitle": "ماذا يستطيع كل دور",
     "colRole": "الدور",
     "colApprovals": "الاعتماد",
@@ -466,7 +471,71 @@
     "approvedSuccess": "تم اعتماد الطلب.",
     "rejectedSuccess": "تم رفض الطلب.",
     "conflictRefetched": "تغيّر الطلب، راجع التفاصيل المحدثة.",
-    "decisionLoadError": "تعذر تحميل طلب الاعتماد."
+    "decisionLoadError": "تعذر تحميل طلب الاعتماد.",
+    "activeSection": "السياسات المفعّلة",
+    "draftsSection": "المسودات",
+    "saveModeLabel": "حالة الحفظ",
+    "saveModeActivate": "تفعيل فوراً",
+    "saveModeDraft": "حفظ كمسودة",
+    "missingTenantCurrency": "عملة الشركة غير محددة في ملف الشركة أو المشروع النشط. حدّد العملة أولاً قبل إنشاء سياسة اعتماد.",
+    "overlapErrorNamed": "يتداخل نطاق المبلغ مع السياسة: {policy}",
+    "approverForbiddenHint": "أنت معتمد، لكن الخادم لا يسمح لك بعد بفتح هذا الطلب.",
+    "notApproverReason": "أنت غير مدرج كمعتمد لهذا الطلب — العرض للقراءة فقط.",
+    "alreadyDecidedReason": "تم البت في هذا الطلب ({status}).",
+    "backToApprovals": "رجوع",
+    "validation": {
+      "codeRequired": "رمز السياسة مطلوب.",
+      "minNonNegative": "الحد الأدنى يجب أن يكون صفراً أو أكبر.",
+      "maxGreaterThanMin": "الحد الأقصى يجب أن يكون أكبر من الحد الأدنى.",
+      "priorityNonNegativeInt": "الأولوية يجب أن تكون عدداً صحيحاً صفراً أو أكبر.",
+      "limitNonNegative": "حد الخطوة يجب أن يكون صفراً أو أكبر.",
+      "effectiveFromRequired": "تاريخ السريان مطلوب.",
+      "effectiveToAfterFrom": "تاريخ الانتهاء يجب أن يكون بعد تاريخ السريان."
+    },
+    "statuses": {
+      "pending": "بانتظار الاعتماد",
+      "approved": "معتمد",
+      "rejected": "مرفوض",
+      "cancelled": "ملغي",
+      "expired": "منتهي"
+    },
+    "recordTypes": {
+      "purchase_order": "أوامر الشراء",
+      "payment_certificate": "مستخلصات العميل",
+      "change_order": "أوامر التغيير",
+      "site_request": "طلبات الموقع",
+      "invoice": "الفواتير",
+      "contract": "العقود",
+      "purchase_request": "طلبات الشراء",
+      "subcontract_certificate": "مستخلصات المقاولين"
+    },
+    "roles": {
+      "tenant_admin": "مدير النظام",
+      "owner_executive": "المالك / المدير التنفيذي",
+      "project_manager": "مدير المشروع",
+      "superintendent": "مهندس الموقع",
+      "foreman": "مراقب الموقع",
+      "procurement_officer": "مسؤول المشتريات",
+      "finance_controller": "المراقب المالي",
+      "cost_qs_engineer": "مهندس التكاليف وحصر الكميات",
+      "contracts_manager": "مدير العقود",
+      "document_controller": "مراقب الوثائق",
+      "qa_qc_engineer": "مهندس الجودة",
+      "safety_officer": "مسؤول السلامة",
+      "estimator": "مهندس التسعير",
+      "supplier_user": "مستخدم المورد",
+      "subcontractor_user": "مستخدم مقاول الباطن",
+      "client_user": "مستخدم العميل"
+    },
+    "sentence": {
+      "titleUpTo": "{record} حتى {max}",
+      "titleRange": "{record}: من {min} إلى {max}",
+      "titleAbove": "{record} فوق {min}",
+      "stepsEmpty": "عدد الخطوات لم يُحسم بعد.",
+      "singleStep": "يعتمدها {role}. خطوة واحدة.",
+      "thenJoiner": " ثم ",
+      "multiStep": "{roles}."
+    }
   },
   "operator": {
     "consoleTitle": "مشرف بنيان",
@@ -556,7 +625,15 @@
     "availableLabel": "متاحة للاشتراكات الجديدة",
     "catalogTitle": "كتالوج الوحدات",
     "catalogSubtitle": "الأقسام والوحدات والاعتماديات والميزات.",
-    "emptyTenants": "لا توجد شركات"
+    "emptyTenants": "لا توجد شركات",
+    "planUpdated": "تم تحديث الباقة.",
+    "planDowngradeConfirmed": "تم تأكيد تخفيض الباقة.",
+    "entitlementGranted": "تم منح الصلاحية.",
+    "usageUnavailableDetail": "تعذّر التحقق من الاستهلاك الحالي أثناء تخفيض الباقة من {currentPlan} إلى {targetPlan}. يمكنك المتابعة بالتأكيد الصريح.",
+    "confirmDowngradeAck": "أؤكد تخفيض باقة الشركة من {currentPlan} إلى {targetPlan}.",
+    "emptyPlans": "لا توجد باقات بعد.",
+    "emptyCatalog": "لا توجد وحدات في الكتالوج.",
+    "retryAfterCountdown": "إعادة المحاولة ({seconds}ث)"
   },
   "audit": {
     "title": "سجل التدقيق",

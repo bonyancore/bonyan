@@ -20,18 +20,41 @@ export function Field({
   className,
   children,
 }: FieldProps) {
+  const describedById = id
+    ? error
+      ? `${id}-error`
+      : hint
+        ? `${id}-hint`
+        : undefined
+    : undefined;
+
+  const enhancedChild =
+    React.isValidElement<Record<string, unknown>>(children) && describedById
+      ? React.cloneElement(children, {
+          "aria-describedby":
+            (children.props["aria-describedby"] as string | undefined) ?? describedById,
+          ...(error ? { "aria-invalid": true } : {}),
+        })
+      : children;
+
   return (
     <div className={cn("space-y-1.5", className)}>
       <label htmlFor={id} className="block text-caption font-medium text-foreground">
         {label}
         {required ? <span className="ms-1 text-danger-700">*</span> : null}
       </label>
-      {children}
+      {enhancedChild}
       {hint && !error ? (
-        <p className="text-caption text-muted-foreground">{hint}</p>
+        <p id={id ? `${id}-hint` : undefined} className="text-caption text-muted-foreground">
+          {hint}
+        </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-caption text-danger-700">
+        <p
+          id={id ? `${id}-error` : undefined}
+          role="alert"
+          className="text-caption text-danger-700"
+        >
           {error}
         </p>
       ) : null}

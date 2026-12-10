@@ -56,12 +56,35 @@ export async function loginWithBff(input: LoginRequest): Promise<AuthTokenRespon
 
 export async function refreshSessionWithBff(): Promise<AuthTokenResponse | null> {
   return runCoordinatedSessionRefresh(async () => {
-    const res = await fetch("/api/auth/refresh", {
-      method: "POST",
-      headers: { Accept: "application/json" },
-    });
-    if (!res.ok) {
+    let res: Response;
+    try {
+      res = await fetch("/api/auth/refresh", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+      });
+    } catch {
+      throw new ApiError(0, { title: "Network error", status: 0 });
+    }
+    if (res.status === 401 || res.status === 403) {
       return null;
+    }
+    if (!res.ok) {
+      const retryHeader = res.headers.get("retry-after");
+      const retryAfter = retryHeader ? Number(retryHeader) : undefined;
+      let problem: ProblemDetails = { title: `Refresh failed with status ${res.status}`, status: res.status };
+      try {
+        const text = await res.text();
+        if (text) {
+          problem = JSON.parse(text) as ProblemDetails;
+        }
+      } catch {
+        void 0;
+      }
+      throw new ApiError(
+        res.status,
+        problem,
+        Number.isFinite(retryAfter) ? retryAfter : undefined,
+      );
     }
     const payload = await parseJsonResponse<AuthTokenResponse>(res);
     return {

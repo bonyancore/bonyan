@@ -40,6 +40,13 @@ export async function POST(req: NextRequest) {
   }
 
   const text = await upstream.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: Record<string, unknown> = {};
+  if (text) {
+    try {
+      data = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      data = { detail: text };
+    }
+  }
   return NextResponse.json(data, { status: upstream.status });
 }

@@ -6,10 +6,15 @@ import { describe, expect, it, vi } from "vitest";
 import arMessages from "../../../messages/ar.json";
 import enMessages from "../../../messages/en.json";
 import { ToastProvider } from "@/components/ui/toast";
+import { ApiError } from "@/lib/api/client";
 
 vi.mock("./queries", () => ({
   useApprovalPolicies: vi.fn(),
   useApprovalInstance: vi.fn(),
+}));
+
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ back: vi.fn(), replace: vi.fn() }),
 }));
 
 const mockAuthState = {
@@ -52,7 +57,7 @@ vi.mock("@/features/auth/store", () => ({
 vi.mock("./mutations", () => ({
   useCreateApprovalPolicy: () => ({ mutateAsync: vi.fn(), isPending: false, resetIdempotencyKey: vi.fn() }),
   useSimulateApprovalPolicy: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useDecideApproval: () => ({ mutateAsync: vi.fn(), isPending: false, resetIdempotencyKey: vi.fn() }),
+  useDecideApproval: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => {
@@ -82,8 +87,7 @@ function renderApp(node: React.ReactNode, locale: "ar" | "en" = "ar") {
 }
 
 describe("Approvals screens", () => {
-  it("renders policy cards, draft complete button, and simulate banner in Arabic", () => {
-
+  it("renders grouped active and draft policy cards without unsupported Complete/Edit buttons", () => {
     vi.mocked(useApprovalPolicies).mockReturnValue({
       data: [
         {
@@ -127,11 +131,13 @@ describe("Approvals screens", () => {
 
     const html = renderApp(<ApprovalsPolicies />, "ar");
     expect(html).toContain("سياسات الاعتماد");
+    expect(html).toContain("السياسات المفعّلة");
+    expect(html).toContain("المسودات");
     expect(html).toContain("أوامر الشراء حتى 100,000");
     expect(html).toContain("يعتمدها مدير المشروع. خطوة واحدة.");
-    expect(html).toContain("فوق 500,000");
+    expect(html).toContain("أوامر الشراء فوق 500,000");
     expect(html).toContain("عدد الخطوات لم يُحسم بعد.");
-    expect(html).toContain("أكمل");
+    expect(html).not.toContain("أكمل");
     expect(html).toContain("اختبر سيناريو");
   });
 
@@ -159,8 +165,7 @@ describe("Approvals screens", () => {
     expect(errHtml).toContain('role="alert"');
   });
 
-  it("renders ApprovalDecision with self-approval warning when requester matches current user", () => {
-
+  it("renders self-approval warning and hides decision controls when requester is current user", () => {
     vi.mocked(useApprovalInstance).mockReturnValue({
       data: {
         id: "inst-1",
@@ -188,5 +193,50 @@ describe("Approvals screens", () => {
     expect(html).toContain("طلب اعتماد");
     expect(html).toContain("PO-STD-100K v1");
     expect(html).toContain("لا يمكن للمنشئ اعتماد طلبه بنفسه.");
+    expect(html).toContain("بانتظار الاعتماد");
+    expect(html).not.toContain("approval-comment");
+  });
+
+  it("renders friendly message on 403 for approver", () => {
+    vi.mocked(useApprovalInstance).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new ApiError(403, { title: "Forbidden", status: 403 }),
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useApprovalInstance>);
+
+    const html = renderApp(<ApprovalDecision instanceId="inst-403" />, "en");
+    expect(html).toContain("You are an approver, but the server does not yet allow you to open this request.");
+  });
+
+  it("shows decision controls only when user is an assigned pending approver", () => {
+    vi.mocked(useApprovalInstance).mockReturnValue({
+      data: {
+        id: "inst-2",
+        recordType: "purchase_order",
+        recordId: "rec-2",
+        projectId: null,
+        amount: 45000,
+        currency: "SAR",
+        status: "Pending",
+        requestedBy: "u9",
+        policyCode: "PO-STD-100K",
+        policyVersion: 1,
+        rowVersion: 1,
+        requestedAt: "2026-12-01T10:00:00Z",
+        approverIds: ["u1"],
+        activeStepStatus: "Pending",
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useApprovalInstance>);
+
+    const html = renderApp(<ApprovalDecision instanceId="inst-2" />, "en");
+    expect(html).toContain("approval-comment");
+    expect(html).toContain("Approve");
+    expect(html).toContain("Reject");
   });
 });

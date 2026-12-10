@@ -82,6 +82,6 @@ export async function POST(req: NextRequest) {
   }
 
   const response = NextResponse.json({ ok: true, revoked }, { status: 200 });
-  deleteRefreshCookie(response);
+  deleteRefreshCookie(response, req);
   return response;
 }

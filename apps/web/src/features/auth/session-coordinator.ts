@@ -3,12 +3,10 @@ import type { AuthTokenResponse } from "./types";
 const CHANNEL_NAME = "bonyan-auth";
 const LOCK_NAME = "bonyan-refresh";
 const STORAGE_LOCK_KEY = "bonyan_refresh_lock";
-const STORAGE_EVENT_KEY = "bonyan_auth_event";
+const LEGACY_STORAGE_EVENT_KEY = "bonyan_auth_event";
 const LOCK_TTL_MS = 10_000;
 
-export type AuthBroadcastMessage =
-  | { type: "token"; accessToken: string; expiresAt: number }
-  | { type: "logout" };
+export type AuthBroadcastMessage = { type: "refreshed" } | { type: "logout" };
 
 interface CoordinatorState {
   accessToken: string | null;
@@ -22,6 +20,18 @@ const state: CoordinatorState = {
 
 let inFlightLocal: Promise<AuthTokenResponse | null> | null = null;
 let channel: BroadcastChannel | null = null;
+let subscriberCount = 0;
+
+export function cleanupLegacyAuthStorage() {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    window.localStorage?.removeItem(LEGACY_STORAGE_EVENT_KEY);
+  } catch {
+    void 0;
+  }
+}
 
 function getChannel(): BroadcastChannel | null {
   if (typeof BroadcastChannel === "undefined") {
@@ -34,20 +44,19 @@ function getChannel(): BroadcastChannel | null {
 }
 
 function postAuthMessage(message: AuthBroadcastMessage) {
-  try {
-    getChannel()?.postMessage(message);
-  } catch {
+  if (typeof BroadcastChannel === "undefined") {
     return;
   }
   try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem(
-        STORAGE_EVENT_KEY,
-        JSON.stringify({ ...message, ts: Date.now() }),
-      );
+    if (channel) {
+      channel.postMessage(message);
+    } else {
+      const temp = new BroadcastChannel(CHANNEL_NAME);
+      temp.postMessage(message);
+      temp.close();
     }
   } catch {
-    return;
+    void 0;
   }
 }
 
@@ -59,12 +68,6 @@ export function setCoordinatorToken(accessToken: string | null, expiresInSeconds
 export function clearCoordinatorState() {
   state.accessToken = null;
   state.expiresAt = null;
-  try {
-    channel?.close();
-  } catch {
-    void 0;
-  }
-  channel = null;
 }
 
 export function getCoordinatorExpiresAt(): number | null {
@@ -82,7 +85,9 @@ async function withCrossTabLock<T>(fn: () => Promise<T>): Promise<T> {
   while (Date.now() - startedAt < LOCK_TTL_MS) {
     try {
       const existingRaw = window.localStorage.getItem(STORAGE_LOCK_KEY);
-      const existing = existingRaw ? (JSON.parse(existingRaw) as { owner: string; exp: number }) : null;
+      const existing = existingRaw
+        ? (JSON.parse(existingRaw) as { owner: string; exp: number })
+        : null;
       if (!existing || existing.exp <= Date.now()) {
         window.localStorage.setItem(
           STORAGE_LOCK_KEY,
@@ -143,7 +148,7 @@ export async function runCoordinatedSessionRefresh(
     const expiresAt = Date.now() + expiresIn * 1000;
     state.accessToken = result.accessToken;
     state.expiresAt = expiresAt;
-    postAuthMessage({ type: "token", accessToken: result.accessToken, expiresAt });
+    postAuthMessage({ type: "refreshed" });
     return result;
   }).finally(() => {
     inFlightLocal = null;
@@ -158,59 +163,55 @@ export function broadcastLogout() {
 }
 
 export function subscribeAuthEvents(handlers: {
-  onToken: (accessToken: string, expiresAt: number) => void;
+  onRefreshed: () => void;
   onLogout: () => void;
 }): () => void {
+  cleanupLegacyAuthStorage();
   const ch = getChannel();
-  const handlePayload = (data: AuthBroadcastMessage | null | undefined) => {
+  subscriberCount += 1;
+
+  const onMessage = (event: MessageEvent<AuthBroadcastMessage>) => {
+    const data = event.data;
     if (!data) {
       return;
     }
-    if (data.type === "token") {
-      state.accessToken = data.accessToken;
-      state.expiresAt = data.expiresAt;
-      handlers.onToken(data.accessToken, data.expiresAt);
+    if (data.type === "refreshed") {
+      handlers.onRefreshed();
     } else if (data.type === "logout") {
       clearCoordinatorState();
       handlers.onLogout();
     }
   };
-
-  const onMessage = (event: MessageEvent<AuthBroadcastMessage>) => {
-    handlePayload(event.data);
-  };
   ch?.addEventListener("message", onMessage);
-
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== STORAGE_EVENT_KEY || !event.newValue) {
-      return;
-    }
-    try {
-      handlePayload(JSON.parse(event.newValue) as AuthBroadcastMessage);
-    } catch {
-      void 0;
-    }
-  };
-  if (typeof window !== "undefined") {
-    window.addEventListener("storage", onStorage);
-  }
 
   return () => {
     ch?.removeEventListener("message", onMessage);
-    if (typeof window !== "undefined") {
-      window.removeEventListener("storage", onStorage);
+    subscriberCount = Math.max(0, subscriberCount - 1);
+    if (subscriberCount === 0 && channel) {
+      try {
+        channel.close();
+      } catch {
+        void 0;
+      }
+      channel = null;
     }
   };
 }
 
 export function scheduleProactiveRefresh(
   expiresInSeconds: number,
-  onRefresh: () => void,
+  onRefresh: () => void | Promise<void>,
 ): () => void {
+  const invoke = () => {
+    try {
+      void Promise.resolve(onRefresh()).catch(() => void 0);
+    } catch {
+      void 0;
+    }
+  };
+
   const delayMs = Math.max(5_000, Math.floor(expiresInSeconds * 1000 * 0.8));
-  const timer = setTimeout(() => {
-    onRefresh();
-  }, delayMs);
+  const timer = setTimeout(invoke, delayMs);
 
   const onVisibilityChange = () => {
     if (typeof document === "undefined" || document.visibilityState !== "visible") {
@@ -218,7 +219,7 @@ export function scheduleProactiveRefresh(
     }
     const exp = state.expiresAt;
     if (!exp || exp - Date.now() <= Math.floor(expiresInSeconds * 1000 * 0.2)) {
-      onRefresh();
+      invoke();
     }
   };
 

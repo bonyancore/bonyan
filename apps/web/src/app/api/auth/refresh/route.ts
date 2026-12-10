@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
   if (!upstream.ok) {
     const res = NextResponse.json(data, { status: upstream.status });
     if (upstream.status === 401 || upstream.status === 403) {
-      deleteRefreshCookie(res);
+      deleteRefreshCookie(res, req);
     }
     return res;
   }
