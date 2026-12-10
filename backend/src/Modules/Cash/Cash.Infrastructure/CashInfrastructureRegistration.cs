@@ -1,0 +1,62 @@
+using Construction.Cash.Contracts.Events;
+using Construction.Cash.Core.Application.Ports;
+using Construction.Cash.Infrastructure.Application;
+using Construction.Cash.Infrastructure.Integration.Inbound;
+using Construction.Cash.Infrastructure.Outbox;
+using Construction.Cash.Infrastructure.Persistence;
+using Construction.Cash.Infrastructure.Persistence.Repositories;
+using Construction.Messaging;
+using Construction.Persistence;
+using Construction.Persistence.Interceptors;
+using Construction.Procurement.Contracts.Events;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Construction.Cash.Infrastructure;
+
+public static class CashInfrastructureRegistration
+{
+    public static IServiceCollection AddCashInfrastructure(
+        this IServiceCollection services,
+        IConfiguration config)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(config);
+
+        services.AddPersistenceInfrastructure();
+
+        services.AddDbContext<CashDbContext>((sp, o) => o
+            .UseNpgsql(
+                config.GetConnectionString("Default"),
+                n => n.MigrationsHistoryTable(
+                    "__ef_migrations_history",
+                    CashDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(
+                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
+                sp.GetRequiredService<TenantSessionInterceptor>(),
+                sp.GetRequiredService<TenantTransactionInterceptor>()));
+
+        // Query + repository ports
+        services.AddScoped<IReceivableRepository, ReceivableRepository>();
+        services.AddScoped<IPayableRepository, PayableRepository>();
+        services.AddScoped<ICashQuery, CashQueryService>();
+        services.AddScoped<ICashForecastService, CashForecastService>();
+
+        // CSH-201: inbound — PRC-410 matched invoice → payable outflow
+        // Using SupplierInvoiceMatchedV1 (not Posted) per Spec 08 §4: a matched invoice
+        // is confirmed payable; a posted invoice may still be disputed.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoiceMatchedV1>,
+            SupplierInvoiceMatchedConsumer>());
+
+        // CSH-202: outbound — register cash event types with the shared outbox dispatcher
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IOutboxEventTypeRegistration,
+            CashOutboxEventTypeRegistration>());
+
+        return services;
+    }
+}
