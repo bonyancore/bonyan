@@ -5,6 +5,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Modules;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Domain.Identity;
+using Construction.Web.Idempotency;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -137,6 +138,31 @@ public static class AuthEndpoints
         .RequireAuthorization()
         .WithName("GetCurrentUser");
 
+        // POST /api/v1/platform/invitations/accept (Spec 01 §7.2, PLT-111; token in JSON body to prevent URL/access-log leakage)
+        endpoints.MapPost("/api/v1/platform/invitations/accept", async (
+            [FromBody] AcceptInvitationRequest request,
+            [FromServices] IIdentityService identityService,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            var ip = httpContext.Connection.RemoteIpAddress?.ToString();
+            var userAgent = httpContext.Request.Headers.UserAgent.ToString();
+
+            var result = await identityService.AcceptInvitationAsync(request, ip, userAgent, ct);
+            if (result.IsFailure)
+            {
+                return MapErrorToResult(result.Error);
+            }
+
+            return Results.Ok(result.Value);
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting("platform-auth-public")
+        .WithTags("Platform Auth")
+        .WithMetadata(new ModuleCodeEndpointMetadata("platform"))
+        .WithMetadata(new IdempotencyMetadata(IdempotencyMode.Disabled))
+        .WithName("AcceptInvitation");
+
         return endpoints;
     }
 
@@ -149,6 +175,8 @@ public static class AuthEndpoints
             "platform.tenant_suspended" => StatusCodes.Status403Forbidden,
             "platform.token_revoked" => StatusCodes.Status401Unauthorized,
             "platform.token_expired" => StatusCodes.Status401Unauthorized,
+            "platform.token_invalid" => StatusCodes.Status400BadRequest,
+            "platform.password_policy" => StatusCodes.Status422UnprocessableEntity,
             "platform.user_not_found" => StatusCodes.Status404NotFound,
             _ => StatusCodes.Status400BadRequest
         };

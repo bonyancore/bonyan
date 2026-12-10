@@ -61,6 +61,17 @@ public static class PlatformApiRegistration
                         QueueLimit = 0,
                         AutoReplenishment = true
                     }));
+
+            options.AddPolicy("platform-auth-public", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 20,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
         });
 
         return services;

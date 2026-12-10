@@ -57,4 +57,14 @@ public interface IIdentityService
         UserId userId,
         TenantId tenantId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Atomically validates a single-use invitation token, sets the user's password, activates the account,
+    /// and issues initial authentication tokens (Spec 01 §7.2, BR-PLT-08, PLT-111).
+    /// </summary>
+    Task<Result<AuthTokenResponse>> AcceptInvitationAsync(
+        AcceptInvitationRequest request,
+        string? ip = null,
+        string? userAgent = null,
+        CancellationToken cancellationToken = default);
 }

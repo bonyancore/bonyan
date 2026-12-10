@@ -120,6 +120,8 @@ public static class PlatformErrorCodes
     public const string OperatorMfaNotEnrolled = "platform.operator_mfa_not_enrolled";
     public const string OperatorMfaInvalidCode = "platform.operator_mfa_invalid_code";
     public const string OperatorMfaAlreadyEnrolled = "platform.operator_mfa_already_enrolled";
+    public const string TokenInvalid = "platform.token_invalid";
+    public const string EmailDeliveryFailed = "platform.email_delivery_failed";
 
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
@@ -399,7 +401,13 @@ public static class PlatformErrorCodes
                 "رمز التحقق المقدم غير صحيح أو مستخدم مسبقاً."),
             [OperatorMfaAlreadyEnrolled] = (
                 "Operator MFA is already enrolled and active.",
-                "المصادقة متعددة العوامل للمشغل مفعلة بالفعل.")
+                "المصادقة متعددة العوامل للمشغل مفعلة بالفعل."),
+            [TokenInvalid] = (
+                "The invitation token is invalid, expired, or has already been used.",
+                "رمز الدعوة غير صالح أو منتهي الصلاحية أو تم استخدامه مسبقاً."),
+            [EmailDeliveryFailed] = (
+                "Invitation email delivery failed. Retry provisioning to re-send.",
+                "فشل إرسال بريد الدعوة. أعد محاولة التجهيز لإعادة الإرسال.")
         };
 
     public static string English(string code) =>

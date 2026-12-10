@@ -129,46 +129,7 @@ public static class OperatorEndpoints
             .WithMetadata(new IdempotencyMetadata(IdempotencyMode.Required))
             .WithName("OperatorRetryTenantProvisioning");
 
-        // Entitlements & Two-Phase Plan Changes
-        group.MapPost("/tenants/{id:guid}/entitlements", async (
-                Guid id,
-                HttpContext httpContext,
-                GrantTenantEntitlementRequest request,
-                IOperatorPlanAndEntitlementService service,
-                CancellationToken cancellationToken) =>
-            {
-                if (!TryGetOperatorId(httpContext.User, out var operatorId))
-                {
-                    return Results.Forbid();
-                }
-
-                var result = await service.GrantEntitlementAsync(id, request, operatorId, cancellationToken);
-                return result.IsSuccess ? Results.Ok(result.Value) : PlatformApiResults.FromError(result.Error);
-            })
-            .RequireAuthorization(OperatorPermissionCatalog.EntitlementGrant)
-            .WithMetadata(new IdempotencyMetadata(IdempotencyMode.Required))
-            .WithName("OperatorGrantEntitlement");
-
-        group.MapPost("/tenants/{id:guid}/entitlements/{moduleCode}/change-plan", async (
-                Guid id,
-                string moduleCode,
-                HttpContext httpContext,
-                ChangeModuleSubPlanRequest request,
-                IOperatorPlanAndEntitlementService service,
-                CancellationToken cancellationToken) =>
-            {
-                if (!TryGetOperatorId(httpContext.User, out var operatorId))
-                {
-                    return Results.Forbid();
-                }
-
-                var result = await service.ChangeModuleSubPlanAsync(id, moduleCode, request, operatorId, cancellationToken);
-                return result.IsSuccess ? Results.Ok(result.Value) : PlatformApiResults.FromError(result.Error);
-            })
-            .RequireAuthorization(OperatorPermissionCatalog.EntitlementGrant)
-            .WithMetadata(new IdempotencyMetadata(IdempotencyMode.Required))
-            .WithName("OperatorChangeModuleSubPlan");
-
+        // Two-Phase Tenant Plan Changes (single plan per tenant)
         group.MapPost("/tenants/{id:guid}/plan", async (
                 Guid id,
                 HttpContext httpContext,

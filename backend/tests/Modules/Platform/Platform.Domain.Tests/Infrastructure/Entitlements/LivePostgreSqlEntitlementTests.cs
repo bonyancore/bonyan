@@ -306,42 +306,45 @@ public sealed class LivePostgreSqlEntitlementTests : IAsyncLifetime
     [Fact]
     public async Task EntitlementService_FailClosed_Expiry_DependencyValidation_VersionBump_Outbox_AndCacheInvalidation()
     {
-        var clock = new MutableClock(new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero));
+        var baseDate = DateOnly.FromDateTime(DateTime.UtcNow);
+        var clock = new MutableClock(new DateTimeOffset(baseDate.Year, baseDate.Month, baseDate.Day, 10, 0, 0, TimeSpan.Zero));
         var tenantCtx = new SettableTenantContext();
         using var cache = new MemoryCache(new MemoryCacheOptions());
         await using var db = CreateAppDbContext(tenantCtx);
         var outbox = new EfOutboxWriter(db, tenantCtx);
         var service = new EntitlementService(db, cache, tenantCtx, outbox, clock, NullLogger<EntitlementService>.Instance);
 
+        var initialSnapshot = await service.GetSnapshotAsync(_starterTenantId);
+        var initialVersion = initialSnapshot.Version;
+
         // 1. Starter tenant: sourcing is NOT enabled (fails closed, no plan fallback)
         Assert.Equal(EffectiveEntitlementStatus.NotEnabled, await service.GetModuleStatusAsync(_starterTenantId, "sourcing"));
         Assert.False(await service.IsEnabledAsync(_starterTenantId, "sourcing"));
         Assert.Equal(EffectiveEntitlementStatus.Active, await service.GetModuleStatusAsync(_starterTenantId, "procurement"));
 
-        // 2. Grant sourcing (trial ending 2026-12-05) with limit override -> succeeds (procurement is active), bumps version, writes history + outbox, invalidates cache
+        // 2. Grant sourcing (trial ending tomorrow) -> succeeds (procurement is active), bumps version, writes history + outbox, invalidates cache
         var grantResult = await service.GrantOrUpdateAsync(new GrantOrUpdateEntitlementCommand(
             TenantId: _starterTenantId,
             ModuleCode: "sourcing",
             Source: EntitlementSource.Trial,
             PlanCode: null,
             Status: EntitlementStatus.Trial,
-            StartsOn: new DateOnly(2026, 12, 4),
-            EndsOn: new DateOnly(2026, 12, 5),
+            StartsOn: baseDate,
+            EndsOn: baseDate.AddDays(1),
             LimitsOverrideJson: "{\"max_rfqs\": 10}",
             Reason: "30-day trial"));
 
         Assert.True(grantResult.IsSuccess);
-        Assert.Equal(2L, grantResult.Value.EntitlementsVersion);
+        Assert.Equal(initialVersion + 1, grantResult.Value.EntitlementsVersion);
 
         // Cache was invalidated post-commit -> immediately visible as Trial
         Assert.Equal(EffectiveEntitlementStatus.Trial, await service.GetModuleStatusAsync(_starterTenantId, "sourcing"));
         Assert.True(await service.IsEnabledAsync(_starterTenantId, "sourcing"));
 
-        // Limit check: 8/10 -> Warning, 10/10 -> Exceeded
-        var warnLimit = await service.CheckLimitAsync(_starterTenantId, "max_rfqs", 8m);
-        Assert.Equal(LimitCheckStatus.Warning, warnLimit.Status);
-        var blockedLimit = await service.CheckLimitAsync(_starterTenantId, "max_rfqs", 10m);
-        Assert.Equal(LimitCheckStatus.Exceeded, blockedLimit.Status);
+        // Subscription usage limits are unlimited for active/trial modules (PLT-111)
+        var unlimitedCheck = await service.CheckLimitAsync(_starterTenantId, "max_rfqs", 10m);
+        Assert.Equal(LimitCheckStatus.Allowed, unlimitedCheck.Status);
+        Assert.Null(unlimitedCheck.Limit);
 
         // 3. BR-CTL-02: Cannot suspend procurement while sourcing is active/trial
         var blockedDisable = await service.TransitionStatusAsync(new TransitionEntitlementStatusCommand(
@@ -364,9 +367,10 @@ public sealed class LivePostgreSqlEntitlementTests : IAsyncLifetime
             Assert.Single(outboxEvents);
         }
 
-        // 6. Advance clock past Cairo midnight after 2026-12-05 (2026-12-05 22:30 UTC == 2026-12-06 00:30 Cairo)
+        // 6. Advance clock past Cairo midnight after EndsOn (next day 22:30 UTC == day+2 00:30 Cairo)
         //    -> expired trial becomes ReadOnly automatically even without sweeper!
-        clock.UtcNow = new DateTimeOffset(2026, 12, 5, 22, 30, 0, TimeSpan.Zero);
+        var nextDay = baseDate.AddDays(1);
+        clock.UtcNow = new DateTimeOffset(nextDay.Year, nextDay.Month, nextDay.Day, 22, 30, 0, TimeSpan.Zero);
         Assert.Equal(EffectiveEntitlementStatus.ReadOnly, await service.GetModuleStatusAsync(_starterTenantId, "sourcing"));
         Assert.False(await service.IsEnabledAsync(_starterTenantId, "sourcing"));
 
@@ -378,7 +382,7 @@ public sealed class LivePostgreSqlEntitlementTests : IAsyncLifetime
             Source: EntitlementSource.Addon,
             PlanCode: "growth",
             Status: EntitlementStatus.Active,
-            StartsOn: new DateOnly(2026, 12, 6), // StartsOn is immutable on existing rows -> stays 2026-12-04
+            StartsOn: baseDate.AddDays(2), // StartsOn is immutable on existing rows -> stays baseDate
             EndsOn: null,
             LimitsOverrideJson: "{\"max_rfqs\": null}",
             FeaturesAdd: ["rfq.auto_compare"],
@@ -387,7 +391,7 @@ public sealed class LivePostgreSqlEntitlementTests : IAsyncLifetime
             Reason: "Converted trial to addon"));
 
         Assert.True(convertResult.IsSuccess);
-        Assert.Equal(3L, convertResult.Value.EntitlementsVersion);
+        Assert.Equal(initialVersion + 2, convertResult.Value.EntitlementsVersion);
 
         await using (var verifyDb = CreateAdminDbContext())
         {
@@ -400,7 +404,7 @@ public sealed class LivePostgreSqlEntitlementTests : IAsyncLifetime
             Assert.Equal(EntitlementSource.Addon, persisted.Source);
             Assert.Equal("growth", persisted.PlanCode);
             Assert.Equal(EntitlementStatus.Active, persisted.Status);
-            Assert.Equal(new DateOnly(2026, 12, 4), persisted.StartsOn);
+            Assert.Equal(baseDate, persisted.StartsOn);
             Assert.Null(persisted.EndsOn);
             Assert.Equal("CTR-2026-01", persisted.ContractRef);
             Assert.Equal("Converted trial to addon", persisted.Reason);

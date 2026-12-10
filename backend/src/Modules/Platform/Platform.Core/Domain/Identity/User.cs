@@ -212,4 +212,22 @@ public sealed class User : ITenantScopedEntity, IAuditableEntity
         DeactivatedBy = null;
         DeactivationReason = null;
     }
+
+    public void UpdateProfile(string? fullNameAr, string? fullNameEn, string? phone)
+    {
+        if (!string.IsNullOrWhiteSpace(fullNameAr))
+        {
+            FullNameAr = fullNameAr.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(fullNameEn))
+        {
+            FullNameEn = fullNameEn.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            Phone = phone.Trim();
+        }
+    }
 }

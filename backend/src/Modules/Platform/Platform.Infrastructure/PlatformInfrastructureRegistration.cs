@@ -128,10 +128,42 @@ public static class PlatformInfrastructureRegistration
 
         // One implementation backs both the dead-letter admin endpoints and the lag metric, so the
         // tenant-scoped RLS transaction is written once.
-        // PLT-209: provider-neutral email and recipient ports. Program.cs swaps the development
-        // recipient resolver only in Development; the email adapter stays fail-closed until approved.
-        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.IEmailSender,
-            Construction.Platform.Infrastructure.Notifications.UnavailableEmailSender>();
+        // PLT-111 / PLT-209: Resend transactional email and invitation options.
+        // Uses ResendEmailSender when Notifications:Resend:ApiKey is configured; otherwise stays fail-closed (UnavailableEmailSender).
+        // Rejects the Resend test sender (@resend.dev) in non-Development environments.
+        services.AddOptions<Notifications.ResendOptions>()
+            .Bind(config.GetSection(Notifications.ResendOptions.SectionName))
+            .Validate<IHostEnvironment>((options, env) =>
+            {
+                if (env.IsDevelopment())
+                {
+                    return true;
+                }
+
+                if (string.IsNullOrWhiteSpace(options.ApiKey))
+                {
+                    return true;
+                }
+
+                return !string.IsNullOrWhiteSpace(options.SenderEmail)
+                    && !Notifications.ResendOptions.IsTestSender(options.SenderEmail);
+            }, "Notifications:Resend:SenderEmail must be a verified non-@resend.dev address in non-Development environments when Notifications:Resend:ApiKey is configured.")
+            .ValidateOnStart();
+
+        services.AddOptions<Notifications.InvitationOptions>()
+            .Bind(config.GetSection(Notifications.InvitationOptions.SectionName));
+
+        var resendApiKey = config[$"{Notifications.ResendOptions.SectionName}:ApiKey"];
+        if (!string.IsNullOrWhiteSpace(resendApiKey))
+        {
+            services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.IEmailSender,
+                Construction.Platform.Infrastructure.Notifications.ResendEmailSender>();
+        }
+        else
+        {
+            services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.IEmailSender,
+                Construction.Platform.Infrastructure.Notifications.UnavailableEmailSender>();
+        }
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver,
             Construction.Platform.Infrastructure.Notifications.UnavailableNotificationRecipientResolver>();
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();

@@ -195,26 +195,14 @@ public sealed class EntitlementService : IEntitlementService, IEntitlementManage
                 null);
         }
 
-        decimal? effectiveLimit = null;
-        foreach (var module in snapshot.Modules)
-        {
-            if (module.EffectiveStatus is EffectiveEntitlementStatus.NotEnabled or EffectiveEntitlementStatus.Suspended)
-            {
-                continue;
-            }
-
-            foreach (var kv in module.Limits)
-            {
-                if (string.Equals(kv.Key, normalizedMetric, StringComparison.OrdinalIgnoreCase))
-                {
-                    effectiveLimit = effectiveLimit.HasValue
-                        ? Math.Max(effectiveLimit.Value, kv.Value)
-                        : kv.Value;
-                }
-            }
-        }
-
-        return InMemoryEntitlementService.EvaluateLimit(normalizedMetric, currentUsage, effectiveLimit);
+        // Confirmed product rule: included modules have unlimited subscription usage.
+        // Snapshot validation still fails closed (Unavailable) when tenant metadata/DB is unreachable.
+        return new LimitCheckResultDto(
+            normalizedMetric,
+            currentUsage,
+            null,
+            LimitCheckStatus.Allowed,
+            null);
     }
 
     public void InvalidateTenantCache(Guid tenantId)
@@ -674,18 +662,15 @@ public sealed class EntitlementService : IEntitlementService, IEntitlementManage
         string? limitsOverrideJson,
         EffectiveEntitlementStatus effectiveStatus)
     {
-        var result = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-        if (effectiveStatus is EffectiveEntitlementStatus.NotEnabled or EffectiveEntitlementStatus.Suspended)
-        {
-            return result;
-        }
+        // Validate persisted JSON object payloads so corrupted storage still fails closed.
+        ValidateLimitsJsonObject(planDefaultLimitsJson);
+        ValidateLimitsJsonObject(limitsOverrideJson);
 
-        MergeLimitsJson(result, planDefaultLimitsJson);
-        MergeLimitsJson(result, limitsOverrideJson);
-        return result;
+        // Confirmed product rule: included modules have unlimited subscription usage; always return empty map.
+        return new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static void MergeLimitsJson(Dictionary<string, decimal> target, string? json)
+    private static void ValidateLimitsJsonObject(string? json)
     {
         if (string.IsNullOrWhiteSpace(json) || json.Trim() == "{}")
         {
@@ -696,27 +681,6 @@ public sealed class EntitlementService : IEntitlementService, IEntitlementManage
         if (doc.RootElement.ValueKind != JsonValueKind.Object)
         {
             throw new JsonException("Limits JSON payload must be a JSON object.");
-        }
-
-        foreach (var prop in doc.RootElement.EnumerateObject())
-        {
-            var key = prop.Name.Trim().ToLowerInvariant();
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                continue;
-            }
-
-            // Spec 01 §4.15: JSON null means unlimited, removing any inherited plan default for this metric.
-            if (prop.Value.ValueKind == JsonValueKind.Null)
-            {
-                target.Remove(key);
-                continue;
-            }
-
-            if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetDecimal(out var numericValue))
-            {
-                target[key] = numericValue;
-            }
         }
     }
 

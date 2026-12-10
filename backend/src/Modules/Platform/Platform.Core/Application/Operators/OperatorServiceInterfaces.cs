@@ -57,19 +57,6 @@ public interface IOperatorCatalogService
 
 public interface IOperatorPlanAndEntitlementService
 {
-    Task<Result<EntitlementMutationResult>> GrantEntitlementAsync(
-        Guid tenantId,
-        GrantTenantEntitlementRequest request,
-        Guid operatorId,
-        CancellationToken cancellationToken = default);
-
-    Task<Result<EntitlementMutationResult>> ChangeModuleSubPlanAsync(
-        Guid tenantId,
-        string moduleCode,
-        ChangeModuleSubPlanRequest request,
-        Guid operatorId,
-        CancellationToken cancellationToken = default);
-
     Task<Result<ChangeTenantPlanResponse>> ChangeTenantPlanAsync(
         Guid tenantId,
         ChangeTenantPlanRequest request,
