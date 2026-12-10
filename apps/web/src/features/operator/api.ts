@@ -1,215 +1,301 @@
 import type { components } from "@contracts/openapi/v1";
-import { openapiRequest, type RequestBodyFor } from "@/lib/api/openapi";
+import { ApiError, type ProblemDetails } from "@/lib/api/client";
+import type { ModuleEntitlementDto, SectionCatalogDto } from "@/features/entitlements";
+import type { OperatorSessionMeta } from "@/lib/security/operator-cookies";
 
 export type OperatorLoginRequest = components["schemas"]["OperatorLoginRequest"];
 export type OperatorMfaEnrollRequest = components["schemas"]["OperatorMfaEnrollRequest"];
 export type OperatorMfaActivateRequest = components["schemas"]["OperatorMfaActivateRequest"];
-export type ProvisionTenantRequest = RequestBodyFor<"/operator/v1/tenants", "post">;
-
-export interface OperatorTenantSummary {
-  id: string;
-  code?: string;
-  nameAr?: string | null;
-  nameEn?: string | null;
-  status?: string;
-  planCode?: string | null;
+export type CreateTenantRequest = components["schemas"]["CreateTenantRequest"];
+export interface RetryProvisioningRequest {
+  adminEmail?: string | null;
+  adminFullNameAr?: string | null;
+  adminFullNameEn?: string | null;
 }
 
-export interface OperatorPlanSummary {
+export interface ModuleCatalogDto {
   code: string;
-  name?: string;
-  isActive?: boolean;
+  sectionCode: string;
+  nameAr: string;
+  nameEn: string;
+  kind: string;
+  dependsOn: string[];
+  features: string[];
+  release: string;
+  isSellable: boolean;
+}
+export type GrantTenantEntitlementRequest = components["schemas"]["GrantTenantEntitlementRequest"];
+export type ChangeModuleSubPlanRequest = components["schemas"]["ChangeModuleSubPlanRequest"];
+export type ChangeTenantPlanRequest = components["schemas"]["ChangeTenantPlanRequest"];
+export type ConfirmPlanDowngradeRequest = components["schemas"]["ConfirmPlanDowngradeRequest"];
+export type CreatePlanRequest = components["schemas"]["CreatePlanRequest"];
+export type UpdatePlanRequest = components["schemas"]["UpdatePlanRequest"];
+
+export interface OperatorMfaEnrollResponse {
+  operatorId: string;
+  email: string;
+  secretBase32: string;
+  otpAuthUri: string;
 }
 
-export async function operatorLogin(
-  body: OperatorLoginRequest,
-): Promise<{ accessToken?: string }> {
-  const res = await openapiRequest("/operator/v1/auth/login", "post", {
-    body,
-    skipAuth: true,
+export interface TenantSummaryDto {
+  id: string;
+  code: string;
+  nameAr: string | null;
+  nameEn: string | null;
+  status: string;
+  planCode: string;
+  entitlementsVersion: number;
+}
+
+export interface TenantDetailDto extends TenantSummaryDto {
+  baseCurrency: string;
+  timeZone: string;
+  defaultLocale: string;
+  countryCode: string;
+  permissionsVersion: number;
+  entitlements: ModuleEntitlementDto[];
+}
+
+export interface PlanModuleDefaultDto {
+  moduleCode: string;
+  included: boolean;
+  limits: Record<string, number>;
+}
+
+export interface PlanDto {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  tierRank: number;
+  isAvailableForNewSubscriptions: boolean;
+  modules: PlanModuleDefaultDto[];
+}
+
+export interface OperatorCatalogDto {
+  sections: SectionCatalogDto[];
+  modules: ModuleCatalogDto[];
+}
+
+export interface UsageViolationDto {
+  metric: string;
+  currentUsage: number;
+  targetLimit: number;
+}
+
+export interface ChangeTenantPlanResponse {
+  tenantId: string;
+  currentPlanCode: string;
+  targetPlanCode: string;
+  applied: boolean;
+  status: "Applied" | "PendingConfirmation" | "UsageVerificationUnavailable" | "ExceedsUsage";
+  reviewId?: string | null;
+  expiresAt?: string | null;
+  violations?: UsageViolationDto[] | null;
+  entitlementsVersion?: number | null;
+}
+
+function parseRetryAfter(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const n = Number(header);
+  return Number.isFinite(n) && n >= 0 ? Math.ceil(n) : undefined;
+}
+
+async function bffRequest<T>(
+  url: string,
+  options: {
+    method?: string;
+    body?: unknown;
+    idempotencyKey?: string;
+    signal?: AbortSignal;
+  } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+  };
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (options.idempotencyKey) {
+    headers["Idempotency-Key"] = options.idempotencyKey;
+  }
+
+  const res = await fetch(url, {
+    method: options.method ?? "GET",
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    signal: options.signal,
   });
-  return (res.data as unknown as { accessToken?: string }) ?? {};
+
+  if (!res.ok) {
+    const text = await res.text();
+    let problem: ProblemDetails = { status: res.status, title: res.statusText };
+    if (text) {
+      try {
+        problem = JSON.parse(text) as ProblemDetails;
+      } catch {
+        problem = { status: res.status, detail: text };
+      }
+    }
+    throw new ApiError(res.status, problem, parseRetryAfter(res.headers.get("Retry-After")));
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
-export async function operatorMfaEnroll(
+export function fetchOperatorSession(signal?: AbortSignal): Promise<OperatorSessionMeta> {
+  return bffRequest<OperatorSessionMeta>("/api/operator/session", { signal });
+}
+
+export function loginOperator(body: OperatorLoginRequest): Promise<OperatorSessionMeta> {
+  return bffRequest<OperatorSessionMeta>("/api/operator/login", {
+    method: "POST",
+    body,
+  });
+}
+
+export function logoutOperator(): Promise<{ ok: boolean }> {
+  return bffRequest<{ ok: boolean }>("/api/operator/logout", {
+    method: "POST",
+  });
+}
+
+export function enrollOperatorMfa(
   body: OperatorMfaEnrollRequest,
-): Promise<{ secretBase32?: string; otpAuthUri?: string }> {
-  const res = await openapiRequest("/operator/v1/auth/mfa/enroll", "post", {
+): Promise<OperatorMfaEnrollResponse> {
+  return bffRequest<OperatorMfaEnrollResponse>("/api/operator/mfa/enroll", {
+    method: "POST",
     body,
-    skipAuth: true,
-  });
-  return (res.data as unknown as { secretBase32?: string; otpAuthUri?: string }) ?? {};
-}
-
-export async function operatorMfaActivate(
-  body: OperatorMfaActivateRequest,
-): Promise<void> {
-  await openapiRequest("/operator/v1/auth/mfa/activate", "post", {
-    body,
-    skipAuth: true,
   });
 }
 
-export async function fetchOperatorTenants(
-  operatorToken: string,
-): Promise<OperatorTenantSummary[]> {
-  const res = await openapiRequest("/operator/v1/tenants", "get", {
-    skipAuth: true,
-    headers: { Authorization: `Bearer ${operatorToken}` },
+export function activateOperatorMfa(body: OperatorMfaActivateRequest): Promise<void> {
+  return bffRequest<void>("/api/operator/mfa/activate", {
+    method: "POST",
+    body,
   });
-  const raw = res.data as unknown as
-    | OperatorTenantSummary[]
-    | { items?: OperatorTenantSummary[] }
-    | undefined;
+}
+
+export async function listTenants(signal?: AbortSignal): Promise<TenantSummaryDto[]> {
+  const raw = await bffRequest<TenantSummaryDto[] | { items?: TenantSummaryDto[] }>(
+    "/api/operator/proxy/tenants",
+    { signal },
+  );
   if (Array.isArray(raw)) return raw;
   return Array.isArray(raw?.items) ? raw.items : [];
 }
 
-export async function createOperatorTenant(
-  operatorToken: string,
-  body: ProvisionTenantRequest,
-): Promise<OperatorTenantSummary> {
-  const res = await openapiRequest("/operator/v1/tenants", "post", {
-    skipAuth: true,
-    headers: {
-      Authorization: `Bearer ${operatorToken}`,
-      "Idempotency-Key": crypto.randomUUID(),
-    },
+export function getTenantDetail(
+  id: string,
+  signal?: AbortSignal,
+): Promise<TenantDetailDto> {
+  return bffRequest<TenantDetailDto>(`/api/operator/proxy/tenants/${encodeURIComponent(id)}`, {
+    signal,
+  });
+}
+
+export function createTenant(
+  body: CreateTenantRequest,
+  idempotencyKey: string,
+): Promise<TenantSummaryDto> {
+  return bffRequest<TenantSummaryDto>("/api/operator/proxy/tenants", {
+    method: "POST",
     body,
+    idempotencyKey,
   });
-  return (res.data as unknown as OperatorTenantSummary) ?? { id: "" };
 }
 
-export async function retryTenantProvisioning(
-  operatorToken: string,
+export function retryTenantProvisioning(
   id: string,
-): Promise<void> {
-  await openapiRequest("/operator/v1/tenants/{id}/retry-provisioning", "post", {
-    skipAuth: true,
-    headers: {
-      Authorization: `Bearer ${operatorToken}`,
-      "Idempotency-Key": crypto.randomUUID(),
-    },
-    pathParams: { id },
-  });
-}
-
-export async function fetchOperatorPlans(
-  operatorToken: string,
-): Promise<OperatorPlanSummary[]> {
-  const res = await openapiRequest("/operator/v1/plans", "get", {
-    skipAuth: true,
-    headers: { Authorization: `Bearer ${operatorToken}` },
-  });
-  const raw = res.data as unknown as
-    | OperatorPlanSummary[]
-    | { items?: OperatorPlanSummary[] }
-    | undefined;
-  if (Array.isArray(raw)) return raw;
-  return Array.isArray(raw?.items) ? raw.items : [];
-}
-
-export async function fetchOperatorTenantDetail(
-  operatorToken: string,
-  id: string,
-): Promise<OperatorTenantSummary & Record<string, unknown>> {
-  const res = await openapiRequest("/operator/v1/tenants/{id}", "get", {
-    skipAuth: true,
-    headers: { Authorization: `Bearer ${operatorToken}` },
-    pathParams: { id },
-  });
-  return (res.data as unknown as OperatorTenantSummary & Record<string, unknown>) ?? { id };
-}
-
-export async function grantTenantEntitlement(
-  operatorToken: string,
-  id: string,
-  body: Record<string, unknown>,
-): Promise<void> {
-  await openapiRequest("/operator/v1/tenants/{id}/entitlements", "post", {
-    skipAuth: true,
-    headers: { Authorization: `Bearer ${operatorToken}` },
-    pathParams: { id },
-    body: body as never,
-  });
-}
-
-export async function changeEntitlementPlan(
-  operatorToken: string,
-  id: string,
-  moduleCode: string,
-  body: Record<string, unknown>,
-): Promise<void> {
-  await openapiRequest(
-    "/operator/v1/tenants/{id}/entitlements/{moduleCode}/change-plan",
-    "post",
-    {
-      skipAuth: true,
-      headers: { Authorization: `Bearer ${operatorToken}` },
-      pathParams: { id, moduleCode },
-      body: body as never,
-    },
+  body: RetryProvisioningRequest,
+  idempotencyKey: string,
+): Promise<TenantDetailDto> {
+  return bffRequest<TenantDetailDto>(
+    `/api/operator/proxy/tenants/${encodeURIComponent(id)}/retry-provisioning`,
+    { method: "POST", body, idempotencyKey },
   );
 }
 
-export async function changeTenantPlan(
-  operatorToken: string,
+export function grantTenantEntitlement(
   id: string,
-  body: Record<string, unknown>,
-): Promise<void> {
-  await openapiRequest("/operator/v1/tenants/{id}/plan", "post", {
-    skipAuth: true,
-    headers: { Authorization: `Bearer ${operatorToken}` },
-    pathParams: { id },
-    body: body as never,
-  });
+  body: GrantTenantEntitlementRequest,
+  idempotencyKey: string,
+): Promise<TenantDetailDto> {
+  return bffRequest<TenantDetailDto>(
+    `/api/operator/proxy/tenants/${encodeURIComponent(id)}/entitlements`,
+    { method: "POST", body, idempotencyKey },
+  );
 }
 
-export async function confirmTenantDowngrade(
-  operatorToken: string,
+export function changeModulePlan(
   id: string,
-  body: Record<string, unknown>,
-): Promise<void> {
-  await openapiRequest("/operator/v1/tenants/{id}/plan/confirm-downgrade", "post", {
-    skipAuth: true,
-    headers: { Authorization: `Bearer ${operatorToken}` },
-    pathParams: { id },
-    body: body as never,
-  });
+  moduleCode: string,
+  body: ChangeModuleSubPlanRequest,
+  idempotencyKey: string,
+): Promise<TenantDetailDto> {
+  return bffRequest<TenantDetailDto>(
+    `/api/operator/proxy/tenants/${encodeURIComponent(id)}/entitlements/${encodeURIComponent(moduleCode)}/change-plan`,
+    { method: "POST", body, idempotencyKey },
+  );
 }
 
-export async function fetchOperatorCatalog(
-  operatorToken: string,
-): Promise<unknown[]> {
-  const res = await openapiRequest("/operator/v1/catalog", "get", {
-    skipAuth: true,
-    headers: { Authorization: `Bearer ${operatorToken}` },
-  });
-  const raw = res.data as unknown as unknown[] | { items?: unknown[] } | undefined;
+export function changeTenantPlan(
+  id: string,
+  body: ChangeTenantPlanRequest,
+  idempotencyKey: string,
+): Promise<ChangeTenantPlanResponse> {
+  return bffRequest<ChangeTenantPlanResponse>(
+    `/api/operator/proxy/tenants/${encodeURIComponent(id)}/plan`,
+    { method: "POST", body, idempotencyKey },
+  );
+}
+
+export function confirmPlanDowngrade(
+  id: string,
+  body: ConfirmPlanDowngradeRequest,
+  idempotencyKey: string,
+): Promise<ChangeTenantPlanResponse> {
+  return bffRequest<ChangeTenantPlanResponse>(
+    `/api/operator/proxy/tenants/${encodeURIComponent(id)}/plan/confirm-downgrade`,
+    { method: "POST", body, idempotencyKey },
+  );
+}
+
+export function listCatalog(signal?: AbortSignal): Promise<OperatorCatalogDto> {
+  return bffRequest<OperatorCatalogDto>("/api/operator/proxy/catalog", { signal });
+}
+
+export async function listPlans(signal?: AbortSignal): Promise<PlanDto[]> {
+  const raw = await bffRequest<PlanDto[] | { items?: PlanDto[] }>(
+    "/api/operator/proxy/plans",
+    { signal },
+  );
   if (Array.isArray(raw)) return raw;
   return Array.isArray(raw?.items) ? raw.items : [];
 }
 
-export async function createOperatorPlan(
-  operatorToken: string,
-  body: Record<string, unknown>,
-): Promise<void> {
-  await openapiRequest("/operator/v1/plans", "post", {
-    skipAuth: true,
-    headers: { Authorization: `Bearer ${operatorToken}` },
-    body: body as never,
+export function createPlan(
+  body: CreatePlanRequest,
+  idempotencyKey: string,
+): Promise<PlanDto> {
+  return bffRequest<PlanDto>("/api/operator/proxy/plans", {
+    method: "POST",
+    body,
+    idempotencyKey,
   });
 }
 
-export async function updateOperatorPlan(
-  operatorToken: string,
+export function updatePlan(
   code: string,
-  body: Record<string, unknown>,
-): Promise<void> {
-  await openapiRequest("/operator/v1/plans/{code}", "patch", {
-    skipAuth: true,
-    headers: { Authorization: `Bearer ${operatorToken}` },
-    pathParams: { code },
-    body: body as never,
-  });
+  body: UpdatePlanRequest,
+  idempotencyKey: string,
+): Promise<PlanDto> {
+  return bffRequest<PlanDto>(
+    `/api/operator/proxy/plans/${encodeURIComponent(code)}`,
+    { method: "PATCH", body, idempotencyKey },
+  );
 }

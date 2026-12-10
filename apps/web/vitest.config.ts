@@ -10,6 +10,13 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/lib/**/*.test.ts", "src/content/**/*.test.ts"],
+    include: [
+      "src/lib/**/*.test.ts",
+      "src/content/**/*.test.ts",
+      "src/components/**/*.test.ts",
+      "src/components/**/*.test.tsx",
+      "src/features/**/*.test.ts",
+      "src/features/**/*.test.tsx",
+    ],
   },
 });
