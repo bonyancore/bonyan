@@ -1,9 +1,8 @@
 name: backend-postgres
 
-# Proves what CI never proved before: that the migrations apply to an EMPTY database and that the
-# SQL the code composes at runtime is valid on the real engine. Both `main` defects of December
-# (the permission-code constraint and the number-series seed) shipped green precisely because a
-# migrated-from-scratch database was never part of the pipeline.
+# Backend PostgreSQL CI
+
+Proves that migrations apply to an empty database and SQL composed at runtime is valid on the real engine.
 on:
   pull_request:
     paths:
