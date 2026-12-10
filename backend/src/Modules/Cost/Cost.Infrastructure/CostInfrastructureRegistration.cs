@@ -3,6 +3,7 @@ using Construction.Cost.Infrastructure.Outbox;
 using Construction.Cost.Infrastructure.Persistence;
 using Construction.Messaging;
 using Construction.Platform.Contracts;
+using Construction.Planning.Contracts.Events;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,9 @@ public static class CostInfrastructureRegistration
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, Outbox.ApprovalOutcomeConsumer>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ProgressVerifiedV1>, Outbox.ProgressVerifiedConsumer>());
 
         // CST-206: the budget integration events this module publishes, registered with the shared
         // dispatcher so subscribers resolve the typed payload.
@@ -85,6 +89,10 @@ public static class CostInfrastructureRegistration
             Ledger.LedgerWriter>();
         services.AddScoped<Construction.Cost.Contracts.Ledger.ILedgerReader,
             Ledger.LedgerReader>();
+
+        // CST-204: earned value reads the approved budget, the accrued ledger and verified progress.
+        services.AddScoped<Construction.Cost.Core.Application.EarnedValue.IEarnedValueService,
+            EarnedValue.EarnedValueService>();
 
         return services;
     }
