@@ -1,3 +1,4 @@
+using Construction.Core.Core.Domain;
 using Construction.Kernel;
 using Construction.Kernel.Persistence;
 using Construction.Kernel.Tenancy;
@@ -30,6 +31,18 @@ public sealed class CostCode : ITenantScopedEntity, IAuditableEntity, IConcurren
     public int SortOrder { get; private set; }
     public string? SeedKey { get; private set; }
     public bool IsCustomized { get; private set; }
+
+    /// <summary>00 §3.2: how the row was created ("ui" unless an import wrote it).</summary>
+    public string Source { get; private set; } = RecordSources.Ui;
+
+    /// <summary>The platform import batch that created the row; null until Platform passes it to handlers.</summary>
+    public Guid? ImportBatchId { get; private set; }
+
+    public void MarkImported(Guid? importBatchId = null)
+    {
+        Source = RecordSources.Import;
+        ImportBatchId = importBatchId;
+    }
 
     // IConcurrencyVersioned
     public uint RowVersion { get; set; }
@@ -138,6 +151,18 @@ public sealed class CostCode : ITenantScopedEntity, IAuditableEntity, IConcurren
             ? null
             : defaultUnitCode.Trim().ToLowerInvariant();
         IsCustomized = true;
+    }
+
+    /// <summary>BR-COR-30: a re-run of the seed refreshes rows the tenant has not customised.</summary>
+    public bool ApplySeed(string nameAr, string nameEn, int sortOrder)
+    {
+        if (IsCustomized || (NameAr == nameAr && NameEn == nameEn && SortOrder == sortOrder))
+        {
+            return false;
+        }
+
+        (NameAr, NameEn, SortOrder) = (nameAr, nameEn, sortOrder);
+        return true;
     }
 
     public void Retire() => IsActive = false;

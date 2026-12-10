@@ -13,6 +13,8 @@ internal sealed class CostCodeConfiguration : IEntityTypeConfiguration<CostCode>
         b.ToTable("cost_codes", CoreDbContext.Schema);
 
         b.HasKey(c => c.Id);
+        b.Property(x => x.Source).HasDefaultValue("ui").IsRequired();
+        b.Property(x => x.ImportBatchId);
         b.Property(c => c.Id).ValueGeneratedNever();
 
         b.Property(c => c.TenantId)

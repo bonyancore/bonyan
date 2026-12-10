@@ -70,7 +70,18 @@ internal sealed class WorkPackageConfiguration : IEntityTypeConfiguration<WorkPa
             .HasForeignKey(wp => wp.ZoneId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        b.HasOne<Construction.Core.Core.Domain.Trades.TradeTemplateItem>()
+            .WithMany()
+            .HasForeignKey(wp => wp.TemplateItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         b.HasIndex(wp => new { wp.TenantId, wp.Id }).IsUnique();
+        // BR-COR-32: one work package per template item and zone, archived ones included.
+        b.HasIndex(wp => new { wp.TenantId, wp.ProjectId, wp.TemplateItemId, wp.ZoneId })
+            .IsUnique()
+            .AreNullsDistinct(false)
+            .HasFilter("template_item_id IS NOT NULL")
+            .HasDatabaseName("ux_work_packages_template_item_zone");
         b.HasIndex(wp => new { wp.TenantId, wp.ProjectId, wp.Code }).IsUnique();
         b.HasIndex(wp => new { wp.TenantId, wp.ProjectId, wp.TradeId, wp.ZoneId })
             .IsUnique()

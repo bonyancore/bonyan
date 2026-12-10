@@ -71,7 +71,7 @@ internal sealed class ApprovalOutcomeConsumer(
 
         if (string.Equals(approval.Status, "approved", StringComparison.Ordinal))
         {
-            request.Approve(BudgetReviewResult.NotChecked);
+            request.Approve(request.BudgetResult ?? BudgetReviewResult.NotChecked, approval.Comment);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await PublishApprovedAsync(db, context, envelope, request, cancellationToken).ConfigureAwait(false);
         }

@@ -72,6 +72,7 @@ public static class PlatformInfrastructureRegistration
             .ValidateOnStart();
 
         services.AddScoped<Construction.Platform.Core.Domain.Identity.IPasswordHasher, Identity.Argon2idPasswordHasher>();
+        services.AddSingleton<Construction.Platform.Core.Domain.Identity.IPasswordPolicyValidator, Identity.PasswordPolicyValidator>();
         services.AddScoped<Construction.Platform.Core.Domain.Identity.ITokenService, Identity.JwtTokenService>();
         services.AddScoped<Construction.Platform.Core.Domain.Identity.IIdentityService, Identity.IdentityService>();
 
@@ -91,7 +92,36 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<Construction.Platform.Core.Application.Entitlements.IEntitlementManagementService>(
             sp => sp.GetRequiredService<Entitlements.EntitlementService>());
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, Identity.PermissionAuthorizationHandler>();
+        services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, Operators.OperatorPermissionAuthorizationHandler>();
         services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, Identity.PlatformAuthorizationPolicyProvider>();
+
+        // PLT-111: Operator authentication, TOTP MFA, bootstrap, and control-plane services
+        services.AddOptions<Operators.OperatorMfaOptions>()
+            .Bind(config.GetSection(Operators.OperatorMfaOptions.SectionName))
+            .Validate<IHostEnvironment>((options, env) =>
+            {
+                if (env.IsDevelopment())
+                {
+                    return true;
+                }
+
+                return !string.IsNullOrWhiteSpace(options.MfaEncryptionKey)
+                    && !string.Equals(options.MfaEncryptionKey, Operators.OperatorMfaOptions.DevelopmentDefaultMfaKey, StringComparison.Ordinal)
+                    && System.Text.Encoding.UTF8.GetByteCount(options.MfaEncryptionKey) >= 32;
+            }, "Identity:MfaEncryptionKey must be configured in non-Development environments (min 32 bytes).")
+            .ValidateOnStart();
+
+        services.AddOptions<Operators.OperatorBootstrapOptions>()
+            .Bind(config.GetSection(Operators.OperatorBootstrapOptions.SectionName));
+
+        services.AddSingleton<Operators.TotpService>();
+        services.AddScoped<Construction.Platform.Core.Application.Operators.IOperatorAuthService, Operators.OperatorAuthService>();
+        services.AddScoped<Operators.IOperatorBootstrapper, Operators.OperatorBootstrapper>();
+        services.AddHostedService<Operators.OperatorBootstrapHostedService>();
+        services.TryAddScoped<Construction.Platform.Core.Application.Operators.IUsageMeterReader, Operators.NullUsageMeterReader>();
+        services.AddScoped<Construction.Platform.Core.Application.Operators.IOperatorTenantService, Operators.OperatorTenantService>();
+        services.AddScoped<Construction.Platform.Core.Application.Operators.IOperatorCatalogService, Operators.OperatorCatalogService>();
+        services.AddScoped<Construction.Platform.Core.Application.Operators.IOperatorPlanAndEntitlementService, Operators.OperatorPlanAndEntitlementService>();
 
         // PLT-107: Production PostgreSQL approver directory (replaces FakeApproverDirectory)
         services.AddScoped<Construction.Platform.Core.Application.Approvals.IApproverDirectory,
@@ -187,6 +217,15 @@ public static class PlatformInfrastructureRegistration
                     Task.FromResult<DbConnection>(
                         new NpgsqlConnection(connectionString))));
 
+        // PLT-210 import pipeline. The API host serves the import endpoints, so the reader and the
+        // service belong to the shared infrastructure registration, not to the Worker-only block;
+        // registering them only for jobs left every import endpoint without a resolvable service.
+        services.AddSingleton(new Imports.Parsing.ImportLimits());
+        services.AddSingleton<Construction.Platform.Core.Application.Imports.IImportFileReader,
+            Imports.ImportFileReader>();
+        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportService,
+            Imports.ImportService>();
+
         return services;
     }
 
@@ -246,12 +285,6 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJobLock>(_ => useInMemory
             ? new InMemoryJobLock()
             : new PostgresJobLock(JobConnectionFactory(config)));
-
-        services.AddSingleton(new Imports.Parsing.ImportLimits());
-        services.AddSingleton<Construction.Platform.Core.Application.Imports.IImportFileReader,
-            Imports.ImportFileReader>();
-        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportService,
-            Imports.ImportService>();
 
         services.AddSingleton(sp => new JobCatalog(
             sp.GetServices<IJob>(),

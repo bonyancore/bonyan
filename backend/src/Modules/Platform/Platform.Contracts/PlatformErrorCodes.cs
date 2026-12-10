@@ -101,6 +101,29 @@ public static class PlatformErrorCodes
     public const string FoundationModuleImmutable = "platform.foundation_module_immutable";
     public const string LimitReached = "platform.limit_reached";
 
+    // Operator APIs & Plan Catalogue (PLT-111, Spec 01 §12, Spec 17 §12)
+    public const string TenantCodeTaken = "platform.tenant_code_taken";
+    public const string TenantNameRequired = "platform.tenant_name_required";
+    public const string TenantProvisioning = "platform.tenant_provisioning";
+    public const string TenantProvisioningInvalidState = "platform.tenant_provisioning_invalid_state";
+    public const string UserEmailTaken = "platform.user_email_taken";
+    public const string PlanNotFound = "platform.plan_not_found";
+    public const string PlanCodeTaken = "platform.plan_code_taken";
+    public const string PlanUnavailable = "platform.plan_unavailable";
+    public const string PlanInUse = "platform.plan_in_use";
+    public const string DowngradeExceedsUsage = "platform.downgrade_exceeds_usage";
+    public const string DowngradeReviewNotFound = "platform.downgrade_review_not_found";
+    public const string DowngradeReviewInvalidState = "platform.downgrade_review_invalid_state";
+    public const string UsageVerificationUnavailable = "platform.usage_verification_unavailable";
+    public const string OperatorInvalidCredentials = "platform.operator_invalid_credentials";
+    public const string OperatorMfaRequired = "platform.operator_mfa_required";
+    public const string OperatorMfaNotEnrolled = "platform.operator_mfa_not_enrolled";
+    public const string OperatorMfaInvalidCode = "platform.operator_mfa_invalid_code";
+    public const string OperatorMfaAlreadyEnrolled = "platform.operator_mfa_already_enrolled";
+
+    // Identity & Password Policy (PLT-106, Spec 01 §6.1 BR-PLT-06)
+    public const string PasswordPolicy = "platform.password_policy";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
         {
@@ -325,7 +348,65 @@ public static class PlatformErrorCodes
                 "لا يمكن تعطيل أو تخفيض أو إزالة الوحدات الأساسية."),
             [LimitReached] = (
                 "The subscription plan limit for this metric has been reached.",
-                "تم الوصول إلى الحد الأقصى المسموح به لهذا المعيار في الباقة.")
+                "تم الوصول إلى الحد الأقصى المسموح به لهذا المعيار في الباقة."),
+            [TenantCodeTaken] = (
+                "The requested tenant code is already in use.",
+                "رمز الشركة المطلوب مستخدم بالفعل."),
+            [TenantNameRequired] = (
+                "At least one tenant name (Arabic or English) is required.",
+                "يجب إدخال اسم واحد على الأقل للشركة (بالعربية أو الإنجليزية)."),
+            [TenantProvisioning] = (
+                "Tenant provisioning is not complete yet.",
+                "لم يكتمل تهيئة مساحة عمل الشركة بعد."),
+            [TenantProvisioningInvalidState] = (
+                "The tenant is not in a provisioning state that can be retried.",
+                "حالة الشركة لا تسمح بإعادة محاولة التهيئة."),
+            [UserEmailTaken] = (
+                "A user with this email address already exists.",
+                "يوجد مستخدم مسجل بهذا البريد الإلكتروني بالفعل."),
+            [PlanNotFound] = (
+                "The requested subscription plan was not found.",
+                "باقة الاشتراك المطلوبة غير موجودة."),
+            [PlanCodeTaken] = (
+                "A subscription plan with this code already exists.",
+                "توجد باقة اشتراك بهذا الرمز بالفعل."),
+            [PlanUnavailable] = (
+                "The selected subscription plan is not available for new subscriptions.",
+                "باقة الاشتراك المحددة غير متاحة للاشتراكات الجديدة."),
+            [PlanInUse] = (
+                "The subscription plan cannot be deleted because it is referenced by existing tenants.",
+                "لا يمكن حذف باقة الاشتراك لأنها مستخدمة من قِبل شركات حالية."),
+            [DowngradeExceedsUsage] = (
+                "The tenant's current usage exceeds the target plan limits.",
+                "الاستخدام الحالي للشركة يتجاوز حدود الباقة المستهدفة."),
+            [DowngradeReviewNotFound] = (
+                "The requested plan downgrade review was not found.",
+                "طلب مراجعة تخفيض الباقة غير موجود."),
+            [DowngradeReviewInvalidState] = (
+                "The plan downgrade review cannot be confirmed in its current state.",
+                "حالة طلب مراجعة تخفيض الباقة لا تسمح بتأكيده."),
+            [UsageVerificationUnavailable] = (
+                "Usage verification is unavailable; the plan downgrade cannot be applied safely.",
+                "التحقق من الاستخدام غير متاح حالياً؛ لا يمكن تطبيق تخفيض الباقة."),
+            [OperatorInvalidCredentials] = (
+                "Invalid operator email or password.",
+                "البريد الإلكتروني أو كلمة المرور للمشغل غير صحيحة."),
+            [OperatorMfaRequired] = (
+                "Operator multi-factor authentication is required.",
+                "المصادقة متعددة العوامل للمشغل مطلوبة."),
+            [OperatorMfaNotEnrolled] = (
+                "Operator MFA is not enrolled yet; enroll and activate TOTP before logging in.",
+                "لم يتم تفعيل المصادقة متعددة العوامل للمشغل بعد؛ يرجى التسجيل والتفعيل أولاً."),
+            [OperatorMfaInvalidCode] = (
+                "The submitted TOTP verification code is invalid or already used.",
+                "رمز التحقق المقدم غير صحيح أو مستخدم مسبقاً."),
+            [OperatorMfaAlreadyEnrolled] = (
+                "Operator MFA is already enrolled and active.",
+                "المصادقة متعددة العوامل للمشغل مفعلة بالفعل."),
+
+            [PasswordPolicy] = (
+                "The password does not meet the security policy requirements.",
+                "كلمة المرور لا تستوفي متطلبات سياسة الأمان.")
         };
 
     public static string English(string code) =>

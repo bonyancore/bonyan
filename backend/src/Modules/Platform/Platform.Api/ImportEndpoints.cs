@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Modules;
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Identity;
 using Construction.Platform.Core.Application.Imports;
@@ -23,8 +24,11 @@ public static class ImportEndpoints
 
     public static IEndpointRouteBuilder MapImportEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        // The entitlement gate fails closed for an authenticated route without module ownership
+        // metadata, so the import surface must declare that it belongs to the Platform module.
         var group = endpoints.MapGroup("/api/v1/platform")
-            .WithTags("Platform Imports");
+            .WithTags("Platform Imports")
+            .WithMetadata(new ModuleCodeEndpointMetadata("platform"));
 
         group.MapGet("/import-types", async (
                 HttpContext httpContext,

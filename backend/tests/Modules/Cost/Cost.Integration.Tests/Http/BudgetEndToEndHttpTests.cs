@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Construction.Core.Core.Domain.CostCodes;
+using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Core.Domain.WorkPackages;
@@ -12,13 +13,14 @@ using Construction.Kernel;
 using Construction.Kernel.Identity;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Entitlements;
 using Construction.Platform.Contracts.Identity;
+using Construction.Platform.Core.Domain.Entitlements;
 using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Core.Domain.Tenancy;
 using Construction.Platform.Infrastructure.Identity;
 using Construction.Persistence.Tenancy;
 using Construction.Platform.Core.Application.Identity;
-using Construction.Platform.Contracts.Entitlements;
 using Construction.Platform.Core.Application.Entitlements;
 using Construction.Platform.Infrastructure.Persistence;
 using Construction.Web.ETag;
@@ -350,6 +352,8 @@ public sealed class BudgetEndToEndHttpTests
 
         await using var db = new CoreDbContext(options, tenantContext);
 
+        var clientPartyId = SeedClientParty(db, tenant);
+
         var projectId = Guid.CreateVersion7();
         db.Projects.Add(Project.Create(
             projectId,
@@ -359,7 +363,7 @@ public sealed class BudgetEndToEndHttpTests
             ProjectType.Commercial,
             "SAR",
             nameEn: "Reference project",
-            clientPartyId: Guid.CreateVersion7(),
+            clientPartyId: clientPartyId,
             plannedStartDate: new DateOnly(2026, 1, 1),
             plannedEndDate: new DateOnly(2026, 12, 31)));
 
@@ -458,6 +462,27 @@ public sealed class BudgetEndToEndHttpTests
     }
 
     /// <summary>
+    /// COR-107 made a project's client a real party, so the reference project needs one row.
+    /// </summary>
+    private static Guid SeedClientParty(CoreDbContext db, TenantId tenant)
+    {
+        var partyId = Guid.CreateVersion7();
+
+        db.Parties.Add(Party.Create(
+            partyId,
+            tenant,
+            "PTY-" + partyId.ToString("N")[^8..],
+            PartyKind.Company,
+            "client party",
+            "EG",
+            requiresReview: false,
+            nameAr: "طرف عميل",
+            nameEn: "Client party"));
+
+        return partyId;
+    }
+
+    /// <summary>
     /// Provisions through the product's own path: the tenant row, then
     /// <see cref="ITenantRoleProvisioner.ProvisionTenantAsync"/> (16 system roles and their grants from
     /// the module permission catalogue), then the user and its <c>tenant_admin</c> assignment. Nothing
@@ -483,10 +508,24 @@ public sealed class BudgetEndToEndHttpTests
             var setter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
             var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
 
+            // One tenant row per test: a second Tenant.Create for the same id makes EF refuse the batch
+            // (it was added twice, once with a corrupted name).
             db.Tenants.Add(Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "شركة", "Company", "growth"));
             await db.SaveChangesAsync();
 
             using var tenantScope = setter.BeginScope(tenantIdVo);
+
+            db.TenantModuleEntitlements.Add(TenantModuleEntitlement.Create(
+                Guid.NewGuid(),
+                tenantIdVo,
+                "cost",
+                EntitlementSource.Plan,
+                "growth",
+                EntitlementStatus.Active,
+                DateOnly.FromDateTime(now.UtcDateTime),
+                endsOn: null,
+                now));
+            await db.SaveChangesAsync();
 
             var provisioned = await scope.ServiceProvider
                 .GetRequiredService<ITenantRoleProvisioner>()

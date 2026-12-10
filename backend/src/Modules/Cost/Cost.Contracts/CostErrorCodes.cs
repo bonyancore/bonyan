@@ -32,6 +32,24 @@ public static class CostErrorCodes
     public const string PeriodAlreadyPrepared = "cost.period_already_prepared";
     public const string PeriodProjectRequired = "cost.period_project_required";
 
+    // Ledger (CST-202)
+    public const string EntryNotFound = "cost.entry_not_found";
+    public const string EntryAlreadyReversed = "cost.entry_already_reversed";
+    public const string EntryAmountZero = "cost.entry_amount_zero";
+    public const string EntrySignInvalid = "cost.entry_sign_invalid";
+    public const string EntryMeasureMismatch = "cost.entry_measure_mismatch";
+    public const string EntrySourceRequired = "cost.entry_source_required";
+    public const string EntryCategoryInvalid = "cost.entry_category_invalid";
+    public const string EntryVatInvalid = "cost.entry_vat_invalid";
+    public const string PostingKeyInvalid = "cost.posting_key_invalid";
+    public const string LedgerProjectRequired = "cost.ledger_project_required";
+    public const string LedgerTenantRequired = "cost.ledger_tenant_required";
+    public const string LedgerPageLimit = "cost.ledger_page_limit";
+    public const string LedgerCursorInvalid = "cost.ledger_cursor_invalid";
+    public const string LedgerOutsideTransaction = "cost.ledger_outside_transaction";
+    public const string FxRateRequired = "cost.fx_rate_required";
+    public const string FxRateInvalid = "cost.fx_rate_invalid";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
         {
@@ -88,7 +106,55 @@ public static class CostErrorCodes
                 "تم تحضير فترة التكلفة مسبقاً بواسطة مستخدم آخر."),
             [PeriodProjectRequired] = (
                 "A cost period must belong to a project.",
-                "يجب أن تنتمي فترة التكلفة إلى مشروع.")
+                "يجب أن تنتمي فترة التكلفة إلى مشروع."),
+            [EntryNotFound] = (
+                "The ledger entry was not found.",
+                "قيد التكلفة غير موجود."),
+            [EntryAlreadyReversed] = (
+                "This ledger entry has already been reversed.",
+                "تم عكس قيد التكلفة هذا مسبقاً."),
+            [EntryAmountZero] = (
+                "A ledger entry cannot have a zero amount.",
+                "لا يمكن أن يكون مبلغ قيد التكلفة صفراً."),
+            [EntrySignInvalid] = (
+                "The entry's sign does not match its kind.",
+                "إشارة القيد لا تتوافق مع نوعه."),
+            [EntryMeasureMismatch] = (
+                "The entry's measure does not match its kind.",
+                "مقياس القيد لا يتوافق مع نوعه."),
+            [EntrySourceRequired] = (
+                "Every ledger entry needs a source type and a source id.",
+                "كل قيد تكلفة يحتاج نوع المصدر ومعرّفه."),
+            [EntryCategoryInvalid] = (
+                "The cost category is not one of the allowed ledger categories.",
+                "فئة التكلفة ليست من الفئات المسموح بها في دفتر التكلفة."),
+            [EntryVatInvalid] = (
+                "The VAT amount cannot be negative.",
+                "لا يمكن أن يكون مبلغ ضريبة القيمة المضافة سالباً."),
+            [PostingKeyInvalid] = (
+                "The posting key is not valid: use lower-case source:sourceId:measure:discriminator.",
+                "مفتاح الترحيل غير صالح: استخدم source:sourceId:measure:discriminator بحروف صغيرة."),
+            [LedgerProjectRequired] = (
+                "A ledger entry must belong to a project.",
+                "يجب أن ينتمي قيد التكلفة إلى مشروع."),
+            [LedgerTenantRequired] = (
+                "A ledger posting needs a tenant.",
+                "ترحيل التكلفة يحتاج مستأجراً."),
+            [LedgerPageLimit] = (
+                "The page size must be between 1 and 200.",
+                "يجب أن يكون حجم الصفحة بين 1 و200."),
+            [LedgerCursorInvalid] = (
+                "The paging cursor is not valid.",
+                "مؤشر التقسيم إلى صفحات غير صالح."),
+            [LedgerOutsideTransaction] = (
+                "The ledger writer must run inside the caller's transaction.",
+                "يجب أن يعمل كاتب دفتر التكلفة داخل معاملة المستدعي."),
+            [FxRateRequired] = (
+                "A foreign amount needs a positive exchange rate.",
+                "المبلغ بعملة أجنبية يحتاج سعر صرف موجباً."),
+            [FxRateInvalid] = (
+                "The exchange rate is out of range.",
+                "سعر الصرف خارج النطاق المسموح.")
         };
 
     public static string English(string code) =>

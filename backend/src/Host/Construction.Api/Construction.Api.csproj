@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\Modules\Platform\Platform.Module\Platform.Module.csproj" />
     <ProjectReference Include="..\..\Shared\Construction.Web\Construction.Web.csproj" />
     <ProjectReference Include="..\..\Modules\Planning\Planning.Module\Planning.Module.csproj" />
+    <ProjectReference Include="..\..\Modules\Docs\Docs.Module\Docs.Module.csproj" />
   </ItemGroup>
 
 </Project>

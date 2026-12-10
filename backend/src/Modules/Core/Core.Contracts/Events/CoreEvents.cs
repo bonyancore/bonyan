@@ -44,7 +44,8 @@ public sealed record ProjectCreatedV1(
 public sealed record WorkPackageCreatedV1(
     Guid WorkPackageId, Guid ProjectId, Guid TradeId, Guid? ZoneId,
     string Code, string NameAr, string Status,
-    string ProgressMethod, bool IsTimeRelated) : IIntegrationEvent;
+    string ProgressMethod, bool IsTimeRelated,
+    Guid[]? CostCodeIds = null) : IIntegrationEvent;
 
 [EventType("core.project.activated.v1")]
 public sealed record ProjectActivatedV1(
@@ -65,8 +66,34 @@ public sealed record ProjectStatusChangedV1(
 [EventType("core.work_package.updated.v1")]
 public sealed record WorkPackageUpdatedV1(
     Guid WorkPackageId, Guid ProjectId,
-    string[] ChangedFields, string Status, string? PreviousStatus) : IIntegrationEvent;
+    string[] ChangedFields, string Status, string? PreviousStatus,
+    Guid[]? CostCodeIds = null) : IIntegrationEvent;
 
 [EventType("core.work_package.archived.v1")]
 public sealed record WorkPackageArchivedV1(
     Guid WorkPackageId, Guid ProjectId, string Code) : IIntegrationEvent;
+
+[EventType("core.material.created.v1")]
+public sealed record MaterialCreatedV1(
+    Guid MaterialId, string Code, string NameAr, Guid CategoryId,
+    string BaseUnitCode, string Status, int ValidityDays) : IIntegrationEvent
+{
+    [JsonIgnore]
+    public Guid AggregateId => MaterialId;
+}
+
+[EventType("core.material.updated.v1")]
+public sealed record MaterialUpdatedV1(
+    Guid MaterialId, string[] ChangedFields, string Status, int ValidityDays) : IIntegrationEvent
+{
+    [JsonIgnore]
+    public Guid AggregateId => MaterialId;
+}
+
+[EventType("core.material.merged.v1")]
+public sealed record MaterialMergedV1(
+    Guid FromMaterialId, Guid ToMaterialId, Guid MergeLogId) : IIntegrationEvent
+{
+    [JsonIgnore]
+    public Guid AggregateId => FromMaterialId;
+}

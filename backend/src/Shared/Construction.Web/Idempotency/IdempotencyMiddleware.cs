@@ -279,8 +279,11 @@ public sealed partial class IdempotencyMiddleware(
             return false;
         }
 
-        if (!HttpMethods.IsPost(context.Request.Method) ||
-            !context.Request.Path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase))
+        var isApiPath = context.Request.Path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase);
+        var isOperatorPath = context.Request.Path.StartsWithSegments("/operator/v1", StringComparison.OrdinalIgnoreCase);
+
+        if ((!HttpMethods.IsPost(context.Request.Method) && !(isOperatorPath && HttpMethods.IsPatch(context.Request.Method) && mode == IdempotencyMode.Required))
+            || (!isApiPath && !isOperatorPath))
         {
             return false;
         }
@@ -320,12 +323,29 @@ public sealed partial class IdempotencyMiddleware(
         scope = null!;
 
         var user = context.User;
-        var tenantClaim = user.FindFirst("tid")?.Value ?? user.FindFirst("tenant_id")?.Value;
         var actorClaim = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
             ?? user.FindFirst("sub")?.Value;
 
-        if (!Guid.TryParse(tenantClaim, out var tenantId) || tenantId == Guid.Empty ||
-            !Guid.TryParse(actorClaim, out var actorId) || actorId == Guid.Empty)
+        if (!Guid.TryParse(actorClaim, out var actorId) || actorId == Guid.Empty)
+        {
+            return false;
+        }
+
+        if (context.Request.Path.StartsWithSegments("/operator/v1", StringComparison.OrdinalIgnoreCase))
+        {
+            scope = new IdempotencyScope(
+                Guid.Empty,
+                actorId,
+                key,
+                context.Request.Method.ToUpperInvariant(),
+                PathTemplate(context),
+                PrincipalType: "operator");
+
+            return true;
+        }
+
+        var tenantClaim = user.FindFirst("tid")?.Value ?? user.FindFirst("tenant_id")?.Value;
+        if (!Guid.TryParse(tenantClaim, out var tenantId) || tenantId == Guid.Empty)
         {
             return false;
         }

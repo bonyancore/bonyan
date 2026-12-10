@@ -1,4 +1,5 @@
 using Construction.Core.Core.Domain.CostCodes;
+using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Core.Domain.WorkPackages;
@@ -185,6 +186,8 @@ public sealed class CostPostgresFixture : IAsyncLifetime
 
         await using var db = new CoreDbContext(options, tenantContext);
 
+        var clientPartyId = SeedClientParty(db, tenant);
+
         var projectId = Guid.CreateVersion7();
         var project = Project.Create(
             projectId,
@@ -194,7 +197,7 @@ public sealed class CostPostgresFixture : IAsyncLifetime
             ProjectType.Commercial,
             "SAR",
             nameEn: "Reference project",
-            clientPartyId: Guid.CreateVersion7(),
+            clientPartyId: clientPartyId,
             plannedStartDate: new DateOnly(2026, 1, 1),
             plannedEndDate: new DateOnly(2026, 12, 31));
         db.Projects.Add(project);
@@ -266,6 +269,8 @@ public sealed class CostPostgresFixture : IAsyncLifetime
 
         await using var db = new CoreDbContext(options, tenantContext);
 
+        var clientPartyId = SeedClientParty(db, tenant);
+
         var projectId = Guid.CreateVersion7();
         var project = Project.Create(
             projectId,
@@ -275,7 +280,7 @@ public sealed class CostPostgresFixture : IAsyncLifetime
             ProjectType.Commercial,
             "SAR",
             nameEn: "Bulk reference project",
-            clientPartyId: Guid.CreateVersion7(),
+            clientPartyId: clientPartyId,
             plannedStartDate: new DateOnly(2026, 1, 1),
             plannedEndDate: new DateOnly(2026, 12, 31));
         db.Projects.Add(project);
@@ -356,6 +361,29 @@ public sealed class CostPostgresFixture : IAsyncLifetime
             .ToListAsync();
 
         return (project.Id, workPackage.Id, costCodes[0].Id, costCodes[1].Id);
+    }
+
+    /// <summary>
+    /// The project's client is a real Core party (COR-107 added the foreign key), so the fixture seeds
+    /// one instead of pointing the project at a random id that no longer exists.
+    /// </summary>
+    private static Guid SeedClientParty(CoreDbContext db, TenantId tenant)
+    {
+        var partyId = Guid.CreateVersion7();
+        var party = Party.Create(
+            partyId,
+            tenant,
+            "PTY-" + partyId.ToString("N")[^8..],
+            PartyKind.Company,
+            "client party",
+            "EG",
+            requiresReview: false,
+            nameAr: "طرف عميل",
+            nameEn: "Client party");
+
+        db.Parties.Add(party);
+
+        return partyId;
     }
 
     private static string WithDatabase(NpgsqlConnectionStringBuilder builder, string database)

@@ -50,6 +50,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("default_unit_code");
 
+                    b.Property<Guid?>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -98,6 +102,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ui")
+                        .HasColumnName("source");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -278,6 +289,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("default_purchase_unit_code");
 
+                    b.Property<Guid?>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
+
                     b.Property<bool>("IsCustomized")
                         .HasColumnType("boolean")
                         .HasColumnName("is_customized");
@@ -314,6 +329,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Property<string>("SeedKey")
                         .HasColumnType("text")
                         .HasColumnName("seed_key");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ui")
+                        .HasColumnName("source");
 
                     b.Property<string>("SpecTextAr")
                         .HasColumnType("text")
@@ -799,6 +821,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("governorate");
 
+                    b.Property<Guid?>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
+
                     b.Property<string>("LegalName")
                         .HasColumnType("text")
                         .HasColumnName("legal_name");
@@ -852,6 +878,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ui")
+                        .HasColumnName("source");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1430,6 +1463,49 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyScope", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("MaterialCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_category_id");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_party_scopes");
+
+                    b.HasIndex("PartyId")
+                        .HasDatabaseName("ix_party_scopes_party_id");
+
+                    b.HasIndex("TradeId")
+                        .HasDatabaseName("ix_party_scopes_trade_id");
+
+                    b.HasIndex("TenantId", "PartyId", "TradeId", "MaterialCategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_party_scopes_tenant_id_party_id_trade_id_material_category_");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "PartyId", "TradeId", "MaterialCategoryId"), false);
+
+                    b.ToTable("party_scopes", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_party_scopes_one_target", "(trade_id IS NULL) <> (material_category_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Projects.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1677,6 +1753,513 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Projects.ProjectAppliedTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at");
+
+                    b.Property<Guid>("AppliedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("applied_by");
+
+                    b.Property<int>("CreatedWpCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_wp_count");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<int>("SkippedWpCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("skipped_wp_count");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_project_applied_templates");
+
+                    b.HasIndex("TenantId", "TemplateId")
+                        .HasDatabaseName("ix_project_applied_templates_tenant_id_template_id");
+
+                    b.HasIndex("TenantId", "ProjectId", "AppliedAt")
+                        .HasDatabaseName("ix_project_applied_templates_tenant_id_project_id_applied_at");
+
+                    b.ToTable("project_applied_templates", "core");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Projects.ProjectReadinessCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CheckKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("check_key");
+
+                    b.Property<DateTimeOffset>("EvaluatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("evaluated_at");
+
+                    b.Property<string>("MessageCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message_code");
+
+                    b.Property<string>("Params")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("params");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("result");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("severity");
+
+                    b.Property<string>("StepKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("step_key");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_project_readiness_checks");
+
+                    b.HasIndex("TenantId", "ProjectId", "CheckKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_project_readiness_checks_tenant_project_key");
+
+                    b.ToTable("project_readiness_checks", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_project_readiness_checks_result", "result IN ('pass','fail','not_applicable')");
+
+                            t.HasCheckConstraint("ck_project_readiness_checks_severity", "severity IN ('blocker','warning')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Projects.ProjectSetupStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<Guid?>("CompletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("completed_by");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("SkipReason")
+                        .HasColumnType("text")
+                        .HasColumnName("skip_reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StepKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("step_key");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_project_setup_steps");
+
+                    b.HasIndex("TenantId", "ProjectId", "StepKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_project_setup_steps_tenant_project_step");
+
+                    b.ToTable("project_setup_steps", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_project_setup_steps_key", "step_key IN ('details','template','boq_budget','schedule','team','review')");
+
+                            t.HasCheckConstraint("ck_project_setup_steps_skip_reason", "status <> 'skipped' OR skip_reason IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_project_setup_steps_status", "status IN ('not_started','in_progress','complete','skipped')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Seeding.SeedRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at");
+
+                    b.Property<Guid?>("AppliedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("applied_by");
+
+                    b.Property<int>("AppliedRows")
+                        .HasColumnType("integer")
+                        .HasColumnName("applied_rows");
+
+                    b.Property<string>("SeedName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("seed_name");
+
+                    b.Property<int>("SeedVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("seed_version");
+
+                    b.Property<int>("SkippedCustomized")
+                        .HasColumnType("integer")
+                        .HasColumnName("skipped_customized");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("summary");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_seed_runs");
+
+                    b.HasIndex("TenantId", "SeedName", "SeedVersion")
+                        .HasDatabaseName("ix_seed_runs_tenant_id_seed_name_seed_version");
+
+                    b.ToTable("seed_runs", "core");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Trades.Trade", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DefaultProgressMethod")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("default_progress_method");
+
+                    b.Property<bool>("IsCustomized")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_customized");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<bool>("IsOptional")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_optional");
+
+                    b.Property<bool>("IsTimeRelated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_time_related");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("PrimaryUnitCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("primary_unit_code");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("SecondaryUnitCode")
+                        .HasColumnType("text")
+                        .HasColumnName("secondary_unit_code");
+
+                    b.Property<string>("SeedKey")
+                        .HasColumnType("text")
+                        .HasColumnName("seed_key");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TypicalMeasureText")
+                        .HasColumnType("text")
+                        .HasColumnName("typical_measure_text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trades");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_trades_tenant_id_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_trades_tenant_code");
+
+                    b.HasIndex("TenantId", "PrimaryUnitCode")
+                        .HasDatabaseName("ix_trades_tenant_id_primary_unit_code");
+
+                    b.HasIndex("TenantId", "SecondaryUnitCode")
+                        .HasDatabaseName("ix_trades_tenant_id_secondary_unit_code");
+
+                    b.ToTable("trades", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_trades_progress_method", "default_progress_method IN ('quantity','stage','milestone')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Trades.TradeTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DescriptionAr")
+                        .HasColumnType("text")
+                        .HasColumnName("description_ar");
+
+                    b.Property<string>("DescriptionEn")
+                        .HasColumnType("text")
+                        .HasColumnName("description_en");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsCustomized")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_customized");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_system");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("ProjectType")
+                        .HasColumnType("text")
+                        .HasColumnName("project_type");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("SeedKey")
+                        .HasColumnType("text")
+                        .HasColumnName("seed_key");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trade_templates");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_trade_templates_tenant_id_id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_trade_templates_tenant_code");
+
+                    b.ToTable("trade_templates", "core");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Trades.TradeTemplateItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CostCodeMode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("cost_code_mode");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IncludeByDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("include_by_default");
+
+                    b.Property<string>("ProgressMethodOverride")
+                        .HasColumnType("text")
+                        .HasColumnName("progress_method_override");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("scope");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trade_template_items");
+
+                    b.HasIndex("TenantId", "TradeId")
+                        .HasDatabaseName("ix_trade_template_items_tenant_id_trade_id");
+
+                    b.HasIndex("TenantId", "TemplateId", "TradeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_trade_template_items_tenant_template_trade");
+
+                    b.ToTable("trade_template_items", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_trade_template_items_cost_code_mode", "cost_code_mode IN ('trade_defaults','none')");
+
+                            t.HasCheckConstraint("ck_trade_template_items_progress_method", "progress_method_override IS NULL OR progress_method_override IN ('quantity','stage','milestone')");
+
+                            t.HasCheckConstraint("ck_trade_template_items_scope", "scope IN ('project','per_building','per_floor','per_zone_type_area')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Units.Unit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1704,6 +2287,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("dimension");
+
+                    b.Property<Guid?>("ImportBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_batch_id");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -1736,6 +2323,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ui")
+                        .HasColumnName("source");
 
                     b.Property<string>("SymbolAr")
                         .HasColumnType("text")
@@ -1940,6 +2534,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("status");
 
+                    b.Property<Guid?>("TemplateItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_item_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1963,11 +2561,17 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_work_packages");
 
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_work_packages_tenant_id_id");
+
                     b.HasIndex("ParentId")
                         .HasDatabaseName("ix_work_packages_parent_id");
 
                     b.HasIndex("ResponsibleUserId")
                         .HasDatabaseName("ix_work_packages_responsible_user_id");
+
+                    b.HasIndex("TemplateItemId")
+                        .HasDatabaseName("ix_work_packages_template_item_id");
 
                     b.HasIndex("ZoneId")
                         .HasDatabaseName("ix_work_packages_zone_id");
@@ -1986,6 +2590,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_work_packages_tenant_id_project_id_code");
 
+                    b.HasIndex("TenantId", "ProjectId", "TemplateItemId", "ZoneId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_work_packages_template_item_zone")
+                        .HasFilter("template_item_id IS NOT NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "ProjectId", "TemplateItemId", "ZoneId"), false);
+
                     b.HasIndex("TenantId", "ProjectId", "TradeId", "ZoneId")
                         .IsUnique()
                         .HasDatabaseName("ix_work_packages_tenant_id_project_id_trade_id_zone_id")
@@ -1999,6 +2610,41 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_work_packages_status", "status IN ('planned','active','on_hold','completed','archived')");
                         });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.WorkPackages.WorkPackageCostCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CostCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_code_id");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_default");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WorkPackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_package_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_package_cost_codes");
+
+                    b.HasIndex("TenantId", "CostCodeId")
+                        .HasDatabaseName("ix_work_package_cost_codes_tenant_id_cost_code_id");
+
+                    b.HasIndex("TenantId", "WorkPackageId", "CostCodeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_work_package_cost_codes_tenant_wp_code");
+
+                    b.ToTable("work_package_cost_codes", "core");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Zones.ProjectZone", b =>
@@ -2413,6 +3059,22 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_party_roles_parties_tenant_id_party_id");
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Parties.PartyScope", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_party_scopes_parties_party_id");
+
+                    b.HasOne("Construction.Core.Core.Domain.Trades.Trade", null)
+                        .WithMany()
+                        .HasForeignKey("TradeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_party_scopes_trades_trade_id");
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Projects.Project", b =>
                 {
                     b.HasOne("Construction.Core.Core.Domain.Parties.Party", null)
@@ -2426,6 +3088,84 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ConsultantPartyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_projects_consultant_party");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Projects.ProjectAppliedTemplate", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_applied_templates_projects_tenant_id_project_id");
+
+                    b.HasOne("Construction.Core.Core.Domain.Trades.TradeTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TemplateId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_applied_templates_trade_templates_tenant_id_templat");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Projects.ProjectReadinessCheck", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_readiness_checks_projects_tenant_id_project_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Projects.ProjectSetupStep", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_setup_steps_projects_tenant_id_project_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Trades.Trade", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PrimaryUnitCode")
+                        .HasPrincipalKey("TenantId", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trades_units_tenant_id_primary_unit_code");
+
+                    b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SecondaryUnitCode")
+                        .HasPrincipalKey("TenantId", "Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trades_units_tenant_id_secondary_unit_code");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Trades.TradeTemplateItem", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Trades.TradeTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TemplateId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_template_items_trade_templates_tenant_id_template_id");
+
+                    b.HasOne("Construction.Core.Core.Domain.Trades.Trade", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TradeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_template_items_trades_tenant_id_trade_id");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Units.Unit", b =>
@@ -2465,6 +3205,12 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_work_packages_work_packages_parent_id");
 
+                    b.HasOne("Construction.Core.Core.Domain.Trades.TradeTemplateItem", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_packages_trade_template_items_template_item_id");
+
                     b.HasOne("Construction.Core.Core.Domain.Zones.ProjectZone", null)
                         .WithMany()
                         .HasForeignKey("ZoneId")
@@ -2478,6 +3224,25 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_work_packages_projects_tenant_id_project_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.WorkPackages.WorkPackageCostCode", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.CostCodes.CostCode", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CostCodeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_package_cost_codes_cost_codes_tenant_id_cost_code_id");
+
+                    b.HasOne("Construction.Core.Core.Domain.WorkPackages.WorkPackage", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "WorkPackageId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_package_cost_codes_work_packages_tenant_id_work_packag");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Zones.ProjectZone", b =>

@@ -74,6 +74,24 @@ public sealed class PurchaseRequestTests
     }
 
     [Fact]
+    public void SubmitForApproval_RejectsHardBudgetBlock()
+    {
+        var request = PurchaseRequest.CreateFromSiteRequest(
+            Guid.CreateVersion7(), _tenantId, Guid.CreateVersion7(), "PR-0412",
+            Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "EGP",
+            "normal", null, BudgetReviewResult.HardBlock);
+        request.AddItem(PurchaseRequestItem.CreateFromSiteRequest(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), "Cement", new Quantity(5m, "EA"),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), new DateOnly(2027, 1, 15), 10m));
+
+        AssertViolation("procurement.purchase_request_budget_hard_block", () =>
+            request.SubmitForApproval(Guid.CreateVersion7(), Guid.CreateVersion7()));
+
+        Assert.Equal(PurchaseRequestStatus.Draft, request.Status);
+        Assert.Null(request.ApprovalInstanceId);
+    }
+
+    [Fact]
     public void CreateFromSiteRequestItem_AllowsMissingEstimateForDraft()
     {
         var item = PurchaseRequestItem.CreateFromSiteRequest(
@@ -83,6 +101,32 @@ public sealed class PurchaseRequestTests
         Assert.Equal(PurchaseRequestItemStatus.Open, item.Status);
         Assert.Null(item.EstimatedUnitPrice);
         Assert.Null(item.EstimatedAmount);
+    }
+
+    [Fact]
+    public void CreateManualItem_AllowsMissingEstimateForDraft()
+    {
+        var item = PurchaseRequestItem.CreateManual(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), "Cement", new Quantity(5m, "EA"),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), new DateOnly(2027, 1, 15));
+
+        Assert.Null(item.EstimatedUnitPrice);
+        Assert.Null(item.EstimatedAmount);
+    }
+
+    [Fact]
+    public void SubmitForApproval_RequiresAnEstimateForEveryLine()
+    {
+        var request = PurchaseRequest.CreateManual(
+            Guid.CreateVersion7(), _tenantId, Guid.CreateVersion7(), "PR-0413",
+            Guid.CreateVersion7(), "EGP");
+        request.AddItem(PurchaseRequestItem.CreateManual(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), "Cement", new Quantity(5m, "EA"),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), new DateOnly(2027, 1, 15)));
+
+        AssertViolation("procurement.purchase_request_estimate_invalid", () =>
+            request.SubmitForApproval(Guid.CreateVersion7(), Guid.CreateVersion7()));
+        Assert.Equal(PurchaseRequestStatus.Draft, request.Status);
     }
 
     [Fact]

@@ -129,13 +129,10 @@ public sealed class PlanModuleDefaultConfiguration : IEntityTypeConfiguration<Pl
 {
     public void Configure(EntityTypeBuilder<PlanModuleDefault> builder)
     {
-        builder.ToTable("plan_module_defaults", PlatformDbContext.Schema, t =>
-        {
-            t.HasCheckConstraint("ck_plan_module_defaults_plan", "plan_code IN ('starter', 'growth', 'enterprise')");
-        });
+        builder.ToTable("plan_module_defaults", PlatformDbContext.Schema);
 
         builder.HasKey(x => new { x.PlanCode, x.ModuleCode });
-        builder.Property(x => x.PlanCode).HasMaxLength(32).IsRequired();
+        builder.Property(x => x.PlanCode).HasMaxLength(64).IsRequired();
         builder.Property(x => x.ModuleCode).HasMaxLength(64).IsRequired();
         builder.Property(x => x.Included).IsRequired();
 
@@ -144,6 +141,11 @@ public sealed class PlanModuleDefaultConfiguration : IEntityTypeConfiguration<Pl
             .IsRequired()
             .HasColumnType("jsonb")
             .HasDefaultValueSql("'{}'::jsonb");
+
+        builder.HasOne<PlatformPlan>()
+            .WithMany()
+            .HasForeignKey(x => x.PlanCode)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<ModuleCatalogItem>()
             .WithMany()
