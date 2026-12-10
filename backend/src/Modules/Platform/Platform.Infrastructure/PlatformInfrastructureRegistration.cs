@@ -72,6 +72,7 @@ public static class PlatformInfrastructureRegistration
             .ValidateOnStart();
 
         services.AddScoped<Construction.Platform.Core.Domain.Identity.IPasswordHasher, Identity.Argon2idPasswordHasher>();
+        services.AddSingleton<Construction.Platform.Core.Domain.Identity.IPasswordPolicyValidator, Identity.PasswordPolicyValidator>();
         services.AddScoped<Construction.Platform.Core.Domain.Identity.ITokenService, Identity.JwtTokenService>();
         services.AddScoped<Construction.Platform.Core.Domain.Identity.IIdentityService, Identity.IdentityService>();
 

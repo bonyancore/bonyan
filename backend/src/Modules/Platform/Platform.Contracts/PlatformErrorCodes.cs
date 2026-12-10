@@ -123,6 +123,9 @@ public static class PlatformErrorCodes
     public const string TokenInvalid = "platform.token_invalid";
     public const string EmailDeliveryFailed = "platform.email_delivery_failed";
 
+    // Identity & Password Policy (PLT-106, Spec 01 §6.1 BR-PLT-06)
+    public const string PasswordPolicy = "platform.password_policy";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
         {
@@ -407,7 +410,10 @@ public static class PlatformErrorCodes
                 "رمز الدعوة غير صالح أو منتهي الصلاحية أو تم استخدامه مسبقاً."),
             [EmailDeliveryFailed] = (
                 "Invitation email delivery failed. Retry provisioning to re-send.",
-                "فشل إرسال بريد الدعوة. أعد محاولة التجهيز لإعادة الإرسال.")
+                "فشل إرسال بريد الدعوة. أعد محاولة التجهيز لإعادة الإرسال."),
+            [PasswordPolicy] = (
+                "The password does not meet the security policy requirements.",
+                "كلمة المرور لا تستوفي متطلبات سياسة الأمان.")
         };
 
     public static string English(string code) =>
