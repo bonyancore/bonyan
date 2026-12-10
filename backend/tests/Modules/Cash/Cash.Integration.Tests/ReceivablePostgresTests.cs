@@ -1,6 +1,7 @@
 using Construction.Cash.Core.Domain;
 using Construction.Cash.Infrastructure.Persistence;
 using Construction.Kernel;
+using Construction.Kernel.Tenancy;
 using Construction.Persistence.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -22,7 +23,9 @@ public sealed class ReceivablePostgresTests(CashPostgresFixture fixture) : IClas
                 n => n.MigrationsHistoryTable("__ef_migrations_history", CashDbContext.Schema))
             .UseSnakeCaseNamingConvention()
             .Options;
-        var ctx = new CashDbContext(options, new SettableTenantContext(tenantId));
+        var tenantContext = new SettableTenantContext();
+        tenantContext.SetTenant(new TenantId(tenantId));
+        var ctx = new CashDbContext(options, tenantContext);
         return ctx;
     }
 
