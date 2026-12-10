@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiRequest, configureApiAuth, serializeQuery } from "./client";
+import {
+  ApiError,
+  apiRequest,
+  configureApiAuth,
+  configureApiLocale,
+  configureApiProblemHandler,
+  serializeQuery,
+} from "./client";
 import { getApiBaseUrl } from "./config";
 import { openapiRequest } from "./openapi";
 
@@ -63,6 +70,8 @@ describe("apiRequest & openapiRequest", () => {
     vi.unstubAllGlobals();
     fetchMock.mockReset();
     configureApiAuth(() => null);
+    configureApiLocale(() => "ar");
+    configureApiProblemHandler(null);
   });
 
   it("calls GET /api/v1/platform/auth/me with typed OpenAPI wrapper", async () => {
@@ -154,5 +163,63 @@ describe("apiRequest & openapiRequest", () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(r1.data.ok).toBe(1);
     expect(r2.data.ok).toBe(2);
+  });
+
+  it("extracts ProblemDetails.code, Retry-After, and invokes global problem handler", async () => {
+    const onProblem = vi.fn();
+    configureApiProblemHandler(onProblem);
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          title: "Too Many Requests",
+          status: 429,
+          code: "platform.rate_limited",
+          detail: "Slow down",
+        }),
+        {
+          status: 429,
+          headers: {
+            "content-type": "application/problem+json",
+            "Retry-After": "42",
+          },
+        },
+      ),
+    );
+
+    let caught: unknown;
+    try {
+      await apiRequest("/test");
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    const apiErr = caught as ApiError;
+    expect(apiErr.code).toBe("platform.rate_limited");
+    expect(apiErr.retryAfter).toBe(42);
+    expect(apiErr.isRetryable).toBe(true);
+    expect(onProblem).toHaveBeenCalledWith(apiErr);
+  });
+
+  it("sends Idempotency-Key and Accept-Language headers", async () => {
+    configureApiLocale(() => "en");
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: "1" }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await apiRequest("/items", {
+      method: "POST",
+      body: { name: "Test" },
+      idempotent: "stable-key-123",
+    });
+
+    const [, init] = fetchMock.mock.calls[0];
+    const headers = init?.headers as Headers;
+    expect(headers.get("Idempotency-Key")).toBe("stable-key-123");
+    expect(headers.get("Accept-Language")).toBe("en");
   });
 });

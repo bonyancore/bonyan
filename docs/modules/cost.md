@@ -35,3 +35,27 @@ owner; only INSERT is granted to `app`).
 no total cost figure anywhere, by design (BR-X-02): a committed amount and a paid amount are different
 facts, not parts of a sum. Closing a period freezes the per-measure totals into
 `cost.period_snapshots.totals`.
+
+## Earned value (CST-204)
+
+`GET /api/v1/cost/earned-value?projectId=&statusDate=&workPackageId=` reads three real sources and
+calculates in one place:
+
+| Input | Source |
+|---|---|
+| BAC | the project's current approved budget (`cost.budgets` + lines) |
+| Actual % | the latest verified progress per work package on or before the status date (`cost.wp_progress_points`, filled only by `planning.progress.verified.v1`) |
+| AC | the `accrued` measure of `cost.cost_entries` up to the status date |
+
+EV = BAC × actual %, CV = EV − AC, CPI = EV / AC (null when AC = 0). PV, SV and SPI need the Planning
+schedule baseline curve, which is **not published yet**; they come back `null` and `missingInputs`
+names `schedule_baseline`. Do not substitute a frozen schedule or a fixture for it.
+
+`POST /api/v1/cost/earned-value/snapshots` stores the calculation for BR-CST-36: budget id and
+version, baseline id and version (null today), progress identity, both percentages, accrued cost,
+every result and `formulaVersion = ev-1.0`. The table is append-only and one row per project, work
+package, status date and formula version is enforced by a unique index.
+
+`GET /api/v1/cost/earned-value/s-curve?projectId=&from=&to=` returns one point per month end (plus the
+end date, at most 60). Amounts are omitted unless the caller holds `cost.budget.view_amounts`;
+every route requires `cost.budget.view`.

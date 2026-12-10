@@ -2,14 +2,20 @@ import type { ReactNode } from "react";
 
 type PageHeaderProps = {
   title: string;
+  subtitle?: string;
+  action?: ReactNode;
   actions?: ReactNode;
 };
 
-export function PageHeader({ title, actions }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, action, actions }: PageHeaderProps) {
+  const trailing = action ?? actions;
   return (
     <div className="flex flex-wrap items-end gap-4">
-      <h1 className="page-title">{title}</h1>
-      {actions && <div className="ms-auto flex gap-2">{actions}</div>}
+      <div>
+        <h1 className="page-title">{title}</h1>
+        {subtitle && <p className="mt-1 text-caption text-muted-foreground">{subtitle}</p>}
+      </div>
+      {trailing && <div className="ms-auto flex items-center gap-2">{trailing}</div>}
     </div>
   );
 }

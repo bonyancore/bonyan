@@ -12,20 +12,17 @@ namespace Construction.Cost.Integration.Tests.Http;
 /// Route and policy wiring for the budget endpoints, without seeding: every mapped route must be
 /// closed to anonymous callers (401), never 500, which is what a missing permission policy produces.
 /// </summary>
-public sealed class BudgetRouteWiringTests
+public sealed class BudgetRouteWiringTests(CostPostgresFixture fixture)
+    : IClassFixture<CostPostgresFixture>
 {
-    private static readonly string ConnectionString =
-        Environment.GetEnvironmentVariable("ConnectionStrings__Default")
-        ?? "Host=127.0.0.1;Port=5432;Database=construction;Username=app;Password=app_dev_pw";
-
-    private static WebApplicationFactory<Program> CreateFactory() =>
+    private WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
             builder.UseConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["ConnectionStrings:Default"] = ConnectionString
+                    ["ConnectionStrings:Default"] = fixture.AppBuilder().ConnectionString
                 }).Build());
         });
 
