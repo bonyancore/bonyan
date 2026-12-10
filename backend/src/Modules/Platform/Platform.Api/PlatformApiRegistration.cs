@@ -288,6 +288,7 @@ public static class PlatformApiRegistration
         // Spec 01 §7.2, §7.3 & §7.5; Spec 17 §4.4: Platform authentication, session, RBAC, project membership, audit, and entitlements endpoints
         // Spec 01 §7.2, §7.3 & §7.5: Platform authentication, session, RBAC, project membership, and audit endpoints
         Endpoints.AuthEndpoints.MapAuthEndpoints(endpoints);
+        Endpoints.UserEndpoints.MapUserEndpoints(endpoints);
         Endpoints.RbacEndpoints.MapRbacEndpoints(endpoints);
         Endpoints.ProjectMemberEndpoints.MapProjectMemberEndpoints(endpoints);
         Endpoints.AuditEndpoints.MapAuditEndpoints(endpoints);

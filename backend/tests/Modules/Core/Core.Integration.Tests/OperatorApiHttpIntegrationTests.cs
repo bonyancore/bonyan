@@ -1071,4 +1071,229 @@ public sealed class OperatorApiHttpIntegrationTests : IAsyncLifetime
             Assert.Equal(1L, reader.GetInt64(3));
         }
     }
+
+    [Fact]
+    public async Task TenantAdmin_EmployeeInvitation_Accept_Roles_And_CrossTenantIsolation_WorkEndToEnd()
+    {
+        var emailSender = new CapturingEmailSender();
+        await using var factory = CreateFactory(emailSender: emailSender);
+        using var client = factory.CreateClient();
+
+        // 1. Authenticate super_admin operator
+        var superEmail = "emp-op-" + Guid.NewGuid().ToString("N")[..6] + "@bonyan.example";
+        const string superPassword = "SuperOpPassword123!";
+        await using (var conn = new NpgsqlConnection(_adminConnStr))
+        {
+            await conn.OpenAsync();
+            using var hashScope = factory.Services.CreateScope();
+            var hasher = hashScope.ServiceProvider.GetRequiredService<Construction.Platform.Core.Domain.Identity.IPasswordHasher>();
+            var opId = Guid.CreateVersion7();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO platform.operator_users (id, email, full_name_en, password_hash, mfa_enabled, status, created_at, updated_at)
+                VALUES (@id, @email, 'Emp Op', @hash, false, 'active', NOW(), NOW());
+                INSERT INTO platform.operator_role_assignments (operator_user_id, role_code, created_at)
+                VALUES (@id, 'super_admin', NOW());
+                """;
+            cmd.Parameters.AddWithValue("id", opId);
+            cmd.Parameters.AddWithValue("email", superEmail);
+            cmd.Parameters.AddWithValue("hash", hasher.HashPassword(superPassword));
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var enrollResp = await client.PostAsJsonAsync("/operator/v1/auth/mfa/enroll", new OperatorMfaEnrollRequest(superEmail, superPassword));
+        Assert.Equal(HttpStatusCode.OK, enrollResp.StatusCode);
+        var enrolled = await enrollResp.Content.ReadFromJsonAsync<OperatorMfaEnrollResponse>(JsonOptions);
+        byte[] secretBytes;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var op = await db.OperatorUsers.AsNoTracking().FirstAsync(o => o.Id == enrolled!.OperatorId);
+            var key = new OperatorMfaOptions().ResolveAes256Key(scope.ServiceProvider.GetRequiredService<IHostEnvironment>());
+            secretBytes = TotpService.DecryptSecret(op.MfaSecretEnc!, key);
+        }
+
+        var step = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30;
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/operator/v1/auth/mfa/activate", new OperatorMfaActivateRequest(superEmail, superPassword, TotpService.ComputeTotp(secretBytes, step)))).StatusCode);
+        var loginResp = await client.PostAsJsonAsync("/operator/v1/auth/login", new OperatorLoginRequest(superEmail, superPassword, TotpService.ComputeTotp(secretBytes, step + 1)));
+        Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
+        var superToken = (await loginResp.Content.ReadFromJsonAsync<OperatorLoginResponse>(JsonOptions))!.AccessToken;
+
+        async Task<(Guid TenantId, string AdminToken)> ProvisionAndActivateAdminAsync(string prefix)
+        {
+            var tCode = prefix + "-" + Guid.NewGuid().ToString("N")[..8];
+            var aEmail = $"admin@{tCode}.example";
+            using var createReq = new HttpRequestMessage(HttpMethod.Post, "/operator/v1/tenants");
+            createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", superToken);
+            createReq.Headers.Add("Idempotency-Key", "emp-t-" + tCode);
+            createReq.Content = JsonContent.Create(new CreateTenantRequest(tCode, "شركة", "Co " + tCode, "starter", aEmail));
+            var createResp = await client.SendAsync(createReq);
+            Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+            var created = await createResp.Content.ReadFromJsonAsync<CreateTenantResponse>(JsonOptions);
+
+            // Verify initial tenant_admin starts in 'invited' status
+            await using (var conn = new NpgsqlConnection(_adminConnStr))
+            {
+                await conn.OpenAsync();
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = "SELECT status FROM platform.users WHERE id = @uid";
+                cmd.Parameters.AddWithValue("uid", created!.AdminUserId);
+                Assert.Equal("invited", (string?)await cmd.ExecuteScalarAsync());
+            }
+
+            Assert.True(emailSender.Sent.TryDequeue(out var adminMail));
+            var plain = adminMail.PlainTextBody!;
+            var tok = Uri.UnescapeDataString(plain[(plain.IndexOf("#token=", StringComparison.Ordinal) + 7)..].Trim());
+            var accResp = await client.PostAsJsonAsync("/api/v1/platform/invitations/accept", new AcceptInvitationRequest(tok, "Strong-Admin-Pass-9x!2"));
+            Assert.Equal(HttpStatusCode.OK, accResp.StatusCode);
+            var accBody = await accResp.Content.ReadFromJsonAsync<AuthTokenResponse>(JsonOptions);
+            Assert.Equal("active", accBody!.User!.Status);
+            return (created.TenantId, accBody.AccessToken);
+        }
+
+        // 2. Provision Tenant A and Tenant B, and activate both initial tenant_admins
+        var (tenantAId, adminAToken) = await ProvisionAndActivateAdminAsync("empa");
+        var (tenantBId, adminBToken) = await ProvisionAndActivateAdminAsync("empb");
+
+        // 3. Unauthenticated caller cannot invite -> 401
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync("/api/v1/platform/users", new InviteUserRequest("unauth@example.com", FullNameEn: "No Auth", RoleCodes: ["project_manager"]))).StatusCode);
+
+        // 4. Tenant A admin invites employee with role 'project_manager'
+        var empEmail = $"emp-{Guid.NewGuid():N}@empa.example";
+        Guid empUserId;
+        using (var invReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/platform/users"))
+        {
+            invReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminAToken);
+            invReq.Content = JsonContent.Create(new InviteUserRequest(
+                Email: empEmail,
+                FullNameAr: "مهندس مشروع",
+                FullNameEn: "Project Engineer",
+                JobTitle: "PM",
+                Locale: "en",
+                RoleCodes: ["project_manager"]));
+            var invResp = await client.SendAsync(invReq);
+            Assert.Equal(HttpStatusCode.Created, invResp.StatusCode);
+            var empProfile = await invResp.Content.ReadFromJsonAsync<UserProfileResponse>(JsonOptions);
+            Assert.NotNull(empProfile);
+            Assert.Equal(tenantAId, empProfile!.TenantId);
+            Assert.Equal("invited", empProfile.Status);
+            Assert.Contains("project_manager", empProfile.Roles!);
+            empUserId = empProfile.Id;
+        }
+
+        Assert.True(emailSender.Sent.TryDequeue(out var empMail1));
+        Assert.Equal(empEmail, empMail1.To);
+        var empPlain1 = empMail1.PlainTextBody!;
+        var empToken1 = Uri.UnescapeDataString(empPlain1[(empPlain1.IndexOf("#token=", StringComparison.Ordinal) + 7)..].Trim());
+
+        // 5. Duplicate email (even from Tenant B admin!) is rejected with 409 platform.user_email_taken
+        using (var dupReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/platform/users"))
+        {
+            dupReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminBToken);
+            dupReq.Content = JsonContent.Create(new InviteUserRequest(empEmail, FullNameEn: "Cross Tenant Dup", RoleCodes: ["project_manager"]));
+            var dupResp = await client.SendAsync(dupReq);
+            Assert.Equal(HttpStatusCode.Conflict, dupResp.StatusCode);
+        }
+
+        // 6. Cross-tenant isolation: Tenant B admin cannot see Tenant A's employee or resend their invitation
+        using (var listBReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/platform/users"))
+        {
+            listBReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminBToken);
+            var listBResp = await client.SendAsync(listBReq);
+            Assert.Equal(HttpStatusCode.OK, listBResp.StatusCode);
+            var listBBody = await listBResp.Content.ReadAsStringAsync();
+            Assert.DoesNotContain(empEmail, listBBody, StringComparison.OrdinalIgnoreCase);
+        }
+
+        using (var resendBReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/platform/users/{empUserId}/resend-invitation"))
+        {
+            resendBReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminBToken);
+            var resendBResp = await client.SendAsync(resendBReq);
+            Assert.Equal(HttpStatusCode.NotFound, resendBResp.StatusCode);
+        }
+
+        // 7. Tenant A admin resends invitation -> revokes empToken1 and issues empToken2
+        using (var resendAReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/platform/users/{empUserId}/resend-invitation"))
+        {
+            resendAReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminAToken);
+            Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(resendAReq)).StatusCode);
+        }
+
+        Assert.True(emailSender.Sent.TryDequeue(out var empMail2));
+        var empPlain2 = empMail2.PlainTextBody!;
+        var empToken2 = Uri.UnescapeDataString(empPlain2[(empPlain2.IndexOf("#token=", StringComparison.Ordinal) + 7)..].Trim());
+        Assert.NotEqual(empToken1, empToken2);
+
+        // Revoked token (empToken1) and unknown token must be rejected with 400 platform.token_invalid
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/v1/platform/invitations/accept", new AcceptInvitationRequest(empToken1, "Strong-Emp-Pass-9x!2"))).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/v1/platform/invitations/accept", new AcceptInvitationRequest("non-existent-token-xyz", "Strong-Emp-Pass-9x!2"))).StatusCode);
+
+        // 8. Expired invitation token must be rejected with 400 and leave user 'invited'
+        var expiredRawToken = Construction.Platform.Core.Domain.Identity.UserInvitation.GenerateRawToken();
+        var expiredHash = Construction.Platform.Core.Domain.Identity.UserInvitation.HashToken(expiredRawToken);
+        await using (var conn = new NpgsqlConnection(_adminConnStr))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO platform.user_invitations (id, tenant_id, user_id, token_hash, channel, expires_at, sent_count, created_at)
+                VALUES (@id, @tid, @uid, @hash, 'email', NOW() - INTERVAL '1 hour', 3, NOW() - INTERVAL '8 days');
+                """;
+            cmd.Parameters.AddWithValue("id", Guid.CreateVersion7());
+            cmd.Parameters.AddWithValue("tid", tenantAId);
+            cmd.Parameters.AddWithValue("uid", empUserId);
+            cmd.Parameters.AddWithValue("hash", expiredHash);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/v1/platform/invitations/accept", new AcceptInvitationRequest(expiredRawToken, "Strong-Emp-Pass-9x!2"))).StatusCode);
+
+        // 9. Password policy enforced on employee acceptance (422 platform.password_policy)
+        var weakEmpResp = await client.PostAsJsonAsync(
+            "/api/v1/platform/invitations/accept",
+            new AcceptInvitationRequest(empToken2, "1234567890"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, weakEmpResp.StatusCode);
+
+        // 10. Valid password accepts invitation -> Active user, single-use replay blocked
+        var empAcceptResp = await client.PostAsJsonAsync(
+            "/api/v1/platform/invitations/accept",
+            new AcceptInvitationRequest(empToken2, "Strong-Emp-Pass-9x!2"));
+        Assert.Equal(HttpStatusCode.OK, empAcceptResp.StatusCode);
+        var empTokens = await empAcceptResp.Content.ReadFromJsonAsync<AuthTokenResponse>(JsonOptions);
+        Assert.Equal("active", empTokens!.User!.Status);
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/v1/platform/invitations/accept", new AcceptInvitationRequest(empToken2, "Strong-Emp-Pass-9x!2"))).StatusCode);
+
+        // 11. Employee authenticates via /auth/login, sees Tenant A role & permissions, and is denied platform.user.manage (403)
+        var empLoginResp = await client.PostAsJsonAsync("/api/v1/platform/auth/login", new LoginRequest(empEmail, "Strong-Emp-Pass-9x!2"));
+        Assert.Equal(HttpStatusCode.OK, empLoginResp.StatusCode);
+        var empLoginTokens = await empLoginResp.Content.ReadFromJsonAsync<AuthTokenResponse>(JsonOptions);
+
+        using (var permsReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/platform/me/permissions"))
+        {
+            permsReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", empLoginTokens!.AccessToken);
+            var permsResp = await client.SendAsync(permsReq);
+            Assert.Equal(HttpStatusCode.OK, permsResp.StatusCode);
+            var permsBody = await permsResp.Content.ReadFromJsonAsync<MePermissionsResponse>(JsonOptions);
+            Assert.Equal(tenantAId, permsBody!.TenantId);
+            Assert.Contains("project_manager", permsBody.Roles);
+        }
+
+        using (var unauthInviteReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/platform/users"))
+        {
+            unauthInviteReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", empLoginTokens!.AccessToken);
+            unauthInviteReq.Content = JsonContent.Create(new InviteUserRequest("another@empa.example", FullNameEn: "Unauth", RoleCodes: ["project_manager"]));
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(unauthInviteReq)).StatusCode);
+        }
+    }
 }
