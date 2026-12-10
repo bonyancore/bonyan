@@ -1,281 +1,288 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Check, Plus, RefreshCw, Shield, Trash2 } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Check, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  useCreateRole,
-  useDeleteRole,
-  usePermissionsCatalogue,
-  useRolesList,
-} from "./queries";
-import type { RolePermissionEntry, RoleSummary } from "./api";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { InfoBanner } from "@/components/ui/info-banner";
+import { MatrixTable, type MatrixColumn, type MatrixRow } from "@/components/ui/matrix-table";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useActiveProject } from "@/features/projects/active-project";
+import { PERMISSIONS, useCan } from "@/features/authorization";
+import { useModuleReadOnly } from "@/features/entitlements";
+import { resolveErrorKey } from "@/lib/api/errors";
+import type { RoleSummary } from "./api";
+import { computeRoleCapabilities, type CapabilityGroupKey } from "./capability-groups";
+import { useCreateRole, usePermissionsCatalogue, useRoleDetailsMap, useRoles } from "./queries";
 import { RoleEditorDrawer } from "./role-editor-drawer";
-
-function getPermissionCode(entry: RolePermissionEntry): string {
-  if (typeof entry === "string") return entry;
-  return entry.code ?? entry.permissionCode ?? "";
-}
-
-function hasModuleAccess(
-  role: RoleSummary,
-  moduleName: string,
-  modulePermissionCodes: Set<string>,
-): boolean {
-  const perms = role.permissions ?? [];
-  return perms.some((entry) => {
-    const code = getPermissionCode(entry);
-    if (code === "*") return true;
-    if (typeof entry !== "string" && entry.module?.toLowerCase() === moduleName.toLowerCase()) {
-      return true;
-    }
-    if (modulePermissionCodes.has(code)) return true;
-    return code.toLowerCase().startsWith(`${moduleName.toLowerCase()}.`);
-  });
-}
 
 export function RolesAdmin() {
   const t = useTranslations("roles");
+  const tNav = useTranslations("nav");
+  const tCommon = useTranslations("common");
+  const tErrors = useTranslations("errors");
   const locale = useLocale();
-  const rolesQuery = useRolesList();
-  const permissionsQuery = usePermissionsCatalogue();
-  const createRole = useCreateRole();
-  const deleteRole = useDeleteRole();
+  const { activeProject } = useActiveProject();
+  const canManage = useCan(PERMISSIONS.ROLE_MANAGE);
+  const isReadOnly = useModuleReadOnly();
 
-  const getRoleDisplayName = (role: RoleSummary) =>
-    locale === "ar"
-      ? (role.nameAr ?? role.nameEn ?? role.name ?? role.code ?? role.id)
-      : (role.nameEn ?? role.nameAr ?? role.name ?? role.code ?? role.id);
+  const { data: roles = [], isLoading, isError, error, refetch } = useRoles();
+  const { data: catalogue = [] } = usePermissionsCatalogue();
 
-  const [name, setName] = useState("");
+  const internalRoles = useMemo(
+    () => roles.filter((r) => r.audience?.toLowerCase() !== "external"),
+    [roles],
+  );
+  const roleDetailsMap = useRoleDetailsMap(internalRoles.map((r) => r.id));
+
+  const [selectedRole, setSelectedRole] = useState<RoleSummary | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [nameAr, setNameAr] = useState("");
+  const [nameEn, setNameEn] = useState("");
   const [description, setDescription] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [editingRole, setEditingRole] = useState<RoleSummary | null>(null);
+  const [cloneFrom, setCloneFrom] = useState("");
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  const createRole = useCreateRole();
+
+  const openCreateDialog = (prefillCloneCode = "") => {
+    setCode("");
+    setNameAr("");
+    setNameEn("");
+    setDescription("");
+    setCloneFrom(prefillCloneCode);
+    setCreateError(null);
+    setCreateOpen(true);
+  };
 
   const handleCreate = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    const slug =
-      trimmed
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_|_$/g, "") || `role_${Date.now()}`;
-    const code = `custom.${slug}`;
-    await createRole.mutateAsync({
-      code,
-      nameAr: trimmed,
-      nameEn: trimmed,
-      description: description.trim() || undefined,
-    });
-    setName("");
-    setDescription("");
-    setShowForm(false);
+    setCreateError(null);
+    try {
+      const created = await createRole.mutateAsync({
+        code: code.trim(),
+        nameAr: nameAr.trim(),
+        nameEn: nameEn.trim() || nameAr.trim(),
+        description: description.trim() || null,
+        cloneFrom: cloneFrom || null,
+      });
+      setCreateOpen(false);
+      setSelectedRole(created);
+    } catch (err) {
+      setCreateError(tErrors(resolveErrorKey(err)));
+    }
   };
 
-  const roles = rolesQuery.data ?? [];
-  const catalogue = permissionsQuery.data ?? [];
+  const columns: MatrixColumn<CapabilityGroupKey>[] = [
+    { key: "approvals", label: t("colApprovals") },
+    { key: "costs", label: t("colCosts") },
+    { key: "procurement", label: t("colProcurement") },
+    { key: "site", label: t("colSite") },
+  ];
 
-  const moduleColumns = Array.from(
-    catalogue.reduce((map, perm) => {
-      const mod = perm.module?.trim() || perm.code?.split(".")[0] || "general";
-      if (!map.has(mod)) {
-        map.set(mod, new Set<string>());
+  const rows: MatrixRow<RoleSummary, CapabilityGroupKey>[] = internalRoles.map((role) => {
+    const detail = roleDetailsMap.get(role.id);
+    const grantedCodes = (detail?.permissions ?? role.permissions ?? []).map(
+      (p) => p.permissionCode,
+    );
+    const caps = computeRoleCapabilities(grantedCodes, catalogue);
+    const displayName =
+      locale === "ar"
+        ? role.nameAr || role.nameEn || role.code
+        : role.nameEn || role.nameAr || role.code;
+    const isSystem = role.kind?.toLowerCase() === "system";
+
+    const renderCell = (groupKey: CapabilityGroupKey) => {
+      const cap = caps[groupKey];
+      if (!cap.granted) {
+        return <span className="text-muted-foreground">—</span>;
       }
-      if (perm.code) {
-        map.get(mod)!.add(perm.code);
-      }
-      return map;
-    }, new Map<string, Set<string>>()),
-  ).map(([name, codes]) => ({ name, codes }));
+      return (
+        <span
+          title={t("permissionCountTooltip", { count: cap.count })}
+          className="inline-flex justify-center"
+        >
+          <StatusChip tone="ok">
+            <Check className="size-3.5" aria-hidden />
+            {t("yes")}
+          </StatusChip>
+        </span>
+      );
+    };
+
+    return {
+      id: role.id,
+      data: role,
+      onClick: (r) => setSelectedRole(r),
+      label: (
+        <div className="flex flex-wrap items-center gap-2">
+          <span>{displayName}</span>
+          <StatusChip tone={isSystem ? "neutral" : "primary"}>
+            {isSystem ? t("systemBadge") : t("customBadge")}
+          </StatusChip>
+        </div>
+      ),
+      cells: {
+        approvals: renderCell("approvals"),
+        costs: renderCell("costs"),
+        procurement: renderCell("procurement"),
+        site: renderCell("site"),
+      },
+    };
+  });
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-end">
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => setShowForm((prev) => !prev)}
-        >
-          <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
-          {t("newRole")}
-        </Button>
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
+          <span>{tNav("system")}</span>
+          {activeProject?.code ? (
+            <>
+              <span>/</span>
+              <span className="num font-mono">{activeProject.code}</span>
+            </>
+          ) : null}
+        </div>
+        <PageHeader
+          title={t("title")}
+          subtitle={t("subtitle")}
+          action={
+            canManage && !isReadOnly ? (
+              <Button onClick={() => openCreateDialog("")}>{t("newRole")}</Button>
+            ) : null
+          }
+        />
       </div>
 
-      {showForm ? (
-        <Card className="border border-border bg-card p-5">
-          <form onSubmit={handleCreate} className="space-y-3">
-            <div>
-              <label
-                htmlFor="role-name"
-                className="mb-1 block text-caption font-medium text-foreground"
-              >
-                {t("nameLabel")}
-              </label>
-              <input
-                id="role-name"
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t("namePlaceholder")}
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-ui text-foreground focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="role-description"
-                className="mb-1 block text-caption font-medium text-foreground"
-              >
-                {t("descriptionLabel")}
-              </label>
-              <input
-                id="role-description"
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder={t("descriptionPlaceholder")}
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-ui text-foreground focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowForm(false)}
-              >
-                {t("cancel")}
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={createRole.isPending || !name.trim()}
-              >
-                {createRole.isPending ? t("creating") : t("create")}
-              </Button>
-            </div>
-          </form>
-        </Card>
-      ) : null}
-
-      {rolesQuery.isLoading ? (
-        <Card className="border border-border bg-card p-6">
-          <div className="mb-4 h-6 w-44 animate-pulse rounded bg-sand-200" />
-          <div className="space-y-3">
-            {[1, 2, 3, 4].map((row) => (
-              <div key={row} className="h-10 w-full animate-pulse rounded bg-sand-200" />
-            ))}
-          </div>
-        </Card>
-      ) : rolesQuery.isError ? (
-        <Card className="border border-danger-700/30 bg-danger-100 p-6 text-center">
-          <p className="text-caption text-danger-900">{t("loadError")}</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-3"
-            onClick={() => void rolesQuery.refetch()}
-          >
-            <RefreshCw className="me-1.5 h-4 w-4" aria-hidden="true" />
-            {t("retry")}
-          </Button>
-        </Card>
-      ) : roles.length === 0 ? (
-        <Card className="border border-border bg-card p-8 text-center">
-          <Shield className="mx-auto mb-2 h-8 w-8 text-muted-foreground" aria-hidden="true" />
-          <p className="text-ui font-medium text-foreground">{t("emptyTitle")}</p>
-          <p className="mt-1 text-caption text-muted-foreground">{t("emptyDescription")}</p>
-        </Card>
+      {isLoading ? (
+        <Card className="h-64 animate-pulse p-6" />
+      ) : isError ? (
+        <InfoBanner
+          tone="danger"
+          action={
+            <Button size="sm" variant="outline" onClick={() => refetch()}>
+              {t("retry")}
+            </Button>
+          }
+        >
+          {tErrors(resolveErrorKey(error))}
+        </InfoBanner>
+      ) : internalRoles.length === 0 ? (
+        <EmptyState
+          title={t("emptyTitle")}
+          description={t("emptyDescription")}
+          action={
+            canManage && !isReadOnly ? (
+              <Button onClick={() => openCreateDialog("")}>{t("newRole")}</Button>
+            ) : null
+          }
+        />
       ) : (
-        <Card className="overflow-hidden border border-border bg-card p-6">
-          <h2 className="mb-4 text-h2 text-foreground">{t("matrixTitle")}</h2>
-
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-start">
-              <thead>
-                <tr className="border-b border-border text-caption font-medium text-muted-foreground">
-                  <th className="py-3 pe-4 text-start font-medium" />
-                  {moduleColumns.map((col) => (
-                    <th key={col.name} className="px-4 py-3 text-center font-medium capitalize">
-                      {col.name}
-                    </th>
-                  ))}
-                  <th className="w-10 py-3 ps-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {roles.map((role) => (
-                  <tr
-                    key={role.id}
-                    onClick={() => setEditingRole(role)}
-                    className="cursor-pointer transition-colors hover:bg-hover/40"
-                  >
-                    <td className="py-4 pe-4 text-ui font-semibold text-foreground">
-                      <div className="flex items-center gap-2">
-                        <span>{getRoleDisplayName(role)}</span>
-                        {role.isSystem ? (
-                          <span className="rounded bg-sand-200 px-1.5 py-0.5 text-micro font-normal text-ink-700">
-                            {t("systemBadge")}
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                    {moduleColumns.map((col) => {
-                      const allowed = hasModuleAccess(role, col.name, col.codes);
-                      return (
-                        <td key={col.name} className="px-4 py-4 text-center">
-                          {allowed ? (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-ok-100 px-2.5 py-0.5 text-caption font-medium text-ok-800">
-                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                              {t("yes")}
-                            </span>
-                          ) : (
-                            <span className="text-caption text-muted-foreground">–</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                    <td className="py-4 ps-2 text-end">
-                      {!role.isSystem ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={t("deleteRole")}
-                          disabled={deleteRole.isPending}
-                          onClick={() => deleteRole.mutate(role.id)}
-                        >
-                          <Trash2 className="h-4 w-4 text-danger-700" aria-hidden="true" />
-                        </Button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <MatrixTable
+          title={t("matrixTitle")}
+          rowHeaderLabel={t("colRole")}
+          columns={columns}
+          rows={rows}
+          caption={t("matrixTitle")}
+        />
       )}
 
-      {editingRole ? (
-        <RoleEditorDrawer
-          key={editingRole.id}
-          role={editingRole}
-          roleDisplayName={getRoleDisplayName(editingRole)}
-          catalogue={catalogue}
-          onClose={() => setEditingRole(null)}
-        />
-      ) : null}
+      <InfoBanner tone="warn">{t("securityNote")}</InfoBanner>
 
-      <div className="rounded-lg border border-warn-700/20 bg-warn-100 px-4 py-3 text-caption text-warn-900">
-        {t("securityNote")}
-      </div>
+      <RoleEditorDrawer
+        role={selectedRole}
+        open={Boolean(selectedRole)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedRole(null);
+        }}
+        onCloneRole={(sourceCode) => openCreateDialog(sourceCode)}
+      />
+
+      <Dialog.Root open={createOpen} onOpenChange={setCreateOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-ink-950/40 backdrop-blur-[1px]" />
+          <Dialog.Content className="fixed start-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-card p-6 text-card-foreground shadow-lg outline-none rtl:translate-x-1/2">
+            <div className="flex items-start justify-between gap-4">
+              <Dialog.Title className="text-h2 text-foreground">
+                {t("newRole")}
+              </Dialog.Title>
+              <Dialog.Close
+                aria-label={tCommon("cancel")}
+                className="rounded-md p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground"
+              >
+                <X className="size-4" aria-hidden />
+              </Dialog.Close>
+            </div>
+
+            <form onSubmit={handleCreate} className="mt-4 space-y-4">
+              {createError ? <InfoBanner tone="danger">{createError}</InfoBanner> : null}
+
+              <Field id="role-code" label={t("codeLabel")} required>
+                <Input
+                  id="role-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="site_accountant"
+                  required
+                />
+              </Field>
+              <Field id="role-name-ar" label={t("nameArLabel")} required>
+                <Input
+                  id="role-name-ar"
+                  value={nameAr}
+                  onChange={(e) => setNameAr(e.target.value)}
+                  placeholder={t("namePlaceholder")}
+                  required
+                />
+              </Field>
+              <Field id="role-name-en" label={t("nameEnLabel")}>
+                <Input
+                  id="role-name-en"
+                  value={nameEn}
+                  onChange={(e) => setNameEn(e.target.value)}
+                />
+              </Field>
+              <Field id="role-desc" label={t("descriptionLabel")}>
+                <Textarea
+                  id="role-desc"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder={t("descriptionPlaceholder")}
+                />
+              </Field>
+              <Field id="role-clone" label={t("cloneFromLabel")}>
+                <Select
+                  id="role-clone"
+                  value={cloneFrom}
+                  onChange={(e) => setCloneFrom(e.target.value)}
+                >
+                  <option value="">{t("noClone")}</option>
+                  {internalRoles.map((r) => (
+                    <option key={r.id} value={r.code}>
+                      {locale === "ar" ? r.nameAr || r.code : r.nameEn || r.code}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setCreateOpen(false)}>
+                  {t("cancel")}
+                </Button>
+                <Button type="submit" disabled={createRole.isPending}>
+                  {createRole.isPending ? t("creating") : t("create")}
+                </Button>
+              </div>
+            </form>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }

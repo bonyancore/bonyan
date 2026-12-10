@@ -19,6 +19,26 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+      {
+        source: "/:locale/operator/:path*",
+        headers: [{ key: "Referrer-Policy", value: "same-origin" }],
+      },
+      {
+        source: "/api/operator/:path*",
+        headers: [{ key: "Referrer-Policy", value: "same-origin" }],
+      },
+    ];
+  },
 };
 
 export default withNextIntl(nextConfig);

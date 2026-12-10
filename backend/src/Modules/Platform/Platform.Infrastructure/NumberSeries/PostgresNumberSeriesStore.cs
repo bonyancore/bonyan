@@ -316,6 +316,7 @@ public sealed class PostgresNumberSeriesStore : INumberSeriesStore
                 ('PR',  'طلب شراء',              'Purchase Request',            'PR',  4, 'tenant',  '{prefix}-{seq}'),
                 ('VO',  'أمر تغيير',             'Variation Order',             'VO',  2, 'tenant',  '{prefix}-{seq}'),
                 ('PA',  'طلب دفع',               'Payment Application',         'PA',  2, 'project', '{prefix}-{seq}'),
+                ('PAY', 'دفعة',                  'Payment Batch',               'PAY', 4, 'tenant',  '{prefix}-{seq}'),
                 ('RFQ', 'طلب عرض سعر',           'Request for Quotation',       'RFQ', 4, 'tenant',  '{prefix}-{seq}'),
                 ('GRN', 'إذن استلام',            'Goods Receipt Note',          'GRN', 4, 'tenant',  '{prefix}-{seq}'),
                 ('INV', 'فاتورة',                'Invoice',                     'INV', 4, 'tenant',  '{prefix}-{seq}'),

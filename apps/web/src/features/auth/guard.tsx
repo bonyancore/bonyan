@@ -44,7 +44,7 @@ export function RequirePermission({
   permission,
   children,
 }: {
-  permission: string;
+  permission: string | readonly string[];
   children: ReactNode;
 }) {
   const { can, isLoading } = useAuth();
@@ -54,7 +54,11 @@ export function RequirePermission({
     return null;
   }
 
-  if (!can(permission)) {
+  const allowed = Array.isArray(permission)
+    ? permission.some((p) => can(p))
+    : can(permission as string);
+
+  if (!allowed) {
     return (
       <div
         role="alert"

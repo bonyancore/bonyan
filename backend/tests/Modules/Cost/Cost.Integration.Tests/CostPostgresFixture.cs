@@ -152,6 +152,10 @@ public sealed class CostPostgresFixture : IAsyncLifetime
             return Task.CompletedTask;
         }
 
+        // The integration suite creates a fresh database per test class. Release idle pooled
+        // connections before dropping it so sequential fixtures do not exhaust PostgreSQL's
+        // server-wide connection limit.
+        NpgsqlConnection.ClearAllPools();
         return DropAsync();
     }
 

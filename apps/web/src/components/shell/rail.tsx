@@ -1,13 +1,16 @@
+"use client";
+
 import { useLocale, useTranslations } from "next-intl";
+import { getUserDisplayName, useAuthStore } from "@/features/auth/store";
 import { Link } from "@/i18n/navigation";
-import type { Locale } from "@/i18n/locales";
-import { user } from "@/mocks/session";
 import { RailNav } from "./rail-nav";
 
 export function Rail() {
   const t = useTranslations("meta");
-  const locale = useLocale() as Locale;
-  const name = user.name[locale];
+  const locale = useLocale();
+  const user = useAuthStore((s) => s.user);
+  const name = getUserDisplayName(user, locale) || t("appName");
+  const initial = name.trim().charAt(0).toUpperCase() || "B";
 
   return (
     <aside className="sticky top-0 flex h-dvh w-22 shrink-0 flex-col items-center gap-4 bg-sidebar py-5">
@@ -24,9 +27,10 @@ export function Rail() {
       <span
         role="img"
         aria-label={name}
+        title={name}
         className="mt-auto grid size-10 place-items-center rounded-full bg-accent text-[15px] font-bold text-accent-foreground"
       >
-        {name[0]}
+        {initial}
       </span>
     </aside>
   );

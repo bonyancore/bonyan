@@ -4,8 +4,10 @@ import { getTranslations } from "next-intl/server";
 import { ComingSoon } from "@/components/shell/coming-soon";
 import { PageHeader } from "@/components/shell/page-header";
 import { systemTabs } from "@/config/navigation";
+import { ApprovalsPolicies } from "@/features/approvals/approvals-policies";
+import { AuditLogAdmin } from "@/features/audit/audit-log-admin";
+import { RequirePermission } from "@/features/auth/guard";
 import { NotificationsInbox } from "@/features/notifications/notifications-inbox";
-import { OperatorConsole } from "@/features/operator/operator-console";
 import { RolesAdmin } from "@/features/roles/roles-admin";
 import { UserRolesAdmin } from "@/features/roles/user-roles-admin";
 
@@ -22,20 +24,46 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
   if (!tab) notFound();
   const t = await getTranslations("system");
 
+  if (tab.slug === "roles") {
+    return (
+      <RequirePermission permission={tab.permission!}>
+        <RolesAdmin />
+      </RequirePermission>
+    );
+  }
+
+  if (tab.slug === "approvals") {
+    return (
+      <RequirePermission permission={tab.permission!}>
+        <ApprovalsPolicies />
+      </RequirePermission>
+    );
+  }
+
+  if (tab.slug === "notifications") {
+    return <NotificationsInbox />;
+  }
+
+  if (tab.slug === "audit") {
+    return (
+      <RequirePermission permission={tab.permission!}>
+        <AuditLogAdmin />
+      </RequirePermission>
+    );
+  }
+
+  if (tab.slug === "users") {
+    return (
+      <RequirePermission permission={tab.permission!}>
+        <UserRolesAdmin />
+      </RequirePermission>
+    );
+  }
+
   return (
     <>
       <PageHeader title={t(tab.key)} />
-      {tab.slug === "roles" ? (
-        <RolesAdmin />
-      ) : tab.slug === "notifications" ? (
-        <NotificationsInbox />
-      ) : tab.slug === "users" ? (
-        <UserRolesAdmin />
-      ) : tab.slug === "operator" ? (
-        <OperatorConsole />
-      ) : (
-        <ComingSoon />
-      )}
+      <ComingSoon />
     </>
   );
 }
