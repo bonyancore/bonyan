@@ -1,89 +1,145 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuthStore } from "@/features/auth/store";
+import { tenantQueryKey } from "@/features/tenancy";
 import {
   assignUserRoles,
   createRole,
   deleteRole,
   fetchPermissionsCatalogue,
+  fetchRoleDetail,
   fetchRoles,
+  fetchUserRoles,
   setRoleLimits,
   setRolePermissions,
   type AssignUserRolesRequest,
   type CreateRoleRequest,
+  type RoleDetail,
   type SetRoleLimitsRequest,
   type SetRolePermissionsRequest,
 } from "./api";
 
-export const roleKeys = {
-  all: ["roles"] as const,
-  list: () => [...roleKeys.all, "list"] as const,
-  permissions: () => [...roleKeys.all, "permissions"] as const,
-};
+export function useRoleKeys() {
+  const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
+  return {
+    all: tenantQueryKey(tenantId, "roles"),
+    list: () => tenantQueryKey(tenantId, "roles", "list"),
+    detail: (id: string) => tenantQueryKey(tenantId, "roles", "detail", id),
+    permissions: () => tenantQueryKey(tenantId, "roles", "permissions-catalogue"),
+    userRoles: (userId: string) =>
+      tenantQueryKey(tenantId, "roles", "user-roles", userId),
+  };
+}
 
-export function useRolesList() {
+export function useRoles() {
+  const keys = useRoleKeys();
   return useQuery({
-    queryKey: roleKeys.list(),
-    queryFn: fetchRoles,
+    queryKey: keys.list(),
+    queryFn: ({ signal }) => fetchRoles(signal),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useRoleDetailsMap(roleIds: readonly string[]) {
+  const keys = useRoleKeys();
+  const results = useQueries({
+    queries: roleIds.map((id) => ({
+      queryKey: keys.detail(id),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchRoleDetail(id, signal),
+      staleTime: 5 * 60 * 1000,
+      enabled: Boolean(id),
+    })),
+  });
+
+  const map = new Map<string, RoleDetail>();
+  for (const res of results) {
+    if (res.data) {
+      map.set(res.data.id, res.data);
+    }
+  }
+  return map;
+}
+
+export function useRoleDetail(id: string | null) {
+  const keys = useRoleKeys();
+  return useQuery({
+    queryKey: keys.detail(id ?? "none"),
+    queryFn: ({ signal }) => fetchRoleDetail(id!, signal),
+    enabled: Boolean(id),
+    staleTime: 5 * 60 * 1000,
   });
 }
 
 export function usePermissionsCatalogue() {
+  const keys = useRoleKeys();
   return useQuery({
-    queryKey: roleKeys.permissions(),
-    queryFn: fetchPermissionsCatalogue,
+    queryKey: keys.permissions(),
+    queryFn: ({ signal }) => fetchPermissionsCatalogue(signal),
+    staleTime: 10 * 60 * 1000,
   });
 }
 
 export function useCreateRole() {
   const qc = useQueryClient();
+  const keys = useRoleKeys();
   return useMutation({
     mutationFn: (body: CreateRoleRequest) => createRole(body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: roleKeys.all });
+      void qc.invalidateQueries({ queryKey: keys.all });
     },
   });
 }
 
 export function useDeleteRole() {
   const qc = useQueryClient();
+  const keys = useRoleKeys();
   return useMutation({
     mutationFn: (id: string) => deleteRole(id),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: roleKeys.all });
+      void qc.invalidateQueries({ queryKey: keys.all });
     },
   });
 }
 
-export function useSetRolePermissions() {
+export function useSetRolePermissions(roleId: string) {
   const qc = useQueryClient();
+  const keys = useRoleKeys();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: SetRolePermissionsRequest }) =>
-      setRolePermissions(id, body),
+    mutationFn: (body: SetRolePermissionsRequest) => setRolePermissions(roleId, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: roleKeys.all });
+      void qc.invalidateQueries({ queryKey: keys.all });
     },
   });
 }
 
-export function useSetRoleLimits() {
+export function useSetRoleLimits(roleId: string) {
   const qc = useQueryClient();
+  const keys = useRoleKeys();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: SetRoleLimitsRequest }) =>
-      setRoleLimits(id, body),
+    mutationFn: (body: SetRoleLimitsRequest) => setRoleLimits(roleId, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: roleKeys.all });
+      void qc.invalidateQueries({ queryKey: keys.all });
     },
   });
 }
 
-export function useAssignUserRoles() {
+export function useUserRoles(userId: string | null) {
+  const keys = useRoleKeys();
+  return useQuery({
+    queryKey: keys.userRoles(userId ?? "none"),
+    queryFn: ({ signal }) => fetchUserRoles(userId!, signal),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useAssignUserRoles(userId: string) {
   const qc = useQueryClient();
+  const keys = useRoleKeys();
   return useMutation({
-    mutationFn: ({ userId, body }: { userId: string; body: AssignUserRolesRequest }) =>
-      assignUserRoles(userId, body),
+    mutationFn: (body: AssignUserRolesRequest) => assignUserRoles(userId, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: roleKeys.all });
+      void qc.invalidateQueries({ queryKey: keys.userRoles(userId) });
     },
   });
 }

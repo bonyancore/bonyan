@@ -1,63 +1,171 @@
 "use client";
 
-import { useState } from "react";
-import { AlertCircle, CheckCircle2, Plus, Trash2, X } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { ApiError } from "@/lib/api/client";
+import { useMemo, useState } from "react";
+import { Lock, Plus, Trash2 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Drawer } from "@/components/ui/drawer";
+import { Field, Input, Select, Switch, Textarea } from "@/components/ui/field";
+import { InfoBanner } from "@/components/ui/info-banner";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useToast } from "@/components/ui/toast";
+import { PERMISSIONS, useCan } from "@/features/authorization";
+import { useEntitlements, useModuleReadOnly } from "@/features/entitlements";
+import { resolveErrorKey } from "@/lib/api/errors";
 import type {
   PermissionItem,
+  RoleDetail,
   RoleLimitInput,
   RolePermissionGrantInput,
   RoleSummary,
 } from "./api";
-import { useSetRoleLimits, useSetRolePermissions } from "./queries";
+import {
+  useDeleteRole,
+  usePermissionsCatalogue,
+  useRoleDetail,
+  useSetRoleLimits,
+  useSetRolePermissions,
+} from "./queries";
 
-interface RoleEditorDrawerProps {
-  role: RoleSummary;
-  roleDisplayName: string;
-  catalogue: PermissionItem[];
-  onClose: () => void;
-}
-
-function getInitialGrants(role: RoleSummary): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const entry of role.permissions ?? []) {
-    if (typeof entry === "string") {
-      map.set(entry, "all");
-    } else {
-      const code = entry.code ?? entry.permissionCode;
-      if (code) {
-        map.set(code, "all");
-      }
-    }
-  }
-  return map;
-}
+const PLAN_RANK: Record<string, number> = {
+  starter: 1,
+  growth: 2,
+  enterprise: 3,
+};
 
 export function RoleEditorDrawer({
   role,
-  roleDisplayName,
+  open,
+  onOpenChange,
+  onCloneRole,
+}: {
+  role: RoleSummary | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCloneRole?: (sourceRoleCode: string) => void;
+}) {
+  const tCommon = useTranslations("common");
+  const locale = useLocale();
+  const { data: detail } = useRoleDetail(open && role ? role.id : null);
+  const { data: catalogue = [] } = usePermissionsCatalogue();
+
+  const resolvedRole = detail ?? role;
+  const title = resolvedRole
+    ? locale === "ar"
+      ? resolvedRole.nameAr || resolvedRole.nameEn || resolvedRole.code
+      : resolvedRole.nameEn || resolvedRole.nameAr || resolvedRole.code
+    : "";
+
+  return (
+    <Drawer
+      open={open && Boolean(role)}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={resolvedRole?.description ?? undefined}
+      closeLabel={tCommon("cancel")}
+      size="lg"
+    >
+      {resolvedRole ? (
+        <RoleEditorContent
+          key={`${resolvedRole.id}-${detail ? "loaded" : "summary"}`}
+          role={resolvedRole}
+          detail={detail}
+          catalogue={catalogue}
+          onClose={() => onOpenChange(false)}
+          onCloneRole={onCloneRole}
+        />
+      ) : null}
+    </Drawer>
+  );
+}
+
+function RoleEditorContent({
+  role,
+  detail,
   catalogue,
   onClose,
-}: RoleEditorDrawerProps) {
+  onCloneRole,
+}: {
+  role: RoleSummary;
+  detail: RoleDetail | undefined;
+  catalogue: PermissionItem[];
+  onClose: () => void;
+  onCloneRole?: (sourceRoleCode: string) => void;
+}) {
   const t = useTranslations("roles");
-  const setPermissions = useSetRolePermissions();
-  const setLimits = useSetRoleLimits();
+  const tCommon = useTranslations("common");
+  const tErrors = useTranslations("errors");
+  const locale = useLocale();
+  const { push } = useToast();
+  const canManage = useCan(PERMISSIONS.ROLE_MANAGE);
+  const isReadOnlyModule = useModuleReadOnly();
+  const { data: entitlements } = useEntitlements();
 
-  const [tab, setTab] = useState<"permissions" | "limits">("permissions");
-  const [grants, setGrants] = useState<Map<string, string>>(() =>
-    getInitialGrants(role),
+  const isSystem = role.kind?.toLowerCase() === "system";
+  const editable = canManage && !isReadOnlyModule && !isSystem;
+
+  const setPermissions = useSetRolePermissions(role.id);
+  const setLimits = useSetRoleLimits(role.id);
+  const removeRole = useDeleteRole();
+
+  const [tab, setTab] = useState<"permissions" | "limits" | "users">("permissions");
+  const [search, setSearch] = useState("");
+  const [reason, setReason] = useState("");
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const initialGrants = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of detail?.permissions ?? role.permissions ?? []) {
+      map.set(p.permissionCode, p.fieldScope || "all");
+    }
+    return map;
+  }, [detail, role.permissions]);
+
+  const [grants, setGrants] = useState<Map<string, string>>(() => new Map(initialGrants));
+  const [limits, setLimitsState] = useState<RoleLimitInput[]>(() =>
+    (detail?.limits ?? role.limits ?? []).map((l) => ({
+      recordType: l.recordType,
+      maxAmount: l.maxAmount,
+      currency: l.currency,
+      IsUnlimited: l.isUnlimited,
+    })) as unknown as RoleLimitInput[],
   );
-  const [limits, setLimitsState] = useState<RoleLimitInput[]>([]);
-  const [dirty, setDirty] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+
+  const tenantPlanRank = PLAN_RANK[(entitlements?.planCode ?? "enterprise").toLowerCase()] ?? 3;
+
+  const groupedCatalogue = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const groups = new Map<string, PermissionItem[]>();
+    for (const item of catalogue) {
+      if (
+        q &&
+        !item.code.toLowerCase().includes(q) &&
+        !item.nameAr.toLowerCase().includes(q) &&
+        !item.nameEn.toLowerCase().includes(q)
+      ) {
+        continue;
+      }
+      const mod = item.module || "platform";
+      const list = groups.get(mod) ?? [];
+      list.push(item);
+      groups.set(mod, list);
+    }
+    return [...groups.entries()];
+  }, [catalogue, search]);
+
+  const hasSensitiveSelected = useMemo(() => {
+    for (const code of grants.keys()) {
+      const meta = catalogue.find((c) => c.code === code);
+      if (meta?.isSensitive) {
+        return true;
+      }
+    }
+    return false;
+  }, [grants, catalogue]);
 
   const togglePermission = (code: string) => {
-    setSaved(false);
-    setDirty(true);
     setGrants((prev) => {
       const next = new Map(prev);
       if (next.has(code)) {
@@ -69,301 +177,324 @@ export function RoleEditorDrawer({
     });
   };
 
-  const setFieldScope = (code: string, scope: string) => {
-    setSaved(false);
-    setDirty(true);
-    setGrants((prev) => {
-      const next = new Map(prev);
-      next.set(code, scope);
-      return next;
-    });
-  };
-
   const handleSavePermissions = async () => {
-    setError(null);
-    setSaved(false);
-    const permissions: RolePermissionGrantInput[] = Array.from(
-      grants.entries(),
-    ).map(([permissionCode, fieldScope]) => ({
-      permissionCode,
-      fieldScope,
-    }));
-
+    setErrorMsg(null);
+    if (hasSensitiveSelected && !reason.trim()) {
+      setErrorMsg(t("reasonRequired"));
+      return;
+    }
+    const payload: RolePermissionGrantInput[] = [...grants.entries()].map(
+      ([permissionCode, fieldScope]) => ({
+        permissionCode,
+        fieldScope,
+      }),
+    );
     try {
       await setPermissions.mutateAsync({
-        id: role.id,
-        body: { permissions },
+        permissions: payload,
+        reason: reason.trim() || null,
       });
-      setDirty(false);
-      setSaved(true);
+      push(t("savedSuccess"), "ok");
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.problem.detail ?? err.problem.title ?? t("saveError"));
-      } else {
-        setError(t("saveError"));
-      }
+      setErrorMsg(tErrors(resolveErrorKey(err)));
     }
-  };
-
-  const handleAddLimit = () => {
-    setSaved(false);
-    setDirty(true);
-    setLimitsState((prev) => [
-      ...prev,
-      { recordType: "purchase_request", maxAmount: 0, currency: "EGP", isUnlimited: false },
-    ]);
   };
 
   const handleSaveLimits = async () => {
-    setError(null);
-    setSaved(false);
+    setErrorMsg(null);
     try {
-      await setLimits.mutateAsync({
-        id: role.id,
-        body: { limits },
-      });
-      setDirty(false);
-      setSaved(true);
+      await setLimits.mutateAsync({ limits });
+      push(t("savedSuccess"), "ok");
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.problem.detail ?? err.problem.title ?? t("saveError"));
-      } else {
-        setError(t("saveError"));
-      }
+      setErrorMsg(tErrors(resolveErrorKey(err)));
     }
   };
 
-  const isSaving = setPermissions.isPending || setLimits.isPending;
+  const handleDelete = async () => {
+    setErrorMsg(null);
+    try {
+      await removeRole.mutateAsync(role.id);
+      setConfirmDeleteOpen(false);
+      onClose();
+    } catch (err) {
+      setConfirmDeleteOpen(false);
+      setErrorMsg(tErrors(resolveErrorKey(err)));
+    }
+  };
 
   return (
-    <Card className="border border-border bg-card p-5">
-      <div className="mb-4 flex items-center justify-between gap-3 border-b border-border pb-3">
-        <div>
-          <h3 className="text-h2 text-foreground">{roleDisplayName}</h3>
-          <p className="text-caption text-muted-foreground">{role.code ?? role.id}</p>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-label={t("cancel")}
-          onClick={onClose}
+    <div className="space-y-5">
+      {isSystem ? (
+        <InfoBanner
+          tone="info"
+          action={
+            canManage && !isReadOnlyModule && onCloneRole ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  onClose();
+                  onCloneRole(role.code);
+                }}
+              >
+                {t("cloneAsCustom")}
+              </Button>
+            ) : null
+          }
         >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      </div>
-
-      <div className="mb-4 flex items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant={tab === "permissions" ? "primary" : "outline"}
-          onClick={() => {
-            setTab("permissions");
-            setError(null);
-            setSaved(false);
-          }}
-        >
-          {t("permissionsTab")}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={tab === "limits" ? "primary" : "outline"}
-          onClick={() => {
-            setTab("limits");
-            setError(null);
-            setSaved(false);
-          }}
-        >
-          {t("limitsTab")}
-        </Button>
-      </div>
-
-      {error ? (
-        <div
-          role="alert"
-          className="mb-4 flex items-start gap-2 rounded-md border border-danger-700/30 bg-danger-100 p-3 text-caption text-danger-900"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-700" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
+          <span className="inline-flex items-center gap-1.5">
+            <Lock className="size-3.5" aria-hidden />
+            {t("systemReadOnlyNote")}
+          </span>
+        </InfoBanner>
       ) : null}
 
-      {saved ? (
-        <div
-          role="status"
-          className="mb-4 flex items-center gap-2 rounded-md border border-ok-600/30 bg-ok-100 p-3 text-caption text-ok-800"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t("savedSuccess")}</span>
+      {errorMsg ? <InfoBanner tone="danger">{errorMsg}</InfoBanner> : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant={tab === "permissions" ? "primary" : "ghost"}
+            onClick={() => setTab("permissions")}
+          >
+            {t("permissionsTab")}
+          </Button>
+          <Button
+            size="sm"
+            variant={tab === "limits" ? "primary" : "ghost"}
+            onClick={() => setTab("limits")}
+          >
+            {t("limitsTab")}
+          </Button>
+          <Button
+            size="sm"
+            variant={tab === "users" ? "primary" : "ghost"}
+            onClick={() => setTab("users")}
+          >
+            {t("usersTab")}
+          </Button>
         </div>
-      ) : null}
+
+        {editable ? (
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            <Trash2 className="size-3.5" aria-hidden />
+            {t("deleteRole")}
+          </Button>
+        ) : null}
+      </div>
 
       {tab === "permissions" ? (
-        <div className="space-y-3">
-          <div className="max-h-80 space-y-2 overflow-y-auto pe-1">
-            {catalogue.map((perm) => {
-              const code = perm.code ?? "";
-              if (!code) return null;
-              const checked = grants.has(code);
-              const scope = grants.get(code) ?? "all";
-              return (
-                <div
-                  key={code}
-                  className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
-                >
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => togglePermission(code)}
-                      className="h-4 w-4 rounded border-border accent-primary"
-                    />
-                    <span className="truncate text-caption font-medium text-foreground">
-                      {perm.name ?? code}
-                    </span>
-                  </label>
+        <div className="space-y-4">
+          <Input
+            placeholder={t("searchPermissions")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
 
-                  {checked ? (
-                    <select
-                      aria-label={`${code} scope`}
-                      value={scope}
-                      onChange={(e) => setFieldScope(code, e.target.value)}
-                      className="rounded border border-border bg-background px-2 py-1 text-micro text-foreground"
-                    >
-                      <option value="all">all</option>
-                      <option value="project">project</option>
-                      <option value="own">own</option>
-                    </select>
-                  ) : null}
+          <div className="max-h-96 space-y-4 overflow-y-auto pe-1">
+            {groupedCatalogue.map(([moduleCode, items]) => (
+              <div key={moduleCode} className="space-y-2">
+                <div className="text-overline font-semibold text-ink-600 uppercase">
+                  {moduleCode}
                 </div>
-              );
-            })}
+                <div className="divide-y divide-border rounded-md border border-border">
+                  {items.map((perm) => {
+                    const checked = grants.has(perm.code);
+                    const requiredRank = PLAN_RANK[perm.minPlan?.toLowerCase() ?? "starter"] ?? 1;
+                    const planBlocked = requiredRank > tenantPlanRank;
+                    const permName = locale === "ar" ? perm.nameAr : perm.nameEn;
+
+                    return (
+                      <div
+                        key={perm.code}
+                        className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5"
+                      >
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={!editable || planBlocked}
+                            onChange={() => togglePermission(perm.code)}
+                            className="mt-1 size-4 accent-primary"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
+                              <span>{permName}</span>
+                              {perm.isSensitive ? (
+                                <StatusChip tone="warn">{t("sensitiveBadge")}</StatusChip>
+                              ) : null}
+                              {planBlocked ? (
+                                <StatusChip tone="neutral">
+                                  {t("planBlockedBadge", { plan: perm.minPlan })}
+                                </StatusChip>
+                              ) : null}
+                            </div>
+                            <div className="text-caption text-muted-foreground">
+                              {perm.code}
+                            </div>
+                          </div>
+                        </label>
+
+                        {checked && perm.isSensitive && editable ? (
+                          <Select
+                            aria-label={t("fieldScopeLabel")}
+                            value={grants.get(perm.code) ?? "all"}
+                            onChange={(e) =>
+                              setGrants((prev) => {
+                                const next = new Map(prev);
+                                next.set(perm.code, e.target.value);
+                                return next;
+                              })
+                            }
+                            className="h-8 w-36 text-caption"
+                          >
+                            <option value="all">all</option>
+                            <option value="no_costs">no_costs</option>
+                          </Select>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              {t("cancel")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={!dirty || isSaving}
-              onClick={() => void handleSavePermissions()}
-            >
-              {isSaving ? t("saving") : t("save")}
-            </Button>
-          </div>
+          {editable ? (
+            <div className="space-y-3 border-t border-border pt-4">
+              {hasSensitiveSelected ? (
+                <Field id="role-reason" label={t("reasonLabel")} required>
+                  <Textarea
+                    id="role-reason"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </Field>
+              ) : null}
+              <Button
+                onClick={handleSavePermissions}
+                disabled={setPermissions.isPending}
+              >
+                {setPermissions.isPending ? t("saving") : t("save")}
+              </Button>
+            </div>
+          ) : null}
         </div>
-      ) : (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <Button type="button" variant="outline" size="sm" onClick={handleAddLimit}>
-              <Plus className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              {t("addLimit")}
-            </Button>
-          </div>
-
+      ) : tab === "limits" ? (
+        <div className="space-y-4">
           {limits.length === 0 ? (
-            <p className="py-4 text-center text-caption text-muted-foreground">
-              {t("noLimits")}
-            </p>
+            <p className="text-caption text-muted-foreground">{t("noLimits")}</p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-3">
               {limits.map((lim, idx) => (
                 <div
                   key={idx}
                   className="grid grid-cols-1 gap-2 rounded-md border border-border p-3 sm:grid-cols-4"
                 >
-                  <input
-                    type="text"
+                  <Input
                     value={lim.recordType}
-                    onChange={(e) => {
-                      setDirty(true);
-                      const val = e.target.value;
+                    disabled={!editable}
+                    onChange={(e) =>
                       setLimitsState((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, recordType: val } : item)),
-                      );
-                    }}
-                    placeholder="recordType"
-                    className="rounded border border-border bg-background px-2 py-1 text-caption text-foreground"
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, recordType: e.target.value } : item,
+                        ),
+                      )
+                    }
+                    placeholder="purchase_order"
                   />
-                  <input
+                  <Input
                     type="number"
-                    disabled={lim.isUnlimited}
-                    value={lim.maxAmount}
-                    onChange={(e) => {
-                      setDirty(true);
-                      const val = Number(e.target.value);
+                    className="num"
+                    value={String(lim.maxAmount ?? 0)}
+                    disabled={!editable || Boolean(lim.isUnlimited)}
+                    onChange={(e) =>
                       setLimitsState((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, maxAmount: val } : item)),
-                      );
-                    }}
-                    className="rounded border border-border bg-background px-2 py-1 text-caption text-foreground"
+                        prev.map((item, i) =>
+                          i === idx
+                            ? { ...item, maxAmount: Number(e.target.value) || 0 }
+                            : item,
+                        ),
+                      )
+                    }
                   />
-                  <input
-                    type="text"
+                  <Input
                     value={lim.currency}
-                    onChange={(e) => {
-                      setDirty(true);
-                      const val = e.target.value;
+                    disabled={!editable}
+                    onChange={(e) =>
                       setLimitsState((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, currency: val } : item)),
-                      );
-                    }}
-                    placeholder="EGP"
-                    className="rounded border border-border bg-background px-2 py-1 text-caption text-foreground"
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, currency: e.target.value } : item,
+                        ),
+                      )
+                    }
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <label className="flex items-center gap-1.5 text-caption text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={lim.isUnlimited}
-                        onChange={(e) => {
-                          setDirty(true);
-                          const checked = e.target.checked;
-                          setLimitsState((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, isUnlimited: checked } : item,
-                            ),
-                          );
-                        }}
-                      />
-                      {t("unlimited")}
-                    </label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setDirty(true);
-                        setLimitsState((prev) => prev.filter((_, i) => i !== idx));
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4 text-danger-700" aria-hidden="true" />
-                    </Button>
+                    <span className="text-caption">{t("unlimited")}</span>
+                    <Switch
+                      checked={Boolean(lim.isUnlimited)}
+                      disabled={!editable}
+                      label={t("unlimited")}
+                      onCheckedChange={(checked) =>
+                        setLimitsState((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, isUnlimited: checked } : item,
+                          ),
+                        )
+                      }
+                    />
                   </div>
                 </div>
               ))}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              {t("cancel")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={!dirty || isSaving}
-              onClick={() => void handleSaveLimits()}
-            >
-              {isSaving ? t("saving") : t("save")}
-            </Button>
-          </div>
+          {editable ? (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setLimitsState((prev) => [
+                    ...prev,
+                    {
+                      recordType: "purchase_order",
+                      maxAmount: 100000,
+                      currency: "SAR",
+                      isUnlimited: false,
+                    },
+                  ])
+                }
+              >
+                <Plus className="size-4" aria-hidden />
+                {t("addLimit")}
+              </Button>
+              <Button onClick={handleSaveLimits} disabled={setLimits.isPending}>
+                {setLimits.isPending ? t("saving") : t("save")}
+              </Button>
+            </div>
+          ) : null}
         </div>
+      ) : (
+        <p className="text-caption text-muted-foreground">{t("usersListUnavailable")}</p>
       )}
-    </Card>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title={t("deleteConfirmTitle")}
+        description={t("deleteConfirmBody")}
+        confirmLabel={t("deleteRole")}
+        cancelLabel={tCommon("cancel")}
+        tone="danger"
+        loading={removeRole.isPending}
+        onConfirm={handleDelete}
+      />
+    </div>
   );
 }

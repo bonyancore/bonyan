@@ -1,18 +1,22 @@
 "use client";
 
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { AlertCircle, Eye, EyeOff, KeyRound, Lock, Mail } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api/client";
+import { resolveErrorKey } from "@/lib/api/errors";
 import { getSafeRedirectPath } from "@/lib/security/safe-redirect";
 import { Button } from "@/components/ui/button";
+import { InfoBanner } from "@/components/ui/info-banner";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
 import { BrandMark, RichText } from "@/components/marketing/BrandMark";
-import { fetchCurrentUser, loginWithBff } from "@/features/auth/api";
+import { fetchCurrentUser, fetchMyPermissions, loginWithBff } from "@/features/auth/api";
 import { ensureApiAuthConfigured, useAuthStore } from "@/features/auth/store";
 import "../(marketing)/marketing.css";
+
+const TENANT_MFA_ENABLED = process.env.NEXT_PUBLIC_TENANT_MFA === "true";
 
 export default function LoginPage() {
   return (
@@ -24,12 +28,15 @@ export default function LoginPage() {
 
 function LoginContent() {
   const t = useTranslations("auth");
+  const tErrors = useTranslations("errors");
   const locale = useLocale();
   const isAr = locale === "ar";
   const router = useRouter();
   const searchParams = useSearchParams();
+  const status = useAuthStore((s) => s.status);
   const setSession = useAuthStore((s) => s.setSession);
   const setAccessToken = useAuthStore((s) => s.setAccessToken);
+  const setProjectPermissions = useAuthStore((s) => s.setProjectPermissions);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,6 +45,14 @@ function LoginContent() {
   const [showMfa, setShowMfa] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const isExpired = searchParams.get("reason") === "expired";
+
+  useEffect(() => {
+    if (status === "authenticated") {
+      router.replace(getSafeRedirectPath(searchParams.get("next")));
+    }
+  }, [status, router, searchParams]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -49,17 +64,23 @@ function LoginContent() {
       const tokens = await loginWithBff({
         email: email.trim(),
         password,
-        ...(mfaCode.trim() ? { mfaCode: mfaCode.trim() } : {}),
+        ...(TENANT_MFA_ENABLED && mfaCode.trim() ? { mfaCode: mfaCode.trim() } : {}),
       });
       setAccessToken(tokens.accessToken);
-      const user = await fetchCurrentUser();
+      const user = tokens.user ?? (await fetchCurrentUser());
       setSession(tokens.accessToken, user);
+      try {
+        const perms = await fetchMyPermissions();
+        setProjectPermissions(perms);
+      } catch {
+        return;
+      }
 
       const next = getSafeRedirectPath(searchParams.get("next"));
       router.replace(next);
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.problem.detail ?? err.problem.title ?? t("loginFailed"));
+        setError(tErrors(resolveErrorKey(err)));
       } else {
         setError(t("loginFailed"));
       }
@@ -94,6 +115,12 @@ function LoginContent() {
               {t("signInSubtitle")}
             </p>
           </div>
+
+          {isExpired && !error ? (
+            <InfoBanner tone="warn" className="mb-5">
+              {t("sessionExpired")}
+            </InfoBanner>
+          ) : null}
 
           {error ? (
             <div
@@ -167,40 +194,42 @@ function LoginContent() {
               </div>
             </div>
 
-            {showMfa ? (
-              <div>
-                <label
-                  htmlFor="login-mfa"
-                  className="mb-1.5 block text-caption font-medium text-foreground"
-                >
-                  {t("mfaLabel")}
-                </label>
-                <div className="relative">
-                  <KeyRound
-                    className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="login-mfa"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={mfaCode}
-                    onChange={(e) => setMfaCode(e.target.value)}
-                    placeholder="000000"
-                    className="w-full rounded-md border border-border bg-background py-2.5 ps-9 pe-3 text-ui text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-                  />
+            {TENANT_MFA_ENABLED ? (
+              showMfa ? (
+                <div>
+                  <label
+                    htmlFor="login-mfa"
+                    className="mb-1.5 block text-caption font-medium text-foreground"
+                  >
+                    {t("mfaLabel")}
+                  </label>
+                  <div className="relative">
+                    <KeyRound
+                      className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-mfa"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={mfaCode}
+                      onChange={(e) => setMfaCode(e.target.value)}
+                      placeholder="000000"
+                      className="w-full rounded-md border border-border bg-background py-2.5 ps-9 pe-3 text-ui text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                    />
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowMfa(true)}
-                className="text-caption text-primary hover:underline"
-              >
-                {t("haveMfaCode")}
-              </button>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowMfa(true)}
+                  className="text-caption text-primary hover:underline"
+                >
+                  {t("haveMfaCode")}
+                </button>
+              )
+            ) : null}
 
             <Button
               type="submit"

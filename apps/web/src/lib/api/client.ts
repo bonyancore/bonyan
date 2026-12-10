@@ -6,18 +6,63 @@ export interface ProblemDetails {
   status?: number;
   detail?: string;
   instance?: string;
+  code?: string;
   errors?: Record<string, string[]>;
 }
+
+const RETRYABLE_ERROR_STATUSES = new Set([0, 408, 429, 502, 503, 504]);
 
 export class ApiError extends Error {
   readonly status: number;
   readonly problem: ProblemDetails;
+  readonly code?: string;
+  readonly retryAfter?: number;
+  readonly isRetryable: boolean;
 
-  constructor(status: number, problem: ProblemDetails) {
+  constructor(status: number, problem: ProblemDetails, retryAfter?: number) {
     super(problem.detail ?? problem.title ?? `Request failed with status ${status}`);
     this.name = "ApiError";
     this.status = status;
     this.problem = problem;
+    this.code = problem.code;
+    this.retryAfter = retryAfter;
+    this.isRetryable = RETRYABLE_ERROR_STATUSES.has(status);
+  }
+
+  get isUnauthorized(): boolean {
+    return this.status === 401;
+  }
+
+  get isForbidden(): boolean {
+    return this.status === 403;
+  }
+
+  get isNotFound(): boolean {
+    return this.status === 404;
+  }
+
+  get isConflict(): boolean {
+    return this.status === 409;
+  }
+
+  get isPreconditionFailed(): boolean {
+    return this.status === 412;
+  }
+
+  get isValidationError(): boolean {
+    return this.status === 422 || this.status === 400;
+  }
+
+  get isServerError(): boolean {
+    return this.status >= 500;
+  }
+
+  get isTimeout(): boolean {
+    return this.status === 408;
+  }
+
+  get isNetworkError(): boolean {
+    return this.status === 0;
   }
 }
 
@@ -28,8 +73,12 @@ export interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   query?: QueryParams;
   ifMatch?: string;
+  idempotent?: boolean | string;
+  locale?: string;
   skipAuth?: boolean;
   requestId?: string;
+  timeoutMs?: number;
+  retries?: number;
 }
 
 export interface ApiResponse<T> {
@@ -39,10 +88,14 @@ export interface ApiResponse<T> {
 
 type TokenProvider = () => string | null | Promise<string | null>;
 type RefreshHandler = () => Promise<string | null>;
+type LocaleProvider = () => string;
+export type ProblemHandler = (error: ApiError) => void;
 
 let getAccessToken: TokenProvider = () => null;
 let refreshAccessToken: RefreshHandler | null = null;
 let inFlightRefresh: Promise<string | null> | null = null;
+let getActiveLocale: LocaleProvider = () => "ar";
+let onProblemHandler: ProblemHandler | null = null;
 
 export function configureApiAuth(
   tokenProvider: TokenProvider,
@@ -51,6 +104,14 @@ export function configureApiAuth(
   getAccessToken = tokenProvider;
   refreshAccessToken = onRefresh ?? null;
   inFlightRefresh = null;
+}
+
+export function configureApiLocale(localeProvider: LocaleProvider) {
+  getActiveLocale = localeProvider;
+}
+
+export function configureApiProblemHandler(handler: ProblemHandler | null) {
+  onProblemHandler = handler;
 }
 
 async function runCoordinatedRefresh(): Promise<string | null> {
@@ -95,6 +156,22 @@ function generateRequestId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function parseRetryAfter(headerValue: string | null): number | undefined {
+  if (!headerValue) {
+    return undefined;
+  }
+  const seconds = Number(headerValue);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.ceil(seconds);
+  }
+  const targetMs = Date.parse(headerValue);
+  if (!Number.isNaN(targetMs)) {
+    const diffSeconds = Math.ceil((targetMs - Date.now()) / 1000);
+    return diffSeconds > 0 ? diffSeconds : 0;
+  }
+  return undefined;
+}
+
 async function parseProblem(res: Response): Promise<ProblemDetails> {
   const contentType = res.headers.get("content-type") ?? "";
   if (
@@ -110,6 +187,71 @@ async function parseProblem(res: Response): Promise<ProblemDetails> {
   return { status: res.status, title: res.statusText };
 }
 
+const DEFAULT_TIMEOUT_MS = 30_000;
+const IDEMPOTENT_METHODS = new Set(["GET", "HEAD"]);
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+function resolveRequestUrl(baseUrl: string, path: string, query?: QueryParams): string {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const dedupedPath =
+    baseUrl.endsWith("/api") && normalizedPath.startsWith("/api/")
+      ? normalizedPath.slice(4)
+      : normalizedPath;
+  return `${baseUrl}${dedupedPath}${serializeQuery(query)}`;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  callerSignal?: AbortSignal | null,
+): Promise<Response> {
+  if (callerSignal?.aborted) {
+    throw callerSignal.reason ?? new DOMException("The operation was aborted.", "AbortError");
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onCallerAbort = () => {
+    controller.abort(callerSignal?.reason);
+  };
+  callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+
+  const timer =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort(new DOMException("Request timed out", "TimeoutError"));
+        }, timeoutMs)
+      : null;
+
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiError(408, {
+        status: 408,
+        title: "Request Timeout",
+        detail: `Request timed out after ${timeoutMs}ms`,
+      });
+    }
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw err;
+    }
+    throw new ApiError(0, {
+      status: 0,
+      title: "Network Error",
+      detail: err instanceof Error ? err.message : "Network request failed",
+    });
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
+    callerSignal?.removeEventListener("abort", onCallerAbort);
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
@@ -118,18 +260,38 @@ export async function apiRequest<T>(
     body,
     query,
     ifMatch,
+    idempotent,
+    locale,
     skipAuth = false,
     requestId,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    retries = 0,
+    signal: callerSignal,
     headers: customHeaders,
     ...rest
   } = options;
 
   const resolvedRequestId = requestId ?? generateRequestId();
+  const resolvedIdempotencyKey =
+    typeof idempotent === "string"
+      ? idempotent
+      : idempotent === true
+        ? generateRequestId()
+        : undefined;
+  const resolvedLocale = locale ?? getActiveLocale();
+  const method = (rest.method ?? "GET").toUpperCase();
+  const maxRetries = IDEMPOTENT_METHODS.has(method) ? Math.max(0, retries) : 0;
 
   const buildHeaders = async (overrideToken?: string | null): Promise<Headers> => {
     const headers = new Headers(customHeaders);
     if (!headers.has("X-Request-Id")) {
       headers.set("X-Request-Id", resolvedRequestId);
+    }
+    if (!headers.has("Accept-Language") && resolvedLocale) {
+      headers.set("Accept-Language", resolvedLocale);
+    }
+    if (resolvedIdempotencyKey && !headers.has("Idempotency-Key")) {
+      headers.set("Idempotency-Key", resolvedIdempotencyKey);
     }
     if (body !== undefined && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
@@ -146,29 +308,68 @@ export async function apiRequest<T>(
     return headers;
   };
 
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const url = `${getApiBaseUrl()}${normalizedPath}${serializeQuery(query)}`;
+  const url = resolveRequestUrl(getApiBaseUrl(), path, query);
   const serializedBody = body !== undefined ? JSON.stringify(body) : undefined;
 
-  let res = await fetch(url, {
-    ...rest,
-    headers: await buildHeaders(),
-    body: serializedBody,
-  });
+  let res: Response | null = null;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      res = await fetchWithTimeout(
+        url,
+        {
+          ...rest,
+          method,
+          headers: await buildHeaders(),
+          body: serializedBody,
+        },
+        timeoutMs,
+        callerSignal,
+      );
+      if (attempt < maxRetries && RETRYABLE_STATUSES.has(res.status)) {
+        continue;
+      }
+      break;
+    } catch (err) {
+      lastError = err;
+      if (
+        attempt < maxRetries &&
+        err instanceof ApiError &&
+        (err.isNetworkError || err.isTimeout)
+      ) {
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  if (!res) {
+    throw lastError;
+  }
 
   if (res.status === 401 && !skipAuth && refreshAccessToken) {
     const newToken = await runCoordinatedRefresh();
     if (newToken) {
-      res = await fetch(url, {
-        ...rest,
-        headers: await buildHeaders(newToken),
-        body: serializedBody,
-      });
+      res = await fetchWithTimeout(
+        url,
+        {
+          ...rest,
+          method,
+          headers: await buildHeaders(newToken),
+          body: serializedBody,
+        },
+        timeoutMs,
+        callerSignal,
+      );
     }
   }
 
   if (!res.ok) {
-    throw new ApiError(res.status, await parseProblem(res));
+    const retryAfter = parseRetryAfter(res.headers.get("Retry-After"));
+    const error = new ApiError(res.status, await parseProblem(res), retryAfter);
+    onProblemHandler?.(error);
+    throw error;
   }
 
   const etag = res.headers.get("ETag");
