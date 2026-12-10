@@ -29,6 +29,8 @@ public static class ProcurementInfrastructureRegistration
 
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
         services.AddScoped<ISupplierProfileService, SupplierProfileService>();
+        services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
+        services.AddScoped<ISupplierInvoiceService, SupplierInvoiceService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, ApprovalOutcomeConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<

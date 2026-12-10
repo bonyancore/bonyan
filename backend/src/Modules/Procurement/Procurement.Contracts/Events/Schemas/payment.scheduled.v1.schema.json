@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "procurement.payment.scheduled.v1",
+  "title": "Procurement payment scheduled event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["batchId", "paymentId", "paymentNumber", "supplierId", "scheduledDate", "amount", "currency", "allocations"],
+  "properties": {
+    "batchId": { "type": "string", "format": "uuid" },
+    "paymentId": { "type": "string", "format": "uuid" },
+    "paymentNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "supplierId": { "type": "string", "format": "uuid" },
+    "projectId": { "type": ["string", "null"], "format": "uuid" },
+    "scheduledDate": { "type": "string", "format": "date" },
+    "amount": { "type": "number", "exclusiveMinimum": 0 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "allocations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["invoiceId", "cashAmount"],
+        "properties": {
+          "invoiceId": { "type": "string", "format": "uuid" },
+          "cashAmount": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      }
+    }
+  }
+}

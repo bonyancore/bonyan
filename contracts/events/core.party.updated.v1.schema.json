@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PartyUpdatedV1",
+  "description": "Emitted after a party changes.",
+  "type": "object",
+  "properties": {
+    "partyId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "partyNo": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending_review",
+        "active",
+        "blocked",
+        "inactive",
+        "merged"
+      ]
+    }
+  },
+  "required": [
+    "partyId",
+    "partyNo",
+    "status"
+  ],
+  "additionalProperties": false
+}

@@ -72,7 +72,9 @@ public sealed class AuditHttpAuthorizationTests : IClassFixture<WebApplicationFa
         using var scope = sp.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
 
-        db.Tenants.Add(Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "شركة", "Company", "growth"));
+        var tenant = Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "شركة", "Company", "growth");
+        tenant.Activate();
+        db.Tenants.Add(tenant);
 
         var user = User.Create(userId, tenantIdVo, $"u-{userId:N}@acme.test", "مستخدم", "User");
         user.SetPassword("hashed_pw", now);

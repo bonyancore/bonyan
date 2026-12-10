@@ -12,6 +12,7 @@ import {
   useRolesList,
 } from "./queries";
 import type { RolePermissionEntry, RoleSummary } from "./api";
+import { RoleEditorDrawer } from "./role-editor-drawer";
 
 function getPermissionCode(entry: RolePermissionEntry): string {
   if (typeof entry === "string") return entry;
@@ -51,6 +52,7 @@ export function RolesAdmin() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [editingRole, setEditingRole] = useState<RoleSummary | null>(null);
 
   const handleCreate = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -162,8 +164,13 @@ export function RolesAdmin() {
       ) : null}
 
       {rolesQuery.isLoading ? (
-        <Card className="border border-border bg-card p-6 text-center text-caption text-muted-foreground">
-          {t("loading")}
+        <Card className="border border-border bg-card p-6">
+          <div className="mb-4 h-6 w-44 animate-pulse rounded bg-sand-200" />
+          <div className="space-y-3">
+            {[1, 2, 3, 4].map((row) => (
+              <div key={row} className="h-10 w-full animate-pulse rounded bg-sand-200" />
+            ))}
+          </div>
         </Card>
       ) : rolesQuery.isError ? (
         <Card className="border border-danger-700/30 bg-danger-100 p-6 text-center">
@@ -204,7 +211,11 @@ export function RolesAdmin() {
               </thead>
               <tbody className="divide-y divide-border">
                 {roles.map((role) => (
-                  <tr key={role.id} className="transition-colors hover:bg-hover/40">
+                  <tr
+                    key={role.id}
+                    onClick={() => setEditingRole(role)}
+                    className="cursor-pointer transition-colors hover:bg-hover/40"
+                  >
                     <td className="py-4 pe-4 text-ui font-semibold text-foreground">
                       <div className="flex items-center gap-2">
                         <span>{getRoleDisplayName(role)}</span>
@@ -251,6 +262,16 @@ export function RolesAdmin() {
           </div>
         </Card>
       )}
+
+      {editingRole ? (
+        <RoleEditorDrawer
+          key={editingRole.id}
+          role={editingRole}
+          roleDisplayName={getRoleDisplayName(editingRole)}
+          catalogue={catalogue}
+          onClose={() => setEditingRole(null)}
+        />
+      ) : null}
 
       <div className="rounded-lg border border-warn-700/20 bg-warn-100 px-4 py-3 text-caption text-warn-900">
         {t("securityNote")}

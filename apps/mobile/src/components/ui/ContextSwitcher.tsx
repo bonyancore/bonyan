@@ -1,4 +1,5 @@
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassSurface } from '@/components/ui/GlassSurface';
@@ -18,6 +19,7 @@ export type ContextCompany = {
 export type ContextProject = {
   id: string;
   name: string;
+  code?: string;
   progress?: number;
   statusDotColor?: string;
 };
@@ -29,8 +31,10 @@ export type ContextSwitcherProps = {
   selectedCompanyId: string;
   onSelectCompany: (id: string) => void;
   projects: readonly ContextProject[];
-  selectedProjectId: string;
+  selectedProjectId: string | null;
   onSelectProject: (id: string) => void;
+  emptyProjectsText?: string;
+  companyNote?: string;
 };
 
 export function ContextSwitcher({
@@ -42,7 +46,10 @@ export function ContextSwitcher({
   projects,
   selectedProjectId,
   onSelectProject,
+  emptyProjectsText,
+  companyNote,
 }: ContextSwitcherProps) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const rtl = isRTL();
 
@@ -68,108 +75,138 @@ export function ContextSwitcher({
             <PressableScale
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t('action.dismiss')}
               style={styles.closeButton}
             >
               <Icon name="close" size={16} color={colors.foregroundSoft} />
             </PressableScale>
           </View>
 
-          <View className="gap-6 px-5">
-            {/* COMPANY Section */}
-            <View className="gap-2">
-              <Text variant="overline" tone="muted">
-                {rtl ? 'الشركة' : 'COMPANY'}
-              </Text>
+          <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
+            <View className="gap-6 px-5 pb-2">
+              {/* COMPANY Section */}
+              <View className="gap-2">
+                <Text variant="overline" tone="muted">
+                  {t('scope.company')}
+                </Text>
 
-              <View className="gap-1.5">
-                {companies.map((c) => {
-                  const isSelected = c.id === selectedCompanyId;
-                  return (
-                    <PressableScale
-                      key={c.id}
-                      onPress={() => onSelectCompany(c.id)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: isSelected }}
-                      style={[
-                        styles.companyCard,
-                        isSelected && styles.selectedRow,
-                      ]}
-                    >
-                      <View className="flex-row items-center gap-3">
-                        <View className="h-10 w-10 items-center justify-center rounded-full bg-action">
-                          <Text variant="footnote" tone="onAction" style={{ fontWeight: '700' }}>
-                            {c.initials}
-                          </Text>
+                <View className="gap-1.5">
+                  {companies.map((c) => {
+                    const isSelected = c.id === selectedCompanyId;
+                    return (
+                      <PressableScale
+                        key={c.id}
+                        onPress={() => onSelectCompany(c.id)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: isSelected }}
+                        style={[
+                          styles.companyCard,
+                          isSelected && styles.selectedRow,
+                        ]}
+                      >
+                        <View className="flex-row items-center gap-3 flex-1 pe-2">
+                          <View className="h-10 w-10 items-center justify-center rounded-full bg-action">
+                            <Text variant="footnote" tone="onAction" style={{ fontWeight: '700' }}>
+                              {c.initials}
+                            </Text>
+                          </View>
+                          <View className="gap-0.5 flex-1">
+                            <Text variant="bodyStrong" tone="default" numberOfLines={1}>
+                              {c.name}
+                            </Text>
+                            <Text variant="caption" tone="muted" numberOfLines={1}>
+                              {c.role}
+                            </Text>
+                          </View>
                         </View>
-                        <View className="gap-0.5">
-                          <Text variant="bodyStrong" tone="default">
-                            {c.name}
-                          </Text>
-                          <Text variant="caption" tone="muted">
-                            {c.role}
-                          </Text>
-                        </View>
-                      </View>
-                      {isSelected ? (
-                        <Icon name="check" size={18} color={colors.action} strokeWidth={2.4} />
-                      ) : null}
-                    </PressableScale>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* PROJECT Section */}
-            <View className="gap-2">
-              <Text variant="overline" tone="muted">
-                {rtl ? 'المشروع' : 'PROJECT'}
-              </Text>
-
-              <View className="gap-1">
-                {projects.map((p) => {
-                  const isSelected = p.id === selectedProjectId;
-                  const dotColor = p.statusDotColor || (p.id === 'all' ? colors.foregroundMuted : colors.action);
-
-                  return (
-                    <PressableScale
-                      key={p.id}
-                      onPress={() => onSelectProject(p.id)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: isSelected }}
-                      style={[
-                        styles.projectRow,
-                        isSelected && styles.selectedRow,
-                      ]}
-                    >
-                      <View className="flex-row items-center gap-3">
-                        <View
-                          style={[
-                            styles.statusDot,
-                            { backgroundColor: dotColor },
-                          ]}
-                        />
-                        <Text variant="body" tone={isSelected ? 'default' : 'soft'}>
-                          {p.name}
-                        </Text>
-                      </View>
-
-                      <View className="flex-row items-center gap-3">
-                        {p.progress !== undefined ? (
-                          <Text variant="footnote" tone="muted">
-                            {`${p.progress}%`}
-                          </Text>
-                        ) : null}
                         {isSelected ? (
-                          <Icon name="check" size={16} color={colors.action} strokeWidth={2.4} />
+                          <Icon name="check" size={18} color={colors.action} strokeWidth={2.4} />
                         ) : null}
-                      </View>
-                    </PressableScale>
-                  );
-                })}
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+
+                {companyNote ? (
+                  <Text variant="caption" tone="muted">
+                    {companyNote}
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* PROJECT Section */}
+              <View className="gap-2">
+                <Text variant="overline" tone="muted">
+                  {t('scope.project')}
+                </Text>
+
+                {projects.length === 0 ? (
+                  <View style={styles.emptyBox}>
+                    <Text variant="footnote" tone="muted">
+                      {emptyProjectsText ?? t('context.noProjectsTitle')}
+                    </Text>
+                  </View>
+                ) : (
+                  <View className="gap-1">
+                    {projects.map((p) => {
+                      const isSelected = p.id === selectedProjectId;
+                      const dotColor = p.statusDotColor || colors.action;
+
+                      return (
+                        <PressableScale
+                          key={p.id}
+                          onPress={() => {
+                            onSelectProject(p.id);
+                            onClose();
+                          }}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: isSelected }}
+                          style={[
+                            styles.projectRow,
+                            isSelected && styles.selectedRow,
+                          ]}
+                        >
+                          <View className="flex-row items-center gap-3 flex-1 pe-2">
+                            <View
+                              style={[
+                                styles.statusDot,
+                                { backgroundColor: dotColor },
+                              ]}
+                            />
+                            <View className="flex-1">
+                              <Text
+                                variant="body"
+                                tone={isSelected ? 'default' : 'soft'}
+                                numberOfLines={1}
+                              >
+                                {p.name}
+                              </Text>
+                              {p.code ? (
+                                <Text variant="caption" tone="muted">
+                                  {p.code}
+                                </Text>
+                              ) : null}
+                            </View>
+                          </View>
+
+                          <View className="flex-row items-center gap-3">
+                            {p.progress !== undefined ? (
+                              <Text variant="footnote" tone="muted">
+                                {`${p.progress}%`}
+                              </Text>
+                            ) : null}
+                            {isSelected ? (
+                              <Icon name="check" size={16} color={colors.action} strokeWidth={2.4} />
+                            ) : null}
+                          </View>
+                        </PressableScale>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
             </View>
-          </View>
+          </ScrollView>
         </Pressable>
       </Pressable>
     </Modal>
@@ -209,11 +246,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.07)',
   },
   projectRow: {
-    height: 56,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: radius.control,
     backgroundColor: 'transparent',
   },
@@ -226,5 +264,12 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
+  },
+  emptyBox: {
+    padding: 16,
+    borderRadius: radius.control,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
 });

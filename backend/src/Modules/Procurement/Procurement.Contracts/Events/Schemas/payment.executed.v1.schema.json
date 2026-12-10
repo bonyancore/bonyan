@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "procurement.payment.executed.v1",
+  "title": "Procurement payment executed event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["paymentId", "paymentNumber", "executedDate", "amount", "currency", "allocations", "reversal"],
+  "properties": {
+    "paymentId": { "type": "string", "format": "uuid" },
+    "paymentNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "executedDate": { "type": "string", "format": "date" },
+    "bankReference": { "type": ["string", "null"], "maxLength": 128 },
+    "amount": { "type": "number" },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "allocations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["invoiceId", "projectId", "cashAmount", "settledFraction", "paidExVatAmount"],
+        "properties": {
+          "invoiceId": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "workPackageId": { "type": ["string", "null"], "format": "uuid" },
+          "cashAmount": { "type": "number" },
+          "settledFraction": { "type": "number", "minimum": 0, "maximum": 1 },
+          "paidExVatAmount": { "type": "number" }
+        }
+      }
+    },
+    "reversal": { "type": "boolean" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "reversal": { "const": true } } },
+      "then": {
+        "properties": {
+          "amount": { "type": "number", "exclusiveMaximum": 0 },
+          "allocations": {
+            "items": {
+              "properties": {
+                "cashAmount": { "type": "number", "exclusiveMaximum": 0 },
+                "paidExVatAmount": { "type": "number", "maximum": 0 }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "amount": { "type": "number", "exclusiveMinimum": 0 },
+          "allocations": {
+            "items": {
+              "properties": {
+                "cashAmount": { "type": "number", "exclusiveMinimum": 0 },
+                "paidExVatAmount": { "type": "number", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
