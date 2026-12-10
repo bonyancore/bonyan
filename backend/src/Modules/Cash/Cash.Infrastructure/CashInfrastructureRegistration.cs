@@ -1,11 +1,14 @@
+using Construction.Cash.Contracts.Events;
 using Construction.Cash.Core.Application.Ports;
 using Construction.Cash.Infrastructure.Application;
 using Construction.Cash.Infrastructure.Integration.Inbound;
+using Construction.Cash.Infrastructure.Outbox;
 using Construction.Cash.Infrastructure.Persistence;
 using Construction.Cash.Infrastructure.Persistence.Repositories;
 using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
+using Construction.Procurement.Contracts.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,14 +39,23 @@ public static class CashInfrastructureRegistration
                 sp.GetRequiredService<TenantSessionInterceptor>(),
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
 
+        // Query + repository ports
         services.AddScoped<IReceivableRepository, ReceivableRepository>();
         services.AddScoped<IPayableRepository, PayableRepository>();
-        services.AddScoped<ICashForecastService, Application.CashForecastService>();
+        services.AddScoped<ICashQuery, CashQueryService>();
+        services.AddScoped<ICashForecastService, CashForecastService>();
 
-        // CSH-201: inbound procurement events
+        // CSH-201: inbound — PRC-410 matched invoice → payable outflow
+        // Using SupplierInvoiceMatchedV1 (not Posted) per Spec 08 §4: a matched invoice
+        // is confirmed payable; a posted invoice may still be disputed.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
-            IEventHandler<Construction.Procurement.Contracts.Events.SupplierInvoicePostedV1>,
-            SupplierInvoicePostedConsumer>());
+            IEventHandler<SupplierInvoiceMatchedV1>,
+            SupplierInvoiceMatchedConsumer>());
+
+        // CSH-202: outbound — register cash event types with the shared outbox dispatcher
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IOutboxEventTypeRegistration,
+            CashOutboxEventTypeRegistration>());
 
         return services;
     }
