@@ -917,4 +917,158 @@ public sealed class OperatorApiHttpIntegrationTests : IAsyncLifetime
         Assert.True(emailSender.Sent.TryDequeue(out var retriedEmail));
         Assert.Equal(failEmail, retriedEmail.To);
     }
+
+    [Fact]
+    public async Task AcceptInvitation_Enforces_PasswordPolicy_LeavesStateUnchanged_And_AllowsSubsequentValidAcceptance()
+    {
+        var emailSender = new CapturingEmailSender();
+        await using var factory = CreateFactory(emailSender: emailSender);
+        using var client = factory.CreateClient();
+
+        // Provision a super_admin operator and authenticate with TOTP MFA
+        var superEmail = "pwpol-op-" + Guid.NewGuid().ToString("N")[..6] + "@bonyan.example";
+        const string superPassword = "SuperOpPassword123!";
+        await using (var conn = new NpgsqlConnection(_adminConnStr))
+        {
+            await conn.OpenAsync();
+            using var hashScope = factory.Services.CreateScope();
+            var hasher = hashScope.ServiceProvider.GetRequiredService<Construction.Platform.Core.Domain.Identity.IPasswordHasher>();
+            var opId = Guid.CreateVersion7();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO platform.operator_users (id, email, full_name_en, password_hash, mfa_enabled, status, created_at, updated_at)
+                VALUES (@id, @email, 'PwPol Op', @hash, false, 'active', NOW(), NOW());
+                INSERT INTO platform.operator_role_assignments (operator_user_id, role_code, created_at)
+                VALUES (@id, 'super_admin', NOW());
+                """;
+            cmd.Parameters.AddWithValue("id", opId);
+            cmd.Parameters.AddWithValue("email", superEmail);
+            cmd.Parameters.AddWithValue("hash", hasher.HashPassword(superPassword));
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var enrollResp = await client.PostAsJsonAsync("/operator/v1/auth/mfa/enroll", new OperatorMfaEnrollRequest(superEmail, superPassword));
+        Assert.Equal(HttpStatusCode.OK, enrollResp.StatusCode);
+        var enrolled = await enrollResp.Content.ReadFromJsonAsync<OperatorMfaEnrollResponse>(JsonOptions);
+        byte[] secretBytes;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var op = await db.OperatorUsers.AsNoTracking().FirstAsync(o => o.Id == enrolled!.OperatorId);
+            var key = new OperatorMfaOptions().ResolveAes256Key(scope.ServiceProvider.GetRequiredService<IHostEnvironment>());
+            secretBytes = TotpService.DecryptSecret(op.MfaSecretEnc!, key);
+        }
+
+        var step = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30;
+        var actResp = await client.PostAsJsonAsync("/operator/v1/auth/mfa/activate", new OperatorMfaActivateRequest(superEmail, superPassword, TotpService.ComputeTotp(secretBytes, step)));
+        Assert.Equal(HttpStatusCode.NoContent, actResp.StatusCode);
+        var loginResp = await client.PostAsJsonAsync("/operator/v1/auth/login", new OperatorLoginRequest(superEmail, superPassword, TotpService.ComputeTotp(secretBytes, step + 1)));
+        Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
+        var superToken = (await loginResp.Content.ReadFromJsonAsync<OperatorLoginResponse>(JsonOptions))!.AccessToken;
+
+        // Create tenant with an invited tenant_admin having Arabic and English names
+        var tenantCode = "pwp-" + Guid.NewGuid().ToString("N")[..8];
+        var adminEmail = $"admin@{tenantCode}.example";
+        const string adminNameAr = "أحمد محمد علي";
+        const string adminNameEn = "Ahmed Mohamed Ali";
+        Guid adminUserId;
+        using (var createReq = new HttpRequestMessage(HttpMethod.Post, "/operator/v1/tenants"))
+        {
+            createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", superToken);
+            createReq.Headers.Add("Idempotency-Key", "pwp-create-" + tenantCode);
+            createReq.Content = JsonContent.Create(new CreateTenantRequest(
+                tenantCode,
+                "شركة سياسة المرور",
+                "Password Policy Co",
+                "starter",
+                adminEmail,
+                AdminFullNameAr: adminNameAr,
+                AdminFullNameEn: adminNameEn));
+            var resp = await client.SendAsync(createReq);
+            Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+            var body = await resp.Content.ReadFromJsonAsync<CreateTenantResponse>(JsonOptions);
+            adminUserId = body!.AdminUserId;
+        }
+
+        Assert.True(emailSender.Sent.TryDequeue(out var sentEmail));
+        var plainBody = sentEmail.PlainTextBody!;
+        var rawToken = Uri.UnescapeDataString(plainBody[(plainBody.IndexOf("#token=", StringComparison.Ordinal) + "#token=".Length)..].Trim());
+
+        var rejectedCases = new (string Label, AcceptInvitationRequest Request)[]
+        {
+            ("Below min length (8 ASCII)", new AcceptInvitationRequest(rawToken, "Short1!a")),
+            ("Below min length in runes (5 emojis = 10 UTF-16)", new AcceptInvitationRequest(rawToken, "🔐🔑🚀🎉🔥")),
+            ("Matches user email (case-insensitive & trimmed)", new AcceptInvitationRequest(rawToken, $"  {adminEmail.ToUpperInvariant()}  ")),
+            ("Matches stored Arabic full name", new AcceptInvitationRequest(rawToken, $"  {adminNameAr}  ")),
+            ("Matches stored English full name (case-insensitive)", new AcceptInvitationRequest(rawToken, "  ahmed mohamed ali  ")),
+            ("Matches request-supplied English full name override", new AcceptInvitationRequest(rawToken, "  Custom Full Name Override  ", FullNameEn: "Custom Full Name Override")),
+            ("HIBP top-10k breached password (1234567890)", new AcceptInvitationRequest(rawToken, "1234567890")),
+            ("HIBP top-10k breached password (password123)", new AcceptInvitationRequest(rawToken, "password123"))
+        };
+
+        foreach (var (label, badRequest) in rejectedCases)
+        {
+            var resp = await client.PostAsJsonAsync("/api/v1/platform/invitations/accept", badRequest);
+            Assert.True(
+                resp.StatusCode == HttpStatusCode.UnprocessableEntity,
+                $"Case '{label}': expected 422, got {(int)resp.StatusCode}");
+
+            var bodyText = await resp.Content.ReadAsStringAsync();
+            using var doc = System.Text.Json.JsonDocument.Parse(bodyText);
+            Assert.Equal(PlatformErrorCodes.PasswordPolicy, doc.RootElement.GetProperty("code").GetString());
+            Assert.False(doc.RootElement.TryGetProperty("accessToken", out _));
+            Assert.False(doc.RootElement.TryGetProperty("refreshToken", out _));
+
+            // Verify PostgreSQL state is completely unchanged after each rejected attempt
+            await using var conn = new NpgsqlConnection(_adminConnStr);
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT
+                    (SELECT status FROM platform.users WHERE id = @uid),
+                    (SELECT password_hash IS NULL FROM platform.users WHERE id = @uid),
+                    (SELECT accepted_at IS NULL FROM platform.user_invitations WHERE user_id = @uid),
+                    (SELECT COUNT(*) FROM platform.refresh_tokens WHERE user_id = @uid);
+                """;
+            cmd.Parameters.AddWithValue("uid", adminUserId);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal("invited", reader.GetString(0));
+            Assert.True(reader.GetBoolean(1));
+            Assert.True(reader.GetBoolean(2));
+            Assert.Equal(0L, reader.GetInt64(3));
+        }
+
+        // Subsequent attempt with a valid password must still accept the exact same invitation
+        var acceptResp = await client.PostAsJsonAsync(
+            "/api/v1/platform/invitations/accept",
+            new AcceptInvitationRequest(rawToken, "Bonyan-Invite-Strong-9x!4mQ"));
+        Assert.Equal(HttpStatusCode.OK, acceptResp.StatusCode);
+
+        var tokens = await acceptResp.Content.ReadFromJsonAsync<AuthTokenResponse>(JsonOptions);
+        Assert.NotNull(tokens);
+        Assert.False(string.IsNullOrWhiteSpace(tokens!.AccessToken));
+        Assert.False(string.IsNullOrWhiteSpace(tokens.RefreshToken));
+        Assert.Equal("active", tokens.User!.Status);
+
+        await using (var conn = new NpgsqlConnection(_adminConnStr))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT
+                    (SELECT status FROM platform.users WHERE id = @uid),
+                    (SELECT password_hash IS NOT NULL FROM platform.users WHERE id = @uid),
+                    (SELECT accepted_at IS NOT NULL FROM platform.user_invitations WHERE user_id = @uid),
+                    (SELECT COUNT(*) FROM platform.refresh_tokens WHERE user_id = @uid);
+                """;
+            cmd.Parameters.AddWithValue("uid", adminUserId);
+            await using var reader = await cmd.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal("active", reader.GetString(0));
+            Assert.True(reader.GetBoolean(1));
+            Assert.True(reader.GetBoolean(2));
+            Assert.Equal(1L, reader.GetInt64(3));
+        }
+    }
 }

@@ -33,6 +33,7 @@ public sealed class IdentityService : IIdentityService
     private readonly IAuditLog _auditLog;
     private readonly IAuthorizationContext? _authorizationContext;
     private readonly ITenantSetter? _tenantSetter;
+    private readonly IPasswordPolicyValidator _passwordPolicyValidator;
 
     public IdentityService(
         PlatformDbContext dbContext,
@@ -43,7 +44,8 @@ public sealed class IdentityService : IIdentityService
         IAuditLog auditLog,
         IAuthorizationContext? authorizationContext = null,
         ITenantSetter? tenantSetter = null,
-        IOptions<AuditOptions>? auditOptions = null)
+        IOptions<AuditOptions>? auditOptions = null,
+        IPasswordPolicyValidator? passwordPolicyValidator = null)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
@@ -54,6 +56,7 @@ public sealed class IdentityService : IIdentityService
         _auditLog = auditLog ?? throw new ArgumentNullException(nameof(auditLog));
         _authorizationContext = authorizationContext;
         _tenantSetter = tenantSetter;
+        _passwordPolicyValidator = passwordPolicyValidator ?? new PasswordPolicyValidator(options);
     }
 
     public async Task<Result<AuthTokenResponse>> LoginAsync(
@@ -656,9 +659,19 @@ public sealed class IdentityService : IIdentityService
                     Error.Validation("platform.token_invalid", "The invitation token is invalid, expired, or has already been used."));
             }
 
-            // NOTE: PLT-106 IPasswordPolicyValidator (b430fde) is not yet on this branch.
-            // Once b430fde is cherry-picked onto feature/PLT-111-operator-apis, inject IPasswordPolicyValidator
-            // and invoke Validate(request.Password, user.Email, fullNameAr, fullNameEn) here before hashing.
+            var effectiveFullNameAr = string.IsNullOrWhiteSpace(request.FullNameAr) ? user.FullNameAr : request.FullNameAr;
+            var effectiveFullNameEn = string.IsNullOrWhiteSpace(request.FullNameEn) ? user.FullNameEn : request.FullNameEn;
+            var passwordValidation = _passwordPolicyValidator.Validate(
+                request.Password,
+                user.Email,
+                effectiveFullNameAr,
+                effectiveFullNameEn);
+            if (passwordValidation.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Result.Failure<AuthTokenResponse>(passwordValidation.Error);
+            }
+
             var passwordHash = _passwordHasher.HashPassword(request.Password);
             user.UpdateProfile(request.FullNameAr, request.FullNameEn, request.Phone);
             user.SetPassword(passwordHash, now);
