@@ -29,6 +29,7 @@ public static class ProcurementInfrastructureRegistration
 
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        services.AddScoped<IPaymentBatchService, PaymentBatchService>();
         services.AddScoped<ISupplierProfileService, SupplierProfileService>();
         services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
         services.AddScoped<ISupplierInvoiceService, SupplierInvoiceService>();
