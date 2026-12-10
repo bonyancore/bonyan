@@ -120,6 +120,8 @@ internal sealed class GoodsReceiptReversedCostConsumer(
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        PaymentExecutedCostConsumer.EnsureOriginalsExist(originals, "goods_receipt", p.GoodsReceiptId);
+
         foreach (var entryId in originals)
         {
             var alreadyReversed = await db.Entries

@@ -177,6 +177,131 @@ public sealed class ProcurementCostConsumersPostgresTests(CostPostgresFixture fi
         Assert.Empty(summaryB.ByMeasure);
     }
 
+    [DockerFact]
+    public async Task ServiceInvoiceWithoutReceipt_PostsInvoiceAndAccrual_AndListsThemAsUnallocated()
+    {
+        var tenant = TenantId.New();
+        await SeedTenantRowAsync(tenant.Value, "SAR");
+        var refs = await fixture.SeedCoreReferencesAsync(tenant);
+        var projectId = refs.ProjectId;
+        var supplierId = Guid.CreateVersion7();
+        var poId = Guid.CreateVersion7();
+        var poLineId = Guid.CreateVersion7();
+        var invId = Guid.CreateVersion7();
+
+        await using var provider = BuildProvider();
+
+        await DispatchAsync(provider, tenant.Value, projectId, PurchaseOrderIssuedV1.EventTypeName,
+            new PurchaseOrderIssuedV1(poId, "PO-SVC", 1, projectId, supplierId, DateTimeOffset.UtcNow, new DateOnly(2026, 8, 1),
+                null, 0, 100_000m, 100_000m, "SAR", 1m,
+                [new PurchaseOrderIssuedLineV1(1, null, null, refs.WorkPackageId, refs.CostCodeId, 1m, "EA", 100_000m, 0m, 100_000m, 100_000m, 100_000m, 1, new DateOnly(2026, 8, 5))]));
+
+        await DispatchAsync(provider, tenant.Value, projectId, SupplierInvoiceMatchedV1.EventTypeName,
+            new SupplierInvoiceMatchedV1(invId, "INV-SVC", "SUP-SVC", projectId, supplierId, poId, 45_000m, "SAR", "matched",
+                [new SupplierInvoiceMatchedLineV1(poLineId, 1m, 0m, "no_receipt", 45_000m, 0m)]));
+
+        var summary = await ReadSummaryAsync(provider, tenant, projectId);
+        Assert.Equal(45_000m, summary.ByMeasure.Single(m => m.Measure == "invoiced").AmountBase);
+        Assert.Equal(45_000m, summary.ByMeasure.Single(m => m.Measure == "accrued").AmountBase);
+
+        var unallocated = await ReadUnallocatedAsync(provider, tenant, projectId);
+        Assert.Contains(unallocated.Rows, row => row.Measure == "invoiced" && row.AmountBase == 45_000m);
+        Assert.Contains(unallocated.Rows, row => row.Measure == "accrued" && row.AmountBase == 45_000m);
+    }
+
+    [DockerFact]
+    public async Task ReversalBeforeOriginal_ThrowsForRetry_AndWritesNothing()
+    {
+        var tenant = TenantId.New();
+        await SeedTenantRowAsync(tenant.Value, "SAR");
+        var refs = await fixture.SeedCoreReferencesAsync(tenant);
+        var projectId = refs.ProjectId;
+        var supplierId = Guid.CreateVersion7();
+
+        await using var provider = BuildProvider();
+
+        var grnId = Guid.CreateVersion7();
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            DispatchAsync(provider, tenant.Value, projectId, GoodsReceiptReversedV1.EventTypeName,
+                new GoodsReceiptReversedV1(grnId, "GRN-EARLY", Guid.CreateVersion7(), projectId, supplierId, "Early reversal",
+                    [new GoodsReceiptReversedLineV1(Guid.CreateVersion7(), 1m, 100m)])));
+
+        var paymentId = Guid.CreateVersion7();
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            DispatchAsync(provider, tenant.Value, projectId, PaymentExecutedV1.EventTypeName,
+                new PaymentExecutedV1(paymentId, "PAY-EARLY", new DateOnly(2026, 8, 2), null, 100m, "SAR",
+                    [new PaymentExecutedAllocationV1(Guid.CreateVersion7(), projectId, refs.WorkPackageId, 100m, 1m, 100m)],
+                    Reversal: true)));
+
+        var summary = await ReadSummaryAsync(provider, tenant, projectId);
+        Assert.Empty(summary.ByMeasure);
+    }
+
+    [DockerFact]
+    public async Task RedeliveredReversal_IsIdempotent_AndDoesNotDoubleReverse()
+    {
+        var tenant = TenantId.New();
+        await SeedTenantRowAsync(tenant.Value, "SAR");
+        var refs = await fixture.SeedCoreReferencesAsync(tenant);
+        var projectId = refs.ProjectId;
+        var supplierId = Guid.CreateVersion7();
+        var poId = Guid.CreateVersion7();
+        var poLineId = Guid.CreateVersion7();
+        var grnId = Guid.CreateVersion7();
+
+        await using var provider = BuildProvider();
+
+        await DispatchAsync(provider, tenant.Value, projectId, PurchaseOrderIssuedV1.EventTypeName,
+            new PurchaseOrderIssuedV1(poId, "PO-REV", 1, projectId, supplierId, DateTimeOffset.UtcNow, new DateOnly(2026, 9, 1),
+                null, 0, 100_000m, 100_000m, "SAR", 1m,
+                [new PurchaseOrderIssuedLineV1(1, null, null, refs.WorkPackageId, refs.CostCodeId, 4m, "EA", 25_000m, 0m, 100_000m, 100_000m, 25_000m, 1, new DateOnly(2026, 9, 5))]));
+
+        await DispatchAsync(provider, tenant.Value, projectId, GoodsReceiptPostedV1.EventTypeName,
+            new GoodsReceiptPostedV1(grnId, "GRN-REV", poId, projectId, supplierId, new DateOnly(2026, 9, 3), 40_000m,
+                [new GoodsReceiptPostedLineV1(1, poLineId, 2m, 2m, 0m, "EA", 20_000m, 40_000m)]));
+
+        var reversal = new GoodsReceiptReversedV1(grnId, "GRN-REV", poId, projectId, supplierId, "Damaged",
+            [new GoodsReceiptReversedLineV1(poLineId, 2m, 40_000m)]);
+
+        await DispatchAsync(provider, tenant.Value, projectId, GoodsReceiptReversedV1.EventTypeName, reversal);
+        var first = await ReadSummaryAsync(provider, tenant, projectId);
+
+        // Same reversal delivered again: no new rows, no error.
+        await DispatchAsync(provider, tenant.Value, projectId, GoodsReceiptReversedV1.EventTypeName, reversal);
+        var second = await ReadSummaryAsync(provider, tenant, projectId);
+
+        // The reversal restores both original rows: accrual returns to 0 and the consumed commitment
+        // returns to the open commitment of the PO (100,000 - 40,000 + 40,000).
+        Assert.Equal(100_000m, first.ByMeasure.Single(m => m.Measure == "committed").AmountBase);
+        Assert.Equal(0m, first.ByMeasure.Single(m => m.Measure == "accrued").AmountBase);
+        Assert.Equal(
+            first.ByMeasure.Single(m => m.Measure == "committed").AmountBase,
+            second.ByMeasure.Single(m => m.Measure == "committed").AmountBase);
+        Assert.Equal(0m, second.ByMeasure.Single(m => m.Measure == "accrued").AmountBase);
+    }
+
+    [DockerFact]
+    public async Task ForeignCurrencyPo_UsesDocumentRate_AndRoundsToFourDecimals()
+    {
+        var tenant = TenantId.New();
+        await SeedTenantRowAsync(tenant.Value, "SAR");
+        var refs = await fixture.SeedCoreReferencesAsync(tenant);
+        var projectId = refs.ProjectId;
+
+        await using var provider = BuildProvider();
+
+        await DispatchAsync(provider, tenant.Value, projectId, PurchaseOrderIssuedV1.EventTypeName,
+            new PurchaseOrderIssuedV1(Guid.CreateVersion7(), "PO-USD", 1, projectId, Guid.CreateVersion7(), DateTimeOffset.UtcNow,
+                new DateOnly(2026, 10, 1), null, 0, 1_000.00005m, 3_750.00019m, "USD", 3.75m,
+                [new PurchaseOrderIssuedLineV1(1, null, null, refs.WorkPackageId, refs.CostCodeId, 1m, "EA", 1_000.00005m, 0m, 1_000.00005m, 3_750.00019m, 1_000.00005m, 1, new DateOnly(2026, 10, 5))]));
+
+        var entries = await ReadEntriesAsync(provider, tenant, projectId);
+        var entry = Assert.Single(entries);
+        Assert.Equal("USD", entry.Currency);
+        Assert.Equal(3.75m, entry.FxRate);
+        Assert.Equal(3_750.0002m, entry.AmountBase);
+    }
+
     private ServiceProvider BuildProvider()
     {
         var config = new ConfigurationBuilder()
@@ -225,6 +350,25 @@ public sealed class ProcurementCostConsumersPostgresTests(CostPostgresFixture fi
         {
             await handler.HandleAsync(envelope, CancellationToken.None);
         }
+    }
+
+    private static async Task<LedgerUnallocated> ReadUnallocatedAsync(ServiceProvider provider, TenantId tenant, Guid projectId)
+    {
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenant);
+        var reader = scope.ServiceProvider.GetRequiredService<ILedgerReader>();
+        return await reader.UnallocatedAsync(projectId, null, CancellationToken.None);
+    }
+
+    private static async Task<IReadOnlyList<LedgerEntryDto>> ReadEntriesAsync(ServiceProvider provider, TenantId tenant, Guid projectId)
+    {
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenant);
+        var reader = scope.ServiceProvider.GetRequiredService<ILedgerReader>();
+        var page = await reader.ListAsync(
+            new LedgerQuery(projectId, null, null, null, null, null, null, 50, null),
+            CancellationToken.None);
+        return page.Items;
     }
 
     private static async Task<LedgerSummary> ReadSummaryAsync(ServiceProvider provider, TenantId tenant, Guid projectId)

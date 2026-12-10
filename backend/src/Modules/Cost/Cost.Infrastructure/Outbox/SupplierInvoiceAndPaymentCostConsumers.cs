@@ -32,15 +32,45 @@ internal sealed class SupplierInvoiceMatchedCostConsumer(
         foreach (var line in p.Lines)
         {
             var invoicedExVat = line.AccruedAmountMatched + line.AmountVariance;
-            if (invoicedExVat > 0m)
+            if (invoicedExVat <= 0m)
+            {
+                continue;
+            }
+
+            // BR-CST-11: a service line has no receipt, so nothing was accrued before the invoice.
+            // The invoice raises the cost and the matching accrual together, in one group.
+            var withoutReceipt = string.Equals(line.Result, "no_receipt", StringComparison.OrdinalIgnoreCase);
+            var lineGroupId = withoutReceipt ? Guid.CreateVersion7() : (Guid?)null;
+            var lineId = $"supplier_invoice:{p.SupplierInvoiceId:N}:line{line.PurchaseOrderLineId:N}";
+
+            drafts.Add(new LedgerEntryDraft(
+                p.ProjectId,
+                WorkPackageId: null,
+                CostCodeId: null,
+                CostCategory: null,
+                CostMeasure.Invoiced,
+                EntryKind.Invoice,
+                invoicedExVat,
+                p.Currency,
+                fxRate,
+                VatAmountBase: 0m,
+                postingDate,
+                SourceType: "supplier_invoice",
+                SourceId: p.SupplierInvoiceId,
+                SourceLineId: line.PurchaseOrderLineId,
+                SourceVersion: 1,
+                PostingKey: $"{lineId}:invoice",
+                GroupId: lineGroupId));
+
+            if (withoutReceipt)
             {
                 drafts.Add(new LedgerEntryDraft(
                     p.ProjectId,
                     WorkPackageId: null,
                     CostCodeId: null,
                     CostCategory: null,
-                    CostMeasure.Invoiced,
-                    EntryKind.Invoice,
+                    CostMeasure.Accrued,
+                    EntryKind.Accrual,
                     invoicedExVat,
                     p.Currency,
                     fxRate,
@@ -50,10 +80,10 @@ internal sealed class SupplierInvoiceMatchedCostConsumer(
                     SourceId: p.SupplierInvoiceId,
                     SourceLineId: line.PurchaseOrderLineId,
                     SourceVersion: 1,
-                    PostingKey: $"supplier_invoice:{p.SupplierInvoiceId:N}:line{line.PurchaseOrderLineId:N}:invoice"));
+                    PostingKey: $"{lineId}:accrual",
+                    GroupId: lineGroupId));
             }
-
-            if (line.AmountVariance != 0m)
+            else if (line.AmountVariance != 0m)
             {
                 drafts.Add(new LedgerEntryDraft(
                     p.ProjectId,
@@ -71,7 +101,7 @@ internal sealed class SupplierInvoiceMatchedCostConsumer(
                     SourceId: p.SupplierInvoiceId,
                     SourceLineId: line.PurchaseOrderLineId,
                     SourceVersion: 1,
-                    PostingKey: $"supplier_invoice:{p.SupplierInvoiceId:N}:line{line.PurchaseOrderLineId:N}:accrual_trueup"));
+                    PostingKey: $"{lineId}:accrual_trueup"));
             }
         }
 
@@ -105,6 +135,8 @@ internal sealed class PaymentExecutedCostConsumer(
                 .Select(e => e.Id)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
+
+            EnsureOriginalsExist(originals, "payment", p.PaymentId);
 
             foreach (var entryId in originals)
             {
@@ -149,6 +181,20 @@ internal sealed class PaymentExecutedCostConsumer(
         if (drafts.Count > 0)
         {
             await writer.PostAsync(drafts, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// A reversal must correct something. When the original event has not reached the ledger yet, the
+    /// consumer throws so the outbox retries the reversal later, instead of marking it processed and
+    /// losing the correction for ever.
+    /// </summary>
+    internal static void EnsureOriginalsExist(IReadOnlyCollection<Guid> originals, string sourceType, Guid sourceId)
+    {
+        if (originals.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"No {sourceType} entries exist yet for '{sourceId}'; the reversal waits for the original event.");
         }
     }
 }

@@ -2,6 +2,12 @@
 
 Date: 2026-12-09 · Base: `origin/main` @ `dcc720e` · Related: PR #90 (branch `PRC-409-410-411`, head `379455e`)
 
+> **Correction 2026-12-10:** PR #90 is merged. `GoodsReceiptService` and `SupplierInvoiceService` are on
+> `main` @ `6518384` and publish `goods_receipt.posted`, `goods_receipt.reversed` and
+> `supplier_invoice.matched` through the Procurement outbox. Sections 1, 2 and 6 below are kept as the
+> 2026-12-09 record; the still-open items are the PO producer, the payment producer, and the missing
+> work-package / cost-code fields on receipt and invoice lines.
+
 ## 1. Verified state of each event family
 
 | Event | Contract | Producer | Where |
