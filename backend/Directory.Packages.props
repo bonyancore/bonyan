@@ -24,7 +24,9 @@
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.16.0" />
     <PackageVersion Include="Isopoh.Cryptography.Argon2" Version="2.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
-    <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.19.2" />
+    <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
     <PackageVersion Include="Moq" Version="4.20.72" />
+    <!-- Direct pin to fix transitive vulnerability GHSA-jhxf-6qff-p2jg (suppressed in Directory.Build.props) -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.3" />
   </ItemGroup>
 </Project>
