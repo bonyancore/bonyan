@@ -5,7 +5,7 @@ export function hasPermission(
   if (!permissions || permissions.length === 0) {
     return false;
   }
-  return permissions.includes("*") || permissions.includes(required);
+  return permissions.includes(required);
 }
 
 export function hasAnyPermission(
@@ -14,9 +14,6 @@ export function hasAnyPermission(
 ): boolean {
   if (!permissions || permissions.length === 0) {
     return false;
-  }
-  if (permissions.includes("*")) {
-    return true;
   }
   return required.some((perm) => permissions.includes(perm));
 }

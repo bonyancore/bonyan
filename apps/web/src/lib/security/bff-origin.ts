@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 
-/**
- * Verifies that mutating BFF requests originate from the same host
- * as defense-in-depth alongside SameSite=Lax cookies.
- */
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 export function assertSameOrigin(req: NextRequest): NextResponse | null {
   const origin = req.headers.get("origin");
   if (!origin) {
+    if (!SAFE_METHODS.has(req.method.toUpperCase())) {
+      const secFetchSite = req.headers.get("sec-fetch-site");
+      if (secFetchSite !== "same-origin") {
+        return NextResponse.json(
+          { title: "Origin header required", status: 403 },
+          { status: 403 },
+        );
+      }
+    }
     return null;
   }
 

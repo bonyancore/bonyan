@@ -137,6 +137,10 @@ internal sealed class ProjectService(
             // Commit transaction
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
+            // Spec 02: creator becomes project member `project_manager`
+            await platform.EnsureProjectCreatorMemberAsync(tenantId.Value, project.Id, actorId, ct)
+                .ConfigureAwait(false);
+
             // Return project summary
             return Result.Success(ToSummary(project));
         }

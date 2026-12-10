@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\Platform\Platform.Contracts\Platform.Contracts.csproj" />
     <ProjectReference Include="..\..\Core\Core.Contracts\Core.Contracts.csproj" />
     <ProjectReference Include="..\..\Platform\Platform.Core\Platform.Core.csproj" />
+    <ProjectReference Include="..\..\Planning\Planning.Contracts\Planning.Contracts.csproj" />
     <ProjectReference Include="..\..\Procurement\Procurement.Contracts\Procurement.Contracts.csproj" />
   </ItemGroup>
 
