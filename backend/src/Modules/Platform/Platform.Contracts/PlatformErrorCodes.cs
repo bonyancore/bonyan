@@ -121,6 +121,9 @@ public static class PlatformErrorCodes
     public const string OperatorMfaInvalidCode = "platform.operator_mfa_invalid_code";
     public const string OperatorMfaAlreadyEnrolled = "platform.operator_mfa_already_enrolled";
 
+    // Identity & Password Policy (PLT-106, Spec 01 §6.1 BR-PLT-06)
+    public const string PasswordPolicy = "platform.password_policy";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
         {
@@ -399,7 +402,11 @@ public static class PlatformErrorCodes
                 "رمز التحقق المقدم غير صحيح أو مستخدم مسبقاً."),
             [OperatorMfaAlreadyEnrolled] = (
                 "Operator MFA is already enrolled and active.",
-                "المصادقة متعددة العوامل للمشغل مفعلة بالفعل.")
+                "المصادقة متعددة العوامل للمشغل مفعلة بالفعل."),
+
+            [PasswordPolicy] = (
+                "The password does not meet the security policy requirements.",
+                "كلمة المرور لا تستوفي متطلبات سياسة الأمان.")
         };
 
     public static string English(string code) =>

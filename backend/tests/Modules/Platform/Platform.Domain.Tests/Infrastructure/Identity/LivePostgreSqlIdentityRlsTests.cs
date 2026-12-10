@@ -1,6 +1,10 @@
 using System.Data;
+using Construction.Kernel;
 using Construction.Kernel.Identity;
 using Construction.Kernel.Tenancy;
+using Construction.Kernel.Users;
+using Construction.Persistence.Interceptors;
+using Construction.Persistence.Tenancy;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Core.Domain.Tenancy;
@@ -444,6 +448,153 @@ public sealed class LivePostgreSqlIdentityRlsTests : IAsyncLifetime
             var user = await verifyTokensCtx.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
             Assert.NotNull(user);
             Assert.Null(user.LastLoginAt);
+        }
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_WithAuditInterceptorAndSettableTenantContext_RotatesAndRestoresScope()
+    {
+        var options = CreateContextOptions();
+        var tenantId = TenantId.New();
+        var userId = Guid.NewGuid();
+        var email = "scoped_refresh_user@example.com";
+        var rawPassword = "CorrectPassword123!";
+
+        var idOptions = CreateTestIdentityOptions();
+        var hasher = new Argon2idPasswordHasher(idOptions);
+        var passwordHash = hasher.HashPassword(rawPassword);
+
+        await using (var seedCtx = new PlatformDbContext(options, new DummyTenantContext(tenantId)))
+        {
+            var tenant = Tenant.Create(tenantId.Value, "scoped-ref-co", "شركة نطاق التحديث", "Scoped Refresh Co", "starter");
+            seedCtx.Tenants.Add(tenant);
+
+            var user = User.Create(userId, tenantId, email, "مستخدم", "User");
+            user.SetPassword(passwordHash, DateTimeOffset.UtcNow);
+            seedCtx.Users.Add(user);
+            await seedCtx.SaveChangesAsync();
+        }
+
+        // Login to obtain initial refresh token
+        await using var loginCtx = new PlatformDbContext(options, new DummyTenantContext());
+        var tokenService = new JwtTokenService(idOptions);
+        var loginService = new IdentityService(loginCtx, hasher, tokenService, idOptions, NullLogger<IdentityService>.Instance);
+        var loginResult = await loginService.LoginAsync(new LoginRequest(email, rawPassword));
+        Assert.True(loginResult.IsSuccess);
+        var initialRawRefreshToken = loginResult.Value.RefreshToken;
+
+        // Attach AuditSaveChangesInterceptor with an initially empty SettableTenantContext (simulating anonymous POST /auth/refresh)
+        var tenantContext = new SettableTenantContext();
+        Assert.False(tenantContext.HasTenant);
+
+        var interceptor = new AuditSaveChangesInterceptor(
+            tenantContext,
+            new NullUserContext(),
+            new SystemClock(TimeProvider.System));
+
+        var interceptorOptions = new DbContextOptionsBuilder<PlatformDbContext>()
+            .UseNpgsql(_container.GetConnectionString())
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(interceptor)
+            .Options;
+
+        await using var refreshCtx = new PlatformDbContext(interceptorOptions, tenantContext);
+        var refreshService = new IdentityService(
+            refreshCtx,
+            hasher,
+            tokenService,
+            idOptions,
+            NullLogger<IdentityService>.Instance,
+            tenantSetter: tenantContext);
+
+        var refreshResult = await refreshService.RefreshTokenAsync(initialRawRefreshToken);
+
+        Assert.True(refreshResult.IsSuccess);
+        Assert.NotEqual(initialRawRefreshToken, refreshResult.Value.RefreshToken);
+        // Scope must be cleanly restored after RefreshTokenAsync returns
+        Assert.False(tenantContext.HasTenant);
+
+        // Replay of old token must still be rejected with platform.token_revoked
+        var replayResult = await refreshService.RefreshTokenAsync(initialRawRefreshToken);
+        Assert.True(replayResult.IsFailure);
+        Assert.Equal("platform.token_revoked", replayResult.Error.Code);
+        Assert.False(tenantContext.HasTenant);
+    }
+
+    [Fact]
+    public async Task LoginAsync_WithAuditInterceptorAndSettableTenantContext_HandlesFailedAndSuccessfulLoginAndRestoresScope()
+    {
+        var options = CreateContextOptions();
+        var tenantId = TenantId.New();
+        var userId = Guid.NewGuid();
+        var email = "scoped_login_user@example.com";
+        var rawPassword = "CorrectPassword123!";
+
+        var idOptions = CreateTestIdentityOptions();
+        var hasher = new Argon2idPasswordHasher(idOptions);
+        var passwordHash = hasher.HashPassword(rawPassword);
+
+        await using (var seedCtx = new PlatformDbContext(options, new DummyTenantContext(tenantId)))
+        {
+            var tenant = Tenant.Create(tenantId.Value, "scoped-login-co", "شركة نطاق الدخول", "Scoped Login Co", "starter");
+            seedCtx.Tenants.Add(tenant);
+
+            var user = User.Create(userId, tenantId, email, "مستخدم", "User");
+            user.SetPassword(passwordHash, DateTimeOffset.UtcNow);
+            seedCtx.Users.Add(user);
+            await seedCtx.SaveChangesAsync();
+        }
+
+        var tenantContext = new SettableTenantContext();
+        Assert.False(tenantContext.HasTenant);
+
+        var interceptor = new AuditSaveChangesInterceptor(
+            tenantContext,
+            new NullUserContext(),
+            new SystemClock(TimeProvider.System));
+
+        var interceptorOptions = new DbContextOptionsBuilder<PlatformDbContext>()
+            .UseNpgsql(_container.GetConnectionString())
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(interceptor)
+            .Options;
+
+        var tokenService = new JwtTokenService(idOptions);
+        await using var loginCtx = new PlatformDbContext(interceptorOptions, tenantContext);
+        var loginService = new IdentityService(
+            loginCtx,
+            hasher,
+            tokenService,
+            idOptions,
+            NullLogger<IdentityService>.Instance,
+            tenantSetter: tenantContext);
+
+        // 1. Failed login must update FailedLoginCount without throwing and restore HasTenant == false
+        var failedResult = await loginService.LoginAsync(new LoginRequest(email, "WrongPassword123!"));
+        Assert.True(failedResult.IsFailure);
+        Assert.Equal("platform.invalid_credentials", failedResult.Error.Code);
+        Assert.False(tenantContext.HasTenant);
+
+        await using (var verifyFailedCtx = new PlatformDbContext(options, new DummyTenantContext(tenantId)))
+        {
+            var afterFailUser = await verifyFailedCtx.Users.AsNoTracking().FirstAsync(u => u.Id == userId);
+            Assert.Equal(1, afterFailUser.FailedLoginCount);
+        }
+
+        // 2. Successful login must update user and persist RefreshToken without throwing and restore HasTenant == false
+        var successResult = await loginService.LoginAsync(new LoginRequest(email, rawPassword));
+        Assert.True(successResult.IsSuccess);
+        Assert.NotNull(successResult.Value.RefreshToken);
+        Assert.False(tenantContext.HasTenant);
+
+        await using (var verifyCtx = new PlatformDbContext(options, new DummyTenantContext(tenantId)))
+        {
+            var persistedUser = await verifyCtx.Users.AsNoTracking().FirstAsync(u => u.Id == userId);
+            Assert.Equal(0, persistedUser.FailedLoginCount);
+            Assert.NotNull(persistedUser.LastLoginAt);
+
+            var tokenCount = await verifyCtx.RefreshTokens.AsNoTracking().CountAsync(t => t.UserId == userId);
+            Assert.Equal(1, tokenCount);
         }
     }
 

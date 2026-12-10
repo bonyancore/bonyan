@@ -43,6 +43,11 @@ public sealed class IdentityOptions
     public int RefreshTokenExpirationDays { get; set; } = 30;
 
     /// <summary>
+    /// Minimum password length in Unicode scalar values (Spec 01 §4.1 security.password_min_length, §6.1 BR-PLT-06).
+    /// </summary>
+    public int PasswordMinLength { get; set; } = 10;
+
+    /// <summary>
     /// Argon2id memory cost in KiB. Production default: 65536 KiB (64 MB).
     /// </summary>
     public int Argon2MemoryCostKiB { get; set; } = 65536;

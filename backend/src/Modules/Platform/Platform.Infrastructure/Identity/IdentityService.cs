@@ -299,8 +299,9 @@ public sealed class IdentityService : IIdentityService
                 return Result.Failure<AuthTokenResponse>(new Error("platform.invalid_credentials", "Invalid refresh token."));
             }
 
-            // Promote tenant context locally within this connection & transaction
+            // Promote tenant context locally within this connection & transaction and establish ambient tenant scope for EF interceptors
             await SetLocalTenantAsync(lockedToken.TenantId, cancellationToken);
+            using var tenantScope = _tenantSetter?.BeginScope(TenantId.From(lockedToken.TenantId));
 
             // 3. Inspect reuse detection: presenting an already-rotated token revokes the entire family (BR-PLT-05)
             if (lockedToken.RotatedAt.HasValue)
@@ -384,7 +385,6 @@ public sealed class IdentityService : IIdentityService
                 ip: ip,
                 userAgent: userAgent);
 
-            _tenantSetter?.SetTenant(TenantId.From(lockedToken.TenantId));
             _dbContext.RefreshTokens.Add(successorToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
