@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PurchaseOrderChangedV1",
+  "type": "object",
+  "properties": {
+    "poId": { "type": "string", "format": "uuid" },
+    "versionNo": { "type": "integer", "minimum": 2 },
+    "previousVersionNo": { "type": "integer", "minimum": 1 },
+    "kind": { "type": "string", "minLength": 1 },
+    "changeReason": { "type": "string", "minLength": 1 },
+    "deltaBaseAmount": { "type": "number" },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "lineNo": { "type": "integer", "minimum": 1 },
+          "prLineId": { "type": ["string", "null"], "format": "uuid" },
+          "materialId": { "type": ["string", "null"], "format": "uuid" },
+          "workPackageId": { "type": "string", "format": "uuid" },
+          "costCodeId": { "type": "string", "format": "uuid" },
+          "quantity": { "type": "number", "exclusiveMinimum": 0 },
+          "unitCode": { "type": "string", "minLength": 1 },
+          "unitPrice": { "type": "number", "minimum": 0 },
+          "discountPct": { "type": "number", "minimum": 0, "maximum": 100 },
+          "lineAmount": { "type": "number", "minimum": 0 },
+          "baseLineAmount": { "type": "number", "minimum": 0 },
+          "lineDeltaBaseAmount": { "type": "number" },
+          "landedUnitPrice": { "type": "number", "minimum": 0 },
+          "leadTimeDays": { "type": "integer", "minimum": 0 },
+          "neededByDate": { "type": "string", "format": "date" }
+        },
+        "required": ["lineNo", "prLineId", "materialId", "workPackageId", "costCodeId", "quantity", "unitCode", "unitPrice", "discountPct", "lineAmount", "baseLineAmount", "lineDeltaBaseAmount", "landedUnitPrice", "leadTimeDays", "neededByDate"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["poId", "versionNo", "previousVersionNo", "kind", "changeReason", "deltaBaseAmount", "lines"],
+  "additionalProperties": false
+}

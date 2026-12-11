@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PurchaseOrderCancelledV1",
+  "type": "object",
+  "properties": {
+    "poId": { "type": "string", "format": "uuid" },
+    "versionNo": { "type": "integer", "minimum": 1 },
+    "reason": { "type": "string", "minLength": 1 },
+    "releasedBaseAmount": { "type": "number", "minimum": 0 },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "lineNo": { "type": "integer", "minimum": 1 },
+          "workPackageId": { "type": "string", "format": "uuid" },
+          "costCodeId": { "type": "string", "format": "uuid" },
+          "releasedBaseAmount": { "type": "number", "minimum": 0 }
+        },
+        "required": ["lineNo", "workPackageId", "costCodeId", "releasedBaseAmount"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["poId", "versionNo", "reason", "releasedBaseAmount", "lines"],
+  "additionalProperties": false
+}

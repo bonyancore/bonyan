@@ -27,28 +27,49 @@ public static class ModulePermissionCatalog
             ["core.party.manage"] = ["tenant_admin", "owner_executive", "procurement_officer"],
             ["core.party.approve"] = ["tenant_admin", "owner_executive"],
             ["core.party.block"] = ["tenant_admin", "owner_executive"],
+            ["core.party.request_block"] = ["tenant_admin", "owner_executive", "procurement_officer", "project_manager"],
             ["core.party.merge"] = ["tenant_admin", "owner_executive"],
             ["core.party.bank_view"] = ["tenant_admin", "owner_executive", "finance_controller"],
+            ["core.party.import"] = ["tenant_admin", "owner_executive", "procurement_officer"],
+            ["core.unit.import"] = ["tenant_admin", "owner_executive", "project_manager", "cost_qs_engineer"],
+            ["core.cost_code.import"] = ["tenant_admin", "owner_executive", "cost_qs_engineer", "finance_controller"],
+            ["core.material.import"] = ["tenant_admin", "owner_executive", "procurement_officer", "cost_qs_engineer"],
             ["core.zone.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.zone.manage"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent"],
             ["core.project.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.project.create"] = ["tenant_admin", "owner_executive", "project_manager"],
             ["core.project.manage"] = ["tenant_admin", "owner_executive", "project_manager"],
+            ["core.project.activate_override"] = ["owner_executive"],
             ["core.project.close"] = ["tenant_admin", "owner_executive", "project_manager"],
             ["core.project.reopen"] = ["tenant_admin", "owner_executive"],
+            ["core.trade.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.template.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.template.apply"] = ["project_manager", "cost_qs_engineer"],
+            ["core.seed.run"] = ["tenant_admin"],
             ["core.work_package.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.work_package.manage"] = ["tenant_admin", "project_manager", "superintendent"],
             ["core.unit.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.unit.manage"] = ["tenant_admin", "owner_executive", "project_manager", "cost_qs_engineer"],
             ["core.cost_code.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "estimator"],
             ["core.cost_code.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer", "finance_controller"],
+            ["core.material.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.material.create"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "procurement_officer", "cost_qs_engineer", "estimator"],
+            ["core.material.manage"] = ["tenant_admin", "owner_executive", "procurement_officer", "cost_qs_engineer"],
+            ["core.material.manage_catalog"] = ["tenant_admin", "owner_executive", "cost_qs_engineer"],
+            ["core.material.approve"] = ["tenant_admin", "owner_executive", "procurement_officer", "cost_qs_engineer"],
+            ["core.material.merge"] = ["tenant_admin"],
             ["cost.budget.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
             ["cost.budget.create"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
             ["cost.budget.update"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
             ["cost.budget.submit"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
             ["cost.budget.cancel"] = ["tenant_admin", "project_manager"],
             ["cost.budget.approve"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller"],
-            ["cost.budget.import"] = ["tenant_admin", "cost_qs_engineer"]
+            ["cost.budget.import"] = ["tenant_admin", "cost_qs_engineer"],
+            ["cost.period.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
+            ["cost.period.prepare"] = ["tenant_admin", "finance_controller", "cost_qs_engineer"],
+            ["cost.period.close"] = ["tenant_admin", "project_manager", "finance_controller"],
+            ["cost.period.reopen"] = ["tenant_admin", "finance_controller"],
+            ["cost.ledger.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -69,6 +90,7 @@ public static class ModulePermissionCatalog
         new("core.party.manage", "core", "party", "manage", "إدارة الأطراف", "Manage Parties", "Manage party details and related records"),
         new("core.party.approve", "core", "party", "approve", "اعتماد الأطراف", "Approve Parties", "Approve or reject parties"),
         new("core.party.block", "core", "party", "block", "حظر الأطراف", "Block Parties", "Block parties"),
+        new("core.party.request_block", "core", "party", "request_block", "طلب حظر طرف", "Request Party Block", "Ask for a party to be blocked"),
         new("core.party.merge", "core", "party", "merge", "دمج الأطراف", "Merge Parties", "Merge parties and review duplicate candidates", IsSensitive: true),
         new("core.party.bank_view", "core", "party", "bank_view", "عرض أرقام الحسابات البنكية", "View Party Bank Account Numbers", "View party bank account numbers unmasked", IsSensitive: true),
         new(
@@ -104,6 +126,25 @@ public static class ModulePermissionCatalog
             "إدارة المشاريع", "Manage Projects", "Activate, hold, resume, cancel, and update projects",
             IsProjectScoped: true),
         new(
+            "core.project.activate_override", "core", "project", "activate_override",
+            "تفعيل المشروع رغم العوائق", "Activate Project Over Blockers", "Activate a project even though readiness blockers are open",
+            IsProjectScoped: true,
+            IsSensitive: true),
+        new(
+            "core.trade.view", "core", "trade", "view",
+            "عرض بنود الأعمال", "View Trades", "View the trade library"),
+        new(
+            "core.template.view", "core", "template", "view",
+            "عرض قوالب الأعمال", "View Trade Templates", "View trade templates and their items"),
+        new(
+            "core.template.apply", "core", "template", "apply",
+            "تطبيق قالب الأعمال", "Apply Trade Template", "Create a project's work packages from a trade template",
+            IsProjectScoped: true),
+        new(
+            "core.seed.run", "core", "seed", "run",
+            "تهيئة البيانات المرجعية", "Seed Reference Data", "Create or refresh the tenant's seeded units, trades, cost codes and templates",
+            IsSensitive: true),
+        new(
             "core.project.close", "core", "project", "close",
             "إغلاق المشاريع", "Close Projects", "Begin closing and close projects",
             IsProjectScoped: true),
@@ -133,6 +174,28 @@ public static class ModulePermissionCatalog
             "core.cost_code.manage", "core", "cost_code", "manage",
             "إدارة أكواد التكلفة", "Manage Cost Codes", "Create, update, deactivate, and reactivate cost codes"),
         new(
+            "core.material.view", "core", "material", "view",
+            "عرض المواد", "View Materials", "View the material catalog, categories and aliases"),
+        new(
+            "core.material.create", "core", "material", "create",
+            "إنشاء مادة", "Create Material", "Create materials and add aliases"),
+        new(
+            "core.material.manage", "core", "material", "manage",
+            "إدارة المواد", "Manage Materials", "Deactivate and reactivate materials and remove aliases"),
+        new("core.unit.import", "core", "unit", "import", "استيراد وحدات القياس", "Import Units of Measure", "Import units of measure from a file"),
+        new("core.cost_code.import", "core", "cost_code", "import", "استيراد أكواد التكلفة", "Import Cost Codes", "Import cost codes from a file"),
+        new("core.party.import", "core", "party", "import", "استيراد الأطراف", "Import Parties", "Import parties from a file"),
+        new("core.material.import", "core", "material", "import", "استيراد المواد", "Import Materials", "Import materials from a file"),
+        new(
+            "core.material.manage_catalog", "core", "material", "manage_catalog",
+            "إدارة كتالوج المواد", "Manage Material Catalog", "Manage material categories and their specs schema"),
+        new(
+            "core.material.approve", "core", "material", "approve",
+            "اعتماد مادة", "Approve Material", "Approve materials that are pending review"),
+        new(
+            "core.material.merge", "core", "material", "merge",
+            "دمج المواد", "Merge Materials", "Merge a duplicate material into another one"),
+        new(
             "cost.budget.view", "cost", "budget", "view",
             "عرض الموازنات", "View Project Budgets", "View budget versions, their lines and status"),
         new(
@@ -152,7 +215,22 @@ public static class ModulePermissionCatalog
             "اعتماد الموازنة", "Approve Budgets", "Approve or reject a submitted budget"),
         new(
             "cost.budget.import", "cost", "budget", "import",
-            "استيراد بنود الموازنة", "Import Budget Lines", "Import budget lines from a spreadsheet")
+            "استيراد بنود الموازنة", "Import Budget Lines", "Import budget lines from a spreadsheet"),
+        new(
+            "cost.period.view", "cost", "period", "view",
+            "عرض فترات التكلفة", "View Cost Periods", "View cost periods and their close state"),
+        new(
+            "cost.period.prepare", "cost", "period", "prepare",
+            "تحضير فترة التكلفة", "Prepare Cost Periods", "Prepare a cost period for accrual review and close"),
+        new(
+            "cost.period.close", "cost", "period", "close",
+            "إغلاق فترة التكلفة", "Close Cost Periods", "Close a prepared cost period and write its snapshot"),
+        new(
+            "cost.period.reopen", "cost", "period", "reopen",
+            "إعادة فتح فترة التكلفة", "Reopen Cost Periods", "Reopen the latest closed cost period with a reason"),
+        new(
+            "cost.ledger.view", "cost", "ledger", "view",
+            "عرض دفتر التكلفة", "View Cost Ledger", "View ledger entries and the totals per cost measure")
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

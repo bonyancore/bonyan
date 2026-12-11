@@ -1,0 +1,219 @@
+using System.Security.Claims;
+using Construction.Core.Contracts;
+using Construction.Core.Contracts.Dtos;
+using Construction.Core.Core.Application.Ports;
+using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
+using Construction.Web.Errors;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace Construction.Core.Api;
+
+public static class TradeEndpoints
+{
+    public static IEndpointRouteBuilder MapTradeEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var library = endpoints.MapGroup("/api/v1/core")
+            .WithTags("Core Trades")
+            .WithMetadata(new ModuleCodeEndpointMetadata("core"));
+
+        library.MapGet("/trades", async (ITradeService service, bool? isEnabled, CancellationToken ct) =>
+            {
+                var result = await service.ListTradesAsync(isEnabled, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.TradeView)
+            .WithName("ListTrades")
+            .WithSummary("List trades")
+            .WithDescription("Lists the tenant's trade library. Filter: isEnabled. Requires core.trade.view permission.");
+
+        library.MapGet("/trade-templates", async (ITradeService service, string? projectType, CancellationToken ct) =>
+            {
+                var result = await service.ListTemplatesAsync(projectType, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.TemplateView)
+            .WithName("ListTradeTemplates")
+            .WithSummary("List trade templates")
+            .WithDescription("Lists trade templates. Filter: projectType. Requires core.template.view permission.");
+
+        library.MapGet("/trade-templates/{id:guid}", async (ITradeService service, Guid id, CancellationToken ct) =>
+            {
+                var result = await service.GetTemplateAsync(id, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.TemplateView)
+            .WithName("GetTradeTemplate")
+            .WithSummary("Get a trade template with its items")
+            .WithDescription("Requires core.template.view permission.");
+
+        library.MapPost("/projects/{id:guid}/apply-template", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                ITradeService service,
+                Guid id,
+                ApplyTemplateRequest request,
+                CancellationToken ct) =>
+            {
+                var claim = httpContext.User.FindFirst(ClaimTypes.NameIdentifier) ?? httpContext.User.FindFirst("sub");
+                if (!Guid.TryParse(claim?.Value, out var actorId) || actorId == Guid.Empty)
+                {
+                    return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.TemplateApply, ct).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.ApplyTemplateAsync(id, actorId, request, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.TemplateApply)
+            .WithName("ApplyTradeTemplate")
+            .WithSummary("Apply a trade template to a project")
+            .WithDescription("Creates the template's work packages. Applying again skips the ones that already exist. Requires core.template.apply permission.");
+
+        library.MapGet("/projects/{id:guid}/setup", async (
+                IProjectContext projectContext, ITradeService service, Guid id, CancellationToken ct) =>
+            {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectView, ct).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.GetSetupStepsAsync(id, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.ProjectView)
+            .WithName("GetProjectSetup")
+            .WithSummary("Get the project's setup wizard");
+
+        foreach (var action in new[] { "complete", "reopen" })
+        {
+            library.MapPost($"/projects/{{id:guid}}/setup/{{step}}/{action}", async (
+                    HttpContext http, IProjectContext projectContext, ITradeService service,
+                    Guid id, string step, CancellationToken ct) =>
+                    await ChangeStep(http, projectContext, service, id, step, action, null, ct).ConfigureAwait(false))
+                .RequireAuthorization(CorePermissions.ProjectManage)
+                .WithName($"ProjectSetupStep_{action}");
+        }
+
+        library.MapPost("/projects/{id:guid}/setup/{step}/skip", async (
+                HttpContext http, IProjectContext projectContext, ITradeService service,
+                Guid id, string step, SkipSetupStepRequest request, CancellationToken ct) =>
+                await ChangeStep(http, projectContext, service, id, step, "skip", request.Reason, ct).ConfigureAwait(false))
+            .RequireAuthorization(CorePermissions.ProjectManage)
+            .WithName("ProjectSetupStep_skip");
+
+        library.MapGet("/projects/{id:guid}/setup-steps", async (
+                IProjectContext projectContext, ITradeService service, Guid id, CancellationToken ct) =>
+            {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectView, ct).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.GetSetupStepsAsync(id, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.ProjectView)
+            .WithName("GetProjectSetupSteps")
+            .WithSummary("Get the project's setup steps")
+            .WithDescription("Returns the six wizard steps in order. Requires core.project.view permission.");
+
+        library.MapGet("/projects/{id:guid}/readiness", async (
+                IProjectContext projectContext, ITradeService service, Guid id, CancellationToken ct) =>
+            {
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectView, ct).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.GetReadinessAsync(id, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.ProjectView)
+            .WithName("GetProjectReadiness")
+            .WithSummary("Get the project's activation readiness")
+            .WithDescription("Returns the cached checks. Requires core.project.view permission.");
+
+        library.MapPost("/projects/{id:guid}/readiness:evaluate", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                ITradeService service,
+                Guid id,
+                CancellationToken ct) =>
+            {
+                var claim = httpContext.User.FindFirst(ClaimTypes.NameIdentifier) ?? httpContext.User.FindFirst("sub");
+                if (!Guid.TryParse(claim?.Value, out var actorId) || actorId == Guid.Empty)
+                {
+                    return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ProjectManage, ct).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.EvaluateReadinessAsync(id, actorId, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.ProjectManage)
+            .WithName("EvaluateProjectReadiness")
+            .WithSummary("Evaluate the project's activation readiness")
+            .WithDescription("Runs every module's checks and refreshes the cache. Requires core.project.manage permission.");
+
+        library.MapPost("/seed:run", async (
+                HttpContext httpContext, ISeedService service, RunSeedRequest? request, CancellationToken ct) =>
+            {
+                var claim = httpContext.User.FindFirst(ClaimTypes.NameIdentifier) ?? httpContext.User.FindFirst("sub");
+                if (!Guid.TryParse(claim?.Value, out var actorId) || actorId == Guid.Empty)
+                {
+                    return Results.Forbid();
+                }
+
+                var result = await service.RunAsync(actorId, request?.SeedName, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.SeedRun)
+            .WithName("RunCoreSeed")
+            .WithSummary("Seed units, trades, cost codes and trade templates")
+            .WithDescription("Safe to run again. Requires core.seed.run permission.");
+
+        return endpoints;
+    }
+
+    private static async Task<IResult> ChangeStep(
+        HttpContext http, IProjectContext projectContext, ITradeService service,
+        Guid projectId, string step, string action, string? reason, CancellationToken ct)
+    {
+        var claim = http.User.FindFirst(ClaimTypes.NameIdentifier) ?? http.User.FindFirst("sub");
+        if (!Guid.TryParse(claim?.Value, out var actorId) || actorId == Guid.Empty)
+        {
+            return Results.Forbid();
+        }
+
+        var access = await projectContext.EnsureAccessAsync(projectId, isWrite: true, CorePermissions.ProjectManage, ct).ConfigureAwait(false);
+        if (access.IsFailure)
+        {
+            return FromError(access.Error);
+        }
+
+        var result = await service.ChangeSetupStepAsync(projectId, actorId, step, action, reason, ct).ConfigureAwait(false);
+        return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+    }
+
+    private static IResult FromError(Construction.Kernel.Error error)
+    {
+        var (statusCode, problem) = error.ToProblemDetails();
+        return Results.Json(problem, statusCode: statusCode, contentType: "application/problem+json");
+    }
+}

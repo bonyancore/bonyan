@@ -52,6 +52,100 @@ public sealed class PurchaseRequestTests
     }
 
     [Fact]
+    public void CreateFromSiteRequest_TracksSourceAndBudgetResult()
+    {
+        var siteRequestId = Guid.CreateVersion7();
+        var requestedBy = Guid.CreateVersion7();
+        var confirmedBy = Guid.CreateVersion7();
+        var projectId = Guid.CreateVersion7();
+
+        var request = PurchaseRequest.CreateFromSiteRequest(
+            Guid.CreateVersion7(), _tenantId, projectId, "PR-0412", siteRequestId,
+            requestedBy, confirmedBy, "EGP", "urgent", "site request note",
+            BudgetReviewResult.SoftOverrun);
+
+        Assert.Equal(PurchaseRequestStatus.Draft, request.Status);
+        Assert.Equal("site_request", request.Origin);
+        Assert.Equal(siteRequestId, request.SiteRequestId);
+        Assert.Equal(projectId, request.ProjectId);
+        Assert.Equal(requestedBy, request.RequestedBy);
+        Assert.Equal(confirmedBy, request.ConfirmedBy);
+        Assert.Equal(BudgetReviewResult.SoftOverrun, request.BudgetResult);
+    }
+
+    [Fact]
+    public void SubmitForApproval_RejectsHardBudgetBlock()
+    {
+        var request = PurchaseRequest.CreateFromSiteRequest(
+            Guid.CreateVersion7(), _tenantId, Guid.CreateVersion7(), "PR-0412",
+            Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "EGP",
+            "normal", null, BudgetReviewResult.HardBlock);
+        request.AddItem(PurchaseRequestItem.CreateFromSiteRequest(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), "Cement", new Quantity(5m, "EA"),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), new DateOnly(2027, 1, 15), 10m));
+
+        AssertViolation("procurement.purchase_request_budget_hard_block", () =>
+            request.SubmitForApproval(Guid.CreateVersion7(), Guid.CreateVersion7()));
+
+        Assert.Equal(PurchaseRequestStatus.Draft, request.Status);
+        Assert.Null(request.ApprovalInstanceId);
+    }
+
+    [Fact]
+    public void CreateFromSiteRequestItem_AllowsMissingEstimateForDraft()
+    {
+        var item = PurchaseRequestItem.CreateFromSiteRequest(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), "Cement", new Quantity(5m, "EA"),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), new DateOnly(2027, 1, 15), 0m);
+
+        Assert.Equal(PurchaseRequestItemStatus.Open, item.Status);
+        Assert.Null(item.EstimatedUnitPrice);
+        Assert.Null(item.EstimatedAmount);
+    }
+
+    [Fact]
+    public void CreateManualItem_AllowsMissingEstimateForDraft()
+    {
+        var item = PurchaseRequestItem.CreateManual(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), "Cement", new Quantity(5m, "EA"),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), new DateOnly(2027, 1, 15));
+
+        Assert.Null(item.EstimatedUnitPrice);
+        Assert.Null(item.EstimatedAmount);
+    }
+
+    [Fact]
+    public void SubmitForApproval_RequiresAnEstimateForEveryLine()
+    {
+        var request = PurchaseRequest.CreateManual(
+            Guid.CreateVersion7(), _tenantId, Guid.CreateVersion7(), "PR-0413",
+            Guid.CreateVersion7(), "EGP");
+        request.AddItem(PurchaseRequestItem.CreateManual(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), "Cement", new Quantity(5m, "EA"),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), new DateOnly(2027, 1, 15)));
+
+        AssertViolation("procurement.purchase_request_estimate_invalid", () =>
+            request.SubmitForApproval(Guid.CreateVersion7(), Guid.CreateVersion7()));
+        Assert.Equal(PurchaseRequestStatus.Draft, request.Status);
+    }
+
+    [Fact]
+    public void FlagItemAsDuplicate_MarksLineAndRequest()
+    {
+        var item = PurchaseRequestItem.CreateManual(
+            Guid.CreateVersion7(), Guid.CreateVersion7(), "Cement", new Quantity(5m, "EA"),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), new DateOnly(2027, 1, 15), 12m);
+        var request = NewRequest(item);
+        var duplicateOfLineId = Guid.CreateVersion7();
+
+        request.FlagItemAsDuplicate(item.Id, duplicateOfLineId);
+
+        Assert.True(request.IsDuplicate);
+        Assert.True(item.IsDuplicate);
+        Assert.Equal(duplicateOfLineId, item.DuplicateOfItemId);
+    }
+
+    [Fact]
     public void AddItem_AfterSubmission_IsRejected()
     {
         var request = NewRequest(NewItem());

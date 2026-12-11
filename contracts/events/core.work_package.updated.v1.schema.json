@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkPackageUpdatedV1",
+  "description": "Emitted when a work package field or status changes.",
+  "type": "object",
+  "properties": {
+    "workPackageId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "projectId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "changedFields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "planned",
+        "active",
+        "on_hold",
+        "completed",
+        "archived"
+      ]
+    },
+    "previousStatus": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "planned",
+        "active",
+        "on_hold",
+        "completed",
+        "archived",
+        null
+      ]
+    },
+    "costCodeIds": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    }
+  },
+  "required": [
+    "workPackageId",
+    "projectId",
+    "changedFields",
+    "status"
+  ],
+  "additionalProperties": false
+}

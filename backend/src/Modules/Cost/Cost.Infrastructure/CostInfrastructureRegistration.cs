@@ -3,6 +3,7 @@ using Construction.Cost.Infrastructure.Outbox;
 using Construction.Cost.Infrastructure.Persistence;
 using Construction.Messaging;
 using Construction.Platform.Contracts;
+using Construction.Planning.Contracts.Events;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,9 @@ public static class CostInfrastructureRegistration
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, Outbox.ApprovalOutcomeConsumer>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ProgressVerifiedV1>, Outbox.ProgressVerifiedConsumer>());
 
         // CST-206: the budget integration events this module publishes, registered with the shared
         // dispatcher so subscribers resolve the typed payload.
@@ -69,6 +73,26 @@ public static class CostInfrastructureRegistration
             "cost.line_duplicate",
             "بند مكرر لنفس حزمة العمل وكود التكلفة.",
             "A duplicate line for the same work package and cost code.");
+        // CST-205: periods, the posting guard and the tenant time zone the month key needs.
+        services.AddScoped<Construction.Cost.Core.Application.Periods.ICostPeriodService,
+            Periods.CostPeriodService>();
+        services.AddScoped<Construction.Cost.Core.Application.Periods.ITenantTimeZone,
+            Periods.PlatformTenantTimeZone>();
+        services.AddScoped<Construction.Cost.Contracts.Periods.ICostPeriodGuard,
+            Periods.CostPeriodGuard>();
+
+        // CST-202: the single ledger write path, its read side and the tenant base currency the
+        // amount_base column is expressed in.
+        services.AddScoped<Construction.Cost.Core.Application.Ledger.ITenantBaseCurrency,
+            Ledger.TenantBaseCurrency>();
+        services.AddScoped<Construction.Cost.Contracts.Ledger.ILedgerWriter,
+            Ledger.LedgerWriter>();
+        services.AddScoped<Construction.Cost.Contracts.Ledger.ILedgerReader,
+            Ledger.LedgerReader>();
+
+        // CST-204: earned value reads the approved budget, the accrued ledger and verified progress.
+        services.AddScoped<Construction.Cost.Core.Application.EarnedValue.IEarnedValueService,
+            EarnedValue.EarnedValueService>();
 
         return services;
     }

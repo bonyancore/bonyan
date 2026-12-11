@@ -1,0 +1,16 @@
+using Construction.Kernel;
+using Construction.Procurement.Contracts.Dtos;
+
+namespace Construction.Procurement.Core.Application.Ports;
+
+public interface ISupplierInvoiceService
+{
+    Task<Result<SupplierInvoiceDetails>> CreateAsync(Guid actorId, CreateSupplierInvoiceRequest request, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceListPage>> ListAsync(Guid projectId, Guid? purchaseOrderId, string? status,
+        int page, int pageSize, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceDetails>> GetAsync(Guid id, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceDetails>> MatchAsync(Guid id, Guid actorId, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceDetails>> DisputeAsync(Guid id, Guid actorId, DisputeSupplierInvoiceRequest request, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceDetails>> SubmitAsync(Guid id, Guid actorId, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceDetails>> PostAsync(Guid id, Guid actorId, CancellationToken ct = default);
+}

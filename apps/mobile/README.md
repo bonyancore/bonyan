@@ -16,6 +16,22 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npx expo start
    ```
 
+### Connect to the local backend
+
+The API development profile listens on port `5045` on the host's network interfaces.
+When the app is opened from an Expo development server, a localhost API URL is
+automatically changed to the host running Expo. For a physical device, run Expo in
+LAN mode and keep the device and development machine on the same network:
+
+```bash
+npx expo start --lan
+```
+
+If the backend runs on a different machine, set `EXPO_PUBLIC_API_URL` in
+`apps/mobile/.env` to that machine's reachable address, for example
+`http://192.168.1.20:5045`, then restart Expo. Ensure the backend port is allowed
+through the machine's firewall.
+
 In the output, you'll find options to open the app in a
 
 - [development build](https://docs.expo.dev/develop/development-builds/introduction/)

@@ -8,7 +8,9 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- NU1900: vulnerability-data fetch fails when there is no network (sandbox / CI without outbound) -->
-    <NoWarn>$(NoWarn);NU1900</NoWarn>
+    <!-- NU1903: Microsoft.Bcl.Cryptography 10.0.2 high-severity transitive via JwtBearer 10.0.14;
+         patched version (10.0.3) pinned in Directory.Packages.props. Tracked: PLT-201. -->
+    <NoWarn>$(NoWarn);NU1900;NU1903</NoWarn>
   </PropertyGroup>
 
   <!-- Prefix assembly and namespace with "Construction." for projects that do not already start with it -->

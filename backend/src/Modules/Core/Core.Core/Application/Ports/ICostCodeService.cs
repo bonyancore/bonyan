@@ -1,10 +1,20 @@
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Queries;
 using Construction.Kernel;
 
 namespace Construction.Core.Core.Application.Ports;
 
 public interface ICostCodeService
 {
+    Task<Result<IReadOnlyList<ReferenceUsage>>> GetUsageAsync(Guid id, CancellationToken ct = default);
+
+    Task<Result<CostCodeSummary>> MoveAsync(
+        Guid id,
+        Guid actorId,
+        MoveCostCodeRequest request,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default);
+
     Task<Result<IReadOnlyList<CostCodeSummary>>> ListAsync(
         Guid? parentId = null,
         bool? isActive = null,

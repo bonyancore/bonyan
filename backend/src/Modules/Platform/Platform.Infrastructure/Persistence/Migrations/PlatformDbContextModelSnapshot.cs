@@ -660,7 +660,7 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
 
                     b.ToTable("permissions", "platform", t =>
                         {
-                            t.HasCheckConstraint("ck_permissions_code_format", "code ~ '^[a-z_]+\\.[a-z_]+\\.[a-z_]+(\\.[a-z_]+)*$'");
+                            t.HasCheckConstraint("ck_permissions_code_format", "code ~ '^[a-z_]+(\\.[a-z_]+){2,3}$'");
 
                             t.HasCheckConstraint("ck_permissions_min_plan", "min_plan IN ('starter', 'growth', 'enterprise')");
 

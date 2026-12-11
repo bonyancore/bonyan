@@ -1,7 +1,10 @@
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Construction.Messaging;
+using Construction.Core.Contracts.Events;
+using Construction.Cost.Contracts.Events;
 using Construction.Platform.Contracts;
+using Construction.Planning.Contracts.Events;
 using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Infrastructure.Application;
 using Construction.Procurement.Infrastructure.Outbox;
@@ -20,10 +23,32 @@ public static class ProcurementInfrastructureRegistration
         IConfiguration config)
     {
         services.AddPersistenceInfrastructure();
+        services.AddHttpContextAccessor();
+        services.AddHttpClient("procurement.core_party_api");
+        services.AddScoped<ICorePartyApiClient, CorePartyApiClient>();
 
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
+        services.AddScoped<ISupplierProfileService, SupplierProfileService>();
+        services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
+        services.AddScoped<ISupplierInvoiceService, SupplierInvoiceService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, ApprovalOutcomeConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SiteRequestConfirmedV1>, SiteRequestConfirmedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<WorkPackageCreatedV1>, WorkPackageCreatedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PartyCreatedV1>, SupplierPartyCreatedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PartyUpdatedV1>, SupplierPartyUpdatedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PartyBlockedV1>, SupplierPartyBlockedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PartyUnblockedV1>, SupplierPartyUnblockedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<BudgetApprovedV1>, BudgetApprovedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<BudgetRevisedV1>, BudgetRevisedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IOutboxEventTypeRegistration, ProcurementOutboxEventTypeRegistration>());
 

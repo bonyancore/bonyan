@@ -8,10 +8,23 @@ public static class CoreErrorCodes
     public const string PartyNameRequired = "core.party_name_required";
     public const string PartyTypeInvalid = "core.party_type_invalid";
     public const string PartyDuplicate = "core.party_duplicate";
+    public const string PartyDuplicateWarning = "core.party_duplicate_warning";
     public const string PartyActionInvalid = "core.party_action_invalid";
+    public const string MergeLogNotFound = "core.merge_log_not_found";
+    public const string MergeUndoExpired = "core.merge_undo_expired";
+    public const string MergeUndoUnavailable = "core.merge_undo_unavailable";
 
     // Project
     public const string ProjectNotFound = "core.project_not_found";
+    public const string ReadinessBlockersOpen = "core.readiness_blockers_open";
+    public const string ProjectOverrideNotAllowed = "core.project_override_not_allowed";
+    public const string ActivationOverrideReasonRequired = "core.activation_override_reason_required";
+    public const string TemplateNotFound = "core.template_not_found";
+    public const string TemplateInactive = "core.template_inactive";
+    public const string TemplateZoneInvalid = "core.template_zone_invalid";
+    public const string TemplateEmpty = "core.template_empty";
+    public const string TemplateItemNoZone = "core.template_item_no_zone";
+    public const string SeedNameUnknown = "core.seed_name_unknown";
     public const string ProjectNameRequired       = "core.project_name_required";
     public const string ProjectClosed             = "core.project_closed";
     public const string ProjectInvalidTransition  = "core.project_invalid_transition";
@@ -19,11 +32,36 @@ public static class CoreErrorCodes
     public const string ProjectDatesInvalid       = "core.project_dates_invalid";
     public const string ProjectReasonRequired     = "core.project_reason_required";
     public const string CurrencyUnknown           = "core.currency_unknown";
+    public const string ProjectNotActive          = "core.project_not_active";
+    public const string ProjectContractValueInvalid = "core.project_contract_value_invalid";
+    public const string ProjectAreaInvalid        = "core.project_area_invalid";
+    public const string ProjectCoordinatesInvalid = "core.project_coordinates_invalid";
+    public const string ProjectContractTypeInvalid = "core.project_contract_type_invalid";
+    public const string ProjectInUse              = "core.project_in_use";
+    public const string ProjectCloseBlocked       = "core.project_close_blocked";
+    public const string UsageCheckFailed          = "core.usage_check_failed";
+    public const string ProjectTypeInvalid        = "core.project_type_invalid";
+    public const string SetupStepInvalid          = "core.setup_step_invalid";
 
     // WorkPackage
     public const string WorkPackageNameRequired      = "core.work_package_name_required";
     public const string WorkPackageInvalidTransition = "core.work_package_invalid_transition";
     public const string WorkPackageReasonRequired    = "core.work_package_reason_required";
+    public const string WorkPackageDuplicate         = "core.work_package_duplicate";
+    public const string WorkPackageZoneInvalid       = "core.work_package_zone_invalid";
+    public const string WorkPackageParentInvalid     = "core.work_package_parent_invalid";
+    public const string WorkPackageUnitUnknown       = "core.work_package_unit_unknown";
+    public const string WorkPackageInUse             = "core.work_package_in_use";
+    public const string WorkPackageOpenItems         = "core.work_package_open_items";
+    public const string WorkPackageNotOpen           = "core.work_package_not_open";
+    public const string WorkPackageNoCostCodes       = "core.work_package_no_cost_codes";
+    public const string CostCodeNotAllowedForWorkPackage = "core.cost_code_not_allowed_for_wp";
+    public const string TradeNotFound                = "core.trade_not_found";
+    public const string TradeDisabled                = "core.trade_disabled";
+    public const string SetupStepNotSkippable        = "core.setup_step_not_skippable";
+    public const string SetupStepBlocked             = "core.setup_step_blocked";
+    public const string PartyScopeInvalid            = "core.party_scope_invalid";
+    public const string ProgressMethodInvalid        = "core.progress_method_invalid";
 
     // Not found
     public const string WorkPackageNotFound  = "core.work_package_not_found";
@@ -39,6 +77,7 @@ public static class CoreErrorCodes
     public const string ZoneHasActiveChildren = "core.zone_has_active_children";
     public const string ZoneInUse             = "core.zone_in_use";
     public const string ZoneParentInvalid     = "core.zone_parent_invalid";
+    public const string ZoneFloorRangeInvalid = "core.zone_floor_range_invalid";
 
     // Unit
     public const string UnitNotFound                 = "core.unit_not_found";
@@ -51,6 +90,7 @@ public static class CoreErrorCodes
     public const string UnitSystemImmutable          = "core.unit_system_immutable";
     public const string UnitInUse                    = "core.unit_in_use";
     public const string UnitBaseUnitInvalid          = "core.unit_base_unit_invalid";
+    public const string QuantityPrecisionExceeded    = "core.quantity_precision_exceeded";
 
     // Unit conversion
     public const string UnitConversionNotFound       = "core.unit_conversion_not_found";
@@ -70,5 +110,34 @@ public static class CoreErrorCodes
     public const string CostCodeCategoryInvalid   = "core.cost_code_category_invalid";
     public const string CostCodeHasActiveChildren = "core.cost_code_has_active_children";
     public const string CostCodeInactive          = "core.cost_code_inactive";
+    public const string CostCodeInUse             = "core.cost_code_in_use";
+    public const string CostCodeNotPostable       = "core.cost_code_not_postable";
     public const string CostCodeIsPostable        = "core.cost_code_is_postable";
+
+    // Material
+    public const string MaterialNotFound            = "core.material_not_found";
+    public const string MaterialInactive            = "core.material_inactive";
+    public const string MaterialNameRequired        = "core.material_name_required";
+    public const string MaterialValidityInvalid     = "core.material_validity_invalid";
+    public const string MaterialInvalidTransition   = "core.material_invalid_transition";
+    public const string MaterialCodeDuplicate       = "core.material_code_duplicate";
+    public const string MaterialSpecsInvalid        = "core.material_spec_invalid";
+    public const string MaterialAliasInvalid        = "core.material_alias_invalid";
+    public const string MaterialMergeInvalid        = "core.material_merge_invalid";
+    public const string MaterialMergeNotFound       = "core.merge_log_not_found";
+    public const string MaterialMergeUndoExpired    = "core.merge_undo_expired";
+    public const string MaterialMergeUndoUnavailable = "core.merge_undo_unavailable";
+    public const string MaterialAlternativeInvalid  = "core.material_alternative_invalid";
+    public const string MaterialAlternativeNotFound = "core.material_alternative_not_found";
+    public const string MaterialDuplicateWarning    = "core.material_duplicate_warning";
+    public const string MaterialMatchTextRequired   = "core.material_match_text_required";
+    public const string AliasConflict               = "core.alias_conflict";
+    public const string AliasNotFound               = "core.alias_not_found";
+    public const string MaterialCategoryNotFound    = "core.material_category_not_found";
+    public const string MaterialCategoryInactive    = "core.material_category_inactive";
+    public const string MaterialCategoryCodeDuplicate = "core.material_category_code_duplicate";
+    public const string MaterialCategoryInvalid     = "core.material_category_invalid";
+    public const string MaterialAttributeNotFound   = "core.material_attribute_not_found";
+    public const string MaterialAttributeDuplicate  = "core.material_attribute_duplicate";
+    public const string MaterialAttributeInvalid    = "core.material_attribute_invalid";
 }

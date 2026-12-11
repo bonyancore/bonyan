@@ -91,7 +91,7 @@ public static class CostCodeEndpoints
             .RequireAuthorization(CorePermissions.CostCodeManage)
             .WithName("CreateCostCode")
             .WithSummary("Create a cost code")
-            .WithDescription("Creates a root or child cost code (max 6 levels). A postable code requires a category, and a parent that gains its first child stops being postable. Requires core.cost_code.manage.");
+            .WithDescription("Creates a root or child cost code (max 6 levels). A postable code requires a category and cannot have children; the stored code is the parent's code plus the given segment. Requires core.cost_code.manage.");
 
         // PATCH /api/v1/core/cost-codes/{id}
         group.MapPatch("/{id:guid}", async (
@@ -174,6 +174,52 @@ public static class CostCodeEndpoints
             .WithName("ReactivateCostCode")
             .WithSummary("Reactivate a cost code")
             .WithDescription("Brings a retired cost code back into use. Requires core.cost_code.manage.");
+
+        // GET /api/v1/core/cost-codes/{id}/usage
+        group.MapGet("/{id:guid}/usage", async (
+                ICostCodeService service,
+                Guid id,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service.GetUsageAsync(id, cancellationToken).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.CostCodeView)
+            .WithName("GetCostCodeUsage")
+            .WithSummary("Get where a cost code is used")
+            .WithDescription("Returns the usage and open counts reported by each module. Requires core.cost_code.view.");
+
+        // POST /api/v1/core/cost-codes/{id}/move
+        group.MapPost("/{id:guid}/move", async (
+                HttpContext httpContext,
+                ICostCodeService service,
+                IIfMatchAccessor ifMatch,
+                Guid id,
+                MoveCostCodeRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
+                {
+                    return ifMatchError!;
+                }
+
+                var result = await service.MoveAsync(id, actorId, request, expectedRowVersion, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.CostCodeManage)
+            .WithIfMatchRequired()
+            .WithName("MoveCostCode")
+            .WithSummary("Move a cost code")
+            .WithDescription("Moves an unused cost code and its descendants under another parent. Requires core.cost_code.manage and If-Match.");
 
         return endpoints;
     }

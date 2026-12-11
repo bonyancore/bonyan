@@ -12,6 +12,9 @@ public static class CostApiRegistration
         _ = app.MapGroup("/api/v1/cost").WithMetadata(new ModuleCodeEndpointMetadata(ModuleInfo.Code));
 
         app.MapBudgetEndpoints();
+        app.MapPeriodEndpoints();
+        app.MapLedgerEndpoints();
+        app.MapEarnedValueEndpoints();
 
         return app;
     }

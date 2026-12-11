@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProjectClosedV1",
+  "description": "Emitted when a project is closed.",
+  "type": "object",
+  "properties": {
+    "projectId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "actualEndDate": {
+      "type": "string",
+      "format": "date"
+    },
+    "closedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "overridden": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "projectId",
+    "actualEndDate",
+    "closedAt",
+    "overridden"
+  ],
+  "additionalProperties": false
+}

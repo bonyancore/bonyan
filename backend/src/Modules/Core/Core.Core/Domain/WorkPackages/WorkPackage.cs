@@ -28,6 +28,9 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
     public string? DefaultUnitCode { get; private set; }
     public bool IsTimeRelated { get; private set; }
     public Guid? ResponsibleUserId { get; private set; }
+
+    /// <summary>Set when a trade template created the work package; part of the apply key (BR-COR-32).</summary>
+    public Guid? TemplateItemId { get; private set; }
     public WorkPackageStatus Status { get; private set; }
 
     // IConcurrencyVersioned
@@ -59,7 +62,8 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
         Guid? zoneId = null,
         Guid? parentId = null,
         string? defaultUnitCode = null,
-        Guid? responsibleUserId = null)
+        Guid? responsibleUserId = null,
+        Guid? templateItemId = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("WorkPackageId cannot be empty.", nameof(id));
@@ -93,10 +97,40 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
             DefaultUnitCode = string.IsNullOrWhiteSpace(defaultUnitCode) ? null : defaultUnitCode.Trim(),
             IsTimeRelated = isTimeRelated,
             ResponsibleUserId = responsibleUserId,
+            TemplateItemId = templateItemId,
             Status = InitialStatusFor(projectStatus)
         };
     }
 
+
+    /// <summary>
+    /// Edits the descriptive fields (PATCH). A null value leaves the field unchanged. Archived work
+    /// packages are read-only, and the names cannot be blanked (BR-COR-19).
+    /// </summary>
+    public void UpdateDetails(
+        string? nameAr = null,
+        string? nameEn = null,
+        string? defaultUnitCode = null,
+        Guid? responsibleUserId = null)
+    {
+        if (Status == WorkPackageStatus.Archived)
+            throw new DomainRuleViolation("core.work_package_invalid_transition");
+
+        if (nameAr is not null && string.IsNullOrWhiteSpace(nameAr))
+            throw new DomainRuleViolation("core.work_package_name_required");
+
+        if (nameEn is not null && string.IsNullOrWhiteSpace(nameEn))
+            throw new DomainRuleViolation("core.work_package_name_required");
+
+        if (responsibleUserId == Guid.Empty)
+            throw new ArgumentException("Responsible user id cannot be empty.", nameof(responsibleUserId));
+
+        if (nameAr is not null) NameAr = nameAr.Trim();
+        if (nameEn is not null) NameEn = nameEn.Trim();
+        if (defaultUnitCode is not null)
+            DefaultUnitCode = string.IsNullOrWhiteSpace(defaultUnitCode) ? null : defaultUnitCode.Trim();
+        if (responsibleUserId is not null) ResponsibleUserId = responsibleUserId;
+    }
 
     /// <summary>planned -> active (activate). "Project not closed/cancelled" is checked by the application layer.</summary>
     public void Activate()

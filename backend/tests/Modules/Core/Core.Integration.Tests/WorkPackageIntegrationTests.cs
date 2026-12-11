@@ -29,6 +29,9 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
 
     private static async Task<Project> SeedSetupProjectAsync(CoreDbContext db, TenantId tenantId)
     {
+        var clientParty = TestParties.New(tenantId);
+        db.Parties.Add(clientParty);
+        await db.SaveChangesAsync();
         var code = $"PRJ-WP-{Guid.NewGuid():N}"[..16];
         var project = Project.Create(
             Guid.NewGuid(),
@@ -37,7 +40,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
             "مشروع تكامل تجريبي",
             ProjectType.Infrastructure,
             "USD",
-            clientPartyId: Guid.NewGuid(),
+            clientPartyId: clientParty.Id,
             plannedStartDate: DateOnly.FromDateTime(DateTime.Today),
             plannedEndDate: DateOnly.FromDateTime(DateTime.Today.AddDays(30)));
         project.CreatedAt = DateTime.UtcNow;
@@ -88,10 +91,18 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var project = await SeedSetupProjectAsync(dbContext, tenantContext.Current);
         var zone = await SeedSetupZoneAsync(dbContext, tenantContext.Current, project.Id);
 
+        // The default unit must exist (COR-105); seed the unit the request refers to.
+        var unit = Construction.Core.Core.Domain.Units.Unit.Create(
+            Guid.NewGuid(), tenantContext.Current, "m2", "متر مربع", "Square metre", "area", 1);
+        unit.CreatedAt = DateTime.UtcNow;
+        unit.UpdatedAt = DateTime.UtcNow;
+        dbContext.Units.Add(unit);
+        await dbContext.SaveChangesAsync();
+
         var actorId = Guid.NewGuid();
         var request = new CreateWorkPackageRequest(
             ProjectId: project.Id,
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "بند أعمال تكامل تجريبي",
             NameEn: "Integration Test Work Package",
             ProgressMethod: "quantity",
@@ -141,7 +152,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var actorId = Guid.NewGuid();
         var createRequest = new CreateWorkPackageRequest(
             ProjectId: project.Id,
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "بند أعمال للاسترجاع",
             NameEn: "Work Package for Retrieval",
             ProgressMethod: "stage",
@@ -175,7 +186,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var actorId = Guid.NewGuid();
         var createRequest = new CreateWorkPackageRequest(
             ProjectId: project.Id,
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "بند أعمال لدورة الحياة",
             NameEn: "Lifecycle Work Package",
             ProgressMethod: "milestone",
@@ -220,7 +231,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var actorId = Guid.NewGuid();
         var request = new CreateWorkPackageRequest(
             ProjectId: Guid.NewGuid(),
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "بند أعمال تجريبي",
             NameEn: "Test Work Package",
             ProgressMethod: "quantity",
@@ -245,7 +256,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
         var actorId = Guid.NewGuid();
         var request1 = new CreateWorkPackageRequest(
             ProjectId: Guid.NewGuid(),
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "",
             NameEn: "Test Work Package",
             ProgressMethod: "quantity",
@@ -259,7 +270,7 @@ public sealed class WorkPackageIntegrationTests(CorePostgresFixture fixture)
 
         var request2 = new CreateWorkPackageRequest(
             ProjectId: Guid.NewGuid(),
-            TradeId: Guid.NewGuid(),
+            TradeId: await TestTrades.AddAsync(dbContext, tenantContext.Current),
             NameAr: "بند أعمال تجريبي",
             NameEn: "",
             ProgressMethod: "quantity",

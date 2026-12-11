@@ -17,8 +17,11 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
     public Guid Id { get; private set; }
     public TenantId TenantId { get; set; }
     public Guid ProjectId { get; private set; }
+    public string Origin { get; private set; } = "manual";
+    public Guid? SiteRequestId { get; private set; }
     public string? PrNumber { get; private set; }
     public Guid? RequestedBy { get; private set; }
+    public Guid? ConfirmedBy { get; private set; }
     public string? Currency { get; private set; }
     public string? Priority { get; private set; }
     public string? Notes { get; private set; }
@@ -28,6 +31,7 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
         ? null
         : _items.Sum(item => item.EstimatedAmount.GetValueOrDefault());
     public PurchaseRequestStatus Status { get; private set; }
+    public bool IsDuplicate { get; private set; }
     public IReadOnlyCollection<PurchaseRequestItem> Items => _items.AsReadOnly();
     public BudgetReviewResult? BudgetResult { get; private set; }
     public string? ApprovalReason { get; private set; }
@@ -55,6 +59,7 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
             Id = id,
             TenantId = tenantId,
             ProjectId = projectId,
+            Origin = "manual",
             Status = PurchaseRequestStatus.Draft
         };
     }
@@ -92,6 +97,30 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
         return request;
     }
 
+    public static PurchaseRequest CreateFromSiteRequest(
+        Guid id,
+        TenantId tenantId,
+        Guid projectId,
+        string prNumber,
+        Guid siteRequestId,
+        Guid requestedBy,
+        Guid confirmedBy,
+        string currency,
+        string? priority,
+        string? notes,
+        BudgetReviewResult budgetResult)
+    {
+        if (siteRequestId == Guid.Empty || confirmedBy == Guid.Empty || !Enum.IsDefined(budgetResult))
+            throw new DomainRuleViolation("procurement.purchase_request_identity_invalid");
+
+        var request = CreateManual(id, tenantId, projectId, prNumber, requestedBy, currency, priority, notes);
+        request.Origin = "site_request";
+        request.SiteRequestId = siteRequestId;
+        request.ConfirmedBy = confirmedBy;
+        request.BudgetResult = budgetResult;
+        return request;
+    }
+
     public void SubmitForApproval(Guid approvalInstanceId, Guid submittedBy)
     {
         if (approvalInstanceId == Guid.Empty || submittedBy == Guid.Empty)
@@ -101,6 +130,8 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
         if (Currency is null || PrNumber is null ||
             EstimatedAmount is not (> 0m and <= PurchaseRequestItem.MaximumAmount))
             throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
+        if (BudgetResult == BudgetReviewResult.HardBlock)
+            throw new DomainRuleViolation("procurement.purchase_request_budget_hard_block");
 
         foreach (var item in _items)
             item.EnsureCanStartSourcing();
@@ -226,6 +257,7 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
             PurchaseRequestStatus.PartlyDelivered,
             PurchaseRequestStatus.Delivered);
         FindItem(itemId).FlagDuplicate(duplicateOfItemId);
+        IsDuplicate = true;
     }
 
     public void ClearItemDuplicateFlag(Guid itemId, string reviewNote)

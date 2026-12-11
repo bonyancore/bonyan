@@ -1,3 +1,4 @@
+using Construction.Core.Core.Domain;
 using Construction.Kernel;
 using Construction.Kernel.Persistence;
 using Construction.Kernel.Tenancy;
@@ -30,6 +31,18 @@ public sealed class CostCode : ITenantScopedEntity, IAuditableEntity, IConcurren
     public int SortOrder { get; private set; }
     public string? SeedKey { get; private set; }
     public bool IsCustomized { get; private set; }
+
+    /// <summary>00 §3.2: how the row was created ("ui" unless an import wrote it).</summary>
+    public string Source { get; private set; } = RecordSources.Ui;
+
+    /// <summary>The platform import batch that created the row; null until Platform passes it to handlers.</summary>
+    public Guid? ImportBatchId { get; private set; }
+
+    public void MarkImported(Guid? importBatchId = null)
+    {
+        Source = RecordSources.Import;
+        ImportBatchId = importBatchId;
+    }
 
     // IConcurrencyVersioned
     public uint RowVersion { get; set; }
@@ -140,21 +153,23 @@ public sealed class CostCode : ITenantScopedEntity, IAuditableEntity, IConcurren
         IsCustomized = true;
     }
 
+    /// <summary>BR-COR-30: a re-run of the seed refreshes rows the tenant has not customised.</summary>
+    public bool ApplySeed(string nameAr, string nameEn, int sortOrder)
+    {
+        if (IsCustomized || (NameAr == nameAr && NameEn == nameEn && SortOrder == sortOrder))
+        {
+            return false;
+        }
+
+        (NameAr, NameEn, SortOrder) = (nameAr, nameEn, sortOrder);
+        return true;
+    }
+
     public void Retire() => IsActive = false;
 
     public void Restore() => IsActive = true;
 
-    /// <summary>
-    /// Called when this code receives its first child: a parent is a grouping node,
-    /// so it stops being postable and loses its cost category.
-    /// </summary>
-    public void ClearPostable()
-    {
-        IsPostable = false;
-        Category = null;
-    }
-
-    /// <summary>Re-points the node after a move; the application layer recomputes path and level.</summary>
+    /// <summary>Re-points the node after a move; the application layer recomputes path and level. Code = path.</summary>
     public void Reparent(Guid? parentId, string path, int level)
     {
         if (parentId == Id)
@@ -168,6 +183,7 @@ public sealed class CostCode : ITenantScopedEntity, IAuditableEntity, IConcurren
 
         ParentId = parentId;
         Path = path.Trim();
+        Code = Path;
         Level = level;
     }
 

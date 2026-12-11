@@ -1,15 +1,12 @@
 import type { ReactNode } from "react";
-import { getTranslations } from "next-intl/server";
-import { ModuleTabs } from "@/components/shell/module-tabs";
-import { systemTabs } from "@/config/navigation";
+import { SystemTabsNav } from "@/components/shell/system-tabs-nav";
 
-export default async function SystemLayout({ children }: { children: ReactNode }) {
-  const t = await getTranslations("system");
-  const items = systemTabs.map(({ slug, key }) => ({ href: `/system/${slug}`, label: t(key) }));
+export const instant = false;
 
+export default function SystemLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <ModuleTabs label={t("tabsLabel")} items={items} />
+      <SystemTabsNav />
       {children}
     </>
   );

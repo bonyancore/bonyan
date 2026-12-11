@@ -1,0 +1,40 @@
+name: Web Contracts & Checks
+
+on:
+  pull_request:
+    paths:
+      - "contracts/openapi/**"
+      - "apps/web/**"
+      - "scripts/gen-contracts.sh"
+
+jobs:
+  contracts-and-web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Verify OpenAPI TypeScript contract is up to date
+        working-directory: .
+        run: bash scripts/gen-contracts.sh --check
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Unit & component tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run Playwright E2E
+        run: pnpm exec playwright test

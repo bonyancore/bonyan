@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkPackageCreatedV1",
+  "description": "Emitted after a work package is created.",
+  "type": "object",
+  "properties": {
+    "workPackageId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "projectId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tradeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "zoneId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "code": {
+      "type": "string"
+    },
+    "nameAr": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "planned",
+        "active",
+        "on_hold",
+        "completed",
+        "archived"
+      ]
+    },
+    "progressMethod": {
+      "type": "string",
+      "enum": [
+        "quantity",
+        "stage",
+        "milestone"
+      ]
+    },
+    "isTimeRelated": {
+      "type": "boolean"
+    },
+    "costCodeIds": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    }
+  },
+  "required": [
+    "workPackageId",
+    "projectId",
+    "tradeId",
+    "code",
+    "nameAr",
+    "status",
+    "progressMethod",
+    "isTimeRelated"
+  ],
+  "additionalProperties": false
+}

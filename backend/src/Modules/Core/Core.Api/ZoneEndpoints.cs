@@ -88,6 +88,37 @@ public static class ZoneEndpoints
             .WithSummary("Create a project zone")
             .WithDescription("Creates a new geographical zone (depth 1-5) within a project. Requires core.zone.manage.");
 
+        // POST /api/v1/core/projects/{id}/zones:generate-floors
+        endpoints.MapPost("/api/v1/core/projects/{id:guid}/zones:generate-floors", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                IZoneService service,
+                Guid id,
+                GenerateFloorsRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var access = await projectContext.EnsureAccessAsync(id, isWrite: true, CorePermissions.ZoneManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.GenerateFloorsAsync(actorId, id, request, cancellationToken)
+                    .ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .WithTags("Core Zones")
+            .WithMetadata(new ModuleCodeEndpointMetadata("core"))
+            .RequireAuthorization(CorePermissions.ZoneManage)
+            .WithName("GenerateFloorZones")
+            .WithSummary("Generate floor zones under a building")
+            .WithDescription("Creates basement, floor and roof zones under a building zone. Requires core.zone.manage.");
+
         var zoneGroup = endpoints.MapGroup("/api/v1/core/zones")
             .WithTags("Core Zones")
             .WithMetadata(new ModuleCodeEndpointMetadata("core"));

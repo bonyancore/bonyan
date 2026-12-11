@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MaterialCreatedV1",
+  "type": "object",
+  "properties": {
+    "materialId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "code": {
+      "type": "string"
+    },
+    "nameAr": {
+      "type": "string"
+    },
+    "categoryId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "baseUnitCode": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "pending_review",
+        "inactive",
+        "merged"
+      ]
+    },
+    "validityDays": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "materialId",
+    "code",
+    "nameAr",
+    "categoryId",
+    "baseUnitCode",
+    "status",
+    "validityDays"
+  ],
+  "additionalProperties": false
+}
