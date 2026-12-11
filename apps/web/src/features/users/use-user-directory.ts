@@ -3,8 +3,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/store";
-import { listProjectMembers } from "@/features/project-members/api";
-import { useActiveProject } from "@/features/projects/active-project";
+import { listUsers, type UserListItemDto } from "@/features/users/api";
 import { tenantQueryKey } from "@/features/tenancy";
 
 export interface DirectoryUser {
@@ -20,26 +19,21 @@ export function shortUserId(id: string): string {
 export function useUserDirectory() {
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
   const status = useAuthStore((s) => s.status);
-  const { activeProjectId } = useActiveProject();
-
   const { data, isLoading } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "user-directory", activeProjectId ?? "none"),
-    queryFn: ({ signal }) => listProjectMembers(activeProjectId!, signal),
-    enabled: status === "authenticated" && Boolean(tenantId) && Boolean(activeProjectId),
+    queryKey: tenantQueryKey(tenantId, "user-directory"),
+    queryFn: ({ signal }) => listUsers(signal),
+    enabled: status === "authenticated" && Boolean(tenantId),
     staleTime: 5 * 60 * 1000,
   });
 
   const users = useMemo<DirectoryUser[]>(() => {
-    const raw = data?.data as unknown as
-      | { userId: string; email?: string | null; displayName?: string | null }[]
-      | { items?: { userId: string; email?: string | null; displayName?: string | null }[] }
-      | undefined;
-    const items = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : [];
-    return items.map((m) => ({
-      id: m.userId,
-      email: m.email ?? null,
-      displayName: m.displayName ?? null,
-    }));
+    const raw = data as unknown as UserListItemDto[] | { items?: UserListItemDto[] } | undefined;
+  const items = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : [];
+  return items.map((u) => ({
+    id: u.id,
+    email: u.email ?? null,
+    displayName: u.fullNameEn ?? u.fullNameAr ?? null,
+  }));
   }, [data]);
 
   const byId = useMemo(() => {

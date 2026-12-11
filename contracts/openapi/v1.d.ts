@@ -57,6 +57,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/plans": {
         parameters: {
             query?: never;
@@ -905,6 +921,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List users in the authenticated tenant */
+        get: operations["ListUsers"];
+        put?: never;
+        /** Invite an employee to the authenticated tenant with roles and optional project assignments */
+        post: operations["InviteUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/users/{id}/resend-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke stale invitation and re-send a fresh invitation link to an invited user */
+        post: operations["ResendUserInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/permissions": {
         parameters: {
             query?: never;
@@ -1242,38 +1293,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/v1/tenants/{id}/entitlements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["OperatorGrantEntitlement"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/v1/tenants/{id}/entitlements/{moduleCode}/change-plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["OperatorChangeModuleSubPlan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operator/v1/tenants/{id}/plan": {
         parameters: {
             query?: never;
@@ -1466,6 +1485,230 @@ export interface paths {
          * @description Approval is stored in Procurement. Hold, block, and unblock are executed by Core; Procurement updates its supplier projection and reconciles it from Core events.
          */
         post: operations["ChangeSupplierStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/goods-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List goods receipts for a project */
+        get: operations["ListGoodsReceipts"];
+        put?: never;
+        /** Create a goods receipt draft against an issued purchase order */
+        post: operations["CreateGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/goods-receipts/:bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Synchronize up to 500 offline goods receipt drafts */
+        post: operations["BulkCreateGoodsReceipts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/goods-receipts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a goods receipt and its lines and evidence */
+        get: operations["GetGoodsReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a draft goods receipt */
+        patch: operations["UpdateGoodsReceipt"];
+        trace?: never;
+    };
+    "/api/v1/procurement/goods-receipts/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post a goods receipt and update received quantities */
+        post: operations["PostGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/goods-receipts/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse a posted goods receipt when no invoice depends on it */
+        post: operations["ReverseGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/goods-receipts/{id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard a draft goods receipt */
+        post: operations["DiscardGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List supplier invoices for a project */
+        get: operations["ListSupplierInvoices"];
+        put?: never;
+        /** Register a supplier invoice draft against an issued purchase order */
+        post: operations["CreateSupplierInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read invoice lines and their three-way match results */
+        get: operations["GetSupplierInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices/{id}/match-result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read line-by-line three-way match results */
+        get: operations["GetSupplierInvoiceMatchResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices/{id}/rematch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-run PO, receipt and invoice quantity and price matching */
+        post: operations["RematchSupplierInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices/{id}/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Place a supplier invoice in dispute with a reason */
+        post: operations["DisputeSupplierInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices/{id}/approve-for-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a matched invoice to the Platform approval engine */
+        post: operations["ApproveSupplierInvoiceForPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post an approved invoice to the Procurement ledger */
+        post: operations["PostSupplierInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3549,6 +3792,218 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cost/earned-value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read PV, EV, AC, CV, SV, CPI and SPI for a status date
+         * @description Calculates from the current approved budget (BAC), the accrued ledger (AC) and verified Planning progress. PV, SV and SPI are null while no schedule baseline is published. Requires cost.budget.view; amounts also need cost.budget.view_amounts.
+         */
+        get: operations["GetEarnedValue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost/earned-value/s-curve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the earned-value S-curve between two dates
+         * @description One point per month end plus the end date, at most 60 points. Requires cost.budget.view; amounts also need cost.budget.view_amounts.
+         */
+        get: operations["GetEarnedValueSCurve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost/earned-value/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List stored earned-value calculations
+         * @description Newest first, at most 200 rows. Requires cost.budget.view.
+         */
+        get: operations["ListEarnedValueSnapshots"];
+        put?: never;
+        /**
+         * Store the calculation inputs and results for a status date
+         * @description BR-CST-36: keeps the budget version, baseline, progress identity, percentages, accrued cost, every result and formulaVersion so a past figure can be rebuilt. A second call for the same project, work package, date and formula returns the stored row.
+         */
+        post: operations["CreateEarnedValueSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost/earned-value/snapshots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one stored earned-value calculation
+         * @description Returns the stored inputs and results. A foreign tenant's id and an unknown id both return 404. Requires cost.budget.view.
+         */
+        get: operations["GetEarnedValueSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListReceivables"];
+        put?: never;
+        post: operations["CreateReceivable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/receivables/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReceivable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/receivables/{id}/mark-received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["MarkReceivableReceived"];
+        trace?: never;
+    };
+    "/api/v1/cash/payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPayables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payables/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPayable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payables/{id}/mark-paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["MarkPayablePaid"];
+        trace?: never;
+    };
+    "/api/v1/cash/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCashForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/forecast/consolidated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConsolidatedCashForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planning/projects/{projectId}/schedule": {
         parameters: {
             query?: never;
@@ -4026,6 +4481,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptInvitationRequest: {
+            token: string;
+            password: string;
+            fullNameAr?: null | string;
+            fullNameEn?: null | string;
+            phone?: null | string;
+        };
         ActivateProjectRequest: {
             /** Format: date */
             actualStartDate: string;
@@ -4134,18 +4596,6 @@ export interface components {
         };
         BulkCreateWorkPackagesRequest: {
             items: components["schemas"]["CreateWorkPackageRequest"][];
-        };
-        ChangeModuleSubPlanRequest: {
-            planCode?: null | string;
-            status?: null | components["schemas"]["EntitlementStatus"];
-            /** Format: date */
-            endsOn?: null | string;
-            limitsOverride?: null | {
-                [key: string]: number | string;
-            };
-            featuresAdd?: null | string[];
-            featuresRemove?: null | string[];
-            reason?: null | string;
         };
         ChangeSupplierStatus: {
             status: string;
@@ -4328,6 +4778,46 @@ export interface components {
             linkRole: null | string;
             caption: null | string;
         };
+        CreateGoodsReceiptLine: {
+            /** Format: uuid */
+            purchaseOrderLineId: string;
+            /** Format: int32 */
+            purchaseOrderLineNo: number | string;
+            /** Format: double */
+            deliveredQty: number | string;
+            /** Format: double */
+            acceptedQty: number | string;
+            /** Format: double */
+            rejectedQty: number | string;
+            unitCode: string;
+            condition: string;
+            rejectionReason?: null | string;
+            batchRef?: null | string;
+            /** Format: date */
+            expiryDate?: null | string;
+            note?: null | string;
+        };
+        CreateGoodsReceiptRequest: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            purchaseOrderId: string;
+            /** Format: uuid */
+            clientRef: string;
+            /** Format: date */
+            receiptDate: string;
+            /** Format: uuid */
+            receivedBy: string;
+            /** Format: uuid */
+            siteZoneId: null | string;
+            /** Format: date-time */
+            deviceCapturedAt: null | string;
+            deliveryNoteNo: null | string;
+            vehicleRef: null | string;
+            comment: null | string;
+            lines: components["schemas"]["CreateGoodsReceiptLine"][];
+            attachments?: null | components["schemas"]["GoodsReceiptAttachmentRequest"][];
+        };
         CreateIdentifierRequest: {
             idType: string;
             value: string;
@@ -4452,6 +4942,23 @@ export interface components {
             /** Format: uuid */
             zoneId?: null | string;
         };
+        CreateReceivableRequest: {
+            /** Format: uuid */
+            projectId: string;
+            sourceType: string;
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: int32 */
+            sourceVersion: number | string;
+            /** Format: date */
+            expectedDate: string;
+            /** Format: double */
+            amountBase: number | string;
+            currency: string;
+            /** Format: int32 */
+            probabilityPct: number | string;
+            notes: null | string;
+        };
         CreateRoleRequest: {
             code: string;
             nameAr: string;
@@ -4485,6 +4992,34 @@ export interface components {
             currency: string;
             lines: components["schemas"]["SiteRequestLineInput"][];
             notes?: null | string;
+        };
+        CreateSupplierInvoiceLine: {
+            /** Format: uuid */
+            purchaseOrderLineId: string;
+            /** Format: int32 */
+            purchaseOrderLineNo: number | string;
+            description: null | string;
+            /** Format: double */
+            quantity: number | string;
+            unitCode: string;
+            /** Format: double */
+            unitPrice: number | string;
+            /** Format: double */
+            taxRatePct: number | string;
+        };
+        CreateSupplierInvoiceRequest: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            purchaseOrderId: string;
+            supplierInvoiceNumber: string;
+            /** Format: date */
+            invoiceDate: string;
+            currency: string;
+            /** Format: double */
+            deductionAmount: number | string;
+            comment: null | string;
+            lines: components["schemas"]["CreateSupplierInvoiceLine"][];
         };
         CreateTenantRequest: {
             code: string;
@@ -4582,11 +5117,22 @@ export interface components {
         DiscardDeadOutboxRequest: {
             note: string;
         };
+        DisputeSupplierInvoiceRequest: {
+            reason: string;
+        };
         DocumentLinkInput: {
             linkType: string;
             targetModule: string;
             /** Format: uuid */
             targetId: string;
+        };
+        EarnedValueQuery: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: date */
+            statusDate: string;
+            /** Format: uuid */
+            workPackageId?: null | string;
         };
         EditDailyReportRequest: {
             weather: null | string;
@@ -4595,8 +5141,6 @@ export interface components {
             workStopped: boolean;
             summaryNote: null | string;
         };
-        EntitlementSource: number;
-        EntitlementStatus: number;
         GenerateFloorsRequest: {
             /** Format: uuid */
             buildingZoneId: string;
@@ -4608,27 +5152,54 @@ export interface components {
             roof: boolean;
             namePattern?: null | string;
         };
-        GrantTenantEntitlementRequest: {
-            moduleCode: string;
-            source: components["schemas"]["EntitlementSource"];
-            status: components["schemas"]["EntitlementStatus"];
-            /** Format: date */
-            startsOn?: null | string;
-            /** Format: date */
-            endsOn?: null | string;
-            planCode?: null | string;
-            limitsOverride?: null | {
-                [key: string]: number | string;
+        GoodsReceiptAttachmentRequest: {
+            /** Format: uuid */
+            fileId: string;
+            /** Format: int32 */
+            lineNo: null | number | string;
+            kind: string;
+            /** Format: date-time */
+            takenAt?: null | string;
+            gpsJson?: null | string;
+        };
+        InviteProjectAssignmentInput: {
+            /** Format: uuid */
+            projectId: string;
+            roleCodes?: null | string[];
+            limits?: null | {
+                [key: string]: components["schemas"]["ProjectMemberLimitDto"];
             };
-            featuresAdd?: null | string[];
-            featuresRemove?: null | string[];
-            contractRef?: null | string;
-            reason?: null | string;
+            canSeeCosts?: null | boolean;
+            /** Format: date */
+            endedOn?: null | string;
+        };
+        InviteUserRequest: {
+            email: string;
+            fullNameAr?: null | string;
+            fullNameEn?: null | string;
+            phone?: null | string;
+            jobTitle?: null | string;
+            /** @default ar */
+            locale: string;
+            roleCodes?: null | string[];
+            projects?: null | components["schemas"]["InviteProjectAssignmentInput"][];
         };
         LoginRequest: {
             email: string;
             password: string;
             mfaCode?: null | string;
+        };
+        MarkPaidRequest: {
+            /** Format: date */
+            paidDate: string;
+            /** Format: double */
+            paidAmountBase: number | string;
+        };
+        MarkReceivedRequest: {
+            /** Format: date */
+            receivedDate: string;
+            /** Format: double */
+            receivedAmountBase: number | string;
         };
         MatchMaterialRequest: {
             text: string;
@@ -4680,9 +5251,9 @@ export interface components {
         PlanModuleInput: {
             moduleCode: string;
             included: boolean;
-            limits?: null | {
-                [key: string]: number | string;
-            };
+        };
+        PostGoodsReceiptRequest: {
+            acceptOverReason: null | string;
         };
         ProjectMemberLimitDto: {
             /** Format: double */
@@ -4748,6 +5319,9 @@ export interface components {
             reason: string;
             reasonCode?: null | string;
             scope?: null | string;
+        };
+        ReverseGoodsReceiptRequest: {
+            reason: string;
         };
         ReviewDailyReportRequest: {
             note: null | string;
@@ -4865,6 +5439,17 @@ export interface components {
             sortOrder: number | string;
             category?: null | string;
             defaultUnitCode?: null | string;
+        };
+        UpdateGoodsReceiptRequest: {
+            /** Format: date */
+            receiptDate: string;
+            /** Format: uuid */
+            receivedBy: string;
+            deliveryNoteNo: null | string;
+            vehicleRef: null | string;
+            comment: null | string;
+            lines: components["schemas"]["CreateGoodsReceiptLine"][];
+            attachments?: null | components["schemas"]["GoodsReceiptAttachmentRequest"][];
         };
         UpdateIdentifierRequest: {
             idType?: null | string;
@@ -5089,6 +5674,28 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AcceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInvitationRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -6123,6 +6730,71 @@ export interface operations {
             };
         };
     };
+    ListUsers: {
+        parameters: {
+            query?: {
+                status?: string;
+                roleCode?: string;
+                projectId?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InviteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteUserRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResendUserInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListPermissionsCatalogue: {
         parameters: {
             query?: {
@@ -6735,55 +7407,6 @@ export interface operations {
             };
         };
     };
-    OperatorGrantEntitlement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GrantTenantEntitlementRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    OperatorChangeModuleSubPlan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                moduleCode: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeModuleSubPlanRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     OperatorChangeTenantPlan: {
         parameters: {
             query?: never;
@@ -7055,6 +7678,357 @@ export interface operations {
                 "application/json": null | components["schemas"]["ChangeSupplierStatus"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListGoodsReceipts: {
+        parameters: {
+            query: {
+                projectId: string;
+                purchaseOrderId?: string;
+                fromDate?: string;
+                toDate?: string;
+                page?: number | string;
+                pageSize?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGoodsReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BulkCreateGoodsReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGoodsReceiptRequest"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGoodsReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PostGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostGoodsReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReverseGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseGoodsReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DiscardGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListSupplierInvoices: {
+        parameters: {
+            query: {
+                projectId: string;
+                purchaseOrderId?: string;
+                status?: string;
+                page?: number | string;
+                pageSize?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateSupplierInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierInvoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetSupplierInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetSupplierInvoiceMatchResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RematchSupplierInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DisputeSupplierInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisputeSupplierInvoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ApproveSupplierInvoiceForPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PostSupplierInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -9804,6 +10778,314 @@ export interface operations {
             query: {
                 projectId: string;
                 periodId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetEarnedValue: {
+        parameters: {
+            query: {
+                projectId: string;
+                statusDate?: string;
+                workPackageId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetEarnedValueSCurve: {
+        parameters: {
+            query: {
+                projectId: string;
+                from?: string;
+                to?: string;
+                workPackageId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListEarnedValueSnapshots: {
+        parameters: {
+            query: {
+                projectId: string;
+                workPackageId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateEarnedValueSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EarnedValueQuery"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetEarnedValueSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListReceivables: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                receivedOnly?: boolean;
+                pageSize?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateReceivable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReceivableRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetReceivable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MarkReceivableReceived: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkReceivedRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListPayables: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                paidOnly?: boolean;
+                pageSize?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetPayable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MarkPayablePaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkPaidRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCashForecast: {
+        parameters: {
+            query: {
+                projectId: string;
+                startWeek?: string;
+                weeks?: number | string;
+                floorAmount?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetConsolidatedCashForecast: {
+        parameters: {
+            query: {
+                projectIds: string[];
+                startWeek?: string;
+                weeks?: number | string;
+                floorAmount?: number | string;
             };
             header?: never;
             path?: never;
