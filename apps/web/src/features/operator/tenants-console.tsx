@@ -1,161 +1,175 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/shell/page-header";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatTile } from "@/components/ui/stat-tile";
 import { StatusChip } from "@/components/ui/status-chip";
-import { useToast } from "@/components/ui/toast";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { ApiError } from "@/lib/api/client";
 import { resolveErrorKey } from "@/lib/api/errors";
 import type { TenantSummaryDto } from "./api";
-import {
-  useCreateTenant,
-  useOperatorSession,
-  usePlans,
-  useTenants,
-} from "./queries";
-import { TenantDrawer } from "./tenant-drawer";
+import { OPERATOR_PERMISSIONS, canOperate } from "./permissions";
+import { useOperatorSession, usePlans, useTenants } from "./queries";
 import { OperatorRetryButton } from "./retry-button";
+import {
+  getTenantStatus,
+  useTenantStatusMap,
+  type TenantStatus,
+} from "./status-maps";
+
+const STATUS_FILTERS: (TenantStatus | "all")[] = [
+  "all",
+  "active",
+  "trial",
+  "provisioning",
+  "suspended",
+];
 
 export function TenantsConsole() {
   const t = useTranslations("operator");
-  const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
-  const { push } = useToast();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const { data: session } = useOperatorSession();
   const operatorId = session?.operatorId ?? "";
-  const canCreate = Boolean(
-    session?.permissions.includes("operator.tenant.create") ||
-      session?.roles.includes("super_admin") ||
-      session?.roles.includes("operator_sales"),
-  );
-  const canGrant = Boolean(
-    session?.permissions.includes("operator.entitlement.grant") ||
-      session?.roles.includes("super_admin") ||
-      session?.roles.includes("operator_sales"),
-  );
+  const canCreate = canOperate(session, OPERATOR_PERMISSIONS.tenantCreate);
 
   const { data: tenants = [], isLoading, isError, error, refetch } = useTenants(operatorId);
   const { data: plans = [] } = usePlans(operatorId);
-  const createTenant = useCreateTenant(operatorId);
+  const statusMap = useTenantStatusMap();
 
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
+  const [statusFilter, setStatusFilter] = useState<string>(
+    () => searchParams.get("status") ?? "all",
+  );
+  const [planFilter, setPlanFilter] = useState<string>(
+    () => searchParams.get("plan") ?? "all",
+  );
+  const [sort, setSort] = useState<string>(() => searchParams.get("sort") ?? "name");
 
-  const [code, setCode] = useState("");
-  const [nameAr, setNameAr] = useState("");
-  const [nameEn, setNameEn] = useState("");
-  const [planCode, setPlanCode] = useState("starter");
-  const [adminEmail, setAdminEmail] = useState("");
-  const [adminNameAr, setAdminNameAr] = useState("");
-  const [createError, setCreateError] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set("q", search.trim());
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (planFilter !== "all") params.set("plan", planFilter);
+    if (sort !== "name") params.set("sort", sort);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [search, statusFilter, planFilter, sort, pathname, router]);
 
-  const activeCount = tenants.filter((x) => x.status === "Active").length;
-  const trialCount = tenants.filter((x) => x.status === "Trial").length;
-  const restrictedCount = tenants.filter(
-    (x) => x.status === "ReadOnly" || x.status === "Suspended",
-  ).length;
+  const planNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const plan of plans) {
+      map.set(plan.code, locale === "ar" ? plan.nameAr : plan.nameEn);
+    }
+    return map;
+  }, [plans, locale]);
+
+  const counts = useMemo(() => {
+    const result: Record<TenantStatus, number> = {
+      active: 0,
+      trial: 0,
+      provisioning: 0,
+      suspended: 0,
+      unknown: 0,
+    };
+    for (const tenant of tenants) {
+      result[getTenantStatus(tenant.status)] += 1;
+    }
+    return result;
+  }, [tenants]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return tenants.filter((item) => {
-      if (statusFilter !== "all" && item.status !== statusFilter) {
+    const query = search.trim().toLowerCase();
+    const rows = tenants.filter((tenant) => {
+      if (statusFilter !== "all" && getTenantStatus(tenant.status) !== statusFilter) {
         return false;
       }
-      if (!q) return true;
+      if (planFilter !== "all" && tenant.planCode !== planFilter) {
+        return false;
+      }
+      if (!query) return true;
       return (
-        item.code.toLowerCase().includes(q) ||
-        (item.nameAr ?? "").toLowerCase().includes(q) ||
-        (item.nameEn ?? "").toLowerCase().includes(q)
+        tenant.code.toLowerCase().includes(query) ||
+        (tenant.nameAr ?? "").toLowerCase().includes(query) ||
+        (tenant.nameEn ?? "").toLowerCase().includes(query)
       );
     });
-  }, [tenants, search, statusFilter]);
-
-  const handleCreate = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setCreateError(null);
-    try {
-      await createTenant.mutateAsync({
-        code: code.trim(),
-        nameAr: nameAr.trim() || null,
-        nameEn: nameEn.trim() || null,
-        planCode,
-        adminEmail: adminEmail.trim(),
-        adminFullNameAr: adminNameAr.trim() || null,
-        baseCurrency: "SAR",
-        timeZone: "Asia/Riyadh",
-        defaultLocale: "ar",
-        countryCode: "SA",
-      });
-      push(t("tenantCreated"), "ok");
-      setCreateOpen(false);
-      setCode("");
-      setNameAr("");
-      setNameEn("");
-      setAdminEmail("");
-      setAdminNameAr("");
-    } catch (err) {
-      setCreateError(tErrors(resolveErrorKey(err)));
-    }
-  };
+    return [...rows].sort((left, right) => {
+      if (sort === "status") {
+        return getTenantStatus(left.status).localeCompare(getTenantStatus(right.status));
+      }
+      const leftName = (locale === "ar" ? left.nameAr || left.nameEn : left.nameEn || left.nameAr) || left.code;
+      const rightName = (locale === "ar" ? right.nameAr || right.nameEn : right.nameEn || right.nameAr) || right.code;
+      return leftName.localeCompare(rightName, locale);
+    });
+  }, [tenants, search, statusFilter, planFilter, sort, locale]);
 
   const columns: DataTableColumn<TenantSummaryDto>[] = [
     {
       key: "company",
       header: t("colCompany"),
-      render: (item) => (
+      render: (tenant) => (
         <div>
           <div className="font-semibold text-foreground">
-            {(locale === "ar" ? item.nameAr || item.nameEn : item.nameEn || item.nameAr) ||
-              item.code}
+            {(locale === "ar" ? tenant.nameAr || tenant.nameEn : tenant.nameEn || tenant.nameAr) ||
+              tenant.code}
           </div>
-          <div className="num font-mono text-caption text-muted-foreground">{item.code}</div>
+          <div className="num font-mono text-caption text-muted-foreground">{tenant.code}</div>
         </div>
       ),
     },
     {
       key: "plan",
       header: t("colPlan"),
-      render: (item) => <StatusChip tone="neutral">{item.planCode}</StatusChip>,
+      render: (tenant) => (
+        <div className="flex flex-col items-start gap-1">
+          <span className="text-ui">{planNames.get(tenant.planCode) ?? tenant.planCode}</span>
+          <span className="num font-mono text-caption text-muted-foreground">{tenant.planCode}</span>
+        </div>
+      ),
     },
     {
       key: "status",
       header: t("colStatus"),
-      render: (item) => {
-        const tone =
-          item.status === "Active"
-            ? "ok"
-            : item.status === "Trial"
-              ? "info"
-              : item.status === "ReadOnly" || item.status === "Suspended"
-                ? "danger"
-                : "warn";
-        const label =
-          item.status === "Active"
-            ? t("statusActive")
-            : item.status === "Trial"
-              ? t("statusTrial")
-              : item.status === "ReadOnly"
-                ? t("statusReadOnly")
-                : item.status === "Suspended"
-                  ? t("statusSuspended")
-                  : item.status;
-        return <StatusChip tone={tone}>{label}</StatusChip>;
+      render: (tenant) => {
+        const status = getTenantStatus(tenant.status);
+        return <StatusChip tone={statusMap[status].tone}>{statusMap[status].label}</StatusChip>;
       },
     },
   ];
+
+  const isForbidden = error instanceof ApiError && error.status === 403;
+
+  const setStatus = (status: TenantStatus | "all") => setStatusFilter(status);
+
+  const tile = (
+    status: TenantStatus,
+    label: string,
+    hint: string | undefined,
+    tone: "default" | "ok" | "info" | "warn" | "danger",
+  ) => (
+    <button type="button" onClick={() => setStatus(status)} className="min-w-0 text-start">
+      <StatTile
+        label={label}
+        value={counts[status]}
+        hint={hint}
+        tone={tone}
+        className="transition-colors hover:bg-hover"
+      />
+    </button>
+  );
 
   return (
     <div className="space-y-6">
@@ -168,60 +182,79 @@ export function TenantsConsole() {
           subtitle={t("tenantsSubtitle")}
           action={
             canCreate ? (
-              <Button
-                onClick={() => {
-                  createTenant.resetIdempotencyKey();
-                  setCreateError(null);
-                  setCreateOpen(true);
-                }}
-              >
+              <Link href="/operator/tenants/new" className={buttonVariants()}>
                 {t("newTenant")}
-              </Button>
+              </Link>
             ) : null
           }
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StatTile
-          label={t("activeCountLabel")}
-          value={activeCount}
-          hint={t("trialHint", { count: trialCount })}
-          tone="ok"
-        />
-        <StatTile
-          label={t("readOnlyCountLabel")}
-          value={restrictedCount}
-          tone={restrictedCount > 0 ? "danger" : "default"}
-        />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {tile("active", t("activeCountLabel"), t("trialHint", { count: counts.trial }), "ok")}
+        {tile("trial", t("trialCountLabel"), undefined, "info")}
+        {tile("provisioning", t("statusProvisioning"), undefined, "warn")}
+        {tile("suspended", t("suspendedCountLabel"), undefined, "danger")}
       </div>
 
       <Card className="space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-60 flex-1">
             <Input
+              aria-label={t("searchPlaceholder")}
               placeholder={t("searchPlaceholder")}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(event) => setSearch(event.target.value)}
             />
           </div>
           <Select
             aria-label={t("colStatus")}
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(event) => setStatusFilter(event.target.value)}
             className="w-44"
           >
-            <option value="all">{t("statusAll")}</option>
-            <option value="Active">{t("statusActive")}</option>
-            <option value="Trial">{t("statusTrial")}</option>
-            <option value="ReadOnly">{t("statusReadOnly")}</option>
-            <option value="Suspended">{t("statusSuspended")}</option>
+            {STATUS_FILTERS.map((status) => (
+              <option key={status} value={status}>
+                {status === "all" ? t("statusAll") : statusMap[status].label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label={t("colPlan")}
+            value={planFilter}
+            onChange={(event) => setPlanFilter(event.target.value)}
+            className="w-44"
+          >
+            <option value="all">{t("planAll")}</option>
+            {plans.map((plan) => (
+              <option key={plan.code} value={plan.code}>
+                {locale === "ar" ? plan.nameAr : plan.nameEn}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label={t("sortLabel")}
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+            className="w-44"
+          >
+            <option value="name">{t("sortName")}</option>
+            <option value="status">{t("sortStatus")}</option>
           </Select>
         </div>
 
-        {isError ? (
+        <div className="num font-mono text-caption text-muted-foreground">
+          {t("resultsCount", { count: filtered.length })}
+        </div>
+
+        {isForbidden ? (
+          <InfoBanner tone="danger" title={t("forbiddenTitle")}>
+            {tErrors(resolveErrorKey(error))}
+          </InfoBanner>
+        ) : isError ? (
           <InfoBanner
             tone="danger"
+            title={t("loadErrorTitle")}
             action={<OperatorRetryButton error={error} onRetry={() => refetch()} />}
           >
             {tErrors(resolveErrorKey(error))}
@@ -230,23 +263,19 @@ export function TenantsConsole() {
           <DataTable
             columns={columns}
             rows={filtered}
-            getRowKey={(r) => r.id}
+            getRowKey={(tenant) => tenant.id}
             loading={isLoading}
-            onRowClick={(r) => setSelectedTenantId(r.id)}
+            caption={t("tenantsTitle")}
+            onRowClick={(tenant) => router.push(`/operator/tenants/${tenant.id}`)}
             emptyState={
               <EmptyState
                 title={t("emptyTenants")}
+                description={t("emptyTenantsDescription")}
                 action={
                   canCreate ? (
-                    <Button
-                      onClick={() => {
-                        createTenant.resetIdempotencyKey();
-                        setCreateError(null);
-                        setCreateOpen(true);
-                      }}
-                    >
+                    <Link href="/operator/tenants/new" className={buttonVariants()}>
                       {t("newTenant")}
-                    </Button>
+                    </Link>
                   ) : null
                 }
               />
@@ -255,119 +284,25 @@ export function TenantsConsole() {
         )}
       </Card>
 
-      <details className="rounded-lg border border-border bg-card p-4">
-        <summary className="cursor-pointer font-semibold text-foreground">
-          {t("howItWorks")}
-        </summary>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <InfoBanner tone="info">{t("howLocked")}</InfoBanner>
-          <InfoBanner tone="warn">{t("howReadOnly")}</InfoBanner>
-          <InfoBanner tone="info">{t("howSupport")}</InfoBanner>
-        </div>
-      </details>
-
-      <TenantDrawer
-        operatorId={operatorId}
-        tenantId={selectedTenantId}
-        canGrant={canGrant}
-        canCreate={canCreate}
-        open={Boolean(selectedTenantId)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedTenantId(null);
-        }}
-      />
-
-      <Dialog.Root open={createOpen} onOpenChange={setCreateOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-ink-950/40 backdrop-blur-[1px]" />
-          <Dialog.Content className="fixed start-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg bg-card p-6 text-card-foreground shadow-lg outline-none rtl:translate-x-1/2">
-            <div className="flex items-start justify-between gap-4">
-              <Dialog.Title className="text-h2 text-foreground">
-                {t("createTenantTitle")}
-              </Dialog.Title>
-              <Dialog.Close
-                aria-label={tCommon("cancel")}
-                className="rounded-md p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground"
-              >
-                <X className="size-4" aria-hidden />
-              </Dialog.Close>
+      <section className="space-y-3">
+        <h2 className="text-h2 font-semibold text-foreground">{t("howItWorks")}</h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Card className="space-y-2 p-4">
+            <div className="flex items-center gap-2">
+              <div className="size-2 rounded-full bg-warn-600" aria-hidden />
+              <h3 className="text-ui font-semibold text-foreground">{t("statusLocked")}</h3>
             </div>
-            <form onSubmit={handleCreate} className="mt-4 space-y-4">
-              {createError ? <InfoBanner tone="danger">{createError}</InfoBanner> : null}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field id="t-code" label={t("codeLabel")} required>
-                  <Input
-                    id="t-code"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    required
-                  />
-                </Field>
-                <Field id="t-plan" label={t("planLabel")} required>
-                  <Select
-                    id="t-plan"
-                    value={planCode}
-                    onChange={(e) => setPlanCode(e.target.value)}
-                  >
-                    {plans.length > 0 ? (
-                      plans.map((p) => (
-                        <option key={p.code} value={p.code}>
-                          {locale === "ar" ? p.nameAr : p.nameEn}
-                        </option>
-                      ))
-                    ) : (
-                      <option value="starter">starter</option>
-                    )}
-                  </Select>
-                </Field>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field id="t-name-ar" label={t("nameArLabel")} required>
-                  <Input
-                    id="t-name-ar"
-                    value={nameAr}
-                    onChange={(e) => setNameAr(e.target.value)}
-                    required
-                  />
-                </Field>
-                <Field id="t-name-en" label={t("nameEnLabel")}>
-                  <Input
-                    id="t-name-en"
-                    value={nameEn}
-                    onChange={(e) => setNameEn(e.target.value)}
-                  />
-                </Field>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field id="t-admin-email" label={t("adminEmailLabel")} required>
-                  <Input
-                    id="t-admin-email"
-                    type="email"
-                    value={adminEmail}
-                    onChange={(e) => setAdminEmail(e.target.value)}
-                    required
-                  />
-                </Field>
-                <Field id="t-admin-name" label={t("adminNameArLabel")}>
-                  <Input
-                    id="t-admin-name"
-                    value={adminNameAr}
-                    onChange={(e) => setAdminNameAr(e.target.value)}
-                  />
-                </Field>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" onClick={() => setCreateOpen(false)}>
-                  {tCommon("cancel")}
-                </Button>
-                <Button type="submit" disabled={createTenant.isPending}>
-                  {t("createSubmit")}
-                </Button>
-              </div>
-            </form>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+            <p className="text-caption text-muted-foreground">{t("howLocked")}</p>
+          </Card>
+          <Card className="space-y-2 p-4">
+            <div className="flex items-center gap-2">
+              <div className="size-2 rounded-full bg-info-600" aria-hidden />
+              <h3 className="text-ui font-semibold text-foreground">{t("statusReadOnly")}</h3>
+            </div>
+            <p className="text-caption text-muted-foreground">{t("howReadOnly")}</p>
+          </Card>
+        </div>
+      </section>
     </div>
   );
 }

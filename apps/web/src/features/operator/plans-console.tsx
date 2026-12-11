@@ -1,97 +1,117 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/shell/page-header";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input, Switch } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
+import { Link } from "@/i18n/navigation";
 import { resolveErrorKey } from "@/lib/api/errors";
 import type { PlanDto } from "./api";
-import { useCreatePlan, useOperatorSession, usePlans } from "./queries";
+import { OPERATOR_PERMISSIONS, canOperate } from "./permissions";
+import { useCatalog, useOperatorSession, usePlans } from "./queries";
 import { OperatorRetryButton } from "./retry-button";
 
 export function PlansConsole() {
   const t = useTranslations("operator");
-  const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
 
   const { data: session } = useOperatorSession();
   const operatorId = session?.operatorId ?? "";
-  const canManageCatalog = Boolean(
-    session?.permissions.includes("operator.catalog.manage") ||
-      session?.roles.includes("super_admin"),
+  const canManage = canOperate(session, OPERATOR_PERMISSIONS.catalogManage);
+
+  const { data: plans = [], isLoading, isError, error, refetch } = usePlans(operatorId);
+  const { data: catalog } = useCatalog(operatorId);
+
+  const orderedPlans = useMemo(
+    () => [...plans].sort((left, right) => left.tierRank - right.tierRank || left.code.localeCompare(right.code)),
+    [plans],
   );
 
-  const { data: plans = [], isLoading, isError, error: loadError, refetch } = usePlans(operatorId);
-  const createPlan = useCreatePlan(operatorId);
-
-  const [createOpen, setCreateOpen] = useState(false);
-  const [code, setCode] = useState("");
-  const [nameAr, setNameAr] = useState("");
-  const [nameEn, setNameEn] = useState("");
-  const [tierRank, setTierRank] = useState("1");
-  const [available, setAvailable] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleCreate = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setError(null);
-    try {
-      await createPlan.mutateAsync({
-        code: code.trim(),
-        nameAr: nameAr.trim(),
-        nameEn: nameEn.trim() || nameAr.trim(),
-        tierRank: Number(tierRank) || 1,
-        isAvailableForNewSubscriptions: available,
-        modules: [],
-      });
-      setCreateOpen(false);
-    } catch (err) {
-      setError(tErrors(resolveErrorKey(err)));
+  const moduleNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const mod of catalog?.modules ?? []) {
+      map.set(mod.code, locale === "ar" ? mod.nameAr : mod.nameEn);
     }
-  };
+    return map;
+  }, [catalog, locale]);
 
   const columns: DataTableColumn<PlanDto>[] = [
     {
       key: "name",
       header: t("colPlan"),
-      render: (p) => (
+      render: (plan) => (
         <div>
           <div className="font-semibold text-foreground">
-            {locale === "ar" ? p.nameAr : p.nameEn}
+            {locale === "ar" ? plan.nameAr : plan.nameEn}
           </div>
-          <div className="num font-mono text-caption text-muted-foreground">{p.code}</div>
+          <div className="num font-mono text-caption text-muted-foreground">{plan.code}</div>
         </div>
       ),
     },
     {
       key: "tier",
       header: t("tierRankLabel"),
-      render: (p) => <span className="num">{p.tierRank}</span>,
+      align: "end",
+      render: (plan) => <span className="num font-mono">{plan.tierRank}</span>,
+    },
+    {
+      key: "availability",
+      header: t("colAvailability"),
+      render: (plan) =>
+        plan.isAvailableForNewSubscriptions ? (
+          <StatusChip tone="ok">{t("availableYes")}</StatusChip>
+        ) : (
+          <StatusChip tone="neutral">{t("availableNo")}</StatusChip>
+        ),
     },
     {
       key: "modules",
-      header: t("colModule"),
-      render: (p) => (
-        <div className="flex flex-wrap gap-1">
-          {p.modules
-            .filter((m) => m.included)
-            .map((m) => (
-              <StatusChip key={m.moduleCode} tone="neutral">
-                {m.moduleCode}
-              </StatusChip>
-            ))}
-        </div>
-      ),
+      header: t("colModulesIncluded"),
+      render: (plan) => {
+        const included = plan.modules.filter((mod) => mod.included);
+        return (
+          <div className="flex flex-wrap gap-1">
+            {included.length > 0 ? (
+              included.map((mod) => (
+                <StatusChip key={mod.moduleCode} tone="neutral">
+                  {moduleNames.get(mod.moduleCode) ?? mod.moduleCode}
+                </StatusChip>
+              ))
+            ) : (
+              <span className="text-caption text-muted-foreground">{t("noModulesIncluded")}</span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: "actions",
+      header: t("colActions"),
+      render: (plan) =>
+        canManage ? (
+          <Link
+            href={`/operator/plans/${plan.code}`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {t("editPlan")}
+          </Link>
+        ) : null,
     },
   ];
+
+  const matrixModules = useMemo(() => {
+    const codes = new Set<string>();
+    for (const plan of orderedPlans) {
+      for (const mod of plan.modules) codes.add(mod.moduleCode);
+    }
+    return Array.from(codes).sort();
+  }, [orderedPlans]);
 
   return (
     <div className="space-y-6">
@@ -103,15 +123,10 @@ export function PlansConsole() {
           title={t("plansTitle")}
           subtitle={t("plansSubtitle")}
           action={
-            canManageCatalog ? (
-              <Button
-                onClick={() => {
-                  createPlan.resetIdempotencyKey();
-                  setCreateOpen(true);
-                }}
-              >
+            canManage ? (
+              <Link href="/operator/plans/new" className={buttonVariants()}>
                 {t("newPlan")}
-              </Button>
+              </Link>
             ) : null
           }
         />
@@ -120,29 +135,27 @@ export function PlansConsole() {
       {isError ? (
         <InfoBanner
           tone="danger"
-          action={<OperatorRetryButton error={loadError} onRetry={() => refetch()} />}
+          title={t("loadErrorTitle")}
+          action={<OperatorRetryButton error={error} onRetry={() => refetch()} />}
         >
-          {tErrors(resolveErrorKey(loadError))}
+          {tErrors(resolveErrorKey(error))}
         </InfoBanner>
       ) : (
         <DataTable
           columns={columns}
-          rows={plans}
-          getRowKey={(p) => p.code}
+          rows={orderedPlans}
+          getRowKey={(plan) => plan.code}
           loading={isLoading}
+          caption={t("plansTitle")}
           emptyState={
             <EmptyState
               title={t("emptyPlans")}
+              description={t("newPlanSubtitle")}
               action={
-                canManageCatalog ? (
-                  <Button
-                    onClick={() => {
-                      createPlan.resetIdempotencyKey();
-                      setCreateOpen(true);
-                    }}
-                  >
+                canManage ? (
+                  <Link href="/operator/plans/new" className={buttonVariants()}>
                     {t("newPlan")}
-                  </Button>
+                  </Link>
                 ) : null
               }
             />
@@ -150,55 +163,59 @@ export function PlansConsole() {
         />
       )}
 
-      <Dialog.Root open={createOpen} onOpenChange={setCreateOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-ink-950/40 backdrop-blur-[1px]" />
-          <Dialog.Content className="fixed start-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-card p-6 text-card-foreground shadow-lg outline-none rtl:translate-x-1/2">
-            <div className="flex items-start justify-between gap-4">
-              <Dialog.Title className="text-h2 text-foreground">{t("newPlan")}</Dialog.Title>
-              <Dialog.Close
-                aria-label={tCommon("cancel")}
-                className="rounded-md p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground"
-              >
-                <X className="size-4" aria-hidden />
-              </Dialog.Close>
-            </div>
-            <form onSubmit={handleCreate} className="mt-4 space-y-4">
-              {error ? <InfoBanner tone="danger">{error}</InfoBanner> : null}
-              <Field id="plan-code" label={t("codeLabel")} required>
-                <Input id="plan-code" value={code} onChange={(e) => setCode(e.target.value)} required />
-              </Field>
-              <Field id="plan-ar" label={t("nameArLabel")} required>
-                <Input id="plan-ar" value={nameAr} onChange={(e) => setNameAr(e.target.value)} required />
-              </Field>
-              <Field id="plan-en" label={t("nameEnLabel")}>
-                <Input id="plan-en" value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
-              </Field>
-              <Field id="plan-tier" label={t("tierRankLabel")}>
-                <Input
-                  id="plan-tier"
-                  type="number"
-                  className="num"
-                  value={tierRank}
-                  onChange={(e) => setTierRank(e.target.value)}
-                />
-              </Field>
-              <div className="flex items-center justify-between">
-                <span className="text-caption">{t("availableLabel")}</span>
-                <Switch checked={available} onCheckedChange={setAvailable} label={t("availableLabel")} />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setCreateOpen(false)}>
-                  {tCommon("cancel")}
-                </Button>
-                <Button type="submit" disabled={createPlan.isPending}>
-                  {tCommon("save")}
-                </Button>
-              </div>
-            </form>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      {orderedPlans.length > 0 && matrixModules.length > 0 ? (
+        <Card className="space-y-3 overflow-x-auto p-5">
+          <h2 className="text-h2 font-semibold text-foreground">{t("comparisonTitle")}</h2>
+          <table className="w-full border-collapse text-start text-ui">
+            <caption className="sr-only">{t("comparisonTitle")}</caption>
+            <thead className="border-b-2 border-ink-900">
+              <tr>
+                <th scope="col" className="px-3 py-2 text-start text-overline text-ink-600">
+                  {t("colModule")}
+                </th>
+                {orderedPlans.map((plan) => (
+                  <th
+                    key={plan.code}
+                    scope="col"
+                    className="px-3 py-2 text-center text-overline text-ink-600"
+                  >
+                    {locale === "ar" ? plan.nameAr : plan.nameEn}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {matrixModules.map((moduleCode) => (
+                <tr key={moduleCode}>
+                  <th scope="row" className="px-3 py-2 text-start font-medium">
+                    {moduleNames.get(moduleCode) ?? moduleCode}
+                    <span className="num ms-2 font-mono text-caption text-muted-foreground">
+                      {moduleCode}
+                    </span>
+                  </th>
+                  {orderedPlans.map((plan) => {
+                    const entry = plan.modules.find(
+                      (mod) => mod.moduleCode === moduleCode,
+                    );
+                    return (
+                      <td key={plan.code} className="px-3 py-2 text-center">
+                        {entry?.included ? (
+                          <div className="space-y-1">
+                            <StatusChip tone="ok">{t("includedLabel")}</StatusChip>
+
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      ) : null}
     </div>
   );
 }

@@ -95,6 +95,8 @@ export const PLATFORM_ERROR_KEYS = {
   "platform.account_locked": "platform.account_locked",
   "platform.tenant_suspended": "platform.tenant_suspended",
   "platform.token_revoked": "platform.token_revoked",
+  "platform.token_invalid": "platform.token_invalid",
+  "platform.email_delivery_failed": "platform.email_delivery_failed",
   "platform.token_expired": "platform.token_expired",
   "platform.user_not_found": "platform.user_not_found",
   "platform.password_policy": "platform.password_policy",
