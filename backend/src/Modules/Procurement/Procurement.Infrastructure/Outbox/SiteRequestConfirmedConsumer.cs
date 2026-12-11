@@ -83,7 +83,7 @@ internal sealed class SiteRequestConfirmedConsumer(
                 siteRequest.WorkPackageId,
                 line.CostCodeId,
                 line.NeededByDate,
-                line.EstimatedUnitPrice,
+                line.EstimatedUnitPrice ?? 0m,
                 siteRequest.ZoneId);
 
             var duplicateId = await DuplicateRequestDetector.FindDuplicateLineIdAsync(

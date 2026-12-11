@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Construction.Planning.Contracts.Dtos;
 
 public sealed record SiteRequestLineInput(Guid CostCodeId, Guid? MaterialId, string? ItemDescription,
-    decimal Quantity, string UnitCode, DateOnly NeededByDate, decimal EstimatedUnitPrice);
+    decimal Quantity, string UnitCode, DateOnly NeededByDate, decimal? EstimatedUnitPrice);
 public sealed record CreateSiteRequestInput(Guid ProjectId, Guid WorkPackageId, Guid? ActivityId, Guid? ZoneId,
     Guid ClientRequestId, DateOnly NeededByDate, string RequestType, string Priority, string Currency,
     IReadOnlyList<SiteRequestLineInput> Lines, string? Notes = null);

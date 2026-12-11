@@ -18,7 +18,7 @@ public sealed record ProgressVerifiedV1(
 
 public sealed record ConfirmedSiteRequestLineV1(
     Guid LineId, int LineNo, Guid CostCodeId, Guid? MaterialId, string? ItemDescription, string? Specification,
-    decimal Quantity, string UnitCode, DateOnly NeededByDate, decimal EstimatedUnitPrice,
+    decimal Quantity, string UnitCode, DateOnly NeededByDate, decimal? EstimatedUnitPrice,
     IReadOnlyList<Guid> PhotoFileIds);
 
 /// <summary>Confirmed request, including the fields needed by Procurement to create a PR draft.</summary>

@@ -142,15 +142,17 @@ public sealed class SiteRequestLine : ITenantScopedEntity
     public Guid CostCodeId { get; private set; }
     public string? ItemDescription { get; private set; }
     public decimal Quantity { get; private set; }
-    public decimal EstimatedUnitPrice { get; private set; }
+    public decimal? EstimatedUnitPrice { get; private set; }
     public string UnitCode { get; private set; } = default!;
     public DateOnly NeededByDate { get; private set; }
 
     public static SiteRequestLine Create(Guid id, Guid costCodeId, Guid? materialId, string? description,
-        decimal quantity, string unitCode, DateOnly neededByDate, decimal estimatedUnitPrice)
+        decimal quantity, string unitCode, DateOnly neededByDate, decimal? estimatedUnitPrice)
     {
+        // The unit price is optional: a requester without procurement.price.view cannot see or
+        // enter prices, so the line is recorded unpriced and Procurement sources it later.
         if (id == Guid.Empty || costCodeId == Guid.Empty || materialId == Guid.Empty || !ValidStoredAmount(quantity) ||
-            !ValidStoredAmount(estimatedUnitPrice) ||
+            (estimatedUnitPrice is { } price && !ValidStoredAmount(price)) ||
             string.IsNullOrWhiteSpace(unitCode) || unitCode.Trim().Length > 32 || (description?.Trim().Length ?? 0) > 500 || neededByDate == default ||
             (materialId is null && (description?.Trim().Length ?? 0) < 3))
             throw new DomainRuleViolation("planning.site_request_line_invalid");

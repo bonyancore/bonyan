@@ -42,6 +42,8 @@ internal sealed class SiteRequestLineConfiguration : IEntityTypeConfiguration<Si
         b.Property(x => x.UnitCode).HasMaxLength(32).IsRequired();
         b.Property(x => x.Quantity).HasColumnType("numeric(18,4)");
         b.Property(x => x.EstimatedUnitPrice).HasColumnType("numeric(18,4)");
+        b.ToTable(t => t.HasCheckConstraint("ck_site_request_line_quantity",
+            "quantity >= 0 AND (estimated_unit_price IS NULL OR estimated_unit_price > 0)"));
         b.HasIndex(x => new { x.TenantId, x.SiteRequestId });
         b.HasIndex(x => new { x.TenantId, x.SiteRequestId, x.LineNo }).IsUnique().HasDatabaseName("ux_site_request_lines_request_number");
     }
