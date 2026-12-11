@@ -2,22 +2,24 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/shell/page-header";
 import { ApiError } from "@/lib/api/client";
 import { useCreateProject } from "../mutations";
+import { CONTRACT_CURRENCIES, PROJECT_TYPES } from "../constants";
 
 export function CreateProjectForm() {
   const locale = useLocale();
   const isAr = locale === "ar";
+  const msg = useTranslations("createProject");
   const router = useRouter();
   const createMutation = useCreateProject();
 
   const [nameAr, setNameAr] = useState("");
   const [nameEn, setNameEn] = useState("");
-  const [projectType, setProjectType] = useState("RESIDENTIAL");
+  const [projectType, setProjectType] = useState("residential");
   const [contractCurrency, setContractCurrency] = useState("SAR");
   const [plannedStartDate, setPlannedStartDate] = useState("");
   const [plannedEndDate, setPlannedEndDate] = useState("");
@@ -50,12 +52,8 @@ export function CreateProjectForm() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-6">
       <PageHeader
-        title={isAr ? "إنشاء مشروع جديد" : "Create New Project"}
-        subtitle={
-          isAr
-            ? "أدخل البيانات الأساسية للمشروع لبدء الإعداد التشغيلي"
-            : "Enter core project details to initialize operational setup"
-        }
+        title={msg("title")}
+        subtitle={msg("subtitle")}
       />
 
       <Card className="p-6">
@@ -69,7 +67,7 @@ export function CreateProjectForm() {
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block space-y-1.5 text-sm">
               <span className="font-medium text-[var(--ink)]">
-                {isAr ? "اسم المشروع (عربي) *" : "Project Name (Arabic) *"}
+                {msg("nameArabic")}
               </span>
               <input
                 required
@@ -81,7 +79,7 @@ export function CreateProjectForm() {
 
             <label className="block space-y-1.5 text-sm">
               <span className="font-medium text-[var(--ink)]">
-                {isAr ? "اسم المشروع (إنجليزي)" : "Project Name (English)"}
+                {msg("nameEnglish")}
               </span>
               <input
                 value={nameEn}
@@ -92,38 +90,41 @@ export function CreateProjectForm() {
 
             <label className="block space-y-1.5 text-sm">
               <span className="font-medium text-[var(--ink)]">
-                {isAr ? "نوع المشروع *" : "Project Type *"}
+                {msg("projectType")}
               </span>
               <select
                 value={projectType}
                 onChange={(e) => setProjectType(e.target.value)}
                 className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[var(--ink)] outline-none focus:border-[var(--brand)]"
               >
-                <option value="RESIDENTIAL">{isAr ? "سكني" : "Residential"}</option>
-                <option value="COMMERCIAL">{isAr ? "تجاري" : "Commercial"}</option>
-                <option value="INFRASTRUCTURE">{isAr ? "بنية تحتية" : "Infrastructure"}</option>
-                <option value="INDUSTRIAL">{isAr ? "صناعي" : "Industrial"}</option>
+                {PROJECT_TYPES.map((pt) => (
+                  <option key={pt.value} value={pt.value}>
+                    {isAr ? pt.labelAr : pt.labelEn}
+                  </option>
+                ))}
               </select>
             </label>
 
             <label className="block space-y-1.5 text-sm">
               <span className="font-medium text-[var(--ink)]">
-                {isAr ? "عملة العقد *" : "Contract Currency *"}
+                {msg("contractCurrency")}
               </span>
               <select
                 value={contractCurrency}
                 onChange={(e) => setContractCurrency(e.target.value)}
                 className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[var(--ink)] outline-none focus:border-[var(--brand)]"
               >
-                <option value="SAR">SAR</option>
-                <option value="EGP">EGP</option>
-                <option value="USD">USD</option>
+                {CONTRACT_CURRENCIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
               </select>
             </label>
 
             <label className="block space-y-1.5 text-sm">
               <span className="font-medium text-[var(--ink)]">
-                {isAr ? "تاريخ البدء المخطط" : "Planned Start Date"}
+                {msg("plannedStart")}
               </span>
               <input
                 type="date"
@@ -135,7 +136,7 @@ export function CreateProjectForm() {
 
             <label className="block space-y-1.5 text-sm">
               <span className="font-medium text-[var(--ink)]">
-                {isAr ? "تاريخ الانتهاء المخطط" : "Planned End Date"}
+                {msg("plannedEnd")}
               </span>
               <input
                 type="date"
@@ -152,16 +153,10 @@ export function CreateProjectForm() {
               variant="outline"
               onClick={() => router.push(`/${locale}/projects`)}
             >
-              {isAr ? "إلغاء" : "Cancel"}
+              {msg("cancel")}
             </Button>
             <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending
-                ? isAr
-                  ? "جارٍ الإنشاء..."
-                  : "Creating..."
-                : isAr
-                  ? "إنشاء المشروع"
-                  : "Create Project"}
+              {createMutation.isPending ? msg("creating") : msg("createProject")}
             </Button>
           </div>
         </form>

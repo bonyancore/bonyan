@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Trash2, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,6 +15,7 @@ import { useAssignProjectMember, useRemoveProjectMember } from "../mutations";
 export function ProjectMembersManager({ projectId }: { projectId: string }) {
   const locale = useLocale();
   const isAr = locale === "ar";
+  const t = useTranslations("projectMembers");
 
   const membersQuery = useProjectMembers(projectId);
   const assignMutation = useAssignProjectMember(projectId);
@@ -65,7 +66,7 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title={isAr ? "أعضاء المشروع" : "Project Members"}
+        title={t("title")}
         subtitle={
           isAr
             ? "تعيين المستخدمين وإدارة صلاحيات الوصول للمشروع"
@@ -84,7 +85,7 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex-1 min-w-[220px] space-y-1 text-sm">
               <span className="font-medium text-[var(--ink)]">
-                {isAr ? "معرّف المستخدم (UUID) *" : "User ID (UUID) *"}
+                {t("userId")}
               </span>
               <input
                 required
@@ -97,7 +98,7 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
 
             <label className="w-56 space-y-1 text-sm">
               <span className="font-medium text-[var(--ink)]">
-                {isAr ? "الدور" : "Role"}
+                {t("role")}
               </span>
               <input
                 value={roleCode}
@@ -136,14 +137,14 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
                 : "Failed to load members"}
           </p>
           <Button variant="outline" className="mt-4" onClick={() => membersQuery.refetch()}>
-            {isAr ? "إعادة المحاولة" : "Retry"}
+            {t("retry")}
           </Button>
         </Card>
       ) : members.length === 0 ? (
         <Card className="p-8 text-center">
           <Users className="mx-auto h-8 w-8 text-[var(--ink-3)]" />
           <p className="mt-2 text-sm text-[var(--ink-2)]">
-            {isAr ? "لا يوجد أعضاء معيّنون لهذا المشروع بعد" : "No members assigned to this project yet"}
+            {t("noMembers")}
           </p>
         </Card>
       ) : (
@@ -166,7 +167,7 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
                   className="gap-1.5 text-[var(--danger)]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  {isAr ? "إزالة" : "Remove"}
+                  {t("remove")}
                 </Button>
               </div>
             </Card>

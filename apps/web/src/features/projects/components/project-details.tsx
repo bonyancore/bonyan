@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, CheckCircle2, Layers, Package, Settings2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,6 +15,7 @@ import { useProjectLifecycle, useUpdateProject } from "../mutations";
 export function ProjectDetails({ projectId }: { projectId: string }) {
   const locale = useLocale();
   const isAr = locale === "ar";
+  const t = useTranslations("projectDetails");
   const { can } = useAuth();
   const canManage = can("core.project.manage");
 
@@ -50,7 +51,7 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
                 : "Failed to load project details"}
           </p>
           <Button variant="outline" className="mt-4" onClick={() => query.refetch()}>
-            {isAr ? "إعادة المحاولة" : "Retry"}
+            {t("retry")}
           </Button>
         </Card>
       </div>
@@ -89,12 +90,12 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
                 onClick={() => lifecycle.startSetup.mutate()}
                 disabled={lifecycle.startSetup.isPending}
               >
-                {isAr ? "بدء الإعداد" : "Start Setup"}
+                {t("startSetup")}
               </Button>
             ) : null}
             {canManage && !isEditing && project.status !== "CLOSED" && project.status !== "CANCELLED" ? (
               <Button size="sm" variant="outline" onClick={startEdit}>
-                {isAr ? "تعديل" : "Edit"}
+                {t("edit")}
               </Button>
             ) : null}
           </div>
@@ -106,7 +107,7 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block space-y-1 text-sm">
               <span className="font-medium text-[var(--ink)]">
-                {isAr ? "الاسم (عربي)" : "Name (Arabic)"}
+                {t("nameArabic")}
               </span>
               <input
                 value={nameAr}
@@ -116,7 +117,7 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
             </label>
             <label className="block space-y-1 text-sm">
               <span className="font-medium text-[var(--ink)]">
-                {isAr ? "الاسم (إنجليزي)" : "Name (English)"}
+                {t("nameEnglish")}
               </span>
               <input
                 value={nameEn}
@@ -127,10 +128,10 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
-              {isAr ? "إلغاء" : "Cancel"}
+              {t("cancel")}
             </Button>
             <Button size="sm" onClick={handleSave} disabled={updateMutation.isPending || !etag}>
-              {isAr ? "حفظ" : "Save"}
+              {t("save")}
             </Button>
           </div>
         </Card>
@@ -144,10 +145,10 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
               <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
             </div>
             <h3 className="mt-3 font-semibold text-[var(--ink)]">
-              {isAr ? "إعداد المشروع والجاهزية" : "Project Setup & Readiness"}
+              {t("setupTitle")}
             </h3>
             <p className="mt-1 text-xs text-[var(--ink-2)]">
-              {isAr ? "خطوات الإعداد وتقييم الجاهزية" : "Setup steps and readiness evaluation"}
+              {t("setupSubtitle")}
             </p>
           </Card>
         </Link>
@@ -159,10 +160,10 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
               <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
             </div>
             <h3 className="mt-3 font-semibold text-[var(--ink)]">
-              {isAr ? "النطاقات والمناطق" : "Zones & Floors"}
+              {t("zonesTitle")}
             </h3>
             <p className="mt-1 text-xs text-[var(--ink-2)]">
-              {isAr ? "الهيكل الهرمي للمناطق والطوابق" : "Hierarchical zone tree and floor generation"}
+              {t("zonesSubtitle")}
             </p>
           </Card>
         </Link>
@@ -174,10 +175,10 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
               <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
             </div>
             <h3 className="mt-3 font-semibold text-[var(--ink)]">
-              {isAr ? "حزم العمل" : "Work Packages"}
+              {t("workPackagesTitle")}
             </h3>
             <p className="mt-1 text-xs text-[var(--ink-2)]">
-              {isAr ? "الحِرَف وأكواد التكلفة" : "Trades, units, and cost code assignments"}
+              {t("workPackagesSubtitle")}
             </p>
           </Card>
         </Link>
@@ -189,10 +190,10 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
               <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
             </div>
             <h3 className="mt-3 font-semibold text-[var(--ink)]">
-              {isAr ? "أعضاء المشروع" : "Project Members"}
+              {t("membersTitle")}
             </h3>
             <p className="mt-1 text-xs text-[var(--ink-2)]">
-              {isAr ? "تعيين المستخدمين والصلاحيات" : "Assign users and manage access"}
+              {t("membersSubtitle")}
             </p>
           </Card>
         </Link>
@@ -200,23 +201,23 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
 
       <Card className="p-5">
         <h3 className="text-sm font-semibold text-[var(--ink)]">
-          {isAr ? "بيانات التعاقد والتواريخ" : "Contract & Schedule Metadata"}
+          {t("contractMetadata")}
         </h3>
         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-[var(--ink-3)]">{isAr ? "الرمز" : "Code"}</dt>
+            <dt className="text-[var(--ink-3)]">{t("code")}</dt>
             <dd className="mt-1 font-mono font-medium text-[var(--ink)]">{project.code}</dd>
           </div>
           <div>
-            <dt className="text-[var(--ink-3)]">{isAr ? "العملة" : "Currency"}</dt>
+            <dt className="text-[var(--ink-3)]">{t("currency")}</dt>
             <dd className="mt-1 font-medium text-[var(--ink)]">{project.contractCurrency}</dd>
           </div>
           <div>
-            <dt className="text-[var(--ink-3)]">{isAr ? "البدء المخطط" : "Planned Start"}</dt>
+            <dt className="text-[var(--ink-3)]">{t("plannedStart")}</dt>
             <dd className="mt-1 font-medium text-[var(--ink)]">{project.plannedStartDate ?? "—"}</dd>
           </div>
           <div>
-            <dt className="text-[var(--ink-3)]">{isAr ? "الانتهاء المخطط" : "Planned End"}</dt>
+            <dt className="text-[var(--ink-3)]">{t("plannedEnd")}</dt>
             <dd className="mt-1 font-medium text-[var(--ink)]">{project.plannedEndDate ?? "—"}</dd>
           </div>
         </dl>

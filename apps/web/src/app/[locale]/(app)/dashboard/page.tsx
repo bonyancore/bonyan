@@ -11,6 +11,8 @@ import { PackageProgress } from "@/features/dashboard/package-progress";
 import { ProcurementPipeline } from "@/features/dashboard/procurement-pipeline";
 import { getDashboard } from "@/features/dashboard/queries";
 
+export const instant = false;
+
 export default async function HomePage() {
   const [nav, t, format, data] = await Promise.all([
     getTranslations("nav"),

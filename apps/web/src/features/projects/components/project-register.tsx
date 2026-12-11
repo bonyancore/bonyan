@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Building2, Plus, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,6 +25,7 @@ const PROJECT_STATUSES = [
 export function ProjectRegister() {
   const locale = useLocale();
   const isAr = locale === "ar";
+  const t = useTranslations("projectRegister");
   const { can } = useAuth();
   const canCreate = can("core.project.create");
 
@@ -45,7 +46,7 @@ export function ProjectRegister() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title={isAr ? "سجل المشاريع" : "Project Register"}
+        title={t("title")}
         subtitle={
           isAr
             ? "إدارة المشاريع الإنشائية، الإعداد، والنطاقات وحزم العمل"
@@ -56,7 +57,7 @@ export function ProjectRegister() {
             <Link href={`/${locale}/projects/new`}>
               <Button className="gap-2">
                 <Plus className="h-4 w-4" />
-                {isAr ? "مشروع جديد" : "New Project"}
+                {t("newProject")}
               </Button>
             </Link>
           ) : null
@@ -75,7 +76,7 @@ export function ProjectRegister() {
                 setCursor(undefined);
               }}
               placeholder={
-                isAr ? "ابحث برمز المشروع أو الاسم..." : "Search by project code or name..."
+                t("searchPlaceholder")
               }
               className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] ps-9 pe-3 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
             />
@@ -87,12 +88,12 @@ export function ProjectRegister() {
               setStatus(e.target.value);
               setCursor(undefined);
             }}
-            aria-label={isAr ? "تصفية حسب الحالة" : "Filter by status"}
+            aria-label={t("filterStatus")}
             className="h-10 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
           >
             {PROJECT_STATUSES.map((s) => (
               <option key={s || "all"} value={s}>
-                {s || (isAr ? "جميع الحالات" : "All Statuses")}
+                {s || t("allStatuses")}
               </option>
             ))}
           </select>
@@ -105,7 +106,7 @@ export function ProjectRegister() {
             className="gap-2"
           >
             <RefreshCw className={`h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} />
-            {isAr ? "تحديث" : "Refresh"}
+            {t("refresh")}
           </Button>
         </div>
       </Card>
@@ -126,14 +127,14 @@ export function ProjectRegister() {
                 : "Failed to load projects"}
           </p>
           <Button variant="outline" className="mt-4" onClick={() => query.refetch()}>
-            {isAr ? "إعادة المحاولة" : "Retry"}
+            {t("retry")}
           </Button>
         </Card>
       ) : items.length === 0 ? (
         <Card className="p-10 text-center">
           <Building2 className="mx-auto h-10 w-10 text-[var(--ink-3)]" />
           <h3 className="mt-3 text-base font-semibold text-[var(--ink)]">
-            {isAr ? "لا توجد مشاريع مطابقة" : "No matching projects"}
+            {t("noMatching")}
           </h3>
           <p className="mt-1 text-sm text-[var(--ink-2)]">
             {isAr
@@ -142,7 +143,7 @@ export function ProjectRegister() {
           </p>
           {canCreate ? (
             <Link href={`/${locale}/projects/new`} className="mt-4 inline-block">
-              <Button>{isAr ? "إنشاء مشروع" : "Create Project"}</Button>
+              <Button>{t("createProject")}</Button>
             </Link>
           ) : null}
         </Card>
@@ -182,7 +183,7 @@ export function ProjectRegister() {
           {nextCursor ? (
             <div className="flex justify-center">
               <Button variant="outline" onClick={() => setCursor(nextCursor)}>
-                {isAr ? "تحميل المزيد" : "Load more"}
+                {t("loadMore")}
               </Button>
             </div>
           ) : null}

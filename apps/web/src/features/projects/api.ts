@@ -29,10 +29,12 @@ export interface ProjectSetupStepItem {
 }
 
 export interface ReadinessCheckItem {
-  code?: string;
-  message?: string;
-  passed?: boolean;
-  isBlocker?: boolean;
+  checkKey: string;
+  stepKey: string;
+  severity: string;
+  result: string;
+  messageCode: string;
+  isBlocker: boolean;
 }
 
 export interface ProjectReadinessResponse {

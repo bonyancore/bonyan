@@ -1,6 +1,7 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useAuth } from "@/features/auth/auth-provider";
 import { CheckCircle2, Circle, RefreshCw, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,17 +12,19 @@ import {
   useProjectSetup,
   useProjectSetupSteps,
 } from "../queries";
-import { useEvaluateReadiness, useSetupStepActions } from "../mutations";
+import { useEvaluateReadiness, useProjectLifecycle, useSetupStepActions } from "../mutations";
 
 export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
-  const locale = useLocale();
-  const isAr = locale === "ar";
+  const t = useTranslations("projectSetup");
+  const { can } = useAuth();
+  const canManage = can("core.project.manage");
 
   const setupQuery = useProjectSetup(projectId);
   const stepsQuery = useProjectSetupSteps(projectId);
   const readinessQuery = useProjectReadiness(projectId);
   const evaluateMutation = useEvaluateReadiness(projectId);
   const stepActions = useSetupStepActions(projectId);
+  const lifecycle = useProjectLifecycle(projectId);
 
   const steps = stepsQuery.data?.data ?? [];
   const readiness = readinessQuery.data?.data;
@@ -29,23 +32,32 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title={isAr ? "إعداد المشروع والجاهزية" : "Project Setup & Readiness"}
-        subtitle={
-          isAr
-            ? "استكمال خطوات الإعداد والتحقق من جاهزية التشغيل"
-            : "Complete setup steps and evaluate operational readiness"
-        }
+        title={t("title")}
+        subtitle={t("subtitle")}
         actions={
-          <Button
-            onClick={() => evaluateMutation.mutate()}
-            disabled={evaluateMutation.isPending}
-            className="gap-2"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${evaluateMutation.isPending ? "animate-spin" : ""}`}
-            />
-            {isAr ? "تقييم الجاهزية" : "Evaluate Readiness"}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={() => evaluateMutation.mutate()}
+              disabled={evaluateMutation.isPending}
+              className="gap-2"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${evaluateMutation.isPending ? "animate-spin" : ""}`}
+              />
+              {t("evaluateReadiness")}
+            </Button>
+            {readiness?.canActivate && canManage ? (
+              <Button
+                onClick={() => {
+                  const actualStartDate = window.prompt(t("actualStartDate"));
+                  if (actualStartDate) lifecycle.activate.mutate({ actualStartDate, override: false });
+                }}
+                disabled={lifecycle.activate.isPending}
+              >
+                {t("activateProject")}
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
@@ -54,16 +66,10 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-[var(--ink)]">
-                {isAr ? "حالة الجاهزية" : "Readiness Status"}
+                {t("readinessStatus")}
               </h3>
               <p className="mt-1 text-xs text-[var(--ink-2)]">
-                {readiness.canActivate
-                  ? isAr
-                    ? "المشروع جاهز للتشغيل"
-                    : "Project is ready for activation"
-                  : isAr
-                    ? "توجد متطلبات غير مكتملة"
-                    : "There are incomplete requirements"}
+                {readiness.canActivate ? t("readyForActivation") : t("incompleteRequirements")}
               </p>
             </div>
             <Chip>{readiness.canActivate ? "READY" : "NOT_READY"}</Chip>
@@ -72,10 +78,11 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
             <ul className="mt-4 space-y-1.5 text-xs">
               {readiness.checks.map((check, idx) => (
                 <li
-                  key={check.code ?? idx}
-                  className={check.passed ? "text-[var(--brand)]" : "text-[var(--danger)]"}
+                  key={check.checkKey ?? idx}
+                  className={check.isBlocker ? "text-[var(--danger)]" : "text-[var(--ink-2)]"}
                 >
-                  {check.message ?? check.code}
+                  {check.messageCode} ({check.stepKey}) — {check.result}
+                  {check.isBlocker ? " [BLOCKER]" : ""}
                 </li>
               ))}
             </ul>
@@ -106,29 +113,44 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
                   )}
                   <div>
                     <div className="font-medium text-[var(--ink)]">{step.stepKey}</div>
-                    <div className="text-xs text-[var(--ink-2)]">{step.status}</div>
+                    <div className="text-xs text-[var(--ink-2)]">
+                      {t.has(`stepDescriptions.${step.stepKey}` as never) ? t(`stepDescriptions.${step.stepKey}` as never) : step.status}
+                    </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {!isCompleted ? (
-                    <Button
-                      size="sm"
-                      onClick={() => stepActions.complete.mutate(step.stepKey)}
-                      disabled={stepActions.complete.isPending}
-                    >
-                      {isAr ? "إكمال" : "Complete"}
-                    </Button>
-                  ) : (
+                  {canManage && !isCompleted && !isSkipped ? (
+                    <>
+                      <Button
+                        size="sm"
+                        onClick={() => stepActions.complete.mutate(step.stepKey)}
+                        disabled={stepActions.complete.isPending}
+                      >
+                        {t("complete")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const reason = window.prompt(t("skipReason"));
+                          if (reason) stepActions.skip.mutate({ step: step.stepKey, reason });
+                        }}
+                        disabled={stepActions.skip.isPending}
+                      >
+                        {t("skip")}
+                      </Button>
+                    </>
+                  ) : canManage ? (
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => stepActions.reopen.mutate(step.stepKey)}
                       disabled={stepActions.reopen.isPending}
                     >
-                      {isAr ? "إعادة فتح" : "Reopen"}
+                      {t("reopen")}
                     </Button>
-                  )}
+                  ) : null}
                 </div>
               </Card>
             );
