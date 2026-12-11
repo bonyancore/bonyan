@@ -1,4 +1,5 @@
 export * from './ActivityItem';
+export * from './AmbientBackground';
 export * from './AppBar';
 export * from './ApprovalCard';
 export * from './BottomSheet';

@@ -15,6 +15,11 @@ export const en = {
     settings: 'Settings',
     switchContext: 'Switch context',
   },
+  create: {
+    title: 'Create',
+    materialRequest: 'Material request',
+    footnote: 'Only actions your role can use are listed.',
+  },
   scope: {
     company: 'Company',
     project: 'Project',

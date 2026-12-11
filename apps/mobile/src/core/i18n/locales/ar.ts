@@ -19,6 +19,11 @@ export const ar: Widen<Resources> = {
     settings: 'الإعدادات',
     switchContext: 'تبديل السياق',
   },
+  create: {
+    title: 'إنشاء',
+    materialRequest: 'طلب مواد',
+    footnote: 'تُعرض فقط الإجراءات المتاحة لدورك.',
+  },
   scope: {
     company: 'الشركة',
     project: 'المشروع',

@@ -5,6 +5,7 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  AmbientBackground,
   AppBar,
   Button,
   ContextSwitcher,
@@ -22,7 +23,6 @@ import {
 import { usePreferences } from '@/core/preferences/store';
 import { useOnlineStatus } from '@/core/query/online';
 import { colors, layout } from '@/design/tokens';
-import { CostCodesSheet, UnitsSheet } from '@/features/context/components/ReferenceCatalogSheets';
 import { WorkPackagePickerSheet } from '@/features/context/components/WorkPackagePickerSheet';
 import { ZonePickerSheet } from '@/features/context/components/ZonePickerSheet';
 import {
@@ -55,12 +55,10 @@ export default function FieldHomeScreen() {
   const [contextOpen, setContextOpen] = useState(false);
   const [zoneSheetOpen, setZoneSheetOpen] = useState(false);
   const [wpSheetOpen, setWpSheetOpen] = useState(false);
-  const [unitsSheetOpen, setUnitsSheetOpen] = useState(false);
-  const [costCodesSheetOpen, setCostCodesSheetOpen] = useState(false);
 
   const ctx = useValidatedFieldContext();
   const userName = getUserDisplayName(ctx.user, language);
-  const companyName = ctx.user?.jobTitle?.trim() || t('context.companyWorkspace');
+  const companyName = t('context.companyWorkspace');
   const companyInitials = getInitials(userName || companyName);
 
   const todayLabel = new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG' : 'en-US', {
@@ -85,8 +83,6 @@ export default function FieldHomeScreen() {
       void ctx.zonesQuery.refetch();
       void ctx.workPackagesQuery.refetch();
     }
-    void ctx.unitsQuery.refetch();
-    void ctx.costCodesQuery.refetch();
   };
 
   const isRefreshing =
@@ -101,6 +97,7 @@ export default function FieldHomeScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
+      <AmbientBackground />
       <AppBar
         variant="large"
         title={userName || t('app.name')}
@@ -277,45 +274,6 @@ export default function FieldHomeScreen() {
           />
         ) : null}
 
-        {ctx.selectedProject ? (
-          <SectionContainer title={t('project.referenceData')} solidBody>
-            <ListRow
-              leading={
-                <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
-                  <Icon name="cube" size={18} color={colors.action} />
-                </View>
-              }
-              title={t('project.units')}
-              subtitle={
-                !ctx.canViewUnits
-                  ? t('project.permissionRestricted')
-                  : ctx.unitsQuery.isLoading
-                    ? '...'
-                    : t('project.unitsCount', { count: ctx.unitsQuery.data?.length ?? 0 })
-              }
-              onPress={() => setUnitsSheetOpen(true)}
-            />
-
-            <View className="h-px bg-line ms-14" />
-
-            <ListRow
-              leading={
-                <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
-                  <Icon name="fileText" size={18} color={colors.info} />
-                </View>
-              }
-              title={t('project.costCodes')}
-              subtitle={
-                !ctx.canViewCostCodes
-                  ? t('project.permissionRestricted')
-                  : ctx.costCodesQuery.isLoading
-                    ? '...'
-                    : t('project.costCodesCount', { count: ctx.costCodesQuery.data?.length ?? 0 })
-              }
-              onPress={() => setCostCodesSheetOpen(true)}
-            />
-          </SectionContainer>
-        ) : null}
       </ScrollView>
 
       <ContextSwitcher
@@ -379,29 +337,6 @@ export default function FieldHomeScreen() {
         }}
       />
 
-      <UnitsSheet
-        visible={unitsSheetOpen}
-        onClose={() => setUnitsSheetOpen(false)}
-        units={ctx.unitsQuery.data ?? []}
-        permitted={ctx.canViewUnits}
-        isLoading={ctx.unitsQuery.isLoading}
-        error={ctx.unitsQuery.error ? ctx.unitsQuery.error.message : null}
-        onRetry={() => {
-          void ctx.unitsQuery.refetch();
-        }}
-      />
-
-      <CostCodesSheet
-        visible={costCodesSheetOpen}
-        onClose={() => setCostCodesSheetOpen(false)}
-        costCodes={ctx.costCodesQuery.data ?? []}
-        permitted={ctx.canViewCostCodes}
-        isLoading={ctx.costCodesQuery.isLoading}
-        error={ctx.costCodesQuery.error ? ctx.costCodesQuery.error.message : null}
-        onRetry={() => {
-          void ctx.costCodesQuery.refetch();
-        }}
-      />
     </View>
   );
 }
