@@ -95,8 +95,7 @@ public sealed record TenantDetailDto(
 
 public sealed record PlanModuleDefaultDto(
     string ModuleCode,
-    bool Included,
-    IReadOnlyDictionary<string, decimal> Limits);
+    bool Included);
 
 public sealed record PlanDto(
     string Code,
@@ -115,8 +114,7 @@ public sealed record PublicPlanDto(
 
 public sealed record PlanModuleInput(
     string ModuleCode,
-    bool Included,
-    IReadOnlyDictionary<string, decimal>? Limits = null);
+    bool Included);
 
 public sealed record CreatePlanRequest(
     string Code,
@@ -138,30 +136,8 @@ public sealed record OperatorCatalogDto(
     IReadOnlyList<ModuleCatalogDto> Modules);
 
 // ============================================================================
-// Entitlements & Two-Phase Plan Downgrade (Spec 17 §7, §8, BR-CTL-09)
+// Two-Phase Tenant Plan Changes (Spec 17 §7, §8, BR-CTL-09)
 // ============================================================================
-
-public sealed record GrantTenantEntitlementRequest(
-    string ModuleCode,
-    EntitlementSource Source,
-    EntitlementStatus Status,
-    DateOnly? StartsOn = null,
-    DateOnly? EndsOn = null,
-    string? PlanCode = null,
-    IReadOnlyDictionary<string, decimal>? LimitsOverride = null,
-    IReadOnlyList<string>? FeaturesAdd = null,
-    IReadOnlyList<string>? FeaturesRemove = null,
-    string? ContractRef = null,
-    string? Reason = null);
-
-public sealed record ChangeModuleSubPlanRequest(
-    string? PlanCode = null,
-    EntitlementStatus? Status = null,
-    DateOnly? EndsOn = null,
-    IReadOnlyDictionary<string, decimal>? LimitsOverride = null,
-    IReadOnlyList<string>? FeaturesAdd = null,
-    IReadOnlyList<string>? FeaturesRemove = null,
-    string? Reason = null);
 
 public sealed record ChangeTenantPlanRequest(
     string TargetPlanCode,
@@ -206,4 +182,19 @@ public sealed record PlanChangedEvent(
     DateTimeOffset ChangedAt)
 {
     public const string EventTypeName = "platform.tenant.plan_changed.v1";
+}
+
+/// <summary>
+/// Integration event published when a user invitation is created or re-issued (Spec 01 §8.1).
+/// Never carries the raw invitation token.
+/// </summary>
+public sealed record UserInvitedEvent(
+    Guid UserId,
+    string Email,
+    IReadOnlyList<string> RoleCodes,
+    Guid InvitedBy,
+    Guid InvitationId,
+    DateTimeOffset ExpiresAt)
+{
+    public const string EventTypeName = "platform.user.invited.v1";
 }

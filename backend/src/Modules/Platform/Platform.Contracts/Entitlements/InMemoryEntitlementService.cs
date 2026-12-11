@@ -188,34 +188,13 @@ public sealed class InMemoryEntitlementService : IEntitlementService
         }
 
         var normalizedMetric = metric.Trim().ToLowerInvariant();
-        decimal? effectiveLimit = null;
-
-        if (_tenantLimits.TryGetValue((tenantId, normalizedMetric), out var tenantLimit))
-        {
-            effectiveLimit = tenantLimit;
-        }
-        else
-        {
-            foreach (var kv in _entries.Where(e => e.Key.TenantId == tenantId))
-            {
-                if (kv.Value.Status is EffectiveEntitlementStatus.NotEnabled or EffectiveEntitlementStatus.Suspended)
-                {
-                    continue;
-                }
-
-                foreach (var lim in kv.Value.Limits)
-                {
-                    if (string.Equals(lim.Key, normalizedMetric, StringComparison.OrdinalIgnoreCase))
-                    {
-                        effectiveLimit = effectiveLimit.HasValue
-                            ? Math.Max(effectiveLimit.Value, lim.Value)
-                            : lim.Value;
-                    }
-                }
-            }
-        }
-
-        return Task.FromResult(EvaluateLimit(normalizedMetric, currentUsage, effectiveLimit));
+        // Confirmed product rule: included modules have unlimited subscription usage.
+        return Task.FromResult(new LimitCheckResultDto(
+            normalizedMetric,
+            currentUsage,
+            null,
+            LimitCheckStatus.Allowed,
+            null));
     }
 
     public static LimitCheckResultDto EvaluateLimit(string metric, decimal currentUsage, decimal? limit)

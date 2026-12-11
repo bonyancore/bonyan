@@ -242,27 +242,24 @@ public sealed class EntitlementDomainAndContractsTests
     }
 
     [Fact]
-    public async Task CheckLimitAsync_WarnsAt80Percent_AndBlocksAt100Percent_BrCtl08()
+    public async Task CheckLimitAsync_ReturnsUnlimitedAllowed_ForValidTenantAndMetric()
     {
         var tenantId = Ids.New();
         var fake = new InMemoryEntitlementService();
         fake.SetTenantLimit(tenantId, "active_projects", 10m);
 
+        // Included modules have unlimited subscription usage (PLT-111 single-plan unlimited model)
         var below = await fake.CheckLimitAsync(tenantId, "active_projects", 7m);
         Assert.Equal(LimitCheckStatus.Allowed, below.Status);
         Assert.True(below.IsAllowed);
         Assert.False(below.IsWarning);
+        Assert.Null(below.Limit);
 
-        var warn = await fake.CheckLimitAsync(tenantId, "active_projects", 8m);
-        Assert.Equal(LimitCheckStatus.Warning, warn.Status);
-        Assert.True(warn.IsAllowed);
-        Assert.True(warn.IsWarning);
-        Assert.Equal(80m, warn.UtilizationPercent);
-
-        var exceeded = await fake.CheckLimitAsync(tenantId, "active_projects", 10m);
-        Assert.Equal(LimitCheckStatus.Exceeded, exceeded.Status);
-        Assert.False(exceeded.IsAllowed);
-        Assert.Equal(100m, exceeded.UtilizationPercent);
+        var highUsage = await fake.CheckLimitAsync(tenantId, "active_projects", 10_000m);
+        Assert.Equal(LimitCheckStatus.Allowed, highUsage.Status);
+        Assert.True(highUsage.IsAllowed);
+        Assert.False(highUsage.IsWarning);
+        Assert.Null(highUsage.Limit);
 
         var unlimited = await fake.CheckLimitAsync(tenantId, "unconfigured_metric", 999m);
         Assert.Equal(LimitCheckStatus.Allowed, unlimited.Status);
@@ -398,52 +395,42 @@ public sealed class EntitlementDomainAndContractsTests
     }
 
     [Fact]
-    public void ComputeEffectiveLimits_HandlesNumericNullMissingEmptyAndInvalidJson()
+    public void ComputeEffectiveLimits_ReturnsEmptyUnlimitedMap_AndValidatesJsonStructure()
     {
         const string planDefaults = """{"max_active_projects": 3, "max_users": 10, "max_storage_gb": 50}""";
 
-        // 1. Numeric override replaces plan default; missing override retains plan default
+        // 1. Valid JSON inputs return empty limits map (unlimited subscription usage)
         var replaced = EntitlementService.ComputeEffectiveLimits(
             planDefaults,
             """{"max_active_projects": 15}""",
             EffectiveEntitlementStatus.Active);
-        Assert.Equal(15m, replaced["max_active_projects"]);
-        Assert.Equal(10m, replaced["max_users"]);
-        Assert.Equal(50m, replaced["max_storage_gb"]);
+        Assert.Empty(replaced);
 
-        // 2. JSON null override removes inherited plan default (Spec 01 §4.15: null = unlimited)
         var unlimited = EntitlementService.ComputeEffectiveLimits(
             planDefaults,
             """{"max_users": null}""",
             EffectiveEntitlementStatus.Active);
-        Assert.Equal(3m, unlimited["max_active_projects"]);
-        Assert.False(unlimited.ContainsKey("max_users"));
-        Assert.Equal(50m, unlimited["max_storage_gb"]);
+        Assert.Empty(unlimited);
 
-        // 3. Empty override retains plan default
         var emptyOverride = EntitlementService.ComputeEffectiveLimits(
             planDefaults,
             "{}",
             EffectiveEntitlementStatus.Active);
-        Assert.Equal(3, emptyOverride.Count);
-        Assert.Equal(10m, emptyOverride["max_users"]);
+        Assert.Empty(emptyOverride);
 
-        // 4. Unsupported non-number/non-null JSON values (string/bool/object) are ignored cleanly
         var unsupportedValues = EntitlementService.ComputeEffectiveLimits(
             planDefaults,
             """{"max_users": "unlimited", "flag": true, "nested": {"a": 1}}""",
             EffectiveEntitlementStatus.Active);
-        Assert.Equal(10m, unsupportedValues["max_users"]);
-        Assert.False(unsupportedValues.ContainsKey("flag"));
-        Assert.False(unsupportedValues.ContainsKey("nested"));
+        Assert.Empty(unsupportedValues);
 
-        // 5. Invalid JSON or non-object JSON throws JsonException (causes fail-closed in EntitlementService)
+        // 2. Invalid JSON or non-object JSON still throws JsonException (fail-closed validation preserved)
         Assert.ThrowsAny<JsonException>(() => EntitlementService.ComputeEffectiveLimits(
             planDefaults, "{not-valid-json", EffectiveEntitlementStatus.Active));
         Assert.ThrowsAny<JsonException>(() => EntitlementService.ComputeEffectiveLimits(
             planDefaults, "[1, 2, 3]", EffectiveEntitlementStatus.Active));
 
-        // 6. Exact 80% boundary (79.996% does NOT trigger Warning)
+        // 3. EvaluateLimit math helper retains exact 80% threshold semantics
         var below80 = InMemoryEntitlementService.EvaluateLimit("max_users", 79.996m, 100m);
         Assert.Equal(LimitCheckStatus.Allowed, below80.Status);
         var exact80 = InMemoryEntitlementService.EvaluateLimit("max_users", 80m, 100m);

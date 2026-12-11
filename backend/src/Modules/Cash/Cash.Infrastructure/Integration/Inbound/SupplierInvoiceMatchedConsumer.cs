@@ -4,6 +4,7 @@ using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
 using Construction.Procurement.Contracts.Events;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Construction.Cash.Infrastructure.Integration.Inbound;
 
@@ -16,7 +17,7 @@ namespace Construction.Cash.Infrastructure.Integration.Inbound;
 /// Idempotent via <c>platform.processed_events</c> + <c>uq_payables_tenant_source</c>.
 /// </summary>
 public sealed class SupplierInvoiceMatchedConsumer(
-    IPayableRepository repository,
+    IServiceScopeFactory scopeFactory,
     IProcessedEventStore eventStore,
     ITenantSetter tenantSetter,
     IClock clock)
@@ -31,9 +32,17 @@ public sealed class SupplierInvoiceMatchedConsumer(
     {
         var evt = envelope.Payload;
 
+        await using var scope = scopeFactory.CreateAsyncScope();
+        using var scopedTenant = scope.ServiceProvider
+            .GetRequiredService<ITenantSetter>()
+            .BeginScope(new TenantId(envelope.TenantId));
+
+        var repository = scope.ServiceProvider.GetRequiredService<IPayableRepository>();
+
         // Skip if a payable already exists for this invoice (idempotency)
         var existing = await repository.FindBySourceAsync(
-            envelope.TenantId, evt.SupplierInvoiceId, "supplier_invoice", cancellationToken);
+            envelope.TenantId, evt.SupplierInvoiceId, "supplier_invoice", cancellationToken)
+            .ConfigureAwait(false);
 
         if (existing is not null)
         {
@@ -58,6 +67,6 @@ public sealed class SupplierInvoiceMatchedConsumer(
             clock: clock,
             notes: $"Invoice {evt.InvoiceNumber}");
 
-        await repository.AddAsync(payable, cancellationToken);
+        await repository.AddAsync(payable, cancellationToken).ConfigureAwait(false);
     }
 }
