@@ -8,6 +8,34 @@ import { ToastProvider } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api/client";
 import { changeTenantPlan, createTenant } from "./api";
 import { shouldDropIdempotencyKey } from "./queries";
+import {
+  buildPlanModules,
+  parseLimitOverrides,
+  validateTenantDraft,
+  type TenantDraft,
+} from "./forms";
+import {
+  getDaysRemaining,
+  getEntitlementStatus,
+  getPlanChangeKind,
+  getTenantStatus,
+} from "./status-maps";
+
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({ children, href, ...props }: { children: React.ReactNode; href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/operator/tenants",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock("next/navigation", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/navigation")>();
+  return { ...actual, useSearchParams: () => new URLSearchParams() };
+});
 
 vi.mock("./queries", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./queries")>();
@@ -16,27 +44,36 @@ vi.mock("./queries", async (importOriginal) => {
     useOperatorSession: vi.fn(),
     useTenants: vi.fn(),
     usePlans: () => ({ data: [] }),
-    useCreateTenant: () => ({ mutateAsync: vi.fn(), isPending: false, resetIdempotencyKey: vi.fn() }),
-    useRetryProvisioning: () => ({ mutate: vi.fn(), isPending: false }),
-    useChangeTenantPlan: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useConfirmPlanDowngrade: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useGrantEntitlement: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useTenantDetail: () => ({ data: undefined, isLoading: false }),
+    useCatalog: () => ({ data: undefined }),
   };
 });
 
 import { useOperatorSession, useTenants } from "./queries";
 import { TenantsConsole } from "./tenants-console";
 
+const validDraft: TenantDraft = {
+  code: "nkh-b3",
+  nameAr: "النخيل",
+  nameEn: "Nakheel",
+  adminEmail: "admin@nakheel.test",
+  adminFullNameAr: "",
+  adminFullNameEn: "",
+  planCode: "growth",
+  baseCurrency: "EGP",
+  timeZone: "Africa/Cairo",
+  defaultLocale: "ar",
+  countryCode: "EG",
+};
+
 describe("operator", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("sends Idempotency-Key and uses BFF proxy without browser Authorization header", async () => {
+  it("sends Idempotency-Key through the BFF proxy without a browser Authorization header", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(
       async () =>
-        new Response(JSON.stringify({ id: "t1" }), {
+        new Response(JSON.stringify({ tenantId: "t1" }), {
           status: 200,
           headers: { "content-type": "application/json" },
         }),
@@ -45,24 +82,24 @@ describe("operator", () => {
 
     await createTenant(
       {
-        code: "NKH",
+        code: "nkh",
         nameAr: "النخيل",
         nameEn: "Nakheel",
         planCode: "growth",
         adminEmail: "admin@nakheel.test",
-        baseCurrency: "SAR",
-        timeZone: "Asia/Riyadh",
+        baseCurrency: "EGP",
+        timeZone: "Africa/Cairo",
         defaultLocale: "ar",
-        countryCode: "SA",
+        countryCode: "EG",
       },
       "idem-tenant-1",
     );
 
     const [url1, init1] = fetchMock.mock.calls[0];
     expect(url1).toBe("/api/operator/proxy/tenants");
-    const h1 = init1?.headers as Record<string, string>;
-    expect(h1["Idempotency-Key"]).toBe("idem-tenant-1");
-    expect(h1.Authorization).toBeUndefined();
+    const headers = init1?.headers as Record<string, string>;
+    expect(headers["Idempotency-Key"]).toBe("idem-tenant-1");
+    expect(headers.Authorization).toBeUndefined();
 
     await changeTenantPlan(
       "t1",
@@ -72,8 +109,7 @@ describe("operator", () => {
 
     const [url2, init2] = fetchMock.mock.calls[1];
     expect(url2).toBe("/api/operator/proxy/tenants/t1/plan");
-    const h2 = init2?.headers as Record<string, string>;
-    expect(h2["Idempotency-Key"]).toBe("idem-plan-1");
+    expect((init2?.headers as Record<string, string>)["Idempotency-Key"]).toBe("idem-plan-1");
   });
 
   it("drops idempotency key on 4xx and keeps it on 5xx or network error", () => {
@@ -85,7 +121,7 @@ describe("operator", () => {
     expect(shouldDropIdempotencyKey(new ApiError(0, { title: "Network", status: 0 }))).toBe(false);
   });
 
-  it("renders real tenant tiles and hides create button for read-only operator_support", () => {
+  it("renders tiles that match the lowercase tenant statuses in the table", () => {
     vi.mocked(useOperatorSession).mockReturnValue({
       data: {
         operatorId: "op1",
@@ -103,7 +139,7 @@ describe("operator", () => {
           code: "NKH",
           nameAr: "شركة النخيل",
           nameEn: "Nakheel Co",
-          status: "Active",
+          status: "active",
           planCode: "growth",
           entitlementsVersion: 1,
         },
@@ -112,8 +148,17 @@ describe("operator", () => {
           code: "TRL",
           nameAr: "شركة تجريبية",
           nameEn: "Trial Co",
-          status: "Trial",
+          status: "trial",
           planCode: "starter",
+          entitlementsVersion: 1,
+        },
+        {
+          id: "t3",
+          code: "SNG",
+          nameAr: "شركة ثالثة",
+          nameEn: "Third Co",
+          status: "active",
+          planCode: "growth",
           entitlementsVersion: 1,
         },
       ],
@@ -138,5 +183,73 @@ describe("operator", () => {
     expect(html).toContain("شركة النخيل");
     expect(html).toContain("1 تجريبية");
     expect(html).not.toContain("شركة جديدة");
+    expect(html).not.toContain("0 تجريبية");
+  });
+});
+
+describe("operator status maps", () => {
+  it("maps backend tenant status casing", () => {
+    expect(getTenantStatus("active")).toBe("active");
+    expect(getTenantStatus("Trial")).toBe("trial");
+    expect(getTenantStatus("provisioning")).toBe("provisioning");
+    expect(getTenantStatus("whatever")).toBe("unknown");
+  });
+
+  it("maps entitlement status casing", () => {
+    expect(getEntitlementStatus("Active")).toBe("Active");
+    expect(getEntitlementStatus("ReadOnly")).toBe("ReadOnly");
+    expect(getEntitlementStatus("NotEnabled")).toBe("NotEnabled");
+    expect(getEntitlementStatus("active")).toBe("Unknown");
+  });
+
+  it("maps every plan change outcome", () => {
+    expect(getPlanChangeKind("Applied")).toBe("Applied");
+    expect(getPlanChangeKind("PendingConfirmation")).toBe("PendingConfirmation");
+    expect(getPlanChangeKind("UsageVerificationUnavailable")).toBe("UsageVerificationUnavailable");
+    expect(getPlanChangeKind("ExceedsUsage")).toBe("ExceedsUsage");
+  });
+
+  it("counts days left only when an end date is known", () => {
+    expect(getDaysRemaining(null)).toBeUndefined();
+    const inSixDays = new Date(Date.now() + 6 * 86_400_000).toISOString();
+    expect(getDaysRemaining(inSixDays)).toBe(6);
+  });
+});
+
+describe("operator forms", () => {
+  it("accepts a valid company and a plan available for new subscriptions", () => {
+    expect(validateTenantDraft(validDraft)).toEqual({});
+  });
+
+  it("rejects an uppercase code, a missing name, and a bad email", () => {
+    const errors = validateTenantDraft({
+      ...validDraft,
+      code: "NKH",
+      nameAr: "",
+      nameEn: "",
+      adminEmail: "bad",
+    });
+    expect(errors.code).toBe("invalid");
+    expect(errors.nameAr).toBe("nameRequired");
+    expect(errors.adminEmail).toBe("invalid");
+  });
+
+  it("builds plan modules and skips excluded modules", () => {
+    const modules = buildPlanModules([
+      { moduleCode: "cost", included: true },
+      { moduleCode: "site", included: false },
+      { moduleCode: "procurement", included: true },
+    ]);
+    expect(modules).toEqual([
+      { moduleCode: "cost", included: true },
+      { moduleCode: "procurement", included: true },
+    ]);
+  });
+
+  it("rejects malformed limits", () => {
+    expect(parseLimitOverrides("users=30")).toEqual({ users: 30 });
+    expect(parseLimitOverrides("users=")).toBeNull();
+    expect(parseLimitOverrides("users")).toBeNull();
+    expect(parseLimitOverrides("")).toBeNull();
   });
 });

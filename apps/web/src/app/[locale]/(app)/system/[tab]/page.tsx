@@ -10,6 +10,7 @@ import { RequirePermission } from "@/features/auth/guard";
 import { NotificationsInbox } from "@/features/notifications/notifications-inbox";
 import { RolesAdmin } from "@/features/roles/roles-admin";
 import { UserRolesAdmin } from "@/features/roles/user-roles-admin";
+import { UsersAdmin } from "@/features/users/users-admin";
 
 export const generateStaticParams = () => systemTabs.map(({ slug }) => ({ tab: slug }));
 
@@ -55,7 +56,10 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
   if (tab.slug === "users") {
     return (
       <RequirePermission permission={tab.permission!}>
-        <UserRolesAdmin />
+        <div className="space-y-6">
+          <UsersAdmin />
+          <UserRolesAdmin />
+        </div>
       </RequirePermission>
     );
   }

@@ -1,21 +1,27 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Construction.Kernel;
+using Construction.Kernel.Identity;
 using Construction.Kernel.Tenancy;
+using Construction.Messaging;
 using Construction.Platform.Contracts;
 using Construction.Platform.Contracts.Entitlements;
 using Construction.Platform.Contracts.Operators;
 using Construction.Platform.Core.Application.Audit;
 using Construction.Platform.Core.Application.Entitlements;
 using Construction.Platform.Core.Application.Identity;
+using Construction.Platform.Core.Application.Notifications;
 using Construction.Platform.Core.Application.Operators;
+using Construction.Platform.Core.Domain.Entitlements;
 using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Core.Domain.Tenancy;
 using Construction.Platform.Infrastructure.Entitlements;
+using Construction.Platform.Infrastructure.Notifications;
 using Construction.Platform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Construction.Platform.Infrastructure.Operators;
 
@@ -27,7 +33,10 @@ public sealed partial class OperatorTenantService(
     ITenantSetter tenantSetter,
     IAuditLog auditLog,
     IClock clock,
-    IServiceScopeFactory? scopeFactory = null)
+    IServiceScopeFactory? scopeFactory = null,
+    IEmailSender? emailSender = null,
+    IOutbox? outbox = null,
+    IOptions<InvitationOptions>? invitationOptions = null)
     : IOperatorTenantService
 {
     public async Task<Result<CreateTenantResponse>> CreateTenantAsync(
@@ -261,8 +270,12 @@ public sealed partial class OperatorTenantService(
             await roleProvisioner.ProvisionTenantAsync(tenant.Id, cancellationToken).ConfigureAwait(false);
         }
 
-        // Step 3: Idempotently create initial invited tenant_admin user and role assignment.
+        // Step 3: Idempotently create initial invited tenant_admin user, role assignment, and invitation.
         Guid adminUserId;
+        UserStatus adminUserStatus;
+        UserInvitation? pendingInvitationToDeliver = null;
+        string? rawInvitationToken = null;
+
         using (tenantSetter.BeginScope(tenantIdVo))
         {
             var existingUser = await db.Users
@@ -285,10 +298,12 @@ public sealed partial class OperatorTenantService(
 
                 db.Users.Add(adminUser);
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                adminUserStatus = adminUser.Status;
             }
             else
             {
                 adminUserId = existingUser.Id;
+                adminUserStatus = existingUser.Status;
             }
 
             var adminRole = await db.Roles
@@ -313,6 +328,112 @@ public sealed partial class OperatorTenantService(
                         validTo: null,
                         assignedAt: clock.UtcNow,
                         assignedBy: null));
+                    await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            // Step 3a: Create or preserve tenant_admin invitation + publish platform.user.invited.v1 atomically.
+            if (adminUserStatus == UserStatus.Invited)
+            {
+                var now = clock.UtcNow;
+                var existingInvitations = await db.UserInvitations
+                    .Where(i => i.TenantId == tenantIdVo && i.UserId == adminUserId)
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+
+                var validDelivered = existingInvitations.FirstOrDefault(i => i.IsDeliveredAndValid(now));
+                if (validDelivered is null)
+                {
+                    await using var invTx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+                    foreach (var stale in existingInvitations)
+                    {
+                        stale.Revoke(now);
+                    }
+
+                    var nextSentCount = existingInvitations.Count == 0
+                        ? 1
+                        : existingInvitations.Max(i => i.SentCount) + 1;
+
+                    var expiryDays = Math.Max(1, invitationOptions?.Value.ExpiryDays ?? 7);
+                    rawInvitationToken = UserInvitation.GenerateRawToken();
+                    var tokenHash = UserInvitation.HashToken(rawInvitationToken);
+                    var invitationId = Guid.CreateVersion7();
+                    var expiresAt = now.AddDays(expiryDays);
+
+                    pendingInvitationToDeliver = UserInvitation.Create(
+                        invitationId,
+                        tenantIdVo,
+                        adminUserId,
+                        tokenHash,
+                        now,
+                        expiresAt,
+                        nextSentCount);
+
+                    db.UserInvitations.Add(pendingInvitationToDeliver);
+
+                    if (outbox is not null)
+                    {
+                        var invitedEvent = new UserInvitedEvent(
+                            UserId: adminUserId,
+                            Email: adminEmail,
+                            RoleCodes: ["tenant_admin"],
+                            InvitedBy: operatorId,
+                            InvitationId: invitationId,
+                            ExpiresAt: expiresAt);
+
+                        var envelope = new EventEnvelope<UserInvitedEvent>(
+                            EventId: Ids.New(),
+                            Type: UserInvitedEvent.EventTypeName,
+                            OccurredAt: now,
+                            TenantId: tenant.Id,
+                            ProjectId: null,
+                            ActorId: operatorId,
+                            CorrelationId: Ids.New(),
+                            CausationId: null,
+                            Payload: invitedEvent);
+
+                        await outbox.PublishAsync(envelope, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                    await invTx.CommitAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        // Step 3b: Send invitation email via IEmailSender (post-commit, before tenant activation).
+        // Raw token stays strictly in memory and is never persisted or logged.
+        if (pendingInvitationToDeliver is not null && rawInvitationToken is not null && emailSender is not null)
+        {
+            var invOpts = invitationOptions?.Value ?? new InvitationOptions();
+            var acceptUrl = invOpts.BuildAcceptUrl(tenant.DefaultLocale, rawInvitationToken);
+            var companyName = !string.IsNullOrWhiteSpace(tenant.NameEn) ? tenant.NameEn : (tenant.NameAr ?? tenant.Code);
+            var subject = $"Invitation to join {companyName} on Bonyan";
+            var htmlBody = $"<p>You have been invited as Tenant Administrator for <strong>{System.Net.WebUtility.HtmlEncode(companyName)}</strong>.</p>" +
+                           $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(acceptUrl)}\">Accept Invitation</a></p>" +
+                           $"<p>This link expires in {Math.Max(1, invOpts.ExpiryDays)} days and can only be used once.</p>";
+            var plainText = $"You have been invited as Tenant Administrator for {companyName}. Open this link to set your password: {acceptUrl}";
+
+            var sendResult = await emailSender
+                .SendAsync(new EmailMessage(adminEmail, subject, htmlBody, plainText), cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!sendResult.Accepted)
+            {
+                return Result.Failure<CreateTenantResponse>(
+                    Error.Failure(
+                        PlatformErrorCodes.EmailDeliveryFailed,
+                        PlatformErrorCodes.English(PlatformErrorCodes.EmailDeliveryFailed)));
+            }
+
+            using (tenantSetter.BeginScope(tenantIdVo))
+            {
+                var trackedInv = await db.UserInvitations
+                    .FirstOrDefaultAsync(i => i.Id == pendingInvitationToDeliver.Id, cancellationToken)
+                    .ConfigureAwait(false);
+                if (trackedInv is not null)
+                {
+                    trackedInv.MarkDelivered(clock.UtcNow, sendResult.ProviderMessageId);
                     await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 }
             }
@@ -348,7 +469,7 @@ public sealed partial class OperatorTenantService(
                 Status: EntitlementStatus.Active,
                 StartsOn: today,
                 EndsOn: null,
-                LimitsOverrideJson: item.LimitsJson,
+                LimitsOverrideJson: PlanModuleDefault.EmptyLimitsJson,
                 Reason: "Initial tenant provisioning",
                 ChangedByOperatorId: operatorId);
 
