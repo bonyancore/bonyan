@@ -33,6 +33,31 @@ describe('module entitlement status', () => {
     assert.equal(isModuleReadOnly('ReadOnly'), true);
     assert.equal(isModuleReadOnly('Active'), false);
   });
+
+  // The API serialises EffectiveEntitlementStatus as a number:
+  // NotEnabled=0, Trial=1, Active=2, ReadOnly=3, Suspended=4.
+  // Comparing only against names hid every module-gated action for every user.
+  it('treats the numeric Active code (2) as enabled', () => {
+    assert.equal(isModuleEnabled(2), true);
+  });
+
+  it('treats the numeric Trial (1) and ReadOnly (3) codes as enabled', () => {
+    assert.equal(isModuleEnabled(1), true);
+    assert.equal(isModuleEnabled(3), true);
+  });
+
+  it('treats NotEnabled (0) and Suspended (4) as disabled', () => {
+    assert.equal(isModuleEnabled(0), false);
+    assert.equal(isModuleEnabled(4), false);
+  });
+
+  it('accepts numeric strings as well as numbers', () => {
+    assert.equal(isModuleEnabled('2'), true);
+    assert.equal(isModuleEnabled('0'), false);
+    assert.equal(isModuleReadOnly('3'), true);
+    assert.equal(isModuleReadOnly(3), true);
+    assert.equal(isModuleReadOnly(2), false);
+  });
 });
 
 describe('shell tab visibility', () => {

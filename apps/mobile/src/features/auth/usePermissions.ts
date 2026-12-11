@@ -39,8 +39,8 @@ export function useEntitlement(moduleCode: string) {
   return useMemo(
     () => ({
       isLoading: status === 'authenticated' && entitlementsQuery.isLoading,
-      isEnabled: isModuleEnabled(module ? String(module.effectiveStatus) : null),
-      isReadOnly: isModuleReadOnly(module ? String(module.effectiveStatus) : null),
+      isEnabled: isModuleEnabled(module?.effectiveStatus),
+      isReadOnly: isModuleReadOnly(module?.effectiveStatus),
     }),
     [entitlementsQuery.isLoading, module, status],
   );

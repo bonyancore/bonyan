@@ -119,10 +119,12 @@ export function FloatingTabBar({
       >
         <LinearGradient
           colors={[colors.actionHighlight, colors.actionStrong]}
-          style={StyleSheet.absoluteFill}
+          style={[StyleSheet.absoluteFill, styles.fabFill]}
           pointerEvents="none"
         />
-        <Icon name="plus" size={layout.icon.xl} color={colors.onAction} strokeWidth={2.4} />
+        <View style={styles.fabIcon} pointerEvents="none">
+          <Icon name="plus" size={layout.icon.xl} color={colors.onAction} strokeWidth={2.4} />
+        </View>
       </PressableScale>
     </View>
   );
@@ -187,5 +189,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     boxShadow: shadows.ember,
+  },
+  // The gradient is absolutely positioned, so on web it paints above a static
+  // sibling regardless of DOM order. Pin the stacking explicitly so the plus
+  // stays visible on every platform.
+  fabFill: {
+    zIndex: 0,
+  },
+  fabIcon: {
+    zIndex: 1,
   },
 });
