@@ -74,3 +74,47 @@ jobs:
         run: >
           dotnet test backend/tests/Modules/Cost/Cost.Integration.Tests --no-build
           --logger "trx;LogFileName=cost-integration.trx"
+
+  mobile:
+    name: mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/mobile/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Design token drift
+        run: pnpm tokens --check
+
+      - name: Contrast
+        run: pnpm contrast
+
+      - name: Unit and contract tests
+        run: pnpm test
+
+      - name: Expo doctor
+        run: npx expo-doctor

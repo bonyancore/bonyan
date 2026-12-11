@@ -6,7 +6,6 @@ import { GlassSurface } from '@/components/ui/GlassSurface';
 import { Icon } from '@/components/ui/Icon';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
-import { isRTL } from '@/core/i18n/direction';
 import { colors, radius } from '@/design/tokens';
 
 export type ContextCompany = {
@@ -51,7 +50,6 @@ export function ContextSwitcher({
 }: ContextSwitcherProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const rtl = isRTL();
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -70,7 +68,7 @@ export function ContextSwitcher({
           {/* Header */}
           <View className="flex-row items-center justify-between px-5 pt-1 pb-4">
             <Text variant="title2">
-              {rtl ? 'تبديل السياق' : 'Switch context'}
+              {t('nav.switchContext')}
             </Text>
             <PressableScale
               onPress={onClose}

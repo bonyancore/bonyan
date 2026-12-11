@@ -42,7 +42,7 @@ export default function ProjectsScreen() {
   const projects = projectsQuery.data?.pages.flatMap((page) => page.items) ?? [];
 
   const filters = [
-    { key: 'all', label: t('context.allPackages') === 'All project packages' ? 'All' : 'الكل' },
+    { key: 'all', label: t('context.allStatuses') },
     { key: 'active', label: t('status.active') },
     { key: 'setup', label: t('status.setup') },
   ];

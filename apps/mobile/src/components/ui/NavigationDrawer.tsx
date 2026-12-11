@@ -1,4 +1,5 @@
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassSurface } from '@/components/ui/GlassSurface';
@@ -42,6 +43,7 @@ export function NavigationDrawer({
   onSettingsPress,
 }: NavigationDrawerProps) {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const rtl = isRTL();
 
   return (
@@ -112,7 +114,7 @@ export function NavigationDrawer({
                     className="flex-row items-center gap-1.5 rounded-chip bg-raised px-3 py-1.5"
                   >
                     <Text variant="caption" tone="soft" style={{ fontWeight: '500' }}>
-                      {rtl ? 'English · العربية' : 'English · العربية'}
+                      {t('settings.language')}
                     </Text>
                   </PressableScale>
                 ) : null}
@@ -121,12 +123,12 @@ export function NavigationDrawer({
                   <PressableScale
                     onPress={onSettingsPress}
                     accessibilityRole="button"
-                    accessibilityLabel="Settings"
+                    accessibilityLabel={t('nav.settings')}
                     className="flex-row items-center gap-1.5 p-1.5"
                   >
                     <Icon name="settings" size={16} color={colors.foregroundSoft} />
                     <Text variant="caption" tone="muted">
-                      {rtl ? 'الإعدادات' : 'Settings'}
+                      {t('nav.settings')}
                     </Text>
                   </PressableScale>
                 ) : null}

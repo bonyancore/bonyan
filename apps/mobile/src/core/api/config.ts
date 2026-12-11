@@ -1,6 +1,17 @@
-import Constants from 'expo-constants';
-
 const DEV_FALLBACK_API_URL = 'http://localhost:5045';
+
+function getExpoHostUri(): string | undefined {
+  try {
+    const Constants = require('expo-constants') as {
+      default?: { expoConfig?: { hostUri?: string } };
+      expoConfig?: { hostUri?: string };
+    };
+    const config = Constants.default ?? Constants;
+    return config.expoConfig?.hostUri;
+  } catch {
+    return undefined;
+  }
+}
 
 function isDevelopmentRuntime(): boolean {
   if (typeof __DEV__ === 'boolean') {
@@ -78,6 +89,6 @@ export function getApiBaseUrl(): string {
   }
 
   return isDev
-    ? resolveLocalhostToExpoHost(raw, Constants.expoConfig?.hostUri)
+    ? resolveLocalhostToExpoHost(raw, getExpoHostUri())
     : raw.replace(/\/+$/, '');
 }

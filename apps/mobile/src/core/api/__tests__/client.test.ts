@@ -6,6 +6,8 @@ import {
   apiRequest,
   configureApiAuth,
   NetworkError,
+  PreconditionFailedError,
+  RateLimitError,
   resetApiAuth,
   serializeQuery,
 } from '../client';
@@ -202,5 +204,111 @@ describe('apiRequest', () => {
       (err: unknown) => err instanceof NetworkError,
     );
     assert.equal(expiredCalled, false);
+  });
+});
+
+describe('idempotency and typed failures', () => {
+  beforeEach(() => {
+    process.env.NODE_ENV = 'test';
+    process.env.EXPO_PUBLIC_API_URL = 'https://api.test.local';
+    resetApiAuth();
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    process.env = { ...originalEnv };
+    resetApiAuth();
+  });
+
+  it('sends Idempotency-Key on every attempt of one logical write', async () => {
+    const seen: (string | null)[] = [];
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      seen.push(new Headers(init?.headers).get('Idempotency-Key'));
+      return jsonResponse({ id: 'sr-1' }, 201);
+    }) as typeof fetch;
+
+    configureApiAuth(() => 'tok-1');
+    await apiRequest('/api/v1/planning/site-requests', {
+      method: 'POST',
+      body: { a: 1 },
+      idempotencyKey: 'client-request-abc',
+    });
+    await apiRequest('/api/v1/planning/site-requests', {
+      method: 'POST',
+      body: { a: 1 },
+      idempotencyKey: 'client-request-abc',
+    });
+
+    assert.deepEqual(seen, ['client-request-abc', 'client-request-abc']);
+  });
+
+  it('omits Idempotency-Key when none is supplied', async () => {
+    let captured: Headers | undefined;
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      captured = new Headers(init?.headers);
+      return jsonResponse({ ok: true }, 200);
+    }) as typeof fetch;
+
+    configureApiAuth(() => 'tok-1');
+    await apiRequest('/api/v1/core/projects');
+
+    assert.equal(captured?.has('Idempotency-Key'), false);
+  });
+
+  it('throws PreconditionFailedError with the current ETag on 412', async () => {
+    globalThis.fetch = (async () =>
+      jsonResponse(
+        { code: 'platform.precondition_failed', detail: 'Row changed.' },
+        412,
+        { ETag: '"v7"' },
+      )) as typeof fetch;
+
+    configureApiAuth(() => 'tok-1');
+    await assert.rejects(
+      () => apiRequest('/api/v1/planning/site-requests/sr-1/submit', { method: 'POST' }),
+      (err: unknown) => {
+        assert.ok(err instanceof PreconditionFailedError);
+        assert.equal(err.status, 412);
+        assert.equal(err.currentEtag, '"v7"');
+        assert.equal(err.code, 'platform.precondition_failed');
+        return true;
+      },
+    );
+  });
+
+  it('throws RateLimitError with Retry-After seconds on 429', async () => {
+    globalThis.fetch = (async () =>
+      jsonResponse({ code: 'platform.rate_limited' }, 429, {
+        'Retry-After': '30',
+      })) as typeof fetch;
+
+    configureApiAuth(() => 'tok-1');
+    await assert.rejects(
+      () => apiRequest('/api/v1/platform/auth/login', { method: 'POST', skipAuth: true }),
+      (err: unknown) => {
+        assert.ok(err instanceof RateLimitError);
+        assert.equal(err.retryAfterSeconds, 30);
+        return true;
+      },
+    );
+  });
+
+  it('parses a Retry-After HTTP date into seconds', async () => {
+    const future = new Date(Date.now() + 60_000).toUTCString();
+    globalThis.fetch = (async () =>
+      jsonResponse({ code: 'platform.rate_limited' }, 429, {
+        'Retry-After': future,
+      })) as typeof fetch;
+
+    configureApiAuth(() => 'tok-1');
+    await assert.rejects(
+      () => apiRequest('/api/v1/core/projects'),
+      (err: unknown) => {
+        assert.ok(err instanceof RateLimitError);
+        assert.ok((err.retryAfterSeconds ?? 0) > 0);
+        assert.ok((err.retryAfterSeconds ?? 0) <= 60);
+        return true;
+      },
+    );
   });
 });

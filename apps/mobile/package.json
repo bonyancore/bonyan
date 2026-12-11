@@ -59,7 +59,8 @@
     "tokens": "jiti scripts/generate-theme.mjs",
     "contrast": "jiti scripts/check-contrast.mjs",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node scripts/run-tests.mjs"
   },
   "private": true
 }

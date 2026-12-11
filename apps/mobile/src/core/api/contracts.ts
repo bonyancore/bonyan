@@ -287,6 +287,7 @@ export interface CostCodeSummary {
   isActive: boolean;
   sortOrder: number;
   rowVersion: number;
+  warnings?: string[] | null;
 }
 
 type JsonSuccess<T> = {

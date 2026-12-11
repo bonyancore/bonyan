@@ -24,6 +24,26 @@ export class ApiError extends Error {
   }
 }
 
+export class PreconditionFailedError extends ApiError {
+  readonly currentEtag: string | null;
+
+  constructor(problem: ProblemDetails, currentEtag: string | null) {
+    super(412, problem);
+    this.name = 'PreconditionFailedError';
+    this.currentEtag = currentEtag;
+  }
+}
+
+export class RateLimitError extends ApiError {
+  readonly retryAfterSeconds: number | null;
+
+  constructor(problem: ProblemDetails, retryAfterSeconds: number | null) {
+    super(429, problem);
+    this.name = 'RateLimitError';
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 export class NetworkError extends Error {
   readonly isTimeout: boolean;
   readonly isCancelled: boolean;
@@ -46,6 +66,7 @@ export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   query?: QueryParams;
   ifMatch?: string;
+  idempotencyKey?: string;
   skipAuth?: boolean;
   timeoutMs?: number;
   requestId?: string;
@@ -125,6 +146,32 @@ function generateRequestId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function parseRetryAfter(value: string | null): number | null {
+  if (!value) {
+    return null;
+  }
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return seconds;
+  }
+  const date = Date.parse(value);
+  if (Number.isNaN(date)) {
+    return null;
+  }
+  return Math.max(0, Math.ceil((date - Date.now()) / 1000));
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  const problem = await parseProblem(res);
+  if (res.status === 412) {
+    return new PreconditionFailedError(problem, res.headers.get('ETag'));
+  }
+  if (res.status === 429) {
+    return new RateLimitError(problem, parseRetryAfter(res.headers.get('Retry-After')));
+  }
+  return new ApiError(res.status, problem);
+}
+
 async function parseProblem(res: Response): Promise<ProblemDetails> {
   const contentType = res.headers.get('content-type') ?? '';
   if (
@@ -197,6 +244,7 @@ export async function apiRequest<T>(
     body,
     query,
     ifMatch,
+    idempotencyKey,
     skipAuth = false,
     timeoutMs = 15_000,
     requestId,
@@ -217,6 +265,9 @@ export async function apiRequest<T>(
     }
     if (ifMatch) {
       headers.set('If-Match', ifMatch);
+    }
+    if (idempotencyKey) {
+      headers.set('Idempotency-Key', idempotencyKey);
     }
     if (!skipAuth) {
       const token = overrideToken !== undefined ? overrideToken : await getAccessToken();
@@ -270,7 +321,7 @@ export async function apiRequest<T>(
   }
 
   if (!res.ok) {
-    throw new ApiError(res.status, await parseProblem(res));
+    throw await toApiError(res);
   }
 
   const etag = res.headers.get('ETag');

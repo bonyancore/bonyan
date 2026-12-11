@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { colors } from '../src/design/tokens/colors.ts';
 import { shadows } from '../src/design/tokens/elevation.ts';
 import { radius } from '../src/design/tokens/radius.ts';
@@ -28,4 +28,23 @@ ${declarations(colorVariables, '    ')}
 }
 `;
 
-writeFileSync(new URL('../src/design/theme.css', import.meta.url), css);
+const target = new URL('../src/design/theme.css', import.meta.url);
+const checkOnly = process.argv.includes('--check');
+
+if (checkOnly) {
+  let current = '';
+  try {
+    current = readFileSync(target, 'utf8');
+  } catch {
+    console.error('theme.css is missing. Run "npm run tokens" and commit the result.');
+    process.exit(1);
+  }
+  if (current !== css) {
+    console.error('theme.css is out of date with the design tokens. Run "npm run tokens" and commit the result.');
+    process.exit(1);
+  }
+  console.log('theme.css matches the design tokens.');
+  process.exit(0);
+}
+
+writeFileSync(target, css);
