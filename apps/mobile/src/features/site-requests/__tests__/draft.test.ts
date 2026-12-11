@@ -115,11 +115,17 @@ describe('toCreateInput', () => {
     assert.equal(toCreateInput(draft, 'EGP'), null);
   });
 
-  it('never sends a zero or missing price', () => {
+  it('sends null when the requester left the price blank', () => {
+    const draft = readyDraft();
+    draft.lines[0].estimatedUnitPrice = '';
+    const input = toCreateInput(draft, 'EGP');
+    assert.ok(input);
+    assert.equal(input.lines[0].estimatedUnitPrice, null);
+  });
+
+  it('never sends a zero price', () => {
     const draft = readyDraft();
     draft.lines[0].estimatedUnitPrice = '0';
-    assert.equal(toCreateInput(draft, 'EGP'), null);
-    draft.lines[0].estimatedUnitPrice = '';
     assert.equal(toCreateInput(draft, 'EGP'), null);
   });
 

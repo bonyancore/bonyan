@@ -112,9 +112,14 @@ describe('validateLine', () => {
     assert.equal(validateLine(line, TODAY, TODAY).costCode, 'errors.siteRequestCostCodeRequired');
   });
 
-  it('requires a price greater than zero', () => {
+  it('accepts a line with no price at all', () => {
+    const line = { ...validLine(), estimatedUnitPrice: '' };
+    assert.equal(validateLine(line, TODAY, TODAY).price, undefined);
+  });
+
+  it('rejects a price that was entered but is not greater than zero', () => {
     const line = { ...validLine(), estimatedUnitPrice: '0' };
-    assert.equal(validateLine(line, TODAY, TODAY).price, 'errors.siteRequestPriceRequired');
+    assert.equal(validateLine(line, TODAY, TODAY).price, 'errors.siteRequestPriceInvalid');
   });
 
   it('rejects a line date before today in Cairo', () => {

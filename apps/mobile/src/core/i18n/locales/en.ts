@@ -249,7 +249,7 @@ export const en = {
     siteRequestUnitRequired: 'Choose a unit.',
     siteRequestLineDateBeforeHeader: 'The item date cannot be before the request date.',
     siteRequestNotesTooLong: 'Notes cannot exceed 4000 characters.',
-    siteRequestPriceRequired: 'A unit price greater than 0 is required.',
+    siteRequestPriceInvalid: 'Enter a unit price greater than 0, or leave it blank.',
     siteRequestCostCodeRequired: 'A cost code is required.',
     serverError: 'The server could not complete the request. Try again.',
     offline: 'No connection. Check your network and try again.',

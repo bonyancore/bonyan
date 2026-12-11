@@ -10,7 +10,7 @@ export type ValidationKey =
   | 'errors.neededByInPast'
   | 'errors.siteRequestLineDateBeforeHeader'
   | 'errors.siteRequestNotesTooLong'
-  | 'errors.siteRequestPriceRequired'
+  | 'errors.siteRequestPriceInvalid'
   | 'errors.siteRequestCostCodeRequired';
 
 export type LineErrors = Partial<Record<'item' | 'quantity' | 'unit' | 'neededBy' | 'price' | 'costCode', ValidationKey>>;
@@ -99,8 +99,9 @@ export function validateLine(
     errors.costCode = 'errors.siteRequestCostCodeRequired';
   }
 
-  if (parseAmount(line.estimatedUnitPrice) === null) {
-    errors.price = 'errors.siteRequestPriceRequired';
+  // The price is optional. Validate it only when the requester entered one.
+  if (line.estimatedUnitPrice.trim() !== '' && parseAmount(line.estimatedUnitPrice) === null) {
+    errors.price = 'errors.siteRequestPriceInvalid';
   }
 
   return errors;

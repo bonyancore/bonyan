@@ -26,8 +26,9 @@ export function toCreateInput(draft: SiteRequestDraft, currency: string): Create
   for (const line of draft.lines) {
     if (!line.costCodeId || !line.unitCode) return null;
     const quantity = Number(line.quantity);
-    const price = parseAmount(line.estimatedUnitPrice);
-    if (!Number.isFinite(quantity) || quantity <= 0 || price === null) return null;
+    if (!Number.isFinite(quantity) || quantity <= 0) return null;
+    const price = line.estimatedUnitPrice.trim() === '' ? null : parseAmount(line.estimatedUnitPrice);
+    if (line.estimatedUnitPrice.trim() !== '' && price === null) return null;
     lines.push({
       costCodeId: line.costCodeId,
       materialId: line.materialId,

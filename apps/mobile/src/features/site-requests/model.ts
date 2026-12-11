@@ -16,7 +16,8 @@ export type SiteRequestLineInput = {
   quantity: number;
   unitCode: string;
   neededByDate: string;
-  estimatedUnitPrice: number;
+  /** Optional: requesters without procurement.price.view cannot see or enter prices. */
+  estimatedUnitPrice: number | null;
 };
 
 export type CreateSiteRequestInput = {

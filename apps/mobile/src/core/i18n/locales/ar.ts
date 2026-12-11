@@ -253,7 +253,7 @@ export const ar: Widen<Resources> = {
     siteRequestUnitRequired: 'اختر وحدة القياس.',
     siteRequestLineDateBeforeHeader: 'لا يمكن أن يسبق تاريخ العنصر تاريخ الطلب.',
     siteRequestNotesTooLong: 'لا يمكن أن تتجاوز الملاحظات 4000 حرف.',
-    siteRequestPriceRequired: 'السعر المقدّر للوحدة مطلوب ويجب أن يكون أكبر من صفر.',
+    siteRequestPriceInvalid: 'أدخل سعرًا للوحدة أكبر من صفر، أو اتركه فارغًا.',
     siteRequestCostCodeRequired: 'رمز التكلفة مطلوب.',
     serverError: 'تعذّر على الخادم إكمال الطلب. حاول مرة أخرى.',
     offline: 'لا يوجد اتصال. تحقق من الشبكة وحاول مرة أخرى.',
