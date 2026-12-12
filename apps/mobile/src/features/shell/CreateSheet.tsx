@@ -30,6 +30,7 @@ export function CreateSheet({ visible, onClose }: CreateSheetProps) {
           <PressableScale
             key={action.key}
             haptic
+            testID={`create-action-${action.key}`}
             accessibilityRole="button"
             accessibilityLabel={t(action.labelKey as never)}
             onPress={() => {

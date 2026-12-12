@@ -85,10 +85,12 @@ export const queryKeys = {
       ['tenant', tenantId ?? ANON_TENANT, 'files', 'links', fileId ?? 'none'] as const,
   },
 
-  purchaseRequests: {
-    all: (tenantId?: string | null, userId?: string | null) =>
-      [...scope(tenantId, userId), 'purchase-requests'] as const,
+  siteRequests: {
+    all: (tenantId?: string | null, userId?: string | null, projectId?: string | null) =>
+      [...scope(tenantId, userId), 'site-requests', projectId ?? 'none'] as const,
+    list: (tenantId?: string | null, userId?: string | null, projectId?: string | null) =>
+      [...scope(tenantId, userId), 'site-requests', projectId ?? 'none', 'list'] as const,
     detail: (tenantId?: string | null, userId?: string | null, id?: string | null) =>
-      [...scope(tenantId, userId), 'purchase-requests', 'detail', id ?? 'none'] as const,
+      [...scope(tenantId, userId), 'site-requests', 'detail', id ?? 'none'] as const,
   },
 } as const;

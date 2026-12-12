@@ -99,3 +99,29 @@ export function canEditAsNew(status: SiteRequestStatus): boolean {
 export function hasVisiblePrice(line: SiteRequestLineDto): boolean {
   return typeof line.estimatedUnitPrice === 'number' && line.estimatedUnitPrice > 0;
 }
+
+export function getSiteRequestStatusSpec(status: SiteRequestStatus): {
+  badge: 'draft' | 'inProgress' | 'onTrack' | 'atRisk' | 'blocked' | 'neutral';
+  labelKey:
+    | 'status.draft'
+    | 'status.submitted'
+    | 'status.confirmed'
+    | 'status.returned'
+    | 'status.rejected'
+    | 'status.cancelled';
+} {
+  switch (status) {
+    case 'draft':
+      return { badge: 'draft', labelKey: 'status.draft' };
+    case 'submitted':
+      return { badge: 'inProgress', labelKey: 'status.submitted' };
+    case 'confirmed':
+      return { badge: 'onTrack', labelKey: 'status.confirmed' };
+    case 'returned':
+      return { badge: 'atRisk', labelKey: 'status.returned' };
+    case 'rejected':
+      return { badge: 'blocked', labelKey: 'status.rejected' };
+    case 'cancelled':
+      return { badge: 'neutral', labelKey: 'status.cancelled' };
+  }
+}

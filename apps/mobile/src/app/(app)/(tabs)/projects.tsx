@@ -17,7 +17,11 @@ import {
 import { usePreferences } from '@/core/preferences/store';
 import { useOnlineStatus } from '@/core/query/online';
 import { colors, layout } from '@/design/tokens';
-import { getStatusBadgeSpec, pickLocalizedName } from '@/features/context/model';
+import {
+  getProjectTypeLabel,
+  getStatusBadgeSpec,
+  pickLocalizedName,
+} from '@/features/context/model';
 import { useProjectsQuery } from '@/features/context/queries';
 import { useFieldContextStore } from '@/features/context/store';
 
@@ -118,7 +122,7 @@ export default function ProjectsScreen() {
                 <ProjectCard
                   key={project.id}
                   name={pickLocalizedName(project.nameAr, project.nameEn, language)}
-                  typeSubtitle={`${project.code} · ${project.projectType}`}
+                  typeSubtitle={`${project.code} · ${getProjectTypeLabel(project.projectType, t)}`}
                   status={badge.badge}
                   statusLabel={t(badge.labelKey)}
                   footerLeft={dateRange ?? project.originType}

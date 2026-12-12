@@ -120,7 +120,7 @@ describe('site request contract readiness', () => {
     ]);
   });
 
-  it('requires a positive estimated unit price on every line', () => {
+  it('keeps the optional unit price and required cost code on every line', () => {
     const fields = recordProperties(siteRequestSource, 'SiteRequestLineInput').map(camelCase);
     assert.ok(fields.includes('estimatedUnitPrice'));
     assert.ok(fields.includes('costCodeId'));

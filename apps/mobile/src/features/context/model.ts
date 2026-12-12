@@ -27,6 +27,31 @@ export function getUserDisplayName(
   return localized || user.email;
 }
 
+export function getProjectTypeLabel(
+  projectType: string,
+  translate: (key: ProjectTypeLabelKey) => string,
+): string {
+  const key = projectTypeLabelKeys[projectType.trim().toLowerCase().replace(/[_\s-]/g, '')];
+  return key ? translate(key) : projectType;
+}
+
+export type ProjectTypeLabelKey =
+  | 'project.typeResidential'
+  | 'project.typeCommercial'
+  | 'project.typeInfrastructure'
+  | 'project.typeFitOut'
+  | 'project.typeIndustrial'
+  | 'project.typeMixed';
+
+const projectTypeLabelKeys: Record<string, ProjectTypeLabelKey> = {
+  residential: 'project.typeResidential',
+  commercial: 'project.typeCommercial',
+  infrastructure: 'project.typeInfrastructure',
+  fitout: 'project.typeFitOut',
+  industrial: 'project.typeIndustrial',
+  mixed: 'project.typeMixed',
+};
+
 export function getInitials(name: string): string {
   const trimmed = name.trim();
   if (!trimmed) return '?';

@@ -1,0 +1,84 @@
+appId: com.bonyancore.mobile
+name: Site request - one record on a double tap
+env:
+  EMAIL: ${EMAIL}
+  PASSWORD: ${PASSWORD}
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    when:
+      visible:
+        id: auth-email
+    commands:
+      - tapOn:
+          id: auth-email
+      - inputText: ${EMAIL}
+      - tapOn:
+          id: auth-password
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn:
+          id: auth-submit
+- extendedWaitUntil:
+    visible:
+      id: context-chip
+    timeout: 20000
+- tapOn:
+    id: context-chip
+- tapOn:
+    id: context-project-row
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: create-fab
+    timeout: 10000
+- tapOn:
+    id: create-fab
+- tapOn:
+    id: create-action-material-request
+- extendedWaitUntil:
+    visible:
+      id: site-request-item-0
+    timeout: 10000
+- tapOn:
+    id: site-request-work-package
+- tapOn:
+    id: site-request-work-package-option-0
+- tapOn:
+    id: site-request-item-0
+- inputText: Cement bags
+- tapOn:
+    id: site-request-quantity-0
+- inputText: "10"
+- tapOn:
+    id: site-request-unit-0
+- tapOn:
+    id: site-request-unit-0-option-0
+- runFlow:
+    when:
+      visible:
+        id: site-request-cost-code-0
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: site-request-cost-code-0
+      - tapOn:
+          id: site-request-cost-code-0
+      - tapOn:
+          id: site-request-cost-code-0-option-0
+- scrollUntilVisible:
+    element:
+      id: site-request-send
+- tapOn:
+    id: site-request-send
+- tapOn:
+    id: site-request-confirm-send
+- tapOn:
+    id: site-request-confirm-send
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: site-request-detail
+    timeout: 20000
+- assertVisible: "PLN_SR.*"

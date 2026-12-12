@@ -195,6 +195,7 @@ export default function LoginScreen() {
           <FormSection title={t('action.signIn')}>
             <TextField
               label={t('auth.emailLabel')}
+              testID="auth-email"
               value={email}
               onChangeText={(val) => {
                 setEmail(val);
@@ -211,6 +212,7 @@ export default function LoginScreen() {
 
             <TextField
               label={t('auth.passwordLabel')}
+              testID="auth-password"
               value={password}
               onChangeText={(val) => {
                 setPassword(val);
@@ -258,6 +260,7 @@ export default function LoginScreen() {
                 label={submitting ? t('action.signingIn') : t('action.signIn')}
                 variant="primary"
                 loading={submitting}
+                testID="auth-submit"
                 onPress={() => {
                   void handleSubmit();
                 }}

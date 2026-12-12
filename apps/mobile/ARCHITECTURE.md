@@ -54,7 +54,7 @@ Planned routes: `(tabs)` with `index` (Today), `projects`, `tasks`, `inbox`; `ca
 2. Run `npm run tokens` to regenerate `src/design/theme.css`.
 3. Run `npm run contrast` after touching colors.
 
-See `IMPLEMENTATION_BRIEF.md` for the full design system contract.
+The design system contract for this app is this section plus `src/design/tokens/*`.
 
 Colors are semantic, not literal: `bg-surface`, `text-foreground-soft`, `bg-action`, `text-on-action`, `bg-capture`, `bg-success-tint`. There is one theme, so components never branch on it. Radius, shadow and spacing come through the same CSS: `rounded-card`, `rounded-sheet`, `shadow-sheet`, and a 4 pt scale (`p-4` is 16).
 

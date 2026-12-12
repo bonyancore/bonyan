@@ -115,6 +115,7 @@ export function FloatingTabBar({
         onPress={onCreate}
         accessibilityRole="button"
         accessibilityLabel={createLabel}
+        testID="create-fab"
         style={styles.fab}
       >
         <LinearGradient

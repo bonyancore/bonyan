@@ -18,6 +18,10 @@ export type SelectFieldProps = {
   options: readonly SelectOption[];
   onSelect: (value: string) => void;
   placeholder?: string;
+  searchPlaceholder?: string;
+  emptyLabel?: string;
+  error?: string;
+  testID?: string;
 };
 
 export function SelectField({
@@ -26,33 +30,47 @@ export function SelectField({
   options,
   onSelect,
   placeholder = 'Select option...',
+  searchPlaceholder = 'Search...',
+  emptyLabel = '',
+  error,
+  testID,
 }: SelectFieldProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const current = options.find((o) => o.value === value);
+  const current = options.find((option) => option.value === value);
 
   const hasSearch = options.length > 8;
   const filtered = hasSearch
-    ? options.filter((o) => o.label.toLowerCase().includes(query.toLowerCase()))
+    ? options.filter((option) => option.label.toLowerCase().includes(query.toLowerCase()))
     : options;
 
   return (
     <View className="gap-1.5">
-      <Text variant="footnote" tone="soft">
+      <Text variant="footnote" tone={error ? 'danger' : 'soft'}>
         {label}
       </Text>
 
       <PressableScale
         onPress={() => setOpen(true)}
-        accessibilityRole="combobox"
+        accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.label || placeholder}`}
-        style={styles.box}
+        testID={testID}
+        style={[styles.box, error ? styles.boxError : null]}
       >
-        <Text variant="body" tone={current ? 'default' : 'muted'}>
+        <Text variant="body" tone={current ? 'default' : 'muted'} numberOfLines={1}>
           {current?.label || placeholder}
         </Text>
         <Icon name="chevronDown" size={16} color={colors.foregroundSoft} />
       </PressableScale>
+
+      {error ? (
+        <View className="flex-row items-center gap-1.5 pt-0.5">
+          <Icon name="warning" size={14} color={colors.danger} />
+          <Text variant="caption" tone="danger">
+            {error}
+          </Text>
+        </View>
+      ) : null}
 
       <BottomSheet
         visible={open}
@@ -69,7 +87,7 @@ export function SelectField({
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search..."
+                placeholder={searchPlaceholder}
                 placeholderTextColor={colors.foregroundMuted}
                 style={styles.searchInput}
               />
@@ -81,18 +99,27 @@ export function SelectField({
             </View>
           ) : null}
 
-          <ScrollView style={{ maxHeight: 300 }}>
+          <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">
             <View className="gap-1">
-              {filtered.map((opt) => {
-                const isSelected = opt.value === value;
+              {filtered.length === 0 && emptyLabel ? (
+                <Text variant="footnote" tone="muted" className="p-3">
+                  {emptyLabel}
+                </Text>
+              ) : null}
+
+              {filtered.map((option, index) => {
+                const isSelected = option.value === value;
                 return (
                   <PressableScale
-                    key={opt.value}
+                    key={option.value}
+                    testID={testID ? `${testID}-option-${index}` : undefined}
                     onPress={() => {
-                      onSelect(opt.value);
+                      onSelect(option.value);
                       setOpen(false);
                       setQuery('');
                     }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
                     className={`flex-row items-center justify-between rounded-control p-3.5 ${
                       isSelected ? 'bg-action-tint border border-action' : 'bg-surface'
                     }`}
@@ -101,8 +128,9 @@ export function SelectField({
                       variant="body"
                       tone={isSelected ? 'action' : 'default'}
                       style={{ fontWeight: isSelected ? '600' : '400' }}
+                      numberOfLines={2}
                     >
-                      {opt.label}
+                      {option.label}
                     </Text>
                     {isSelected ? (
                       <Icon name="check" size={18} color={colors.action} strokeWidth={2.4} />
@@ -128,7 +156,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: 14,
+  },
+  boxError: {
+    borderColor: colors.danger,
   },
   searchInput: {
     flex: 1,

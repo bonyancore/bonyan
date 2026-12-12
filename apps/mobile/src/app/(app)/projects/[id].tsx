@@ -22,7 +22,11 @@ import { colors } from '@/design/tokens';
 import { CostCodesSheet, UnitsSheet } from '@/features/context/components/ReferenceCatalogSheets';
 import { WorkPackagePickerSheet } from '@/features/context/components/WorkPackagePickerSheet';
 import { ZonePickerSheet } from '@/features/context/components/ZonePickerSheet';
-import { getStatusBadgeSpec, pickLocalizedName } from '@/features/context/model';
+import {
+  getProjectTypeLabel,
+  getStatusBadgeSpec,
+  pickLocalizedName,
+} from '@/features/context/model';
 import { useValidatedFieldContext } from '@/features/context/queries';
 import { useFieldContextStore } from '@/features/context/store';
 
@@ -151,7 +155,10 @@ export default function ProjectDetailScreen() {
 
                 <View className="h-px bg-line" />
 
-                <SummaryRow label={t('project.type')} value={detail.projectType} />
+                <SummaryRow
+                  label={t('project.type')}
+                  value={getProjectTypeLabel(detail.projectType, t)}
+                />
                 <SummaryRow label={t('project.currency')} value={detail.contractCurrency} />
                 <SummaryRow label={t('project.setupStep')} value={detail.currentSetupStep} />
                 <SummaryRow label={t('project.timezone')} value={detail.siteTimezone} />

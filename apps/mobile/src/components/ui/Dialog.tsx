@@ -16,6 +16,8 @@ export type DialogProps = {
   onCancel?: () => void;
   loading?: boolean;
   destructive?: boolean;
+  confirmTestID?: string;
+  cancelTestID?: string;
 };
 
 export function Dialog({
@@ -29,6 +31,8 @@ export function Dialog({
   onCancel,
   loading = false,
   destructive = false,
+  confirmTestID,
+  cancelTestID,
 }: DialogProps) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -46,6 +50,7 @@ export function Dialog({
                   <Button
                     label={cancelLabel}
                     variant="secondary"
+                    testID={cancelTestID}
                     onPress={() => {
                       onCancel?.();
                       onClose();
@@ -57,6 +62,7 @@ export function Dialog({
                     label={confirmLabel}
                     variant={destructive ? 'destructive' : 'primary'}
                     loading={loading}
+                    testID={confirmTestID}
                     onPress={() => {
                       onConfirm?.();
                       onClose();

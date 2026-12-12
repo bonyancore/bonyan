@@ -156,6 +156,7 @@ export function PhotoEvidencePicker({
             label={t('files.takePhoto')}
             variant="secondary"
             size="compact"
+            testID="site-request-photo-camera"
             onPress={() => {
               void handlePick('camera');
             }}
@@ -166,6 +167,7 @@ export function PhotoEvidencePicker({
             label={t('files.chooseGallery')}
             variant="secondary"
             size="compact"
+            testID="site-request-photo-gallery"
             onPress={() => {
               void handlePick('gallery');
             }}
@@ -207,7 +209,11 @@ export function PhotoEvidencePicker({
               item.status === 'linking';
 
             return (
-              <SolidSurface key={item.localId} style={{ padding: 12 }}>
+              <SolidSurface
+                key={item.localId}
+                testID="site-request-photo-tile"
+                style={{ padding: 12 }}
+              >
                 <View className="flex-row items-center gap-3">
                   <Image
                     source={{ uri: item.uri }}

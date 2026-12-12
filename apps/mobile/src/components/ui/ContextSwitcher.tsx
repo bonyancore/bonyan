@@ -34,6 +34,7 @@ export type ContextSwitcherProps = {
   onSelectProject: (id: string) => void;
   emptyProjectsText?: string;
   companyNote?: string;
+  onOpenSettings?: () => void;
 };
 
 export function ContextSwitcher({
@@ -47,6 +48,7 @@ export function ContextSwitcher({
   onSelectProject,
   emptyProjectsText,
   companyNote,
+  onOpenSettings,
 }: ContextSwitcherProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -153,6 +155,7 @@ export function ContextSwitcher({
                       return (
                         <PressableScale
                           key={p.id}
+                          testID="context-project-row"
                           onPress={() => {
                             onSelectProject(p.id);
                             onClose();
@@ -205,6 +208,25 @@ export function ContextSwitcher({
               </View>
             </View>
           </ScrollView>
+
+          {onOpenSettings ? (
+            <View className="px-5 pt-3">
+              <PressableScale
+                onPress={onOpenSettings}
+                accessibilityRole="button"
+                accessibilityLabel={t('nav.settings')}
+                style={styles.settingsRow}
+              >
+                <Icon name="settings" size={18} color={colors.foregroundSoft} />
+                <Text variant="body" className="flex-1">
+                  {t('nav.settings')}
+                </Text>
+                <View className="rtl:scale-x-[-1]">
+                  <Icon name="chevronRight" size={18} color={colors.foregroundMuted} />
+                </View>
+              </PressableScale>
+            </View>
+          ) : null}
         </Pressable>
       </Pressable>
     </Modal>
@@ -265,6 +287,17 @@ const styles = StyleSheet.create({
   },
   emptyBox: {
     padding: 16,
+    borderRadius: radius.control,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  settingsRow: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
     borderRadius: radius.control,
     backgroundColor: colors.surface,
     borderWidth: 1,

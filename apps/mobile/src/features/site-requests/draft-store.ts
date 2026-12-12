@@ -9,8 +9,12 @@ export interface SiteRequestDraftState {
   ownerKey: string | null;
   draftsByProject: Record<string, SiteRequestDraft>;
   reconcileWithSession: (tenantId: string | null, userId: string | null) => void;
+  startDraft: (draft: SiteRequestDraft) => void;
+  replaceDraft: (draft: SiteRequestDraft) => void;
   saveDraft: (projectId: string, patch: Partial<SiteRequestDraft>) => void;
-  replaceLines: (projectId: string, lines: DraftLine[]) => void;
+  updateLine: (projectId: string, key: string, patch: Partial<DraftLine>) => void;
+  addLine: (projectId: string, line: DraftLine) => void;
+  removeLine: (projectId: string, key: string) => void;
   clearDraft: (projectId: string) => void;
   clearAllDrafts: () => void;
 }
@@ -63,6 +67,21 @@ export const useSiteRequestDraftStore = create<SiteRequestDraftState>()(
         }
       },
 
+      startDraft: (draft) => {
+        set((state) => {
+          if (state.draftsByProject[draft.projectId]) return state;
+          return {
+            draftsByProject: { ...state.draftsByProject, [draft.projectId]: draft },
+          };
+        });
+      },
+
+      replaceDraft: (draft) => {
+        set((state) => ({
+          draftsByProject: { ...state.draftsByProject, [draft.projectId]: draft },
+        }));
+      },
+
       saveDraft: (projectId, patch) => {
         set((state) => {
           const existing = state.draftsByProject[projectId];
@@ -76,14 +95,54 @@ export const useSiteRequestDraftStore = create<SiteRequestDraftState>()(
         });
       },
 
-      replaceLines: (projectId, lines) => {
+      updateLine: (projectId, key, patch) => {
         set((state) => {
           const existing = state.draftsByProject[projectId];
           if (!existing) return state;
           return {
             draftsByProject: {
               ...state.draftsByProject,
-              [projectId]: { ...existing, lines, updatedAt: Date.now() },
+              [projectId]: {
+                ...existing,
+                lines: existing.lines.map((line) =>
+                  line.key === key ? { ...line, ...patch } : line,
+                ),
+                updatedAt: Date.now(),
+              },
+            },
+          };
+        });
+      },
+
+      addLine: (projectId, line) => {
+        set((state) => {
+          const existing = state.draftsByProject[projectId];
+          if (!existing) return state;
+          return {
+            draftsByProject: {
+              ...state.draftsByProject,
+              [projectId]: {
+                ...existing,
+                lines: [...existing.lines, line],
+                updatedAt: Date.now(),
+              },
+            },
+          };
+        });
+      },
+
+      removeLine: (projectId, key) => {
+        set((state) => {
+          const existing = state.draftsByProject[projectId];
+          if (!existing) return state;
+          return {
+            draftsByProject: {
+              ...state.draftsByProject,
+              [projectId]: {
+                ...existing,
+                lines: existing.lines.filter((line) => line.key !== key),
+                updatedAt: Date.now(),
+              },
             },
           };
         });

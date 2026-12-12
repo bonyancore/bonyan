@@ -12,12 +12,22 @@ export type ListRowProps = {
   leading?: ReactNode;
   trailing?: ReactNode;
   destructive?: boolean;
+  testID?: string;
   onPress?: () => void;
 };
 
-export function ListRow({ title, subtitle, leading, trailing, destructive = false, onPress }: ListRowProps) {
+export function ListRow({
+  title,
+  subtitle,
+  leading,
+  trailing,
+  destructive = false,
+  testID,
+  onPress,
+}: ListRowProps) {
   return (
     <PressableScale
+      testID={testID}
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}

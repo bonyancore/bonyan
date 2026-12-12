@@ -124,6 +124,7 @@ export function AppBar({
             onPress={onCompanyPress}
             accessibilityRole="button"
             accessibilityLabel={`Context: ${companyName}${projectName ? ` / ${projectName}` : ''}`}
+            testID="context-chip"
             style={styles.companyPillInner}
           >
             <View className="h-6 w-6 items-center justify-center rounded-full bg-action">

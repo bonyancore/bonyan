@@ -23,10 +23,12 @@ import {
 import { usePreferences } from '@/core/preferences/store';
 import { useOnlineStatus } from '@/core/query/online';
 import { colors, layout } from '@/design/tokens';
+import { usePermissions } from '@/features/auth/usePermissions';
 import { WorkPackagePickerSheet } from '@/features/context/components/WorkPackagePickerSheet';
 import { ZonePickerSheet } from '@/features/context/components/ZonePickerSheet';
 import {
   getInitials,
+  getProjectTypeLabel,
   getStatusBadgeSpec,
   getStatusDotColor,
   getUserDisplayName,
@@ -34,6 +36,8 @@ import {
 } from '@/features/context/model';
 import { useValidatedFieldContext } from '@/features/context/queries';
 import { useFieldContextStore } from '@/features/context/store';
+import { getSiteRequestStatusSpec } from '@/features/site-requests/model';
+import { useSiteRequestsQuery } from '@/features/site-requests/queries';
 
 export default function FieldHomeScreen() {
   const { t } = useTranslation();
@@ -57,15 +61,22 @@ export default function FieldHomeScreen() {
   const [wpSheetOpen, setWpSheetOpen] = useState(false);
 
   const ctx = useValidatedFieldContext();
+  const permissions = usePermissions();
+  const canViewRequests = permissions.has('planning.site_request.view');
+  const siteRequestsQuery = useSiteRequestsQuery(selectedProjectId);
+  const siteRequests = siteRequestsQuery.data ?? [];
   const userName = getUserDisplayName(ctx.user, language);
   const companyName = t('context.companyWorkspace');
   const companyInitials = getInitials(userName || companyName);
 
-  const todayLabel = new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG' : 'en-US', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date());
+  const todayLabel = new Intl.DateTimeFormat(
+    language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US',
+    {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    },
+  ).format(new Date());
 
   const activeProjectName = ctx.selectedProject
     ? pickLocalizedName(ctx.selectedProject.nameAr, ctx.selectedProject.nameEn, language)
@@ -212,7 +223,7 @@ export default function FieldHomeScreen() {
                   </View>
                 }
                 title={activeProjectName ?? ctx.selectedProject.code}
-                subtitle={`${ctx.selectedProject.code} · ${ctx.selectedProject.projectType} · ${ctx.selectedProject.contractCurrency}`}
+                subtitle={`${ctx.selectedProject.code} · ${getProjectTypeLabel(ctx.selectedProject.projectType, t)} · ${ctx.selectedProject.contractCurrency}`}
                 trailing={
                   activeProjectBadge ? (
                     <StatusBadge
@@ -266,9 +277,64 @@ export default function FieldHomeScreen() {
           )}
         </SectionContainer>
 
-        {ctx.selectedProject ? (
+        {ctx.selectedProject && canViewRequests ? (
+          <SectionContainer
+            title={t('siteRequests.myRequests')}
+            actionLabel={siteRequests.length > 0 ? t('action.seeAll') : undefined}
+            onAction={siteRequests.length > 0 ? () => router.push('/(app)/requests') : undefined}
+          >
+            {siteRequestsQuery.isLoading ? (
+              <LoadingState count={2} />
+            ) : siteRequests.length === 0 ? (
+              <SolidSurface style={{ padding: 16 }}>
+                <Text variant="footnote" tone="muted">
+                  {t('siteRequests.emptySubtitle')}
+                </Text>
+              </SolidSurface>
+            ) : (
+              <SolidSurface style={{ overflow: 'hidden' }}>
+                {siteRequests.slice(0, 3).map((request, index) => {
+                  const spec = getSiteRequestStatusSpec(request.status);
+                  const firstItem = request.lines[0];
+                  const extra = request.lines.length - 1;
+
+                  return (
+                    <View key={request.id}>
+                      {index > 0 ? <View className="h-px bg-line ms-14" /> : null}
+                      <ListRow
+                        leading={
+                          <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                            <Icon name="procurement" size={18} color={colors.action} />
+                          </View>
+                        }
+                        title={
+                          firstItem
+                            ? `${firstItem.itemDescription ?? firstItem.materialId ?? t('siteRequests.itemLabel')}${
+                                extra > 0 ? ` +${extra}` : ''
+                              }`
+                            : request.requestNo
+                        }
+                        subtitle={`${request.requestNo} · ${request.neededByDate}`}
+                        trailing={
+                          <StatusBadge
+                            status={spec.badge}
+                            label={t(spec.labelKey)}
+                            size="compact"
+                          />
+                        }
+                        onPress={() => router.push(`/(app)/requests/${request.id}`)}
+                      />
+                    </View>
+                  );
+                })}
+              </SolidSurface>
+            )}
+          </SectionContainer>
+        ) : null}
+
+        {ctx.selectedProject && permissions.has('planning.site_request.create') ? (
           <Button
-            label={t('procurement.newRequest')}
+            label={t('siteRequests.newRequest')}
             variant="primary"
             onPress={() => router.push('/(app)/requests/new')}
           />
@@ -301,6 +367,10 @@ export default function FieldHomeScreen() {
         selectedProjectId={selectedProjectId}
         onSelectProject={(id) => selectProject(id)}
         emptyProjectsText={t('context.noProjectsTitle')}
+        onOpenSettings={() => {
+          setContextOpen(false);
+          router.push('/(app)/(tabs)/settings');
+        }}
       />
 
       <ZonePickerSheet

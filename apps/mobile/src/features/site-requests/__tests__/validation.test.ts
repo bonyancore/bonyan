@@ -27,7 +27,7 @@ function validLine(neededBy = TODAY) {
 
 function validDraft(): SiteRequestDraft {
   return {
-    ...newDraft('p1', 'client-1', 'idem-1', TODAY),
+    ...newDraft('p1', { clientRequestId: 'client-1', idempotencyKey: 'idem-1' }, TODAY),
     workPackageId: 'wp-1',
     lines: [validLine()],
   };

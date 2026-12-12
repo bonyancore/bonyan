@@ -14,7 +14,14 @@ const WP = '22222222-2222-2222-2222-222222222222';
 const COST = '33333333-3333-3333-3333-333333333333';
 
 function readyDraft(): SiteRequestDraft {
-  const draft = newDraft(PROJECT, '44444444-4444-4444-4444-444444444444', 'idem-key-00000001', '2026-12-20');
+  const draft = newDraft(
+    PROJECT,
+    {
+      clientRequestId: '44444444-4444-4444-4444-444444444444',
+      idempotencyKey: 'idem-key-00000001',
+    },
+    '2026-12-20',
+  );
   return {
     ...draft,
     workPackageId: WP,

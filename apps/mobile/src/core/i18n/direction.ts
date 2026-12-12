@@ -16,6 +16,7 @@ export const applyDirection = (language: Language) => {
   if (Platform.OS === 'web') {
     if (typeof document !== 'undefined') {
       document.documentElement.dir = rtl ? 'rtl' : 'ltr';
+      document.documentElement.lang = language;
     }
     I18nManager.allowRTL(rtl);
     I18nManager.forceRTL(rtl);
