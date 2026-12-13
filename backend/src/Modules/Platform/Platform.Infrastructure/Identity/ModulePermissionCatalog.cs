@@ -43,6 +43,7 @@ public static class ModulePermissionCatalog
             ["core.project.close"] = ["tenant_admin", "owner_executive", "project_manager"],
             ["core.project.reopen"] = ["tenant_admin", "owner_executive"],
             ["core.trade.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
+            ["core.trade.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer"],
             ["core.template.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.template.apply"] = ["project_manager", "cost_qs_engineer"],
             ["core.seed.run"] = ["tenant_admin"],
@@ -134,8 +135,10 @@ public static class ModulePermissionCatalog
         new(
             "core.trade.view", "core", "trade", "view",
             "عرض بنود الأعمال", "View Trades", "View the trade library"),
-        new(
-            "core.template.view", "core", "template", "view",
+                new(
+            "core.trade.manage", "core", "trade", "manage",
+            "إدارة التخصصات", "Manage Trades", "Create and edit trades in the tenant's library"),
+        new("core.template.view", "core", "template", "view",
             "عرض قوالب الأعمال", "View Trade Templates", "View trade templates and their items"),
         new(
             "core.template.apply", "core", "template", "apply",

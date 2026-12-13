@@ -58,6 +58,11 @@ public static class CoreErrorCodes
     public const string CostCodeNotAllowedForWorkPackage = "core.cost_code_not_allowed_for_wp";
     public const string TradeNotFound                = "core.trade_not_found";
     public const string TradeDisabled                = "core.trade_disabled";
+    public const string TradeCodeRequired            = "core.trade_code_required";
+    public const string TradeCodeDuplicate           = "core.trade_code_duplicate";
+    public const string TradeNameRequired            = "core.trade_name_required";
+    public const string TradeUnitRequired            = "core.trade_unit_required";
+    public const string TradeUnitUnknown             = "core.trade_unit_unknown";
     public const string SetupStepNotSkippable        = "core.setup_step_not_skippable";
     public const string SetupStepBlocked             = "core.setup_step_blocked";
     public const string PartyScopeInvalid            = "core.party_scope_invalid";

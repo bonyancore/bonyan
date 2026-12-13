@@ -32,6 +32,7 @@ public sealed class CoreModule : IModule
         new(CorePermissions.ProjectClose, "Begin closing and close core projects"),
         new(CorePermissions.ProjectReopen, "Reopen closed core projects"),
         new(CorePermissions.TradeView, "View the trade library"),
+        new(CorePermissions.TradeManage, "Create and edit the trade library"),
         new(CorePermissions.TemplateView, "View trade templates"),
         new(CorePermissions.TemplateApply, "Apply a trade template to a project"),
         new(CorePermissions.SeedRun, "Seed the tenant's reference data"),

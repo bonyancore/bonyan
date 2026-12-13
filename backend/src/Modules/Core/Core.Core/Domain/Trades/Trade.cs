@@ -79,6 +79,38 @@ public sealed class Trade : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
         };
     }
 
+    /// <summary>Edits the tenant-owned fields. The code stays fixed so cost codes and templates keep their link.</summary>
+    public void UpdateDetails(
+        string nameAr,
+        string nameEn,
+        string primaryUnitCode,
+        ProgressMethod defaultProgressMethod,
+        int sortOrder,
+        string? secondaryUnitCode = null,
+        string? typicalMeasureText = null,
+        bool isTimeRelated = false,
+        bool isOptional = false)
+    {
+        if (string.IsNullOrWhiteSpace(nameAr) || string.IsNullOrWhiteSpace(nameEn))
+            throw new DomainRuleViolation("core.trade_name_required");
+        if (string.IsNullOrWhiteSpace(primaryUnitCode))
+            throw new DomainRuleViolation("core.trade_unit_required");
+
+        NameAr = nameAr.Trim();
+        NameEn = nameEn.Trim();
+        PrimaryUnitCode = primaryUnitCode.Trim().ToLowerInvariant();
+        SecondaryUnitCode = string.IsNullOrWhiteSpace(secondaryUnitCode)
+            ? null
+            : secondaryUnitCode.Trim().ToLowerInvariant();
+        TypicalMeasureText = typicalMeasureText;
+        DefaultProgressMethod = defaultProgressMethod;
+        IsTimeRelated = isTimeRelated;
+        IsOptional = isOptional;
+        SortOrder = sortOrder;
+        // A tenant edit wins over a later seed refresh (BR-COR-30).
+        IsCustomized = true;
+    }
+
     public void Disable() => IsEnabled = false;
 
     public void Enable() => IsEnabled = true;
