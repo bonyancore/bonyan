@@ -181,6 +181,8 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<Approvals.PostgresApprovalService>();
         services.AddScoped<Construction.Platform.Core.Application.Approvals.IApprovalService>(
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
+        services.AddScoped<IPendingApprovalQuery>(
+            sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
         services.AddScoped<IProcurementPlatformGateway, Approvals.ProcurementPlatformGateway>();
         services.AddScoped<ICorePlatformGateway, Core.CorePlatformGateway>();
         services.AddScoped<ICostBudgetPlatformGateway, Cost.CostPlatformGateway>();
