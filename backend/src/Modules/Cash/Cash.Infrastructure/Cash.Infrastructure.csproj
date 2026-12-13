@@ -7,9 +7,7 @@
     <ProjectReference Include="..\Cash.Core\Cash.Core.csproj" />
     <ProjectReference Include="..\Cash.Contracts\Cash.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Shared\Construction.Persistence\Construction.Persistence.csproj" />
-    <ProjectReference Include="..\..\..\Shared\Construction.Web\Construction.Web.csproj" />
     <ProjectReference Include="..\..\Platform\Platform.Contracts\Platform.Contracts.csproj" />
-    <ProjectReference Include="..\..\Platform\Platform.Core\Platform.Core.csproj" />
     <ProjectReference Include="..\..\Procurement\Procurement.Contracts\Procurement.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
