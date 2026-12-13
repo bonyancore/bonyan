@@ -67,7 +67,7 @@ public sealed record ProjectStatusChangedV1(
 public sealed record WorkPackageUpdatedV1(
     Guid WorkPackageId, Guid ProjectId,
     string[] ChangedFields, string Status, string? PreviousStatus,
-    Guid[]? CostCodeIds = null) : IIntegrationEvent;
+    Guid[]? CostCodeIds = null, string? NameAr = null) : IIntegrationEvent;
 
 [EventType("core.work_package.archived.v1")]
 public sealed record WorkPackageArchivedV1(

@@ -610,7 +610,7 @@ internal sealed class ProjectService(
                         ProjectId: projectId,
                         ChangedFields: ["status"],
                         Status: workPackage.Status.ToDbValue(),
-                        PreviousStatus: WorkPackageStatus.Planned.ToDbValue()),
+                        PreviousStatus: WorkPackageStatus.Planned.ToDbValue(), NameAr: workPackage.NameAr),
                     projectId: projectId,
                     actorId: actorId,
                     cancellationToken: ct)

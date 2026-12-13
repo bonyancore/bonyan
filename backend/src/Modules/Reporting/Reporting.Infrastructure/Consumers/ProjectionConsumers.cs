@@ -107,6 +107,22 @@ internal sealed class WorkPackageCreatedProjection(IProcessedEventStore eventSto
     }
 }
 
+internal sealed class WorkPackageUpdatedProjection(IProcessedEventStore eventStore, ITenantSetter tenantSetter)
+    : ProjectionConsumer<WorkPackageUpdatedV1>(eventStore, tenantSetter)
+{
+    public override string ConsumerName => "reporting.work_package_updated";
+
+    protected override Task HandleInTransactionAsync(
+        EventEnvelope<WorkPackageUpdatedV1> envelope, IConsumerTransactionContext context, CancellationToken cancellationToken) =>
+        envelope.Payload.NameAr is not { } name
+            ? Task.CompletedTask
+            : ExecuteAsync(envelope, context, """
+                UPDATE reporting.rm_trade_scorecard SET name_ar = @name
+                WHERE tenant_id = @tenant AND project_id = @project AND work_package_id = @wp;
+                """, cancellationToken,
+                ("project", envelope.Payload.ProjectId), ("wp", envelope.Payload.WorkPackageId), ("name", name));
+}
+
 internal sealed class WorkPackageArchivedProjection(IProcessedEventStore eventStore, ITenantSetter tenantSetter)
     : ProjectionConsumer<WorkPackageArchivedV1>(eventStore, tenantSetter)
 {

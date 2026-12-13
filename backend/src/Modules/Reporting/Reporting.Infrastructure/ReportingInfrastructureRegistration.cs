@@ -34,6 +34,7 @@ public static class ReportingInfrastructureRegistration
         Consume<ProjectStatusChangedV1, ProjectStatusChangedProjection>(services);
         Consume<WorkPackageCreatedV1, WorkPackageCreatedProjection>(services);
         Consume<WorkPackageArchivedV1, WorkPackageArchivedProjection>(services);
+        Consume<WorkPackageUpdatedV1, WorkPackageUpdatedProjection>(services);
         Consume<ProgressVerifiedV1, ProgressVerifiedProjection>(services);
         return services;
     }
