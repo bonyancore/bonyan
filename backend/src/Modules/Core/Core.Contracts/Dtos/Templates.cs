@@ -37,7 +37,26 @@ public sealed record UpdateTradeRequest(
 
 public sealed record TemplateSummary(
     Guid Id, string Code, string NameAr, string NameEn,
-    string? ProjectType, bool IsSystem, bool IsActive);
+    string? ProjectType, bool IsSystem, bool IsActive, uint RowVersion);
+
+/// <summary>One trade inside a new or replaced template item list.</summary>
+public sealed record TemplateItemInput(
+    Guid TradeId, string Scope, bool IncludeByDefault = true,
+    string? ProgressMethodOverride = null, string? CostCodeMode = null, int? SortOrder = null);
+
+/// <summary>Creates a tenant template, optionally with its items.</summary>
+public sealed record CreateTradeTemplateRequest(
+    string Code, string NameAr, string NameEn, string? ProjectType = null,
+    string? DescriptionAr = null, string? DescriptionEn = null,
+    IReadOnlyList<TemplateItemInput>? Items = null);
+
+/// <summary>Edits a template header. The code and the system flag cannot change. Send <c>isActive</c> to switch it on or off.</summary>
+public sealed record UpdateTradeTemplateRequest(
+    string NameAr, string NameEn, string? ProjectType = null,
+    string? DescriptionAr = null, string? DescriptionEn = null, bool? IsActive = null);
+
+/// <summary>Replaces every item of a template in one call.</summary>
+public sealed record ReplaceTemplateItemsRequest(IReadOnlyList<TemplateItemInput> Items);
 
 public sealed record TemplateItemSummary(
     Guid Id, Guid TradeId, string TradeCode, string TradeNameAr, string TradeNameEn,

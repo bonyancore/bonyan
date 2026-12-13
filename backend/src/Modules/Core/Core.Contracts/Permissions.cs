@@ -25,6 +25,7 @@ public static class CorePermissions
     public const string TradeManage = "core.trade.manage";
     public const string TemplateView = "core.template.view";
     public const string TemplateApply = "core.template.apply";
+    public const string TemplateManage = "core.template.manage";
     public const string SeedRun = "core.seed.run";
 
     public const string WorkPackageView   = "core.work_package.view";
