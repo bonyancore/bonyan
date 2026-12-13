@@ -4477,6 +4477,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/planning/schedules/{scheduleId}/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Calculate early and late dates over the project's working calendar */
+        post: operations["CalculateSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/projects/{projectId}/baselines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a project's baseline versions */
+        get: operations["ListBaselines"];
+        put?: never;
+        /** Create a draft baseline from the calculated schedule */
+        post: operations["CreateBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/baselines/{baselineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a baseline, optionally with its activities */
+        get: operations["GetBaseline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/baselines/{baselineId}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy the working schedule into the draft again */
+        post: operations["RefreshBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/baselines/{baselineId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Freeze the baseline and publish its planned curve */
+        post: operations["ApproveBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/baselines/{baselineId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft baseline */
+        post: operations["CancelBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/projects/{projectId}/planned-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Planned percent at a date from the current baseline */
+        get: operations["GetPlannedProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/projects/{projectId}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Project summary: progress, late trades and the cost position */
+        get: operations["GetProjectDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/projects/{projectId}/trade-scorecard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One row per work package with its status */
+        get: operations["GetTradeScorecard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/projects/{projectId}/trade-scorecard/{workPackageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The scorecard row of one work package */
+        get: operations["GetTradeScorecardRow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5616,6 +5787,212 @@ export interface components {
         };
         WorkPackageStateActionRequest: {
             reason?: null | string;
+        };
+        ApproveBaselineRequest: {
+            changeReason?: null | string;
+        };
+        BaselineDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            scheduleId: string;
+            baselineNo: string;
+            name: string;
+            /** Format: int32 */
+            version: number | string;
+            status: string;
+            isCurrent: boolean;
+            changeReason: null | string;
+            reasonCategory: null | string;
+            weightBasis: null | string;
+            /** Format: date-time */
+            approvedAt: null | string;
+            /** Format: int32 */
+            rowVersion: number | string;
+            activities: null | components["schemas"]["BaselineActivityDto"][];
+        };
+        ScheduleDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            name: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            dataDate: string;
+            /** Format: date */
+            finishDate: null | string;
+            isDirty: boolean;
+            status: string;
+            /** Format: int32 */
+            rowVersion: number | string;
+            activities: components["schemas"]["ActivityDto"][];
+            dependencies: components["schemas"]["ActivityDependencyDto"][];
+        };
+        ProjectDashboardDto: {
+            /** Format: uuid */
+            projectId: string;
+            code: string;
+            nameAr: string;
+            status: string;
+            /** Format: date */
+            asOf: string;
+            /** Format: double */
+            plannedPct: null | number | string;
+            /** Format: double */
+            actualPct: null | number | string;
+            /** Format: int32 */
+            tradesLate: number | string;
+            /** Format: int32 */
+            tradesAtRisk: number | string;
+            cost: null | components["schemas"]["ProjectCostDto"];
+        };
+        ActivityDependencyDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            predecessorActivityId: string;
+            /** Format: uuid */
+            successorActivityId: string;
+            type: string;
+            /** Format: int32 */
+            lagDays: number | string;
+        };
+        ProjectCostDto: {
+            currency: string;
+            /** Format: double */
+            budget: null | number | string;
+            /** Format: double */
+            committed: null | number | string;
+            /** Format: double */
+            accrued: null | number | string;
+            /** Format: double */
+            invoiced: null | number | string;
+            /** Format: double */
+            paid: null | number | string;
+            /** Format: double */
+            cpi: null | number | string;
+            /** Format: double */
+            spi: null | number | string;
+            /** Format: double */
+            eac: null | number | string;
+            /** Format: double */
+            overrun: null | number | string;
+        };
+        TradeScorecardRowDto: {
+            /** Format: uuid */
+            workPackageId: string;
+            code: null | string;
+            nameAr: null | string;
+            status: string;
+            statusReasons: string[];
+            /** Format: double */
+            plannedPct: null | number | string;
+            /** Format: double */
+            actualPct: null | number | string;
+            cost: null | components["schemas"]["TradeCostDto"];
+        };
+        CreateBaselineRequest: {
+            name: string;
+            changeReason?: null | string;
+            reasonCategory?: null | string;
+        };
+        ActivityDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scheduleId: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            /** Format: uuid */
+            zoneId: null | string;
+            /** Format: uuid */
+            parentActivityId: null | string;
+            wbsCode: string;
+            activityCode: string;
+            nameAr: null | string;
+            nameEn: null | string;
+            type: string;
+            /** Format: int32 */
+            durationDays: number | string;
+            /** Format: double */
+            plannedQuantity: null | number | string;
+            unitCode: null | string;
+            /** Format: date */
+            plannedStart: null | string;
+            /** Format: date */
+            plannedFinish: null | string;
+            /** Format: date */
+            earlyStart: null | string;
+            /** Format: date */
+            earlyFinish: null | string;
+            /** Format: date */
+            lateStart: null | string;
+            /** Format: date */
+            lateFinish: null | string;
+            /** Format: int32 */
+            totalFloatDays: null | number | string;
+            isCritical: boolean;
+            isPinned: boolean;
+            /** Format: uuid */
+            responsibleUserId: null | string;
+            /** Format: int32 */
+            rowVersion: number | string;
+        };
+        BaselineActivityDto: {
+            /** Format: uuid */
+            activityId: string;
+            activityCode: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            type: string;
+            /** Format: date */
+            plannedStart: null | string;
+            /** Format: date */
+            plannedFinish: null | string;
+            /** Format: int32 */
+            durationDays: number | string;
+            /** Format: double */
+            weight: number | string;
+        };
+        PlannedProgressDto: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            /** Format: date */
+            asOf: string;
+            /** Format: double */
+            plannedPct: null | number | string;
+        };
+        TradeCostDto: {
+            /** Format: double */
+            budget: null | number | string;
+            /** Format: double */
+            committed: null | number | string;
+            /** Format: double */
+            accrued: null | number | string;
+            /** Format: double */
+            invoiced: null | number | string;
+            /** Format: double */
+            paid: null | number | string;
+            /** Format: double */
+            pv: null | number | string;
+            /** Format: double */
+            ev: null | number | string;
+            /** Format: double */
+            cpi: null | number | string;
+            /** Format: double */
+            spi: null | number | string;
+            /** Format: double */
+            eac: null | number | string;
+            /** Format: double */
+            overrun: null | number | string;
         };
     };
     responses: never;
@@ -11942,6 +12319,262 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CalculateSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleDto"];
+                };
+            };
+        };
+    };
+    ListBaselines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"][];
+                };
+            };
+        };
+    };
+    CreateBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBaselineRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    GetBaseline: {
+        parameters: {
+            query?: {
+                include?: string;
+            };
+            header?: never;
+            path: {
+                baselineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    RefreshBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                baselineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    ApproveBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                baselineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveBaselineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    CancelBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                baselineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    GetPlannedProgress: {
+        parameters: {
+            query: {
+                asOf: string;
+                workPackageId?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannedProgressDto"];
+                };
+            };
+        };
+    };
+    GetProjectDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDashboardDto"];
+                };
+            };
+        };
+    };
+    GetTradeScorecard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeScorecardRowDto"][];
+                };
+            };
+        };
+    };
+    GetTradeScorecardRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                workPackageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeScorecardRowDto"];
+                };
             };
         };
     };
