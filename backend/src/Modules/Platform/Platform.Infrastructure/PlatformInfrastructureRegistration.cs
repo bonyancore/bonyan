@@ -171,6 +171,7 @@ public static class PlatformInfrastructureRegistration
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationAudienceResolver,
             Construction.Platform.Infrastructure.Notifications.PostgresNotificationAudienceResolver>();
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
+        services.AddScoped<Construction.Platform.Infrastructure.Notifications.NotificationDigestService>();
         services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationSender>(
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
         services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationReader>(
@@ -281,6 +282,7 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJob, PlatformHeartbeatJob>();
         services.AddSingleton<IJob, IdempotencyPurgeJob>();
         services.AddSingleton<IJob, NotificationDispatchJob>();
+        services.AddSingleton<IJob, NotificationDigestJob>();
         services.AddSingleton<IJob, Imports.Jobs.ImportParseJob>();
         services.AddSingleton<IJob, Imports.Jobs.ImportPurgeJob>();
         services.AddHostedService<Imports.ImportTypeSynchronizer>();
@@ -297,6 +299,18 @@ public static class PlatformInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Platform.Contracts.ApprovalOutcomeEvent>,
             Notifications.ApprovalDecisionNotificationHandler>());
+
+        // PLT-209 Phase 5: only the Platform events that exist today. Suspension and provisioning
+        // events have no producer yet and are a D1 follow-up.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.Operators.UserInvitedEvent>,
+            Notifications.UserInvitedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.Operators.PlanChangedEvent>,
+            Notifications.TenantPlanChangedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent>,
+            Notifications.EntitlementChangedNotificationHandler>());
 
         services.AddSingleton<IOutboxConsumerRegistry>(sp =>
         {
@@ -356,6 +370,12 @@ public static class PlatformInfrastructureRegistration
         registry.RegisterEventType(
             Approvals.ApprovalRequestedEventV1.EventTypeName,
             typeof(Approvals.ApprovalRequestedEventV1));
+        registry.RegisterEventType(
+            Construction.Platform.Contracts.Operators.UserInvitedEvent.EventTypeName,
+            typeof(Construction.Platform.Contracts.Operators.UserInvitedEvent));
+        registry.RegisterEventType(
+            Construction.Platform.Contracts.Operators.PlanChangedEvent.EventTypeName,
+            typeof(Construction.Platform.Contracts.Operators.PlanChangedEvent));
         registry.RegisterEventType(
             Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent.EventTypeName,
             typeof(Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent));
