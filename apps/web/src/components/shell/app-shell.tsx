@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { MotionProvider } from "@/components/motion/provider";
+import { MobileNav } from "./mobile-nav";
 import { Rail } from "./rail";
 import { SiteDate } from "./site-date";
 import { TopBar } from "./top-bar";
@@ -16,9 +17,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Suspense>
           }
         />
-        <main className="flex flex-col gap-6 px-8 py-6">
+        <main className="flex flex-col gap-4 px-4 py-5 pb-24 sm:gap-6 sm:px-6 sm:py-6 md:pb-6 lg:px-8">
           <MotionProvider>{children}</MotionProvider>
         </main>
+        <MobileNav />
       </div>
     </div>
   );

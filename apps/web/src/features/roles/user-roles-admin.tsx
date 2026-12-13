@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -29,8 +28,6 @@ import { useAssignUserRoles, useRoles, useUserRoles } from "./queries";
 
 export function UserRolesAdmin() {
   const t = useTranslations("roles");
-  const tNav = useTranslations("nav");
-  const tSys = useTranslations("system");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
   const { push } = useToast();
@@ -156,18 +153,6 @@ export function UserRolesAdmin() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
-          <span>{tNav("system")}</span>
-          {activeProject?.code ? (
-            <>
-              <span>/</span>
-              <span className="num font-mono">{activeProject.code}</span>
-            </>
-          ) : null}
-        </div>
-        <PageHeader title={tSys("users")} subtitle={t("userRolesTitle")} />
-      </div>
       <Card className="space-y-4 p-5">
         <h2 className="text-h2 text-foreground">{t("userRolesTitle")}</h2>
         {roleError ? <InfoBanner tone="danger">{roleError}</InfoBanner> : null}

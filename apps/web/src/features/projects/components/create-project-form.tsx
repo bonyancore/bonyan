@@ -50,7 +50,7 @@ export function CreateProjectForm() {
         : null;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-3xl space-y-6">
       <PageHeader
         title={msg("title")}
         subtitle={msg("subtitle")}
@@ -59,7 +59,7 @@ export function CreateProjectForm() {
       <Card className="p-6">
         <form onSubmit={handleSubmit} className="space-y-5">
           {errorMessage ? (
-            <div className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-3 text-sm text-[var(--danger)]">
+            <div className="rounded-lg bg-danger-100 px-4 py-3 text-ui text-danger-900">
               {errorMessage}
             </div>
           ) : null}

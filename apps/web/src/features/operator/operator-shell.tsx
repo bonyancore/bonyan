@@ -104,7 +104,7 @@ export function OperatorShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="bg-blueprint flex min-h-dvh">
-      <aside className="sticky top-0 flex h-dvh w-22 shrink-0 flex-col items-center gap-4 bg-sidebar py-5">
+      <aside className="sticky top-0 hidden h-dvh w-22 shrink-0 flex-col items-center gap-4 bg-sidebar py-5 md:flex">
         <Link
           href="/operator/tenants"
           aria-label={t("consoleTitle")}
@@ -147,14 +147,16 @@ export function OperatorShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-14 items-center justify-between gap-4 border-b bg-card px-6">
-          <div className="flex items-center gap-3">
-            <span className="font-semibold text-foreground">{session.email}</span>
-            {session.roles.map((role) => (
-              <StatusChip key={role} tone="primary">
-                {role}
-              </StatusChip>
-            ))}
+        <header className="flex min-h-14 items-center justify-between gap-3 border-b bg-card px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="truncate font-semibold text-foreground">{session.email}</span>
+            <span className="hidden items-center gap-2 sm:flex">
+              {session.roles.map((role) => (
+                <StatusChip key={role} tone="primary">
+                  {role}
+                </StatusChip>
+              ))}
+            </span>
           </div>
 
           <div className="flex items-center gap-3">
@@ -173,7 +175,30 @@ export function OperatorShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex flex-col gap-6 px-8 py-6">{children}</main>
+        <nav
+          aria-label={t("consoleTitle")}
+          className="flex items-stretch gap-1 overflow-x-auto border-b bg-card px-2 md:hidden"
+        >
+          {OPERATOR_NAV.map(({ key, href, icon: Icon }) => {
+            const active = pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <Link
+                key={key}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-caption font-medium text-ink-700 transition-colors hover:text-foreground",
+                  active && "border-primary font-semibold text-primary",
+                )}
+              >
+                <Icon size={16} strokeWidth={1.6} />
+                {t(key)}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <main className="flex flex-col gap-4 px-4 py-5 sm:gap-6 sm:px-8 sm:py-6">{children}</main>
       </div>
 
       <Dialog.Root open={reauthOpen} onOpenChange={setReauthOpen}>

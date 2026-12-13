@@ -6,10 +6,11 @@ import { useLocale, useTranslations } from "next-intl";
 import { Building2, Plus, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
+import { StatusChip } from "@/components/ui/status-chip";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useProjectsList } from "../queries";
+import { projectStatusTone } from "../status";
 
 const PROJECT_STATUSES = [
   "",
@@ -26,6 +27,7 @@ export function ProjectRegister() {
   const locale = useLocale();
   const isAr = locale === "ar";
   const t = useTranslations("projectRegister");
+  const tStatus = useTranslations("projectStatus");
   const { can } = useAuth();
   const canCreate = can("core.project.create");
 
@@ -44,7 +46,7 @@ export function ProjectRegister() {
   const nextCursor = query.data?.data?.nextCursor ?? null;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
       <PageHeader
         title={t("title")}
         subtitle={
@@ -156,13 +158,17 @@ export function ProjectRegister() {
                 href={`/${locale}/projects/${project.id}`}
                 className="block transition-transform hover:-translate-y-0.5"
               >
-                <Card className="flex h-full flex-col justify-between p-5 hover:border-[var(--brand)]">
+                <Card className="flex h-full flex-col justify-between p-5 transition-shadow hover:shadow-hover">
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-mono text-xs font-semibold text-[var(--brand)]">
                         {project.code}
                       </span>
-                      <Chip>{project.status}</Chip>
+                      <StatusChip tone={projectStatusTone(project.status)}>
+                        {tStatus.has(project.status as never)
+                          ? tStatus(project.status as never)
+                          : project.status}
+                      </StatusChip>
                     </div>
                     <h3 className="mt-2 text-base font-semibold text-[var(--ink)]">
                       {isAr ? project.nameAr : project.nameEn || project.nameAr}

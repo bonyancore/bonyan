@@ -5,6 +5,8 @@ import { Chip } from "@/components/ui/chip";
 import { Board } from "@/features/tasks/board";
 import { getBoard } from "@/features/tasks/queries";
 
+export const instant = false;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("nav");
   return { title: t("tasks") };

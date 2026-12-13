@@ -64,7 +64,7 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
         : null);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
       <PageHeader
         title={t("title")}
         subtitle={
@@ -77,7 +77,7 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
       <Card className="p-5">
         <form onSubmit={handleAssign} className="space-y-4">
           {errorMessage ? (
-            <div className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-3 text-sm text-[var(--danger)]">
+            <div className="rounded-lg bg-danger-100 px-4 py-3 text-ui text-danger-900">
               {errorMessage}
             </div>
           ) : null}

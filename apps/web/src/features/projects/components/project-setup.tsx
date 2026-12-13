@@ -5,7 +5,7 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { CheckCircle2, Circle, RefreshCw, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
+import { StatusChip } from "@/components/ui/status-chip";
 import { PageHeader } from "@/components/shell/page-header";
 import {
   useProjectReadiness,
@@ -30,7 +30,7 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
   const readiness = readinessQuery.data?.data;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
       <PageHeader
         title={t("title")}
         subtitle={t("subtitle")}
@@ -72,7 +72,9 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
                 {readiness.canActivate ? t("readyForActivation") : t("incompleteRequirements")}
               </p>
             </div>
-            <Chip>{readiness.canActivate ? "READY" : "NOT_READY"}</Chip>
+            <StatusChip tone={readiness.canActivate ? "ok" : "warn"}>
+              {readiness.canActivate ? "READY" : "NOT_READY"}
+            </StatusChip>
           </div>
           {readiness.checks && readiness.checks.length > 0 ? (
             <ul className="mt-4 space-y-1.5 text-xs">

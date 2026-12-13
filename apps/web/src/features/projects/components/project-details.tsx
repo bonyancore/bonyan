@@ -6,9 +6,11 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, CheckCircle2, Layers, Package, Settings2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
+import { Field, Input } from "@/components/ui/field";
+import { StatusChip } from "@/components/ui/status-chip";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
+import { projectStatusTone } from "../status";
 import { useProjectDetails } from "../queries";
 import { useProjectLifecycle, useUpdateProject } from "../mutations";
 
@@ -16,6 +18,7 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
   const locale = useLocale();
   const isAr = locale === "ar";
   const t = useTranslations("projectDetails");
+  const tStatus = useTranslations("projectStatus");
   const { can } = useAuth();
   const canManage = can("core.project.manage");
 
@@ -32,7 +35,7 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
 
   if (query.isLoading) {
     return (
-      <div className="space-y-4 p-6">
+      <div className="space-y-4">
         <Card className="h-24 animate-pulse" />
         <Card className="h-48 animate-pulse" />
       </div>
@@ -41,9 +44,9 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
 
   if (query.isError || !project) {
     return (
-      <div className="p-6">
+      <>
         <Card className="p-8 text-center">
-          <p className="text-sm text-[var(--danger)]">
+          <p className="text-ui text-danger-700">
             {query.error instanceof Error
               ? query.error.message
               : isAr
@@ -54,9 +57,13 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
             {t("retry")}
           </Button>
         </Card>
-      </div>
+      </>
     );
   }
+
+  const statusLabel = tStatus.has(project.status as never)
+    ? tStatus(project.status as never)
+    : project.status;
 
   const startEdit = () => {
     setNameAr(project.nameAr);
@@ -77,13 +84,13 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
       <PageHeader
         title={isAr ? project.nameAr : project.nameEn || project.nameAr}
         subtitle={`${project.code} · ${project.projectType} · ${project.contractCurrency}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Chip>{project.status}</Chip>
+            <StatusChip tone={projectStatusTone(project.status)}>{statusLabel}</StatusChip>
             {canManage && project.status === "DRAFT" ? (
               <Button
                 size="sm"
@@ -105,26 +112,20 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
       {isEditing ? (
         <Card className="p-5 space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">
-                {t("nameArabic")}
-              </span>
-              <input
+            <Field id="project-name-ar" label={t("nameArabic")} required>
+              <Input
+                id="project-name-ar"
                 value={nameAr}
                 onChange={(e) => setNameAr(e.target.value)}
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3"
               />
-            </label>
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">
-                {t("nameEnglish")}
-              </span>
-              <input
+            </Field>
+            <Field id="project-name-en" label={t("nameEnglish")}>
+              <Input
+                id="project-name-en"
                 value={nameEn}
                 onChange={(e) => setNameEn(e.target.value)}
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3"
               />
-            </label>
+            </Field>
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
@@ -139,9 +140,9 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Link href={`/${locale}/projects/${projectId}/setup`}>
-          <Card className="p-5 hover:border-[var(--brand)] transition-colors">
+          <Card className="p-5 transition-shadow hover:shadow-hover">
             <div className="flex items-center justify-between">
-              <Settings2 className="h-5 w-5 text-[var(--brand)]" />
+              <Settings2 className="h-5 w-5 text-primary" />
               <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
             </div>
             <h3 className="mt-3 font-semibold text-[var(--ink)]">
@@ -154,9 +155,9 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
         </Link>
 
         <Link href={`/${locale}/projects/${projectId}/zones`}>
-          <Card className="p-5 hover:border-[var(--brand)] transition-colors">
+          <Card className="p-5 transition-shadow hover:shadow-hover">
             <div className="flex items-center justify-between">
-              <Layers className="h-5 w-5 text-[var(--brand)]" />
+              <Layers className="h-5 w-5 text-primary" />
               <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
             </div>
             <h3 className="mt-3 font-semibold text-[var(--ink)]">
@@ -169,9 +170,9 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
         </Link>
 
         <Link href={`/${locale}/projects/${projectId}/work-packages`}>
-          <Card className="p-5 hover:border-[var(--brand)] transition-colors">
+          <Card className="p-5 transition-shadow hover:shadow-hover">
             <div className="flex items-center justify-between">
-              <Package className="h-5 w-5 text-[var(--brand)]" />
+              <Package className="h-5 w-5 text-primary" />
               <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
             </div>
             <h3 className="mt-3 font-semibold text-[var(--ink)]">
@@ -184,9 +185,9 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
         </Link>
 
         <Link href={`/${locale}/projects/${projectId}/members`}>
-          <Card className="p-5 hover:border-[var(--brand)] transition-colors">
+          <Card className="p-5 transition-shadow hover:shadow-hover">
             <div className="flex items-center justify-between">
-              <Users className="h-5 w-5 text-[var(--brand)]" />
+              <Users className="h-5 w-5 text-primary" />
               <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
             </div>
             <h3 className="mt-3 font-semibold text-[var(--ink)]">
@@ -221,9 +222,9 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
             <dd className="mt-1 font-medium text-[var(--ink)]">{project.plannedEndDate ?? "—"}</dd>
           </div>
         </dl>
-        <div className="mt-4 flex items-center gap-2 text-xs text-[var(--ink-3)]">
-          <CheckCircle2 className="h-4 w-4 text-[var(--brand)]" />
-          <span>ETag: {etag ?? "—"}</span>
+        <div className="mt-4 flex items-center gap-2 text-caption text-muted-foreground">
+          <CheckCircle2 className="h-4 w-4 text-primary" aria-hidden />
+          <span className="num">ETag {etag ?? "—"}</span>
         </div>
       </Card>
     </div>
