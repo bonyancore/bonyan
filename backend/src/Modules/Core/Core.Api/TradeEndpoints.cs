@@ -5,6 +5,7 @@ using Construction.Core.Core.Application.Ports;
 using Construction.Modules;
 using Construction.Platform.Contracts.Identity;
 using Construction.Web.Errors;
+using Construction.Web.ETag;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -28,6 +29,45 @@ public static class TradeEndpoints
             .WithName("ListTrades")
             .WithSummary("List trades")
             .WithDescription("Lists the tenant's trade library. Filter: isEnabled. Requires core.trade.view permission.");
+
+        library.MapPost("/trades", async (
+                HttpContext http, ITradeService service, CreateTradeRequest request, CancellationToken ct) =>
+            {
+                if (!TryGetActor(http.User, out var actorId)) return Results.Forbid();
+
+                var result = await service.CreateTradeAsync(actorId, request, ct).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.CreatedWithETag(http, $"/api/v1/core/trades/{result.Value.Id}",
+                        result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.TradeManage)
+            .WithName("CreateTrade")
+            .WithSummary("Create a trade")
+            .WithDescription("Adds a trade to the tenant's library. The code must be unique. Requires core.trade.manage.");
+
+        library.MapPatch("/trades/{id:guid}", async (
+                HttpContext http, ITradeService service, IIfMatchAccessor ifMatch,
+                Guid id, UpdateTradeRequest request, CancellationToken ct) =>
+            {
+                if (!TryGetActor(http.User, out var actorId)) return Results.Forbid();
+
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
+                {
+                    return ifMatchError!;
+                }
+
+                var result = await service.UpdateTradeAsync(id, actorId, request, expectedRowVersion, ct)
+                    .ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(http, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.TradeManage)
+            .WithIfMatchRequired()
+            .WithName("UpdateTrade")
+            .WithSummary("Update a trade")
+            .WithDescription("Edits names, units, progress method, flags and sort order, and switches the trade on or off. The code cannot change. Requires core.trade.manage and If-Match.");
 
         library.MapGet("/trade-templates", async (ITradeService service, string? projectType, CancellationToken ct) =>
             {
@@ -209,6 +249,12 @@ public static class TradeEndpoints
 
         var result = await service.ChangeSetupStepAsync(projectId, actorId, step, action, reason, ct).ConfigureAwait(false);
         return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+    }
+
+    private static bool TryGetActor(ClaimsPrincipal user, out Guid actorId)
+    {
+        var claim = user.FindFirst(ClaimTypes.NameIdentifier) ?? user.FindFirst("sub");
+        return Guid.TryParse(claim?.Value, out actorId) && actorId != Guid.Empty;
     }
 
     private static IResult FromError(Construction.Kernel.Error error)

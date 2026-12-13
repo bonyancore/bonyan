@@ -34,10 +34,228 @@ internal sealed class TradeService(
 
         var rows = await trades.OrderBy(t => t.SortOrder).ThenBy(t => t.Code).ToListAsync(ct).ConfigureAwait(false);
 
-        return Result.Success<IReadOnlyList<TradeSummary>>([.. rows.Select(t => new TradeSummary(
-            t.Id, t.Code, t.NameAr, t.NameEn, t.PrimaryUnitCode, t.SecondaryUnitCode, t.TypicalMeasureText,
-            t.DefaultProgressMethod.ToDbValue(), t.IsTimeRelated, t.IsOptional, t.IsEnabled, t.SortOrder))]);
+        return Result.Success<IReadOnlyList<TradeSummary>>([.. rows.Select(ToSummary)]);
     }
+
+    public async Task<Result<TradeSummary>> CreateTradeAsync(
+        Guid actorId, CreateTradeRequest request, CancellationToken ct = default)
+    {
+        if (actorId == Guid.Empty)
+        {
+            return Fail(Error.Validation("core.actor_id_invalid", "Actor ID cannot be empty."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Code))
+        {
+            return Fail(Error.Validation(CoreErrorCodes.TradeCodeRequired, "Trade code is required."));
+        }
+
+        if (!tenantContext.HasTenant)
+        {
+            return Fail(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        if (!TryParseProgressMethod(request.DefaultProgressMethod, out var method, out var methodError))
+        {
+            return Fail(methodError);
+        }
+
+        var code = request.Code.Trim();
+        if (await db.Trades.AnyAsync(t => t.Code == code, ct).ConfigureAwait(false))
+        {
+            return Fail(DuplicateCode(code));
+        }
+
+        var unitError = await ValidateUnitsAsync(request.PrimaryUnitCode, request.SecondaryUnitCode, ct)
+            .ConfigureAwait(false);
+        if (unitError is not null)
+        {
+            return Fail(unitError);
+        }
+
+        try
+        {
+            var sortOrder = request.SortOrder
+                ?? (await db.Trades.Select(t => (int?)t.SortOrder).MaxAsync(ct).ConfigureAwait(false) ?? 0) + 1;
+
+            var trade = Trade.Create(
+                Guid.CreateVersion7(),
+                tenantContext.Current,
+                code,
+                request.NameAr,
+                request.NameEn,
+                request.PrimaryUnitCode,
+                method,
+                sortOrder,
+                secondaryUnitCode: request.SecondaryUnitCode,
+                isOptional: request.IsOptional,
+                isTimeRelated: request.IsTimeRelated,
+                typicalMeasureText: request.TypicalMeasureText);
+
+            var now = clock.UtcNow.UtcDateTime;
+            trade.CreatedAt = trade.UpdatedAt = now;
+            trade.CreatedBy = trade.UpdatedBy = actorId;
+
+            db.Trades.Add(trade);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+            return Result.Success(ToSummary(trade));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return Fail(Error.Validation(ex.Code, ex.Message));
+        }
+        catch (DbUpdateException)
+        {
+            return Fail(DuplicateCode(code));
+        }
+    }
+
+    public async Task<Result<TradeSummary>> UpdateTradeAsync(
+        Guid id, Guid actorId, UpdateTradeRequest request, uint? expectedRowVersion = null,
+        CancellationToken ct = default)
+    {
+        if (id == Guid.Empty)
+        {
+            return Fail(Error.Validation("core.trade_id_invalid", "Trade ID cannot be empty."));
+        }
+
+        if (!tenantContext.HasTenant)
+        {
+            return Fail(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var trade = await db.Trades.SingleOrDefaultAsync(t => t.Id == id, ct).ConfigureAwait(false);
+        if (trade is null)
+        {
+            return Fail(TradeNotFound());
+        }
+
+        if (expectedRowVersion.HasValue && trade.RowVersion != expectedRowVersion.Value)
+        {
+            return Fail(PreconditionFailed(trade.RowVersion));
+        }
+
+        if (!TryParseProgressMethod(request.DefaultProgressMethod, out var method, out var methodError))
+        {
+            return Fail(methodError);
+        }
+
+        var unitError = await ValidateUnitsAsync(request.PrimaryUnitCode, request.SecondaryUnitCode, ct)
+            .ConfigureAwait(false);
+        if (unitError is not null)
+        {
+            return Fail(unitError);
+        }
+
+        try
+        {
+            trade.UpdateDetails(
+                request.NameAr,
+                request.NameEn,
+                request.PrimaryUnitCode,
+                method,
+                request.SortOrder,
+                secondaryUnitCode: request.SecondaryUnitCode,
+                typicalMeasureText: request.TypicalMeasureText,
+                isTimeRelated: request.IsTimeRelated,
+                isOptional: request.IsOptional);
+
+            if (request.IsEnabled is { } enabled)
+            {
+                if (enabled)
+                {
+                    trade.Enable();
+                }
+                else
+                {
+                    trade.Disable();
+                }
+            }
+
+            trade.UpdatedAt = clock.UtcNow.UtcDateTime;
+            trade.UpdatedBy = actorId;
+
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Result.Success(ToSummary(trade));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return Fail(Error.Validation(ex.Code, ex.Message));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Fail(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                "The resource was modified concurrently. Refresh and retry with the latest ETag."));
+        }
+    }
+
+    private static TradeSummary ToSummary(Trade t) => new(
+        t.Id, t.Code, t.NameAr, t.NameEn, t.PrimaryUnitCode, t.SecondaryUnitCode, t.TypicalMeasureText,
+        t.DefaultProgressMethod.ToDbValue(), t.IsTimeRelated, t.IsOptional, t.IsEnabled, t.SortOrder,
+        t.RowVersion);
+
+    private static bool TryParseProgressMethod(string value, out ProgressMethod method, out Error error)
+    {
+        try
+        {
+            method = WorkPackageEnumExtensions.ParseProgressMethod(value);
+            error = null!;
+            return true;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            method = ProgressMethod.Quantity;
+            error = Error.Validation(CoreErrorCodes.ProgressMethodInvalid, "Invalid progress method.");
+            return false;
+        }
+    }
+
+    private async Task<Error?> ValidateUnitsAsync(
+        string primaryUnitCode, string? secondaryUnitCode, CancellationToken ct)
+    {
+        var primary = primaryUnitCode?.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(primary))
+        {
+            return Error.Validation(CoreErrorCodes.TradeUnitRequired, "A primary unit is required.");
+        }
+
+        if (!await db.Units.AnyAsync(u => u.Code == primary, ct).ConfigureAwait(false))
+        {
+            return Error.Validation(CoreErrorCodes.TradeUnitUnknown, $"Unit '{primary}' does not exist.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(secondaryUnitCode))
+        {
+            var secondary = secondaryUnitCode.Trim().ToLowerInvariant();
+            if (secondary == primary)
+            {
+                return Error.Validation(
+                    CoreErrorCodes.TradeUnitUnknown, "The secondary unit must differ from the primary unit.");
+            }
+
+            if (!await db.Units.AnyAsync(u => u.Code == secondary, ct).ConfigureAwait(false))
+            {
+                return Error.Validation(CoreErrorCodes.TradeUnitUnknown, $"Unit '{secondary}' does not exist.");
+            }
+        }
+
+        return null;
+    }
+
+    private static Result<TradeSummary> Fail(Error error) => Result.Failure<TradeSummary>(error);
+
+    private static Error DuplicateCode(string code) =>
+        Error.Conflict(CoreErrorCodes.TradeCodeDuplicate, $"Trade code '{code}' already exists.");
+
+    private static Error TradeNotFound() =>
+        Error.NotFound(CoreErrorCodes.TradeNotFound, "Trade not found.");
+
+    private static Error PreconditionFailed(uint currentRowVersion) =>
+        Error.PreconditionFailed(
+            "concurrency.precondition_failed",
+            $"The resource current version ({currentRowVersion}) does not match the supplied If-Match precondition.");
 
     public async Task<Result<IReadOnlyList<TemplateSummary>>> ListTemplatesAsync(
         string? projectType = null, CancellationToken ct = default)

@@ -8,6 +8,15 @@ public interface ITradeService
     Task<Result<IReadOnlyList<TradeSummary>>> ListTradesAsync(
         bool? isEnabled = null, CancellationToken ct = default);
 
+    /// <summary>Adds a tenant trade. The code must be unique inside the tenant.</summary>
+    Task<Result<TradeSummary>> CreateTradeAsync(
+        Guid actorId, CreateTradeRequest request, CancellationToken ct = default);
+
+    /// <summary>Edits a tenant trade. The code cannot change (BR-COR-30).</summary>
+    Task<Result<TradeSummary>> UpdateTradeAsync(
+        Guid id, Guid actorId, UpdateTradeRequest request, uint? expectedRowVersion = null,
+        CancellationToken ct = default);
+
     Task<Result<IReadOnlyList<TemplateSummary>>> ListTemplatesAsync(
         string? projectType = null, CancellationToken ct = default);
 
