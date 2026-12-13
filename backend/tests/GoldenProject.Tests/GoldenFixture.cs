@@ -85,7 +85,8 @@ public sealed class GoldenFixture : IAsyncLifetime
                 var configuration = new ConfigurationBuilder()
                     .AddInMemoryCollection(new Dictionary<string, string?>
                     {
-                        ["ConnectionStrings:Default"] = ConnectionAs("app", "app_dev_pw")
+                        ["ConnectionStrings:Default"] = ConnectionAs("app", "app_dev_pw"),
+                        ["Modules:Reporting"] = "true"
                     })
                     .Build();
                 services.AddPlatformWorkerJobs(configuration, allowInMemoryStores: true);

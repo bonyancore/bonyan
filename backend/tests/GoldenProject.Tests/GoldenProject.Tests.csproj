@@ -33,6 +33,9 @@
     <ProjectReference Include="..\..\src\Modules\Docs\Docs.Infrastructure\Docs.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Platform\Platform.Contracts\Platform.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Modules\Platform\Platform.Infrastructure\Platform.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Reporting\Reporting.Contracts\Reporting.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Reporting\Reporting.Core\Reporting.Core.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Reporting\Reporting.Infrastructure\Reporting.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

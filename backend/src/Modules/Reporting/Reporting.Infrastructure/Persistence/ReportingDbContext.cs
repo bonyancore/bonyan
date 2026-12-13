@@ -37,15 +37,15 @@ public sealed class ReportingDbContext(DbContextOptions<ReportingDbContext> opti
         {
             b.ToTable("exception_rules", Schema);
             b.HasKey(x => new { x.TenantId, x.RuleCode });
-            b.Property(x => x.Threshold1).HasColumnType("numeric(18,4)");
-            b.Property(x => x.Threshold2).HasColumnType("numeric(18,4)");
+            b.Property(x => x.Threshold1).HasColumnName("threshold_1").HasColumnType("numeric(18,4)");
+            b.Property(x => x.Threshold2).HasColumnName("threshold_2").HasColumnType("numeric(18,4)");
         });
         modelBuilder.Entity<ExceptionRuleOverrideRow>(b =>
         {
             b.ToTable("exception_rule_overrides", Schema);
             b.HasKey(x => new { x.TenantId, x.ProjectId, x.RuleCode });
-            b.Property(x => x.Threshold1).HasColumnType("numeric(18,4)");
-            b.Property(x => x.Threshold2).HasColumnType("numeric(18,4)");
+            b.Property(x => x.Threshold1).HasColumnName("threshold_1").HasColumnType("numeric(18,4)");
+            b.Property(x => x.Threshold2).HasColumnName("threshold_2").HasColumnType("numeric(18,4)");
         });
         modelBuilder.Entity<ReportingException>(b =>
         {
