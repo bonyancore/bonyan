@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using Construction.Cost.Contracts.Queries;
 using Construction.GoldenProject.Tests.Seed;
+using Construction.GoldenProject.Tests.Support;
 using Construction.Kernel.Tenancy;
 using Construction.Planning.Contracts.Dtos;
 using Construction.Platform.Contracts.Identity;
@@ -60,6 +62,15 @@ public sealed class GoldenBaselineTests(GoldenFixture fixture)
         Assert.Equal(50m, await PlannedAsync(manager, golden.ProjectId, halfway, golden.PlumbingWorkPackageId));
         Assert.InRange((await PlannedAsync(manager, golden.ProjectId, halfway, null))!.Value, 45m, 55m);
 
+        // Cost received the curve: PV is half of the plumbing budget, and nothing was spent yet.
+        await OutboxDrain.RunAsync(fixture.Factory.Services);
+        var position = Assert.Single(await CostPositionAsync(golden, halfway));
+        Assert.Equal(GoldenData.PlumbingBac, position.Budget);
+        Assert.Equal(50m, position.PlannedPercent);
+        Assert.Equal(GoldenData.PlumbingBac / 2, position.Pv);
+        Assert.Null(position.Committed);
+        Assert.Null(position.Cpi);
+
         var revision = await SendAsync<BaselineDto>(manager, HttpMethod.Post,
             $"{Api}/projects/{golden.ProjectId}/baselines", new CreateBaselineRequest("Second"));
         Assert.Equal(2, revision.Version);
@@ -88,6 +99,14 @@ public sealed class GoldenBaselineTests(GoldenFixture fixture)
                 new AddProjectMemberRequest(golden.Users[role]));
             Assert.True(added.IsSuccess, added.IsFailure ? added.Error.Code : string.Empty);
         }
+    }
+
+    private async Task<IReadOnlyList<WorkPackageCostPosition>> CostPositionAsync(GoldenTenant golden, DateOnly asOf)
+    {
+        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantSetter>()
+            .BeginScope(TenantId.From(golden.TenantId));
+        return await scope.ServiceProvider.GetRequiredService<ICostPositionQuery>().GetAsync(golden.ProjectId, asOf);
     }
 
     private static async Task<Guid> AddTaskAsync(HttpClient client, Guid scheduleId, Guid workPackageId, string code)

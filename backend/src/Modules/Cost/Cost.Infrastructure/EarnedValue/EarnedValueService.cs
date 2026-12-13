@@ -315,7 +315,8 @@ internal sealed class EarnedValueService(
             .SumAsync(cancellationToken)
             .ConfigureAwait(false) ?? 0m;
 
-        var value = EarnedValueProjection.Calculate(bac, null, actualPercent, accruedCost);
+        var plannedPercent = await PlannedPercentAsync(query, lines, bac, cancellationToken).ConfigureAwait(false);
+        var value = EarnedValueProjection.Calculate(bac, plannedPercent, actualPercent, accruedCost);
         var currency = await baseCurrency.GetAsync(cancellationToken).ConfigureAwait(false) ?? budget.Currency;
         // A snapshot names the progress record it used only when exactly one verified point
         // contributed; a project-level figure that summed several points names none, rather than
@@ -332,6 +333,41 @@ internal sealed class EarnedValueService(
             single?.ProgressRecordId,
             single?.Version,
             value));
+    }
+
+    /// <summary>
+    /// Budget-weighted planned percent from the current baseline curve (BR-CST-31). Null when any
+    /// budgeted work package has no curve: a partial plan would understate PV.
+    /// </summary>
+    private async Task<decimal?> PlannedPercentAsync(
+        EarnedValueQuery query,
+        List<CostBudgetLine> lines,
+        decimal bac,
+        CancellationToken cancellationToken)
+    {
+        if (bac == 0m)
+        {
+            return null;
+        }
+
+        var curves = (await db.PlannedCurvePoints.AsNoTracking()
+                .Where(point => point.ProjectId == query.ProjectId && point.IsCurrent)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .ToLookup(point => point.WorkPackageId);
+
+        var planned = 0m;
+        foreach (var group in lines.GroupBy(line => line.WorkPackageId))
+        {
+            if (WpPlannedCurvePoint.At(curves[group.Key], query.StatusDate) is not { } percent)
+            {
+                return null;
+            }
+
+            planned += group.Sum(line => line.TotalAmount) * percent;
+        }
+
+        return decimal.Round(planned / bac, 8, MidpointRounding.AwayFromZero);
     }
 
     private Task<EarnedValueSnapshot?> FindSnapshotAsync(
