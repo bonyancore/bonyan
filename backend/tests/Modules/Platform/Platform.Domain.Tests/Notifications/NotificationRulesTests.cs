@@ -1,4 +1,5 @@
 using Xunit;
+using Construction.Platform.Core.Application.Notifications;
 using Construction.Platform.Core.Domain.Notifications;
 
 namespace Construction.Platform.Domain.Tests.Notifications;
@@ -119,6 +120,43 @@ public sealed class NotificationRulesTests
         Assert.True(NotificationRules.DedupeApplies(now.AddHours(-1), now, isRead: false));
         Assert.False(NotificationRules.DedupeApplies(now.AddHours(-25), now, isRead: false));
         Assert.False(NotificationRules.DedupeApplies(now.AddHours(-1), now, isRead: true));
+    }
+
+    [Theory]
+    [InlineData("missing_template", true)]
+    [InlineData("invalid_parameters", true)]
+    [InlineData("recipient_not_found", true)]
+    [InlineData("provider_unavailable", false)]
+    [InlineData("send_failed", false)]
+    [InlineData(null, false)]
+    public void IsPermanentFailure_matches_only_terminal_classes(string? errorClass, bool permanent)
+    {
+        Assert.Equal(permanent, NotificationRules.IsPermanentFailure(errorClass));
+    }
+
+    [Fact]
+    public void NotificationResult_invalid_is_a_failure_and_never_transient()
+    {
+        var result = NotificationResult.Invalid(
+            "platform.notification_template_invalid", "invalid_template");
+
+        Assert.True(result.IsFailure);
+        Assert.False(result.HasTransientFailure);
+        Assert.Equal(NotificationOutcome.Invalid, result.Outcome);
+    }
+
+    [Fact]
+    public void NotificationResult_transient_failure_is_retried_by_the_outbox()
+    {
+        var result = new NotificationResult(
+            NotificationOutcome.Failed,
+            0,
+            0,
+            0,
+            [new NotificationFailure(null, "platform.notification_send_failed", "send_failed", Permanent: false)]);
+
+        Assert.True(result.IsFailure);
+        Assert.True(result.HasTransientFailure);
     }
 
     [Fact]

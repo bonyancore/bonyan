@@ -40,6 +40,20 @@ public static partial class NotificationRules
     public static bool ChannelAllowed(bool isMandatory, bool preferenceEnabled) =>
         isMandatory || preferenceEnabled;
 
+    /// <summary>
+    /// Failure classes that never succeed on retry (PLT-209 §13): a missing template, an invalid
+    /// payload or an unknown recipient address is retried only by a new decision, not by the worker.
+    /// </summary>
+    private static readonly string[] PermanentFailureClasses =
+    [
+        "missing_template", "invalid_template", "invalid_parameters", "invalid_payload",
+        "recipient_not_found", "invalid_recipient", "invalid_email", "unauthorized_recipient"
+    ];
+
+    public static bool IsPermanentFailure(string? errorClass) =>
+        errorClass is not null &&
+        PermanentFailureClasses.Contains(errorClass, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>+1 min, +10 min, +1 h, then terminal (BR-PLT-115).</summary>
     public static (TimeSpan Delay, bool Terminal) RetrySchedule(int attempt) =>
         attempt switch
