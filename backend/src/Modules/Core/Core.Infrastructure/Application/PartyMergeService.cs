@@ -304,7 +304,11 @@ internal sealed class PartyMergeService(
         foreach (var participant in _participants)
             await participant.UndoAsync(context, ct).ConfigureAwait(false);
 
-        await outbox.PublishAsync(new PartyUpdatedV1(from.Id, from.PartyNo, from.Status.ToDbValue()),
+        await outbox.PublishAsync(new PartyUpdatedV1(
+                from.Id, from.PartyNo, from.Status.ToDbValue(),
+                ChangedFields: ["status"],
+                Roles: [.. from.Roles.Select(r => r.Role.ToDbValue()).Distinct().Order(StringComparer.Ordinal)],
+                QualificationStatuses: [.. from.Roles.Select(r => r.QualificationStatus.ToDbValue()).Distinct().Order(StringComparer.Ordinal)]),
             actorId: actorId, cancellationToken: ct).ConfigureAwait(false);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         await tx.CommitAsync(ct).ConfigureAwait(false);

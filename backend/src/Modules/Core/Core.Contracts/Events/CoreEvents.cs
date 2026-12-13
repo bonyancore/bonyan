@@ -10,11 +10,14 @@ public sealed record PartyCreatedV1(
 
 [EventType("core.party.updated.v1")]
 public sealed record PartyUpdatedV1(
-    Guid PartyId, string PartyNo, string Status) : IIntegrationEvent;
+    Guid PartyId, string PartyNo, string Status,
+    string[]? ChangedFields = null, string[]? Roles = null,
+    string[]? QualificationStatuses = null) : IIntegrationEvent;
 
 [EventType("core.party.blocked.v1")]
 public sealed record PartyBlockedV1(
-    Guid PartyId, string Scope, string ReasonCode) : IIntegrationEvent;
+    Guid PartyId, string Scope, string ReasonCode,
+    DateTimeOffset? BlockedAt = null) : IIntegrationEvent;
 
 [EventType("core.party.unblocked.v1")]
 public sealed record PartyUnblockedV1(Guid PartyId, DateTimeOffset UnblockedAt) : IIntegrationEvent;
