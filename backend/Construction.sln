@@ -151,6 +151,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cash.Integration.Tests", "t
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Architecture.Tests", "tests\Architecture.Tests\Architecture.Tests.csproj", "{41C00024-26A7-4C2F-9AD7-3A9C3A791FF5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoldenProject.Tests", "tests\GoldenProject.Tests\GoldenProject.Tests.csproj", "{C776E75F-E784-42B3-BEEF-27E15EC0217A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -797,6 +799,18 @@ Global
 		{41C00024-26A7-4C2F-9AD7-3A9C3A791FF5}.Release|x64.Build.0 = Release|Any CPU
 		{41C00024-26A7-4C2F-9AD7-3A9C3A791FF5}.Release|x86.ActiveCfg = Release|Any CPU
 		{41C00024-26A7-4C2F-9AD7-3A9C3A791FF5}.Release|x86.Build.0 = Release|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Debug|x64.Build.0 = Debug|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Debug|x86.Build.0 = Debug|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Release|x64.ActiveCfg = Release|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Release|x64.Build.0 = Release|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Release|x86.ActiveCfg = Release|Any CPU
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -873,5 +887,6 @@ Global
 		{B7925887-9C8E-4C6E-9C70-A71B01A232AA} = {BECABDB3-A383-1A19-CD70-123812C4B2F2}
 		{6E23E21C-4CED-49C4-9C22-289BB026F8F1} = {BECABDB3-A383-1A19-CD70-123812C4B2F2}
 		{41C00024-26A7-4C2F-9AD7-3A9C3A791FF5} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{C776E75F-E784-42B3-BEEF-27E15EC0217A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

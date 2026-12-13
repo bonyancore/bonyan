@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { OnlineStatus } from "./online-status";
 import { SearchBox } from "./search-box";
 
-const segment = "flex flex-col justify-center border-e px-5 py-1.5";
+const segment = "flex flex-col justify-center border-e px-3 py-1.5 sm:px-5";
 const label = "text-micro font-medium text-ink-600";
 const value = "text-sm font-semibold";
 
@@ -28,7 +28,7 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
 
   return (
     <header className="flex min-h-14 items-stretch border-b bg-card">
-      <div className={cn(segment, "relative items-start text-start transition-colors hover:bg-accent")}>
+      <div className={cn(segment, "relative min-w-0 flex-1 items-start text-start transition-colors hover:bg-accent lg:flex-none")}>
         <span className={label}>{t("project")}</span>
         {projects.length > 1 ? (
           <div className="relative flex items-center gap-1">
@@ -57,23 +57,23 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
           <span className={cn(value, "flex items-center gap-1")}>{activeName}</span>
         )}
       </div>
-      <SearchBox className={segment} />
+      <SearchBox className={cn(segment, "hidden sm:flex")} />
       <span className="flex-1" />
-      <div className={segment}>
+      <div className={cn(segment, "hidden lg:flex")}>
         <span className={label}>{t("code")}</span>
         <span className={cn(value, "num")}>{activeProject?.code ?? "—"}</span>
       </div>
-      <div className={segment}>
+      <div className={cn(segment, "hidden sm:flex")}>
         <span className={label}>{t("date")}</span>
         {dateSlot}
       </div>
-      <div className={segment}>
+      <div className={cn(segment, "hidden xl:flex")}>
         <OnlineStatus />
       </div>
       <div className="flex items-center gap-2 px-3">
         <NotificationBell />
       </div>
-      <div className="flex items-center px-5">
+      <div className="flex items-center px-3 sm:px-5">
         <LocaleSwitcher />
       </div>
     </header>

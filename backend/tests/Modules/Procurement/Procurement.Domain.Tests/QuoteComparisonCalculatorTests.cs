@@ -159,6 +159,41 @@ public sealed class QuoteComparisonCalculatorTests
         Assert.Equal(QuoteExclusionReason.PartialQuantity, Assert.Single(result.Lines).ExclusionReason);
     }
 
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(106, true)]
+    public void Compute_ComparesRecentPricePerMaterialLine(int firstLinePrice, bool expectedAlert)
+    {
+        var supplierId = Guid.NewGuid();
+        var rfq = Rfq.Create(Guid.NewGuid(), Construction.Kernel.Tenancy.TenantId.New(), "RFQ-003",
+            Guid.NewGuid(), "Two materials", Now.AddDays(1), Today.AddDays(10), null, Guid.NewGuid(), Now,
+            [
+                new RfqLineInput(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Cement", 10m, "BAG"),
+                new RfqLineInput(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Steel", 5m, "KG")
+            ]);
+        var firstLineId = rfq.Lines[0].Id;
+        var secondLineId = rfq.Lines[1].Id;
+        var quote = Quote.Capture(Guid.NewGuid(), rfq.TenantId, "Q-RECENT", rfq.Id, supplierId, null,
+            QuoteChannel.Email, "EGP", 1m, Today, Today.AddDays(10), 0, 0m, 0m, 0m, 0m, 0m,
+            false, null, null,
+            [
+                new QuoteLineInput(firstLineId, 10m, firstLinePrice, 0m, 0m, QuoteSpecMatch.Match, 1),
+                new QuoteLineInput(secondLineId, 5m, 150m, 0m, 0m, QuoteSpecMatch.Match, 1)
+            ]);
+        var recentPrices = new Dictionary<Guid, decimal>
+        {
+            [firstLineId] = 100m,
+            [secondLineId] = 200m
+        };
+
+        var result = QuoteComparisonCalculator.Compute(
+            rfq, [quote],
+            new Dictionary<Guid, SupplierComparisonFacts> { [supplierId] = new(false, null) },
+            0m, null, Today, recentUnitPriceByRfqLineId: recentPrices);
+
+        Assert.Equal(expectedAlert, Assert.Single(result.Lines).PriceAboveRecent);
+    }
+
     private static (Rfq Rfq, Guid LineId, Guid Supplier1, Guid Supplier2) CreateRfq()
     {
         var rfq = Rfq.Create(Guid.NewGuid(), Construction.Kernel.Tenancy.TenantId.New(), "RFQ-001", Guid.NewGuid(),

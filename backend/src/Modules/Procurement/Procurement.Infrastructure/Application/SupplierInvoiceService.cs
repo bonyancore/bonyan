@@ -3,11 +3,13 @@ using Construction.Cost.Contracts.Periods;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
+using Construction.Persistence;
 using Construction.Platform.Contracts;
 using Construction.Procurement.Contracts;
 using Construction.Procurement.Contracts.Dtos;
 using Construction.Procurement.Contracts.Events;
 using Construction.Procurement.Core.Application.Ports;
+using Construction.Procurement.Core.Domain;
 using Construction.Procurement.Core.Domain.GoodsReceipts;
 using Construction.Procurement.Core.Domain.PurchaseOrders;
 using Construction.Procurement.Core.Domain.SupplierInvoices;
@@ -20,9 +22,9 @@ namespace Construction.Procurement.Infrastructure.Application;
 internal sealed class SupplierInvoiceService(
     ProcurementDbContext db,
     ITenantContext tenantContext,
+    IClock clock,
     IProcurementDocumentGateway? documents = null,
     ICostPeriodGuard? periodGuard = null,
-    IOutbox? outbox = null,
     IUnitConverter? units = null) : ISupplierInvoiceService
 {
     public async Task<Result<SupplierInvoiceDetails>> CreateAsync(Guid actorId, CreateSupplierInvoiceRequest request,
@@ -31,6 +33,8 @@ internal sealed class SupplierInvoiceService(
         if (!tenantContext.HasTenant) return TenantRequired<SupplierInvoiceDetails>();
         if (actorId == Guid.Empty || request is null || request.ProjectId == Guid.Empty || request.PurchaseOrderId == Guid.Empty)
             return Fail<SupplierInvoiceDetails>("supplier_invoice_input_invalid", "Invoice actor, project and purchase order are required.");
+        if (request.PrintedGrossAmount is null)
+            return Fail<SupplierInvoiceDetails>("supplier_invoice_printed_total_required", "The supplier's printed gross total is required for reconciliation.");
         var order = await db.PurchaseOrders.Include(item => item.Versions).ThenInclude(item => item.Lines)
             .AsNoTracking().SingleOrDefaultAsync(item => item.Id == request.PurchaseOrderId, ct).ConfigureAwait(false);
         if (order is null) return NotFound<SupplierInvoiceDetails>("purchase_order_not_found", "The purchase order was not found.");
@@ -39,7 +43,7 @@ internal sealed class SupplierInvoiceService(
             return Conflict<SupplierInvoiceDetails>("purchase_order_not_issued", "An invoice can only be registered against an issued purchase order.");
         if (request.ProjectId != order.ProjectId)
             return Fail<SupplierInvoiceDetails>("purchase_order_project_mismatch", "The purchase order belongs to a different project.");
-        if (request.Lines is null || request.Lines.Count == 0 || request.Lines.Any(line =>
+        if (request.Lines is not { Count: > 0 } || request.Lines.Any(line => line is null ||
                 !version.Lines.Any(poLine => poLine.Id == line.PurchaseOrderLineId && poLine.LineNo == line.PurchaseOrderLineNo)))
             return Fail<SupplierInvoiceDetails>("invoice_po_lines_invalid", "Every invoice line must reference a line in the current PO version.");
 
@@ -70,8 +74,18 @@ internal sealed class SupplierInvoiceService(
                 conversionFactor));
         }
 
+        var supplier = await db.SupplierProfiles.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.PartyId == order.SupplierId, ct).ConfigureAwait(false);
+        if (supplier is null)
+            return Conflict<SupplierInvoiceDetails>("supplier_profile_unavailable", "The supplier profile is unavailable.");
+        var paymentTermsCode = string.IsNullOrWhiteSpace(version.PaymentTermsCode)
+            ? supplier.PaymentTermsCode
+            : version.PaymentTermsCode;
+        var creditDays = string.IsNullOrWhiteSpace(version.PaymentTermsCode) && supplier.CreditDays.HasValue
+            ? supplier.CreditDays.Value
+            : version.CreditDays;
         var dueDateBase = request.InvoiceDate;
-        if (version.PaymentTermsCode?.EndsWith("_receipt", StringComparison.OrdinalIgnoreCase) == true)
+        if (paymentTermsCode?.EndsWith("_receipt", StringComparison.OrdinalIgnoreCase) == true)
         {
             var lastReceiptDate = await db.GoodsReceipts.Where(item => item.PurchaseOrderId == order.Id && item.Status == GoodsReceiptStatus.Posted)
                 .MaxAsync(item => (DateOnly?)item.ReceiptDate, ct).ConfigureAwait(false);
@@ -79,13 +93,13 @@ internal sealed class SupplierInvoiceService(
                 return Conflict<SupplierInvoiceDetails>("invoice_receipt_terms_without_receipt", "The PO payment terms start when goods are received, but no posted receipt exists yet.");
             dueDateBase = lastReceiptDate.Value;
         }
-        var dueDate = dueDateBase.AddDays(version.CreditDays);
+        var dueDate = dueDateBase.AddDays(creditDays);
         try
         {
             var invoice = SupplierInvoice.CreateDraft(Guid.CreateVersion7(), tenantContext.Current, order.ProjectId,
                 order.SupplierId, order.Id, version.Id, request.SupplierInvoiceNumber, request.InvoiceDate,
                 dueDate, request.Currency, request.DeductionAmount, request.Comment, actorId,
-                DateTimeOffset.UtcNow, normalizedLines);
+                clock.UtcNow, normalizedLines, request.PrintedGrossAmount);
             db.SupplierInvoices.Add(invoice);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(invoice));
@@ -131,15 +145,16 @@ internal sealed class SupplierInvoiceService(
     public async Task<Result<SupplierInvoiceDetails>> MatchAsync(Guid id, Guid actorId, CancellationToken ct = default)
     {
         if (!tenantContext.HasTenant) return TenantRequired<SupplierInvoiceDetails>();
-        if (outbox is null)
-            return DependencyMissing<SupplierInvoiceDetails>("Invoice matching requires the transactional outbox.");
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var invoice = await db.SupplierInvoices.Include(item => item.Lines).SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
         if (invoice is null) return NotFound<SupplierInvoiceDetails>("supplier_invoice_not_found", "The supplier invoice was not found.");
+        if (invoice.RegisteredAt is null && documents is null)
+            return DependencyMissing<SupplierInvoiceDetails>("Initial invoice registration requires Platform's supplier-invoice number series.");
         try
         {
             if (!await LockPurchaseOrderAsync(invoice.PurchaseOrderId, ct).ConfigureAwait(false))
                 return NotFound<SupplierInvoiceDetails>("purchase_order_not_found", "The invoice's purchase order was not found.");
+            var registeredAt = invoice.RegisteredAt ?? clock.UtcNow;
             var version = invoice.PurchaseOrderVersionId.HasValue
                 ? await db.PurchaseOrderVersions.Include(item => item.Lines).SingleOrDefaultAsync(item => item.Id == invoice.PurchaseOrderVersionId, ct).ConfigureAwait(false)
                 : null;
@@ -150,8 +165,10 @@ internal sealed class SupplierInvoiceService(
                 .GroupBy(line => line.PurchaseOrderLineId).Select(group => new { Id = group.Key, Delivered = group.Sum(line => line.DeliveredQty), Accepted = group.Sum(line => line.AcceptedQty) })
                 .ToDictionaryAsync(group => group.Id, ct).ConfigureAwait(false);
             var invoiced = await db.SupplierInvoices.Where(item => item.Id != invoice.Id && item.PurchaseOrderId == invoice.PurchaseOrderId &&
-                    item.Status != SupplierInvoiceStatus.Cancelled && item.Status != SupplierInvoiceStatus.Reversed)
-                .SelectMany(item => item.Lines).Where(line => lineIds.Contains(line.PurchaseOrderLineId))
+                    item.RegisteredAt < registeredAt && item.Status != SupplierInvoiceStatus.Cancelled &&
+                    item.Status != SupplierInvoiceStatus.Reversed)
+                .SelectMany(item => item.Lines).Where(line => lineIds.Contains(line.PurchaseOrderLineId) &&
+                    (line.MatchResult == InvoiceMatchLineResult.Matched || line.MatchResult == InvoiceMatchLineResult.WithinTolerance))
                 .GroupBy(line => line.PurchaseOrderLineId).Select(group => new { Id = group.Key, Qty = group.Sum(line => line.Quantity) })
                 .ToDictionaryAsync(group => group.Id, group => group.Qty, ct).ConfigureAwait(false);
             var poLines = version.Lines.ToDictionary(line => line.Id);
@@ -165,22 +182,25 @@ internal sealed class SupplierInvoiceService(
                     poLine.Quantity, receipt?.Delivered ?? 0m, receipt?.Accepted ?? 0m,
                     invoiced.GetValueOrDefault(line.PurchaseOrderLineId), line.Quantity,
                     poLine.UnitPrice * (1m - poLine.DiscountPct / 100m), line.UnitPrice,
-                    0m, 0m, 0m, 0m)));
+                    ProcurementToleranceDefaults.InvoiceQuantityPct,
+                    ProcurementToleranceDefaults.InvoicePricePct,
+                    ProcurementToleranceDefaults.InvoiceAmount,
+                    ProcurementToleranceDefaults.ReceiptOverDeliveryPct)));
             }
-            var number = documents is null
-                ? null
-                : await documents.AllocateDocumentNumberAsync(db.Database.GetDbConnection(), transaction.GetDbTransaction(), "PRC_SI", invoice.Id, ct).ConfigureAwait(false);
-            invoice.Match(number, version.Id, matches, actorId, DateTimeOffset.UtcNow);
+            var number = invoice.InvoiceNumber ?? await documents!.AllocateDocumentNumberAsync(
+                db.Database.GetDbConnection(), transaction.GetDbTransaction(), "PRC_SI", invoice.Id, ct).ConfigureAwait(false);
+            invoice.Match(number, version.Id, matches, actorId, registeredAt);
             var events = invoice.DrainIntegrationEvents();
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            var outbox = new EfOutboxWriter(db, tenantContext, clock);
             foreach (var evt in events)
             {
                 switch (evt)
                 {
-                    case SupplierInvoiceRegisteredV1 registered: outbox!.Publish(registered, invoice.ProjectId, actorId); break;
-                    case SupplierInvoiceMatchedV1 matched: outbox!.Publish(matched, invoice.ProjectId, actorId); break;
+                    case SupplierInvoiceRegisteredV1 registered: outbox.Publish(registered, invoice.ProjectId, actorId); break;
+                    case SupplierInvoiceMatchedV1 matched: outbox.Publish(matched, invoice.ProjectId, actorId); break;
                 }
             }
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(invoice));
         }
@@ -196,27 +216,115 @@ internal sealed class SupplierInvoiceService(
         }
     }
 
+    public async Task<Result<SupplierInvoiceDetails>> UpdateAsync(Guid id, Guid actorId,
+        UpdateSupplierInvoiceRequest request, CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant) return TenantRequired<SupplierInvoiceDetails>();
+        if (id == Guid.Empty || actorId == Guid.Empty || request is null ||
+            request.Lines is not { Count: > 0 } || request.DeductionAmount < 0m ||
+            request.PrintedGrossAmount is null)
+            return Fail<SupplierInvoiceDetails>("supplier_invoice_update_invalid", "Invoice, actor, valid deduction and at least one line are required.");
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        if (!await LockInvoiceAsync(id, ct).ConfigureAwait(false))
+            return NotFound<SupplierInvoiceDetails>("supplier_invoice_not_found", "The supplier invoice was not found.");
+        var invoice = await db.SupplierInvoices.Include(item => item.Lines)
+            .SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
+        if (invoice is null) return NotFound<SupplierInvoiceDetails>("supplier_invoice_not_found", "The supplier invoice was not found.");
+
+        var order = await db.PurchaseOrders.Include(item => item.Versions).ThenInclude(item => item.Lines)
+            .AsNoTracking().SingleOrDefaultAsync(item => item.Id == invoice.PurchaseOrderId, ct).ConfigureAwait(false);
+        var version = order?.Versions.SingleOrDefault(item => item.Id == invoice.PurchaseOrderVersionId)
+            ?? order?.Versions.SingleOrDefault(item => item.VersionNo == order.CurrentVersionNo);
+        if (order is null || version is null)
+            return Conflict<SupplierInvoiceDetails>("purchase_order_version_missing", "The invoice's purchase-order version is unavailable.");
+
+        var normalizedLines = new List<SupplierInvoiceLineInput>(request.Lines.Count);
+        foreach (var line in request.Lines)
+        {
+            if (line is null || !version.Lines.Any(poLine => poLine.Id == line.PurchaseOrderLineId && poLine.LineNo == line.PurchaseOrderLineNo))
+                return Fail<SupplierInvoiceDetails>("invoice_po_lines_invalid", "Every edited invoice line must reference a line in its original PO version.");
+            var poLine = version.Lines.Single(item => item.Id == line.PurchaseOrderLineId);
+            var originalUnit = line.UnitCode?.Trim().ToUpperInvariant() ?? string.Empty;
+            var targetUnit = poLine.UnitCode.Trim().ToUpperInvariant();
+            var conversionFactor = 1m;
+            if (!string.Equals(originalUnit, targetUnit, StringComparison.Ordinal))
+            {
+                if (units is null)
+                    return Result.Failure<SupplierInvoiceDetails>(Error.Failure("procurement.unit_converter_unavailable", "Invoice units cannot be converted safely without the Core unit converter."));
+                var converted = await units.ConvertAsync(1m, originalUnit, targetUnit, poLine.MaterialId, ct).ConfigureAwait(false);
+                if (converted.IsFailure) return Result.Failure<SupplierInvoiceDetails>(converted.Error);
+                conversionFactor = converted.Value;
+                if (conversionFactor <= 0m)
+                    return Fail<SupplierInvoiceDetails>("invoice_unit_conversion_invalid", "The invoice unit conversion factor must be positive.");
+            }
+            normalizedLines.Add(new SupplierInvoiceLineInput(line.PurchaseOrderLineId, line.PurchaseOrderLineNo,
+                line.Description, Math.Round(line.Quantity * conversionFactor, 4, MidpointRounding.AwayFromZero),
+                targetUnit, Math.Round(line.UnitPrice / conversionFactor, 4, MidpointRounding.AwayFromZero),
+                line.TaxRatePct, string.Equals(originalUnit, targetUnit, StringComparison.Ordinal) ? null : originalUnit,
+                conversionFactor));
+        }
+
+        try
+        {
+            invoice.ReplaceForRematch(request.DeductionAmount, request.Comment, normalizedLines, actorId,
+                clock.UtcNow, request.PrintedGrossAmount);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+            return Result.Success(ToDetails(invoice));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<SupplierInvoiceDetails>(Error.Validation(ex.Code, ex.Message));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<SupplierInvoiceDetails>(Error.PreconditionFailed("concurrency.precondition_failed", "The supplier invoice has changed."));
+        }
+    }
+
     public async Task<Result<SupplierInvoiceDetails>> DisputeAsync(Guid id, Guid actorId,
         DisputeSupplierInvoiceRequest request, CancellationToken ct = default)
     {
         if (!tenantContext.HasTenant) return TenantRequired<SupplierInvoiceDetails>();
-        if (outbox is null) return DependencyMissing<SupplierInvoiceDetails>("Invoice disputes require the transactional outbox.");
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var invoice = await db.SupplierInvoices.Include(item => item.Lines).SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
         if (invoice is null) return NotFound<SupplierInvoiceDetails>("supplier_invoice_not_found", "The supplier invoice was not found.");
         try
         {
-            invoice.Dispute(request?.Reason ?? string.Empty, actorId, DateTimeOffset.UtcNow);
+            invoice.Dispute(request?.Reason ?? string.Empty, actorId, clock.UtcNow);
             var events = invoice.DrainIntegrationEvents();
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            var outbox = new EfOutboxWriter(db, tenantContext, clock);
             foreach (var evt in events)
                 if (evt is SupplierInvoiceDisputedV1 disputed) outbox.Publish(disputed, invoice.ProjectId, actorId);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(invoice));
         }
         catch (DomainRuleViolation ex)
         { await transaction.RollbackAsync(ct).ConfigureAwait(false); return Result.Failure<SupplierInvoiceDetails>(Error.Validation(ex.Code, ex.Message)); }
     }
+
+    public Task<Result<SupplierInvoiceDetails>> PlaceOnHoldAsync(Guid id, Guid actorId,
+        SupplierInvoiceReasonRequest request, CancellationToken ct = default) =>
+        MutateInvoiceAsync(id, actorId, invoice => invoice.PlaceOnHold(request?.Reason ?? string.Empty, actorId, clock.UtcNow),
+            preventActivePayments: false, ct);
+
+    public Task<Result<SupplierInvoiceDetails>> ReleaseHoldAsync(Guid id, Guid actorId, CancellationToken ct = default) =>
+        MutateInvoiceAsync(id, actorId, invoice => invoice.ReleaseHold(actorId, clock.UtcNow),
+            preventActivePayments: false, ct);
+
+    public Task<Result<SupplierInvoiceDetails>> RejectAsync(Guid id, Guid actorId,
+        SupplierInvoiceReasonRequest request, CancellationToken ct = default) =>
+        MutateInvoiceAsync(id, actorId, invoice => invoice.Reject(request?.Reason ?? string.Empty, actorId, clock.UtcNow),
+            preventActivePayments: true, ct);
+
+    public Task<Result<SupplierInvoiceDetails>> CancelAsync(Guid id, Guid actorId,
+        SupplierInvoiceReasonRequest request, CancellationToken ct = default) =>
+        MutateInvoiceAsync(id, actorId, invoice => invoice.Cancel(request?.Reason ?? string.Empty, actorId, clock.UtcNow),
+            preventActivePayments: true, ct);
 
     public async Task<Result<SupplierInvoiceDetails>> SubmitAsync(Guid id, Guid actorId, CancellationToken ct = default)
     {
@@ -231,7 +339,7 @@ internal sealed class SupplierInvoiceService(
                 actorId, ProcurementDocumentTypes.SupplierInvoice, invoice.Id, invoice.ProjectId,
                 invoice.TotalAmount, invoice.Currency, ct).ConfigureAwait(false);
             if (approval.IsFailure) return Result.Failure<SupplierInvoiceDetails>(approval.Error);
-            invoice.SubmitForApproval(approval.Value, actorId, DateTimeOffset.UtcNow);
+            invoice.SubmitForApproval(approval.Value, actorId, clock.UtcNow);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(invoice));
@@ -243,8 +351,8 @@ internal sealed class SupplierInvoiceService(
     public async Task<Result<SupplierInvoiceDetails>> PostAsync(Guid id, Guid actorId, CancellationToken ct = default)
     {
         if (!tenantContext.HasTenant) return TenantRequired<SupplierInvoiceDetails>();
-        if (periodGuard is null || outbox is null)
-            return DependencyMissing<SupplierInvoiceDetails>("Invoice posting requires Cost period control and the transactional outbox.");
+        if (periodGuard is null)
+            return DependencyMissing<SupplierInvoiceDetails>("Invoice posting requires Cost period control.");
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var invoice = await db.SupplierInvoices.Include(item => item.Lines).SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
         if (invoice is null) return NotFound<SupplierInvoiceDetails>("supplier_invoice_not_found", "The supplier invoice was not found.");
@@ -252,11 +360,12 @@ internal sealed class SupplierInvoiceService(
         {
             if (!await periodGuard.IsOpenAsync(invoice.ProjectId, invoice.InvoiceDate, ct).ConfigureAwait(false))
                 return Conflict<SupplierInvoiceDetails>("period_closed", "The invoice date falls in a closed accounting period.");
-            invoice.Post(actorId, DateTimeOffset.UtcNow);
+            invoice.Post(actorId, clock.UtcNow);
             var events = invoice.DrainIntegrationEvents();
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            var outbox = new EfOutboxWriter(db, tenantContext, clock);
             foreach (var evt in events)
                 if (evt is SupplierInvoicePostedV1 posted) outbox.Publish(posted, invoice.ProjectId, actorId);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(invoice));
         }
@@ -272,10 +381,65 @@ internal sealed class SupplierInvoiceService(
         return locked is not null;
     }
 
+    private async Task<bool> LockInvoiceAsync(Guid invoiceId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.Current.Value;
+        var locked = await db.SupplierInvoices.FromSqlInterpolated(
+                $"SELECT * FROM procurement.supplier_invoices WHERE tenant_id = {tenantId} AND id = {invoiceId} FOR UPDATE")
+            .AsNoTracking().SingleOrDefaultAsync(ct).ConfigureAwait(false);
+        return locked is not null;
+    }
+
+    private async Task<Result<SupplierInvoiceDetails>> MutateInvoiceAsync(Guid id, Guid actorId,
+        Action<SupplierInvoice> change, bool preventActivePayments, CancellationToken ct)
+    {
+        if (!tenantContext.HasTenant) return TenantRequired<SupplierInvoiceDetails>();
+        if (id == Guid.Empty || actorId == Guid.Empty)
+            return Fail<SupplierInvoiceDetails>("supplier_invoice_identity_invalid", "Invoice and actor are required.");
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        if (!await LockInvoiceAsync(id, ct).ConfigureAwait(false))
+            return NotFound<SupplierInvoiceDetails>("supplier_invoice_not_found", "The supplier invoice was not found.");
+        var invoice = await db.SupplierInvoices.Include(item => item.Lines)
+            .SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
+        if (invoice is null) return NotFound<SupplierInvoiceDetails>("supplier_invoice_not_found", "The supplier invoice was not found.");
+        if (preventActivePayments && await db.Payments.AnyAsync(payment =>
+                payment.Allocations.Any(allocation => allocation.InvoiceId == id) &&
+                (payment.Status == Construction.Procurement.Core.Domain.Payments.PaymentStatus.Scheduled ||
+                 payment.Status == Construction.Procurement.Core.Domain.Payments.PaymentStatus.Released), ct).ConfigureAwait(false))
+            return Conflict<SupplierInvoiceDetails>("invoice_payment_scheduled", "Cancel or remove the invoice's pending payment allocation before rejecting or cancelling it.");
+        try
+        {
+            change(invoice);
+            var outbox = new EfOutboxWriter(db, tenantContext, clock);
+            foreach (var evt in invoice.DrainIntegrationEvents())
+            {
+                switch (evt)
+                {
+                    case SupplierInvoiceMatchedV1 matched: outbox.Publish(matched, invoice.ProjectId, actorId); break;
+                    case SupplierInvoiceDisputedV1 disputed: outbox.Publish(disputed, invoice.ProjectId, actorId); break;
+                }
+            }
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+            return Result.Success(ToDetails(invoice));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<SupplierInvoiceDetails>(Error.Validation(ex.Code, ex.Message));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<SupplierInvoiceDetails>(Error.PreconditionFailed("concurrency.precondition_failed", "The supplier invoice has changed."));
+        }
+    }
+
     private static SupplierInvoiceDetails ToDetails(SupplierInvoice item) => new(item.Id, item.InvoiceNumber,
         item.SupplierInvoiceNumber, item.ProjectId, item.SupplierId, item.PurchaseOrderId, item.PurchaseOrderVersionId,
         item.InvoiceDate, item.DueDate, item.Currency, item.SubtotalAmount, item.TaxAmount,
-        item.DeductionAmount, item.TotalAmount, item.AmountPaid, Snake(item.Status.ToString()), item.DisputeReason,
+        item.PrintedGrossAmount, item.DeductionAmount, item.TotalAmount, item.AmountPaid,
+        Snake(item.Status.ToString()), item.DisputeReason, item.HoldReason,
         item.RowVersion, item.Lines.OrderBy(line => line.LineNo).Select(line => new SupplierInvoiceLineDetails(
             line.Id, line.LineNo, line.PurchaseOrderLineId, line.PurchaseOrderLineNo, line.Description,
             line.Quantity, line.UnitCode, line.UnitPrice, line.OriginalUnitCode, line.ConversionFactor,

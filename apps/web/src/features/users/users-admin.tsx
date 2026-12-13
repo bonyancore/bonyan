@@ -3,8 +3,11 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
+import { SearchX, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -93,60 +96,173 @@ export function UsersAdmin() {
       ? user.fullNameAr ?? user.fullNameEn ?? user.email
       : user.fullNameEn ?? user.fullNameAr ?? user.email;
 
+  const columns: DataTableColumn<UserListItemDto>[] = [
+    {
+      key: "user",
+      header: t("colUser"),
+      render: (user) => (
+        <div className="min-w-0">
+          <div className="truncate font-medium text-foreground">{displayName(user)}</div>
+          <div className="num text-caption text-muted-foreground">
+            {t("createdAtLabel")}: {user.createdAt.slice(0, 10)}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "email",
+      header: t("colEmail"),
+      render: (user) => <span className="text-caption">{user.email}</span>,
+    },
+    {
+      key: "roles",
+      header: t("colRoles"),
+      render: (user) => (
+        <div className="flex flex-wrap gap-1.5">
+          {user.roles.length === 0 ? <span className="text-muted-foreground">—</span> : null}
+          {user.roles.map((role) => (
+            <StatusChip key={role} tone="neutral">
+              {role}
+            </StatusChip>
+          ))}
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: t("colStatus"),
+      render: (user) => (
+        <StatusChip tone={user.status.toLowerCase() === "active" ? "ok" : "neutral"}>
+          {user.status}
+        </StatusChip>
+      ),
+    },
+    {
+      key: "actions",
+      header: t("colActions"),
+      align: "end",
+      render: (user) =>
+        canManage ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => resend.mutate(user.id)}
+            disabled={resend.isPending}
+          >
+            {t("resendInvitation")}
+          </Button>
+        ) : null,
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <Card className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-h2 text-foreground">{t("usersListTitle")}</h2>
+        <Field id="user-search" label={t("searchUsers")} className="w-full sm:max-w-xs">
           <Input
-            aria-label={t("searchUsers")}
+            id="user-search"
+            type="search"
             placeholder={t("searchUsers")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="max-w-xs"
           />
-        </div>
+        </Field>
         {isError ? (
           <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => refetch()}>{t("retry")}</Button>}>
             {tErrors(resolveErrorKey(error))}
           </InfoBanner>
         ) : null}
-        <div className="divide-y divide-border rounded-md border border-border">
-          {isLoading ? (
-            <div className="px-4 py-3 text-caption text-muted-foreground">{t("loading")}</div>
-          ) : filtered.length === 0 ? (
-            <div className="px-4 py-3 text-caption text-muted-foreground">{t("emptyTitle")}</div>
-          ) : (
-            filtered.map((user) => (
-              <div key={user.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="font-medium text-foreground">{displayName(user)}</div>
-                  <div className="text-caption text-muted-foreground">{user.email}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {user.roles.map((role) => (
-                      <StatusChip key={role} tone="neutral">
-                        {role}
-                      </StatusChip>
+        {!isLoading && !isError && users.length === 0 ? (
+          <EmptyState
+            icon={<Users className="size-8" aria-hidden />}
+            title={t("usersEmptyTitle")}
+            description={t("usersEmptyDescription")}
+          />
+        ) : (
+          <>
+            <div className="space-y-3 md:hidden">
+              {isLoading
+                ? Array.from({ length: 3 }).map((_, index) => (
+                    <div key={index} className="h-24 animate-pulse rounded-md bg-sand-200" />
+                  ))
+                : filtered.length === 0
+                  ? null
+                  : filtered.map((user) => (
+                      <div
+                        key={user.id}
+                        className="space-y-2 rounded-md border border-border p-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="truncate font-medium text-foreground">
+                              {displayName(user)}
+                            </div>
+                            <div className="truncate text-caption text-muted-foreground">
+                              {user.email}
+                            </div>
+                          </div>
+                          <StatusChip
+                            tone={user.status.toLowerCase() === "active" ? "ok" : "neutral"}
+                          >
+                            {user.status}
+                          </StatusChip>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {user.roles.map((role) => (
+                            <StatusChip key={role} tone="neutral">
+                              {role}
+                            </StatusChip>
+                          ))}
+                        </div>
+                        {canManage ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => resend.mutate(user.id)}
+                            disabled={resend.isPending}
+                          >
+                            {t("resendInvitation")}
+                          </Button>
+                        ) : null}
+                      </div>
                     ))}
-                  </div>
-                  <div className="num text-caption text-muted-foreground">
-                    {t("createdAtLabel")}: {user.createdAt.slice(0, 10)}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusChip tone={user.status.toLowerCase() === "active" ? "ok" : "neutral"}>
-                    {user.status}
-                  </StatusChip>
-                  {canManage ? (
-                    <Button size="sm" variant="outline" onClick={() => resend.mutate(user.id)} disabled={resend.isPending}>
-                      {t("resendInvitation")}
-                    </Button>
-                  ) : null}
-                </div>
+            </div>
+            {!isLoading && filtered.length === 0 ? (
+              <EmptyState
+                icon={<SearchX className="size-8" aria-hidden />}
+                title={t("noMatchesTitle")}
+                description={t("noMatchesDescription")}
+                action={
+                  <Button variant="outline" onClick={() => setSearch("")}>
+                    {t("clearSearch")}
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="hidden md:block">
+                <DataTable
+                  columns={columns}
+                  rows={filtered}
+                  getRowKey={(user) => user.id}
+                  loading={isLoading}
+                  caption={t("usersListTitle")}
+                  emptyState={
+                    <EmptyState
+                      icon={<SearchX className="size-8" aria-hidden />}
+                      title={t("noMatchesTitle")}
+                      description={t("noMatchesDescription")}
+                      action={
+                        <Button variant="outline" onClick={() => setSearch("")}>
+                          {t("clearSearch")}
+                        </Button>
+                      }
+                    />
+                  }
+                />
               </div>
-            ))
-          )}
-        </div>
+            )}
+          </>
+        )}
       </Card>
 
       {canManage ? (

@@ -111,7 +111,7 @@ public class ProductionModuleDiscoveryTests
         Assert.Contains(typeof(PlatformDbContext), result.DeclaredDbContextTypes);
         Assert.Contains(typeof(PlatformDbContext), result.ResolvedDbContextTypes);
 
-        // 3. Platform tenant-scoped tables: PLT-106 (users, refresh_tokens) + PLT-107 (roles, role_permissions, role_limits, user_roles) + PLT-108 (project_members) + PLT-110 (tenant_module_entitlements, entitlement_history) + PLT-111 (user_invitations, intentionally added)
+        // 3. Platform tenant-scoped tables: PLT-106 (users, refresh_tokens) + PLT-107 (roles, role_permissions, role_limits, user_roles) + PLT-108 (project_members) + PLT-110 (tenant_module_entitlements, entitlement_history) + PLT-111 (user_invitations)
         // (Tenant is the root company aggregate; Permission, SectionCatalogItem, ModuleCatalogItem, PlanModuleDefault are global non-tenant catalogues)
         var platformTenantScopedTables = result.DiscoveredTenantScopedTables
             .Where(t => t.Schema == "platform")
