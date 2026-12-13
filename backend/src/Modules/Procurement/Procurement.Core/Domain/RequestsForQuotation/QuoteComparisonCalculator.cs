@@ -11,7 +11,7 @@ public sealed record QuoteComparisonWeights(decimal Cost = 70m, decimal LeadTime
     }
 }
 
-public sealed record SupplierComparisonFacts(bool IsBlocked, decimal? ReliabilityScore, decimal? RecentUnitPrice = null);
+public sealed record SupplierComparisonFacts(bool IsBlocked, decimal? ReliabilityScore);
 
 public sealed record QuoteComparisonLine(
     Guid QuoteId,
@@ -48,7 +48,8 @@ public static class QuoteComparisonCalculator
         decimal financingRateMonthlyPct,
         QuoteComparisonWeights? weights,
         DateOnly today,
-        IReadOnlySet<Guid>? includePartialQuoteIds = null)
+        IReadOnlySet<Guid>? includePartialQuoteIds = null,
+        IReadOnlyDictionary<Guid, decimal>? recentUnitPriceByRfqLineId = null)
     {
         ArgumentNullException.ThrowIfNull(rfq);
         ArgumentNullException.ThrowIfNull(quotes);
@@ -60,13 +61,14 @@ public static class QuoteComparisonCalculator
 
         var activeWeights = weights ?? new QuoteComparisonWeights();
         activeWeights.Validate();
-        if (supplierFacts.Values.Any(fact => fact.ReliabilityScore is < 0 or > 100 || fact.RecentUnitPrice < 0))
+        if (supplierFacts.Values.Any(fact => fact.ReliabilityScore is < 0 or > 100) ||
+            recentUnitPriceByRfqLineId?.Values.Any(price => price < 0m) == true)
             throw new DomainRuleViolation("procurement.comparison_supplier_facts_invalid", "Supplier scores and recent prices must be non-negative and scores cannot exceed 100.");
         var rfqLines = rfq.Lines.ToDictionary(line => line.Id);
         var results = quotes
             .Where(quote => quote.RfqId == rfq.Id && quote.IsCurrent)
             .Select(quote => CalculateLine(rfq, quote, rfqLines, supplierFacts, financingRateMonthlyPct, today,
-                includePartialQuoteIds?.Contains(quote.Id) == true))
+                includePartialQuoteIds?.Contains(quote.Id) == true, recentUnitPriceByRfqLineId))
             .ToArray();
         if (results.Length == 0)
             throw new DomainRuleViolation("procurement.no_quotes", "There are no current quotes for this RFQ.");
@@ -108,7 +110,8 @@ public static class QuoteComparisonCalculator
         IReadOnlyDictionary<Guid, SupplierComparisonFacts> supplierFacts,
         decimal financingRateMonthlyPct,
         DateOnly today,
-        bool includePartial)
+        bool includePartial,
+        IReadOnlyDictionary<Guid, decimal>? recentUnitPriceByRfqLineId)
     {
         if (quote.Lines.Any(line => !rfqLines.ContainsKey(line.RfqLineId)))
             throw new DomainRuleViolation("procurement.quote_line_reference_invalid", "The quote contains a line that is not part of its RFQ.");
@@ -119,7 +122,7 @@ public static class QuoteComparisonCalculator
             var price = quote.VatIncluded && line.VatRatePct > 0
                 ? line.UnitPrice / (1m + line.VatRatePct / 100m)
                 : line.UnitPrice;
-            return line.Quantity * price * (1m - line.DiscountPct / 100m);
+            return Round(line.Quantity * price * (1m - line.DiscountPct / 100m));
         }).ToArray();
         var landedInQuoteCurrency = Round(lineAmounts.Sum() + quote.TransportAmount + quote.OtherChargesAmount - quote.DiscountAmount);
         var landed = Round(landedInQuoteCurrency * quote.FxRate);
@@ -153,8 +156,19 @@ public static class QuoteComparisonCalculator
                      line.Quantity < requested.Quantity) && !includePartial)
             exclusion = QuoteExclusionReason.PartialQuantity;
 
-        var priceAboveRecent = supplier?.RecentUnitPrice is > 0 && quote.Lines.Any(line =>
-            line.UnitPrice > supplier.RecentUnitPrice.Value * (1m + PriceAboveRecentPct / 100m));
+        var priceAboveRecent = quote.Lines.Any(line =>
+        {
+            if (recentUnitPriceByRfqLineId is null ||
+                !recentUnitPriceByRfqLineId.TryGetValue(line.RfqLineId, out var recentUnitPrice) ||
+                recentUnitPrice <= 0m)
+                return false;
+
+            var netUnitPrice = quote.VatIncluded && line.VatRatePct > 0m
+                ? line.UnitPrice / (1m + line.VatRatePct / 100m)
+                : line.UnitPrice;
+            var baseUnitPrice = Round(netUnitPrice * quote.FxRate);
+            return baseUnitPrice > recentUnitPrice * (1m + PriceAboveRecentPct / 100m);
+        });
 
         return new QuoteComparisonLine(quote.Id, landed, creditValue, advanceCost, effective, leadTime,
             reliability, null, null, null, null, exclusion, priceAboveRecent);

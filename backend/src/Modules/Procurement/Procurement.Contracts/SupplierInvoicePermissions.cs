@@ -8,4 +8,6 @@ public static class SupplierInvoicePermissions
     public const string Dispute = "procurement.supplier_invoice.dispute";
     public const string Approve = "procurement.supplier_invoice.approve";
     public const string Post = "procurement.supplier_invoice.post";
+    public const string Hold = "procurement.supplier_invoice.hold";
+    public const string Reject = "procurement.supplier_invoice.reject";
 }
