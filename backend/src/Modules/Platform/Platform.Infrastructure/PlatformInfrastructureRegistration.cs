@@ -248,7 +248,8 @@ public static class PlatformInfrastructureRegistration
             new DbProcessedEventStore(
                 cancellationToken =>
                     Task.FromResult<DbConnection>(
-                        new NpgsqlConnection(connectionString))));
+                        new NpgsqlConnection(connectionString)),
+                transactionBegun: SingleContextTransactionGuardInterceptor.ForgetPreviousOwner));
 
         // PLT-210 import pipeline. The API host serves the import endpoints, so the reader and the
         // service belong to the shared infrastructure registration, not to the Worker-only block;

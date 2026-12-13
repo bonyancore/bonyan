@@ -261,6 +261,12 @@ public sealed class SingleContextTransactionGuardInterceptor : DbTransactionInte
         return base.ReleasingSavepointAsync(transaction, eventData, result, cancellationToken);
     }
 
+    /// <summary>
+    /// For whoever begins a transaction outside EF and later attaches a DbContext to it: call this right
+    /// after beginning, so the owner recorded for a reused transaction object is forgotten.
+    /// </summary>
+    public static void ForgetPreviousOwner(DbTransaction dbTransaction) => TransactionOwners.Remove(dbTransaction);
+
     private static void ValidateCanStartNewTransaction(DbContext? context)
     {
         if (context is null)
@@ -289,8 +295,9 @@ public sealed class SingleContextTransactionGuardInterceptor : DbTransactionInte
             return;
         }
 
-        var contextId = context.ContextId;
-        _ = TransactionOwners.GetValue(dbTransaction, _ => new TransactionOwnerRecord(contextId));
+        // A transaction that has just started has no earlier owner, even when the provider hands back
+        // the same object it used last time (Npgsql keeps one NpgsqlTransaction per pooled connection).
+        TransactionOwners.AddOrUpdate(dbTransaction, new TransactionOwnerRecord(context.ContextId));
         ContextTransactionState.For(context).MarkStartedOrUsed(dbTransaction);
     }
 
