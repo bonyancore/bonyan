@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { PERMISSIONS, type PermissionCode } from "@/features/authorization";
 
-export const sections = ["procurement", "site", "money", "quality", "projects"] as const;
+export const sections = ["procurement", "money", "quality", "projects"] as const;
 
 export type Section = (typeof sections)[number];
 
@@ -27,7 +27,7 @@ export const navItems: readonly NavItemConfig[] = [
   { key: "home", href: "/dashboard", icon: House },
   { key: "tasks", href: "/tasks", icon: ListChecks },
   { key: "procurement", href: "/procurement", icon: ShoppingBag, moduleCode: "procurement" },
-  { key: "site", href: "/site", icon: HardHat, moduleCode: "site" },
+  { key: "site", href: "/site", icon: HardHat, moduleCode: "planning" },
   { key: "money", href: "/money", icon: Banknote, moduleCode: "cost" },
   { key: "quality", href: "/quality", icon: ShieldCheck, moduleCode: "quality" },
   { key: "projects", href: "/projects", icon: LayoutGrid },

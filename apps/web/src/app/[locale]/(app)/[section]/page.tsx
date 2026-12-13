@@ -5,6 +5,7 @@ import { ComingSoon } from "@/components/shell/coming-soon";
 import { PageHeader } from "@/components/shell/page-header";
 import { isSection, sections } from "@/config/navigation";
 
+export const instant = false;
 export const generateStaticParams = () => sections.map((section) => ({ section }));
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/[section]">): Promise<Metadata> {

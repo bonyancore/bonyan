@@ -46,7 +46,7 @@ export function MatrixTable<R, C extends string>({
             <tr>
               <th
                 scope="col"
-                className="px-5 py-3 text-start text-overline font-semibold text-ink-600"
+                className="px-3 py-3 text-start text-overline font-semibold text-ink-600 sm:px-5"
               >
                 {rowHeaderLabel}
               </th>
@@ -54,7 +54,7 @@ export function MatrixTable<R, C extends string>({
                 <th
                   key={col.key}
                   scope="col"
-                  className="px-4 py-3 text-center text-overline font-semibold text-ink-600"
+                  className="px-2 py-3 text-center text-overline font-semibold text-ink-600 sm:px-4"
                 >
                   {col.label}
                 </th>
@@ -86,12 +86,12 @@ export function MatrixTable<R, C extends string>({
                 >
                   <th
                     scope="row"
-                    className="px-5 py-3.5 text-start font-medium text-foreground"
+                    className="px-3 py-3.5 text-start font-medium text-foreground sm:px-5"
                   >
                     {row.label}
                   </th>
                   {columns.map((col) => (
-                    <td key={col.key} className="px-4 py-3.5 text-center">
+                    <td key={col.key} className="px-2 py-3.5 text-center sm:px-4">
                       {row.cells[col.key]}
                     </td>
                   ))}
