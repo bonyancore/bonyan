@@ -5,6 +5,7 @@ using Construction.Cash;
 using Construction.Procurement;
 using Construction.Platform;
 using Construction.Planning;
+using Construction.Reporting;
 using Construction.Docs;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -22,6 +23,7 @@ public static class AppModules
         services.AddModule<CostModule>(config);
         services.AddModule<CashModule>(config);
         services.AddModule<PlanningModule>(config);
+        services.AddModule<ReportingModule>(config);
         services.AddModule<DocsModule>(config);
         return services;
     }

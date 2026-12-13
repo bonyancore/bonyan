@@ -9,7 +9,7 @@ namespace Construction.Cost.Infrastructure.EarnedValue;
 
 internal sealed class CostPositionQuery(CostDbContext db) : ICostPositionQuery
 {
-    public async Task<IReadOnlyList<WorkPackageCostPosition>> GetAsync(
+    public async Task<ProjectCostPosition> GetAsync(
         Guid projectId, DateOnly statusDate, CancellationToken cancellationToken = default)
     {
         var budget = await db.Budgets.AsNoTracking().Include(x => x.Lines)
@@ -39,7 +39,7 @@ internal sealed class CostPositionQuery(CostDbContext db) : ICostPositionQuery
             .Union(ledger.Where(x => x.WorkPackageId is not null).Select(x => x.WorkPackageId!.Value))
             .Union(curves.Select(x => x.Key));
 
-        return [.. ids.Select(id =>
+        WorkPackageCostPosition[] rows = [.. ids.Select(id =>
         {
             decimal? Measure(CostMeasure measure) =>
                 ledger.SingleOrDefault(x => x.WorkPackageId == id && x.Measure == measure)?.Amount;
@@ -54,5 +54,16 @@ internal sealed class CostPositionQuery(CostDbContext db) : ICostPositionQuery
                 id, bac, Measure(CostMeasure.Committed), accrued, Measure(CostMeasure.Invoiced),
                 Measure(CostMeasure.Paid), planned, value?.Pv, value?.Ev, value?.Cpi, value?.Spi);
         })];
+
+        var earned = rows.Where(x => x.Ev is not null).Sum(x => x.Ev!.Value);
+        // AC includes entries with no work package: the money was spent on this project all the same.
+        var spent = ledger.Where(x => x.Measure == CostMeasure.Accrued).Sum(x => x.Amount);
+        var budgeted = rows.Where(x => x.Budget is > 0).ToArray();
+        var planned = budgeted.Length > 0 && budgeted.All(x => x.Pv is not null) ? budgeted.Sum(x => x.Pv!.Value) : 0m;
+
+        return new ProjectCostPosition(
+            rows,
+            budget is null ? null : EarnedValueProjection.CostPerformanceIndex(earned, spent),
+            planned == 0m ? null : decimal.Round(earned / planned, 8, MidpointRounding.AwayFromZero));
     }
 }

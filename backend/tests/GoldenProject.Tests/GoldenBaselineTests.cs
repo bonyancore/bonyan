@@ -7,6 +7,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Planning.Contracts.Dtos;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Application.Identity;
+using Construction.Reporting.Contracts.Dtos;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
@@ -64,12 +65,56 @@ public sealed class GoldenBaselineTests(GoldenFixture fixture)
 
         // Cost received the curve: PV is half of the plumbing budget, and nothing was spent yet.
         await OutboxDrain.RunAsync(fixture.Factory.Services);
-        var position = Assert.Single(await CostPositionAsync(golden, halfway));
+        var position = Assert.Single((await CostPositionAsync(golden, halfway)).WorkPackages);
         Assert.Equal(GoldenData.PlumbingBac, position.Budget);
         Assert.Equal(50m, position.PlannedPercent);
         Assert.Equal(GoldenData.PlumbingBac / 2, position.Pv);
         Assert.Null(position.Committed);
         Assert.Null(position.Cpi);
+
+        // The dashboard shows the same budget; unknown money stays null and is absent without the permission.
+        var dashboardUrl = $"/api/v1/reporting/projects/{golden.ProjectId}/dashboard";
+        var dashboard = await manager.GetFromJsonAsync<ProjectDashboardDto>(dashboardUrl);
+        Assert.Equal(GoldenData.PlumbingBac, dashboard!.Cost!.Budget);
+        Assert.Null(dashboard.Cost.Committed);
+        var scorecard = await manager.GetFromJsonAsync<List<TradeScorecardRowDto>>(
+            $"/api/v1/reporting/projects/{golden.ProjectId}/trade-scorecard");
+        var plumbing = scorecard!.Single(x => x.WorkPackageId == golden.PlumbingWorkPackageId);
+        Assert.Equal("not_started", plumbing.Status);
+        Assert.NotNull(plumbing.Code);
+        // Every consumer of every event succeeded: none is left waiting for a retry.
+        await using (var connection = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand(
+                "SELECT string_agg(DISTINCT type, ', ') FROM platform.outbox WHERE dispatched_at IS NULL", connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            await reader.ReadAsync();
+            Assert.Equal(string.Empty, reader.IsDBNull(0) ? string.Empty : reader.GetString(0));
+        }
+        Assert.Equal("no_budget", scorecard!.Single(x => x.WorkPackageId == golden.ConcreteWorkPackageId).Status);
+        Assert.DoesNotContain("\"cost\"", await superintendent.GetStringAsync(dashboardUrl), StringComparison.Ordinal);
+        using var foreman = Seeder.ClientFor(golden.TenantId, golden.Users["foreman"]);
+        Assert.Equal(HttpStatusCode.Forbidden, (await foreman.GetAsync(dashboardUrl)).StatusCode);
+
+        // Verified progress reaches the scorecard: half of one of the two equal plumbing tasks.
+        var stages = await SendAsync<List<WorkPackageStageDto>>(manager, HttpMethod.Put,
+            $"{Api}/work-packages/{golden.PlumbingWorkPackageId}/stages?projectId={golden.ProjectId}",
+            new ConfigureWorkPackageStagesInput([new WorkPackageStageInput("Rough-in", 100)]));
+        var entry = await SendAsync<ProgressEntryDto>(superintendent, HttpMethod.Post, $"{Api}/progress-entries",
+            new CreateProgressEntryInput(first, DateOnly.FromDateTime(DateTime.UtcNow), null, null, null,
+                [new StageProgressInput(stages[0].Id, 50)]));
+        await SendAsync<ProgressEntryDto>(manager, HttpMethod.Post, $"{Api}/progress-entries/{entry.Id}/verify",
+            new VerifyProgressEntryInput(null), Construction.Web.ETag.ETagHelper.ToETag(entry.RowVersion));
+        await OutboxDrain.RunAsync(fixture.Factory.Services);
+
+        var progressed = await manager.GetFromJsonAsync<TradeScorecardRowDto>(
+            $"/api/v1/reporting/projects/{golden.ProjectId}/trade-scorecard/{golden.PlumbingWorkPackageId}");
+        Assert.Equal(0.25m, progressed!.ActualPct);
+        Assert.Equal("on_track", progressed.Status);
+
+        Assert.True(await ReportRowsAsync(golden.TenantId) > 0);
+        Assert.Equal(0, await ReportRowsAsync(Guid.NewGuid()));
 
         var revision = await SendAsync<BaselineDto>(manager, HttpMethod.Post,
             $"{Api}/projects/{golden.ProjectId}/baselines", new CreateBaselineRequest("Second"));
@@ -101,7 +146,7 @@ public sealed class GoldenBaselineTests(GoldenFixture fixture)
         }
     }
 
-    private async Task<IReadOnlyList<WorkPackageCostPosition>> CostPositionAsync(GoldenTenant golden, DateOnly asOf)
+    private async Task<ProjectCostPosition> CostPositionAsync(GoldenTenant golden, DateOnly asOf)
     {
         await using var scope = fixture.Factory.Services.CreateAsyncScope();
         using var tenant = scope.ServiceProvider.GetRequiredService<ITenantSetter>()
@@ -165,6 +210,27 @@ public sealed class GoldenBaselineTests(GoldenFixture fixture)
         Assert.True(response.IsSuccessStatusCode,
             $"{method} {url} -> {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         return (await response.Content.ReadFromJsonAsync<T>())!;
+    }
+
+    /// <summary>Read as the application role, so row-level security decides what is visible.</summary>
+    private async Task<long> ReportRowsAsync(Guid tenantId)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(fixture.AdminConnectionString)
+        {
+            Username = "app",
+            Password = "app_dev_pw"
+        };
+        await using var connection = new NpgsqlConnection(builder.ConnectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT set_config('app.tenant_id', @tenant, true);", connection, transaction);
+        command.Parameters.AddWithValue("tenant", tenantId.ToString());
+        await command.ExecuteNonQueryAsync();
+        await using var count = new NpgsqlCommand(
+            "SELECT (SELECT count(*) FROM reporting.rm_project) + (SELECT count(*) FROM reporting.rm_trade_scorecard)",
+            connection, transaction);
+        return (long)(await count.ExecuteScalarAsync())!;
     }
 
     private async Task<long> EventCountAsync(string eventType)

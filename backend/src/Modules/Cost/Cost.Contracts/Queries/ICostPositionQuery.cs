@@ -6,7 +6,7 @@ namespace Construction.Cost.Contracts.Queries;
 /// </summary>
 public interface ICostPositionQuery
 {
-    Task<IReadOnlyList<WorkPackageCostPosition>> GetAsync(
+    Task<ProjectCostPosition> GetAsync(
         Guid projectId, DateOnly statusDate, CancellationToken cancellationToken = default);
 }
 
@@ -26,3 +26,7 @@ public sealed record WorkPackageCostPosition(
     decimal? Ev,
     decimal? Cpi,
     decimal? Spi);
+
+/// <summary>Project ratios come from the summed money, never from averaging the work packages.</summary>
+public sealed record ProjectCostPosition(
+    IReadOnlyList<WorkPackageCostPosition> WorkPackages, decimal? Cpi, decimal? Spi);
