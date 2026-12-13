@@ -25,12 +25,17 @@
         "client_request",
         "other"
       ]
+    },
+    "blockedAt": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [
     "partyId",
     "scope",
-    "reasonCode"
+    "reasonCode",
+    "blockedAt"
   ],
   "additionalProperties": false
 }
