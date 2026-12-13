@@ -11,6 +11,10 @@ public static class ModulePermissionCatalog
             ["procurement.purchase_request.create"] = ["tenant_admin", "procurement_officer"],
             ["procurement.purchase_request.view"] = ["tenant_admin", "procurement_officer", "project_manager", "superintendent", "foreman", "cost_qs_engineer"],
             ["procurement.price.view"] = ["tenant_admin", "procurement_officer", "project_manager", "finance_controller", "cost_qs_engineer"],
+            ["planning.schedule.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer"],
+            ["planning.schedule.manage"] = ["tenant_admin", "project_manager", "superintendent"],
+            ["planning.activity.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer"],
+            ["planning.activity.manage"] = ["tenant_admin", "project_manager", "superintendent"],
             ["planning.daily_report.create"] = ["tenant_admin", "project_manager", "superintendent", "foreman"],
             ["planning.daily_report.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "cost_qs_engineer"],
             ["planning.daily_report.review"] = ["tenant_admin", "project_manager", "superintendent"],
@@ -75,6 +79,10 @@ public static class ModulePermissionCatalog
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
     [
+        new("planning.schedule.view", "planning", "schedule", "view", "عرض الخطة الزمنية", "View Schedule", "View the project schedule and activities", IsProjectScoped: true),
+        new("planning.schedule.manage", "planning", "schedule", "manage", "إدارة الخطة الزمنية", "Manage Schedule", "Create and edit a project schedule", IsProjectScoped: true),
+        new("planning.activity.view", "planning", "activity", "view", "عرض الأنشطة", "View Activities", "View planning activities", IsProjectScoped: true),
+        new("planning.activity.manage", "planning", "activity", "manage", "إدارة الأنشطة", "Manage Activities", "Create, edit and remove planning activities", IsProjectScoped: true),
         new("planning.daily_report.create", "planning", "daily_report", "create", "إنشاء تقرير يومي", "Create Daily Report", "Create and submit daily reports", IsProjectScoped: true),
         new("planning.daily_report.view", "planning", "daily_report", "view", "عرض التقارير اليومية", "View Daily Reports", "View daily reports within accessible projects", IsProjectScoped: true),
         new("planning.daily_report.review", "planning", "daily_report", "review", "مراجعة التقارير اليومية", "Review Daily Reports", "Review and return daily reports", IsProjectScoped: true),
