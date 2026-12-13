@@ -31,6 +31,8 @@ public sealed class ModuleDependencyTests
         new("Cost.Api", "Platform.Core"),
         // Cost.Infrastructure references Platform.Core.Application.Imports (IImportTypeHandler).
         new("Cost.Infrastructure", "Platform.Core"),
+        // Cash.Infrastructure references the Platform.Core notification ports (PLT-209), the same way Cost does.
+        new("Cash.Infrastructure", "Platform.Core"),
         // Core.Infrastructure references Platform.Core.{Application,Domain}.Imports.
         new("Core.Infrastructure", "Platform.Core"),
         // Docs.Infrastructure references Platform.Core.Application.Files.

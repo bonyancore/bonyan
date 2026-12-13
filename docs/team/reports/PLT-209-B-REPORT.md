@@ -1,12 +1,18 @@
 # PLT-209-B — Daily Digest and Platform Event Notifications
 
 **Date:** 2026-12-13
-**Branch:** `feat/plt-209b-notification-digest` (from `feat/plt-209-notification-foundation` @ `17a032d`)
+**Branch:** `feat/plt-209b-notification-digest` (rebased onto `main` after #121 merged PLT-209-A)
 **Owner:** D2 — Platform Services
-**Status:** Implemented. Not pushed, not reviewed.
+**Status:** Implemented. PR #122.
 
-The branch starts from the PLT-209-A branch because the handlers use
-`NotificationEnqueueSupport` and the result types added there. Merge PLT-209-A first.
+The handlers use `NotificationEnqueueSupport` and the result types that PLT-209-A added.
+PLT-209-A is on `main` (#121), so the branch now sits on `main`.
+
+**Build fix after #118.** PR #118 removed the `Platform.Core` project reference from
+`Cash.Infrastructure` and added an exact architecture baseline. That reference is what
+`CashNotificationHandlers` needs, so `main` did not build. This branch restores the reference
+and adds `Cash.Infrastructure -> Platform.Core` to the baseline (`ModuleDependencyTests`), the
+same way `Cost.Infrastructure -> Platform.Core` is already recorded there.
 
 ---
 
@@ -64,7 +70,8 @@ the eight rows.
 
 | Suite | Result |
 |---|---|
-| Build (solution) | 0 errors |
+| Build (solution, `-warnaserror`) after the rebase | Build succeeded, 0 errors |
+| `Architecture.Tests` after the rebase | 38 passed |
 | `DigestAndIdentityNotificationTests` (unit) | 12 passed |
 | `NotificationDigestPostgresTests` (PostgreSQL) | 2 passed |
 | Notification suites in `Platform.Integration.Tests` | 9 passed |
