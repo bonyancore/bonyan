@@ -92,6 +92,18 @@ public interface INotificationRecipientResolver
     Task<NotificationRecipient?> ResolveAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// Resolves the audience of an event inside one tenant from an approved authorization rule, so a
+/// handler never invents role names or recipient lists (PLT-209 §7).
+/// </summary>
+public interface INotificationAudienceResolver
+{
+    Task<IReadOnlyList<Guid>> ResolveUsersWithPermissionAsync(
+        Guid tenantId,
+        string permissionCode,
+        CancellationToken cancellationToken = default);
+}
+
 public interface INotificationDispatcher
 {
     Task<int> DispatchAsync(int batchSize, CancellationToken cancellationToken = default);

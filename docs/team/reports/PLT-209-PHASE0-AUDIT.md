@@ -147,6 +147,44 @@ Events named in the plan but **not** present in code: budget threshold exceeded,
 
 None of the four live events carries a recipient list. Each handler must resolve recipients from the tenant, project and role model, so decision D1 (recipient contract) is a prerequisite for Phase 4 as well.
 
-## 9. Status
+## 9. Phase 3 and 4 implementation (decisions D1–D7 approved)
+
+D1 to D7 are approved. D1 (approval contract), D2-owned Cost and Cash links are implemented. D3 (push) and D4 (digest) are recorded as deferred, not built.
+
+### Approval notifications
+
+- `CreateApprovalRequestRequest` gained an optional `RecordNumber`. When absent, the record id is used, so a template never fails on a missing number.
+- `ApprovalRequestedEventV1` (`platform.approval.requested.v1`) is now a typed payload with `RecordNumber`, `ApproverIds` and `RequesterId`, and it is registered with the outbox dispatcher.
+- `ApprovalOutcomeEvent` gained optional `RecordNumber` and `RequesterId` (additive; existing consumers unaffected).
+- `ApprovalRequestedNotificationHandler` notifies every approver. `ApprovalDecisionNotificationHandler` notifies the requester with `approval.approved` or `approval.rejected`.
+
+### Cost and Cash
+
+- New `INotificationAudienceResolver` port and `PostgresNotificationAudienceResolver`. It returns the tenant's active users who hold a permission through a role, inside the assignment window. One query for the whole audience.
+- Cost: `BudgetApprovedNotificationHandler` and `BudgetRevisedNotificationHandler` notify holders of `cost.budget.view`.
+- Cash: `ForecastRefreshedNotificationHandler` and `ShortfallDetectedNotificationHandler` notify holders of `cash.forecast.view`. A shortfall intent is high priority, so quiet hours do not hold it.
+- Handlers live in the owning module. Platform owns delivery only.
+
+### Templates
+
+Migration `20261213120000_AddApprovalCostAndCashNotificationTemplates` seeds six keys in `ar` and `en`: `approval.approved`, `approval.rejected`, `cost.budget_approved`, `cost.budget_revised`, `cash.forecast_refreshed`, `cash.shortfall_detected`. Every placeholder is a parameter the handler always supplies. The migration has a `Down` that deletes the rows.
+
+### Tests added
+
+- Approval handlers: 5 unit tests.
+- Cost budget handlers: 3 unit tests.
+- Cash forecast handlers: 2 unit tests.
+- PostgreSQL: templates exist in both locales and render with the handler parameters; the audience resolver returns only the active user holding the permission in that tenant (T01, T02).
+
+### Follow-up tasks (not started, no invented events)
+
+1. Cost: budget threshold exceeded, overrun warning, earned value snapshot created.
+2. Cash: receivable received, payable paid, payable due/overdue.
+3. Push channel: device registration, token lifecycle, provider.
+4. Digest job at 07:00 tenant local time, excluding `approval` and `security` (D4 approved, scheduled for a separate PR because no scheduler exists for digests).
+5. D6 retention policy as documentation only; no purge job.
+6. D7 SLOs as internal goals after measurement.
+
+## 10. Status
 
 PLT-209 is **not complete**. Part 1 of the plan (§22.1) is partially delivered: the notification foundation is stronger and safer, but Phase 3 (Platform and Identity integrations) cannot close without G5 and G6, and Phases 5–7 need D4 and D3 contracts plus provider decisions.
