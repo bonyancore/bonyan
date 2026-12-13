@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
+import { useCanTenant } from "@/features/authorization";
 import { useCostCodeTree, useCostCodeUsage, useCreateCostCode, useDeactivateCostCode, useMoveCostCode, useReactivateCostCode, useUpdateCostCode } from "../queries";
 import type { CostCodeItem } from "../api";
 
@@ -16,7 +17,9 @@ export function CostCodeDirectory() {
   const isAr = locale === "ar";
   const t = useTranslations("costCodes");
   const { can } = useAuth();
-  const canManage = can("core.cost_code.manage");
+  // Cost codes are tenant-level master data; their API calls carry no project id, so
+  // the project-membership narrowing in `effectivePermissions` must not gate them.
+  const canManage = useCanTenant("core.cost_code.manage");
   const canView = can("core.cost_code.view");
 
   const treeQuery = useCostCodeTree();
