@@ -63,6 +63,14 @@ public static class CoreErrorCodes
     public const string PartyScopeInvalid            = "core.party_scope_invalid";
     public const string ProgressMethodInvalid        = "core.progress_method_invalid";
 
+    // Trade
+    public const string TradeCodeRequired     = "core.trade_code_required";
+    public const string TradeCodeDuplicate    = "core.trade_code_duplicate";
+    public const string TradeNameRequired     = "core.trade_name_required";
+    public const string TradeUnitRequired     = "core.trade_unit_required";
+    public const string TradeUnitUnknown      = "core.trade_unit_unknown";
+    public const string TradeSortOrderInvalid = "core.trade_sort_order_invalid";
+
     // Not found
     public const string WorkPackageNotFound  = "core.work_package_not_found";
 

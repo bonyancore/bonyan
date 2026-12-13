@@ -22,6 +22,7 @@ public static class CorePermissions
     public const string ProjectReopen = "core.project.reopen";
 
     public const string TradeView = "core.trade.view";
+    public const string TradeImport = "core.trade.import";
     public const string TemplateView = "core.template.view";
     public const string TemplateApply = "core.template.apply";
     public const string SeedRun = "core.seed.run";
