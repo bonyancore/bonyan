@@ -991,6 +991,7 @@
     "timeRelated": "Time Related",
     "unit": "Unit",
     "responsibleUser": "Responsible User",
+    "responsibleUnassigned": "Unassigned",
     "add": "Add",
     "bulkCreate": "Bulk Create",
     "namesOnePerLine": "Names (one per line)",

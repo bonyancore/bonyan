@@ -297,7 +297,9 @@ export async function apiRequest<T>(
       headers.set("Content-Type", "application/json");
     }
     if (ifMatch) {
-      headers.set("If-Match", ifMatch);
+      // HTTP entity tags must be quoted. Callers pass a bare row version in most
+      // screens, so add the quotes here and leave already-quoted tags unchanged.
+      headers.set("If-Match", /^\d+$/.test(ifMatch) ? `"${ifMatch}"` : ifMatch);
     }
     if (!skipAuth) {
       const token = overrideToken !== undefined ? overrideToken : await getAccessToken();

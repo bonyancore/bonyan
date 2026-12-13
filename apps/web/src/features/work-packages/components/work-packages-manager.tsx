@@ -12,6 +12,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { StatusChip } from "@/components/ui/status-chip";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
+import { ResponsibleUserSelect } from "./responsible-user-select";
 import type { WorkPackageItem } from "../api";
 import { useCostCodeTree } from "@/features/cost-codes/queries";
 import { useProjectZones } from "@/features/zones/queries";
@@ -85,6 +86,7 @@ export function WorkPackagesManager({ projectId }: { projectId: string }) {
   const [editNameEn, setEditNameEn] = useState("");
   const [editDefaultUnit, setEditDefaultUnit] = useState("");
   const [editResponsibleUser, setEditResponsibleUser] = useState("");
+  const [editResponsibleTouched, setEditResponsibleTouched] = useState(false);
   const [holdReason, setHoldReason] = useState("");
   const [holdingId, setHoldingId] = useState<string | null>(null);
 
@@ -213,6 +215,7 @@ export function WorkPackagesManager({ projectId }: { projectId: string }) {
             setEditNameEn(wp.nameEn);
             setEditDefaultUnit("");
             setEditResponsibleUser("");
+            setEditResponsibleTouched(false);
             setPanel("edit");
           }}
         >
@@ -568,12 +571,11 @@ export function WorkPackagesManager({ projectId }: { projectId: string }) {
               />
             </Field>
             <Field id="wp-responsible" label={t("responsibleUser")}>
-              <Input
+              <ResponsibleUserSelect
                 id="wp-responsible"
+                projectId={projectId}
                 value={responsibleUserId}
-                onChange={(e) => setResponsibleUserId(e.target.value)}
-                placeholder="UUID"
-                className="num font-mono"
+                onChange={setResponsibleUserId}
               />
             </Field>
           </div>
@@ -797,7 +799,11 @@ export function WorkPackagesManager({ projectId }: { projectId: string }) {
                 nameAr: editNameAr.trim() || null,
                 nameEn: editNameEn.trim() || null,
                 defaultUnitCode: editDefaultUnit.trim() || null,
-                responsibleUserId: editResponsibleUser.trim() || null,
+                // PATCH: send the picker value only when the user changed it, so an
+                // untouched field does not clear an existing assignment.
+                ...(editResponsibleTouched
+                  ? { responsibleUserId: editResponsibleUser || null }
+                  : {}),
               } as never,
               ifMatch: String(editing.rowVersion),
             });
@@ -828,12 +834,14 @@ export function WorkPackagesManager({ projectId }: { projectId: string }) {
               />
             </Field>
             <Field id="wp-edit-responsible" label={t("responsibleUser")}>
-              <Input
+              <ResponsibleUserSelect
                 id="wp-edit-responsible"
+                projectId={projectId}
                 value={editResponsibleUser}
-                onChange={(e) => setEditResponsibleUser(e.target.value)}
-                placeholder="UUID"
-                className="num font-mono"
+                onChange={(userId) => {
+                  setEditResponsibleUser(userId);
+                  setEditResponsibleTouched(true);
+                }}
               />
             </Field>
           </div>

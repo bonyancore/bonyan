@@ -991,6 +991,7 @@
     "timeRelated": "مرتبط بالوقت",
     "unit": "الوحدة",
     "responsibleUser": "المستخدم المسؤول",
+    "responsibleUnassigned": "بدون مسؤول",
     "add": "إضافة",
     "bulkCreate": "إنشاء جماعي",
     "namesOnePerLine": "الأسماء (واحد في كل سطر)",
