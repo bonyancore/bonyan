@@ -41,7 +41,9 @@ public sealed class SensitiveGrantNotificationHandlerTests
         {
         }
 
-        public Task EnqueueAsync(NotificationIntent intent, CancellationToken cancellationToken = default)
+        public Task<NotificationResult> EnqueueAsync(
+            NotificationIntent intent,
+            CancellationToken cancellationToken = default)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             Assert.True(tenantContext.HasTenant, "Expected ambient ITenantContext to be populated inside handler scope.");
@@ -51,7 +53,12 @@ public sealed class SensitiveGrantNotificationHandlerTests
                 _instanceId,
                 intent));
 
-            return Task.CompletedTask;
+            return Task.FromResult(new NotificationResult(
+                NotificationOutcome.Created,
+                1,
+                0,
+                0,
+                []));
         }
 
         public void Dispose()

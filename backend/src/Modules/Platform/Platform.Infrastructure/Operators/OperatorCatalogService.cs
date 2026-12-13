@@ -97,7 +97,7 @@ public sealed class OperatorCatalogService(
             defaults
                 .Where(d => string.Equals(d.PlanCode, p.Code, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(d => d.ModuleCode, StringComparer.Ordinal)
-                .Select(d => new PlanModuleDefaultDto(d.ModuleCode, d.Included, ParseLimits(d.LimitsJson)))
+                .Select(d => new PlanModuleDefaultDto(d.ModuleCode, d.Included))
                 .ToList()))
             .ToList();
     }
@@ -138,6 +138,14 @@ public sealed class OperatorCatalogService(
                 return Result.Failure<PlanDto>(
                     Error.Validation(PlatformErrorCodes.ValidationFailed, $"Unknown module code '{mod.ModuleCode}'."));
             }
+
+            if (!mod.Included && Release1ModuleCatalog.IsFoundationModule(mod.ModuleCode))
+            {
+                return Result.Failure<PlanDto>(
+                    Error.Validation(
+                        PlatformErrorCodes.FoundationModuleImmutable,
+                        $"Foundation module '{mod.ModuleCode}' cannot be excluded from a plan."));
+            }
         }
 
         var now = clock.UtcNow;
@@ -149,14 +157,22 @@ public sealed class OperatorCatalogService(
             request.IsAvailableForNewSubscriptions,
             now);
 
-        var defaults = (request.Modules ?? [])
+        var byModule = (request.Modules ?? [])
             .GroupBy(m => m.ModuleCode.Trim().ToLowerInvariant(), StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.Last())
-            .Select(m => PlanModuleDefault.Create(
+            .ToDictionary(g => g.Key, g => g.Last().Included, StringComparer.OrdinalIgnoreCase);
+
+        // BR-CTL-01: Foundation modules are always included in every plan.
+        foreach (var foundation in Release1ModuleCatalog.Modules.Where(m => m.IsFoundation))
+        {
+            byModule[foundation.Code] = true;
+        }
+
+        var defaults = byModule
+            .Select(kv => PlanModuleDefault.Create(
                 plan.Code,
-                m.ModuleCode,
-                m.Included,
-                SerializeLimits(m.Limits)))
+                kv.Key,
+                kv.Value,
+                PlanModuleDefault.EmptyLimitsJson))
             .ToList();
 
         using var auditScope = tenantSetter.BeginScope(TenantId.From(ControlPlaneAuditTenantId));
@@ -211,6 +227,14 @@ public sealed class OperatorCatalogService(
                 return Result.Failure<PlanDto>(
                     Error.Validation(PlatformErrorCodes.ValidationFailed, $"Unknown module code '{mod.ModuleCode}'."));
             }
+
+            if (!mod.Included && Release1ModuleCatalog.IsFoundationModule(mod.ModuleCode))
+            {
+                return Result.Failure<PlanDto>(
+                    Error.Validation(
+                        PlatformErrorCodes.FoundationModuleImmutable,
+                        $"Foundation module '{mod.ModuleCode}' cannot be excluded from a plan."));
+            }
         }
 
         var existingDefaults = await db.PlanModuleDefaults
@@ -219,9 +243,16 @@ public sealed class OperatorCatalogService(
             .ConfigureAwait(false);
 
         var newlyAddedModules = new List<PlanModuleDefault>();
+        var removedModules = new List<PlanModuleDefault>();
         var incomingByModule = (request.Modules ?? [])
             .GroupBy(m => m.ModuleCode.Trim().ToLowerInvariant(), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(g => g.Key, g => g.Last().Included, StringComparer.OrdinalIgnoreCase);
+
+        // BR-CTL-01: Foundation modules remain included in every plan even if omitted from the request.
+        foreach (var foundation in Release1ModuleCatalog.Modules.Where(m => m.IsFoundation))
+        {
+            incomingByModule[foundation.Code] = true;
+        }
 
         using (tenantSetter.BeginScope(TenantId.From(ControlPlaneAuditTenantId)))
         await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
@@ -233,22 +264,23 @@ public sealed class OperatorCatalogService(
                 request.IsAvailableForNewSubscriptions,
                 clock.UtcNow);
 
-            // Update existing defaults: removed modules become Included=false for new subscribers,
-            // but existing subscriber entitlements are NEVER revoked.
             foreach (var existing in existingDefaults)
             {
-                if (incomingByModule.TryGetValue(existing.ModuleCode, out var updated))
+                var wasIncluded = existing.Included;
+                var nowIncluded = incomingByModule.TryGetValue(existing.ModuleCode, out var inc) && inc;
+                if (Release1ModuleCatalog.IsFoundationModule(existing.ModuleCode))
                 {
-                    var wasIncluded = existing.Included;
-                    existing.Update(updated.Included, SerializeLimits(updated.Limits));
-                    if (!wasIncluded && updated.Included)
-                    {
-                        newlyAddedModules.Add(existing);
-                    }
+                    nowIncluded = true;
                 }
-                else
+
+                existing.Update(nowIncluded, PlanModuleDefault.EmptyLimitsJson);
+                if (!wasIncluded && nowIncluded)
                 {
-                    existing.Update(false, existing.LimitsJson);
+                    newlyAddedModules.Add(existing);
+                }
+                else if (wasIncluded && !nowIncluded && !Release1ModuleCatalog.IsFoundationModule(existing.ModuleCode))
+                {
+                    removedModules.Add(existing);
                 }
             }
 
@@ -259,8 +291,8 @@ public sealed class OperatorCatalogService(
                     var created = PlanModuleDefault.Create(
                         plan.Code,
                         kv.Key,
-                        kv.Value.Included,
-                        SerializeLimits(kv.Value.Limits));
+                        kv.Value,
+                        PlanModuleDefault.EmptyLimitsJson);
                     db.PlanModuleDefaults.Add(created);
                     existingDefaults.Add(created);
                     if (created.Included)
@@ -283,7 +315,8 @@ public sealed class OperatorCatalogService(
                     plan.Code,
                     plan.TierRank,
                     plan.IsAvailableForNewSubscriptions,
-                    AddedModules = newlyAddedModules.Select(m => m.ModuleCode).ToArray()
+                    AddedModules = newlyAddedModules.Select(m => m.ModuleCode).ToArray(),
+                    RemovedModules = removedModules.Select(m => m.ModuleCode).ToArray()
                 },
                 "Updated subscription plan",
                 cancellationToken).ConfigureAwait(false);
@@ -291,9 +324,9 @@ public sealed class OperatorCatalogService(
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        // Propagation rule (Issue 7): Added modules reach existing subscribers on this plan
-        // in dependency order, skipping any tenant that already holds a Manual override.
-        if (newlyAddedModules.Count > 0)
+        // Single-plan propagation: synchronize added (topological) and removed (reverse-topological) modules
+        // across all active/trial subscribers, overwriting any prior Manual source.
+        if (newlyAddedModules.Count > 0 || removedModules.Count > 0)
         {
             var catalogModules = await db.ModuleCatalog
                 .AsNoTracking()
@@ -304,6 +337,13 @@ public sealed class OperatorCatalogService(
                     newlyAddedModules,
                     d => d.ModuleCode,
                     catalogModules)
+                .ToList();
+
+            var orderedRemovedModules = OrderByDependencies(
+                    removedModules,
+                    d => d.ModuleCode,
+                    catalogModules)
+                .Reverse()
                 .ToList();
 
             var subscribers = await db.Tenants
@@ -330,44 +370,71 @@ public sealed class OperatorCatalogService(
                     var existing = existingEntitlements.FirstOrDefault(
                         e => string.Equals(e.ModuleCode, added.ModuleCode, StringComparison.OrdinalIgnoreCase));
 
-                    if (existing is { Source: EntitlementSource.Manual })
-                    {
-                        continue;
-                    }
-
                     var cmd = new GrantOrUpdateEntitlementCommand(
                         TenantId: sub.Id,
                         ModuleCode: added.ModuleCode,
                         Source: EntitlementSource.Plan,
                         PlanCode: plan.Code,
                         Status: EntitlementStatus.Active,
-                        StartsOn: today,
+                        StartsOn: existing?.StartsOn ?? today,
                         EndsOn: null,
-                        LimitsOverrideJson: added.LimitsJson,
+                        LimitsOverrideJson: PlanModuleDefault.EmptyLimitsJson,
                         Reason: $"Plan '{plan.Code}' added module '{added.ModuleCode}'",
                         ChangedByOperatorId: operatorId);
 
-                    Result<EntitlementMutationResult> grantResult;
-                    if (scopeFactory is not null)
-                    {
-                        await using var entScope = scopeFactory.CreateAsyncScope();
-                        var scopedEnt = entScope.ServiceProvider.GetRequiredService<IEntitlementManagementService>();
-                        grantResult = await scopedEnt.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        grantResult = await entitlementManagement.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
-                    }
-
+                    var grantResult = await ExecuteGrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
                     if (grantResult.IsFailure)
                     {
                         return Result.Failure<PlanDto>(grantResult.Error);
+                    }
+                }
+
+                foreach (var removed in orderedRemovedModules)
+                {
+                    var existing = existingEntitlements.FirstOrDefault(
+                        e => string.Equals(e.ModuleCode, removed.ModuleCode, StringComparison.OrdinalIgnoreCase));
+
+                    if (existing is null || existing.Status == EntitlementStatus.Suspended)
+                    {
+                        continue;
+                    }
+
+                    var suspendCmd = new GrantOrUpdateEntitlementCommand(
+                        TenantId: sub.Id,
+                        ModuleCode: removed.ModuleCode,
+                        Source: EntitlementSource.Plan,
+                        PlanCode: plan.Code,
+                        Status: EntitlementStatus.Suspended,
+                        StartsOn: existing.StartsOn,
+                        EndsOn: null,
+                        LimitsOverrideJson: PlanModuleDefault.EmptyLimitsJson,
+                        Reason: $"Plan '{plan.Code}' removed module '{removed.ModuleCode}'",
+                        ChangedByOperatorId: operatorId);
+
+                    var suspendResult = await ExecuteGrantOrUpdateAsync(suspendCmd, cancellationToken).ConfigureAwait(false);
+                    if (suspendResult.IsFailure)
+                    {
+                        return Result.Failure<PlanDto>(suspendResult.Error);
                     }
                 }
             }
         }
 
         return Result.Success(MapPlanDto(plan, existingDefaults));
+    }
+
+    private async Task<Result<EntitlementMutationResult>> ExecuteGrantOrUpdateAsync(
+        GrantOrUpdateEntitlementCommand cmd,
+        CancellationToken cancellationToken)
+    {
+        if (scopeFactory is not null)
+        {
+            await using var entScope = scopeFactory.CreateAsyncScope();
+            var scopedEnt = entScope.ServiceProvider.GetRequiredService<IEntitlementManagementService>();
+            return await scopedEnt.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await entitlementManagement.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
     }
 
     // Dedicated non-empty sentinel stream ID for global control-plane audit entries (PostgresAuditLog forbids Guid.Empty).
@@ -407,7 +474,7 @@ public sealed class OperatorCatalogService(
             plan.IsAvailableForNewSubscriptions,
             defaults
                 .OrderBy(d => d.ModuleCode, StringComparer.Ordinal)
-                .Select(d => new PlanModuleDefaultDto(d.ModuleCode, d.Included, ParseLimits(d.LimitsJson)))
+                .Select(d => new PlanModuleDefaultDto(d.ModuleCode, d.Included))
                 .ToList());
 
     internal static IReadOnlyList<T> OrderByDependencies<T>(
@@ -471,11 +538,6 @@ public sealed class OperatorCatalogService(
             return DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
         }
     }
-
-    internal static string SerializeLimits(IReadOnlyDictionary<string, decimal>? limits) =>
-        limits is null || limits.Count == 0
-            ? PlanModuleDefault.EmptyLimitsJson
-            : JsonSerializer.Serialize(limits);
 
     internal static IReadOnlyDictionary<string, decimal> ParseLimits(string? limitsJson)
     {

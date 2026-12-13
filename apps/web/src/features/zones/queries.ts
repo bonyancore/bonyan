@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
 import {
+  archiveZone,
   createProjectZone,
   generateFloors,
   listProjectZones,
-  updateZone,
+  moveZone,
+  renameZone,
   type CreateZoneBody,
   type GenerateFloorsBody,
+  type MoveZoneBody,
   type UpdateZoneBody,
 } from "./api";
 import { zoneKeys } from "./keys";
@@ -22,7 +25,7 @@ export function useProjectZones(projectId: string | undefined) {
   });
 }
 
-export function useCreateZone(projectId: string) {
+export function useCreateZone(projectId: string, setupInvalidate?: () => void) {
   const qc = useQueryClient();
   const { user } = useAuth();
   const tenantId = user?.tenantId;
@@ -31,11 +34,12 @@ export function useCreateZone(projectId: string) {
     mutationFn: (body: CreateZoneBody) => createProjectZone(projectId, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: zoneKeys.list(tenantId, projectId) });
+      setupInvalidate?.();
     },
   });
 }
 
-export function useUpdateZone(projectId: string) {
+export function useRenameZone(projectId: string, setupInvalidate?: () => void) {
   const qc = useQueryClient();
   const { user } = useAuth();
   const tenantId = user?.tenantId;
@@ -49,14 +53,52 @@ export function useUpdateZone(projectId: string) {
       zoneId: string;
       body: UpdateZoneBody;
       ifMatch: string;
-    }) => updateZone(zoneId, body, ifMatch),
+    }) => renameZone(zoneId, body, ifMatch),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: zoneKeys.list(tenantId, projectId) });
+      setupInvalidate?.();
     },
   });
 }
 
-export function useGenerateFloors(projectId: string) {
+export function useMoveZone(projectId: string, setupInvalidate?: () => void) {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+
+  return useMutation({
+    mutationFn: ({
+      zoneId,
+      body,
+      ifMatch,
+    }: {
+      zoneId: string;
+      body: MoveZoneBody;
+      ifMatch?: string;
+    }) => moveZone(zoneId, body, ifMatch),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: zoneKeys.list(tenantId, projectId) });
+      setupInvalidate?.();
+    },
+  });
+}
+
+export function useArchiveZone(projectId: string, setupInvalidate?: () => void) {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+
+  return useMutation({
+    mutationFn: ({ zoneId, ifMatch }: { zoneId: string; ifMatch?: string }) =>
+      archiveZone(zoneId, ifMatch),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: zoneKeys.list(tenantId, projectId) });
+      setupInvalidate?.();
+    },
+  });
+}
+
+export function useGenerateFloors(projectId: string, setupInvalidate?: () => void) {
   const qc = useQueryClient();
   const { user } = useAuth();
   const tenantId = user?.tenantId;
@@ -65,6 +107,7 @@ export function useGenerateFloors(projectId: string) {
     mutationFn: (body: GenerateFloorsBody) => generateFloors(projectId, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: zoneKeys.list(tenantId, projectId) });
+      setupInvalidate?.();
     },
   });
 }

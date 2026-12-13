@@ -1,3 +1,4 @@
+using Construction.Cost.Contracts.Events;
 using Construction.Cost.Core.Application.Budgets;
 using Construction.Cost.Infrastructure.Outbox;
 using Construction.Cost.Infrastructure.Persistence;
@@ -54,6 +55,12 @@ public static class CostInfrastructureRegistration
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ProgressVerifiedV1>, Outbox.ProgressVerifiedConsumer>());
+
+        // PLT-209 Phase 4: budget events notify the tenant's budget audience.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<BudgetApprovedV1>, Outbox.BudgetApprovedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<BudgetRevisedV1>, Outbox.BudgetRevisedNotificationHandler>());
 
         // CST-206: the budget integration events this module publishes, registered with the shared
         // dispatcher so subscribers resolve the typed payload.

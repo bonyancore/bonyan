@@ -1,6 +1,7 @@
 using Construction.Modules;
 using Construction.Core;
 using Construction.Cost;
+using Construction.Cash;
 using Construction.Procurement;
 using Construction.Platform;
 using Construction.Planning;
@@ -19,6 +20,7 @@ public static class AppModules
         services.AddModule<ProcurementModule>(config);
         services.AddModule<CoreModule>(config);
         services.AddModule<CostModule>(config);
+        services.AddModule<CashModule>(config);
         services.AddModule<PlanningModule>(config);
         services.AddModule<DocsModule>(config);
         return services;

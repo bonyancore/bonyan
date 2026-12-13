@@ -3,6 +3,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Messaging;
 using Construction.Platform.Contracts;
 using Construction.Procurement.Contracts;
+using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Core.Domain.PurchaseRequests;
 using Construction.Procurement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,13 @@ internal sealed class ApprovalOutcomeConsumer(
         CancellationToken cancellationToken)
     {
         var approval = envelope.Payload;
-        if (!string.Equals(approval.RecordType, IProcurementPlatformGateway.RecordType, StringComparison.Ordinal))
+        var isPurchaseRequest = string.Equals(
+            approval.RecordType, IProcurementPlatformGateway.RecordType, StringComparison.Ordinal);
+        var isPurchaseOrder = string.Equals(
+            approval.RecordType, ProcurementApprovalRecordTypes.PurchaseOrder, StringComparison.Ordinal);
+        var isPaymentBatch = string.Equals(
+            approval.RecordType, ProcurementApprovalRecordTypes.PaymentBatch, StringComparison.Ordinal);
+        if (!isPurchaseRequest && !isPurchaseOrder && !isPaymentBatch)
         {
             return;
         }
@@ -52,6 +59,38 @@ internal sealed class ApprovalOutcomeConsumer(
         var db = scope.ServiceProvider.GetRequiredService<ProcurementDbContext>();
         db.Database.SetDbConnection(context.DbConnection, contextOwnsConnection: false);
         await db.Database.UseTransactionAsync(context.DbTransaction, cancellationToken).ConfigureAwait(false);
+
+        if (isPaymentBatch)
+        {
+            var batchActor = envelope.ActorId
+                ?? throw new InvalidOperationException(
+                    $"Approval '{approval.Id}' carries no approving actor.");
+            var batches = scope.ServiceProvider.GetRequiredService<IPaymentBatchService>();
+            await batches.ApplyApprovalOutcomeAsync(
+                approval.RecordId,
+                approval.Id,
+                string.Equals(approval.Status, "approved", StringComparison.Ordinal),
+                batchActor,
+                approval.Comment,
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (isPurchaseOrder)
+        {
+            var actorId = envelope.ActorId
+                ?? throw new InvalidOperationException(
+                    $"Approval '{approval.Id}' carries no approving actor.");
+            var orders = scope.ServiceProvider.GetRequiredService<IPurchaseOrderService>();
+            await orders.ApplyApprovalOutcomeAsync(
+                approval.RecordId,
+                approval.Id,
+                string.Equals(approval.Status, "approved", StringComparison.Ordinal),
+                actorId,
+                approval.Comment,
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
 
         var request = await db.PurchaseRequests
             .Include(purchaseRequest => purchaseRequest.Items)

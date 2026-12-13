@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Shared\Construction.Messaging\Construction.Messaging.csproj" />
     <ProjectReference Include="..\..\..\..\src\Shared\Construction.Persistence\Construction.Persistence.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Platform\Platform.Infrastructure\Platform.Infrastructure.csproj" />
   </ItemGroup>

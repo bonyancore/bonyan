@@ -1,0 +1,27 @@
+namespace Construction.Cash.Contracts;
+
+/// <summary>Stable error codes for the Cash module (Spec 10 §5).</summary>
+public static class CashErrorCodes
+{
+    public const string ReceivableNotFound      = "cash.receivable_not_found";
+    public const string ReceivableAlreadyReceived = "cash.already_received";
+    public const string PayableNotFound         = "cash.payable_not_found";
+    public const string PayableAlreadyPaid      = "cash.already_paid";
+    public const string InvalidProbability      = "cash.invalid_probability";
+    public const string InvalidPriority         = "cash.invalid_priority";
+    public const string InvalidPagination       = "cash.invalid_pagination";
+    public const string DuplicateSource         = "cash.duplicate_source";
+
+    public static string English(string code) => code switch
+    {
+        ReceivableNotFound        => "Receivable not found.",
+        ReceivableAlreadyReceived => "This receivable has already been marked as received.",
+        PayableNotFound           => "Payable not found.",
+        PayableAlreadyPaid        => "This payable has already been marked as paid.",
+        InvalidProbability        => "Probability must be between 0 and 100.",
+        InvalidPriority           => "Priority must be between 1 and 5.",
+        InvalidPagination         => "pageSize must be 1–100 and both cursors supplied together.",
+        DuplicateSource           => "A cash entry for this source already exists.",
+        _                         => code
+    };
+}

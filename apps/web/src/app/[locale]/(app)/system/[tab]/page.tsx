@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ComingSoon } from "@/components/shell/coming-soon";
+import { Ruler, Tag, Zap } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
+import { Card } from "@/components/ui/card";
+import { InfoBanner } from "@/components/ui/info-banner";
+import { Link } from "@/i18n/navigation";
 import { systemTabs } from "@/config/navigation";
 import { ApprovalsPolicies } from "@/features/approvals/approvals-policies";
 import { AuditLogAdmin } from "@/features/audit/audit-log-admin";
@@ -10,7 +13,9 @@ import { RequirePermission } from "@/features/auth/guard";
 import { NotificationsInbox } from "@/features/notifications/notifications-inbox";
 import { RolesAdmin } from "@/features/roles/roles-admin";
 import { UserRolesAdmin } from "@/features/roles/user-roles-admin";
+import { UsersAdmin } from "@/features/users/users-admin";
 
+export const instant = false;
 export const generateStaticParams = () => systemTabs.map(({ slug }) => ({ tab: slug }));
 
 const findTab = (slug: string) => systemTabs.find((tab) => tab.slug === slug);
@@ -55,15 +60,60 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
   if (tab.slug === "users") {
     return (
       <RequirePermission permission={tab.permission!}>
-        <UserRolesAdmin />
+        <div className="space-y-6">
+          <PageHeader title={t("users")} subtitle={t("usersSubtitle")} />
+          <UsersAdmin />
+          <UserRolesAdmin />
+        </div>
       </RequirePermission>
+    );
+  }
+
+  if (tab.slug === "master-data") {
+    return (
+      <>
+        <PageHeader title={t("masterData")} subtitle={t("masterDataSubtitle")} />
+        <InfoBanner tone="info" title={t("masterDataNoticeTitle")}>
+          {t("masterDataNoticeBody")}
+        </InfoBanner>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link
+            href="/cost-codes"
+            className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Card className="flex h-full items-start gap-3 p-5 transition-shadow hover:shadow-hover">
+              <Tag className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <span className="flex flex-col gap-1">
+                <span className="font-semibold text-foreground">{t("costCodesLink")}</span>
+                <span className="text-caption text-muted-foreground">{t("costCodesHint")}</span>
+              </span>
+            </Card>
+          </Link>
+          <Link
+            href="/units"
+            className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Card className="flex h-full items-start gap-3 p-5 transition-shadow hover:shadow-hover">
+              <Ruler className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <span className="flex flex-col gap-1">
+                <span className="font-semibold text-foreground">{t("unitsLink")}</span>
+                <span className="text-caption text-muted-foreground">{t("unitsHint")}</span>
+              </span>
+            </Card>
+          </Link>
+        </div>
+      </>
     );
   }
 
   return (
     <>
-      <PageHeader title={t(tab.key)} />
-      <ComingSoon />
+      <PageHeader title={t("automation")} subtitle={t("automationSubtitle")} />
+      <Card className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+        <Zap className="size-6 text-muted-foreground" aria-hidden />
+        <h2 className="text-h2 text-foreground">{t("automationNoticeTitle")}</h2>
+        <p className="max-w-md text-caption text-muted-foreground">{t("automationNoticeBody")}</p>
+      </Card>
     </>
   );
 }

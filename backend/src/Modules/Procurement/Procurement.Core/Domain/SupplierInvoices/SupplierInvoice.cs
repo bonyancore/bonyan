@@ -7,7 +7,7 @@ namespace Construction.Procurement.Core.Domain.SupplierInvoices;
 
 public enum SupplierInvoiceStatus
 {
-    Draft, Matched, RequiresReview, Disputed, PendingApproval, Approved, Posted, Cancelled, Reversed
+    Draft, Matched, RequiresReview, Disputed, PendingApproval, Approved, Posted, OnHold, Rejected, Cancelled, Reversed
 }
 
 public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, IConcurrencyVersioned
@@ -29,6 +29,7 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
     public string Currency { get; private set; } = string.Empty;
     public decimal SubtotalAmount { get; private set; }
     public decimal TaxAmount { get; private set; }
+    public decimal PrintedGrossAmount { get; private set; }
     public decimal DeductionAmount { get; private set; }
     public decimal TotalAmount { get; private set; }
     public decimal AmountPaid { get; private set; }
@@ -36,8 +37,10 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
     public Guid? ApprovalInstanceId { get; private set; }
     public Guid? SubmittedBy { get; private set; }
     public DateTimeOffset? SubmittedAt { get; private set; }
+    public DateTimeOffset? RegisteredAt { get; private set; }
     public DateTimeOffset? PostedAt { get; private set; }
     public string? DisputeReason { get; private set; }
+    public string? HoldReason { get; private set; }
     public string? Comment { get; private set; }
     public DateTime CreatedAt { get; set; }
     public Guid? CreatedBy { get; set; }
@@ -50,7 +53,8 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
     public static SupplierInvoice CreateDraft(Guid id, TenantId tenantId, Guid projectId, Guid supplierId,
         Guid purchaseOrderId, Guid? purchaseOrderVersionId, string supplierInvoiceNumber,
         DateOnly invoiceDate, DateOnly dueDate, string currency, decimal deductionAmount,
-        string? comment, Guid actorId, DateTimeOffset now, IEnumerable<SupplierInvoiceLineInput> lines)
+        string? comment, Guid actorId, DateTimeOffset now, IEnumerable<SupplierInvoiceLineInput> lines,
+        decimal? printedGrossAmount = null)
     {
         if (id == Guid.Empty || tenantId.Value == Guid.Empty || projectId == Guid.Empty || supplierId == Guid.Empty ||
             purchaseOrderId == Guid.Empty || actorId == Guid.Empty)
@@ -70,6 +74,7 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
             SupplierInvoiceNumberNormalized = supplierInvoiceNumber.Trim().Normalize().ToUpperInvariant(),
             InvoiceDate = invoiceDate, DueDate = dueDate, Currency = currency.ToUpperInvariant(),
             DeductionAmount = deductionAmount, Comment = Clean(comment), Status = SupplierInvoiceStatus.Draft,
+            RegisteredAt = now,
             CreatedAt = now.UtcDateTime, CreatedBy = actorId, UpdatedAt = now.UtcDateTime, UpdatedBy = actorId
         };
         foreach (var line in lines ?? throw Error("invoice_lines_required", "An invoice must have at least one line."))
@@ -78,6 +83,10 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
         invoice.RecalculateAmounts();
         if (deductionAmount > invoice.SubtotalAmount + invoice.TaxAmount)
             throw Error("invoice_deduction_invalid", "Deductions cannot exceed the invoice subtotal and tax.");
+        if (printedGrossAmount.HasValue &&
+            (printedGrossAmount.Value < 0m || Math.Abs(printedGrossAmount.Value - (invoice.SubtotalAmount + invoice.TaxAmount)) > 1m))
+            throw Error("invoice_printed_total_mismatch", "The printed invoice gross total must match the calculated amount within one currency unit.");
+        invoice.PrintedGrossAmount = printedGrossAmount ?? invoice.SubtotalAmount + invoice.TaxAmount;
         invoice.TotalAmount = Round(invoice.SubtotalAmount + invoice.TaxAmount - deductionAmount);
         return invoice;
     }
@@ -89,14 +98,23 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
             throw Error("invoice_not_rematchable", "Only a new or disputed invoice can be matched again.");
         if (actorId == Guid.Empty || results.Count != Lines.Count)
             throw Error("invoice_match_invalid", "An actor and a match result for every invoice line are required.");
+        var newlyRegistered = string.IsNullOrWhiteSpace(InvoiceNumber);
+        if (newlyRegistered && string.IsNullOrWhiteSpace(invoiceNumber))
+            throw Error("invoice_number_required", "A Platform invoice number is required before registration.");
+        if (!newlyRegistered && !string.IsNullOrWhiteSpace(invoiceNumber) &&
+            !string.Equals(InvoiceNumber, invoiceNumber.Trim(), StringComparison.Ordinal))
+            throw Error("invoice_number_immutable", "A registered invoice number cannot be changed during rematching.");
         foreach (var line in Lines)
         {
             if (!results.TryGetValue(line.Id, out var match))
                 throw Error("invoice_match_missing", "Every invoice line must be included in the match result.");
             line.RecordMatch(match);
         }
-        var newlyRegistered = string.IsNullOrWhiteSpace(InvoiceNumber) && !string.IsNullOrWhiteSpace(invoiceNumber);
-        if (!string.IsNullOrWhiteSpace(invoiceNumber)) InvoiceNumber = invoiceNumber.Trim();
+        if (newlyRegistered)
+        {
+            InvoiceNumber = invoiceNumber!.Trim();
+            RegisteredAt ??= now;
+        }
         PurchaseOrderVersionId = purchaseOrderVersionId;
         var hasExceptions = Lines.Any(line => line.MatchResult is InvoiceMatchLineResult.QtyOverReceived or
             InvoiceMatchLineResult.QtyOverOrdered or InvoiceMatchLineResult.NoReceipt or
@@ -116,15 +134,98 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
                     line.AccruedAmountMatched)).ToArray()));
     }
 
+    public void ReplaceForRematch(decimal deductionAmount, string? comment,
+        IEnumerable<SupplierInvoiceLineInput> lines, Guid actorId, DateTimeOffset now,
+        decimal? printedGrossAmount = null)
+    {
+        if (Status is not (SupplierInvoiceStatus.Draft or SupplierInvoiceStatus.RequiresReview))
+            throw Error("invoice_not_editable", "Only a draft or invoice with match exceptions can be edited.");
+        if (actorId == Guid.Empty || deductionAmount < 0m)
+            throw Error("invoice_values_invalid", "A valid actor and non-negative deduction are required.");
+        Lines.Clear();
+        foreach (var line in lines ?? throw Error("invoice_lines_required", "An invoice needs at least one line."))
+            AddLine(line);
+        if (Lines.Count == 0)
+            throw Error("invoice_lines_required", "An invoice needs at least one line.");
+        RecalculateAmounts();
+        if (deductionAmount > SubtotalAmount + TaxAmount)
+            throw Error("invoice_deduction_invalid", "Deductions cannot exceed the invoice subtotal and tax.");
+        if (printedGrossAmount.HasValue &&
+            (printedGrossAmount.Value < 0m || Math.Abs(printedGrossAmount.Value - (SubtotalAmount + TaxAmount)) > 1m))
+            throw Error("invoice_printed_total_mismatch", "The printed invoice gross total must match the calculated amount within one currency unit.");
+        PrintedGrossAmount = printedGrossAmount ?? SubtotalAmount + TaxAmount;
+        DeductionAmount = deductionAmount;
+        TotalAmount = Round(SubtotalAmount + TaxAmount - deductionAmount);
+        Comment = Clean(comment);
+        Status = SupplierInvoiceStatus.RequiresReview;
+        DisputeReason = null;
+        HoldReason = null;
+        Touch(actorId, now);
+    }
+
     public void Dispute(string reason, Guid actorId, DateTimeOffset now)
     {
-        if (Status is not (SupplierInvoiceStatus.Matched or SupplierInvoiceStatus.RequiresReview))
+        if (Status is not (SupplierInvoiceStatus.Matched or SupplierInvoiceStatus.RequiresReview or SupplierInvoiceStatus.Approved or SupplierInvoiceStatus.Posted))
             throw Error("invoice_not_disputable", "Only a matched invoice can be disputed.");
         if (string.IsNullOrWhiteSpace(reason) || actorId == Guid.Empty)
             throw Error("invoice_dispute_reason_required", "A dispute reason and actor are required.");
         Status = SupplierInvoiceStatus.Disputed; DisputeReason = reason.Trim(); Touch(actorId, now);
         _pendingIntegrationEvents.Add(new SupplierInvoiceDisputedV1(Id, InvoiceNumber, SupplierInvoiceNumber,
             ProjectId, SupplierId, PurchaseOrderId, TotalAmount, Currency, DisputeReason));
+    }
+
+    public void PlaceOnHold(string reason, Guid actorId, DateTimeOffset now)
+    {
+        if (Status is not (SupplierInvoiceStatus.Matched or SupplierInvoiceStatus.RequiresReview))
+            throw Error("invoice_not_holdable", "Only a matched invoice or an invoice with a match exception can be put on hold.");
+        if (string.IsNullOrWhiteSpace(reason) || actorId == Guid.Empty)
+            throw Error("invoice_hold_reason_required", "A hold reason and actor are required.");
+        Status = SupplierInvoiceStatus.OnHold;
+        HoldReason = reason.Trim();
+        Touch(actorId, now);
+    }
+
+    public void ReleaseHold(Guid actorId, DateTimeOffset now)
+    {
+        if (Status != SupplierInvoiceStatus.OnHold || actorId == Guid.Empty)
+            throw Error("invoice_not_on_hold", "The invoice is not on hold or the actor is invalid.");
+        Status = Lines.Any(line => IsMatchException(line.MatchResult))
+            ? SupplierInvoiceStatus.RequiresReview
+            : SupplierInvoiceStatus.Matched;
+        HoldReason = null;
+        Touch(actorId, now);
+    }
+
+    public void Reject(string reason, Guid actorId, DateTimeOffset now)
+    {
+        if (Status is not (SupplierInvoiceStatus.Draft or SupplierInvoiceStatus.RequiresReview or
+            SupplierInvoiceStatus.OnHold or SupplierInvoiceStatus.Disputed))
+            throw Error("invoice_not_rejectable", "Only an unapproved, review, held or disputed invoice can be rejected.");
+        if (string.IsNullOrWhiteSpace(reason) || actorId == Guid.Empty)
+            throw Error("invoice_rejection_reason_required", "A rejection reason and actor are required.");
+        Status = SupplierInvoiceStatus.Rejected;
+        DisputeReason = reason.Trim();
+        HoldReason = null;
+        Touch(actorId, now);
+        PublishMatchReversalIfNeeded("rejected");
+    }
+
+    public void Cancel(string reason, Guid actorId, DateTimeOffset now)
+    {
+        if (Status is not (SupplierInvoiceStatus.Draft or SupplierInvoiceStatus.Matched or
+            SupplierInvoiceStatus.RequiresReview or SupplierInvoiceStatus.OnHold or SupplierInvoiceStatus.Disputed or
+            SupplierInvoiceStatus.Approved or SupplierInvoiceStatus.Posted))
+            throw Error("invoice_not_cancellable", "Only an invoice that has not been scheduled for payment can be cancelled.");
+        if (string.IsNullOrWhiteSpace(reason) || actorId == Guid.Empty)
+            throw Error("invoice_cancel_reason_required", "A cancellation reason and actor are required.");
+        if (AmountPaid != 0m)
+            throw Error("invoice_already_paid", "An invoice with a recorded payment cannot be cancelled.");
+        Status = SupplierInvoiceStatus.Cancelled;
+        DisputeReason = reason.Trim();
+        HoldReason = null;
+        ApprovalInstanceId = null;
+        Touch(actorId, now);
+        PublishMatchReversalIfNeeded("cancelled");
     }
 
     public void SubmitForApproval(Guid approvalInstanceId, Guid actorId, DateTimeOffset now)
@@ -164,8 +265,9 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
 
     public void RecordPayment(decimal amount, Guid actorId, DateTimeOffset now)
     {
-        if (Status != SupplierInvoiceStatus.Posted || amount <= 0 || actorId == Guid.Empty)
-            throw Error("invoice_payment_invalid", "A posted invoice and positive payment amount are required.");
+        if (Status is not (SupplierInvoiceStatus.Approved or SupplierInvoiceStatus.Posted) ||
+            amount <= 0 || actorId == Guid.Empty)
+            throw Error("invoice_payment_invalid", "An approved invoice and positive payment amount are required.");
         if (AmountPaid + amount > TotalAmount)
             throw Error("invoice_payment_exceeds_balance", "Payment cannot exceed the invoice's unpaid balance.");
         AmountPaid = Round(AmountPaid + amount); Touch(actorId, now);
@@ -173,7 +275,8 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
 
     public void ReversePayment(decimal amount, Guid actorId, DateTimeOffset now)
     {
-        if (Status != SupplierInvoiceStatus.Posted || amount <= 0 || actorId == Guid.Empty || amount > AmountPaid)
+        if (Status is not (SupplierInvoiceStatus.Approved or SupplierInvoiceStatus.Posted) ||
+            amount <= 0 || actorId == Guid.Empty || amount > AmountPaid)
             throw Error("invoice_payment_reversal_invalid", "A valid posted invoice payment can be reversed only once.");
         AmountPaid = Round(AmountPaid - amount); Touch(actorId, now);
     }
@@ -194,6 +297,22 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
         SubtotalAmount = Round(Lines.Sum(line => line.Quantity * line.UnitPrice));
         TaxAmount = Round(Lines.Sum(line => line.Quantity * line.UnitPrice * line.TaxRatePct / 100m));
     }
+
+    private void PublishMatchReversalIfNeeded(string terminalStatus)
+    {
+        if (string.IsNullOrWhiteSpace(InvoiceNumber)) return;
+        _pendingIntegrationEvents.Add(new SupplierInvoiceMatchedV1(Id, InvoiceNumber,
+            SupplierInvoiceNumber, ProjectId, SupplierId, PurchaseOrderId, TotalAmount, Currency,
+            terminalStatus, Lines.OrderBy(line => line.LineNo).Select(line =>
+                new SupplierInvoiceMatchedLineV1(line.PurchaseOrderLineId, line.Quantity,
+                    line.MatchableQuantity, Snake(line.MatchResult.ToString()), line.AmountVariance,
+                    line.AccruedAmountMatched)).ToArray(), Reversal: true));
+    }
+
+    private static bool IsMatchException(InvoiceMatchLineResult result) => result is
+        InvoiceMatchLineResult.QtyOverReceived or InvoiceMatchLineResult.QtyOverOrdered or
+        InvoiceMatchLineResult.NoReceipt or InvoiceMatchLineResult.ReceiptNotAccepted or
+        InvoiceMatchLineResult.PriceVariance or InvoiceMatchLineResult.UnorderedItem;
 
     private void Touch(Guid actorId, DateTimeOffset now) { UpdatedBy = actorId; UpdatedAt = now.UtcDateTime; }
     private static DomainRuleViolation Error(string code, string message) => new($"procurement.{code}", message);

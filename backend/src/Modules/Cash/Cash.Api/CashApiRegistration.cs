@@ -1,0 +1,285 @@
+using System.Security.Claims;
+using Construction.Cash.Contracts;
+using Construction.Cash.Contracts.Dtos;
+using Construction.Cash.Core.Application.Ports;
+using Construction.Cash.Core.Domain;
+using Construction.Kernel;
+using Construction.Kernel.Tenancy;
+using Construction.Modules;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+
+namespace Construction.Cash.Api;
+
+public static class CashApiRegistration
+{
+    public static IEndpointRouteBuilder MapCashEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        MapReceivableEndpoints(endpoints);
+        MapPayableEndpoints(endpoints);
+        MapForecastEndpoints(endpoints);
+        return endpoints;
+    }
+
+    private static void MapReceivableEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/v1/cash/receivables")
+            .WithTags("Cash Receivables")
+            .WithMetadata(new ModuleCodeEndpointMetadata("cash"));
+
+        group.MapGet("", async (
+            HttpContext ctx,
+            IReceivableRepository repo,
+            ITenantSetter tenantSetter,
+            Guid? projectId,
+            bool? receivedOnly,
+            int pageSize = 50,
+            CancellationToken ct = default) =>
+        {
+            if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
+            if (pageSize is < 1 or > 100)
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                    { ["pageSize"] = ["pageSize must be between 1 and 100."] });
+
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var db = GetDb(ctx);
+            if (db is null) return Results.Problem("Database not available.", statusCode: 503);
+
+            var query = db.Receivables.Where(r => r.TenantId == tenantId);
+            if (projectId.HasValue) query = query.Where(r => r.ProjectId == projectId.Value);
+            if (receivedOnly == false) query = query.Where(r => !r.Received);
+
+            var items = await query
+                .OrderBy(r => r.ExpectedDate).ThenBy(r => r.Id)
+                .Take(pageSize + 1)
+                .Select(r => ToDto(r))
+                .ToListAsync(ct);
+
+            var hasMore = items.Count > pageSize;
+            return Results.Ok(new { items = items.Take(pageSize), hasMore });
+        })
+        .RequireAuthorization(CashPermissions.ReceivableView)
+        .WithName("ListReceivables");
+
+        group.MapGet("{id:guid}", async (
+            Guid id, HttpContext ctx, ITenantSetter tenantSetter, CancellationToken ct) =>
+        {
+            if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var db = GetDb(ctx);
+            if (db is null) return Results.Problem(statusCode: 503);
+
+            var r = await db.Receivables.FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId, ct);
+            return r is null ? Results.NotFound() : Results.Ok(ToDto(r));
+        })
+        .RequireAuthorization(CashPermissions.ReceivableView)
+        .WithName("GetReceivable");
+
+        group.MapPost("", async (
+            CreateReceivableRequest req, HttpContext ctx,
+            IReceivableRepository repo, ITenantSetter tenantSetter,
+            IClock clock, CancellationToken ct) =>
+        {
+            if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+
+            var existing = await repo.FindBySourceAsync(tenantId, req.SourceId, req.SourceType, ct);
+            if (existing is not null)
+                return Results.Conflict(new { error = CashErrorCodes.DuplicateSource });
+
+            var receivable = Receivable.Create(
+                tenantId, req.ProjectId, req.SourceType, req.SourceId, req.SourceVersion,
+                req.ExpectedDate, req.AmountBase, req.Currency, req.ProbabilityPct,
+                actorId, clock, req.Notes);
+
+            await repo.AddAsync(receivable, ct);
+            return Results.Created($"/api/v1/cash/receivables/{receivable.Id}", ToDto(receivable));
+        })
+        .RequireAuthorization(CashPermissions.ReceivableCreate)
+        .WithName("CreateReceivable");
+
+        group.MapPatch("{id:guid}/mark-received", async (
+            Guid id, MarkReceivedRequest req, HttpContext ctx,
+            IReceivableRepository repo, ITenantSetter tenantSetter,
+            IClock clock, CancellationToken ct) =>
+        {
+            if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+
+            var receivable = await repo.GetAsync(tenantId, id, ct);
+            if (receivable is null) return Results.NotFound();
+
+            receivable.MarkReceived(req.ReceivedDate, req.ReceivedAmountBase, actorId, clock);
+            await repo.UpdateAsync(receivable, ct);
+            return Results.NoContent();
+        })
+        .RequireAuthorization(CashPermissions.ReceivableUpdate)
+        .WithName("MarkReceivableReceived");
+    }
+
+    private static void MapPayableEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/v1/cash/payables")
+            .WithTags("Cash Payables")
+            .WithMetadata(new ModuleCodeEndpointMetadata("cash"));
+
+        group.MapGet("", async (
+            HttpContext ctx, ITenantSetter tenantSetter,
+            Guid? projectId, bool? paidOnly,
+            int pageSize = 50, CancellationToken ct = default) =>
+        {
+            if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
+            if (pageSize is < 1 or > 100)
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                    { ["pageSize"] = ["pageSize must be between 1 and 100."] });
+
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var db = GetDb(ctx);
+            if (db is null) return Results.Problem(statusCode: 503);
+
+            var query = db.Payables.Where(p => p.TenantId == tenantId);
+            if (projectId.HasValue) query = query.Where(p => p.ProjectId == projectId.Value);
+            if (paidOnly == false) query = query.Where(p => !p.Paid);
+
+            var items = await query
+                .OrderBy(p => p.DueDate).ThenBy(p => p.Priority).ThenBy(p => p.Id)
+                .Take(pageSize + 1)
+                .Select(p => ToPayableDto(p))
+                .ToListAsync(ct);
+
+            var hasMore = items.Count > pageSize;
+            return Results.Ok(new { items = items.Take(pageSize), hasMore });
+        })
+        .RequireAuthorization(CashPermissions.PayableView)
+        .WithName("ListPayables");
+
+        group.MapGet("{id:guid}", async (
+            Guid id, HttpContext ctx, ITenantSetter tenantSetter, CancellationToken ct) =>
+        {
+            if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var db = GetDb(ctx);
+            if (db is null) return Results.Problem(statusCode: 503);
+
+            var p = await db.Payables.FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId, ct);
+            return p is null ? Results.NotFound() : Results.Ok(ToPayableDto(p));
+        })
+        .RequireAuthorization(CashPermissions.PayableView)
+        .WithName("GetPayable");
+
+        group.MapPatch("{id:guid}/mark-paid", async (
+            Guid id, MarkPaidRequest req, HttpContext ctx,
+            IPayableRepository repo, ITenantSetter tenantSetter,
+            IClock clock, CancellationToken ct) =>
+        {
+            if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+
+            var payable = await repo.GetAsync(tenantId, id, ct);
+            if (payable is null) return Results.NotFound();
+
+            payable.MarkPaid(req.PaidDate, req.PaidAmountBase, actorId, clock);
+            await repo.UpdateAsync(payable, ct);
+            return Results.NoContent();
+        })
+        .RequireAuthorization(CashPermissions.PayableUpdate)
+        .WithName("MarkPayablePaid");
+    }
+
+    private static void MapForecastEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/v1/cash/forecast")
+            .WithTags("Cash Forecast")
+            .WithMetadata(new ModuleCodeEndpointMetadata("cash"));
+
+        group.MapGet("", async (
+            HttpContext ctx,
+            ICashForecastService svc,
+            ITenantSetter tenantSetter,
+            Guid projectId,
+            DateOnly? startWeek,
+            int weeks = 13,
+            decimal floorAmount = 0,
+            CancellationToken ct = default) =>
+        {
+            if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
+            if (weeks is < 1 or > 52)
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                    { ["weeks"] = ["weeks must be between 1 and 52."] });
+
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var start = startWeek ?? GetCurrentWeekStart();
+            var forecast = await svc.GetForecastAsync(tenantId, projectId, start, weeks, floorAmount, ct);
+            return Results.Ok(forecast);
+        })
+        .RequireAuthorization(CashPermissions.ForecastView)
+        .WithName("GetCashForecast");
+
+        group.MapGet("consolidated", async (
+            HttpContext ctx,
+            ICashForecastService svc,
+            ITenantSetter tenantSetter,
+            [Microsoft.AspNetCore.Mvc.FromQuery] Guid[] projectIds,
+            DateOnly? startWeek,
+            int weeks = 13,
+            decimal floorAmount = 0,
+            CancellationToken ct = default) =>
+        {
+            if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
+            if (weeks is < 1 or > 52)
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                    { ["weeks"] = ["weeks must be between 1 and 52."] });
+            if (projectIds.Length == 0)
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                    { ["projectIds"] = ["At least one projectId is required."] });
+
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var start = startWeek ?? GetCurrentWeekStart();
+            var forecast = await svc.GetConsolidatedForecastAsync(tenantId, projectIds, start, weeks, floorAmount, ct);
+            return Results.Ok(forecast);
+        })
+        .RequireAuthorization(CashPermissions.ForecastView)
+        .WithName("GetConsolidatedCashForecast");
+    }
+
+    private static DateOnly GetCurrentWeekStart()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var dow = (int)today.DayOfWeek;
+        return today.AddDays(-dow); // Sunday
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private static Construction.Cash.Infrastructure.Persistence.CashDbContext? GetDb(HttpContext ctx) =>
+        ctx.RequestServices.GetService(typeof(Construction.Cash.Infrastructure.Persistence.CashDbContext))
+            as Construction.Cash.Infrastructure.Persistence.CashDbContext;
+
+    private static bool TryGetTenant(ClaimsPrincipal principal, out Guid tenantId)
+    {
+        tenantId = Guid.Empty;
+        return Guid.TryParse(principal.FindFirstValue("tid"), out tenantId) && tenantId != Guid.Empty;
+    }
+
+    private static bool TryGetTenantAndActor(ClaimsPrincipal principal, out Guid tenantId, out Guid actorId)
+    {
+        actorId = Guid.Empty;
+        if (!TryGetTenant(principal, out tenantId)) return false;
+        var sub = principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? principal.FindFirstValue("sub");
+        return Guid.TryParse(sub, out actorId) && actorId != Guid.Empty;
+    }
+
+    private static ReceivableDto ToDto(Receivable r) => new(
+        r.Id, r.ProjectId, r.SourceType, r.SourceId, r.SourceVersion,
+        r.ExpectedDate, r.AmountBase, r.Currency, r.ProbabilityPct, r.Confidence,
+        r.Received, r.ReceivedDate, r.ReceivedAmountBase, r.Notes,
+        r.CreatedAt, r.UpdatedAt, r.RowVersion);
+
+    private static PayableDto ToPayableDto(Payable p) => new(
+        p.Id, p.ProjectId, p.SourceType, p.SourceId, p.SourceVersion,
+        p.DueDate, p.AmountBase, p.Currency, p.Priority, p.PaymentTerms,
+        p.Paid, p.PaidDate, p.PaidAmountBase, p.Notes,
+        p.CreatedAt, p.UpdatedAt, p.RowVersion);
+}

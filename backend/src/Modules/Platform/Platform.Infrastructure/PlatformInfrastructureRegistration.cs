@@ -75,6 +75,7 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<Construction.Platform.Core.Domain.Identity.IPasswordPolicyValidator, Identity.PasswordPolicyValidator>();
         services.AddScoped<Construction.Platform.Core.Domain.Identity.ITokenService, Identity.JwtTokenService>();
         services.AddScoped<Construction.Platform.Core.Domain.Identity.IIdentityService, Identity.IdentityService>();
+        services.AddScoped<Construction.Platform.Core.Application.Identity.IUserManagementService, Identity.UserManagementService>();
 
         // PLT-107: Dynamic RBAC authorization, double-key cache, policy provider, provisioning, and role management
         services.AddMemoryCache();
@@ -129,12 +130,46 @@ public static class PlatformInfrastructureRegistration
 
         // One implementation backs both the dead-letter admin endpoints and the lag metric, so the
         // tenant-scoped RLS transaction is written once.
-        // PLT-209: provider-neutral email and recipient ports. Program.cs swaps the development
-        // recipient resolver only in Development; the email adapter stays fail-closed until approved.
-        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.IEmailSender,
-            Construction.Platform.Infrastructure.Notifications.UnavailableEmailSender>();
+        // PLT-111 / PLT-209: Resend transactional email and invitation options.
+        // Uses ResendEmailSender when Notifications:Resend:ApiKey is configured; otherwise stays fail-closed (UnavailableEmailSender).
+        // Rejects the Resend test sender (@resend.dev) in non-Development environments.
+        services.AddOptions<Notifications.ResendOptions>()
+            .Bind(config.GetSection(Notifications.ResendOptions.SectionName))
+            .Validate<IHostEnvironment>((options, env) =>
+            {
+                if (env.IsDevelopment())
+                {
+                    return true;
+                }
+
+                if (string.IsNullOrWhiteSpace(options.ApiKey))
+                {
+                    return true;
+                }
+
+                return !string.IsNullOrWhiteSpace(options.SenderEmail)
+                    && !Notifications.ResendOptions.IsTestSender(options.SenderEmail);
+            }, "Notifications:Resend:SenderEmail must be a verified non-@resend.dev address in non-Development environments when Notifications:Resend:ApiKey is configured.")
+            .ValidateOnStart();
+
+        services.AddOptions<Notifications.InvitationOptions>()
+            .Bind(config.GetSection(Notifications.InvitationOptions.SectionName));
+
+        var resendApiKey = config[$"{Notifications.ResendOptions.SectionName}:ApiKey"];
+        if (!string.IsNullOrWhiteSpace(resendApiKey))
+        {
+            services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.IEmailSender,
+                Construction.Platform.Infrastructure.Notifications.ResendEmailSender>();
+        }
+        else
+        {
+            services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.IEmailSender,
+                Construction.Platform.Infrastructure.Notifications.UnavailableEmailSender>();
+        }
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver,
             Construction.Platform.Infrastructure.Notifications.UnavailableNotificationRecipientResolver>();
+        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationAudienceResolver,
+            Construction.Platform.Infrastructure.Notifications.PostgresNotificationAudienceResolver>();
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
         services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationSender>(
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
@@ -255,6 +290,14 @@ public static class PlatformInfrastructureRegistration
             IEventHandler<Identity.SensitivePermissionGrantedEvent>,
             Identity.SensitivePermissionGrantedNotificationHandler>());
 
+        // PLT-209 Phase 3: approval requested and decision notifications.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Approvals.ApprovalRequestedEventV1>,
+            Notifications.ApprovalRequestedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.ApprovalOutcomeEvent>,
+            Notifications.ApprovalDecisionNotificationHandler>());
+
         services.AddSingleton<IOutboxConsumerRegistry>(sp =>
         {
             var registry = new CompositeOutboxConsumerRegistry(
@@ -310,6 +353,9 @@ public static class PlatformInfrastructureRegistration
             typeof(AuditChainBrokenEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.ApprovedEventType, typeof(ApprovalOutcomeEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.RejectedEventType, typeof(ApprovalOutcomeEvent));
+        registry.RegisterEventType(
+            Approvals.ApprovalRequestedEventV1.EventTypeName,
+            typeof(Approvals.ApprovalRequestedEventV1));
         registry.RegisterEventType(
             Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent.EventTypeName,
             typeof(Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent));

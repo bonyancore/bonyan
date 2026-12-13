@@ -1,0 +1,122 @@
+using Construction.Cash.Contracts;
+using Construction.Kernel;
+
+namespace Construction.Cash.Core.Domain;
+
+/// <summary>
+/// An expected cash inflow (payment certificate, retention release, variation order).
+/// Spec 10 §2: probability-scored receivables feed the 13-week forecast.
+/// </summary>
+public sealed class Receivable
+{
+    public Guid Id { get; private set; }
+    public Guid TenantId { get; private set; }
+    public Guid ProjectId { get; private set; }
+
+    public string SourceType { get; private set; } = default!;
+    public Guid SourceId { get; private set; }
+    public int SourceVersion { get; private set; }
+
+    public DateOnly ExpectedDate { get; private set; }
+    public decimal AmountBase { get; private set; }
+    public string Currency { get; private set; } = default!;
+
+    /// <summary>0–100 probability of receipt on the expected date.</summary>
+    public int ProbabilityPct { get; private set; }
+
+    /// <summary>Notion enum: high (≥80 %), medium (50–79 %), low (&lt;50 %).</summary>
+    public string Confidence { get; private set; } = default!;
+
+    public bool Received { get; private set; }
+    public DateOnly? ReceivedDate { get; private set; }
+    public decimal? ReceivedAmountBase { get; private set; }
+
+    public string? Notes { get; private set; }
+
+    // Spec 00 §3.2 audit columns
+    public DateTimeOffset CreatedAt { get; private set; }
+    public Guid CreatedBy { get; private set; }
+    public DateTimeOffset UpdatedAt { get; private set; }
+    public Guid UpdatedBy { get; private set; }
+    public long RowVersion { get; private set; }
+
+    private Receivable() { }
+
+    /// <summary>Factory: creates a new receivable from an external event or manual entry.</summary>
+    public static Receivable Create(
+        Guid tenantId,
+        Guid projectId,
+        string sourceType,
+        Guid sourceId,
+        int sourceVersion,
+        DateOnly expectedDate,
+        decimal amountBase,
+        string currency,
+        int probabilityPct,
+        Guid createdBy,
+        IClock clock,
+        string? notes = null)
+    {
+        if (string.IsNullOrWhiteSpace(sourceType))
+            throw new DomainRuleViolation(CashErrorCodes.ReceivableNotFound, "sourceType is required.");
+        if (probabilityPct is < 0 or > 100)
+            throw new DomainRuleViolation(CashErrorCodes.InvalidProbability, CashErrorCodes.English(CashErrorCodes.InvalidProbability));
+        if (amountBase <= 0)
+            throw new DomainRuleViolation("cash.invalid_amount", "Amount must be positive.");
+
+        var now = clock.UtcNow;
+        return new Receivable
+        {
+            Id = Ids.New(),
+            TenantId = tenantId,
+            ProjectId = projectId,
+            SourceType = sourceType.Trim(),
+            SourceId = sourceId,
+            SourceVersion = sourceVersion,
+            ExpectedDate = expectedDate,
+            AmountBase = amountBase,
+            Currency = currency.Trim().ToUpperInvariant(),
+            ProbabilityPct = probabilityPct,
+            Confidence = ClassifyConfidence(probabilityPct),
+            Received = false,
+            Notes = notes?.Trim(),
+            CreatedAt = now,
+            CreatedBy = createdBy,
+            UpdatedAt = now,
+            UpdatedBy = createdBy,
+            RowVersion = 0
+        };
+    }
+
+    public void MarkReceived(DateOnly receivedDate, decimal receivedAmountBase, Guid updatedBy, IClock clock)
+    {
+        if (Received)
+            throw new DomainRuleViolation(CashErrorCodes.ReceivableAlreadyReceived, CashErrorCodes.English(CashErrorCodes.ReceivableAlreadyReceived));
+
+        Received = true;
+        ReceivedDate = receivedDate;
+        ReceivedAmountBase = receivedAmountBase;
+        UpdatedAt = clock.UtcNow;
+        UpdatedBy = updatedBy;
+        RowVersion++;
+    }
+
+    public void UpdateProbability(int newProbabilityPct, Guid updatedBy, IClock clock)
+    {
+        if (newProbabilityPct is < 0 or > 100)
+            throw new DomainRuleViolation(CashErrorCodes.InvalidProbability, CashErrorCodes.English(CashErrorCodes.InvalidProbability));
+
+        ProbabilityPct = newProbabilityPct;
+        Confidence = ClassifyConfidence(newProbabilityPct);
+        UpdatedAt = clock.UtcNow;
+        UpdatedBy = updatedBy;
+        RowVersion++;
+    }
+
+    public static string ClassifyConfidence(int probabilityPct) => probabilityPct switch
+    {
+        >= 80 => "high",
+        >= 50 => "medium",
+        _     => "low"
+    };
+}

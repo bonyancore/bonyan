@@ -305,16 +305,22 @@ public sealed class LivePostgreSqlOperatorTests : IAsyncLifetime
         Assert.Equal("active", retryRes.Value.Status);
         Assert.Equal("real.admin@stuck.example", retryRes.Value.AdminEmail);
 
-        // 3. Grant manual module 'sourcing' so we verify Manual grants survive plan changes
+        // 3. Seed a Manual entitlement for 'sourcing' to verify single-plan sync overwrites Manual & suspends excluded modules on downgrade
         var usageStub = new StubUsageMeterReader(UsageVerificationResult.Unavailable());
         var planSvc = new OperatorPlanAndEntitlementService(
             db, entitlementService, usageStub, tenantCtx, outbox, auditLog, clock);
 
-        var manualGrant = await planSvc.GrantEntitlementAsync(
-            tenantId,
-            new GrantTenantEntitlementRequest("sourcing", EntitlementSource.Manual, EntitlementStatus.Active, Reason: "Custom Sourcing"),
-            operatorId);
-        Assert.True(manualGrant.IsSuccess);
+        var manualSeed = await entitlementService.GrantOrUpdateAsync(
+            new GrantOrUpdateEntitlementCommand(
+                tenantId,
+                "sourcing",
+                EntitlementSource.Manual,
+                "growth",
+                EntitlementStatus.Active,
+                DateOnly.FromDateTime(clock.UtcNow.UtcDateTime),
+                null,
+                Reason: "Legacy manual grant"));
+        Assert.True(manualSeed.IsSuccess);
 
         // 4. Two-phase downgrade with Unavailable UsageMeter -> Phase 1 does NOT mutate plan
         var phase1Unavail = await planSvc.ChangeTenantPlanAsync(
@@ -367,12 +373,22 @@ public sealed class LivePostgreSqlOperatorTests : IAsyncLifetime
             Assert.NotEmpty(persistedOutbox);
         }
 
+        // Single-plan downgrade sync: 'sourcing' (even though previously Manual) and 'cash' are now Suspended; Foundation stays Active; limits are unlimited
+        Assert.Equal(EffectiveEntitlementStatus.Suspended, await entitlementService.GetModuleStatusAsync(tenantId, "sourcing"));
+        Assert.Equal(EffectiveEntitlementStatus.Suspended, await entitlementService.GetModuleStatusAsync(tenantId, "cash"));
+        Assert.Equal(EffectiveEntitlementStatus.Active, await entitlementService.GetModuleStatusAsync(tenantId, "core"));
+        var limitCheck = await entitlementService.CheckLimitAsync(tenantId, "max_projects", 99999);
+        Assert.Equal(LimitCheckStatus.Allowed, limitCheck.Status);
+        Assert.Null(limitCheck.Limit);
+
         // 6b. Stale downgrade review: upgrade tenant to enterprise, then Phase 1 growth->starter review becomes stale
         var upgradeRes = await planSvc.ChangeTenantPlanAsync(
             tenantId,
             new ChangeTenantPlanRequest("growth", "Upgrade back to growth"),
             operatorId);
         Assert.True(upgradeRes.IsSuccess);
+        Assert.Equal(EffectiveEntitlementStatus.Active, await entitlementService.GetModuleStatusAsync(tenantId, "sourcing"));
+        Assert.Equal(EffectiveEntitlementStatus.Active, await entitlementService.GetModuleStatusAsync(tenantId, "cash"));
 
         var stalePhase1 = await planSvc.ChangeTenantPlanAsync(
             tenantId,
@@ -393,7 +409,7 @@ public sealed class LivePostgreSqlOperatorTests : IAsyncLifetime
         Assert.Equal(PlatformErrorCodes.DowngradeReviewInvalidState, staleConfirm.Error.Code);
         Assert.Equal("enterprise", (await db.Tenants.AsNoTracking().FirstAsync(t => t.Id == tenantId)).PlanCode);
 
-        // Manual grant 'sourcing' survived the downgrade
+        // Enterprise includes sourcing and cash with Source=Plan
         Assert.Equal(EffectiveEntitlementStatus.Active, await entitlementService.GetModuleStatusAsync(tenantId, "sourcing"));
 
         // 7. Create unavailable plan -> excluded from public plans, included in operator plans
@@ -406,10 +422,10 @@ public sealed class LivePostgreSqlOperatorTests : IAsyncLifetime
         Assert.DoesNotContain(publicPlans, p => p.Code == "internal-vip");
         Assert.Contains(publicPlans, p => p.Code == "starter");
 
-        // 8. Plan propagation: adding 'cash' to 'starter' reaches existing 'starter' subscriber
+        // 8. Plan propagation: adding 'cash' to 'starter' reaches existing 'starter' subscriber, then removing 'cash' suspends it
         var starterPlan = (await catalogSvc.ListOperatorPlansAsync()).First(p => p.Code == "starter");
         var updatedModules = starterPlan.Modules
-            .Select(m => new PlanModuleInput(m.ModuleCode, m.ModuleCode == "cash" || m.Included, m.Limits))
+            .Select(m => new PlanModuleInput(m.ModuleCode, m.ModuleCode == "cash" || m.Included))
             .ToList();
         var updateRes = await catalogSvc.UpdatePlanAsync(
             "starter",
@@ -418,11 +434,21 @@ public sealed class LivePostgreSqlOperatorTests : IAsyncLifetime
         Assert.True(updateRes.IsSuccess);
         Assert.Equal(EffectiveEntitlementStatus.Active, await entitlementService.GetModuleStatusAsync(stuckId, "cash"));
 
+        var removedCashModules = starterPlan.Modules
+            .Select(m => new PlanModuleInput(m.ModuleCode, m.ModuleCode != "cash" && m.Included))
+            .ToList();
+        var removeRes = await catalogSvc.UpdatePlanAsync(
+            "starter",
+            new UpdatePlanRequest(starterPlan.NameAr, starterPlan.NameEn, starterPlan.TierRank, true, removedCashModules),
+            operatorId);
+        Assert.True(removeRes.IsSuccess);
+        Assert.Equal(EffectiveEntitlementStatus.Suspended, await entitlementService.GetModuleStatusAsync(stuckId, "cash"));
+
         // 9. Propagation failure in UpdatePlanAsync propagates failure instead of silently continuing
         var failingCatalogSvc = new OperatorCatalogService(
             db, new FailingEntitlementManagementService(), tenantCtx, auditLog, clock);
         var starterWithSourcing = starterPlan.Modules
-            .Select(m => new PlanModuleInput(m.ModuleCode, m.ModuleCode == "sourcing" || m.Included, m.Limits))
+            .Select(m => new PlanModuleInput(m.ModuleCode, m.ModuleCode == "sourcing" || m.Included))
             .ToList();
         var failedUpdate = await failingCatalogSvc.UpdatePlanAsync(
             "starter",

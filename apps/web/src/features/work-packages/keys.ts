@@ -5,4 +5,6 @@ export const workPackageKeys = {
     [...workPackageKeys.all(tenantId, projectId), "list"] as const,
   trades: (tenantId: string | null | undefined) =>
     ["tenant", tenantId ?? "anonymous", "core", "trades"] as const,
+  detail: (tenantId: string | null | undefined, id: string) =>
+    ["tenant", tenantId ?? "anonymous", "core", "work-package", id] as const,
 };

@@ -159,8 +159,8 @@ public sealed class PostgresApprovalService : IApprovalService
             }
 
             await PublishAsync(
-                connection, transaction, "platform.approval.requested.v1", instanceId, tenantId,
-                request, actorId, "pending", cancellationToken).ConfigureAwait(false);
+                connection, transaction, ApprovalRequestedEventV1.EventTypeName, instanceId, tenantId,
+                request, actorId, "pending", approvers, actorId, cancellationToken).ConfigureAwait(false);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
         {
@@ -321,6 +321,8 @@ public sealed class PostgresApprovalService : IApprovalService
                 instance.Amount, instance.Currency, null, null, null),
             actorId,
             status,
+            Array.Empty<Guid>(),
+            instance.RequestedBy,
             cancellationToken,
             approve ? null : comment).ConfigureAwait(false);
 
@@ -549,17 +551,24 @@ public sealed class PostgresApprovalService : IApprovalService
         CreateApprovalRequestRequest request,
         Guid actorId,
         string status,
+        IReadOnlyList<Guid> approverIds,
+        Guid requesterId,
         CancellationToken cancellationToken,
         string? decisionComment = null)
     {
+        var recordNumber = string.IsNullOrWhiteSpace(request.RecordNumber)
+            ? request.RecordId.ToString()
+            : request.RecordNumber.Trim();
+
         object payload = eventType is ApprovalOutcomeEvent.ApprovedEventType
             or ApprovalOutcomeEvent.RejectedEventType
             ? new ApprovalOutcomeEvent(
                 instanceId, request.RecordType, request.RecordId, status,
-                request.Amount, request.Currency.ToUpperInvariant(), decisionComment)
-            : new ApprovalEventPayload(
-                instanceId, request.RecordType, request.RecordId, status,
-                request.Amount, request.Currency.ToUpperInvariant());
+                request.Amount, request.Currency.ToUpperInvariant(), decisionComment,
+                recordNumber, requesterId == Guid.Empty ? null : requesterId)
+            : ApprovalRequestedEventV1.Create(
+                instanceId, request.RecordType, request.RecordId, recordNumber, status,
+                request.Amount, request.Currency, approverIds, requesterId);
 
         await using var command = Command(connection, transaction, """
             INSERT INTO platform.outbox
@@ -775,11 +784,4 @@ public sealed class PostgresApprovalService : IApprovalService
         command.Parameters.Add(parameter);
     }
 
-    private sealed record ApprovalEventPayload(
-        Guid Id,
-        string RecordType,
-        Guid RecordId,
-        string Status,
-        decimal Amount,
-        string Currency);
 }

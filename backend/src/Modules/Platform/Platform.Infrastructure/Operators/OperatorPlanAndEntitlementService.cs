@@ -30,150 +30,6 @@ public sealed class OperatorPlanAndEntitlementService(
 {
     private static readonly TimeSpan DowngradeReviewTtl = TimeSpan.FromHours(24);
 
-    public async Task<Result<EntitlementMutationResult>> GrantEntitlementAsync(
-        Guid tenantId,
-        GrantTenantEntitlementRequest request,
-        Guid operatorId,
-        CancellationToken cancellationToken = default)
-    {
-        var tenant = await db.Tenants
-            .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (tenant is null)
-        {
-            return Result.Failure<EntitlementMutationResult>(
-                Error.NotFound(PlatformErrorCodes.NotFound, "Tenant was not found."));
-        }
-
-        var today = OperatorCatalogService.TodayForTimeZone(clock, tenant.TimeZone);
-        var cmd = new GrantOrUpdateEntitlementCommand(
-            TenantId: tenantId,
-            ModuleCode: request.ModuleCode,
-            Source: request.Source,
-            PlanCode: request.PlanCode ?? tenant.PlanCode,
-            Status: request.Status,
-            StartsOn: request.StartsOn ?? today,
-            EndsOn: request.EndsOn,
-            LimitsOverrideJson: request.LimitsOverride is null ? null : OperatorCatalogService.SerializeLimits(request.LimitsOverride),
-            FeaturesAdd: request.FeaturesAdd,
-            FeaturesRemove: request.FeaturesRemove,
-            ContractRef: request.ContractRef,
-            Reason: request.Reason,
-            ChangedByOperatorId: operatorId);
-
-        Result<EntitlementMutationResult> result;
-        if (scopeFactory is not null)
-        {
-            await using var entScope = scopeFactory.CreateAsyncScope();
-            var scopedEnt = entScope.ServiceProvider.GetRequiredService<IEntitlementManagementService>();
-            result = await scopedEnt.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            result = await entitlementManagement.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
-        }
-        if (result.IsFailure)
-        {
-            return result;
-        }
-
-        await WriteTenantOperatorAuditAsync(
-            tenantId,
-            operatorId,
-            "entitlement",
-            result.Value.EntitlementId,
-            "entitlement.granted",
-            null,
-            new
-            {
-                result.Value.ModuleCode,
-                result.Value.PreviousStatus,
-                result.Value.NewStatus,
-                request.Source
-            },
-            request.Reason ?? "Operator entitlement grant",
-            cancellationToken).ConfigureAwait(false);
-
-        return result;
-    }
-
-    public async Task<Result<EntitlementMutationResult>> ChangeModuleSubPlanAsync(
-        Guid tenantId,
-        string moduleCode,
-        ChangeModuleSubPlanRequest request,
-        Guid operatorId,
-        CancellationToken cancellationToken = default)
-    {
-        var tenant = await db.Tenants
-            .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (tenant is null)
-        {
-            return Result.Failure<EntitlementMutationResult>(
-                Error.NotFound(PlatformErrorCodes.NotFound, "Tenant was not found."));
-        }
-
-        var tenantIdVo = TenantId.From(tenantId);
-        TenantModuleEntitlement? existing;
-        using (tenantSetter.BeginScope(tenantIdVo))
-        {
-            var normalizedModule = moduleCode.Trim().ToLowerInvariant();
-            existing = await db.TenantModuleEntitlements
-                .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.TenantId == tenantIdVo && e.ModuleCode == normalizedModule, cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        var today = OperatorCatalogService.TodayForTimeZone(clock, tenant.TimeZone);
-        var cmd = new GrantOrUpdateEntitlementCommand(
-            TenantId: tenantId,
-            ModuleCode: moduleCode,
-            Source: existing?.Source ?? EntitlementSource.Manual,
-            PlanCode: request.PlanCode ?? existing?.PlanCode ?? tenant.PlanCode,
-            Status: request.Status ?? existing?.Status ?? EntitlementStatus.Active,
-            StartsOn: existing?.StartsOn ?? today,
-            EndsOn: request.EndsOn ?? existing?.EndsOn,
-            LimitsOverrideJson: request.LimitsOverride is null ? existing?.LimitsOverrideJson : OperatorCatalogService.SerializeLimits(request.LimitsOverride),
-            FeaturesAdd: request.FeaturesAdd,
-            FeaturesRemove: request.FeaturesRemove,
-            ContractRef: existing?.ContractRef,
-            Reason: request.Reason,
-            ChangedByOperatorId: operatorId);
-
-        Result<EntitlementMutationResult> result;
-        if (scopeFactory is not null)
-        {
-            await using var entScope = scopeFactory.CreateAsyncScope();
-            var scopedEnt = entScope.ServiceProvider.GetRequiredService<IEntitlementManagementService>();
-            result = await scopedEnt.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            result = await entitlementManagement.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
-        }
-        if (result.IsFailure)
-        {
-            return result;
-        }
-
-        await WriteTenantOperatorAuditAsync(
-            tenantId,
-            operatorId,
-            "entitlement",
-            result.Value.EntitlementId,
-            "entitlement.subplan_changed",
-            null,
-            new { result.Value.ModuleCode, PlanCode = cmd.PlanCode, result.Value.NewStatus },
-            request.Reason ?? "Operator module sub-plan change",
-            cancellationToken).ConfigureAwait(false);
-
-        return result;
-    }
-
     public async Task<Result<ChangeTenantPlanResponse>> ChangeTenantPlanAsync(
         Guid tenantId,
         ChangeTenantPlanRequest request,
@@ -441,17 +297,23 @@ public sealed class OperatorPlanAndEntitlementService(
         var today = OperatorCatalogService.TodayForTimeZone(clock, tenant.TimeZone);
         var now = clock.UtcNow;
 
-        // Materialize newly included Plan modules without revoking existing modules and without overwriting Manual grants.
-        var targetModules = await db.PlanModuleDefaults
+        // Single-plan model: synchronize all tenant entitlements with targetPlanCode.
+        // 1) Enable all included modules (+ Foundation modules per BR-CTL-01) in topological dependency order,
+        //    overwriting any prior Manual/Addon/Trial/Promo source with Source=Plan and unlimited ("{}") limits.
+        // 2) Suspend all excluded non-Foundation modules in reverse topological dependency order (preserving rows & history).
+        var targetIncludedCodes = (await db.PlanModuleDefaults
             .AsNoTracking()
             .Where(d => d.PlanCode == targetPlanCode && d.Included)
-            .Join(
-                db.ModuleCatalog.AsNoTracking(),
-                d => d.ModuleCode,
-                m => m.Code,
-                (d, m) => new { Default = d, Module = m })
+            .Select(d => d.ModuleCode)
             .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ConfigureAwait(false))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var catalog = await db.ModuleCatalog.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var foundation in catalog.Where(m => m.IsFoundation))
+        {
+            targetIncludedCodes.Add(foundation.Code);
+        }
 
         List<TenantModuleEntitlement> existingEntitlements;
         using (tenantSetter.BeginScope(tenantIdVo))
@@ -463,48 +325,68 @@ public sealed class OperatorPlanAndEntitlementService(
                 .ConfigureAwait(false);
         }
 
-        var catalog = await db.ModuleCatalog.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        var ordered = OperatorCatalogService.OrderByDependencies(
-            targetModules.Select(x => x.Default),
-            d => d.ModuleCode,
+        var orderedToEnable = OperatorCatalogService.OrderByDependencies(
+            targetIncludedCodes,
+            code => code,
             catalog);
 
-        foreach (var item in ordered)
+        foreach (var moduleCode in orderedToEnable)
         {
             var existing = existingEntitlements.FirstOrDefault(
-                e => string.Equals(e.ModuleCode, item.ModuleCode, StringComparison.OrdinalIgnoreCase));
-
-            if (existing is { Source: EntitlementSource.Manual })
-            {
-                continue;
-            }
+                e => string.Equals(e.ModuleCode, moduleCode, StringComparison.OrdinalIgnoreCase));
 
             var cmd = new GrantOrUpdateEntitlementCommand(
                 TenantId: tenant.Id,
-                ModuleCode: item.ModuleCode,
+                ModuleCode: moduleCode,
                 Source: EntitlementSource.Plan,
                 PlanCode: targetPlanCode,
                 Status: EntitlementStatus.Active,
                 StartsOn: existing?.StartsOn ?? today,
                 EndsOn: null,
-                LimitsOverrideJson: item.LimitsJson,
+                LimitsOverrideJson: PlanModuleDefault.EmptyLimitsJson,
                 Reason: reason,
                 ChangedByOperatorId: operatorId);
 
-            Result<EntitlementMutationResult> grantResult;
-            if (scopeFactory is not null)
-            {
-                await using var entScope = scopeFactory.CreateAsyncScope();
-                var scopedEnt = entScope.ServiceProvider.GetRequiredService<IEntitlementManagementService>();
-                grantResult = await scopedEnt.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                grantResult = await entitlementManagement.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
-            }
+            var grantResult = await ExecuteGrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
             if (grantResult.IsFailure)
             {
                 return Result.Failure<ChangeTenantPlanResponse>(grantResult.Error);
+            }
+        }
+
+        var excludedRows = existingEntitlements
+            .Where(e => !targetIncludedCodes.Contains(e.ModuleCode)
+                        && !Release1ModuleCatalog.IsFoundationModule(e.ModuleCode)
+                        && (e.Status != EntitlementStatus.Suspended
+                            || e.Source != EntitlementSource.Plan
+                            || !string.Equals(e.PlanCode, targetPlanCode, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        var orderedToSuspend = OperatorCatalogService.OrderByDependencies(
+                excludedRows,
+                e => e.ModuleCode,
+                catalog)
+            .Reverse()
+            .ToList();
+
+        foreach (var excluded in orderedToSuspend)
+        {
+            var suspendCmd = new GrantOrUpdateEntitlementCommand(
+                TenantId: tenant.Id,
+                ModuleCode: excluded.ModuleCode,
+                Source: EntitlementSource.Plan,
+                PlanCode: targetPlanCode,
+                Status: EntitlementStatus.Suspended,
+                StartsOn: excluded.StartsOn,
+                EndsOn: null,
+                LimitsOverrideJson: PlanModuleDefault.EmptyLimitsJson,
+                Reason: reason,
+                ChangedByOperatorId: operatorId);
+
+            var suspendResult = await ExecuteGrantOrUpdateAsync(suspendCmd, cancellationToken).ConfigureAwait(false);
+            if (suspendResult.IsFailure)
+            {
+                return Result.Failure<ChangeTenantPlanResponse>(suspendResult.Error);
             }
         }
 
@@ -639,6 +521,20 @@ public sealed class OperatorPlanAndEntitlementService(
                 ReviewId: reviewToMarkApplied?.Id,
                 EntitlementsVersion: trackedTenant.EntitlementsVersion));
         }
+    }
+
+    private async Task<Result<EntitlementMutationResult>> ExecuteGrantOrUpdateAsync(
+        GrantOrUpdateEntitlementCommand cmd,
+        CancellationToken cancellationToken)
+    {
+        if (scopeFactory is not null)
+        {
+            await using var entScope = scopeFactory.CreateAsyncScope();
+            var scopedEnt = entScope.ServiceProvider.GetRequiredService<IEntitlementManagementService>();
+            return await scopedEnt.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await entitlementManagement.GrantOrUpdateAsync(cmd, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyDictionary<string, decimal>> CollectPlanLimitsAsync(

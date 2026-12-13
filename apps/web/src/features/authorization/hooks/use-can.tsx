@@ -15,6 +15,16 @@ export function useCan(permission: string): boolean {
   return hasPermission(permissions, permission);
 }
 
+/**
+ * Tenant-wide permissions from the user profile, without the project-membership
+ * narrowing in `effectivePermissions`. Use it for tenant-level data such as the
+ * cost code tree, whose API calls carry no project scope.
+ */
+export function useCanTenant(permission: string): boolean {
+  const permissions = useAuthStore((s) => s.user?.permissions);
+  return hasPermission(permissions, permission);
+}
+
 export function useCanAny(required: readonly string[]): boolean {
   const permissions = useEffectivePermissions();
   return hasAnyPermission(permissions, required);

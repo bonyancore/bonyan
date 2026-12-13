@@ -28,6 +28,9 @@ public static class ProcurementInfrastructureRegistration
         services.AddScoped<ICorePartyApiClient, CorePartyApiClient>();
 
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
+        services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        services.AddScoped<IRfqService, RfqService>();
+        services.AddScoped<IPaymentBatchService, PaymentBatchService>();
         services.AddScoped<ISupplierProfileService, SupplierProfileService>();
         services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
         services.AddScoped<ISupplierInvoiceService, SupplierInvoiceService>();

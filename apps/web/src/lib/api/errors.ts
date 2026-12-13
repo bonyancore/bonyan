@@ -95,14 +95,35 @@ export const PLATFORM_ERROR_KEYS = {
   "platform.account_locked": "platform.account_locked",
   "platform.tenant_suspended": "platform.tenant_suspended",
   "platform.token_revoked": "platform.token_revoked",
+  "platform.token_invalid": "platform.token_invalid",
+  "platform.email_delivery_failed": "platform.email_delivery_failed",
   "platform.token_expired": "platform.token_expired",
   "platform.user_not_found": "platform.user_not_found",
   "platform.password_policy": "platform.password_policy",
 } as const;
 
+/**
+ * Planning module error codes. Backend codes are `planning.<code>`; the i18n slug drops
+ * the module prefix, exactly like the platform map above.
+ */
+export const PLANNING_ERROR_KEYS = {
+  "planning.site_request_invalid": "planning.site_request_invalid",
+  "planning.site_request_no_lines": "planning.site_request_no_lines",
+  "planning.site_request_line_invalid": "planning.site_request_line_invalid",
+  "planning.site_request_currency_invalid": "planning.site_request_currency_invalid",
+  "planning.site_request_not_found": "planning.site_request_not_found",
+  "planning.site_request_wrong_state": "planning.site_request_wrong_state",
+  "planning.site_request_self_confirm": "planning.site_request_self_confirm",
+  "planning.site_request_all_lines_rejected": "planning.site_request_all_lines_rejected",
+  "planning.site_request_duplicate": "planning.site_request_duplicate",
+  "planning.needed_by_in_past": "planning.needed_by_in_past",
+} as const;
+
 export type PlatformErrorCode = keyof typeof PLATFORM_ERROR_KEYS;
+export type PlanningErrorCode = keyof typeof PLANNING_ERROR_KEYS;
 export type PlatformErrorTranslationKey =
   | (typeof PLATFORM_ERROR_KEYS)[PlatformErrorCode]
+  | (typeof PLANNING_ERROR_KEYS)[PlanningErrorCode]
   | "http.network"
   | "http.timeout"
   | "http.400"
@@ -137,11 +158,18 @@ export function isPlatformErrorCode(code: string | undefined): code is PlatformE
   return typeof code === "string" && code in PLATFORM_ERROR_KEYS;
 }
 
+export function isPlanningErrorCode(code: string | undefined): code is PlanningErrorCode {
+  return typeof code === "string" && code in PLANNING_ERROR_KEYS;
+}
+
 export function resolveErrorKey(error: unknown): PlatformErrorTranslationKey {
   if (error instanceof ApiError) {
     const code = error.code ?? error.problem.code;
     if (isPlatformErrorCode(code)) {
       return PLATFORM_ERROR_KEYS[code];
+    }
+    if (isPlanningErrorCode(code)) {
+      return PLANNING_ERROR_KEYS[code];
     }
     if (error.status in HTTP_STATUS_FALLBACKS) {
       return HTTP_STATUS_FALLBACKS[error.status];
