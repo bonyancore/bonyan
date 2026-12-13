@@ -165,6 +165,34 @@ public static partial class NotificationRules
     public static string DigestKey(Guid userId, DateOnly localDate) =>
         string.Create(CultureInfo.InvariantCulture, $"digest:{userId:N}:{localDate:yyyy-MM-dd}");
 
+    /// <summary>
+    /// Mandatory categories stay immediate (PLT-209 §14.3, decision D4). A digest must never delay an
+    /// approval or a security notice.
+    /// </summary>
+    public static readonly string[] DigestExcludedCategories = ["approval", "security"];
+
+    /// <summary>
+    /// True when one notification belongs in the daily digest: the recipient chose the daily mode for
+    /// its category, the category is not mandatory, and the item is not urgent.
+    /// </summary>
+    public static bool DigestEligible(string? category, string? priority, string? digestMode) =>
+        string.Equals(digestMode, "daily", StringComparison.OrdinalIgnoreCase)
+        && category is not null
+        && !DigestExcludedCategories.Contains(category, StringComparer.OrdinalIgnoreCase)
+        && !string.Equals(priority, "high", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(priority, "urgent", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Stable intent id for one user and one local day, so the database uniqueness on
+    /// (tenant, intent, recipient) makes a second digest that day impossible even from a second worker.
+    /// </summary>
+    public static Guid DigestIntentId(Guid userId, DateOnly localDate)
+    {
+        var bytes = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(DigestKey(userId, localDate)));
+        return new Guid(bytes.AsSpan(0, 16));
+    }
+
     public static bool DedupeApplies(DateTimeOffset createdAtUtc, DateTimeOffset nowUtc, bool isRead) =>
         !isRead && nowUtc - createdAtUtc <= DedupeWindow;
 
