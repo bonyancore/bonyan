@@ -28,6 +28,7 @@ public static class ReportingInfrastructureRegistration
                 provider.GetRequiredService<TenantSessionInterceptor>(),
                 provider.GetRequiredService<TenantTransactionInterceptor>()));
         services.AddScoped<IDashboardQuery, DashboardQuery>();
+        services.AddScoped<ProjectionBackfill>();
 
         Consume<ProjectCreatedV1, ProjectCreatedProjection>(services);
         Consume<ProjectActivatedV1, ProjectActivatedProjection>(services);

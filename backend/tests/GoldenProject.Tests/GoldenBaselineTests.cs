@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Construction.Core.Contracts.Dtos;
 using Construction.Cost.Contracts.Queries;
 using Construction.GoldenProject.Tests.Seed;
 using Construction.GoldenProject.Tests.Support;
@@ -112,6 +113,33 @@ public sealed class GoldenBaselineTests(GoldenFixture fixture)
             $"/api/v1/reporting/projects/{golden.ProjectId}/trade-scorecard/{golden.PlumbingWorkPackageId}");
         Assert.Equal(0.25m, progressed!.ActualPct);
         Assert.Equal("on_track", progressed.Status);
+
+        // A renamed work package shows its new name.
+        var workPackageUrl = $"/api/v1/core/work-packages/{golden.PlumbingWorkPackageId}";
+        using var current = await manager.GetAsync(workPackageUrl);
+        await SendAsync<object>(manager, HttpMethod.Patch, workPackageUrl,
+            new UpdateWorkPackageRequest(NameAr: "سباكة معدلة"), current.Headers.ETag!.ToString());
+        await OutboxDrain.RunAsync(fixture.Factory.Services);
+        var scorecardUrl = $"/api/v1/reporting/projects/{golden.ProjectId}/trade-scorecard/{golden.PlumbingWorkPackageId}";
+        Assert.Equal("سباكة معدلة", (await manager.GetFromJsonAsync<TradeScorecardRowDto>(scorecardUrl))!.NameAr);
+
+        var projectPct = (await manager.GetFromJsonAsync<ProjectDashboardDto>(dashboardUrl))!.ActualPct;
+        Assert.NotNull(projectPct);
+
+        // A project whose events happened before Reporting existed is filled on first read.
+        await using (var admin = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await admin.OpenAsync();
+            await using var wipe = new NpgsqlCommand(
+                "DELETE FROM reporting.rm_project; DELETE FROM reporting.rm_trade_scorecard;", admin);
+            await wipe.ExecuteNonQueryAsync();
+        }
+
+        var backfilled = await manager.GetFromJsonAsync<TradeScorecardRowDto>(scorecardUrl);
+        Assert.Equal("سباكة معدلة", backfilled!.NameAr);
+        Assert.Equal(progressed.Code, backfilled.Code);
+        Assert.Equal(0.25m, backfilled.ActualPct);
+        Assert.Equal(projectPct, (await manager.GetFromJsonAsync<ProjectDashboardDto>(dashboardUrl))!.ActualPct);
 
         Assert.True(await ReportRowsAsync(golden.TenantId) > 0);
         Assert.Equal(0, await ReportRowsAsync(Guid.NewGuid()));

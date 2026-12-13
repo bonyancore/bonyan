@@ -20,6 +20,7 @@ internal sealed class DashboardQuery(
     IProjectContext projects,
     ICostPositionQuery costs,
     IPlannedProgressQuery planned,
+    ProjectionBackfill backfill,
     IClock clock) : IDashboardQuery
 {
     public async Task<Result<ProjectDashboardDto>> GetDashboardAsync(Guid projectId, bool includeCost, CancellationToken ct = default)
@@ -66,7 +67,13 @@ internal sealed class DashboardQuery(
         if (access.IsFailure)
             return Result.Failure<(ProjectRow, ProjectCostPosition, List<TradeScorecardRowDto>, DateOnly)>(access.Error);
 
-        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(x => x.ProjectId == projectId, ct).ConfigureAwait(false);
+        var project = await FindAsync(projectId, ct).ConfigureAwait(false);
+        if (project?.BackfilledAt is null)
+        {
+            await backfill.RunAsync(projectId, ct).ConfigureAwait(false);
+            project = await FindAsync(projectId, ct).ConfigureAwait(false);
+        }
+
         if (project is null)
             return Result.Failure<(ProjectRow, ProjectCostPosition, List<TradeScorecardRowDto>, DateOnly)>(
                 Error.NotFound("reporting.project_not_projected", "No report data exists for this project yet."));
@@ -97,6 +104,9 @@ internal sealed class DashboardQuery(
         rows.Sort((a, b) => string.CompareOrdinal(a.Code, b.Code));
         return Result.Success((project, position, rows, asOf));
     }
+
+    private Task<ProjectRow?> FindAsync(Guid projectId, CancellationToken ct) =>
+        db.Projects.AsNoTracking().SingleOrDefaultAsync(x => x.ProjectId == projectId, ct);
 
     private static decimal? Sum(IEnumerable<WorkPackageCostPosition> rows, Func<WorkPackageCostPosition, decimal?> pick)
     {

@@ -42,6 +42,7 @@ public sealed class ProjectRow : ITenantScopedEntity
     public string? Currency { get; set; }
     public decimal? ActualPct { get; set; }
     public DateTime AsOf { get; set; }
+    public DateTime? BackfilledAt { get; set; }
 }
 
 public sealed class TradeRow : ITenantScopedEntity

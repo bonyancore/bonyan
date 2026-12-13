@@ -40,6 +40,7 @@ public static class PlanningInfrastructureRegistration
         services.AddScoped<IDailyReportService, DailyReports.DailyReportService>();
         services.AddScoped<ISiteRequestService, SiteRequests.SiteRequestService>();
         services.AddScoped<IProgressEntryService, Progress.ProgressEntryService>();
+        services.AddScoped<IVerifiedProgressQuery>(sp => (IVerifiedProgressQuery)sp.GetRequiredService<IProgressEntryService>());
         services.AddScoped<IWorkPackageStageService, Progress.WorkPackageStageService>();
         services.AddScoped<IPlanningCoreReferenceValidator, PlanningCoreReferenceValidator>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IOutboxEventTypeRegistration,

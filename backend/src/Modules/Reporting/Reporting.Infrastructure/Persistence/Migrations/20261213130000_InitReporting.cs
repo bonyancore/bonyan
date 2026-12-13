@@ -20,6 +20,7 @@ public sealed class InitReporting : Migration
                 currency text NULL,
                 actual_pct numeric(9,6) NULL,
                 as_of timestamp with time zone NOT NULL,
+                backfilled_at timestamp with time zone NULL,
                 CONSTRAINT pk_rm_project PRIMARY KEY (tenant_id, project_id)
             );
             CREATE TABLE reporting.rm_trade_scorecard (
