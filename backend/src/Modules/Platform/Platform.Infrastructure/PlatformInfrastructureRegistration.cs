@@ -168,6 +168,8 @@ public static class PlatformInfrastructureRegistration
         }
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver,
             Construction.Platform.Infrastructure.Notifications.UnavailableNotificationRecipientResolver>();
+        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationAudienceResolver,
+            Construction.Platform.Infrastructure.Notifications.PostgresNotificationAudienceResolver>();
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
         services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationSender>(
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
@@ -288,6 +290,14 @@ public static class PlatformInfrastructureRegistration
             IEventHandler<Identity.SensitivePermissionGrantedEvent>,
             Identity.SensitivePermissionGrantedNotificationHandler>());
 
+        // PLT-209 Phase 3: approval requested and decision notifications.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Approvals.ApprovalRequestedEventV1>,
+            Notifications.ApprovalRequestedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.ApprovalOutcomeEvent>,
+            Notifications.ApprovalDecisionNotificationHandler>());
+
         services.AddSingleton<IOutboxConsumerRegistry>(sp =>
         {
             var registry = new CompositeOutboxConsumerRegistry(
@@ -343,6 +353,9 @@ public static class PlatformInfrastructureRegistration
             typeof(AuditChainBrokenEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.ApprovedEventType, typeof(ApprovalOutcomeEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.RejectedEventType, typeof(ApprovalOutcomeEvent));
+        registry.RegisterEventType(
+            Approvals.ApprovalRequestedEventV1.EventTypeName,
+            typeof(Approvals.ApprovalRequestedEventV1));
         registry.RegisterEventType(
             Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent.EventTypeName,
             typeof(Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent));

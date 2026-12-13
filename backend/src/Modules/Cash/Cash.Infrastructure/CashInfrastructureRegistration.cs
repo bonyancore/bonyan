@@ -57,6 +57,12 @@ public static class CashInfrastructureRegistration
             IOutboxEventTypeRegistration,
             CashOutboxEventTypeRegistration>());
 
+        // PLT-209 Phase 4: forecast and shortfall events notify the tenant's forecast audience.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ForecastRefreshedV1>, Outbox.ForecastRefreshedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ShortfallDetectedV1>, Outbox.ShortfallDetectedNotificationHandler>());
+
         return services;
     }
 }

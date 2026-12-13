@@ -18,12 +18,58 @@ public sealed record NotificationIntent(
     string? DedupeKey = null);
 
 /// <summary>
+/// PLT-209 §6.3 outcome of one enqueue call. <see cref="Accepted"/> means the intent was accepted
+/// for asynchronous processing; it never means delivered.
+/// </summary>
+public enum NotificationOutcome
+{
+    Accepted = 0,
+    Created = 1,
+    Duplicate = 2,
+    Suppressed = 3,
+    Invalid = 4,
+    Failed = 5
+}
+
+/// <summary>One per-recipient failure with a stable class for retry classification (§13).</summary>
+public sealed record NotificationFailure(
+    Guid? RecipientId,
+    string Code,
+    string ErrorClass,
+    bool Permanent);
+
+/// <summary>Result of an enqueue call. Accepted never means sent or delivered (§11.3).</summary>
+public sealed record NotificationResult(
+    NotificationOutcome Outcome,
+    int Created,
+    int Duplicates,
+    int Suppressed,
+    IReadOnlyList<NotificationFailure> Failures)
+{
+    public bool IsFailure =>
+        Outcome is NotificationOutcome.Invalid or NotificationOutcome.Failed;
+
+    public bool HasTransientFailure =>
+        Failures.Any(failure => !failure.Permanent);
+
+    public static NotificationResult Invalid(string code, string errorClass) =>
+        new(NotificationOutcome.Invalid, 0, 0, 0,
+            [new NotificationFailure(null, code, errorClass, Permanent: true)]);
+
+    public static NotificationResult Failed(string code, string errorClass, bool permanent = true) =>
+        new(NotificationOutcome.Failed, 0, 0, 0,
+            [new NotificationFailure(null, code, errorClass, permanent)]);
+}
+
+/// <summary>
 /// Producer-facing intent port. Producer modules never know provider details and never choose
 /// recipients from untrusted input.
 /// </summary>
 public interface INotificationSender
 {
-    Task EnqueueAsync(NotificationIntent intent, CancellationToken cancellationToken = default);
+    Task<NotificationResult> EnqueueAsync(
+        NotificationIntent intent,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record EmailMessage(string To, string Subject, string HtmlBody, string? PlainTextBody);
@@ -44,6 +90,18 @@ public interface IEmailSender
 public interface INotificationRecipientResolver
 {
     Task<NotificationRecipient?> ResolveAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Resolves the audience of an event inside one tenant from an approved authorization rule, so a
+/// handler never invents role names or recipient lists (PLT-209 §7).
+/// </summary>
+public interface INotificationAudienceResolver
+{
+    Task<IReadOnlyList<Guid>> ResolveUsersWithPermissionAsync(
+        Guid tenantId,
+        string permissionCode,
+        CancellationToken cancellationToken = default);
 }
 
 public interface INotificationDispatcher
