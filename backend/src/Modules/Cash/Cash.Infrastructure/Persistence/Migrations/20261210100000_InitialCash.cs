@@ -10,7 +10,6 @@ namespace Construction.Cash.Infrastructure.Persistence.Migrations;
 /// confidence enum, priority, and unique source constraint.
 /// Spec 00 §3.2: created_by, updated_by, row_version on every tenant table.
 /// </summary>
-[Microsoft.EntityFrameworkCore.Infrastructure.DbContext(typeof(CashDbContext))]
 public partial class InitialCash : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
