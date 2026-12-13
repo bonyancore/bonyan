@@ -26,6 +26,7 @@ public sealed class Schedule : ITenantScopedEntity, IAuditableEntity, IConcurren
     public DateOnly? FinishDate { get; private set; }
     public bool IsDirty { get; private set; }
     public Guid? LastCalcRunId { get; private set; }
+    public Guid? CurrentBaselineId { get; private set; }
     public int Revision { get; private set; }
     public ScheduleStatus Status { get; private set; }
     public uint RowVersion { get; set; }
@@ -234,6 +235,8 @@ public sealed class Schedule : ITenantScopedEntity, IAuditableEntity, IConcurren
         LastCalcRunId = runId;
         IsDirty = false;
     }
+
+    public void SetCurrentBaseline(Guid baselineId) => CurrentBaselineId = baselineId;
 
     public void Freeze()
     {

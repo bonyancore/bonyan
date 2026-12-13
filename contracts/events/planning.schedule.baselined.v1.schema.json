@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScheduleBaselinedV1",
+  "type": "object",
+  "properties": {
+    "scheduleId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "baselineId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "baselineNo": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "projectStart": {
+      "type": "string",
+      "format": "date"
+    },
+    "projectFinish": {
+      "type": "string",
+      "format": "date"
+    },
+    "formulaVersion": {
+      "type": "integer"
+    },
+    "curvesInline": {
+      "type": "boolean"
+    },
+    "workPackages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "workPackageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plannedStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "plannedFinish": {
+            "type": "string",
+            "format": "date"
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "plannedPct": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "date",
+                "plannedPct"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "workPackageId",
+          "plannedStart",
+          "plannedFinish",
+          "weight",
+          "points"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "projectPoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "plannedPct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "date",
+          "plannedPct"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "scheduleId",
+    "baselineId",
+    "baselineNo",
+    "version",
+    "projectStart",
+    "projectFinish",
+    "formulaVersion",
+    "curvesInline",
+    "workPackages",
+    "projectPoints"
+  ],
+  "additionalProperties": false
+}

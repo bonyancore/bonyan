@@ -176,7 +176,7 @@ public static class ScheduleEndpoints
         return Results.Created(uri, value);
     }
 
-    private static IResult FromError(Construction.Kernel.Error error)
+    internal static IResult FromError(Construction.Kernel.Error error)
     {
         var status = error.Type switch
         {
