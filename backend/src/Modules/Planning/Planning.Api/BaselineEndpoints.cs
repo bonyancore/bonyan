@@ -26,6 +26,7 @@ public static class BaselineEndpoints
                 return result.IsSuccess ? Results.Ok(result.Value) : ScheduleEndpoints.FromError(result.Error);
             })
             .RequireAuthorization(PlanningPermissions.BaselineView)
+            .Produces<IReadOnlyList<BaselineDto>>()
             .WithName("ListBaselines")
             .WithSummary("List a project's baseline versions");
 
@@ -41,6 +42,7 @@ public static class BaselineEndpoints
             })
             .RequireAuthorization(PlanningPermissions.BaselineCreate)
             .WithMetadata(IdempotencyMetadata.Required)
+            .Produces<BaselineDto>(StatusCodes.Status201Created)
             .WithName("CreateBaseline")
             .WithSummary("Create a draft baseline from the calculated schedule");
 
@@ -48,6 +50,7 @@ public static class BaselineEndpoints
                 HttpContext context, IBaselineService service, Guid baselineId, string? include, CancellationToken ct) =>
                 Respond(context, await service.GetAsync(baselineId, include == "activities", ct).ConfigureAwait(false)))
             .RequireAuthorization(PlanningPermissions.BaselineView)
+            .Produces<BaselineDto>()
             .WithName("GetBaseline")
             .WithSummary("Get a baseline, optionally with its activities");
 
@@ -59,6 +62,7 @@ public static class BaselineEndpoints
                 return Respond(context, await service.RefreshAsync(baselineId, version, ct).ConfigureAwait(false));
             })
             .RequireAuthorization(PlanningPermissions.BaselineCreate)
+            .Produces<BaselineDto>()
             .WithName("RefreshBaseline")
             .WithSummary("Copy the working schedule into the draft again");
 
@@ -73,6 +77,7 @@ public static class BaselineEndpoints
                 return Respond(context, await service.ApproveAsync(actor, baselineId, version, request, ct).ConfigureAwait(false));
             })
             .RequireAuthorization(PlanningPermissions.BaselineApprove)
+            .Produces<BaselineDto>()
             .WithName("ApproveBaseline")
             .WithSummary("Freeze the baseline and publish its planned curve");
 
@@ -84,6 +89,7 @@ public static class BaselineEndpoints
                 return Respond(context, await service.CancelAsync(baselineId, version, ct).ConfigureAwait(false));
             })
             .RequireAuthorization(PlanningPermissions.BaselineCreate)
+            .Produces<BaselineDto>()
             .WithName("CancelBaseline")
             .WithSummary("Cancel a draft baseline");
 
@@ -94,6 +100,7 @@ public static class BaselineEndpoints
                 return result.IsSuccess ? Results.Ok(result.Value) : ScheduleEndpoints.FromError(result.Error);
             })
             .RequireAuthorization(PlanningPermissions.BaselineView)
+            .Produces<PlannedProgressDto>()
             .WithName("GetPlannedProgress")
             .WithSummary("Planned percent at a date from the current baseline");
 

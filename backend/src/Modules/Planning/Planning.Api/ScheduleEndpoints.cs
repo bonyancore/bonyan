@@ -85,6 +85,7 @@ public static class ScheduleEndpoints
                     : FromError(result.Error);
             })
             .RequireAuthorization(PlanningPermissions.ScheduleManage)
+            .Produces<ScheduleDto>()
             .WithName("CalculateSchedule")
             .WithSummary("Calculate early and late dates over the project's working calendar");
 
