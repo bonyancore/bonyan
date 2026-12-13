@@ -1,19 +1,128 @@
-# PLT-209: Notification System Comprehensive Expansion
+# PLT-209: Notification System Expansion & Cross-Module Integration
 
 **Ticket:** PLT-209  
-**Owner:** Zeyad (@D2)  
-**Date:** 2026-12-20  
-**Status:** 🔄 Planning (Expansion & Audit)
+**Primary Owner:** D2 — Zeyad  
+**Module:** Platform / Notifications  
+**Status:** 📋 Planning — Revised Plan for Review  
+**Revision Date:** 2026-12-20  
+**Implementation Status:** Not Started — Pending Scope and Contract Verification
 
 ---
 
 ## 🎯 Objective
 
-Expand the notification system beyond the initial scope (user/registration events) to cover **all events and actions** that genuinely warrant notifying users or administrators across all modules.
+Expand the existing Platform Notification System to support important business and system events across the application.
+
+The notification system must provide a centralized, reliable, tenant-safe mechanism for:
+
+- Receiving notification-worthy events from application modules
+- Resolving the correct recipients
+- Rendering localized notification templates
+- Delivering notifications through supported channels
+- Respecting user preferences and mandatory notification rules
+- Tracking delivery attempts and failures
+- Preventing duplicate notifications
+- Supporting retries and operational monitoring
+
+**Ownership Principle:** The Platform module owns the notification infrastructure and its integration layer. Business modules remain responsible for their own business workflows and event production. Notification integration must not transfer ownership of those workflows to D2.
 
 ---
 
-## 📊 Current State Analysis
+## 2. Scope and Ownership
+
+### 2.1 D2-Owned Scope
+
+D2 is responsible for:
+
+1. ✅ Notification infrastructure and application services
+2. ✅ Notification event handlers and integration adapters within approved scope
+3. ✅ Notification categories and shared notification contracts
+4. ✅ Template management and localization support
+5. ✅ Recipient resolution infrastructure
+6. ✅ Channel delivery orchestration
+7. ✅ User preferences and mandatory notification rules
+8. ✅ Idempotency and delivery tracking
+9. ✅ Retry handling and failure management
+10. ✅ Notification-specific unit and integration tests
+11. ✅ Platform-side documentation and operational guidance
+
+### 2.2 Cross-Module Responsibilities
+
+| Module / Team | Responsibility | D2 Integration Responsibility |
+|---|---|---|
+| Platform / D2 | Notification infrastructure | Implement and maintain |
+| Identity / D1 | Identity, permissions, account events | Consume approved contracts |
+| Procurement / D4 | PRs, RFQs, POs, receipts, invoices, payments | Consume approved events |
+| Cost / D2 | Budgets, cost ledger, earned value | Implement owned integrations |
+| Cash / D2 | Cash schedules, forecasts, cash-flow | Implement owned integrations |
+| Planning / D3 | Tasks, work packages, milestones | Consume approved events |
+| Core / TBD | Projects, parties, materials | Consume approved contracts |
+
+**⚠️ Critical Rule:** D2 must not implement or modify another module's business workflow merely to produce a notification. If an event is missing, the owning team must approve and implement the event contract.
+
+### 2.3 Out of Scope
+
+Unless separately approved, the following are **NOT** part of this ticket:
+
+- ❌ Implementing Procurement business workflows
+- ❌ Implementing Planning business workflows
+- ❌ Changing Cost or Cash business rules unrelated to notifications
+- ❌ Building a complete notification-template administration UI
+- ❌ Implementing a new WhatsApp Business integration (unless already verified)
+- ❌ Building new mobile push infrastructure
+- ❌ Introducing a separate notification audit-log subsystem
+- ❌ Introducing a new rate-limiting database subsystem
+- ❌ Changing existing approval workflow ownership
+
+---
+
+## 3. Existing System Audit
+
+**⚠️ The following items are reported by the initial assessment and MUST be verified against the current repository and database before implementation.**
+
+### 3.1 Existing Database Objects
+
+**Reported existing tables:**
+- `platform.notification_templates`
+- `platform.notifications`
+- `platform.notification_deliveries`
+- `platform.notification_preferences`
+
+**Verification Required:**
+- ✅ Tenant isolation and RLS policies
+- ✅ Unique constraints and idempotency requirements
+- ✅ Delivery status and retry fields
+- ✅ Template versioning and localization fields
+- ✅ Recipient identity and channel information
+- ✅ Preference and mandatory-category enforcement
+- ✅ Transactional behavior between event processing and notification creation
+
+**Decision Rule:** ❌ Do not create a migration solely because the expansion is planned. First identify the exact missing database capability.
+
+### 3.2 Existing Channels
+
+| Channel | Initial Assessment | Required Verification |
+|---|---|---|
+| `in_app` | Existing / primary | ✅ Verify persistence and inbox retrieval |
+| `email` | Existing | ✅ Verify provider configuration and delivery |
+| `push` | Reported as supported | ⚠️ Verify provider, credentials and delivery |
+| `whatsapp` | Reported as supported | ⚠️ Verify provider integration availability |
+
+**⚠️ Critical:** A channel must not be advertised as operational merely because its name exists in a database field or enum. Only verified channels may be enabled for production delivery.
+
+### 3.3 Audit Deliverable — Before Implementation
+
+Produce an inventory with these statuses:
+
+| Status | Meaning |
+|---|---|
+| `Implemented` | Event, handler and delivery path are verified |
+| `Partially Implemented` | Some integration components exist but incomplete |
+| `Contract Exists` | Event contract exists but handler missing |
+| `Proposed` | Event or behavior not yet implemented/approved |
+| `Blocked` | Depends on another module or decision |
+
+**Rule:** ❌ No proposed event may be treated as an existing production event without repository evidence.
 
 ### Existing Notification Infrastructure
 
@@ -49,54 +158,41 @@ Expand the notification system beyond the initial scope (user/registration event
 
 ---
 
-## 🔍 Event Audit by Module
+## 4. Notification Event Audit by Module
 
-### 1. Platform Module
+**⚠️ Event names and availability must be checked against actual contracts. Status indicates verification state.**
 
-**Events Found:**
-- `SensitivePermissionGrantedEvent` → ✅ Notification implemented
-- `UserRegisteredEvent` → ❌ No notification
-- `UserSuspendedEvent` → ❌ No notification
-- `RoleAssignedEvent` → ❌ No notification
-- `TenantProvisionedEvent` → ❌ No notification (admin-facing)
-- `ApprovalRequestedEvent` → ⚠️ Template exists, handler missing
+### 4.1 Platform and Identity
 
-**Recommended Notifications:**
+| Event | Recipient | Category | Priority | Channels | Status |
+|-------|-----------|----------|----------|----------|--------|
+| `SensitivePermissionGrantedEvent` | Authorized recipients | `security` | high | in_app, email | ✅ Implemented |
+| `ApprovalRequestedEvent` | Assigned approvers | `approval` | high | in_app, email | ⚠️ Template exists, handler TBD |
+| `UserRegisteredEvent` | User | `account` | normal | in_app, email | 🔍 Verify contract |
+| `UserSuspendedEvent` | User + Admins | `security` | high | in_app, email | 🔍 Verify contract |
+| `RoleAssignedEvent` | User | `security` | normal | in_app, email | 🔍 Verify contract |
+| `RoleRevokedEvent` | User | `security` | normal | in_app | 🔍 Verify contract |
+| `PasswordResetRequestedEvent` | User | `security` | high | email | 🔍 Verify contract |
+| `PasswordChangedEvent` | User | `security` | normal | email | 🔍 Verify contract |
+| `LoginFromNewDeviceEvent` | User | `security` | normal | email, push | 📋 Proposed |
+| `FailedLoginAttemptsEvent` | User | `security` | high | email | 📋 Proposed |
+| `TenantProvisionedEvent` | Tenant Admins | `system` | normal | email | 🔍 Verify contract |
+| `TenantSuspendedEvent` | Tenant Admins | `system` | high | in_app, email | 🔍 Verify contract |
+| `ApprovalApprovedEvent` | Requester | `approval` | normal | in_app | 🔍 Verify contract |
+| `ApprovalRejectedEvent` | Requester | `approval` | normal | in_app, email | 🔍 Verify contract |
 
-| Event | Recipient | Category | Priority | Channels |
-|-------|-----------|----------|----------|----------|
-| `UserRegisteredEvent` | User | `account` | normal | in_app, email |
-| `UserSuspendedEvent` | User + Admins | `security` | high | in_app, email |
-| `RoleAssignedEvent` | User | `security` | normal | in_app, email |
-| `RoleRevokedEvent` | User | `security` | normal | in_app |
-| `PasswordResetRequestedEvent` | User | `security` | high | email |
-| `PasswordChangedEvent` | User | `security` | normal | email |
-| `LoginFromNewDeviceEvent` | User | `security` | normal | email, push |
-| `FailedLoginAttemptsEvent` | User | `security` | high | email |
-| `TenantProvisionedEvent` | Tenant Admins | `system` | normal | email |
-| `TenantSuspendedEvent` | Tenant Admins | `system` | high | in_app, email |
-| `ApprovalRequestedEvent` | Approvers | `approval` | high | in_app, email, push |
-| `ApprovalApprovedEvent` | Requester | `approval` | normal | in_app |
-| `ApprovalRejectedEvent` | Requester | `approval` | normal | in_app, email |
+**Notes:**
+- ❌ Do not expose sensitive security information in notification content
+- ❌ Password reset notifications must not include reset secrets or tokens
+- ⚠️ Login and failed-login notifications require approved security event contracts
+- ✅ Approval notifications must consume existing Platform approval contracts
+- ❌ Notification handlers must not implement approval workflow decisions
+
+**Coordination Required:** Identity and approval event contracts must be confirmed with D1.
 
 ---
 
-### 2. Procurement Module
-
-**Events Found:**
-- `PurchaseRequestCreatedEvent`
-- `PurchaseRequestApprovedEvent`
-- `PurchaseRequestRejectedEvent`
-- `RfqIssuedEvent`
-- `QuotationReceivedEvent`
-- `PurchaseOrderIssuedEvent`
-- `PurchaseOrderCancelledEvent`
-- `GoodsReceivedEvent`
-- `InvoiceMatchedEvent`
-- `PaymentBatchCreatedEvent`
-- `PaymentBatchProcessedEvent`
-
-**Recommended Notifications:**
+### 4.2 Procurement (D4-Owned)
 
 | Event | Recipient | Category | Priority | Channels |
 |-------|-----------|----------|----------|----------|
