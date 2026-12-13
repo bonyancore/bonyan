@@ -191,6 +191,341 @@ internal sealed class TradeService(
         }
     }
 
+    public async Task<Result<TemplateSummary>> CreateTemplateAsync(
+        Guid actorId, CreateTradeTemplateRequest request, CancellationToken ct = default)
+    {
+        if (actorId == Guid.Empty)
+        {
+            return FailTemplate(Error.Validation("core.actor_id_invalid", "Actor ID cannot be empty."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Code))
+        {
+            return FailTemplate(Error.Validation(
+                CoreErrorCodes.TemplateCodeRequired, "Template code is required."));
+        }
+
+        if (!tenantContext.HasTenant)
+        {
+            return FailTemplate(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var code = request.Code.Trim();
+        if (await db.TradeTemplates.AnyAsync(t => t.Code == code, ct).ConfigureAwait(false))
+        {
+            return FailTemplate(DuplicateTemplateCode(code));
+        }
+
+        var parse = await ParseItemsAsync(request.Items ?? [], 0, ct).ConfigureAwait(false);
+        if (parse.Error is not null)
+        {
+            return FailTemplate(parse.Error);
+        }
+
+        if (!TryParseProjectType(request.ProjectType, out var projectType, out var typeError))
+        {
+            return FailTemplate(typeError);
+        }
+
+        try
+        {
+            var template = TradeTemplate.Create(
+                Guid.CreateVersion7(), tenantContext.Current, code, request.NameAr, request.NameEn,
+                projectType, request.DescriptionAr, request.DescriptionEn);
+
+            var now = clock.UtcNow.UtcDateTime;
+            template.CreatedAt = template.UpdatedAt = now;
+            template.CreatedBy = template.UpdatedBy = actorId;
+            db.TradeTemplates.Add(template);
+
+            foreach (var (input, scope, method, mode, sortOrder) in parse.Value)
+            {
+                var item = TradeTemplateItem.Create(
+                    Guid.CreateVersion7(), tenantContext.Current, template.Id, input.TradeId,
+                    scope, sortOrder, input.IncludeByDefault, method, mode);
+                item.CreatedAt = item.UpdatedAt = now;
+                item.CreatedBy = item.UpdatedBy = actorId;
+                db.TradeTemplateItems.Add(item);
+            }
+
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Result.Success(ToSummary(template));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return FailTemplate(Error.Validation(ex.Code, ex.Message));
+        }
+        catch (DbUpdateException)
+        {
+            return FailTemplate(DuplicateTemplateCode(code));
+        }
+    }
+
+    public async Task<Result<TemplateSummary>> UpdateTemplateAsync(
+        Guid id, Guid actorId, UpdateTradeTemplateRequest request, uint? expectedRowVersion = null,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return FailTemplate(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var template = await db.TradeTemplates.SingleOrDefaultAsync(t => t.Id == id, ct).ConfigureAwait(false);
+        if (template is null)
+        {
+            return FailTemplate(TemplateNotFound());
+        }
+
+        if (expectedRowVersion.HasValue && template.RowVersion != expectedRowVersion.Value)
+        {
+            return FailTemplate(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                $"The resource current version ({template.RowVersion}) does not match the supplied If-Match precondition."));
+        }
+
+        if (!TryParseProjectType(request.ProjectType, out var projectType, out var typeError))
+        {
+            return FailTemplate(typeError);
+        }
+
+        try
+        {
+            template.UpdateDetails(
+                request.NameAr, request.NameEn, projectType, request.DescriptionAr, request.DescriptionEn);
+
+            if (request.IsActive is { } active)
+            {
+                if (active)
+                {
+                    template.Reactivate();
+                }
+                else
+                {
+                    template.Deactivate();
+                }
+            }
+
+            template.UpdatedAt = clock.UtcNow.UtcDateTime;
+            template.UpdatedBy = actorId;
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+            return Result.Success(ToSummary(template));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return FailTemplate(Error.Validation(ex.Code, ex.Message));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return FailTemplate(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                "The resource was modified concurrently. Refresh and retry with the latest ETag."));
+        }
+    }
+
+    public async Task<Result<TemplateDetail>> ReplaceTemplateItemsAsync(
+        Guid id, Guid actorId, ReplaceTemplateItemsRequest request, uint? expectedRowVersion = null,
+        CancellationToken ct = default)
+    {
+        static Result<TemplateDetail> Fail(Error error) => Result.Failure<TemplateDetail>(error);
+
+        if (!tenantContext.HasTenant)
+        {
+            return Fail(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var template = await db.TradeTemplates.SingleOrDefaultAsync(t => t.Id == id, ct).ConfigureAwait(false);
+        if (template is null)
+        {
+            return Fail(TemplateNotFound());
+        }
+
+        if (expectedRowVersion.HasValue && template.RowVersion != expectedRowVersion.Value)
+        {
+            return Fail(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                $"The resource current version ({template.RowVersion}) does not match the supplied If-Match precondition."));
+        }
+
+        var parse = await ParseItemsAsync(request.Items ?? [], 0, ct).ConfigureAwait(false);
+        if (parse.Error is not null)
+        {
+            return Fail(parse.Error);
+        }
+
+        var existing = await db.TradeTemplateItems
+            .Where(i => i.TemplateId == id)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        var wantedTrades = parse.Value.Select(x => x.Input.TradeId).ToHashSet();
+        var droppedIds = existing.Where(i => !wantedTrades.Contains(i.TradeId)).Select(i => i.Id).ToArray();
+        if (droppedIds.Length > 0)
+        {
+            var inUse = await db.WorkPackages.AsNoTracking()
+                .AnyAsync(w => w.TemplateItemId != null && droppedIds.Contains(w.TemplateItemId.Value), ct)
+                .ConfigureAwait(false);
+            if (inUse)
+            {
+                return Fail(Error.Validation(
+                    CoreErrorCodes.TemplateItemInUse,
+                    "An item already created work packages, so it cannot be removed. Deactivate the template instead."));
+            }
+        }
+
+        try
+        {
+            var now = clock.UtcNow.UtcDateTime;
+            var byTrade = existing.ToDictionary(i => i.TradeId);
+
+            db.TradeTemplateItems.RemoveRange(existing.Where(i => !wantedTrades.Contains(i.TradeId)));
+
+            foreach (var (input, scope, method, mode, sortOrder) in parse.Value)
+            {
+                if (byTrade.TryGetValue(input.TradeId, out var item))
+                {
+                    item.UpdateDetails(scope, sortOrder, input.IncludeByDefault, method, mode);
+                    item.UpdatedAt = now;
+                    item.UpdatedBy = actorId;
+                    continue;
+                }
+
+                item = TradeTemplateItem.Create(
+                    Guid.CreateVersion7(), tenantContext.Current, id, input.TradeId,
+                    scope, sortOrder, input.IncludeByDefault, method, mode);
+                item.CreatedAt = item.UpdatedAt = now;
+                item.CreatedBy = item.UpdatedBy = actorId;
+                db.TradeTemplateItems.Add(item);
+            }
+
+            template.UpdatedAt = now;
+            template.UpdatedBy = actorId;
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+            return await GetTemplateAsync(id, ct).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Fail(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                "The template was modified concurrently. Refresh and retry with the latest ETag."));
+        }
+        catch (DbUpdateException)
+        {
+            return Fail(Error.Conflict(
+                CoreErrorCodes.TemplateItemInvalid, "The item list is not valid for this template."));
+        }
+    }
+
+    private async Task<Result<List<ParsedTemplateItem>>> ParseItemsAsync(
+        IReadOnlyList<TemplateItemInput> items, int firstSortOrder, CancellationToken ct)
+    {
+        var parsed = new List<ParsedTemplateItem>(items.Count);
+        var seen = new HashSet<Guid>();
+
+        foreach (var input in items)
+        {
+            if (input.TradeId == Guid.Empty || !seen.Add(input.TradeId))
+            {
+                return Result.Failure<List<ParsedTemplateItem>>(Error.Validation(
+                    CoreErrorCodes.TemplateItemInvalid, "Each item needs a distinct trade."));
+            }
+        }
+
+        var tradeIds = seen.ToArray();
+        var found = await db.Trades.AsNoTracking()
+            .Where(t => tradeIds.Contains(t.Id))
+            .Select(t => t.Id)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        if (found.Count != tradeIds.Length)
+        {
+            return Result.Failure<List<ParsedTemplateItem>>(Error.Validation(
+                CoreErrorCodes.TemplateItemTradeUnknown, "An item refers to a trade that does not exist."));
+        }
+
+        var index = firstSortOrder;
+        foreach (var input in items)
+        {
+            TemplateItemScope scope;
+            try
+            {
+                scope = TradeEnumExtensions.ParseScope(input.Scope);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return Result.Failure<List<ParsedTemplateItem>>(Error.Validation(
+                    CoreErrorCodes.TemplateItemInvalid, $"Unknown scope '{input.Scope}'."));
+            }
+
+            var mode = CostCodeMode.TradeDefaults;
+            if (!string.IsNullOrWhiteSpace(input.CostCodeMode))
+            {
+                try
+                {
+                    mode = TradeEnumExtensions.ParseCostCodeMode(input.CostCodeMode);
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    return Result.Failure<List<ParsedTemplateItem>>(Error.Validation(
+                        CoreErrorCodes.TemplateItemInvalid, $"Unknown cost code mode '{input.CostCodeMode}'."));
+                }
+            }
+
+            ProgressMethod? method = null;
+            if (!string.IsNullOrWhiteSpace(input.ProgressMethodOverride))
+            {
+                if (!TryParseProgressMethod(input.ProgressMethodOverride, out var parsedMethod, out var methodError))
+                {
+                    return Result.Failure<List<ParsedTemplateItem>>(methodError);
+                }
+
+                method = parsedMethod;
+            }
+
+            parsed.Add(new ParsedTemplateItem(input, scope, method, mode, input.SortOrder ?? index));
+            index++;
+        }
+
+        return Result.Success(parsed);
+    }
+
+    private static bool TryParseProjectType(string? value, out ProjectType? projectType, out Error error)
+    {
+        projectType = null;
+        error = null!;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return true;
+        }
+
+        try
+        {
+            projectType = ProjectEnumExtensions.ParseProjectType(value);
+            return true;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            error = Error.Validation(CoreErrorCodes.ProjectTypeInvalid, "Unknown project type.");
+            return false;
+        }
+    }
+
+    private static Result<TemplateSummary> FailTemplate(Error error) =>
+        Result.Failure<TemplateSummary>(error);
+
+    private static Error DuplicateTemplateCode(string code) =>
+        Error.Conflict(CoreErrorCodes.TemplateCodeDuplicate, $"Template code '{code}' already exists.");
+
+    private sealed record ParsedTemplateItem(
+        TemplateItemInput Input, TemplateItemScope Scope, ProgressMethod? ProgressMethod,
+        CostCodeMode CostCodeMode, int SortOrder);
+
+    private static TemplateSummary ToSummary(TradeTemplate t) => new(
+        t.Id, t.Code, t.NameAr, t.NameEn, t.ProjectType?.ToDbValue(), t.IsSystem, t.IsActive, t.RowVersion);
+
     private static TradeSummary ToSummary(Trade t) => new(
         t.Id, t.Code, t.NameAr, t.NameEn, t.PrimaryUnitCode, t.SecondaryUnitCode, t.TypicalMeasureText,
         t.DefaultProgressMethod.ToDbValue(), t.IsTimeRelated, t.IsOptional, t.IsEnabled, t.SortOrder,
@@ -280,8 +615,7 @@ internal sealed class TradeService(
 
         var rows = await templates.OrderBy(t => t.Code).ToListAsync(ct).ConfigureAwait(false);
 
-        return Result.Success<IReadOnlyList<TemplateSummary>>([.. rows.Select(t => new TemplateSummary(
-            t.Id, t.Code, t.NameAr, t.NameEn, t.ProjectType?.ToDbValue(), t.IsSystem, t.IsActive))]);
+        return Result.Success<IReadOnlyList<TemplateSummary>>([.. rows.Select(ToSummary)]);
     }
 
     public async Task<Result<TemplateDetail>> GetTemplateAsync(Guid templateId, CancellationToken ct = default)

@@ -80,6 +80,26 @@ public sealed class TradeTemplate : ITenantScopedEntity, IAuditableEntity, IConc
         return true;
     }
 
+    /// <summary>Edits the template header. The code stays fixed so applied projects keep their link.</summary>
+    public void UpdateDetails(
+        string nameAr,
+        string nameEn,
+        ProjectType? projectType = null,
+        string? descriptionAr = null,
+        string? descriptionEn = null)
+    {
+        if (string.IsNullOrWhiteSpace(nameAr) || string.IsNullOrWhiteSpace(nameEn))
+            throw new DomainRuleViolation("core.template_name_required");
+
+        NameAr = nameAr.Trim();
+        NameEn = nameEn.Trim();
+        ProjectType = projectType;
+        DescriptionAr = descriptionAr;
+        DescriptionEn = descriptionEn;
+        // A tenant edit wins over a later seed refresh (BR-COR-30).
+        IsCustomized = true;
+    }
+
     public void Deactivate() => IsActive = false;
 
     public void Reactivate() => IsActive = true;

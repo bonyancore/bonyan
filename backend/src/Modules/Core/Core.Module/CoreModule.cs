@@ -35,6 +35,7 @@ public sealed class CoreModule : IModule
         new(CorePermissions.TradeManage, "Create and edit the trade library"),
         new(CorePermissions.TemplateView, "View trade templates"),
         new(CorePermissions.TemplateApply, "Apply a trade template to a project"),
+        new(CorePermissions.TemplateManage, "Create and edit trade templates"),
         new(CorePermissions.SeedRun, "Seed the tenant's reference data"),
         new(CorePermissions.WorkPackageView, "View core work packages"),
         new(CorePermissions.WorkPackageManage, "Create and manage core work packages"),

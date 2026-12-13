@@ -24,6 +24,12 @@ public static class CoreErrorCodes
     public const string TemplateZoneInvalid = "core.template_zone_invalid";
     public const string TemplateEmpty = "core.template_empty";
     public const string TemplateItemNoZone = "core.template_item_no_zone";
+    public const string TemplateCodeRequired = "core.template_code_required";
+    public const string TemplateCodeDuplicate = "core.template_code_duplicate";
+    public const string TemplateNameRequired = "core.template_name_required";
+    public const string TemplateItemInvalid = "core.template_item_invalid";
+    public const string TemplateItemTradeUnknown = "core.template_item_trade_unknown";
+    public const string TemplateItemInUse = "core.template_item_in_use";
     public const string SeedNameUnknown = "core.seed_name_unknown";
     public const string ProjectNameRequired       = "core.project_name_required";
     public const string ProjectClosed             = "core.project_closed";

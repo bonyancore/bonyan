@@ -9,15 +9,16 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Construction.Platform.Infrastructure.Persistence.Migrations;
 
 /// <summary>
-/// Adds <c>core.trade.manage</c>, the permission behind creating and editing trades (COR-109).
-/// Without this row the new endpoints would answer 403 in every deployed environment.
+    /// Adds <c>core.trade.manage</c> and <c>core.template.manage</c>, the permissions behind
+    /// creating and editing trades and templates (COR-109). Without these rows the new endpoints
+    /// would answer 403 in every deployed environment.
 /// </summary>
 [DbContext(typeof(PlatformDbContext))]
 [Migration("20261213120000_AddTradeManagePermission")]
-public partial class AddTradeManagePermission : Migration
+public partial class AddTradeAndTemplateManagePermissions : Migration
 {
     private static readonly IReadOnlySet<string> NewCodes = new HashSet<string>(
-        ["core.trade.manage"], StringComparer.Ordinal);
+        ["core.trade.manage", "core.template.manage"], StringComparer.Ordinal);
 
     private static readonly IReadOnlyList<PermissionCatalogSeed> NewCatalog = ModulePermissionCatalog.Catalog
         .Where(permission => NewCodes.Contains(permission.Code))
@@ -34,9 +35,9 @@ public partial class AddTradeManagePermission : Migration
         migrationBuilder.Sql("""
             DELETE FROM platform.role_permissions rp
             USING platform.permissions p
-            WHERE rp.permission_id = p.id AND p.code = 'core.trade.manage';
+            WHERE rp.permission_id = p.id AND p.code IN ('core.trade.manage', 'core.template.manage');
 
-            DELETE FROM platform.permissions WHERE code = 'core.trade.manage';
+            DELETE FROM platform.permissions WHERE code IN ('core.trade.manage', 'core.template.manage');
             """);
     }
 

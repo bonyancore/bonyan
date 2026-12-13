@@ -22,6 +22,20 @@ public interface ITradeService
 
     Task<Result<TemplateDetail>> GetTemplateAsync(Guid templateId, CancellationToken ct = default);
 
+    /// <summary>Adds a tenant template with its items. The code must be unique inside the tenant.</summary>
+    Task<Result<TemplateSummary>> CreateTemplateAsync(
+        Guid actorId, CreateTradeTemplateRequest request, CancellationToken ct = default);
+
+    /// <summary>Edits a template header and switches it on or off (BR-COR-30).</summary>
+    Task<Result<TemplateSummary>> UpdateTemplateAsync(
+        Guid id, Guid actorId, UpdateTradeTemplateRequest request, uint? expectedRowVersion = null,
+        CancellationToken ct = default);
+
+    /// <summary>Replaces the template items; an item that already made work packages cannot be dropped.</summary>
+    Task<Result<TemplateDetail>> ReplaceTemplateItemsAsync(
+        Guid id, Guid actorId, ReplaceTemplateItemsRequest request, uint? expectedRowVersion = null,
+        CancellationToken ct = default);
+
     Task<Result<ApplyTemplateResult>> ApplyTemplateAsync(
         Guid projectId, Guid actorId, ApplyTemplateRequest request, CancellationToken ct = default);
 
