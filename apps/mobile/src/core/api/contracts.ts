@@ -11,6 +11,58 @@ export type CreateUploadRequest = OpenApiSchemas['CreateUploadRequest'];
 export type CreateFileLinkRequest = OpenApiSchemas['CreateFileLinkRequest'];
 export type CreatePurchaseRequest = OpenApiSchemas['CreatePurchaseRequest'];
 export type CreatePurchaseRequestLine = OpenApiSchemas['CreatePurchaseRequestLine'];
+export type ApprovalDecisionRequest = OpenApiSchemas['ApprovalDecisionRequest'];
+export type UpdateNotificationPreferenceRequest = OpenApiSchemas['UpdateNotificationPreferenceRequest'];
+
+export interface NotificationDto {
+  id: string;
+  templateCode: string;
+  category: string;
+  title: string;
+  body: string;
+  link: string | null;
+  priority: string;
+  isRead: boolean;
+  isArchived: boolean;
+  createdAt: string;
+}
+
+export interface NotificationInboxPage {
+  items: NotificationDto[];
+  hasMore: boolean;
+  nextCursorCreatedAt: string | null;
+  nextCursorId: string | null;
+}
+
+export interface UnreadCountResponse {
+  unreadCount: number;
+}
+
+export interface NotificationPreferenceDto {
+  category: string;
+  channel: string;
+  enabled: boolean;
+  digestMode: string;
+  quietHoursFrom: string | null;
+  quietHoursTo: string | null;
+}
+
+export interface ApprovalInstanceDto {
+  id: string;
+  recordType: string;
+  recordId: string;
+  projectId: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  requestedBy: string;
+  policyCode: string;
+  policyVersion: number;
+  rowVersion: number;
+  requestedAt: string;
+  approverIds: string[];
+  activeStepStatus: string | null;
+}
 
 export interface PurchaseRequestLineDetails {
   id: string;

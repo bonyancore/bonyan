@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassSurface, Icon, type IconName, PressableScale, Text } from '@/components/ui';
 import { colors, layout } from '@/design/tokens';
+import { useNotificationUnreadCountQuery } from '@/features/notifications/queries';
 
 type FieldTabBarProps = {
   state: {
@@ -25,11 +26,14 @@ type FieldTabBarProps = {
 const TAB_ICONS: Record<string, IconName> = {
   index: 'home',
   projects: 'projects',
+  inbox: 'bell',
   settings: 'settings',
 };
 
 function FieldTabBar({ state, descriptors, emitter, navigateToTab }: FieldTabBarProps) {
   const insets = useSafeAreaInsets();
+  const unreadQuery = useNotificationUnreadCountQuery();
+  const unreadCount = unreadQuery.data?.unreadCount ?? 0;
 
   return (
     <View
@@ -86,6 +90,23 @@ function FieldTabBar({ state, descriptors, emitter, navigateToTab }: FieldTabBar
                     {label}
                   </Text>
                 ) : null}
+                {route.name === 'inbox' && unreadCount > 0 ? (
+                  <View
+                    style={{
+                      minWidth: 16,
+                      height: 16,
+                      borderRadius: 8,
+                      paddingHorizontal: 4,
+                      backgroundColor: colors.action,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text variant="caption" tone="onAction" style={{ fontSize: 10, fontWeight: '700' }}>
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </Text>
+                  </View>
+                ) : null}
               </PressableScale>
             );
           })}
@@ -116,6 +137,12 @@ export default function TabsLayout() {
         name="projects"
         options={{
           title: t('nav.projects'),
+        }}
+      />
+      <Tabs.Screen
+        name="inbox"
+        options={{
+          title: t('inbox.title'),
         }}
       />
       <Tabs.Screen

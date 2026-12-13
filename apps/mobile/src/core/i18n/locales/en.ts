@@ -209,6 +209,32 @@ export const en = {
     validationDate: 'Select a needed-by date.',
     submitSuccess: 'Purchase request submitted.',
   },
+  inbox: {
+    title: 'Inbox',
+    all: 'All',
+    unread: 'Unread',
+    markAllRead: 'Mark all read',
+    markRead: 'Mark read',
+    archive: 'Archive',
+    emptyTitle: 'Nothing waiting on you',
+    emptySubtitle: 'New notifications and approval updates will appear here.',
+    loadError: 'Could not load notifications',
+  },
+  approvals: {
+    title: 'Approval detail',
+    policy: 'Policy',
+    activeStep: 'Active step',
+    requestedAt: 'Requested at',
+    commentLabel: 'Decision note',
+    rejectReasonPlaceholder: 'Enter rejection reason...',
+    rejectReasonRequired: 'A reason is required to reject.',
+    approveConfirmTitle: 'Approve request?',
+    rejectConfirmTitle: 'Reject request?',
+    conflictError: 'This approval was updated by someone else. Refresh and try again.',
+    notAuthorized: 'Your role cannot decide this approval.',
+    loadError: 'Could not load approval',
+    decidedSuccess: 'Decision recorded.',
+  },
 } as const;
 
 export type Resources = typeof en;

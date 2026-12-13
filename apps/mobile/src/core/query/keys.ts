@@ -91,4 +91,25 @@ export const queryKeys = {
     detail: (tenantId?: string | null, userId?: string | null, id?: string | null) =>
       [...scope(tenantId, userId), 'purchase-requests', 'detail', id ?? 'none'] as const,
   },
+
+  notifications: {
+    all: (tenantId?: string | null, userId?: string | null) =>
+      [...scope(tenantId, userId), 'notifications'] as const,
+    inbox: (
+      tenantId?: string | null,
+      userId?: string | null,
+      filters: { unreadOnly?: boolean; includeArchived?: boolean } = {},
+    ) => [...scope(tenantId, userId), 'notifications', 'inbox', filters] as const,
+    unreadCount: (tenantId?: string | null, userId?: string | null) =>
+      [...scope(tenantId, userId), 'notifications', 'unread-count'] as const,
+    preferences: (tenantId?: string | null, userId?: string | null) =>
+      [...scope(tenantId, userId), 'notifications', 'preferences'] as const,
+  },
+
+  approvals: {
+    all: (tenantId?: string | null, userId?: string | null) =>
+      [...scope(tenantId, userId), 'approvals'] as const,
+    instance: (tenantId?: string | null, userId?: string | null, id?: string | null) =>
+      [...scope(tenantId, userId), 'approvals', 'instance', id ?? 'none'] as const,
+  },
 } as const;
