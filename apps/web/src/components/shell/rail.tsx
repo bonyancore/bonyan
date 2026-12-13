@@ -13,7 +13,7 @@ export function Rail() {
   const initial = name.trim().charAt(0).toUpperCase() || "B";
 
   return (
-    <aside className="sticky top-0 flex h-dvh w-22 shrink-0 flex-col items-center gap-4 bg-sidebar py-5">
+    <aside className="sticky top-0 hidden h-dvh w-22 shrink-0 flex-col items-center gap-4 bg-sidebar py-5 md:flex">
       <Link
         href="/dashboard"
         aria-label={t("appName")}

@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Archive, Bell, Check } from "lucide-react";
+import { Archive, Bell, Check, SearchX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Field, Input } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { PERMISSIONS, useCan } from "@/features/authorization";
@@ -52,6 +53,7 @@ export function NotificationsInbox() {
 
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
+  const [search, setSearch] = useState("");
 
   const { data: unreadCount = 0 } = useUnreadNotificationCount(true);
   const {
@@ -75,17 +77,27 @@ export function NotificationsInbox() {
     [data],
   );
 
+  const searchTerm = search.trim().toLowerCase();
+  const visibleItems = useMemo(() => {
+    if (!searchTerm) return items;
+    return items.filter((item) =>
+      `${item.title ?? ""} ${item.body ?? ""} ${item.category ?? ""}`
+        .toLowerCase()
+        .includes(searchTerm),
+    );
+  }, [items, searchTerm]);
+
   const grouped = useMemo(() => {
     const map: Record<DayGroup, NotificationDto[]> = {
       today: [],
       yesterday: [],
       older: [],
     };
-    for (const item of items) {
+    for (const item of visibleItems) {
       map[getDayGroup(item.createdAt)].push(item);
     }
     return map;
-  }, [items]);
+  }, [visibleItems]);
 
   const handleOpenNotification = async (item: NotificationDto) => {
     if (!item.isRead) {
@@ -215,7 +227,7 @@ export function NotificationsInbox() {
 
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2" role="group" aria-label={t("filterAll")}>
             <Button
               size="sm"
               variant={!unreadOnly ? "primary" : "outline"}
@@ -243,6 +255,16 @@ export function NotificationsInbox() {
           </label>
         </div>
 
+        <Field id="notification-search" label={t("searchLabel")}>
+          <Input
+            id="notification-search"
+            type="search"
+            placeholder={t("searchPlaceholder")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </Field>
+
         {isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 3 }).map((_, idx) => (
@@ -265,6 +287,17 @@ export function NotificationsInbox() {
             icon={<Bell className="size-8" aria-hidden />}
             title={t("emptyTitle")}
             description={t("emptyDescription")}
+          />
+        ) : visibleItems.length === 0 ? (
+          <EmptyState
+            icon={<SearchX className="size-8" aria-hidden />}
+            title={t("noMatchesTitle")}
+            description={t("noMatchesDescription")}
+            action={
+              <Button variant="outline" onClick={() => setSearch("")}>
+                {t("clearSearch")}
+              </Button>
+            }
           />
         ) : (
           <div className="space-y-5">

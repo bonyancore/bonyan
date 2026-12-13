@@ -1,6 +1,13 @@
 import type { components } from "@contracts/openapi/v1";
 import { ApiError, type ProblemDetails } from "@/lib/api/client";
-import type { ModuleEntitlementDto, SectionCatalogDto } from "@/features/entitlements";
+import type {
+  EffectiveEntitlementStatus,
+  EntitlementSource,
+  EntitlementStatus,
+  ModuleEntitlementDto,
+  ModuleKind,
+  SectionCatalogDto,
+} from "@/features/entitlements";
 import type { OperatorSessionMeta } from "@/lib/security/operator-cookies";
 
 export type OperatorLoginRequest = components["schemas"]["OperatorLoginRequest"];
@@ -24,8 +31,6 @@ export interface ModuleCatalogDto {
   release: string;
   isSellable: boolean;
 }
-export type GrantTenantEntitlementRequest = components["schemas"]["GrantTenantEntitlementRequest"];
-export type ChangeModuleSubPlanRequest = components["schemas"]["ChangeModuleSubPlanRequest"];
 export type ChangeTenantPlanRequest = components["schemas"]["ChangeTenantPlanRequest"];
 export type ConfirmPlanDowngradeRequest = components["schemas"]["ConfirmPlanDowngradeRequest"];
 export type CreatePlanRequest = components["schemas"]["CreatePlanRequest"];
@@ -36,6 +41,16 @@ export interface OperatorMfaEnrollResponse {
   email: string;
   secretBase32: string;
   otpAuthUri: string;
+}
+
+export interface CreateTenantResponse {
+  tenantId: string;
+  code: string;
+  status: string;
+  planCode: string;
+  adminUserId: string;
+  adminEmail: string;
+  entitlementsVersion: number;
 }
 
 export interface TenantSummaryDto {
@@ -60,7 +75,6 @@ export interface TenantDetailDto extends TenantSummaryDto {
 export interface PlanModuleDefaultDto {
   moduleCode: string;
   included: boolean;
-  limits: Record<string, number>;
 }
 
 export interface PlanDto {
@@ -189,20 +203,99 @@ export async function listTenants(signal?: AbortSignal): Promise<TenantSummaryDt
   return Array.isArray(raw?.items) ? raw.items : [];
 }
 
-export function getTenantDetail(
+const MODULE_KIND_MAP: Record<number, ModuleKind> = {
+  0: "Foundation",
+  1: "Module",
+  2: "Addon",
+};
+const ENTITLEMENT_STATUS_MAP: Record<number, EntitlementStatus> = {
+  0: "Trial",
+  1: "Active",
+  2: "ReadOnly",
+  3: "Suspended",
+};
+const EFFECTIVE_ENTITLEMENT_STATUS_MAP: Record<number, EffectiveEntitlementStatus> = {
+  0: "NotEnabled",
+  1: "Trial",
+  2: "Active",
+  3: "ReadOnly",
+  4: "Suspended",
+};
+const ENTITLEMENT_SOURCE_MAP: Record<number, EntitlementSource> = {
+  0: "Plan",
+  1: "Addon",
+  2: "Trial",
+  3: "Promo",
+  4: "Manual",
+};
+
+function asNumber(value: unknown): number | null {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) {
+    return Number(value);
+  }
+  return null;
+}
+
+function normalizeModuleKind(value: unknown): ModuleKind {
+  if (typeof value === "string") return value as ModuleKind;
+  const n = asNumber(value);
+  if (n !== null && MODULE_KIND_MAP[n]) return MODULE_KIND_MAP[n];
+  return "Module";
+}
+
+function normalizeEntitlementStatus(value: unknown): EntitlementStatus | null {
+  if (value == null) return null;
+  if (typeof value === "string") return value as EntitlementStatus;
+  const n = asNumber(value);
+  if (n !== null && ENTITLEMENT_STATUS_MAP[n]) return ENTITLEMENT_STATUS_MAP[n];
+  return null;
+}
+
+function normalizeEffectiveEntitlementStatus(value: unknown): EffectiveEntitlementStatus {
+  if (typeof value === "string") return value as EffectiveEntitlementStatus;
+  const n = asNumber(value);
+  if (n !== null && EFFECTIVE_ENTITLEMENT_STATUS_MAP[n]) return EFFECTIVE_ENTITLEMENT_STATUS_MAP[n];
+  return "NotEnabled";
+}
+
+function normalizeEntitlementSource(value: unknown): EntitlementSource | null {
+  if (value == null) return null;
+  if (typeof value === "string") return value as EntitlementSource;
+  const n = asNumber(value);
+  if (n !== null && ENTITLEMENT_SOURCE_MAP[n]) return ENTITLEMENT_SOURCE_MAP[n];
+  return null;
+}
+
+function normalizeModuleEntitlement(raw: ModuleEntitlementDto): ModuleEntitlementDto {
+  const r = raw as unknown as Record<string, unknown>;
+  return {
+    ...raw,
+    kind: normalizeModuleKind(r.kind),
+    storedStatus: normalizeEntitlementStatus(r.storedStatus),
+    effectiveStatus: normalizeEffectiveEntitlementStatus(r.effectiveStatus),
+    source: normalizeEntitlementSource(r.source),
+  };
+}
+
+export async function getTenantDetail(
   id: string,
   signal?: AbortSignal,
 ): Promise<TenantDetailDto> {
-  return bffRequest<TenantDetailDto>(`/api/operator/proxy/tenants/${encodeURIComponent(id)}`, {
+  const raw = await bffRequest<TenantDetailDto>(`/api/operator/proxy/tenants/${encodeURIComponent(id)}`, {
     signal,
   });
+  return {
+    ...raw,
+    entitlements: (raw.entitlements ?? []).map(normalizeModuleEntitlement),
+  };
 }
 
 export function createTenant(
   body: CreateTenantRequest,
   idempotencyKey: string,
-): Promise<TenantSummaryDto> {
-  return bffRequest<TenantSummaryDto>("/api/operator/proxy/tenants", {
+): Promise<CreateTenantResponse> {
+  return bffRequest<CreateTenantResponse>("/api/operator/proxy/tenants", {
     method: "POST",
     body,
     idempotencyKey,
@@ -216,29 +309,6 @@ export function retryTenantProvisioning(
 ): Promise<TenantDetailDto> {
   return bffRequest<TenantDetailDto>(
     `/api/operator/proxy/tenants/${encodeURIComponent(id)}/retry-provisioning`,
-    { method: "POST", body, idempotencyKey },
-  );
-}
-
-export function grantTenantEntitlement(
-  id: string,
-  body: GrantTenantEntitlementRequest,
-  idempotencyKey: string,
-): Promise<TenantDetailDto> {
-  return bffRequest<TenantDetailDto>(
-    `/api/operator/proxy/tenants/${encodeURIComponent(id)}/entitlements`,
-    { method: "POST", body, idempotencyKey },
-  );
-}
-
-export function changeModulePlan(
-  id: string,
-  moduleCode: string,
-  body: ChangeModuleSubPlanRequest,
-  idempotencyKey: string,
-): Promise<TenantDetailDto> {
-  return bffRequest<TenantDetailDto>(
-    `/api/operator/proxy/tenants/${encodeURIComponent(id)}/entitlements/${encodeURIComponent(moduleCode)}/change-plan`,
     { method: "POST", body, idempotencyKey },
   );
 }
@@ -265,8 +335,18 @@ export function confirmPlanDowngrade(
   );
 }
 
-export function listCatalog(signal?: AbortSignal): Promise<OperatorCatalogDto> {
-  return bffRequest<OperatorCatalogDto>("/api/operator/proxy/catalog", { signal });
+export async function listCatalog(signal?: AbortSignal): Promise<OperatorCatalogDto> {
+  const raw = await bffRequest<OperatorCatalogDto>("/api/operator/proxy/catalog", { signal });
+  return {
+    ...raw,
+    modules: (raw.modules ?? []).map((mod) => {
+      const r = mod as unknown as Record<string, unknown>;
+      return {
+        ...mod,
+        kind: normalizeModuleKind(r.kind),
+      };
+    }),
+  };
 }
 
 export async function listPlans(signal?: AbortSignal): Promise<PlanDto[]> {

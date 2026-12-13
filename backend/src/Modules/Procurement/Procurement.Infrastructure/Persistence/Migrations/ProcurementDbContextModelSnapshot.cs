@@ -24,6 +24,97 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Construction.Persistence.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("AggregateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aggregate_id");
+
+                    b.Property<string>("AggregateType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("aggregate_type");
+
+                    b.Property<long>("AggregateVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("aggregate_version");
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
+                    b.Property<Guid?>("CausationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("causation_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset?>("DeadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dead_at");
+
+                    b.Property<DateTimeOffset?>("DispatchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dispatched_at");
+
+                    b.Property<string>("LockedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("locked_by");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_outbox");
+
+                    b.ToTable("outbox", "platform", t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("Construction.Procurement.Core.Domain.GoodsReceipts.GoodsReceipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -350,6 +441,309 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_goods_receipt_lines_quantities", "line_no > 0 AND delivered_qty > 0 AND accepted_qty >= 0 AND rejected_qty >= 0 AND accepted_qty + rejected_qty = delivered_qty AND conversion_factor > 0");
 
                             t.HasCheckConstraint("ck_goods_receipt_lines_tolerance_decision", "tolerance_decision IN ('within', 'over_accepted_with_permission', 'under_noted')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.Payments.Payment", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("BankReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("bank_reference");
+
+                    b.Property<Guid?>("BankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_account_id");
+
+                    b.Property<string>("BankNameSnapshot")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("bank_name_snapshot");
+
+                    b.Property<string>("AccountNameSnapshot")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("account_name_snapshot");
+
+                    b.Property<string>("MaskedIbanSnapshot")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("masked_iban_snapshot");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("ExecutedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("executed_at");
+
+                    b.Property<Guid?>("ExecutedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("executed_by");
+
+                    b.Property<DateOnly?>("ExecutedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("executed_date");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("method");
+
+                    b.Property<Guid>("PaymentBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_batch_id");
+
+                    b.Property<string>("PaymentNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payment_number");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reversal_reason");
+
+                    b.Property<DateOnly>("ScheduledDate")
+                        .HasColumnType("date")
+                        .HasColumnName("scheduled_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_payments");
+
+                    b.HasIndex("TenantId", "PaymentBatchId")
+                        .HasDatabaseName("ix_payments_tenant_id_payment_batch_id");
+
+                    b.HasIndex("TenantId", "PaymentNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payments_tenant_number")
+                        .HasFilter("payment_number IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SupplierId", "ScheduledDate")
+                        .HasDatabaseName("ix_payments_tenant_supplier_date");
+
+                    b.ToTable("payments", "procurement", t =>
+                        {
+                            t.HasCheckConstraint("ck_payments_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_payments_method", "method IN ('bank_transfer', 'cheque', 'cash', 'other')");
+
+                            t.HasCheckConstraint("ck_payments_status", "status IN ('scheduled', 'released', 'executed', 'failed', 'cancelled', 'reversed')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.Payments.PaymentAllocation", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("CashAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("cash_amount");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invoice_id");
+
+                    b.Property<decimal>("PaidExVatAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("paid_ex_vat_amount");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
+
+                    b.Property<decimal>("SettledFraction")
+                        .HasPrecision(18, 12)
+                        .HasColumnType("numeric(18,12)")
+                        .HasColumnName("settled_fraction");
+
+                    b.Property<Guid?>("WorkPackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_package_id");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_payment_allocations");
+
+                    b.HasIndex("TenantId", "InvoiceId")
+                        .HasDatabaseName("ix_payment_allocations_tenant_invoice");
+
+                    b.HasIndex("TenantId", "PaymentId")
+                        .HasDatabaseName("ix_payment_allocations_tenant_id_payment_id");
+
+                    b.ToTable("payment_allocations", "procurement", t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_allocations_amount", "cash_amount > 0");
+
+                            t.HasCheckConstraint("ck_payment_allocations_fraction", "settled_fraction >= 0 AND settled_fraction <= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.Payments.PaymentBatch", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApprovalInstanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approval_instance_id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<string>("BatchNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("batch_number");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid?>("ReleasedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("released_by");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("total_amount");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_payment_batches");
+
+                    b.HasAlternateKey("TenantId", "BatchNumber")
+                        .HasName("ak_payment_batches_tenant_number");
+
+                    b.HasIndex("TenantId", "ProjectId", "Status", "CreatedAt")
+                        .HasDatabaseName("ix_payment_batches_tenant_project_status");
+
+                    b.ToTable("payment_batches", "procurement", t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_batches_status", "status IN ('draft', 'pending_approval', 'approved', 'released', 'partly_executed', 'executed', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_payment_batches_total", "total_amount >= 0");
                         });
                 });
 
@@ -681,6 +1075,11 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("header_discount_amount");
 
+                    b.Property<decimal>("OtherChargesAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("other_charges_amount");
+
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
@@ -733,7 +1132,7 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
 
                     b.ToTable("purchase_order_versions", "procurement", t =>
                         {
-                            t.HasCheckConstraint("ck_purchase_order_versions_amounts", "fx_rate > 0 AND header_discount_amount >= 0 AND transport_amount >= 0 AND transport_vat_rate_pct BETWEEN 0 AND 100 AND subtotal_amount >= 0 AND vat_amount >= 0 AND total_amount >= 0 AND base_total_amount >= 0");
+                            t.HasCheckConstraint("ck_purchase_order_versions_amounts", "fx_rate > 0 AND header_discount_amount >= 0 AND transport_amount >= 0 AND other_charges_amount >= 0 AND transport_vat_rate_pct BETWEEN 0 AND 100 AND subtotal_amount >= 0 AND vat_amount >= 0 AND total_amount >= 0 AND base_total_amount >= 0");
 
                             t.HasCheckConstraint("ck_purchase_order_versions_number", "version_no > 0 AND credit_days >= 0");
 
@@ -1708,6 +2107,11 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("dispute_reason");
 
+                    b.Property<string>("HoldReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("hold_reason");
+
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date")
                         .HasColumnName("due_date");
@@ -1721,9 +2125,18 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("invoice_number");
 
+                    b.Property<decimal>("PrintedGrossAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("printed_gross_amount");
+
                     b.Property<DateTimeOffset?>("PostedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("posted_at");
+
+                    b.Property<DateTimeOffset?>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at");
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
@@ -1819,18 +2232,19 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "SupplierId", "SupplierInvoiceNumberNormalized")
                         .IsUnique()
-                        .HasDatabaseName("ux_supplier_invoices_tenant_supplier_number");
+                        .HasDatabaseName("ux_supplier_invoices_tenant_supplier_number")
+                        .HasFilter("status NOT IN ('rejected', 'cancelled')");
 
                     b.HasIndex("TenantId", "ProjectId", "Status", "InvoiceDate")
                         .HasDatabaseName("ix_supplier_invoices_tenant_project_status_date");
 
                     b.ToTable("supplier_invoices", "procurement", t =>
                         {
-                            t.HasCheckConstraint("ck_supplier_invoices_amounts", "subtotal_amount >= 0 AND tax_amount >= 0 AND deduction_amount >= 0 AND total_amount >= 0 AND amount_paid >= 0 AND amount_paid <= total_amount");
+                            t.HasCheckConstraint("ck_supplier_invoices_amounts", "subtotal_amount >= 0 AND tax_amount >= 0 AND printed_gross_amount >= 0 AND deduction_amount >= 0 AND total_amount >= 0 AND amount_paid >= 0 AND amount_paid <= total_amount");
 
                             t.HasCheckConstraint("ck_supplier_invoices_dates", "due_date >= invoice_date");
 
-                            t.HasCheckConstraint("ck_supplier_invoices_status", "status IN ('draft', 'matched', 'requires_review', 'disputed', 'pending_approval', 'approved', 'posted', 'cancelled', 'reversed')");
+                            t.HasCheckConstraint("ck_supplier_invoices_status", "status IN ('draft', 'matched', 'requires_review', 'disputed', 'pending_approval', 'approved', 'posted', 'on_hold', 'rejected', 'cancelled', 'reversed')");
                         });
                 });
 
@@ -2270,6 +2684,26 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_goods_receipt_lines_purchase_order_lines_tenant_id_purchase");
                 });
 
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.Payments.Payment", b =>
+                {
+                    b.HasOne("Construction.Procurement.Core.Domain.Payments.PaymentBatch", null)
+                        .WithMany("Payments")
+                        .HasForeignKey("TenantId", "PaymentBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_payment_batches_tenant_id_payment_batch_id");
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.Payments.PaymentAllocation", b =>
+                {
+                    b.HasOne("Construction.Procurement.Core.Domain.Payments.Payment", null)
+                        .WithMany("Allocations")
+                        .HasForeignKey("TenantId", "PaymentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_allocations_payments_tenant_id_payment_id");
+                });
+
             modelBuilder.Entity("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrderDeliverySlot", b =>
                 {
                     b.HasOne("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrderLine", null)
@@ -2434,6 +2868,16 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                     b.Navigation("Attachments");
 
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.Payments.Payment", b =>
+                {
+                    b.Navigation("Allocations");
+                });
+
+            modelBuilder.Entity("Construction.Procurement.Core.Domain.Payments.PaymentBatch", b =>
+                {
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrder", b =>

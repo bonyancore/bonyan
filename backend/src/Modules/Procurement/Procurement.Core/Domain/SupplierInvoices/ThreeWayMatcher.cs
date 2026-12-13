@@ -68,7 +68,10 @@ public static class ThreeWayMatcher
         decimal? priceVariancePct = input.PurchaseOrderUnitPrice == 0m
             ? input.InvoiceUnitPrice == 0m ? 0m : null
             : Round((input.InvoiceUnitPrice - input.PurchaseOrderUnitPrice) / input.PurchaseOrderUnitPrice * 100m);
-        var priceWithinTolerance = priceVariancePct.HasValue && Math.Abs(priceVariancePct.Value) <= input.InvoicePriceTolerancePct ||
+        // A supplier price below the PO price is always acceptable per BR-PRC-45. For an
+        // increase, either the percentage or the absolute amount threshold may allow it.
+        var priceWithinTolerance = input.InvoiceUnitPrice <= input.PurchaseOrderUnitPrice ||
+            (priceVariancePct.HasValue && Math.Abs(priceVariancePct.Value) <= input.InvoicePriceTolerancePct) ||
             Math.Abs(amountVariance) <= input.InvoiceAmountTolerance;
         var pricePasses = priceWithinTolerance;
         var lineResult = !pricePasses

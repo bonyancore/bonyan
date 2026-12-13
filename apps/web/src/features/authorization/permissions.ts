@@ -23,6 +23,11 @@ export const PERMISSIONS = {
   NOTIFICATION_MANAGE_TEMPLATES: "platform.notification.manage_templates",
   PLAN_VIEW: "platform.plan.view",
   ENTITLEMENT_READ: "platform.entitlement.read",
+  // Planning — site requests (Money Loop entry point)
+  SITE_REQUEST_VIEW: "planning.site_request.view",
+  SITE_REQUEST_VIEW_ALL: "planning.site_request.view_all",
+  SITE_REQUEST_CREATE: "planning.site_request.create",
+  SITE_REQUEST_CONFIRM: "planning.site_request.confirm",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

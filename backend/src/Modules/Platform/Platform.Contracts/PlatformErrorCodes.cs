@@ -120,6 +120,8 @@ public static class PlatformErrorCodes
     public const string OperatorMfaNotEnrolled = "platform.operator_mfa_not_enrolled";
     public const string OperatorMfaInvalidCode = "platform.operator_mfa_invalid_code";
     public const string OperatorMfaAlreadyEnrolled = "platform.operator_mfa_already_enrolled";
+    public const string TokenInvalid = "platform.token_invalid";
+    public const string EmailDeliveryFailed = "platform.email_delivery_failed";
 
     // Identity & Password Policy (PLT-106, Spec 01 §6.1 BR-PLT-06)
     public const string PasswordPolicy = "platform.password_policy";
@@ -403,7 +405,12 @@ public static class PlatformErrorCodes
             [OperatorMfaAlreadyEnrolled] = (
                 "Operator MFA is already enrolled and active.",
                 "المصادقة متعددة العوامل للمشغل مفعلة بالفعل."),
-
+            [TokenInvalid] = (
+                "The invitation token is invalid, expired, or has already been used.",
+                "رمز الدعوة غير صالح أو منتهي الصلاحية أو تم استخدامه مسبقاً."),
+            [EmailDeliveryFailed] = (
+                "Invitation email delivery failed. Retry provisioning to re-send.",
+                "فشل إرسال بريد الدعوة. أعد محاولة التجهيز لإعادة الإرسال."),
             [PasswordPolicy] = (
                 "The password does not meet the security policy requirements.",
                 "كلمة المرور لا تستوفي متطلبات سياسة الأمان.")

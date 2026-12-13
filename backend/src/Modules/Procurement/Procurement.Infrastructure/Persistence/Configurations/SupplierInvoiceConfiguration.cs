@@ -10,8 +10,8 @@ public sealed class SupplierInvoiceConfiguration : IEntityTypeConfiguration<Supp
     {
         builder.ToTable("supplier_invoices", ProcurementDbContext.Schema, table =>
         {
-            table.HasCheckConstraint("ck_supplier_invoices_status", "status IN ('draft', 'matched', 'requires_review', 'disputed', 'pending_approval', 'approved', 'posted', 'cancelled', 'reversed')");
-            table.HasCheckConstraint("ck_supplier_invoices_amounts", "subtotal_amount >= 0 AND tax_amount >= 0 AND deduction_amount >= 0 AND total_amount >= 0 AND amount_paid >= 0 AND amount_paid <= total_amount");
+            table.HasCheckConstraint("ck_supplier_invoices_status", "status IN ('draft', 'matched', 'requires_review', 'disputed', 'pending_approval', 'approved', 'posted', 'on_hold', 'rejected', 'cancelled', 'reversed')");
+            table.HasCheckConstraint("ck_supplier_invoices_amounts", "subtotal_amount >= 0 AND tax_amount >= 0 AND printed_gross_amount >= 0 AND deduction_amount >= 0 AND total_amount >= 0 AND amount_paid >= 0 AND amount_paid <= total_amount");
             table.HasCheckConstraint("ck_supplier_invoices_dates", "due_date >= invoice_date");
         });
         builder.HasKey(item => item.Id);
@@ -30,6 +30,7 @@ public sealed class SupplierInvoiceConfiguration : IEntityTypeConfiguration<Supp
         builder.Property(item => item.Currency).HasMaxLength(3).IsRequired();
         builder.Property(item => item.SubtotalAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(item => item.TaxAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(item => item.PrintedGrossAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(item => item.DeductionAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(item => item.TotalAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(item => item.AmountPaid).HasPrecision(18, 4).IsRequired();
@@ -37,8 +38,10 @@ public sealed class SupplierInvoiceConfiguration : IEntityTypeConfiguration<Supp
         builder.Property(item => item.ApprovalInstanceId);
         builder.Property(item => item.SubmittedBy);
         builder.Property(item => item.SubmittedAt);
+        builder.Property(item => item.RegisteredAt);
         builder.Property(item => item.PostedAt);
         builder.Property(item => item.DisputeReason).HasMaxLength(2000);
+        builder.Property(item => item.HoldReason).HasMaxLength(2000);
         builder.Property(item => item.Comment).HasMaxLength(2000);
         builder.Property(item => item.CreatedAt).IsRequired();
         builder.Property(item => item.CreatedBy);
@@ -47,7 +50,8 @@ public sealed class SupplierInvoiceConfiguration : IEntityTypeConfiguration<Supp
         builder.Property(item => item.RowVersion).IsRowVersion();
         builder.Ignore(item => item.PendingIntegrationEvents);
         builder.HasIndex(item => new { item.TenantId, item.SupplierId, item.SupplierInvoiceNumberNormalized })
-            .IsUnique().HasDatabaseName("ux_supplier_invoices_tenant_supplier_number");
+            .IsUnique().HasFilter("status NOT IN ('rejected', 'cancelled')")
+            .HasDatabaseName("ux_supplier_invoices_tenant_supplier_number");
         builder.HasIndex(item => new { item.TenantId, item.InvoiceNumber }).IsUnique()
             .HasFilter("invoice_number IS NOT NULL").HasDatabaseName("ux_supplier_invoices_tenant_number");
         builder.HasIndex(item => new { item.TenantId, item.ProjectId, item.Status, item.InvoiceDate })

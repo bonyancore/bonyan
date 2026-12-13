@@ -59,6 +59,7 @@ public static class ModulePermissionCatalog
             ["core.material.approve"] = ["tenant_admin", "owner_executive", "procurement_officer", "cost_qs_engineer"],
             ["core.material.merge"] = ["tenant_admin"],
             ["cost.budget.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
+            ["cost.budget.view_amounts"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer"],
             ["cost.budget.create"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
             ["cost.budget.update"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
             ["cost.budget.submit"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
@@ -198,6 +199,9 @@ public static class ModulePermissionCatalog
         new(
             "cost.budget.view", "cost", "budget", "view",
             "عرض الموازنات", "View Project Budgets", "View budget versions, their lines and status"),
+        new(
+            "cost.budget.view_amounts", "cost", "budget", "view_amounts",
+            "عرض مبالغ الموازنة", "View Budget Amounts", "See the money on a budget (amounts are hidden without it)"),
         new(
             "cost.budget.create", "cost", "budget", "create",
             "إنشاء موازنة", "Create Project Budgets", "Start a budget or a new version of an approved budget"),

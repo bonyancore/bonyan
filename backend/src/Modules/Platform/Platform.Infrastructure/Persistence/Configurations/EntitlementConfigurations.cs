@@ -179,7 +179,7 @@ public sealed class TenantModuleEntitlementConfiguration : IEntityTypeConfigurat
                 v => v.ToDbValue(),
                 v => EntitlementEnumConversions.ParseEntitlementSource(v));
 
-        builder.Property(x => x.PlanCode).HasMaxLength(32);
+        builder.Property(x => x.PlanCode).HasMaxLength(64);
 
         builder.Property(x => x.Status)
             .HasMaxLength(32)
@@ -273,7 +273,7 @@ public sealed class EntitlementHistoryEntryConfiguration : IEntityTypeConfigurat
                 v => v.ToDbValue(),
                 v => EntitlementEnumConversions.ParseEntitlementSource(v));
 
-        builder.Property(x => x.PlanCode).HasMaxLength(32);
+        builder.Property(x => x.PlanCode).HasMaxLength(64);
         builder.Property(x => x.StartsOn).HasColumnType("date").IsRequired();
         builder.Property(x => x.EndsOn).HasColumnType("date");
         builder.Property(x => x.ChangedByOperatorId);
