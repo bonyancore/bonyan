@@ -53,6 +53,7 @@ public sealed class CoreModule : IModule
         new(CorePermissions.CostCodeImport, "Import cost codes from a file"),
         new(CorePermissions.PartyImport, "Import parties from a file"),
         new(CorePermissions.MaterialImport, "Import materials from a file"),
+        new(CorePermissions.TradeImport, "Import trades from a file"),
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>

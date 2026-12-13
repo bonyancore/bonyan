@@ -47,6 +47,7 @@ public static class ModulePermissionCatalog
             ["core.template.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.template.apply"] = ["project_manager", "cost_qs_engineer"],
             ["core.template.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer"],
+            ["core.trade.import"] = ["tenant_admin", "owner_executive", "cost_qs_engineer"],
             ["core.seed.run"] = ["tenant_admin"],
             ["core.work_package.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.work_package.manage"] = ["tenant_admin", "project_manager", "superintendent"],
@@ -136,12 +137,13 @@ public static class ModulePermissionCatalog
         new(
             "core.trade.view", "core", "trade", "view",
             "عرض بنود الأعمال", "View Trades", "View the trade library"),
-                new(
+        new(
             "core.template.manage", "core", "template", "manage",
             "إدارة القوالب", "Manage Trade Templates", "Create and edit trade templates and their items"),
         new(
             "core.trade.manage", "core", "trade", "manage",
             "إدارة التخصصات", "Manage Trades", "Create and edit trades in the tenant's library"),
+        new("core.trade.import", "core", "trade", "import", "استيراد التخصصات", "Import Trades", "Import trades from a file"),
         new("core.template.view", "core", "template", "view",
             "عرض قوالب الأعمال", "View Trade Templates", "View trade templates and their items"),
         new(

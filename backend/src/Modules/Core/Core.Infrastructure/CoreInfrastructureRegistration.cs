@@ -198,6 +198,10 @@ public static class CoreInfrastructureRegistration
             sp.GetRequiredService<CoreDbContext>(),
             sp.GetRequiredService<ITenantContext>(),
             sp.GetRequiredService<IClock>()));
+        services.AddScoped<IImportTypeHandler>(sp => new Imports.TradesImportHandler(
+            sp.GetRequiredService<CoreDbContext>(),
+            sp.GetRequiredService<ITenantContext>(),
+            sp.GetRequiredService<IClock>()));
         services.AddScoped<IImportTypeHandler>(sp => new Imports.CostCodesImportHandler(
             sp.GetRequiredService<CoreDbContext>(),
             sp.GetRequiredService<ITenantContext>(),

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Parties;
+using Construction.Core.Core.Domain.WorkPackages;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Core.Application.Imports;
@@ -125,6 +126,44 @@ public sealed class MasterDataImportTests(CoreHttpPostgresFixture fixture)
         Assert.Equal("core.cost_code.import", types["core.cost_codes"]);
         Assert.Equal("core.party.import", types["core.parties"]);
         Assert.Equal("core.material.import", types["core.materials"]);
+        Assert.Equal("core.trade.import", types["core.trades"]);
+    }
+
+    [DockerFact]
+    public async Task Trades_NeedAnExistingUnit_AndRejectDuplicateCodes()
+    {
+        await using var factory = BuildFactory();
+        var tenant = await NewTenantAsync(factory.Services);
+        var units = await DryRunAsync(
+            factory.Services, tenant, "core.units", "code,nameAr,nameEn,dimension", "m2,متر مربع,Square metre,area");
+        await CommitAsync(factory.Services, tenant, "core.units", units.Valid);
+
+        string[] file =
+        [
+            "كود التخصص,الاسم بالعربية,الاسم بالإنجليزية,الوحدة الأساسية,الوحدة الثانوية,طريقة قياس التقدم,اختياري",
+            "07,عزل,Waterproofing,m2,,quantity,no",
+            "07,عزل مكرر,Duplicate,m2,,quantity,no",
+            "08,نجارة,Carpentry,m3,,stage,yes",
+            "09,حدادة,Steel,m2,m2,milestone,no",
+            "10,دهان,Painting,m2,,WRONG,no"
+        ];
+
+        var dryRun = await DryRunAsync(factory.Services, tenant, "core.trades", file);
+
+        Assert.True(dryRun.Has(3, "core.trade_code_duplicate"));
+        Assert.True(dryRun.Has(4, "core.trade_unit_unknown"));
+        Assert.True(dryRun.Has(5, "core.trade_unit_unknown"));
+        Assert.True(dryRun.Has(6, "core.progress_method_invalid"));
+        Assert.Equal([2], dryRun.Valid.Select(r => r.RowNo));
+
+        await CommitAsync(factory.Services, tenant, "core.trades", dryRun.Valid);
+
+        var trade = await QueryAsync(factory.Services, tenant, db => db.Trades.AsNoTracking().SingleAsync());
+        Assert.Equal(("07", "m2", "quantity", true),
+            (trade.Code, trade.PrimaryUnitCode, trade.DefaultProgressMethod.ToDbValue(), trade.IsEnabled));
+
+        var again = await DryRunAsync(factory.Services, tenant, "core.trades", file[0], file[1]);
+        Assert.True(again.Has(2, "core.trade_code_duplicate"));
     }
 
     [DockerFact]
