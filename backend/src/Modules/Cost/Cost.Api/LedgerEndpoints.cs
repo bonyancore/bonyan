@@ -102,6 +102,31 @@ public static class LedgerEndpoints
                 "open commitment and accrued-not-paid. The measures are never summed together. " +
                 "Requires cost.ledger.view.");
 
+        group.MapGet("/unallocated", async (
+                ILedgerReader reader,
+                Guid projectId,
+                Guid? periodId,
+                CancellationToken cancellationToken) =>
+            {
+                if (projectId == Guid.Empty)
+                {
+                    return FromError(Error.Validation(
+                        CostErrorCodes.LedgerProjectRequired, "cost.error.ledger_project_required"));
+                }
+
+                var unallocated = await reader.UnallocatedAsync(projectId, periodId, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return Results.Ok(unallocated);
+            })
+            .RequireAuthorization(CostPermissions.LedgerView)
+            .WithName("GetCostLedgerUnallocated")
+            .WithSummary("List unallocated cost entries")
+            .WithDescription(
+                "Entries whose source line has no work package or no cost code (BR-CST-14). They are " +
+                "inside the project totals and must be reclassified before they count per work package. " +
+                "Requires cost.ledger.view.");
+
         return endpoints;
     }
 
