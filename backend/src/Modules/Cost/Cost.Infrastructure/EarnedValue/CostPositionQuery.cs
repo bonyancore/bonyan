@@ -52,7 +52,9 @@ internal sealed class CostPositionQuery(CostDbContext db) : ICostPositionQuery
 
             return new WorkPackageCostPosition(
                 id, bac, Measure(CostMeasure.Committed), accrued, Measure(CostMeasure.Invoiced),
-                Measure(CostMeasure.Paid), planned, value?.Pv, value?.Ev, value?.Cpi, value?.Spi);
+                Measure(CostMeasure.Paid), planned, value?.Pv, value?.Ev, value?.Cpi, value?.Spi,
+                bac is decimal total && value is not null
+                    ? EarnedValueProjection.EstimateAtCompletion(total, value.Ev, accrued ?? 0m) : null);
         })];
 
         var earned = rows.Where(x => x.Ev is not null).Sum(x => x.Ev!.Value);
@@ -64,6 +66,7 @@ internal sealed class CostPositionQuery(CostDbContext db) : ICostPositionQuery
         return new ProjectCostPosition(
             rows,
             budget is null ? null : EarnedValueProjection.CostPerformanceIndex(earned, spent),
-            planned == 0m ? null : decimal.Round(earned / planned, 8, MidpointRounding.AwayFromZero));
+            planned == 0m ? null : decimal.Round(earned / planned, 8, MidpointRounding.AwayFromZero),
+            EarnedValueProjection.EstimateAtCompletion(budgeted.Sum(x => x.Budget!.Value), earned, spent));
     }
 }

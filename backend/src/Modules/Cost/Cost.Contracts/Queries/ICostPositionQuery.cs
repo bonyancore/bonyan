@@ -12,7 +12,7 @@ public interface ICostPositionQuery
 
 /// <summary>
 /// A null value means the input does not exist yet (no ledger entry, no approved budget, no verified
-/// progress, no baseline), never zero. EAC is absent until Cost has a forecast.
+/// progress, no baseline), never zero. EAC is BAC / CPI.
 /// </summary>
 public sealed record WorkPackageCostPosition(
     Guid WorkPackageId,
@@ -25,8 +25,8 @@ public sealed record WorkPackageCostPosition(
     decimal? Pv,
     decimal? Ev,
     decimal? Cpi,
-    decimal? Spi);
+    decimal? Spi, decimal? Eac);
 
 /// <summary>Project ratios come from the summed money, never from averaging the work packages.</summary>
 public sealed record ProjectCostPosition(
-    IReadOnlyList<WorkPackageCostPosition> WorkPackages, decimal? Cpi, decimal? Spi);
+    IReadOnlyList<WorkPackageCostPosition> WorkPackages, decimal? Cpi, decimal? Spi, decimal? Eac);
