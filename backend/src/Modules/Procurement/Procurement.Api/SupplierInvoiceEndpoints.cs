@@ -44,6 +44,14 @@ public static class SupplierInvoiceEndpoints
         .WithName("ListSupplierInvoices")
         .WithSummary("List supplier invoices for a project");
 
+        group.MapPatch("/{id:guid}", (HttpContext context, IProjectContext projects,
+            ISupplierInvoiceService service, Guid id, UpdateSupplierInvoiceRequest request, CancellationToken ct) =>
+            MutateAsync(context, projects, service, id, SupplierInvoicePermissions.Create,
+                actor => service.UpdateAsync(id, actor, request, ct), ct))
+            .RequireAuthorization(SupplierInvoicePermissions.Create)
+            .WithName("UpdateSupplierInvoice")
+            .WithSummary("Edit a draft or match-exception invoice before re-running its match");
+
         group.MapGet("/{id:guid}", async (IProjectContext projects, ISupplierInvoiceService service, Guid id, CancellationToken ct) =>
         {
             var result = await service.GetAsync(id, ct).ConfigureAwait(false);
@@ -97,6 +105,38 @@ public static class SupplierInvoiceEndpoints
         .WithName("DisputeSupplierInvoice")
         .WithSummary("Place a supplier invoice in dispute with a reason");
 
+        group.MapPost("/{id:guid}/hold", (HttpContext context, IProjectContext projects,
+            ISupplierInvoiceService service, Guid id, SupplierInvoiceReasonRequest request, CancellationToken ct) =>
+            MutateAsync(context, projects, service, id, SupplierInvoicePermissions.Hold,
+                actor => service.PlaceOnHoldAsync(id, actor, request, ct), ct))
+            .RequireAuthorization(SupplierInvoicePermissions.Hold)
+            .WithName("HoldSupplierInvoice")
+            .WithSummary("Put a matched or exceptional invoice on hold with a reason");
+
+        group.MapPost("/{id:guid}/release-hold", (HttpContext context, IProjectContext projects,
+            ISupplierInvoiceService service, Guid id, CancellationToken ct) =>
+            MutateAsync(context, projects, service, id, SupplierInvoicePermissions.Hold,
+                actor => service.ReleaseHoldAsync(id, actor, ct), ct))
+            .RequireAuthorization(SupplierInvoicePermissions.Hold)
+            .WithName("ReleaseSupplierInvoiceHold")
+            .WithSummary("Release a hold and restore the invoice's match outcome");
+
+        group.MapPost("/{id:guid}/reject", (HttpContext context, IProjectContext projects,
+            ISupplierInvoiceService service, Guid id, SupplierInvoiceReasonRequest request, CancellationToken ct) =>
+            MutateAsync(context, projects, service, id, SupplierInvoicePermissions.Reject,
+                actor => service.RejectAsync(id, actor, request, ct), ct))
+            .RequireAuthorization(SupplierInvoicePermissions.Reject)
+            .WithName("RejectSupplierInvoice")
+            .WithSummary("Reject an unapproved invoice with a reason");
+
+        group.MapPost("/{id:guid}/cancel", (HttpContext context, IProjectContext projects,
+            ISupplierInvoiceService service, Guid id, SupplierInvoiceReasonRequest request, CancellationToken ct) =>
+            MutateAsync(context, projects, service, id, SupplierInvoicePermissions.Reject,
+                actor => service.CancelAsync(id, actor, request, ct), ct))
+            .RequireAuthorization(SupplierInvoicePermissions.Reject)
+            .WithName("CancelSupplierInvoice")
+            .WithSummary("Cancel an invoice before it has a payment allocation");
+
         group.MapPost("/{id:guid}/approve-for-payment", async (HttpContext context, IProjectContext projects,
             ISupplierInvoiceService service, Guid id, CancellationToken ct) =>
         {
@@ -134,6 +174,19 @@ public static class SupplierInvoiceEndpoints
     {
         var (statusCode, problem) = error.ToProblemDetails();
         return Results.Json(problem, statusCode: statusCode, contentType: "application/problem+json");
+    }
+
+    private static async Task<IResult> MutateAsync(HttpContext context, IProjectContext projects,
+        ISupplierInvoiceService service, Guid id, string permission,
+        Func<Guid, Task<Construction.Kernel.Result<SupplierInvoiceDetails>>> command, CancellationToken ct)
+    {
+        if (!TryGetActor(context.User, out var actor)) return Results.Forbid();
+        var existing = await service.GetAsync(id, ct).ConfigureAwait(false);
+        if (existing.IsFailure) return FromError(existing.Error);
+        var access = await projects.EnsureAccessAsync(existing.Value.ProjectId, true, permission, ct).ConfigureAwait(false);
+        if (access.IsFailure) return FromError(access.Error);
+        var result = await command(actor).ConfigureAwait(false);
+        return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
     }
 
     private static bool TryGetActor(ClaimsPrincipal user, out Guid actorId)

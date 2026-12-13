@@ -12,7 +12,7 @@ public sealed class PurchaseOrderVersionConfiguration : IEntityTypeConfiguration
         {
             table.HasCheckConstraint("ck_purchase_order_versions_number", "version_no > 0 AND credit_days >= 0");
             table.HasCheckConstraint("ck_purchase_order_versions_status", "status IN ('draft', 'pending_approval', 'approved', 'issued', 'superseded', 'cancelled')");
-            table.HasCheckConstraint("ck_purchase_order_versions_amounts", "fx_rate > 0 AND header_discount_amount >= 0 AND transport_amount >= 0 AND transport_vat_rate_pct BETWEEN 0 AND 100 AND subtotal_amount >= 0 AND vat_amount >= 0 AND total_amount >= 0 AND base_total_amount >= 0");
+            table.HasCheckConstraint("ck_purchase_order_versions_amounts", "fx_rate > 0 AND header_discount_amount >= 0 AND transport_amount >= 0 AND other_charges_amount >= 0 AND transport_vat_rate_pct BETWEEN 0 AND 100 AND subtotal_amount >= 0 AND vat_amount >= 0 AND total_amount >= 0 AND base_total_amount >= 0");
         });
         builder.HasKey(version => new { version.TenantId, version.PurchaseOrderId, version.VersionNo });
         builder.HasAlternateKey(version => new { version.TenantId, version.Id }).HasName("ak_purchase_order_versions_tenant_id");
@@ -28,6 +28,7 @@ public sealed class PurchaseOrderVersionConfiguration : IEntityTypeConfiguration
         builder.Property(version => version.FxRate).HasPrecision(18, 8).IsRequired();
         builder.Property(version => version.HeaderDiscountAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(version => version.TransportAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(version => version.OtherChargesAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(version => version.TransportVatRatePct).HasPrecision(7, 4).IsRequired();
         builder.Property(version => version.SubtotalAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(version => version.VatAmount).HasPrecision(18, 4).IsRequired();

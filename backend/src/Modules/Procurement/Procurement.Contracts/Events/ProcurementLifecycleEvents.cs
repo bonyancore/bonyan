@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Construction.Messaging;
 
 namespace Construction.Procurement.Contracts.Events;
@@ -29,7 +30,7 @@ public sealed record SupplierInvoiceRegisteredV1(Guid SupplierInvoiceId, string 
     string SupplierInvoiceNumber, Guid ProjectId, Guid SupplierId, Guid PurchaseOrderId,
     decimal TotalAmount, string Currency, string Status)
 {
-    public const string EventTypeName = "procurement.supplier_invoice.registered.v1";
+    public const string EventTypeName = "procurement.invoice.registered.v1";
 }
 
 [EventType(EventTypeName)]
@@ -45,16 +46,16 @@ public sealed record SupplierInvoiceDisputedV1(Guid SupplierInvoiceId, string? I
     string SupplierInvoiceNumber, Guid ProjectId, Guid SupplierId, Guid PurchaseOrderId,
     decimal TotalAmount, string Currency, string Reason)
 {
-    public const string EventTypeName = "procurement.supplier_invoice.disputed.v1";
+    public const string EventTypeName = "procurement.invoice.disputed.v1";
 }
 
 [EventType(EventTypeName)]
 public sealed record SupplierInvoiceMatchedV1(Guid SupplierInvoiceId, string? InvoiceNumber,
     string SupplierInvoiceNumber, Guid ProjectId, Guid SupplierId, Guid PurchaseOrderId,
     decimal TotalAmount, string Currency, string Status,
-    IReadOnlyList<SupplierInvoiceMatchedLineV1> Lines)
+    IReadOnlyList<SupplierInvoiceMatchedLineV1> Lines, bool Reversal = false)
 {
-    public const string EventTypeName = "procurement.supplier_invoice.matched.v1";
+    public const string EventTypeName = "procurement.invoice.matched.v1";
 }
 
 public sealed record SupplierInvoiceMatchedLineV1(Guid PurchaseOrderLineId, decimal InvoiceQuantity,
@@ -63,9 +64,10 @@ public sealed record SupplierInvoiceMatchedLineV1(Guid PurchaseOrderLineId, deci
 [EventType(EventTypeName)]
 public sealed record PaymentScheduledV1(Guid BatchId, Guid PaymentId, string PaymentNumber,
     Guid SupplierId, Guid? ProjectId, DateOnly ScheduledDate, decimal Amount, string Currency,
-    IReadOnlyList<PaymentScheduledAllocationV1> Allocations)
+    IReadOnlyList<PaymentScheduledAllocationV1> Allocations) : IIntegrationEvent
 {
     public const string EventTypeName = "procurement.payment.scheduled.v1";
+    [JsonIgnore] public Guid AggregateId => PaymentId;
 }
 
 public sealed record PaymentScheduledAllocationV1(Guid InvoiceId, decimal CashAmount);
@@ -73,9 +75,10 @@ public sealed record PaymentScheduledAllocationV1(Guid InvoiceId, decimal CashAm
 [EventType(EventTypeName)]
 public sealed record PaymentExecutedV1(Guid PaymentId, string PaymentNumber, DateOnly ExecutedDate,
     string? BankReference, decimal Amount, string Currency,
-    IReadOnlyList<PaymentExecutedAllocationV1> Allocations, bool Reversal)
+    IReadOnlyList<PaymentExecutedAllocationV1> Allocations, bool Reversal) : IIntegrationEvent
 {
     public const string EventTypeName = "procurement.payment.executed.v1";
+    [JsonIgnore] public Guid AggregateId => PaymentId;
 }
 
 public sealed record PaymentExecutedAllocationV1(Guid InvoiceId, Guid ProjectId, Guid? WorkPackageId,
