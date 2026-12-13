@@ -1,4 +1,4 @@
-namespace Construction.Platform.Infrastructure.Jobs.Runner;
+namespace Construction.Platform.Contracts.Jobs;
 
 public static class JobQueues
 {

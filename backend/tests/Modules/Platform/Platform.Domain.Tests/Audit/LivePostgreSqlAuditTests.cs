@@ -9,6 +9,7 @@ using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Construction.Platform.Contracts.Audit;
 using Construction.Platform.Contracts.Identity;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Application.Audit;
 using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Core.Domain.Tenancy;

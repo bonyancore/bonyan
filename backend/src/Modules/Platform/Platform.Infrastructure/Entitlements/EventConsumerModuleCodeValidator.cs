@@ -1,6 +1,6 @@
 using Construction.Messaging;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Domain.Entitlements;
-using Construction.Platform.Infrastructure.Jobs.Runner;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Construction.Platform.Infrastructure.Entitlements;

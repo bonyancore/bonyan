@@ -1,7 +1,7 @@
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 
-namespace Construction.Platform.Infrastructure.Jobs.Runner;
+namespace Construction.Platform.Contracts.Jobs;
 
 public sealed record JobContext(
     TenantId TenantId,
