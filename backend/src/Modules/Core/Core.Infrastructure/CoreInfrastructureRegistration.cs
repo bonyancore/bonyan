@@ -249,6 +249,7 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<ReferenceUsageChecker>());
         });
         services.AddScoped<Construction.Core.Contracts.Queries.IProjectDirectory, ProjectDirectoryAdapter>();
+        services.AddSingleton<Construction.Core.Contracts.Queries.ICoreCalendar, CoreCalendarAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
         services.AddScoped<IWorkPackageService>(sp =>
         {
