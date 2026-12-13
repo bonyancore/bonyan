@@ -1,5 +1,6 @@
 using Construction.Modules;
 using Construction.Reporting.Contracts;
+using Construction.Reporting.Contracts.Dtos;
 using Construction.Reporting.Core.Application;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -24,6 +25,7 @@ public static class DashboardEndpoints
                 return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
             })
             .RequireAuthorization(ReportingPermissions.DashboardView)
+            .Produces<ProjectDashboardDto>()
             .WithName("GetProjectDashboard")
             .WithSummary("Project summary: progress, late trades and the cost position");
 
@@ -34,6 +36,7 @@ public static class DashboardEndpoints
                 return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
             })
             .RequireAuthorization(ReportingPermissions.ScorecardView)
+            .Produces<IReadOnlyList<TradeScorecardRowDto>>()
             .WithName("GetTradeScorecard")
             .WithSummary("One row per work package with its status");
 
@@ -48,6 +51,7 @@ public static class DashboardEndpoints
                 return row is null ? Results.NotFound() : Results.Ok(row);
             })
             .RequireAuthorization(ReportingPermissions.ScorecardView)
+            .Produces<TradeScorecardRowDto>()
             .WithName("GetTradeScorecardRow")
             .WithSummary("The scorecard row of one work package");
 
@@ -67,6 +71,7 @@ public static class DashboardEndpoints
         };
         var problem = new ProblemDetails { Status = status, Title = error.Code, Detail = error.Message };
         problem.Extensions["code"] = error.Code;
+        problem.Extensions["messageAr"] = ReportingErrorCodes.Arabic(error.Code);
         return Results.Json(problem, statusCode: status, contentType: "application/problem+json");
     }
 }

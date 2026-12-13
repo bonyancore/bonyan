@@ -144,6 +144,24 @@ public sealed class GoldenBaselineTests(GoldenFixture fixture)
         Assert.True(await ReportRowsAsync(golden.TenantId) > 0);
         Assert.Equal(0, await ReportRowsAsync(Guid.NewGuid()));
 
+        // The same events delivered again change nothing.
+        var before = await ReportSnapshotAsync();
+        await using (var admin = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await admin.OpenAsync();
+            await using var redeliver = new NpgsqlCommand(
+                "UPDATE platform.outbox SET dispatched_at = NULL, next_attempt_at = now() WHERE type LIKE 'core.%' OR type LIKE 'planning.%'", admin);
+            Assert.True(await redeliver.ExecuteNonQueryAsync() > 0);
+        }
+
+        await OutboxDrain.RunAsync(fixture.Factory.Services);
+        Assert.Equal(before, await ReportSnapshotAsync());
+
+        // The web client is generated from this document, so the new endpoints must declare what they return.
+        using var anonymous = fixture.Factory.CreateClient();
+        var openApi = await anonymous.GetStringAsync("/openapi/v1.json");
+        Assert.Contains("ProjectDashboardDto", openApi, StringComparison.Ordinal);
+
         var revision = await SendAsync<BaselineDto>(manager, HttpMethod.Post,
             $"{Api}/projects/{golden.ProjectId}/baselines", new CreateBaselineRequest("Second"));
         Assert.Equal(2, revision.Version);
@@ -259,6 +277,20 @@ public sealed class GoldenBaselineTests(GoldenFixture fixture)
             "SELECT (SELECT count(*) FROM reporting.rm_project) + (SELECT count(*) FROM reporting.rm_trade_scorecard)",
             connection, transaction);
         return (long)(await count.ExecuteScalarAsync())!;
+    }
+
+    private async Task<string> ReportSnapshotAsync()
+    {
+        await using var connection = new NpgsqlConnection(fixture.AdminConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT string_agg(row_text, '|' ORDER BY row_text) FROM (
+                SELECT concat_ws(',', project_id, work_package_id, code, name_ar, is_archived, actual_pct) AS row_text
+                FROM reporting.rm_trade_scorecard
+                UNION ALL
+                SELECT concat_ws(',', project_id, code, name_ar, status, actual_pct) FROM reporting.rm_project) rows
+            """, connection);
+        return (string)(await command.ExecuteScalarAsync())!;
     }
 
     private async Task<long> EventCountAsync(string eventType)

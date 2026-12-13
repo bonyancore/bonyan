@@ -7,6 +7,10 @@ public interface IPlannedProgressQuery
     Task<decimal?> GetPlannedPercentAsync(
         Guid projectId, DateOnly asOf, Guid? workPackageId = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Every baselined work package at once, so a report does not ask one by one.</summary>
+    Task<IReadOnlyDictionary<Guid, decimal>> GetWorkPackagePercentsAsync(
+        Guid projectId, DateOnly asOf, CancellationToken cancellationToken = default);
+
     Task<BaselineCurveDto?> GetCurveAsync(Guid baselineId, CancellationToken cancellationToken = default);
 }
 

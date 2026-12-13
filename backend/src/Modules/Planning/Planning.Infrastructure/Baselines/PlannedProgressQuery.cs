@@ -34,6 +34,21 @@ internal sealed class PlannedProgressQuery(PlanningDbContext db, ICoreCalendar c
         return Interpolate(points, asOf);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, decimal>> GetWorkPackagePercentsAsync(
+        Guid projectId, DateOnly asOf, CancellationToken cancellationToken = default)
+    {
+        var baseline = await db.Baselines.AsNoTracking().Include(x => x.Activities)
+            .SingleOrDefaultAsync(x => x.ProjectId == projectId && x.IsCurrent, cancellationToken).ConfigureAwait(false);
+        if (baseline is null)
+            return new Dictionary<Guid, decimal>();
+
+        var projectCalendar = await calendars.GetAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var calendar = new WorkingCalendar(projectCalendar.Weekend, projectCalendar.Holidays);
+        return baseline.Activities.Where(x => x.WorkPackageId is not null && x.ActivityType != "summary")
+            .GroupBy(x => x.WorkPackageId!.Value)
+            .ToDictionary(x => x.Key, x => PlannedProgressCalculator.WorkPackagePct([.. x.Select(ToPlanned)], asOf, calendar));
+    }
+
     public async Task<BaselineCurveDto?> GetCurveAsync(Guid baselineId, CancellationToken cancellationToken = default)
     {
         var points = await db.BaselineCurvePoints.AsNoTracking().Where(x => x.BaselineId == baselineId)

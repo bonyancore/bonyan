@@ -18,7 +18,7 @@ public sealed record ProjectDashboardDto(
 /// <summary>Omitted altogether without <c>reporting.dashboard.view_cost</c> (BR-RPT-07).</summary>
 public sealed record ProjectCostDto(
     string Currency, decimal? Budget, decimal? Committed, decimal? Accrued, decimal? Invoiced, decimal? Paid,
-    decimal? Cpi, decimal? Spi);
+    decimal? Cpi, decimal? Spi, decimal? Eac, decimal? Overrun);
 
 public sealed record TradeScorecardRowDto(
     Guid WorkPackageId,
@@ -32,4 +32,4 @@ public sealed record TradeScorecardRowDto(
 
 public sealed record TradeCostDto(
     decimal? Budget, decimal? Committed, decimal? Accrued, decimal? Invoiced, decimal? Paid,
-    decimal? Pv, decimal? Ev, decimal? Cpi, decimal? Spi);
+    decimal? Pv, decimal? Ev, decimal? Cpi, decimal? Spi, decimal? Eac, decimal? Overrun);

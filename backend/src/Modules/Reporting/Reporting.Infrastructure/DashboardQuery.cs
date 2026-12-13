@@ -1,3 +1,4 @@
+using Construction.Core.Contracts.Queries;
 using Construction.Cost.Contracts.Queries;
 using Construction.Kernel;
 using Construction.Planning.Contracts;
@@ -21,6 +22,7 @@ internal sealed class DashboardQuery(
     ICostPositionQuery costs,
     IPlannedProgressQuery planned,
     ProjectionBackfill backfill,
+    IProjectReportSource core,
     IClock clock) : IDashboardQuery
 {
     public async Task<Result<ProjectDashboardDto>> GetDashboardAsync(Guid projectId, bool includeCost, CancellationToken ct = default)
@@ -32,16 +34,20 @@ internal sealed class DashboardQuery(
         var (project, position, rows, asOf) = loaded.Value;
         var plannedPct = await planned.GetPlannedPercentAsync(projectId, asOf, null, ct).ConfigureAwait(false);
         var trades = position.WorkPackages;
+        // Core publishes no event for a project rename, so the name is read from its owner.
+        var source = await core.GetAsync(projectId, ct).ConfigureAwait(false);
+        var budget = Sum(trades, x => x.Budget);
 
         var cost = includeCost
             ? new ProjectCostDto(
                 project.Currency ?? string.Empty,
-                Sum(trades, x => x.Budget), Sum(trades, x => x.Committed), Sum(trades, x => x.Accrued),
-                Sum(trades, x => x.Invoiced), Sum(trades, x => x.Paid), position.Cpi, position.Spi)
+                budget, Sum(trades, x => x.Committed), Sum(trades, x => x.Accrued),
+                Sum(trades, x => x.Invoiced), Sum(trades, x => x.Paid), position.Cpi, position.Spi,
+                position.Eac, position.Eac - budget)
             : null;
 
         return Result.Success(new ProjectDashboardDto(
-            projectId, project.Code ?? string.Empty, project.NameAr ?? string.Empty, project.Status ?? string.Empty, asOf,
+            projectId, project.Code ?? string.Empty, source?.NameAr ?? project.NameAr ?? string.Empty, project.Status ?? string.Empty, asOf,
             plannedPct / 100m, project.ActualPct,
             rows.Count(x => x.Status == "late"), rows.Count(x => x.Status == "at_risk"), cost));
     }
@@ -76,7 +82,8 @@ internal sealed class DashboardQuery(
 
         if (project is null)
             return Result.Failure<(ProjectRow, ProjectCostPosition, List<TradeScorecardRowDto>, DateOnly)>(
-                Error.NotFound("reporting.project_not_projected", "No report data exists for this project yet."));
+                Error.NotFound(
+                    ReportingErrorCodes.ProjectNotProjected, ReportingErrorCodes.English(ReportingErrorCodes.ProjectNotProjected)));
 
         var asOf = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
         var position = await costs.GetAsync(projectId, asOf, ct).ConfigureAwait(false);
@@ -84,6 +91,7 @@ internal sealed class DashboardQuery(
         var trades = await db.Trades.AsNoTracking().Where(x => x.ProjectId == projectId).ToListAsync(ct).ConfigureAwait(false);
 
         var rows = new List<TradeScorecardRowDto>();
+        var plannedByWorkPackage = await planned.GetWorkPackagePercentsAsync(projectId, asOf, ct).ConfigureAwait(false);
         var known = trades.ToDictionary(x => x.WorkPackageId);
         foreach (var id in known.Keys.Union(money.Keys))
         {
@@ -94,11 +102,12 @@ internal sealed class DashboardQuery(
                 continue;
 
             var (status, reasons) = TradeStatusClassifier.Classify(cost?.Budget, trade?.ActualPct, cost?.Cpi, cost?.Spi);
-            var plannedPct = await planned.GetPlannedPercentAsync(projectId, asOf, id, ct).ConfigureAwait(false);
+            decimal? plannedPct = plannedByWorkPackage.TryGetValue(id, out var percent) ? percent : null;
             rows.Add(new TradeScorecardRowDto(
                 id, trade?.Code, trade?.NameAr, status, reasons, plannedPct / 100m, trade?.ActualPct,
                 new TradeCostDto(cost?.Budget, cost?.Committed, cost?.Accrued, cost?.Invoiced, cost?.Paid,
-                    cost?.Pv, cost?.Ev, cost?.Cpi, cost?.Spi)));
+                    cost?.Pv, cost?.Ev, cost?.Cpi, cost?.Spi,
+                    cost?.Eac, cost?.Eac - cost?.Budget)));
         }
 
         rows.Sort((a, b) => string.CompareOrdinal(a.Code, b.Code));
