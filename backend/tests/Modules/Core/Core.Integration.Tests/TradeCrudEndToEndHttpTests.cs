@@ -254,6 +254,36 @@ public sealed class TradeCrudEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     }
 
     [DockerFact]
+    public async Task DisableTrade_InUse_IsRejected()
+    {
+        await using var factory = CreateFactory();
+        var actor = await NewActorAsync(
+            factory, CorePermissions.TradeView, CorePermissions.TradeManage, CorePermissions.CostCodeManage);
+        await SeedUnitsAsync(factory, actor.TenantId);
+
+        var used = await CreateTradeAsync(actor, "CR-U");
+        var costCode = await actor.Client.PostAsJsonAsync("/api/v1/core/cost-codes",
+            new CreateCostCodeRequest("CR-U.O.010", "أخرى", "Other", 1, true, null, "other", used.Id));
+        Assert.True(costCode.StatusCode == HttpStatusCode.Created, await costCode.Content.ReadAsStringAsync());
+
+        var blocked = await actor.Client.SendAsync(Patch(
+            $"/api/v1/core/trades/{used.Id}",
+            new UpdateTradeRequest("عزل", "Waterproofing", "m2", "quantity", 1, IsEnabled: false),
+            ETagHelper.ToETag(used.RowVersion)));
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Equal(CoreErrorCodes.TradeInUse, await ErrorCodeAsync(blocked));
+
+        // A trade no cost code or work package uses can still be turned off.
+        var free = await CreateTradeAsync(actor, "CR-F");
+        var disabled = await actor.Client.SendAsync(Patch(
+            $"/api/v1/core/trades/{free.Id}",
+            new UpdateTradeRequest("عزل", "Waterproofing", "m2", "quantity", 2, IsEnabled: false),
+            ETagHelper.ToETag(free.RowVersion)));
+        Assert.True(disabled.StatusCode == HttpStatusCode.OK, await disabled.Content.ReadAsStringAsync());
+        Assert.False((await disabled.Content.ReadFromJsonAsync<TradeSummary>())!.IsEnabled);
+    }
+
+    [DockerFact]
     public async Task Writes_NeedTheManagePermissions()
     {
         await using var factory = CreateFactory();

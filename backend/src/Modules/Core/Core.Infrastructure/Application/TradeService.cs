@@ -169,6 +169,16 @@ internal sealed class TradeService(
                 }
                 else
                 {
+                    // Spec 02 §7.3 trade guards: a trade that work packages or cost codes use stays on.
+                    var used = await db.CostCodes.AnyAsync(c => c.TradeId == trade.Id, ct).ConfigureAwait(false)
+                        || await db.WorkPackages.AnyAsync(
+                            w => w.TradeId == trade.Id && w.Status != WorkPackageStatus.Archived, ct).ConfigureAwait(false);
+                    if (used)
+                    {
+                        return Fail(Error.Conflict(
+                            CoreErrorCodes.TradeInUse, $"Trade '{trade.Code}' is in use and cannot be disabled."));
+                    }
+
                     trade.Disable();
                 }
             }
