@@ -51,7 +51,7 @@ public sealed class PartyBankAccountDomainTests
         var creator = Guid.NewGuid();
         var a = New(createdBy: creator);
         var ex = Assert.Throws<DomainRuleViolation>(() => a.Verify(creator, Now, VerificationMethod.BankLetter, null));
-        Assert.Equal("core.party_review_same_user", ex.Code);
+        Assert.Equal("core.bank_verifier_same_as_creator", ex.Code);
     }
 
     [Fact]

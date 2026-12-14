@@ -7,7 +7,7 @@ public static class CoreErrorCodes
     public const string PartyRequired = "core.party_required_fields";
     public const string PartyNameRequired = "core.party_name_required";
     public const string PartyTypeInvalid = "core.party_type_invalid";
-    public const string PartyDuplicate = "core.party_duplicate";
+    public const string PartyMergeInvalid = "core.party_merge_invalid";
     public const string PartyDuplicateWarning = "core.party_duplicate_warning";
     public const string PartyActionInvalid = "core.party_action_invalid";
     public const string MergeLogNotFound = "core.merge_log_not_found";
@@ -24,6 +24,13 @@ public static class CoreErrorCodes
     public const string TemplateZoneInvalid = "core.template_zone_invalid";
     public const string TemplateEmpty = "core.template_empty";
     public const string TemplateItemNoZone = "core.template_item_no_zone";
+    public const string TemplateCodeRequired = "core.template_code_required";
+    public const string TemplateCodeDuplicate = "core.template_code_duplicate";
+    public const string TemplateNameRequired = "core.template_name_required";
+    public const string TemplateItemInvalid = "core.template_item_invalid";
+    public const string TemplateItemTradeUnknown = "core.template_item_trade_unknown";
+    public const string TemplateItemInUse = "core.template_item_in_use";
+    public const string TemplateInUse = "core.template_in_use";
     public const string SeedNameUnknown = "core.seed_name_unknown";
     public const string ProjectNameRequired       = "core.project_name_required";
     public const string ProjectClosed             = "core.project_closed";
@@ -58,10 +65,17 @@ public static class CoreErrorCodes
     public const string CostCodeNotAllowedForWorkPackage = "core.cost_code_not_allowed_for_wp";
     public const string TradeNotFound                = "core.trade_not_found";
     public const string TradeDisabled                = "core.trade_disabled";
+    public const string TradeCodeRequired            = "core.trade_code_required";
+    public const string TradeCodeDuplicate           = "core.trade_code_duplicate";
+    public const string TradeNameRequired            = "core.trade_name_required";
+    public const string TradeUnitRequired            = "core.trade_unit_required";
+    public const string TradeUnitUnknown             = "core.trade_unit_unknown";
     public const string SetupStepNotSkippable        = "core.setup_step_not_skippable";
     public const string SetupStepBlocked             = "core.setup_step_blocked";
     public const string PartyScopeInvalid            = "core.party_scope_invalid";
     public const string ProgressMethodInvalid        = "core.progress_method_invalid";
+    public const string TradeSortOrderInvalid        = "core.trade_sort_order_invalid";
+    public const string TradeInUse                   = "core.trade_in_use";
 
     // Not found
     public const string WorkPackageNotFound  = "core.work_package_not_found";
@@ -102,7 +116,7 @@ public static class CoreErrorCodes
     // Cost code
     public const string CostCodeNotFound          = "core.cost_code_not_found";
     public const string CostCodeCodeRequired      = "core.cost_code_code_required";
-    public const string CostCodeCodeDuplicate     = "core.cost_code_code_duplicate";
+    public const string CostCodeCodeDuplicate     = "core.cost_code_duplicate";
     public const string CostCodeNameRequired      = "core.cost_code_name_required";
     public const string CostCodeLevelInvalid      = "core.cost_code_level_invalid";
     public const string CostCodeCycle             = "core.cost_code_cycle";

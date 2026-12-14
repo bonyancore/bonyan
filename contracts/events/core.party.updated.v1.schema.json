@@ -20,6 +20,31 @@
         "inactive",
         "merged"
       ]
+    },
+    "changedFields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "qualificationStatuses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "not_required",
+          "pending",
+          "approved",
+          "conditional",
+          "expired"
+        ]
+      }
     }
   },
   "required": [

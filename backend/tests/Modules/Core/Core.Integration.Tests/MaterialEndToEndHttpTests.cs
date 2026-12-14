@@ -1,14 +1,17 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Domain.Units;
 using Construction.Web.ETag;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Npgsql;
 using Xunit;
 
 namespace Construction.Core.Integration.Tests;
@@ -40,6 +43,44 @@ public sealed class MaterialEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
+    }
+
+    [DockerFact]
+    public async Task ImportMaterials_CreatesABatch()
+    {
+        await using var factory = CreateFactory(requireReview: false);
+        var (tenantId, _, token) = await CoreEndToEndHttpTests.SeedTenantUserAsync(
+            factory.Services, CorePermissions.MaterialImport);
+        await SeedImportNumberSeriesAsync(tenantId);
+        var client = AuthClient(factory, token);
+
+        using var content = new MultipartFormDataContent();
+        var csv = "categoryCode,nameAr,nameEn,baseUnitCode\nCEM,أسمنت,Cement,kg\n";
+        var fileContent = new ByteArrayContent(Encoding.UTF8.GetBytes(csv));
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
+        content.Add(fileContent, "file", "materials.csv");
+
+        var response = await client.PostAsync("/api/v1/core/materials:import", content);
+        Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
+        var started = (await response.Content.ReadFromJsonAsync<MaterialImportStarted>(WebJson))!;
+        Assert.NotEqual(Guid.Empty, started.ImportId);
+        Assert.False(string.IsNullOrWhiteSpace(started.Status));
+    }
+
+    private async Task SeedImportNumberSeriesAsync(Guid tenantId)
+    {
+        await using var connection = new NpgsqlConnection(fixture.AppConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT set_config('app.tenant_id', @tenant::text, false);
+            INSERT INTO platform.number_series (id, tenant_id, code, prefix, padding)
+            VALUES (@id, @tenant, 'IMP', 'IMP-', 4)
+            ON CONFLICT (tenant_id, code) DO NOTHING
+            """, connection);
+        command.Parameters.AddWithValue("id", Guid.CreateVersion7());
+        command.Parameters.AddWithValue("tenant", tenantId);
+        await command.ExecuteNonQueryAsync();
     }
 
     [DockerFact]

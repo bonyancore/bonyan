@@ -229,6 +229,18 @@ public sealed class UnitEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.NotNull(listed);
         Assert.Single(listed);
 
+        var patchRequest = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/core/unit-conversions/{created.Id}")
+        {
+            Content = JsonContent.Create(new UpdateUnitConversionRequest(25m, "half bag"))
+        };
+        patchRequest.Headers.TryAddWithoutValidation("If-Match", createResponse.Headers.ETag?.Tag ?? $"\"{created.RowVersion}\"");
+        var patchResponse = await client.SendAsync(patchRequest);
+        Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
+        var updated = await patchResponse.Content.ReadFromJsonAsync<UnitConversionSummary>();
+        Assert.NotNull(updated);
+        Assert.Equal(25m, updated.Factor);
+        Assert.Equal("half bag", updated.Note);
+
         var deleteResponse = await client.DeleteAsync($"/api/v1/core/unit-conversions/{created.Id}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
 
