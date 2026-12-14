@@ -7,7 +7,6 @@ public static class CoreErrorCodes
     public const string PartyRequired = "core.party_required_fields";
     public const string PartyNameRequired = "core.party_name_required";
     public const string PartyTypeInvalid = "core.party_type_invalid";
-    public const string PartyDuplicate = "core.party_duplicate_hard";
     public const string PartyMergeInvalid = "core.party_merge_invalid";
     public const string PartyDuplicateWarning = "core.party_duplicate_warning";
     public const string PartyActionInvalid = "core.party_action_invalid";
@@ -35,7 +34,6 @@ public static class CoreErrorCodes
     public const string SeedNameUnknown = "core.seed_name_unknown";
     public const string ProjectNameRequired       = "core.project_name_required";
     public const string ProjectClosed             = "core.project_closed";
-    public const string ProjectOnHold             = "core.project_on_hold";
     public const string ProjectInvalidTransition  = "core.project_invalid_transition";
     public const string ProjectClientRequired     = "core.project_client_required";
     public const string ProjectDatesInvalid       = "core.project_dates_invalid";

@@ -31,9 +31,7 @@ public sealed class TradeDefaultActivity : ITenantScopedEntity, IAuditableEntity
         Guid tradeId,
         int sortOrder,
         string nameAr,
-        string nameEn,
-        string? defaultUnitCode = null,
-        int? typicalDurationDays = null)
+        string nameEn)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("ActivityId cannot be empty.", nameof(id));
@@ -44,8 +42,6 @@ public sealed class TradeDefaultActivity : ITenantScopedEntity, IAuditableEntity
             throw new ArgumentException("Sort order must be positive.", nameof(sortOrder));
         if (string.IsNullOrWhiteSpace(nameAr) || string.IsNullOrWhiteSpace(nameEn))
             throw new DomainRuleViolation("core.trade_activity_name_required");
-        if (typicalDurationDays is < 0)
-            throw new ArgumentException("Typical duration cannot be negative.", nameof(typicalDurationDays));
 
         return new TradeDefaultActivity
         {
@@ -54,24 +50,19 @@ public sealed class TradeDefaultActivity : ITenantScopedEntity, IAuditableEntity
             TradeId = tradeId,
             SortOrder = sortOrder,
             NameAr = nameAr.Trim(),
-            NameEn = nameEn.Trim(),
-            DefaultUnitCode = string.IsNullOrWhiteSpace(defaultUnitCode)
-                ? null
-                : defaultUnitCode.Trim().ToLowerInvariant(),
-            TypicalDurationDays = typicalDurationDays
+            NameEn = nameEn.Trim()
         };
     }
 
     /// <summary>BR-COR-30: a re-run of the seed refreshes rows the tenant has not customised.</summary>
-    public bool ApplySeed(string nameAr, string nameEn, string? defaultUnitCode, int? typicalDurationDays)
+    public bool ApplySeed(string nameAr, string nameEn)
     {
-        if (NameAr == nameAr && NameEn == nameEn
-            && DefaultUnitCode == defaultUnitCode && TypicalDurationDays == typicalDurationDays)
+        if (NameAr == nameAr && NameEn == nameEn)
         {
             return false;
         }
 
-        (NameAr, NameEn, DefaultUnitCode, TypicalDurationDays) = (nameAr, nameEn, defaultUnitCode, typicalDurationDays);
+        (NameAr, NameEn) = (nameAr, nameEn);
         return true;
     }
 }

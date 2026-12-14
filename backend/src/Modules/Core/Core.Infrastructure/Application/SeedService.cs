@@ -147,13 +147,12 @@ internal sealed class SeedService(CoreDbContext db, IClock clock, ITenantContext
                 {
                     activity = TradeDefaultActivity.Create(
                         Guid.CreateVersion7(), tenantId, trade.Id, activityOrder, seedActivity.NameAr,
-                        seedActivity.NameEn, seedActivity.UnitCode, seedActivity.DurationDays);
+                        seedActivity.NameEn);
                     db.TradeDefaultActivities.Add(Stamp(activity, actorId));
                     activities.Add((trade.Id, activityOrder), activity);
                     counts.Inserted++;
                 }
-                else if (activity.ApplySeed(
-                             seedActivity.NameAr, seedActivity.NameEn, seedActivity.UnitCode, seedActivity.DurationDays))
+                else if (activity.ApplySeed(seedActivity.NameAr, seedActivity.NameEn))
                 {
                     Touch(activity, actorId);
                     counts.Updated++;

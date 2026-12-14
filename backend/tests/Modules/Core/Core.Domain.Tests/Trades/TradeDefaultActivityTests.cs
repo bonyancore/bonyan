@@ -45,9 +45,9 @@ public sealed class TradeDefaultActivityTests
     }
 
     [Fact]
-    public void Create_TrimsNamesAndLowercasesUnit() =>
-        Assert.Equal("m", TradeDefaultActivity.Create(
-            Guid.NewGuid(), Tenant, Guid.NewGuid(), 1, " اختبار ", "Test", " M ").DefaultUnitCode);
+    public void Create_TrimsNames() =>
+        Assert.Equal("اختبار", TradeDefaultActivity.Create(
+            Guid.NewGuid(), Tenant, Guid.NewGuid(), 1, " اختبار ", " Test ").NameAr);
 
     [Fact]
     public void Create_EmptyName_Throws() =>
@@ -60,15 +60,14 @@ public sealed class TradeDefaultActivityTests
 
     [Fact]
     public void ApplySeed_Unchanged_ReturnsFalse() =>
-        Assert.False(Activity(nameAr: "اختبار").ApplySeed("اختبار", "Test", null, null));
+        Assert.False(Activity(nameAr: "اختبار").ApplySeed("اختبار", "Test"));
 
     [Fact]
     public void ApplySeed_Changed_UpdatesTheActivity()
     {
         var activity = Activity();
 
-        Assert.True(activity.ApplySeed("اختبار 2", "Test 2", "m", 3));
-        Assert.Equal(("اختبار 2", "Test 2", "m", (int?)3),
-            (activity.NameAr, activity.NameEn, activity.DefaultUnitCode, activity.TypicalDurationDays));
+        Assert.True(activity.ApplySeed("اختبار 2", "Test 2"));
+        Assert.Equal(("اختبار 2", "Test 2"), (activity.NameAr, activity.NameEn));
     }
 }

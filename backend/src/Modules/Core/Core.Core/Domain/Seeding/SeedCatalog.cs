@@ -20,7 +20,7 @@ public sealed record SeedTrade(
 }
 
 /// <summary>One activity of a default trade, handed to Planning when it seeds a schedule (§4.3.2).</summary>
-public sealed record SeedActivity(string NameEn, string NameAr, string? UnitCode = null, int? DurationDays = null);
+public sealed record SeedActivity(string NameEn, string NameAr);
 
 public sealed record SeedTemplateItem(string TradeCode, TemplateItemScope Scope, bool IncludeByDefault = true);
 
