@@ -37,6 +37,18 @@ public sealed class PlanningEventContractTests
                 4, 0, 0, 0, false, [], id));
     }
 
+    [Fact]
+    public void Baseline_payloads_match_schema_property_names()
+    {
+        var id = Guid.NewGuid();
+        var date = new DateOnly(2027, 1, 3);
+        BaselineWorkPackageV1[] packages = [new(id, date, date, 1, [new BaselinePointV1(date, 0)])];
+        AssertPayloadNames("planning.schedule.baselined.v1.schema.json",
+            new ScheduleBaselinedV1(id, id, "BL-01", 1, date, date, 1, true, packages, []));
+        AssertPayloadNames("planning.schedule.revised.v1.schema.json",
+            new ScheduleRevisedV1(id, id, "BL-02", 2, date, date, 1, true, packages, [], id, "client change", null, 0));
+    }
+
     private static void AssertPayloadNames<T>(string schemaName, T payload)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Schemas", schemaName);

@@ -6,10 +6,12 @@ using Construction.Docs.Infrastructure.Persistence;
 using Construction.GoldenProject.Tests.Seed;
 using Construction.Messaging;
 using Construction.Persistence.Tenancy;
+using Construction.Persistence.Interceptors;
 using Construction.Planning.Infrastructure.Persistence;
 using Construction.Platform.Infrastructure;
 using Construction.Platform.Infrastructure.Persistence;
 using Construction.Procurement.Infrastructure.Persistence;
+using Construction.Reporting.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -89,7 +91,8 @@ public sealed class GoldenFixture : IAsyncLifetime
                 services.AddPlatformWorkerJobs(configuration, allowInMemoryStores: true);
                 services.RemoveAll<IProcessedEventStore>();
                 services.AddSingleton<IProcessedEventStore>(_ => new DbProcessedEventStore(
-                    _ => Task.FromResult<DbConnection>(new NpgsqlConnection(ConnectionAs("app", "app_dev_pw")))));
+                    _ => Task.FromResult<DbConnection>(new NpgsqlConnection(ConnectionAs("app", "app_dev_pw"))),
+                    transactionBegun: SingleContextTransactionGuardInterceptor.ForgetPreviousOwner));
             });
         });
 
@@ -132,6 +135,7 @@ public sealed class GoldenFixture : IAsyncLifetime
         await MigrateAsync(new PlanningDbContext(Options<PlanningDbContext>(PlanningDbContext.Schema), tenant));
         await MigrateAsync(new ProcurementDbContext(Options<ProcurementDbContext>(ProcurementDbContext.Schema), tenant));
         await MigrateAsync(new CashDbContext(Options<CashDbContext>(CashDbContext.Schema), tenant));
+        await MigrateAsync(new ReportingDbContext(Options<ReportingDbContext>(ReportingDbContext.Schema), tenant));
         await MigrateAsync(new DocsDbContext(Options<DocsDbContext>(DocsDbContext.Schema), tenant));
     }
 

@@ -158,6 +158,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IZoneService, ZoneService>();
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
+        services.AddScoped<Construction.Core.Contracts.Queries.IProjectReportSource, Adapters.ProjectReportSource>();
         services.AddScoped<IUnitService, UnitService>();
         services.AddScoped<IBudgetReferenceReader, References.BudgetReferenceReader>();
         services.AddScoped<IUnitConverter, UnitConverterAdapter>();
@@ -249,6 +250,7 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<ReferenceUsageChecker>());
         });
         services.AddScoped<Construction.Core.Contracts.Queries.IProjectDirectory, ProjectDirectoryAdapter>();
+        services.AddSingleton<Construction.Core.Contracts.Queries.ICoreCalendar, CoreCalendarAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
         services.AddScoped<IWorkPackageService>(sp =>
         {

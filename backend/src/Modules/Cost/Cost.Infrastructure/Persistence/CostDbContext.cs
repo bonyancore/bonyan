@@ -26,6 +26,7 @@ public sealed class CostDbContext(DbContextOptions<CostDbContext> options, ITena
     // CST-204. Verified Planning progress and the calculations stored for BR-CST-36.
     public DbSet<VerifiedProgressPoint> VerifiedProgressPoints => Set<VerifiedProgressPoint>();
     public DbSet<EarnedValueSnapshot> EarnedValueSnapshots => Set<EarnedValueSnapshot>();
+    public DbSet<WpPlannedCurvePoint> PlannedCurvePoints => Set<WpPlannedCurvePoint>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

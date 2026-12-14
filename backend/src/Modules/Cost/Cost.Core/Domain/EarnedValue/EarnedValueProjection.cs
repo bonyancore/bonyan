@@ -93,6 +93,13 @@ public static class EarnedValueProjection
             ? null
             : decimal.Round(ev / accruedCost, RatioScale, MidpointRounding.AwayFromZero);
 
+    /// <summary>
+    /// EAC = BAC / CPI: the rest of the work is assumed to cost what the work so far cost.
+    /// Computed from EV and AC directly so the rounded ratio adds no error. Null until both exist.
+    /// </summary>
+    public static decimal? EstimateAtCompletion(decimal budget, decimal ev, decimal accruedCost) =>
+        ev <= 0m || accruedCost <= 0m ? null : RoundMoney(budget * accruedCost / ev);
+
     private static decimal RoundMoney(decimal amount) =>
         decimal.Round(amount, MoneyScale, MidpointRounding.AwayFromZero);
 

@@ -15,6 +15,7 @@ internal sealed class PlanningNumberGateway(INumberSeriesStore series, INumberAl
             "PLN_PE" => "planning.progress_entry",
             "PLN_SR" => "planning.site_request",
             "PLN_DR" => "planning.daily_report",
+            "PLN_BL" => "planning.baseline",
             _ => throw new ArgumentOutOfRangeException(nameof(seriesCode))
         };
         if (recordId == Guid.Empty) throw new ArgumentException("Record ID is required.", nameof(recordId));

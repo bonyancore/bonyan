@@ -20,8 +20,17 @@ namespace Construction.Planning.Infrastructure.Progress;
 
 public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext tenant, IProjectContext projects,
     IPlanningNumberGateway numbers, IWorkPackageDirectory workPackages, IApprovedBudgetWeights budgets,
-    IClock clock, IConfiguration configuration) : IProgressEntryService
+    IClock clock, IConfiguration configuration) : IProgressEntryService, IVerifiedProgressQuery
 {
+    async Task<VerifiedProgressDto?> IVerifiedProgressQuery.GetAsync(Guid projectId, CancellationToken ct)
+    {
+        var verified = await db.ProgressEntries.AsNoTracking().Where(x => x.ProjectId == projectId && x.Status == "verified")
+            .ToListAsync(ct).ConfigureAwait(false);
+        if (verified.Count == 0) return null;
+        var rollup = (await RollupAsync(projectId, verified, ct).ConfigureAwait(false)).Result;
+        return new VerifiedProgressDto(rollup.ProjectPercentage, rollup.WorkPackagePercentages);
+    }
+
     public async Task<Result<ProgressEntryDto>> CreateAsync(Guid actor, CreateProgressEntryInput input, CancellationToken ct = default)
     {
         var activity = await db.Activities.AsNoTracking().SingleOrDefaultAsync(x => x.Id == input.ActivityId && !x.IsDeleted, ct).ConfigureAwait(false);
@@ -178,16 +187,23 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
 
     private async Task<CalculatedProgressRollup> CalculateRollupAsync(ProgressEntry current, CancellationToken ct)
     {
-        var activities = await db.Activities.AsNoTracking().Where(x => x.ProjectId == current.ProjectId && !x.IsDeleted &&
-            x.WorkPackageId != null && x.Type != ActivityType.Summary).ToListAsync(ct).ConfigureAwait(false);
         var verified = await db.ProgressEntries.AsNoTracking().Where(x => x.ProjectId == current.ProjectId && x.Status == "verified")
             .ToListAsync(ct).ConfigureAwait(false);
         verified.RemoveAll(x => x.Id == current.Id);
         verified.Add(current);
+        var (rows, rollup) = await RollupAsync(current.ProjectId, verified, ct).ConfigureAwait(false);
+        return new CalculatedProgressRollup(rollup, rows.Single(x => x.ActivityId == current.ActivityId).VerifiedPct);
+    }
+
+    private async Task<(ProgressRollupActivity[] Rows, ProgressRollupResult Result)> RollupAsync(
+        Guid projectId, List<ProgressEntry> verified, CancellationToken ct)
+    {
+        var activities = await db.Activities.AsNoTracking().Where(x => x.ProjectId == projectId && !x.IsDeleted &&
+            x.WorkPackageId != null && x.Type != ActivityType.Summary).ToListAsync(ct).ConfigureAwait(false);
         var methods = new Dictionary<Guid, string>();
         foreach (var wpId in activities.Select(x => x.WorkPackageId!.Value).Distinct())
         {
-            var wp = await workPackages.FindAsync(current.ProjectId, wpId, ct).ConfigureAwait(false);
+            var wp = await workPackages.FindAsync(projectId, wpId, ct).ConfigureAwait(false);
             if (wp is null) throw new DomainRuleViolation("planning.progress_rollup_invalid");
             methods[wpId] = wp.ProgressMethod;
         }
@@ -204,10 +220,8 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
             return new ProgressRollupActivity(activity.Id, activity.WorkPackageId.Value, method, activity.UnitCode,
                 activity.PlannedQuantity, activity.DurationDays, pct);
         }).ToArray();
-        var weights = await budgets.GetAsync(current.ProjectId, ct).ConfigureAwait(false);
-        var rollup = ProgressRollupCalculator.Calculate(rows, weights);
-        var activityPercentage = rows.Single(x => x.ActivityId == current.ActivityId).VerifiedPct;
-        return new CalculatedProgressRollup(rollup, activityPercentage);
+        var weights = await budgets.GetAsync(projectId, ct).ConfigureAwait(false);
+        return (rows, ProgressRollupCalculator.Calculate(rows, weights));
     }
 
     private Task<Guid> LockActivityAsync(Guid activityId, CancellationToken ct) =>

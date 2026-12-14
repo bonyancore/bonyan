@@ -2,6 +2,15 @@ namespace Construction.Planning.Contracts;
 
 public static class PlanningErrorCodes
 {
+    public const string BaselineNotFound = "planning.baseline_not_found";
+    public const string BaselineNameRequired = "planning.baseline_name_required";
+    public const string BaselineReasonCategoryInvalid = "planning.baseline_reason_category_invalid";
+    public const string BaselineReasonRequired = "planning.baseline_reason_required";
+    public const string BaselineNotDraft = "planning.baseline_not_draft";
+    public const string BaselineNotApproved = "planning.baseline_not_approved";
+    public const string BaselineDraftExists = "planning.baseline_draft_exists";
+    public const string BaselinePrereqFailed = "planning.baseline_prereq_failed";
+    public const string ScheduleDirty = "planning.schedule_dirty";
     public const string ScheduleNotFound = "planning.schedule_not_found";
     public const string ScheduleExists = "planning.schedule_exists";
     public const string ActivityNotFound = "planning.activity_not_found";
@@ -49,6 +58,15 @@ public static class PlanningErrorCodes
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
         {
+            [BaselineNotFound] = ("The baseline was not found.", "الخطة الأساسية غير موجودة."),
+            [BaselineNameRequired] = ("A baseline name is required (up to 200 characters).", "اسم الخطة الأساسية مطلوب (200 حرف بحد أقصى)."),
+            [BaselineReasonCategoryInvalid] = ("The reason category is not valid.", "تصنيف السبب غير صحيح."),
+            [BaselineReasonRequired] = ("A revision reason of at least 10 characters is required.", "سبب المراجعة مطلوب (10 أحرف على الأقل)."),
+            [BaselineNotDraft] = ("The baseline is not a draft.", "الخطة الأساسية ليست مسودة."),
+            [BaselineNotApproved] = ("The baseline is not approved.", "الخطة الأساسية غير معتمدة."),
+            [BaselineDraftExists] = ("A draft baseline already exists for this project.", "توجد مسودة خطة أساسية لهذا المشروع."),
+            [BaselinePrereqFailed] = ("Every task needs a work package and dates, and the project must be in setup or active.", "كل نشاط يحتاج حزمة عمل وتواريخ، والمشروع يجب أن يكون في الإعداد أو نشطًا."),
+            [ScheduleDirty] = ("Recalculate the schedule first.", "أعد حساب الخطة أولًا."),
             [ScheduleNotFound] = ("The schedule was not found.", "الجدول الزمني غير موجود."),
             [ScheduleExists] = ("A working schedule already exists for this project.", "يوجد جدول زمني للمشروع بالفعل."),
             [ActivityNotFound] = ("The activity was not found.", "النشاط غير موجود."),
