@@ -218,7 +218,7 @@ internal sealed class TradeService(
         }
 
         var parse = await ParseItemsAsync(request.Items ?? [], 0, ct).ConfigureAwait(false);
-        if (parse.Error is not null)
+        if (parse.IsFailure)
         {
             return FailTemplate(parse.Error);
         }
@@ -350,7 +350,7 @@ internal sealed class TradeService(
         }
 
         var parse = await ParseItemsAsync(request.Items ?? [], 0, ct).ConfigureAwait(false);
-        if (parse.Error is not null)
+        if (parse.IsFailure)
         {
             return Fail(parse.Error);
         }
