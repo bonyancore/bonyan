@@ -34,8 +34,7 @@
   "required": [
     "partyId",
     "scope",
-    "reasonCode",
-    "blockedAt"
+    "reasonCode"
   ],
   "additionalProperties": false
 }
