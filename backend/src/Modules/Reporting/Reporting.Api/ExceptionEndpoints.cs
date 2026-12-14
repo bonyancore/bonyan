@@ -88,6 +88,11 @@ public static class ExceptionEndpoints
                     return Results.Forbid();
                 }
 
+                if (!TryGetActorId(http.User, out _))
+                {
+                    return Results.Forbid();
+                }
+
                 if (!TryReadIfMatch(ifMatch, out var version, out var error))
                 {
                     return error!;
@@ -113,6 +118,11 @@ public static class ExceptionEndpoints
                 [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SnoozeExceptionRequest? request,
                 CancellationToken ct) =>
             {
+                if (!TryGetActorId(http.User, out _))
+                {
+                    return Results.Forbid();
+                }
+
                 if (!TryReadIfMatch(ifMatch, out var version, out var error))
                 {
                     return error!;
@@ -144,6 +154,11 @@ public static class ExceptionEndpoints
                     return Results.Forbid();
                 }
 
+                if (!TryGetActorId(http.User, out _))
+                {
+                    return Results.Forbid();
+                }
+
                 if (!TryReadIfMatch(ifMatch, out var version, out var error))
                 {
                     return error!;
@@ -169,7 +184,7 @@ public static class ExceptionEndpoints
                 var result = await service.GetProjectRulesAsync(projectId, ct).ConfigureAwait(false);
                 return result.IsSuccess ? Results.Ok(result.Value) : DashboardEndpoints.FromError(result.Error);
             })
-            .RequireAuthorization(ReportingPermissions.ExceptionRuleManage)
+            .RequireAuthorization(ReportingPermissions.ExceptionRuleView)
             .Produces<IReadOnlyList<ExceptionRuleDto>>()
             .WithName("GetProjectExceptionRules")
             .WithSummary("Effective exception rules and overrides for a project");

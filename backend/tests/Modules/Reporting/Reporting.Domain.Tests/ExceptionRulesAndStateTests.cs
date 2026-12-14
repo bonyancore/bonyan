@@ -136,6 +136,7 @@ public sealed class ExceptionRulesAndStateTests
         var warning = NewOpen(ExceptionSeverities.Warning);
         Assert.Equal(ReportingErrorCodes.ExceptionReasonRequired, warning.Snooze(Today.AddDays(2), "   ", Today).Error.Code);
         Assert.Equal(ReportingErrorCodes.ExceptionReasonRequired, warning.Dismiss(ActorId, null).Error.Code);
+        Assert.Equal(ReportingErrorCodes.ExceptionReasonRequired, warning.Dismiss(ActorId, "four").Error.Code);
         Assert.Equal(ReportingErrorCodes.SnoozeDateInvalid, warning.Snooze(Today, "same day", Today).Error.Code);
         Assert.Equal(ReportingErrorCodes.SnoozeDateInvalid, warning.Snooze(Today.AddDays(-1), "past", Today).Error.Code);
         Assert.Equal(ReportingErrorCodes.SnoozeTooLong, warning.Snooze(Today.AddDays(31), "too long", Today).Error.Code);

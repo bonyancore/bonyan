@@ -67,7 +67,7 @@ internal sealed class ExceptionService(
 
         if (!includeCost)
         {
-            query = query.Where(x => x.Category != ExceptionCategories.Cost);
+            query = query.Where(x => x.Category != ExceptionCategories.Cost && x.Category != ExceptionCategories.Approval);
         }
 
         var rows = await query.ToListAsync(ct).ConfigureAwait(false);
@@ -118,7 +118,7 @@ internal sealed class ExceptionService(
 
         if (!includeCost)
         {
-            query = query.Where(x => x.Category != ExceptionCategories.Cost);
+            query = query.Where(x => x.Category != ExceptionCategories.Cost && x.Category != ExceptionCategories.Approval);
         }
 
         var rows = await query
@@ -152,7 +152,7 @@ internal sealed class ExceptionService(
         var entity = await db.Exceptions.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == id, ct)
             .ConfigureAwait(false);
-        if (entity is null || (!includeCost && entity.Category == ExceptionCategories.Cost))
+        if (entity is null || (!includeCost && entity.Category is ExceptionCategories.Cost or ExceptionCategories.Approval))
         {
             return Result.Failure<ExceptionDto>(NotFound());
         }

@@ -45,6 +45,7 @@ public static class ExceptionCategories
 public sealed class ReportingException : ITenantScopedEntity
 {
     public const int MaxReasonLength = 2000;
+    public const int MinDismissReasonLength = 5;
     public const int MaxSnoozeDays = 30;
     public const int MaxCriticalSnoozeDays = 7;
 
@@ -167,7 +168,7 @@ public sealed class ReportingException : ITenantScopedEntity
             return Result.Failure(InvalidState());
         }
 
-        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > MaxReasonLength)
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < MinDismissReasonLength || reason.Trim().Length > MaxReasonLength)
         {
             return Result.Failure(ReasonRequired());
         }
