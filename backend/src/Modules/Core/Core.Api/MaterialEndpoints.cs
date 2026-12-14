@@ -190,6 +190,7 @@ public static class MaterialEndpoints
                     : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.MaterialImport)
+            .WithMetadata(new ModuleCodeEndpointMetadata("core"))
             .WithName("ImportMaterials")
             .WithSummary("Import materials from a file")
             .WithDescription("Creates an import batch of type core.materials. The Platform pipeline parses it and returns a preview before commit. Requires core.material.import.");

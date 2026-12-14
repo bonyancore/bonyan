@@ -70,7 +70,7 @@ public static class ProjectEndpoints
                 return Results.Ok(rows);
             })
             .RequireAuthorization(CorePermissions.ProjectView)
-            .WithName("ListProjectMembers")
+            .WithName("ListCoreProjectMembers")
             .WithSummary("List the project's members")
             .WithDescription("Reads the Platform membership rows for the project. Pass includeEnded=true to include ended memberships. Requires core.project.view.");
 

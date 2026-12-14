@@ -56,8 +56,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     public async Task ProjectMembers_ProxyReturnsThePlatformRows()
     {
         await using var factory = CreateFactory();
-        var (tenantId, userId, token) = await CoreEndToEndHttpTests.SeedTenantUserAsync(
-            factory.Services, CorePermissions.ProjectView, CorePermissions.ProjectCreate, CorePermissions.ProjectManage);
+        var (tenantId, userId, token) = await CoreEndToEndHttpTests.SeedTenantUserAsync(factory.Services, AllPermissions);
         using var client = Auth(factory, token);
         var project = await CreateProjectAsync(client, "مشروع الأعضاء");
         await CoreEndToEndHttpTests.SeedProjectMemberAsync(factory.Services, tenantId, project.Id, userId);
