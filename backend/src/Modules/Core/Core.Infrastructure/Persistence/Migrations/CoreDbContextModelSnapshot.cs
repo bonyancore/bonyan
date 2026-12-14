@@ -2096,6 +2096,71 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Trades.TradeDefaultActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DefaultUnitCode")
+                        .HasColumnType("text")
+                        .HasColumnName("default_unit_code");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("TradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trade_id");
+
+                    b.Property<int?>("TypicalDurationDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("typical_duration_days");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trade_default_activities");
+
+                    b.HasIndex("TenantId", "TradeId", "SortOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_trade_default_activities_tenant_trade_order");
+
+                    b.ToTable("trade_default_activities", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_trade_default_activities_sort_order", "sort_order > 0");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Trades.TradeTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3147,6 +3212,17 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Code")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_trades_units_tenant_id_secondary_unit_code");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Trades.TradeDefaultActivity", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Trades.Trade", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TradeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_default_activities_trades_tenant_id_trade_id");
                 });
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Trades.TradeTemplateItem", b =>

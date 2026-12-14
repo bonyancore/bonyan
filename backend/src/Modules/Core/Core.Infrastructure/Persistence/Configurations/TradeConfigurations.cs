@@ -44,6 +44,31 @@ internal sealed class TradeConfiguration : IEntityTypeConfiguration<Trade>
     }
 }
 
+internal sealed class TradeDefaultActivityConfiguration : IEntityTypeConfiguration<TradeDefaultActivity>
+{
+    public void Configure(EntityTypeBuilder<TradeDefaultActivity> b)
+    {
+        b.ToTable("trade_default_activities", CoreDbContext.Schema, t => t.HasCheckConstraint(
+            "ck_trade_default_activities_sort_order", "sort_order > 0"));
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.TenantId).HasConversion<TenantIdValueConverter>().IsRequired();
+        b.Property(x => x.NameAr).IsRequired();
+        b.Property(x => x.NameEn).IsRequired();
+        b.Property<Guid?>("CreatedBy");
+        b.Property<Guid?>("UpdatedBy");
+
+        b.HasOne<Trade>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.TradeId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasIndex(x => new { x.TenantId, x.TradeId, x.SortOrder }).IsUnique()
+            .HasDatabaseName("ux_trade_default_activities_tenant_trade_order");
+    }
+}
+
 internal sealed class TradeTemplateConfiguration : IEntityTypeConfiguration<TradeTemplate>
 {
     public void Configure(EntityTypeBuilder<TradeTemplate> b)

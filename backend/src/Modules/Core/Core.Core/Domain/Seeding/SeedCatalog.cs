@@ -19,6 +19,9 @@ public sealed record SeedTrade(
     public bool IsTimeRelated => Code == "19";
 }
 
+/// <summary>One activity of a default trade, handed to Planning when it seeds a schedule (§4.3.2).</summary>
+public sealed record SeedActivity(string NameEn, string NameAr, string? UnitCode = null, int? DurationDays = null);
+
 public sealed record SeedTemplateItem(string TradeCode, TemplateItemScope Scope, bool IncludeByDefault = true);
 
 public sealed record SeedTemplate(
@@ -244,6 +247,157 @@ public static class SeedCatalog
             new("S.010", "Temporary works subcontract", "مقاول أعمال مؤقتة"),
         ]),
     ];
+
+    /// <summary>
+    /// 3 to 5 default activities per trade (Spec 02 §4.3.2). Plumbing follows the worked example in the spec.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, IReadOnlyList<SeedActivity>> TradeActivities =
+        new Dictionary<string, IReadOnlyList<SeedActivity>>(StringComparer.Ordinal)
+        {
+            ["01"] =
+            [
+                new("Site clearing and levelling", "تسوية وتنظيف الموقع"),
+                new("Excavation to formation level", "الحفر حتى المنسوب"),
+                new("Backfilling and compaction", "الردم والدمك"),
+                new("Dewatering", "نزح المياه")
+            ],
+            ["02"] =
+            [
+                new("Setting out", "توقيع المحاور"),
+                new("Excavation and blinding", "الحفر والخرسانة العادية"),
+                new("Piling", "الخوازيق"),
+                new("Reinforcement and formwork", "التسليح والشدات"),
+                new("Casting and curing", "الصب والمعالجة")
+            ],
+            ["03"] =
+            [
+                new("Columns and shear walls", "الأعمدة والحوائط"),
+                new("Beams and slabs", "الكمرات والبلاطات"),
+                new("Stairs", "السلالم"),
+                new("Curing and striking formwork", "المعالجة وفك الشدات")
+            ],
+            ["04"] =
+            [
+                new("Setting out openings", "توقيع الفتحات"),
+                new("Blockwork", "بناء البلوك"),
+                new("Lintels and beams", "الأعتاب والكمرات"),
+                new("Curing", "المعالجة")
+            ],
+            ["05"] =
+            [
+                new("Surface preparation", "تجهيز الأسطح"),
+                new("First coat (spatter dash)", "الطرطشة"),
+                new("Second coat and smoothing", "البطانة والتسوية"),
+                new("Finishing and curing", "التشطيب والمعالجة")
+            ],
+            ["06"] =
+            [
+                new("Surface preparation", "تجهيز السطح"),
+                new("Primer and membrane", "البرايمر والعزل"),
+                new("Protection layer", "طبقة الحماية"),
+                new("Water ponding test", "اختبار الغمر")
+            ],
+            ["07"] =
+            [
+                new("First-fix drainage", "تأسيس شبكة الصرف"),
+                new("First-fix supply", "تأسيس شبكة التغذية"),
+                new("Pressure test", "اختبار الضغط"),
+                new("Fixtures", "تركيب الأدوات الصحية"),
+                new("Final test", "الاختبار النهائي")
+            ],
+            ["08"] =
+            [
+                new("Conduits and boxes", "تأسيس المواسير والعلب"),
+                new("Cable pulling", "سحب الكابلات"),
+                new("Panel installation", "تركيب اللوحات"),
+                new("Fixtures and testing", "تركيب الإنارة والاختبار")
+            ],
+            ["09"] =
+            [
+                new("Duct installation", "تركيب مجاري الهواء"),
+                new("Pipe installation", "تركيب المواسير"),
+                new("Equipment setting", "تركيب المعدات"),
+                new("Testing and balancing", "الاختبار والموازنة")
+            ],
+            ["10"] =
+            [
+                new("Pipes and sprinklers", "تركيب المواسير والرشاشات"),
+                new("Alarm devices", "تركيب أجهزة الإنذار"),
+                new("Testing and commissioning", "الاختبار والتشغيل")
+            ],
+            ["11"] =
+            [
+                new("Screed and levelling", "الأرضيات والتسوية"),
+                new("Tile laying", "تركيب البلاط"),
+                new("Grouting and cleaning", "التعشيق والتنظيف")
+            ],
+            ["12"] =
+            [
+                new("Surface preparation", "تجهيز الأسطح"),
+                new("Primer coat", "طبقة الأساس"),
+                new("Finish coats", "طبقات الدهان النهائية")
+            ],
+            ["13"] =
+            [
+                new("Frame fixing", "تركيب الحلوق"),
+                new("Door hanging", "تركيب الأبواب"),
+                new("Hardware and adjustment", "الأكسسوارات والضبط")
+            ],
+            ["14"] =
+            [
+                new("Frame installation", "تركيب القطاعات"),
+                new("Glazing", "تركيب الزجاج"),
+                new("Sealing", "السيليكون والعزل")
+            ],
+            ["15"] =
+            [
+                new("Fabrication", "التصنيع"),
+                new("Installation", "التركيب"),
+                new("Painting and touch-up", "الدهان والتشطيب")
+            ],
+            ["16"] =
+            [
+                new("Shaft preparation", "تجهيز بئر المصعد"),
+                new("Installation", "التركيب"),
+                new("Testing and handover", "الاختبار والتسليم")
+            ],
+            ["17"] =
+            [
+                new("Sub-base and kerbs", "الأساس والبردورات"),
+                new("Paving", "الرصف"),
+                new("Planting and irrigation", "الزراعة والري")
+            ],
+            ["18"] =
+            [
+                new("Snagging", "تسجيل الملاحظات"),
+                new("Minor works and touch-up", "أعمال صغيرة وتشطيب"),
+                new("Cleaning and handover", "التنظيف والتسليم")
+            ],
+            ["19"] =
+            [
+                new("Site mobilisation", "تجهيز الموقع"),
+                new("Temporary utilities", "المرافق المؤقتة"),
+                new("Site overheads", "المصاريف العامة للموقع")
+            ],
+            ["20"] =
+            [
+                new("Subgrade and base", "الأساس والركام"),
+                new("Asphalt laying", "فرد الأسفلت"),
+                new("Compaction and testing", "الدمك والاختبار")
+            ],
+            ["21"] =
+            [
+                new("Trenching", "الحفر"),
+                new("Pipe and cable laying", "تركيب المواسير والكابلات"),
+                new("Backfill and testing", "الردم والاختبار")
+            ],
+            ["22"] =
+            [
+                new("Scaffolding erection", "تركيب السقالات"),
+                new("Monitoring", "المراقبة"),
+                new("Dismantling", "الفك")
+            ]
+        };
 
     public static readonly IReadOnlyList<SeedTemplate> Templates =
     [

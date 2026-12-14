@@ -35,6 +35,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
     public DbSet<UnitConversion> UnitConversions => Set<UnitConversion>();
     public DbSet<CostCode> CostCodes => Set<CostCode>();
     public DbSet<Trade> Trades => Set<Trade>();
+    public DbSet<TradeDefaultActivity> TradeDefaultActivities => Set<TradeDefaultActivity>();
     public DbSet<TradeTemplate> TradeTemplates => Set<TradeTemplate>();
     public DbSet<TradeTemplateItem> TradeTemplateItems => Set<TradeTemplateItem>();
     public DbSet<ProjectAppliedTemplate> ProjectAppliedTemplates => Set<ProjectAppliedTemplate>();
