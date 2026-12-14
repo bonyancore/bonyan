@@ -106,7 +106,12 @@ internal sealed class PartyMergeService(
         catch (DomainRuleViolation ex)
         {
             await tx.RollbackAsync(ct).ConfigureAwait(false);
-            return Fail(ex.Code, ex.Message);
+
+            // Spec 02 §12 has a single code for a refused merge; the domain codes stay internal.
+            var code = ex.Code is "core.party_merge_self" or "core.party_already_merged"
+                ? CoreErrorCodes.PartyMergeInvalid
+                : ex.Code;
+            return Fail(code, ex.Message);
         }
     }
 
