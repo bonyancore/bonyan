@@ -45,6 +45,13 @@ public interface IUnitService
         CreateUnitConversionRequest request,
         CancellationToken ct = default);
 
+    Task<Result<UnitConversionSummary>> UpdateConversionAsync(
+        Guid id,
+        Guid actorId,
+        UpdateUnitConversionRequest request,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default);
+
     Task<Result<bool>> DeleteConversionAsync(Guid id, CancellationToken ct = default);
 
     Task<Result<ConvertResult>> ConvertAsync(

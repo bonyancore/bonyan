@@ -43,7 +43,7 @@ public static class ModulePermissionCatalog
             ["core.project.close"] = ["tenant_admin", "owner_executive", "project_manager"],
             ["core.project.reopen"] = ["tenant_admin", "owner_executive"],
             ["core.trade.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
-            ["core.trade.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer"],
+            ["core.trade.manage"] = ["tenant_admin", "owner_executive", "project_manager", "cost_qs_engineer"],
             ["core.template.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "finance_controller", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer", "estimator"],
             ["core.template.apply"] = ["project_manager", "cost_qs_engineer"],
             ["core.template.manage"] = ["tenant_admin", "owner_executive", "cost_qs_engineer"],

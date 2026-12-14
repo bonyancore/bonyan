@@ -255,6 +255,21 @@
         }
       }
     },
+    "/api/v1/core/materials:import": {
+      "post": {
+        "tags": [
+          "Construction.Api"
+        ],
+        "summary": "Import materials from a file",
+        "description": "Creates an import batch of type core.materials. The Platform pipeline parses it and returns a preview before commit. Requires core.material.import.",
+        "operationId": "ImportMaterials",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/platform/outbox/dead": {
       "get": {
         "tags": [
@@ -2577,6 +2592,1155 @@
         }
       }
     },
+    "/api/v1/procurement/purchase-orders": {
+      "get": {
+        "tags": [
+          "Procurement Purchase Orders"
+        ],
+        "summary": "List purchase orders for a project",
+        "operationId": "ListPurchaseOrders",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Procurement Purchase Orders"
+        ],
+        "summary": "Create a numbered purchase-order draft",
+        "description": "Allocates the next PO number and stores version 1 as a draft. Requires procurement.purchase_order.create.",
+        "operationId": "CreatePurchaseOrder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePurchaseOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/purchase-orders/{id}": {
+      "get": {
+        "tags": [
+          "Procurement Purchase Orders"
+        ],
+        "summary": "Read a purchase order and its versions",
+        "operationId": "GetPurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/purchase-orders/{id}/draft": {
+      "put": {
+        "tags": [
+          "Procurement Purchase Orders"
+        ],
+        "summary": "Replace the editable draft version",
+        "description": "Send If-Match with the current row version to guard against lost updates.",
+        "operationId": "ReplacePurchaseOrderDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseOrderVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/purchase-orders/{id}/submit": {
+      "post": {
+        "tags": [
+          "Procurement Purchase Orders"
+        ],
+        "summary": "Submit the draft to Platform approvals",
+        "description": "Creates a procurement.purchase_order approval instance in the same transaction.",
+        "operationId": "SubmitPurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/purchase-orders/{id}/issue": {
+      "post": {
+        "tags": [
+          "Procurement Purchase Orders"
+        ],
+        "summary": "Issue an approved purchase order",
+        "description": "Refuses a blocked supplier or a closed period, then publishes procurement.purchase_order.issued.v1 through the outbox.",
+        "operationId": "IssuePurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/purchase-orders/{id}/amendments": {
+      "post": {
+        "tags": [
+          "Procurement Purchase Orders"
+        ],
+        "summary": "Open one amendment version on an issued purchase order",
+        "operationId": "CreatePurchaseOrderAmendment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePurchaseOrderAmendmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/purchase-orders/{id}/amendments/current": {
+      "put": {
+        "tags": [
+          "Procurement Purchase Orders"
+        ],
+        "summary": "Replace the open amendment version",
+        "operationId": "ReplacePurchaseOrderAmendment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseOrderVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/purchase-orders/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Procurement Purchase Orders"
+        ],
+        "summary": "Cancel a purchase order and release its commitment",
+        "description": "An issued order publishes procurement.purchase_order.cancelled.v1 through the outbox.",
+        "operationId": "CancelPurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPurchaseOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Create an RFQ draft from approved purchase-request lines",
+        "description": "Allocates a PRC_RFQ number through the Platform document-number service.",
+        "operationId": "CreateRfq",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRfqRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "List RFQs for a project",
+        "operationId": "ListRfqs",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}": {
+      "get": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Read RFQ lines, supplier invitations, quote revisions and comparison snapshot",
+        "operationId": "GetRfq",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/invitations": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Invite an eligible supplier to an RFQ",
+        "operationId": "AddRfqInvitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRfqInvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/send": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Mark the RFQ sent after invitation and supplier checks",
+        "description": "Records the Procurement lifecycle transition. Email or portal notifications require their external delivery adapter.",
+        "operationId": "SendRfq",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/suppliers/{supplierId}/quotes": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Capture a supplier quote and allocate its PRC_QT number",
+        "operationId": "CaptureRfqQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureQuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/quotes/{quoteId}/revisions": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Create an immutable revision of the current supplier quote",
+        "operationId": "ReviseRfqQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "quoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureQuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/extend-deadline": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Extend the response deadline for an open RFQ",
+        "operationId": "ExtendRfqDeadline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendRfqDeadlineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/close": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Close an RFQ after its deadline or supplier responses",
+        "operationId": "CloseRfq",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/reopen": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Reopen a closed RFQ with a new future deadline",
+        "operationId": "ReopenRfq",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenRfqRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/comparison": {
+      "get": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Calculate the quote comparison using manual-1 scoring",
+        "operationId": "CompareRfqQuotes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/comparison/freeze": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Freeze the comparison snapshot before awarding the RFQ",
+        "operationId": "FreezeRfqComparison",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/award": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Award an eligible current quote with a reason",
+        "operationId": "AwardRfq",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AwardRfqRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/rfqs/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Procurement RFQs"
+        ],
+        "summary": "Cancel a draft, sent or closed RFQ with a reason",
+        "operationId": "CancelRfq",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRfqRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/payment-batches": {
+      "get": {
+        "tags": [
+          "Procurement Payment Batches"
+        ],
+        "summary": "List project payment batches with optional schedule filters",
+        "operationId": "ListPaymentBatches",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scheduledFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "scheduledTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Procurement Payment Batches"
+        ],
+        "summary": "Build a numbered payment batch from posted supplier invoices",
+        "description": "Allocates the PAY number and checks every invoice's unpaid balance before it stores the batch.",
+        "operationId": "CreatePaymentBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/payment-batches/{id}": {
+      "get": {
+        "tags": [
+          "Procurement Payment Batches"
+        ],
+        "summary": "Read a payment batch, its payments and their allocations",
+        "operationId": "GetPaymentBatch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/payment-batches/{id}/submit": {
+      "post": {
+        "tags": [
+          "Procurement Payment Batches"
+        ],
+        "summary": "Submit the batch to Platform approvals",
+        "description": "Creates a procurement.payment_batch approval instance in the same transaction.",
+        "operationId": "SubmitPaymentBatch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/payment-batches/{id}/release": {
+      "post": {
+        "tags": [
+          "Procurement Payment Batches"
+        ],
+        "summary": "Release an approved batch to the bank",
+        "description": "The scheduled event is published when the Platform approval is accepted.",
+        "operationId": "ReleasePaymentBatch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/payment-batches/{id}/payments/{paymentId}/execute": {
+      "post": {
+        "tags": [
+          "Procurement Payment Batches"
+        ],
+        "summary": "Record that one payment left the bank",
+        "description": "Reduces the paid invoice balances and publishes procurement.payment.executed.v1.",
+        "operationId": "ExecutePayment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "paymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPaymentExecutionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/payment-batches/{id}/payments/{paymentId}/fail": {
+      "post": {
+        "tags": [
+          "Procurement Payment Batches"
+        ],
+        "summary": "Record that one payment failed at the bank",
+        "operationId": "FailPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "paymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPaymentFailureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/payment-batches/{id}/payments/{paymentId}/reverse": {
+      "post": {
+        "tags": [
+          "Procurement Payment Batches"
+        ],
+        "summary": "Reverse an executed payment",
+        "description": "Restores the invoice balances and publishes the executed event with negative amounts.",
+        "operationId": "ReversePayment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "paymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversePaymentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/payment-batches/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Procurement Payment Batches"
+        ],
+        "summary": "Cancel a batch that has no executed payment",
+        "operationId": "CancelPaymentBatch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPaymentBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/payment-batches/{id}/bank-file": {
+      "get": {
+        "tags": [
+          "Procurement Payment Batches"
+        ],
+        "summary": "Export the approved bank-transfer payments as a CSV file",
+        "description": "Manual bank-file export only; no bank connection is made.",
+        "operationId": "ExportPaymentBatchBankFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/procurement/suppliers": {
       "get": {
         "tags": [
@@ -3076,6 +4240,39 @@
       }
     },
     "/api/v1/procurement/supplier-invoices/{id}": {
+      "patch": {
+        "tags": [
+          "Procurement Supplier Invoices"
+        ],
+        "summary": "Edit a draft or match-exception invoice before re-running its match",
+        "operationId": "UpdateSupplierInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSupplierInvoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
       "get": {
         "tags": [
           "Procurement Supplier Invoices"
@@ -3173,6 +4370,136 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DisputeSupplierInvoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/supplier-invoices/{id}/hold": {
+      "post": {
+        "tags": [
+          "Procurement Supplier Invoices"
+        ],
+        "summary": "Put a matched or exceptional invoice on hold with a reason",
+        "operationId": "HoldSupplierInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierInvoiceReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/supplier-invoices/{id}/release-hold": {
+      "post": {
+        "tags": [
+          "Procurement Supplier Invoices"
+        ],
+        "summary": "Release a hold and restore the invoice's match outcome",
+        "operationId": "ReleaseSupplierInvoiceHold",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/supplier-invoices/{id}/reject": {
+      "post": {
+        "tags": [
+          "Procurement Supplier Invoices"
+        ],
+        "summary": "Reject an unapproved invoice with a reason",
+        "operationId": "RejectSupplierInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierInvoiceReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/supplier-invoices/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Procurement Supplier Invoices"
+        ],
+        "summary": "Cancel an invoice before it has a payment allocation",
+        "operationId": "CancelSupplierInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierInvoiceReasonRequest"
               }
             }
           },
@@ -4369,6 +5696,39 @@
         }
       }
     },
+    "/api/v1/core/projects/{id}/members": {
+      "get": {
+        "tags": [
+          "Core Projects"
+        ],
+        "summary": "List the project's members",
+        "description": "Reads the Platform membership rows for the project. Pass includeEnded=true to include ended memberships. Requires core.project.view.",
+        "operationId": "ListCoreProjectMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "includeEnded",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/core/projects/{id}": {
       "get": {
         "tags": [
@@ -5345,6 +6705,40 @@
       }
     },
     "/api/v1/core/unit-conversions/{id}": {
+      "patch": {
+        "tags": [
+          "Core Units"
+        ],
+        "summary": "Update a unit conversion",
+        "description": "Updates the conversion factor and note. Requires core.unit.manage and If-Match.",
+        "operationId": "UpdateUnitConversion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUnitConversionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
       "delete": {
         "tags": [
           "Core Units"
@@ -5636,6 +7030,65 @@
             "description": "OK"
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Create a trade",
+        "description": "Adds a trade to the tenant's library. The code must be unique. Requires core.trade.manage.",
+        "operationId": "CreateTrade",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/trades/{id}": {
+      "patch": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Update a trade",
+        "description": "Edits names, units, progress method, flags and sort order, and switches the trade on or off. The code cannot change. Requires core.trade.manage and If-Match.",
+        "operationId": "UpdateTrade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/api/v1/core/trade-templates": {
@@ -5655,6 +7108,29 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Create a trade template",
+        "description": "Adds a template with its items. The code must be unique. Requires core.template.manage.",
+        "operationId": "CreateTradeTemplate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTradeTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -5681,6 +7157,76 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Update a trade template",
+        "description": "Edits the header and switches the template on or off. The code cannot change. Requires core.template.manage and If-Match.",
+        "operationId": "UpdateTradeTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTradeTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/trade-templates/{id}/items": {
+      "put": {
+        "tags": [
+          "Core Trades"
+        ],
+        "summary": "Replace a trade template's items",
+        "description": "Replaces every item in one call. An item that already created work packages cannot be removed. Requires core.template.manage and If-Match.",
+        "operationId": "ReplaceTradeTemplateItems",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceTemplateItemsRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -9126,6 +10672,29 @@
           }
         }
       },
+      "AwardRfqRequest": {
+        "required": [
+          "quoteId",
+          "reason",
+          "overrideReason"
+        ],
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "overrideReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "BlockPartyRequest": {
         "required": [
           "scope",
@@ -9263,6 +10832,224 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CreateWorkPackageRequest"
+            }
+          }
+        }
+      },
+      "CancelPaymentBatchRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "CancelPurchaseOrderRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "CancelRfqRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "CaptureQuoteLineRequest": {
+        "required": [
+          "rfqLineId",
+          "quantity",
+          "unitPrice",
+          "discountPct",
+          "vatRatePct",
+          "specMatch",
+          "leadTimeDays"
+        ],
+        "type": "object",
+        "properties": {
+          "rfqLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "discountPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "vatRatePct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "specMatch": {
+            "type": "string"
+          },
+          "leadTimeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CaptureQuoteRequest": {
+        "required": [
+          "supplierQuoteReference",
+          "channel",
+          "currency",
+          "fxRate",
+          "receivedOn",
+          "validUntil",
+          "creditDays",
+          "advancePct",
+          "transportAmount",
+          "otherChargesAmount",
+          "discountAmount",
+          "minimumOrderAmount",
+          "vatIncluded",
+          "detail",
+          "fileId",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "supplierQuoteReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channel": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fxRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "validUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "creditDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "advancePct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "transportAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "otherChargesAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "discountAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "minimumOrderAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "vatIncluded": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptureQuoteLineRequest"
             }
           }
         }
@@ -10385,6 +12172,57 @@
           }
         }
       },
+      "CreatePaymentBatchRequest": {
+        "required": [
+          "projectId",
+          "currency",
+          "payments"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatePaymentRequest"
+            }
+          }
+        }
+      },
+      "CreatePaymentRequest": {
+        "required": [
+          "supplierId",
+          "scheduledDate",
+          "method",
+          "allocations"
+        ],
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduledDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "method": {
+            "type": "string"
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocationRequest"
+            }
+          }
+        }
+      },
       "CreatePeriodRequest": {
         "required": [
           "projectId",
@@ -10550,6 +12388,66 @@
           }
         }
       },
+      "CreatePurchaseOrderAmendmentRequest": {
+        "required": [
+          "changeReason"
+        ],
+        "type": "object",
+        "properties": {
+          "changeReason": {
+            "type": "string"
+          }
+        }
+      },
+      "CreatePurchaseOrderRequest": {
+        "required": [
+          "projectId",
+          "supplierId",
+          "origin",
+          "sourcePurchaseRequestId",
+          "sourceRfqId",
+          "sourceQuoteId",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "sourcePurchaseRequestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sourceRfqId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sourceQuoteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "$ref": "#/components/schemas/PurchaseOrderVersionRequest"
+          }
+        }
+      },
       "CreatePurchaseRequest": {
         "required": [
           "projectId",
@@ -10709,6 +12607,102 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateRfqInvitationRequest": {
+        "required": [
+          "supplierId",
+          "channel"
+        ],
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateRfqLineRequest": {
+        "required": [
+          "purchaseRequestLineId",
+          "quantity",
+          "unitCode"
+        ],
+        "type": "object",
+        "properties": {
+          "purchaseRequestLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCode": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateRfqRequest": {
+        "required": [
+          "projectId",
+          "purchaseRequestId",
+          "title",
+          "deadlineAt",
+          "needByDate",
+          "instructions",
+          "lines",
+          "invitations"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purchaseRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "needByDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "instructions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateRfqLineRequest"
+            }
+          },
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateRfqInvitationRequest"
+            }
           }
         }
       },
@@ -10947,6 +12941,15 @@
             "items": {
               "$ref": "#/components/schemas/CreateSupplierInvoiceLine"
             }
+          },
+          "printedGrossAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -11008,6 +13011,115 @@
           "countryCode": {
             "type": "string",
             "default": "EG"
+          }
+        }
+      },
+      "CreateTradeRequest": {
+        "required": [
+          "code",
+          "nameAr",
+          "nameEn",
+          "primaryUnitCode",
+          "defaultProgressMethod"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "primaryUnitCode": {
+            "type": "string"
+          },
+          "defaultProgressMethod": {
+            "type": "string"
+          },
+          "secondaryUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "typicalMeasureText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isTimeRelated": {
+            "type": "boolean",
+            "default": false
+          },
+          "isOptional": {
+            "type": "boolean",
+            "default": false
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "defaultCostCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateTradeTemplateRequest": {
+        "required": [
+          "code",
+          "nameAr",
+          "nameEn"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "projectType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TemplateItemInput"
+            }
           }
         }
       },
@@ -11422,6 +13534,18 @@
           }
         }
       },
+      "ExtendRfqDeadlineRequest": {
+        "required": [
+          "deadlineAt"
+        ],
+        "type": "object",
+        "properties": {
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "GenerateFloorsRequest": {
         "required": [
           "buildingZoneId",
@@ -11833,6 +13957,27 @@
           }
         }
       },
+      "PaymentAllocationRequest": {
+        "required": [
+          "invoiceId",
+          "cashAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cashAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "PlanModuleInput": {
         "required": [
           "moduleCode",
@@ -11893,6 +14038,220 @@
           }
         }
       },
+      "PurchaseOrderDeliverySlotRequest": {
+        "required": [
+          "plannedDate",
+          "plannedQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "plannedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "plannedQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "PurchaseOrderLineRequest": {
+        "required": [
+          "purchaseRequestLineId",
+          "quoteLineId",
+          "materialId",
+          "description",
+          "quantity",
+          "unitCode",
+          "unitPrice",
+          "discountPct",
+          "vatRatePct",
+          "workPackageId",
+          "costCodeId",
+          "neededByDate",
+          "schedule"
+        ],
+        "type": "object",
+        "properties": {
+          "purchaseRequestLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quoteLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "materialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "discountPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "vatRatePct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "workPackageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "costCodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "neededByDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderDeliverySlotRequest"
+            }
+          },
+          "receiptRequired": {
+            "type": "boolean",
+            "default": true
+          },
+          "leadTimeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
+      "PurchaseOrderVersionRequest": {
+        "required": [
+          "orderDate",
+          "currency",
+          "fxRate",
+          "headerDiscountAmount",
+          "transportAmount",
+          "transportVatRatePct",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "orderDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fxRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "headerDiscountAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "transportAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "transportVatRatePct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderLineRequest"
+            }
+          },
+          "paymentTermsCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "otherChargesAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          }
+        }
+      },
       "RecordDocumentDecisionRequest": {
         "required": [
           "decisionCode",
@@ -11908,6 +14267,36 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RecordPaymentExecutionRequest": {
+        "required": [
+          "executedDate",
+          "bankReference"
+        ],
+        "type": "object",
+        "properties": {
+          "executedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "bankReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecordPaymentFailureRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -12087,6 +14476,32 @@
           }
         }
       },
+      "ReopenRfqRequest": {
+        "required": [
+          "deadlineAt"
+        ],
+        "type": "object",
+        "properties": {
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReplaceTemplateItemsRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateItemInput"
+            }
+          }
+        }
+      },
       "ReplayDeadOutboxRequest": {
         "required": [
           "reason"
@@ -12122,6 +14537,17 @@
         }
       },
       "ReverseGoodsReceiptRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ReversePaymentRequest": {
         "required": [
           "reason"
         ],
@@ -12365,6 +14791,58 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "SupplierInvoiceReasonRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "TemplateItemInput": {
+        "required": [
+          "tradeId",
+          "scope"
+        ],
+        "type": "object",
+        "properties": {
+          "tradeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "includeByDefault": {
+            "type": "boolean",
+            "default": true
+          },
+          "progressMethodOverride": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "costCodeMode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -13157,6 +15635,45 @@
           }
         }
       },
+      "UpdateSupplierInvoiceRequest": {
+        "required": [
+          "deductionAmount",
+          "comment",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "deductionAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateSupplierInvoiceLine"
+            }
+          },
+          "printedGrossAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "UpdateSupplierProfile": {
         "type": "object",
         "properties": {
@@ -13207,6 +15724,132 @@
             "format": "date"
           },
           "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdateTradeRequest": {
+        "required": [
+          "nameAr",
+          "nameEn",
+          "primaryUnitCode",
+          "defaultProgressMethod",
+          "sortOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "primaryUnitCode": {
+            "type": "string"
+          },
+          "defaultProgressMethod": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "secondaryUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "typicalMeasureText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isTimeRelated": {
+            "type": "boolean",
+            "default": false
+          },
+          "isOptional": {
+            "type": "boolean",
+            "default": false
+          },
+          "isEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "defaultCostCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "UpdateTradeTemplateRequest": {
+        "required": [
+          "nameAr",
+          "nameEn"
+        ],
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "projectType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "UpdateUnitConversionRequest": {
+        "required": [
+          "factor"
+        ],
+        "type": "object",
+        "properties": {
+          "factor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "note": {
             "type": [
               "null",
               "string"
@@ -13407,6 +16050,9 @@
       "name": "Core Work Packages"
     },
     {
+      "name": "Construction.Api"
+    },
+    {
       "name": "Platform Notifications"
     },
     {
@@ -13441,6 +16087,15 @@
     },
     {
       "name": "Procurement Purchase Requests"
+    },
+    {
+      "name": "Procurement Purchase Orders"
+    },
+    {
+      "name": "Procurement RFQs"
+    },
+    {
+      "name": "Procurement Payment Batches"
     },
     {
       "name": "Procurement Suppliers"
