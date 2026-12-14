@@ -61,6 +61,20 @@ public static class CoreInfrastructureRegistration
             "التخصص غير موجود.", "The trade does not exist.");
         ImportErrorCodes.Register(CoreErrorCodes.TradeDisabled,
             "التخصص غير مفعل.", "The trade is disabled.");
+        ImportErrorCodes.Register(CoreErrorCodes.TradeCodeRequired,
+            "كود التخصص مطلوب.", "The trade code is required.");
+        ImportErrorCodes.Register(CoreErrorCodes.TradeCodeDuplicate,
+            "كود التخصص مكرر.", "The trade code already exists.");
+        ImportErrorCodes.Register(CoreErrorCodes.TradeNameRequired,
+            "اسم التخصص بالعربية والإنجليزية مطلوب.", "Both Arabic and English trade names are required.");
+        ImportErrorCodes.Register(CoreErrorCodes.TradeUnitRequired,
+            "الوحدة الأساسية مطلوبة.", "The primary unit is required.");
+        ImportErrorCodes.Register(CoreErrorCodes.TradeUnitUnknown,
+            "وحدة القياس غير موجودة.", "The unit does not exist.");
+        ImportErrorCodes.Register(CoreErrorCodes.ProgressMethodInvalid,
+            "طريقة قياس التقدم غير صالحة.", "The progress method is not valid.");
+        ImportErrorCodes.Register(CoreErrorCodes.TradeSortOrderInvalid,
+            "الترتيب غير صالح.", "The sort order is not valid.");
         ImportErrorCodes.Register(CoreErrorCodes.PartyNameRequired,
             "اسم الطرف بالعربية أو الإنجليزية مطلوب.", "An Arabic or English name is required.");
         ImportErrorCodes.Register(CoreErrorCodes.PartyTypeInvalid,
