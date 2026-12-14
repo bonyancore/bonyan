@@ -7,7 +7,8 @@ public static class CoreErrorCodes
     public const string PartyRequired = "core.party_required_fields";
     public const string PartyNameRequired = "core.party_name_required";
     public const string PartyTypeInvalid = "core.party_type_invalid";
-    public const string PartyDuplicate = "core.party_duplicate";
+    public const string PartyDuplicate = "core.party_duplicate_hard";
+    public const string PartyMergeInvalid = "core.party_merge_invalid";
     public const string PartyDuplicateWarning = "core.party_duplicate_warning";
     public const string PartyActionInvalid = "core.party_action_invalid";
     public const string MergeLogNotFound = "core.merge_log_not_found";
@@ -115,7 +116,7 @@ public static class CoreErrorCodes
     // Cost code
     public const string CostCodeNotFound          = "core.cost_code_not_found";
     public const string CostCodeCodeRequired      = "core.cost_code_code_required";
-    public const string CostCodeCodeDuplicate     = "core.cost_code_code_duplicate";
+    public const string CostCodeCodeDuplicate     = "core.cost_code_duplicate";
     public const string CostCodeNameRequired      = "core.cost_code_name_required";
     public const string CostCodeLevelInvalid      = "core.cost_code_level_invalid";
     public const string CostCodeCycle             = "core.cost_code_cycle";
