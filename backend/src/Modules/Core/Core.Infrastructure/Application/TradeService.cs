@@ -313,6 +313,16 @@ internal sealed class TradeService(
                 }
                 else
                 {
+                    // Spec 02 §7.3: a template a project already uses stays available.
+                    var used = await db.ProjectAppliedTemplates.AnyAsync(a => a.TemplateId == template.Id, ct)
+                        .ConfigureAwait(false)
+                        || await db.Projects.AnyAsync(p => p.TradeTemplateId == template.Id, ct).ConfigureAwait(false);
+                    if (used)
+                    {
+                        return FailTemplate(Error.Conflict(
+                            CoreErrorCodes.TemplateInUse, $"Template '{template.Code}' is in use and cannot be disabled."));
+                    }
+
                     template.Deactivate();
                 }
             }

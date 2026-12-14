@@ -32,7 +32,8 @@ internal sealed class PartyMergeService(
         if (actorId == Guid.Empty) return Fail(CoreErrorCodes.PartyRequired, "A valid actor is required.");
         if (!tenant.HasTenant)
             return Result.Failure<MergeLogSummary>(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
-        if (request.KeepPartyId == fromPartyId) return Fail("core.party_merge_self", "A party cannot be merged into itself.");
+        if (request.KeepPartyId == fromPartyId)
+            return Fail(CoreErrorCodes.PartyMergeInvalid, "A party cannot be merged into itself.");
         if (string.IsNullOrWhiteSpace(request.Reason)) return Fail("core.party_block_reason_required", "A reason is required.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
@@ -44,14 +45,15 @@ internal sealed class PartyMergeService(
                 return Result.Failure<MergeLogSummary>(Error.NotFound(CoreErrorCodes.PartyNotFound, "Party not found."));
 
             // State machine: only active / inactive parties can be merged; the survivor must be active.
-            if (from.Status == PartyStatus.Merged) return Fail("core.party_already_merged", "The party is already merged.");
+            if (from.Status == PartyStatus.Merged)
+                return Fail(CoreErrorCodes.PartyMergeInvalid, "The party is already merged.");
             if (from.Status is not (PartyStatus.Active or PartyStatus.Inactive))
-                return Fail("core.party_invalid_transition", "Only an active or inactive party can be merged.");
+                return Fail(CoreErrorCodes.PartyMergeInvalid, "Only an active or inactive party can be merged.");
             if (to.Status != PartyStatus.Active)
-                return Fail("core.party_merge_target_invalid", "The party to keep must be active.");
+                return Fail(CoreErrorCodes.PartyMergeInvalid, "The party to keep must be active.");
 
             if (from.PartyKind != to.PartyKind)
-                return Fail("core.party_merge_kind_mismatch", "Only parties of the same kind can be merged.");
+                return Fail(CoreErrorCodes.PartyMergeInvalid, "Only parties of the same kind can be merged.");
 
             var fromStatus = from.Status.ToDbValue();
             from.MarkAsMerged(to.Id);

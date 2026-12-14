@@ -6,12 +6,14 @@ using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Domain.Projects;
+using Construction.Core.Core.Domain.Seeding;
 using Construction.Core.Core.Domain.Trades;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Core.Domain.WorkPackages;
 using Construction.Core.Core.Domain.Zones;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel.Tenancy;
+using Construction.Web.ETag;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -201,7 +203,8 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
 
         var seeded = await SeedAsync(actor);
         Assert.Equal(["units", "trades", "cost_codes", "trade_templates"], seeded.Select(r => r.SeedName));
-        Assert.Equal(22, seeded[1].Inserted);
+        // The trades step also seeds the default activities of each trade (Spec 02 §4.3.2).
+        Assert.Equal(22 + SeedCatalog.TradeActivities.Values.Sum(a => a.Count), seeded[1].Inserted);
 
         // BR-COR-30: a second run adds nothing, and leaves a customised row alone.
         await InTenantAsync(factory, actor.TenantId, async (db, _) =>
@@ -538,5 +541,30 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
                                 'work_package_cost_codes','seed_runs','party_scopes','party_block_history')
             """;
         Assert.Equal(10L, (long)(await cmd.ExecuteScalarAsync())!);
+    }
+
+    [DockerFact]
+    public async Task DisableTemplate_InUse_IsRejected()
+    {
+        await using var factory = CreateFactory();
+        var actor = await NewActorAsync(
+            factory, [.. Permissions, CorePermissions.TemplateManage]);
+        var library = await SeedLibraryAsync(factory, actor.TenantId, perBuilding: 1, projectWide: 0);
+        var project = await CreateProjectAsync(factory, actor);
+        await ApplyAsync(actor, project.Id, new ApplyTemplateRequest(library.TemplateId));
+
+        var detailUrl = $"/api/v1/core/trade-templates/{library.TemplateId}";
+        var templates = (await actor.Client.GetFromJsonAsync<List<TemplateSummary>>("/api/v1/core/trade-templates"))!;
+        var template = templates.Single(t => t.Id == library.TemplateId);
+        var request = new HttpRequestMessage(HttpMethod.Patch, detailUrl)
+        {
+            Content = JsonContent.Create(
+                new UpdateTradeTemplateRequest("سكني", "Residential", "residential", IsActive: false)),
+        };
+        request.Headers.TryAddWithoutValidation("If-Match", ETagHelper.ToETag(template.RowVersion));
+
+        var response = await actor.Client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(CoreErrorCodes.TemplateInUse, await ErrorCodeAsync(response));
     }
 }

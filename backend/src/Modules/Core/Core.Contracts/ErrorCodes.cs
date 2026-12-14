@@ -31,9 +31,11 @@ public static class CoreErrorCodes
     public const string TemplateItemInvalid = "core.template_item_invalid";
     public const string TemplateItemTradeUnknown = "core.template_item_trade_unknown";
     public const string TemplateItemInUse = "core.template_item_in_use";
+    public const string TemplateInUse = "core.template_in_use";
     public const string SeedNameUnknown = "core.seed_name_unknown";
     public const string ProjectNameRequired       = "core.project_name_required";
     public const string ProjectClosed             = "core.project_closed";
+    public const string ProjectOnHold             = "core.project_on_hold";
     public const string ProjectInvalidTransition  = "core.project_invalid_transition";
     public const string ProjectClientRequired     = "core.project_client_required";
     public const string ProjectDatesInvalid       = "core.project_dates_invalid";
