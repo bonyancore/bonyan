@@ -15,6 +15,20 @@ public sealed class TradeTests
         ProgressMethod.Quantity, sortOrder: 7, isOptional: isOptional);
 
     [Fact]
+    public void Create_And_Update_SetTheDefaultCostCode()
+    {
+        var code = Guid.NewGuid();
+        var trade = Trade.Create(
+            Guid.NewGuid(), Tenant, "07", "عزل", "Waterproofing", "m2",
+            ProgressMethod.Quantity, sortOrder: 7, defaultCostCodeId: code);
+
+        Assert.Equal(code, trade.DefaultCostCodeId);
+
+        trade.SetDefaultCostCode(null);
+        Assert.Null(trade.DefaultCostCodeId);
+    }
+
+    [Fact]
     public void Create_OptionalTrade_StartsDisabled()
     {
         var trade = NewTrade(isOptional: true);
