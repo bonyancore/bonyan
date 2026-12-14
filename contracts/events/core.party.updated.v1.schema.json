@@ -50,10 +50,7 @@
   "required": [
     "partyId",
     "partyNo",
-    "status",
-    "changedFields",
-    "roles",
-    "qualificationStatuses"
+    "status"
   ],
   "additionalProperties": false
 }

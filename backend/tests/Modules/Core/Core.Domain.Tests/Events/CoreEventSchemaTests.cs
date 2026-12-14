@@ -101,6 +101,18 @@ public sealed class CoreEventSchemaTests
     }
 
     [Fact]
+    public void PartySchemas_AcceptOlderPayloadsWithoutTheNewFields()
+    {
+        // Events written before the fields existed must keep validating.
+        Assert.True(JsonSchemaValidator.Validate(
+            $"{{\"partyId\":\"{Id}\",\"partyNo\":\"SUP-0001\",\"status\":\"active\"}}",
+            LoadSchema("core.party.updated.v1")).IsValid);
+        Assert.True(JsonSchemaValidator.Validate(
+            $"{{\"partyId\":\"{Id}\",\"scope\":\"new_orders\",\"reasonCode\":\"other\"}}",
+            LoadSchema("core.party.blocked.v1")).IsValid);
+    }
+
+    [Fact]
     public void Schemas_RejectExtraPropertiesAndMissingRequiredOnes()
     {
         var schema = LoadSchema("core.work_package.archived.v1");
