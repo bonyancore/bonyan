@@ -280,7 +280,9 @@ internal sealed class EarnedValueService(
             .GroupBy(point => point.WorkPackageId)
             .Select(group => group
                 .OrderByDescending(point => point.AsOfDate)
+                .ThenByDescending(point => point.OccurredAt)
                 .ThenByDescending(point => point.Version)
+                .ThenByDescending(point => point.Id)
                 .First())
             .ToDictionary(point => point.WorkPackageId);
 

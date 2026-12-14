@@ -1,3 +1,4 @@
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Infrastructure.Notifications;
 using Microsoft.Extensions.DependencyInjection;
 

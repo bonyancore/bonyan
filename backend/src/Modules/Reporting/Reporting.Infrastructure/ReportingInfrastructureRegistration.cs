@@ -3,8 +3,10 @@ using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Construction.Planning.Contracts.Events;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Reporting.Core.Application;
 using Construction.Reporting.Infrastructure.Consumers;
+using Construction.Reporting.Infrastructure.Jobs;
 using Construction.Reporting.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -29,6 +31,10 @@ public static class ReportingInfrastructureRegistration
                 provider.GetRequiredService<TenantTransactionInterceptor>()));
         services.AddScoped<IDashboardQuery, DashboardQuery>();
         services.AddScoped<ProjectionBackfill>();
+        services.AddScoped<ExceptionRuleLoader>();
+        services.AddScoped<IExceptionEngine, ExceptionEngine>();
+        services.AddScoped<IExceptionService, ExceptionService>();
+        services.AddSingleton<IJob, ExceptionEvaluationJob>();
 
         Consume<ProjectCreatedV1, ProjectCreatedProjection>(services);
         Consume<ProjectActivatedV1, ProjectActivatedProjection>(services);

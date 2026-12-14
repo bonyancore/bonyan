@@ -48,25 +48,35 @@ public static class DashboardEndpoints
                 if (result.IsFailure)
                     return FromError(result.Error);
                 var row = result.Value.FirstOrDefault(x => x.WorkPackageId == workPackageId);
-                return row is null ? Results.NotFound() : Results.Ok(row);
+                return row is null
+                    ? FromError(Construction.Kernel.Error.NotFound(
+                        "reporting.work_package_not_found",
+                        "Work package scorecard row was not found."))
+                    : Results.Ok(row);
             })
             .RequireAuthorization(ReportingPermissions.ScorecardView)
             .Produces<TradeScorecardRowDto>()
             .WithName("GetTradeScorecardRow")
             .WithSummary("The scorecard row of one work package");
 
+        app.MapExceptionEndpoints();
         return app;
     }
 
-    private static async Task<bool> SeesCostAsync(HttpContext http, IAuthorizationService authorization) =>
+    internal static async Task<bool> SeesCostAsync(HttpContext http, IAuthorizationService authorization) =>
         (await authorization.AuthorizeAsync(http.User, ReportingPermissions.DashboardViewCost).ConfigureAwait(false)).Succeeded;
 
-    private static IResult FromError(Construction.Kernel.Error error)
+    internal static IResult FromError(Construction.Kernel.Error error)
     {
         var status = error.Type switch
         {
             Construction.Kernel.ErrorType.NotFound => StatusCodes.Status404NotFound,
             Construction.Kernel.ErrorType.Forbidden => StatusCodes.Status403Forbidden,
+            Construction.Kernel.ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+            Construction.Kernel.ErrorType.Conflict => StatusCodes.Status409Conflict,
+            Construction.Kernel.ErrorType.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
+            Construction.Kernel.ErrorType.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
+            Construction.Kernel.ErrorType.BadRequest => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status422UnprocessableEntity
         };
         var problem = new ProblemDetails { Status = status, Title = error.Code, Detail = error.Message };

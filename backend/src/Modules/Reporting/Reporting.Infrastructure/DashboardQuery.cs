@@ -22,6 +22,7 @@ internal sealed class DashboardQuery(
     ICostPositionQuery costs,
     IPlannedProgressQuery planned,
     ProjectionBackfill backfill,
+    ExceptionRuleLoader ruleLoader,
     IProjectReportSource core,
     IClock clock) : IDashboardQuery
 {
@@ -92,6 +93,8 @@ internal sealed class DashboardQuery(
 
         var rows = new List<TradeScorecardRowDto>();
         var plannedByWorkPackage = await planned.GetWorkPackagePercentsAsync(projectId, asOf, ct).ConfigureAwait(false);
+        var effectiveRules = await ruleLoader.LoadForProjectAsync(projectId, ct).ConfigureAwait(false);
+        var thresholds = ExceptionRules.ToStatusThresholds(effectiveRules);
         var known = trades.ToDictionary(x => x.WorkPackageId);
         foreach (var id in known.Keys.Union(money.Keys))
         {
@@ -101,7 +104,7 @@ internal sealed class DashboardQuery(
             if (trade is { IsArchived: true } && cost is null)
                 continue;
 
-            var (status, reasons) = TradeStatusClassifier.Classify(cost?.Budget, trade?.ActualPct, cost?.Cpi, cost?.Spi);
+            var (status, reasons) = TradeStatusClassifier.Classify(cost?.Budget, trade?.ActualPct, cost?.Cpi, cost?.Spi, thresholds);
             decimal? plannedPct = plannedByWorkPackage.TryGetValue(id, out var percent) ? percent : null;
             rows.Add(new TradeScorecardRowDto(
                 id, trade?.Code, trade?.NameAr, status, reasons, plannedPct / 100m, trade?.ActualPct,

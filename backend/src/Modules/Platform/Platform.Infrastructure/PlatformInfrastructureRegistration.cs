@@ -8,6 +8,7 @@ using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 
 using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Application.Outbox;
 using Construction.Platform.Infrastructure.Application;
 using Construction.Platform.Infrastructure.Jobs.Outbox;
@@ -180,6 +181,8 @@ public static class PlatformInfrastructureRegistration
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
         services.AddScoped<Approvals.PostgresApprovalService>();
         services.AddScoped<Construction.Platform.Core.Application.Approvals.IApprovalService>(
+            sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
+        services.AddScoped<IPendingApprovalQuery>(
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
         services.AddScoped<IProcurementPlatformGateway, Approvals.ProcurementPlatformGateway>();
         services.AddScoped<ICorePlatformGateway, Core.CorePlatformGateway>();
@@ -422,7 +425,8 @@ public static class PlatformInfrastructureRegistration
         {
             Platform = Flag(config, "Modules:Platform", true),
             Cost = Flag(config, "Modules:Cost", false),
-            Cash = Flag(config, "Modules:Cash", false)
+            Cash = Flag(config, "Modules:Cash", false),
+            Reporting = Flag(config, "Modules:Reporting", false)
         };
     }
 }

@@ -5365,6 +5365,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reporting/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List reporting exceptions within accessible projects */
+        get: operations["ListReportingExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/exceptions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active exception counts grouped by severity and category */
+        get: operations["GetReportingExceptionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/exceptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one reporting exception by id */
+        get: operations["GetReportingException"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/exceptions/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge an open or snoozed exception */
+        post: operations["AcknowledgeReportingException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/exceptions/{id}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Snooze an exception until a future date with a mandatory reason */
+        post: operations["SnoozeReportingException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/exceptions/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss a false-positive exception with a mandatory reason */
+        post: operations["DismissReportingException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/projects/{projectId}/exception-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Effective exception rules and overrides for a project */
+        get: operations["GetProjectExceptionRules"];
+        /** Set or clear project-level exception rule overrides */
+        put: operations["UpdateProjectExceptionRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/approval-backlog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List pending approval instances and their waiting time */
+        get: operations["GetApprovalBacklog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reporting/approval-backlog/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pending approval counts and wait hours grouped by approver, recordType or project */
+        get: operations["GetApprovalBacklogSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6996,6 +7150,106 @@ export interface components {
             eac: null | number | string;
             /** Format: double */
             overrun: null | number | string;
+        };
+        ApprovalBacklogRowDto: {
+            /** Format: uuid */
+            instanceId: string;
+            recordType: string;
+            /** Format: uuid */
+            recordId: string;
+            /** Format: uuid */
+            projectId: null | string;
+            /** Format: double */
+            amount: null | number | string;
+            currency: null | string;
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            approverIds: string[];
+            /** Format: double */
+            waitingHours: number | string;
+            isOverdue: boolean;
+        };
+        BacklogSummaryRowDto: {
+            key: string;
+            /** Format: int32 */
+            count: number | string;
+            /** Format: int32 */
+            overdueCount: number | string;
+            /** Format: double */
+            avgWaitHours: number | string;
+            /** Format: double */
+            oldestWaitHours: number | string;
+        };
+        DismissExceptionRequest: {
+            reason: null | string;
+        };
+        ExceptionDto: {
+            /** Format: uuid */
+            id: string;
+            ruleCode: string;
+            category: string;
+            severity: string;
+            state: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            refType: string;
+            /** Format: uuid */
+            refId: string;
+            titleAr: string;
+            titleEn: string;
+            /** Format: double */
+            measureAmount: null | number | string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date */
+            snoozedUntil: null | string;
+            /** Format: int32 */
+            rowVersion: number | string;
+            /** Format: date-time */
+            resolvedAt?: null | string;
+            resolvedReason?: null | string;
+        };
+        ExceptionRuleDto: {
+            ruleCode: string;
+            category: string;
+            nameAr: string;
+            nameEn: string;
+            isEnabled: boolean;
+            /** Format: double */
+            threshold1: number | string;
+            /** Format: double */
+            threshold2: null | number | string;
+            isOverridden: boolean;
+            overrideReason: null | string;
+        };
+        ExceptionRuleOverrideInput: {
+            ruleCode: string;
+            isEnabled: null | boolean;
+            /** Format: double */
+            threshold1: null | number | string;
+            /** Format: double */
+            threshold2: null | number | string;
+            reason: null | string;
+        };
+        ExceptionSummaryDto: {
+            severity: string;
+            category: string;
+            /** Format: int32 */
+            count: number | string;
+        };
+        SnoozeExceptionRequest: {
+            /** Format: date */
+            until: string;
+            reason: null | string;
+        };
+        UpdateProjectExceptionRulesRequest: {
+            rules: components["schemas"]["ExceptionRuleOverrideInput"][];
         };
     };
     responses: never;
@@ -14617,6 +14871,247 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TradeScorecardRowDto"];
+                };
+            };
+        };
+    };
+    ListReportingExceptions: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                state?: string;
+                severity?: string;
+                category?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionDto"][];
+                };
+            };
+        };
+    };
+    GetReportingExceptionSummary: {
+        parameters: {
+            query?: {
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionSummaryDto"][];
+                };
+            };
+        };
+    };
+    GetReportingException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionDto"];
+                };
+            };
+        };
+    };
+    AcknowledgeReportingException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionDto"];
+                };
+            };
+        };
+    };
+    SnoozeReportingException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["SnoozeExceptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionDto"];
+                };
+            };
+        };
+    };
+    DismissReportingException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["DismissExceptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionDto"];
+                };
+            };
+        };
+    };
+    GetProjectExceptionRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionRuleDto"][];
+                };
+            };
+        };
+    };
+    UpdateProjectExceptionRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectExceptionRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionRuleDto"][];
+                };
+            };
+        };
+    };
+    GetApprovalBacklog: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                recordType?: string;
+                approverUserId?: string;
+                isOverdue?: boolean;
+                requestedBy?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalBacklogRowDto"][];
+                };
+            };
+        };
+    };
+    GetApprovalBacklogSummary: {
+        parameters: {
+            query?: {
+                groupBy?: string;
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogSummaryRowDto"][];
                 };
             };
         };

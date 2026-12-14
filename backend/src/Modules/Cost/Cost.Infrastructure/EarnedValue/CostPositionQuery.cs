@@ -28,7 +28,12 @@ internal sealed class CostPositionQuery(CostDbContext db) : ICostPositionQuery
                 .Where(x => x.ProjectId == projectId && x.AsOfDate <= statusDate)
                 .ToListAsync(cancellationToken).ConfigureAwait(false))
             .GroupBy(x => x.WorkPackageId)
-            .ToDictionary(x => x.Key, x => x.OrderByDescending(p => p.AsOfDate).ThenByDescending(p => p.Version).First().Percentage);
+            .ToDictionary(x => x.Key, x => x
+                .OrderByDescending(p => p.AsOfDate)
+                .ThenByDescending(p => p.OccurredAt)
+                .ThenByDescending(p => p.Version)
+                .ThenByDescending(p => p.Id)
+                .First().Percentage);
 
         var curves = (await db.PlannedCurvePoints.AsNoTracking()
                 .Where(x => x.ProjectId == projectId && x.IsCurrent)

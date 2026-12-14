@@ -17,7 +17,12 @@ public sealed class ReportingModule : IModule
     [
         new(ReportingPermissions.DashboardView, "View the project dashboard"),
         new(ReportingPermissions.DashboardViewCost, "See cost figures on reports"),
-        new(ReportingPermissions.ScorecardView, "View the trade scorecard")
+        new(ReportingPermissions.ScorecardView, "View the trade scorecard"),
+        new(ReportingPermissions.ExceptionView, "View reporting exceptions"),
+        new(ReportingPermissions.ExceptionAcknowledge, "Acknowledge and snooze reporting exceptions"),
+        new(ReportingPermissions.ExceptionDismiss, "Dismiss reporting exceptions"),
+        new(ReportingPermissions.ExceptionRuleManage, "Manage exception rule thresholds and overrides"),
+        new(ReportingPermissions.ApprovalBacklogView, "View the pending approval backlog")
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>
