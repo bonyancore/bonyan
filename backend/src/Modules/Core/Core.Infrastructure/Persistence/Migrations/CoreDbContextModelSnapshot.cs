@@ -2004,6 +2004,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("DefaultCostCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("default_cost_code_id");
+
                     b.Property<string>("DefaultProgressMethod")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2083,6 +2087,9 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Code")
                         .IsUnique()
                         .HasDatabaseName("ux_trades_tenant_code");
+
+                    b.HasIndex("TenantId", "DefaultCostCodeId")
+                        .HasDatabaseName("ix_trades_tenant_id_default_cost_code_id");
 
                     b.HasIndex("TenantId", "PrimaryUnitCode")
                         .HasDatabaseName("ix_trades_tenant_id_primary_unit_code");
@@ -3198,6 +3205,13 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Construction.Core.Core.Domain.Trades.Trade", b =>
                 {
+                    b.HasOne("Construction.Core.Core.Domain.CostCodes.CostCode", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefaultCostCodeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trades_cost_codes_tenant_id_default_cost_code_id");
+
                     b.HasOne("Construction.Core.Core.Domain.Units.Unit", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "PrimaryUnitCode")

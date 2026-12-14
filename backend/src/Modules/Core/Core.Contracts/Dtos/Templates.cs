@@ -21,19 +21,19 @@ public sealed record TradeSummary(
     Guid Id, string Code, string NameAr, string NameEn,
     string PrimaryUnitCode, string? SecondaryUnitCode, string? TypicalMeasureText,
     string DefaultProgressMethod, bool IsTimeRelated, bool IsOptional, bool IsEnabled, int SortOrder,
-    uint RowVersion);
+    Guid? DefaultCostCodeId, uint RowVersion);
 
 /// <summary>A tenant trade. The code is the stable key used by cost codes and templates.</summary>
 public sealed record CreateTradeRequest(
     string Code, string NameAr, string NameEn, string PrimaryUnitCode, string DefaultProgressMethod,
     string? SecondaryUnitCode = null, string? TypicalMeasureText = null,
-    bool IsTimeRelated = false, bool IsOptional = false, int? SortOrder = null);
+    bool IsTimeRelated = false, bool IsOptional = false, int? SortOrder = null, Guid? DefaultCostCodeId = null);
 
 /// <summary>Updates a tenant trade. The code cannot change. Send <c>isEnabled</c> to switch it on or off.</summary>
 public sealed record UpdateTradeRequest(
     string NameAr, string NameEn, string PrimaryUnitCode, string DefaultProgressMethod, int SortOrder,
     string? SecondaryUnitCode = null, string? TypicalMeasureText = null,
-    bool IsTimeRelated = false, bool IsOptional = false, bool? IsEnabled = null);
+    bool IsTimeRelated = false, bool IsOptional = false, bool? IsEnabled = null, Guid? DefaultCostCodeId = null);
 
 public sealed record TemplateSummary(
     Guid Id, string Code, string NameAr, string NameEn,

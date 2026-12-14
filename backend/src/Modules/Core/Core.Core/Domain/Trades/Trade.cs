@@ -17,6 +17,9 @@ public sealed class Trade : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
     public string NameEn { get; private set; } = default!;
     public string PrimaryUnitCode { get; private set; } = default!;
     public string? SecondaryUnitCode { get; private set; }
+
+    /// <summary>The cost code a new work package of this trade suggests first (Spec 02 §7.3).</summary>
+    public Guid? DefaultCostCodeId { get; private set; }
     public string? TypicalMeasureText { get; private set; }
     public ProgressMethod DefaultProgressMethod { get; private set; }
     public bool IsTimeRelated { get; private set; }
@@ -45,7 +48,8 @@ public sealed class Trade : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
         bool isOptional = false,
         string? seedKey = null,
         bool isTimeRelated = false,
-        string? typicalMeasureText = null)
+        string? typicalMeasureText = null,
+        Guid? defaultCostCodeId = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("TradeId cannot be empty.", nameof(id));
@@ -69,6 +73,7 @@ public sealed class Trade : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
                 ? null
                 : secondaryUnitCode.Trim().ToLowerInvariant(),
             TypicalMeasureText = typicalMeasureText,
+            DefaultCostCodeId = defaultCostCodeId,
             IsTimeRelated = isTimeRelated,
             DefaultProgressMethod = defaultProgressMethod,
             SortOrder = sortOrder,
@@ -110,6 +115,8 @@ public sealed class Trade : ITenantScopedEntity, IAuditableEntity, IConcurrencyV
         // A tenant edit wins over a later seed refresh (BR-COR-30).
         IsCustomized = true;
     }
+
+    public void SetDefaultCostCode(Guid? costCodeId) => DefaultCostCodeId = costCodeId;
 
     public void Disable() => IsEnabled = false;
 

@@ -40,6 +40,11 @@ internal sealed class TradeConfiguration : IEntityTypeConfiguration<Trade>
             .HasPrincipalKey(u => new { u.TenantId, u.Code })
             .OnDelete(DeleteBehavior.Restrict);
 
+        b.HasOne<CostCode>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.DefaultCostCodeId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
         b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasDatabaseName("ux_trades_tenant_code");
     }
 }

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Modules;
 using Construction.Platform.Contracts.Identity;
@@ -47,6 +48,31 @@ public static class ProjectEndpoints
             .WithName("CreateProject")
             .WithSummary("Create a new project")
             .WithDescription("Creates a new project with generated PRJ code. Requires core.project.create permission.");
+
+        // GET /api/v1/core/projects/{id}/members - project members (proxy to Platform, Spec 02 §7.2)
+        group.MapGet("/{id:guid}/members", async (
+                IProjectContext projectContext,
+                IProjectMembersDirectory members,
+                Guid id,
+                bool? includeEnded,
+                CancellationToken cancellationToken) =>
+            {
+                var access = await projectContext
+                    .EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var rows = await members.ListAsync(id, includeEnded ?? false, cancellationToken)
+                    .ConfigureAwait(false);
+                return Results.Ok(rows);
+            })
+            .RequireAuthorization(CorePermissions.ProjectView)
+            .WithName("ListProjectMembers")
+            .WithSummary("List the project's members")
+            .WithDescription("Reads the Platform membership rows for the project. Pass includeEnded=true to include ended memberships. Requires core.project.view.");
 
         // GET /api/v1/core/projects/{id} - Get Project
         group.MapGet("/{id:guid}", async (

@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Queries;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -49,6 +50,24 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         }
 
         return request;
+    }
+
+    [DockerFact]
+    public async Task ProjectMembers_ProxyReturnsThePlatformRows()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, userId, token) = await CoreEndToEndHttpTests.SeedTenantUserAsync(
+            factory.Services, CorePermissions.ProjectView, CorePermissions.ProjectCreate, CorePermissions.ProjectManage);
+        using var client = Auth(factory, token);
+        var project = await CreateProjectAsync(client, "مشروع الأعضاء");
+        await CoreEndToEndHttpTests.SeedProjectMemberAsync(factory.Services, tenantId, project.Id, userId);
+
+        var response = await client.GetAsync($"/api/v1/core/projects/{project.Id}/members");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var rows = (await response.Content.ReadFromJsonAsync<List<ProjectMemberDto>>())!;
+        var member = Assert.Single(rows);
+        Assert.Equal(userId, member.UserId);
+        Assert.True(member.IsActive);
     }
 
     private static async Task<ProjectSummary> CreateProjectAsync(HttpClient client, string nameAr, string type = "commercial")

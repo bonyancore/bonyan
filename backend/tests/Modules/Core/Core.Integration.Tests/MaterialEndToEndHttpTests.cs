@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Domain.Units;
 using Construction.Web.ETag;
 using Microsoft.AspNetCore.Hosting;
@@ -40,6 +42,25 @@ public sealed class MaterialEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
+    }
+
+    [DockerFact]
+    public async Task ImportMaterials_CreatesABatch()
+    {
+        await using var factory = CreateFactory(requireReview: false);
+        var (_, _, token) = await CoreEndToEndHttpTests.SeedTenantUserAsync(
+            factory.Services, CorePermissions.MaterialImport);
+        var client = AuthClient(factory, token);
+
+        using var content = new MultipartFormDataContent();
+        var csv = "categoryCode,nameAr,nameEn,baseUnitCode\nCEM,أسمنت,Cement,kg\n";
+        content.Add(new ByteArrayContent(Encoding.UTF8.GetBytes(csv)), "file", "materials.csv");
+
+        var response = await client.PostAsync("/api/v1/core/materials:import", content);
+        Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
+        var started = (await response.Content.ReadFromJsonAsync<MaterialImportStarted>(WebJson))!;
+        Assert.NotEqual(Guid.Empty, started.ImportId);
+        Assert.False(string.IsNullOrWhiteSpace(started.Status));
     }
 
     [DockerFact]

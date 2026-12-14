@@ -254,6 +254,48 @@ public sealed class TradeCrudEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     }
 
     [DockerFact]
+    public async Task Trade_DefaultCostCode_IsValidatedAndCleared()
+    {
+        await using var factory = CreateFactory();
+        var actor = await NewActorAsync(
+            factory, CorePermissions.TradeView, CorePermissions.TradeManage, CorePermissions.CostCodeManage);
+        await SeedUnitsAsync(factory, actor.TenantId);
+        var trade = await CreateTradeAsync(actor, "CR-D");
+
+        var rootResponse = await actor.Client.PostAsJsonAsync("/api/v1/core/cost-codes",
+            new CreateCostCodeRequest("CR-D.R", "عزل", "Waterproofing", 1, IsPostable: false));
+        Assert.Equal(HttpStatusCode.Created, rootResponse.StatusCode);
+        var root = (await rootResponse.Content.ReadFromJsonAsync<CostCodeSummary>())!;
+
+        var leafResponse = await actor.Client.PostAsJsonAsync("/api/v1/core/cost-codes",
+            new CreateCostCodeRequest("010", "عزل رول", "Roll", 1, IsPostable: true,
+                ParentId: root.Id, Category: Construction.Core.Core.Domain.CostCodes.CostCodeCategories.Material,
+                TradeId: trade.Id));
+        Assert.Equal(HttpStatusCode.Created, leafResponse.StatusCode);
+        var leaf = (await leafResponse.Content.ReadFromJsonAsync<CostCodeSummary>())!;
+
+        var url = $"/api/v1/core/trades/{trade.Id}";
+        var withCode = await actor.Client.SendAsync(Patch(url,
+            new UpdateTradeRequest("عزل", "Waterproofing", "m2", "quantity", 1, DefaultCostCodeId: leaf.Id),
+            ETagHelper.ToETag(trade.RowVersion)));
+        Assert.True(withCode.StatusCode == HttpStatusCode.OK, await withCode.Content.ReadAsStringAsync());
+        var updated = (await withCode.Content.ReadFromJsonAsync<TradeSummary>())!;
+        Assert.Equal(leaf.Id, updated.DefaultCostCodeId);
+
+        var unknown = await actor.Client.SendAsync(Patch(url,
+            new UpdateTradeRequest("عزل", "Waterproofing", "m2", "quantity", 1, DefaultCostCodeId: Guid.NewGuid()),
+            ETagHelper.ToETag(updated.RowVersion)));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, unknown.StatusCode);
+        Assert.Equal(CoreErrorCodes.CostCodeNotFound, await ErrorCodeAsync(unknown));
+
+        var cleared = await actor.Client.SendAsync(Patch(url,
+            new UpdateTradeRequest("عزل", "Waterproofing", "m2", "quantity", 1, DefaultCostCodeId: null),
+            ETagHelper.ToETag(updated.RowVersion)));
+        Assert.True(cleared.StatusCode == HttpStatusCode.OK, await cleared.Content.ReadAsStringAsync());
+        Assert.Null((await cleared.Content.ReadFromJsonAsync<TradeSummary>())!.DefaultCostCodeId);
+    }
+
+    [DockerFact]
     public async Task DisableTrade_InUse_IsRejected()
     {
         await using var factory = CreateFactory();

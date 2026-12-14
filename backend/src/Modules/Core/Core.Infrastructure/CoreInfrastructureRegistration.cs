@@ -236,6 +236,8 @@ public static class CoreInfrastructureRegistration
         // Register outbox event types and application services
         services.AddSingleton<IOutboxEventTypeRegistration, CoreOutboxEventTypeRegistration>();
         // Activation readiness (BR-COR-15). Other modules add their own IReadinessProvider.
+        services.AddScoped<IProjectMembersDirectory, ProjectMembersDirectory>();
+        services.AddScoped<IMaterialImportStarter, MaterialImportStarter>();
         services.AddScoped<IReadinessProvider, CoreReadinessProvider>();
         services.AddScoped<ProjectReadinessEvaluator>();
         services.AddScoped<ISeedService, SeedService>();

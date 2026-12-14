@@ -73,6 +73,13 @@ internal sealed class TradeService(
             return Fail(unitError);
         }
 
+        var costCodeError = await ValidateDefaultCostCodeAsync(request.DefaultCostCodeId, null, ct)
+            .ConfigureAwait(false);
+        if (costCodeError is not null)
+        {
+            return Fail(costCodeError);
+        }
+
         try
         {
             var sortOrder = request.SortOrder
@@ -90,7 +97,8 @@ internal sealed class TradeService(
                 secondaryUnitCode: request.SecondaryUnitCode,
                 isOptional: request.IsOptional,
                 isTimeRelated: request.IsTimeRelated,
-                typicalMeasureText: request.TypicalMeasureText);
+                typicalMeasureText: request.TypicalMeasureText,
+                defaultCostCodeId: request.DefaultCostCodeId);
 
             var now = clock.UtcNow.UtcDateTime;
             trade.CreatedAt = trade.UpdatedAt = now;
@@ -148,6 +156,13 @@ internal sealed class TradeService(
             return Fail(unitError);
         }
 
+        var costCodeError = await ValidateDefaultCostCodeAsync(request.DefaultCostCodeId, trade.Id, ct)
+            .ConfigureAwait(false);
+        if (costCodeError is not null)
+        {
+            return Fail(costCodeError);
+        }
+
         try
         {
             trade.UpdateDetails(
@@ -160,6 +175,7 @@ internal sealed class TradeService(
                 typicalMeasureText: request.TypicalMeasureText,
                 isTimeRelated: request.IsTimeRelated,
                 isOptional: request.IsOptional);
+            trade.SetDefaultCostCode(request.DefaultCostCodeId);
 
             if (request.IsEnabled is { } enabled)
             {
@@ -549,7 +565,37 @@ internal sealed class TradeService(
     private static TradeSummary ToSummary(Trade t) => new(
         t.Id, t.Code, t.NameAr, t.NameEn, t.PrimaryUnitCode, t.SecondaryUnitCode, t.TypicalMeasureText,
         t.DefaultProgressMethod.ToDbValue(), t.IsTimeRelated, t.IsOptional, t.IsEnabled, t.SortOrder,
-        t.RowVersion);
+        t.DefaultCostCodeId, t.RowVersion);
+
+    // Spec 02 §7.3: the default cost code must be postable and belong to this trade (or to no trade).
+    private async Task<Error?> ValidateDefaultCostCodeAsync(Guid? costCodeId, Guid? tradeId, CancellationToken ct)
+    {
+        if (costCodeId is not { } id)
+        {
+            return null;
+        }
+
+        var code = await db.CostCodes.AsNoTracking()
+            .Where(c => c.Id == id)
+            .Select(c => new { c.IsPostable, c.IsActive, c.TradeId })
+            .SingleOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+
+        if (code is null)
+        {
+            return Error.Validation(CoreErrorCodes.CostCodeNotFound, "Default cost code not found.");
+        }
+
+        if (!code.IsPostable || !code.IsActive)
+        {
+            return Error.Validation(CoreErrorCodes.CostCodeNotPostable, "Default cost code must be active and postable.");
+        }
+
+        return tradeId is { } current && code.TradeId is { } owner && owner != current
+            ? Error.Validation(CoreErrorCodes.CostCodeNotAllowedForWorkPackage,
+                "Default cost code must belong to this trade or to no trade.")
+            : null;
+    }
 
     private static bool TryParseProgressMethod(string value, out ProgressMethod method, out Error error)
     {
