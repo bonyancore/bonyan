@@ -33,7 +33,6 @@ export const PERMISSIONS = {
   SUPPLIER_INVOICE_CREATE: "procurement.supplier_invoice.create",
   PAYMENT_BATCH_VIEW: "procurement.payment_batch.view",
   PAYMENT_BATCH_CREATE: "procurement.payment_batch.create",
-  PAYMENT_BATCH_SUBMIT: "procurement.payment_batch.create",
   PAYMENT_BATCH_RELEASE: "procurement.payment_batch.release",
   PAYMENT_BATCH_EXECUTE: "procurement.payment_batch.execute",
   NOTIFICATION_MANAGE_TEMPLATES: "platform.notification.manage_templates",

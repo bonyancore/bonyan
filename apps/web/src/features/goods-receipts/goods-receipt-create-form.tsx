@@ -183,7 +183,7 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
           disabled={!poId || lines.length === 0 || !userId || createMutation.isPending}
           onClick={() => createMutation.mutate()}
         >
-          {tCommon("save") ?? "Create"}
+          {tCommon("save")}
         </Button>
         <Button variant="outline" onClick={onDone}>
           {tCommon("cancel")}
