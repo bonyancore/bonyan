@@ -21,10 +21,10 @@ describe("getApiBaseUrl", () => {
     process.env = originalEnv;
   });
 
-  it("falls back to localhost:5000 in non-production", () => {
+  it("falls back to localhost:5045 in non-production", () => {
     delete process.env.NEXT_PUBLIC_API_URL;
     (process.env as Record<string, string | undefined>).NODE_ENV = "test";
-    expect(getApiBaseUrl()).toBe("http://localhost:5000");
+    expect(getApiBaseUrl()).toBe("http://localhost:5045");
   });
 
   it("throws in production when NEXT_PUBLIC_API_URL is missing", () => {
@@ -94,7 +94,7 @@ describe("apiRequest & openapiRequest", () => {
     expect(res.data).toMatchObject({ id: "u1", email: "owner@bonyan.test" });
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("http://localhost:5000/api/v1/platform/auth/me");
+    expect(url).toBe("http://localhost:5045/api/v1/platform/auth/me");
     const headers = init?.headers as Headers;
     expect(headers.get("Authorization")).toBe("Bearer initial-token");
     expect(headers.get("X-Request-Id")).toBeTruthy();
