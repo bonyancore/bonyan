@@ -1287,7 +1287,16 @@
     "condition": "Condition",
     "qty": "Qty",
     "unitPrice": "Unit price",
-    "taxPct": "Tax %"
+    "taxPct": "Tax %",
+    "discard": "Discard",
+    "reverseGoodsReceipt": "Reverse goods receipt",
+    "dispute": "Dispute",
+    "hold": "Hold",
+    "releaseHold": "Release hold",
+    "reject": "Reject",
+    "approveForPayment": "Approve for payment",
+    "postInvoice": "Post",
+    "cancelBatch": "Cancel batch"
   },
   "purchaseOrders": {
     "title": "Purchase Orders",

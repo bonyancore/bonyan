@@ -7,12 +7,14 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Field, Input } from "@/components/ui/field";
 import { useActiveProject } from "@/features/projects/active-project";
 import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { resolveErrorKey } from "@/lib/api/errors";
-import { listGoodsReceipts, postGoodsReceipt, type GoodsReceiptSummary } from "./api";
+import { listGoodsReceipts, postGoodsReceipt, reverseGoodsReceipt, discardGoodsReceipt, type GoodsReceiptSummary } from "./api";
 import { GoodsReceiptCreateForm } from "./goods-receipt-create-form";
 
 export function GoodsReceiptsList() {
@@ -25,9 +27,13 @@ export function GoodsReceiptsList() {
   const canView = useCan(PERMISSIONS.GOODS_RECEIPT_VIEW);
   const canPost = useCan(PERMISSIONS.GOODS_RECEIPT_POST);
   const canCreate = useCan(PERMISSIONS.GOODS_RECEIPT_CREATE);
+  const canReverse = useCan(PERMISSIONS.GOODS_RECEIPT_REVERSE);
+  const canEdit = useCan(PERMISSIONS.GOODS_RECEIPT_EDIT);
 
   const [showCreate, setShowCreate] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [reasonTarget, setReasonTarget] = useState<GoodsReceiptSummary | null>(null);
+  const [reason, setReason] = useState("");
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: tenantQueryKey(tenantId, "goods-receipts", activeProjectId),
@@ -37,12 +43,23 @@ export function GoodsReceiptsList() {
     staleTime: 30 * 1000,
   });
 
+  const invalidate = () => qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "goods-receipts", activeProjectId) });
+
   const postMutation = useMutation({
     mutationFn: (r: GoodsReceiptSummary) => postGoodsReceipt(r.id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "goods-receipts", activeProjectId) });
-      setActionError(null);
-    },
+    onSuccess: () => { invalidate(); setActionError(null); },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const reverseMutation = useMutation({
+    mutationFn: () => reverseGoodsReceipt(reasonTarget!.id, reason),
+    onSuccess: () => { invalidate(); setReasonTarget(null); setReason(""); setActionError(null); },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const discardMutation = useMutation({
+    mutationFn: (r: GoodsReceiptSummary) => discardGoodsReceipt(r.id),
+    onSuccess: () => { invalidate(); setActionError(null); },
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
@@ -94,20 +111,42 @@ export function GoodsReceiptsList() {
                   {r.status} · {r.receiptDate}
                 </p>
               </div>
-              {canPost && r.status === "Draft" ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={postMutation.isPending}
-                  onClick={() => postMutation.mutate(r)}
-                >
-                  {t("post")}
-                </Button>
-              ) : null}
+              <div className="flex shrink-0 gap-2">
+                {canPost && r.status === "Draft" ? (
+                  <Button size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => postMutation.mutate(r)}>
+                    {t("post")}
+                  </Button>
+                ) : null}
+                {canEdit && r.status === "Draft" ? (
+                  <Button size="sm" variant="outline" disabled={discardMutation.isPending} onClick={() => discardMutation.mutate(r)}>
+                    {t("discard")}
+                  </Button>
+                ) : null}
+                {canReverse && r.status === "Posted" ? (
+                  <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget(r); }}>
+                    Reverse
+                  </Button>
+                ) : null}
+              </div>
             </Card>
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(reasonTarget)}
+        onOpenChange={(o) => !o && setReasonTarget(null)}
+        title={t("reverseGoodsReceipt")}
+        confirmLabel={t("reverse")}
+        cancelLabel={tCommon("cancel")}
+        tone="danger"
+        loading={reverseMutation.isPending}
+        onConfirm={() => reverseMutation.mutate()}
+      >
+        <Field label={t("reason")}>
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      </ConfirmDialog>
     </div>
   );
 }

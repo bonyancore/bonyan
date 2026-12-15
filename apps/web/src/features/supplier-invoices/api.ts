@@ -76,6 +76,59 @@ export async function createSupplierInvoice(body: {
   return res.data as unknown as SupplierInvoiceSummary;
 }
 
+export async function disputeSupplierInvoice(id: string, reason: string): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/disputes", "post", {
+    pathParams: { id },
+    body: { reason },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
+export async function approveSupplierInvoice(id: string): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/approve-for-payment", "post", {
+    pathParams: { id },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
+export async function postSupplierInvoice(id: string): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/post", "post", {
+    pathParams: { id },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
+export async function holdSupplierInvoice(id: string, reason: string): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/hold", "post", {
+    pathParams: { id },
+    body: { reason },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
+export async function releaseHoldSupplierInvoice(id: string): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/release-hold", "post", {
+    pathParams: { id },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
+export async function rejectSupplierInvoice(id: string, reason: string): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/reject", "post", {
+    pathParams: { id },
+    body: { reason },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
+export async function cancelSupplierInvoice(id: string, reason: string): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/cancel", "post", {
+    pathParams: { id },
+    body: { reason },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
 export async function rematchSupplierInvoice(id: string): Promise<SupplierInvoiceSummary> {
   const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/rematch", "post", {
     pathParams: { id },

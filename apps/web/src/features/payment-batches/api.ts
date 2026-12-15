@@ -78,6 +78,14 @@ export async function createPaymentBatch(body: {
   return res.data as unknown as PaymentBatchSummary;
 }
 
+export async function cancelPaymentBatch(id: string, reason: string): Promise<PaymentBatchSummary> {
+  const res = await openapiRequest("/api/v1/procurement/payment-batches/{id}/cancel", "post", {
+    pathParams: { id },
+    body: { reason },
+  });
+  return res.data as unknown as PaymentBatchSummary;
+}
+
 export async function releasePaymentBatch(id: string): Promise<PaymentBatchSummary> {
   const res = await openapiRequest("/api/v1/procurement/payment-batches/{id}/release", "post", {
     pathParams: { id },

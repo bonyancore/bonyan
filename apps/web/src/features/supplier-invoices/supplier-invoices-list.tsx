@@ -7,13 +7,28 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Field, Input } from "@/components/ui/field";
 import { useActiveProject } from "@/features/projects/active-project";
 import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { resolveErrorKey } from "@/lib/api/errors";
-import { listSupplierInvoices, rematchSupplierInvoice, type SupplierInvoiceSummary } from "./api";
+import {
+  listSupplierInvoices,
+  rematchSupplierInvoice,
+  disputeSupplierInvoice,
+  approveSupplierInvoice,
+  postSupplierInvoice,
+  holdSupplierInvoice,
+  releaseHoldSupplierInvoice,
+  rejectSupplierInvoice,
+  cancelSupplierInvoice,
+  type SupplierInvoiceSummary,
+} from "./api";
 import { SupplierInvoiceCreateForm } from "./supplier-invoice-create-form";
+
+type ReasonKind = "dispute" | "hold" | "reject" | "cancel";
 
 export function SupplierInvoicesList() {
   const t = useTranslations("procurementHome");
@@ -25,9 +40,16 @@ export function SupplierInvoicesList() {
   const canView = useCan(PERMISSIONS.SUPPLIER_INVOICE_VIEW);
   const canMatch = useCan(PERMISSIONS.SUPPLIER_INVOICE_MATCH);
   const canCreate = useCan(PERMISSIONS.SUPPLIER_INVOICE_CREATE);
+  const canDispute = useCan(PERMISSIONS.SUPPLIER_INVOICE_DISPUTE);
+  const canApprove = useCan(PERMISSIONS.SUPPLIER_INVOICE_APPROVE);
+  const canPost = useCan(PERMISSIONS.SUPPLIER_INVOICE_POST);
+  const canHold = useCan(PERMISSIONS.SUPPLIER_INVOICE_HOLD);
+  const canReject = useCan(PERMISSIONS.SUPPLIER_INVOICE_REJECT);
 
   const [showCreate, setShowCreate] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [reasonTarget, setReasonTarget] = useState<{ row: SupplierInvoiceSummary; kind: ReasonKind } | null>(null);
+  const [reason, setReason] = useState("");
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: tenantQueryKey(tenantId, "supplier-invoices", activeProjectId),
@@ -37,12 +59,40 @@ export function SupplierInvoicesList() {
     staleTime: 30 * 1000,
   });
 
+  const invalidate = () => qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "supplier-invoices", activeProjectId) });
+
   const rematchMutation = useMutation({
     mutationFn: (r: SupplierInvoiceSummary) => rematchSupplierInvoice(r.id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "supplier-invoices", activeProjectId) });
-      setActionError(null);
+    onSuccess: () => { invalidate(); setActionError(null); },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+  const approveMutation = useMutation({
+    mutationFn: (r: SupplierInvoiceSummary) => approveSupplierInvoice(r.id),
+    onSuccess: () => { invalidate(); setActionError(null); },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+  const postMutation = useMutation({
+    mutationFn: (r: SupplierInvoiceSummary) => postSupplierInvoice(r.id),
+    onSuccess: () => { invalidate(); setActionError(null); },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+  const releaseHoldMutation = useMutation({
+    mutationFn: (r: SupplierInvoiceSummary) => releaseHoldSupplierInvoice(r.id),
+    onSuccess: () => { invalidate(); setActionError(null); },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const reasonMutation = useMutation({
+    mutationFn: () => {
+      const r = reasonTarget!.row;
+      switch (reasonTarget!.kind) {
+        case "dispute": return disputeSupplierInvoice(r.id, reason);
+        case "hold": return holdSupplierInvoice(r.id, reason);
+        case "reject": return rejectSupplierInvoice(r.id, reason);
+        case "cancel": return cancelSupplierInvoice(r.id, reason);
+      }
     },
+    onSuccess: () => { invalidate(); setReasonTarget(null); setReason(""); setActionError(null); },
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
@@ -95,20 +145,67 @@ export function SupplierInvoicesList() {
                   {r.status} · {r.currency} {r.totalAmount}
                 </p>
               </div>
-              {canMatch && r.status !== "Posted" && r.status !== "Cancelled" ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={rematchMutation.isPending}
-                  onClick={() => rematchMutation.mutate(r)}
-                >
-                  {t("rematch")}
-                </Button>
-              ) : null}
+              <div className="flex shrink-0 flex-wrap gap-2">
+                {canMatch && r.status !== "Posted" && r.status !== "Cancelled" ? (
+                  <Button size="sm" variant="outline" disabled={rematchMutation.isPending} onClick={() => rematchMutation.mutate(r)}>
+                    {t("rematch")}
+                  </Button>
+                ) : null}
+                {canApprove && (r.status === "Matched" || r.status === "RequiresReview") ? (
+                  <Button size="sm" variant="outline" disabled={approveMutation.isPending} onClick={() => approveMutation.mutate(r)}>
+                    {t("approveForPayment")}
+                  </Button>
+                ) : null}
+                {canPost && r.status === "Approved" ? (
+                  <Button size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => postMutation.mutate(r)}>
+                    {t("postInvoice")}
+                  </Button>
+                ) : null}
+                {canHold && r.status !== "Posted" && r.status !== "Cancelled" ? (
+                  <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ row: r, kind: "hold" }); }}>
+                    {t("hold")}
+                  </Button>
+                ) : null}
+                {canHold && r.status === "OnHold" ? (
+                  <Button size="sm" variant="outline" disabled={releaseHoldMutation.isPending} onClick={() => releaseHoldMutation.mutate(r)}>
+                    {t("releaseHold")}
+                  </Button>
+                ) : null}
+                {canDispute && r.status !== "Posted" && r.status !== "Cancelled" ? (
+                  <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ row: r, kind: "dispute" }); }}>
+                    {t("dispute")}
+                  </Button>
+                ) : null}
+                {canReject && r.status !== "Posted" && r.status !== "Cancelled" ? (
+                  <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ row: r, kind: "reject" }); }}>
+                    {t("reject")}
+                  </Button>
+                ) : null}
+                {canReject && r.status !== "Posted" && r.status !== "Cancelled" ? (
+                  <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ row: r, kind: "cancel" }); }}>
+                    {tCommon("cancel")}
+                  </Button>
+                ) : null}
+              </div>
             </Card>
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(reasonTarget)}
+        onOpenChange={(o) => !o && setReasonTarget(null)}
+        title={reasonTarget?.kind === "dispute" ? t("dispute") : reasonTarget?.kind === "hold" ? t("hold") : reasonTarget?.kind === "reject" ? t("reject") : tCommon("cancel")}
+        confirmLabel={reasonTarget?.kind === "dispute" ? t("dispute") : reasonTarget?.kind === "hold" ? t("hold") : reasonTarget?.kind === "reject" ? t("reject") : tCommon("cancel")}
+        cancelLabel={tCommon("cancel")}
+        tone="danger"
+        loading={reasonMutation.isPending}
+        onConfirm={() => reasonMutation.mutate()}
+      >
+        <Field label={t("reason")}>
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      </ConfirmDialog>
     </div>
   );
 }

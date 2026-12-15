@@ -1287,7 +1287,16 @@
     "condition": "الحالة",
     "qty": "الكمية",
     "unitPrice": "سعر الوحدة",
-    "taxPct": "الضريبة %"
+    "taxPct": "الضريبة %",
+    "discard": "تجاهل",
+    "reverseGoodsReceipt": "عكس استلام",
+    "dispute": "نزاع",
+    "hold": "تعليق",
+    "releaseHold": "رفع تعليق",
+    "reject": "رفض",
+    "approveForPayment": "اعتماد للدفع",
+    "postInvoice": "ترحيل",
+    "cancelBatch": "إلغاء دفعة"
   },
   "purchaseOrders": {
     "title": "أوامر الشراء",

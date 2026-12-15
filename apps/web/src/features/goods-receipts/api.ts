@@ -83,6 +83,21 @@ export async function createGoodsReceipt(body: {
   return res.data as unknown as GoodsReceiptSummary;
 }
 
+export async function reverseGoodsReceipt(id: string, reason: string): Promise<GoodsReceiptSummary> {
+  const res = await openapiRequest("/api/v1/procurement/goods-receipts/{id}/reverse", "post", {
+    pathParams: { id },
+    body: { reason },
+  });
+  return res.data as unknown as GoodsReceiptSummary;
+}
+
+export async function discardGoodsReceipt(id: string): Promise<GoodsReceiptSummary> {
+  const res = await openapiRequest("/api/v1/procurement/goods-receipts/{id}/discard", "post", {
+    pathParams: { id },
+  });
+  return res.data as unknown as GoodsReceiptSummary;
+}
+
 export async function postGoodsReceipt(id: string, acceptOverReason?: string): Promise<GoodsReceiptSummary> {
   const res = await openapiRequest("/api/v1/procurement/goods-receipts/{id}/post", "post", {
     pathParams: { id },
