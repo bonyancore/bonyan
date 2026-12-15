@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -9,7 +9,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
+import { Pagination } from "@/components/ui/pagination";
 import { useActiveProject } from "@/features/projects/active-project";
 import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
@@ -51,11 +52,15 @@ export function SupplierInvoicesList() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [reasonTarget, setReasonTarget] = useState<{ row: SupplierInvoiceSummary; kind: ReasonKind } | null>(null);
   const [reason, setReason] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "supplier-invoices", activeProjectId),
+    queryKey: tenantQueryKey(tenantId, "supplier-invoices", activeProjectId, page, pageSize, statusFilter),
     queryFn: ({ signal }) =>
-      listSupplierInvoices({ projectId: activeProjectId! }, signal),
+      listSupplierInvoices({ projectId: activeProjectId!, page, pageSize, status: statusFilter || undefined }, signal),
     enabled: Boolean(tenantId && activeProjectId && canView),
     staleTime: 30 * 1000,
   });
@@ -97,7 +102,16 @@ export function SupplierInvoicesList() {
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
-  const rows: SupplierInvoiceSummary[] = data?.items ?? [];
+  const allRows: SupplierInvoiceSummary[] = data?.items ?? [];
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return allRows;
+    return allRows.filter((r) =>
+      r.supplierInvoiceNumber.toLowerCase().includes(q) ||
+      (r.invoiceNumber ?? "").toLowerCase().includes(q) ||
+      r.status.toLowerCase().includes(q),
+    );
+  }, [allRows, search]);
 
   if (!canView) return null;
 
@@ -114,6 +128,25 @@ export function SupplierInvoicesList() {
         <SupplierInvoiceCreateForm onDone={() => setShowCreate(false)} />
       ) : null}
       {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          className="h-9 w-44"
+          value={statusFilter}
+          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          aria-label="Status"
+        >
+          <option value="">All statuses</option>
+          {["Draft","Matched","RequiresReview","Disputed","PendingApproval","Approved","Posted","OnHold","Rejected","Cancelled","Reversed"].map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </Select>
+        <Input
+          className="h-9 max-w-xs"
+          placeholder={tCommon("search")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }).map((_, idx) => (
@@ -195,6 +228,15 @@ export function SupplierInvoicesList() {
           ))}
         </div>
       )}
+      {!isLoading && !isError && (data?.totalCount ?? 0) > 0 ? (
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalCount={data?.totalCount ?? 0}
+          onPageChange={setPage}
+          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={Boolean(reasonTarget)}

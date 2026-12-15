@@ -104,20 +104,22 @@ Checklist of tasks from `last-base.md`. `[x]` = done, `[ ]` = open.
 - [x] Respect If-Match and backend lifecycle rules.
 
 ### 8.3 Goods Receipts
-- [x] Register (list) wired for the active project.
+- [x] Register (list) wired for the active project, with pagination, status filter (where supported), and search.
 - [x] Post action wired (Draft -> Posted).
-- [ ] Creation, details, partial receipt, accepted/rejected quantities, delivery evidence, reversal, discrepancy handling.
+- [x] Creation and details wired (create form, detail view, reverse, discard).
+- [ ] Partial receipt, accepted/rejected quantities, delivery evidence, discrepancy handling refinements.
 
 ### 8.4 Supplier Invoices
-- [x] Register (list) wired for the active project.
+- [x] Register (list) wired for the active project, with pagination, status filter, and search.
 - [x] Rematch action wired.
-- [ ] Create, get, update, match results, dispute, hold/release, reject, lifecycle.
+- [x] Create, get, match results, dispute, hold/release, reject, cancel, lifecycle wired.
+- [ ] Update flow and partial-match refinements.
 - [ ] Preserve PO/delivery/invoice distinction.
 
 ### 8.5 Payments
-- [x] Payment batches register (list) wired for the active project.
+- [x] Payment batches register (list) wired for the active project, with pagination, status filter, and search.
 - [x] Submit, release, execute, fail, and reverse actions wired.
-- [ ] Batch creation, allocation display.
+- [x] Batch creation and allocation display wired.
 - [ ] No fake bank integration.
 
 ### 8.6 Approvals Integration

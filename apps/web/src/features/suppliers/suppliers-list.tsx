@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/field";
 import { useAuthStore } from "@/features/auth/store";
 import { tenantQueryKey } from "@/features/tenancy";
 import { resolveErrorKey } from "@/lib/api/errors";
@@ -21,10 +22,13 @@ export function SuppliersList() {
   const qc = useQueryClient();
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "suppliers", "all"),
-    queryFn: ({ signal }) => listSuppliers(undefined, undefined, signal),
+    queryKey: tenantQueryKey(tenantId, "suppliers", statusFilter, appliedSearch),
+    queryFn: ({ signal }) => listSuppliers(statusFilter, appliedSearch || undefined, signal),
     enabled: Boolean(tenantId),
     staleTime: 30 * 1000,
   });
@@ -49,6 +53,32 @@ export function SuppliersList() {
       {actionError ? (
         <InfoBanner tone="danger">{actionError}</InfoBanner>
       ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          className="h-9 w-40"
+          value={statusFilter ?? ""}
+          onChange={(e) => setStatusFilter(e.target.value || undefined)}
+          aria-label="Status"
+        >
+          <option value="">All statuses</option>
+          <option value="approved">approved</option>
+          <option value="on_hold">on_hold</option>
+          <option value="blocked">blocked</option>
+        </Select>
+        <Input
+          className="h-9 max-w-xs"
+          placeholder={tCommon("search")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") setAppliedSearch(search);
+          }}
+        />
+        <Button size="sm" variant="outline" onClick={() => setAppliedSearch(search)}>
+          {tCommon("search")}
+        </Button>
+      </div>
 
       {isLoading ? (
         <div className="space-y-2">

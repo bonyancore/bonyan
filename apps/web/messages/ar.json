@@ -65,7 +65,13 @@
     "overdue": "متأخر",
     "money": "<num>{amount}</num> <cur>{currency}</cur>",
     "comingSoon": "قريباً",
-    "moneyMillions": "<num>{amount}</num> مليون <cur>{currency}</cur>"
+    "moneyMillions": "<num>{amount}</num> مليون <cur>{currency}</cur>",
+    "previous": "السابق",
+    "next": "التالي",
+    "page": "صفحة",
+    "of": "من",
+    "pageSize": "حجم الصفحة",
+    "search": "بحث"
   },
   "tasks": {
     "dueToday": "{count, plural, =0 {لا مهام مستحقة اليوم} one {مهمة واحدة مستحقة اليوم} two {مهمتان مستحقتان اليوم} few {# مهام مستحقة اليوم} many {# مهمة مستحقة اليوم} other {# مهمة مستحقة اليوم}}",

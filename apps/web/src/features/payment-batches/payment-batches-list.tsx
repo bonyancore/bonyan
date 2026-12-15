@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
+import { Pagination } from "@/components/ui/pagination";
 import { Link } from "@/i18n/navigation";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
@@ -34,11 +35,15 @@ export function PaymentBatchesList() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<PaymentBatchSummary | null>(null);
   const [cancelReason, setCancelReason] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "payment-batches", activeProjectId),
+    queryKey: tenantQueryKey(tenantId, "payment-batches", activeProjectId, page, pageSize, statusFilter),
     queryFn: ({ signal }) =>
-      listPaymentBatches({ projectId: activeProjectId! }, signal),
+      listPaymentBatches({ projectId: activeProjectId!, page, pageSize, status: statusFilter || undefined }, signal),
     enabled: Boolean(tenantId && activeProjectId && canView),
     staleTime: 30 * 1000,
   });
@@ -72,7 +77,14 @@ export function PaymentBatchesList() {
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
-  const rows: PaymentBatchSummary[] = data?.items ?? [];
+  const allRows: PaymentBatchSummary[] = data?.items ?? [];
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return allRows;
+    return allRows.filter((r) =>
+      r.batchNumber.toLowerCase().includes(q) || r.status.toLowerCase().includes(q) || r.currency.toLowerCase().includes(q),
+    );
+  }, [allRows, search]);
 
   if (!canView) return null;
 
@@ -91,6 +103,25 @@ export function PaymentBatchesList() {
         <PaymentBatchCreateForm onDone={() => setShowCreate(false)} />
       ) : null}
       {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          className="h-9 w-44"
+          value={statusFilter}
+          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          aria-label="Status"
+        >
+          <option value="">All statuses</option>
+          {["Draft","PendingApproval","Approved","Released","PartlyExecuted","Executed","Cancelled"].map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </Select>
+        <Input
+          className="h-9 max-w-xs"
+          placeholder={tCommon("search")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }).map((_, idx) => (
@@ -161,6 +192,16 @@ export function PaymentBatchesList() {
           ))}
         </div>
       )}
+      {!isLoading && !isError && (data?.totalCount ?? 0) > 0 ? (
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalCount={data?.totalCount ?? 0}
+          onPageChange={setPage}
+          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+        />
+      ) : null}
+
       <ConfirmDialog
         open={Boolean(cancelTarget)}
         onOpenChange={(o) => !o && setCancelTarget(null)}

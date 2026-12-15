@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import { InfoBanner } from "@/components/ui/info-banner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/field";
+import { Pagination } from "@/components/ui/pagination";
 import { useActiveProject } from "@/features/projects/active-project";
 import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
@@ -35,11 +36,14 @@ export function GoodsReceiptsList() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [reasonTarget, setReasonTarget] = useState<GoodsReceiptSummary | null>(null);
   const [reason, setReason] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [search, setSearch] = useState("");
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "goods-receipts", activeProjectId),
+    queryKey: tenantQueryKey(tenantId, "goods-receipts", activeProjectId, page, pageSize),
     queryFn: ({ signal }) =>
-      listGoodsReceipts({ projectId: activeProjectId! }, signal),
+      listGoodsReceipts({ projectId: activeProjectId!, page, pageSize }, signal),
     enabled: Boolean(tenantId && activeProjectId && canView),
     staleTime: 30 * 1000,
   });
@@ -64,7 +68,14 @@ export function GoodsReceiptsList() {
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
-  const rows: GoodsReceiptSummary[] = data?.items ?? [];
+  const allRows: GoodsReceiptSummary[] = data?.items ?? [];
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return allRows;
+    return allRows.filter((r) =>
+      (r.grnNumber ?? r.id).toLowerCase().includes(q) || r.status.toLowerCase().includes(q),
+    );
+  }, [allRows, search]);
 
   if (!canView) return null;
 
@@ -81,6 +92,14 @@ export function GoodsReceiptsList() {
         <GoodsReceiptCreateForm onDone={() => setShowCreate(false)} />
       ) : null}
       {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
+      <div className="flex items-center gap-2">
+        <Input
+          className="h-9 max-w-xs"
+          placeholder={tCommon("search")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }).map((_, idx) => (
@@ -136,6 +155,15 @@ export function GoodsReceiptsList() {
           ))}
         </div>
       )}
+      {!isLoading && !isError && (data?.totalCount ?? 0) > 0 ? (
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalCount={data?.totalCount ?? 0}
+          onPageChange={setPage}
+          onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={Boolean(reasonTarget)}
