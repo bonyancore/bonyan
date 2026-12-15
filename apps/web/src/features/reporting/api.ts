@@ -150,3 +150,60 @@ export async function getReportingExceptionSummary(
   return (res.data as unknown as ReportingExceptionSummary[]) ?? [];
 }
 
+export async function getReportingException(id: string, signal?: AbortSignal): Promise<ReportingException> {
+  const res = await openapiRequest("/api/v1/reporting/exceptions/{id}", "get", {
+    pathParams: { id },
+    signal,
+  });
+  return res.data as unknown as ReportingException;
+}
+
+export async function getTradeScorecardRow(projectId: string, workPackageId: string, signal?: AbortSignal): Promise<TradeScorecardRow> {
+  const res = await openapiRequest("/api/v1/reporting/projects/{projectId}/trade-scorecard/{workPackageId}", "get", {
+    pathParams: { projectId, workPackageId },
+    signal,
+  });
+  return res.data as unknown as TradeScorecardRow;
+}
+
+export interface ProjectExceptionRule {
+  ruleCode: string;
+  category: string;
+  nameAr: string;
+  nameEn: string;
+  isEnabled: boolean;
+  threshold1: number;
+  threshold2: number | null;
+  isOverridden: boolean;
+  overrideReason: string | null;
+}
+
+export interface ExceptionRuleOverrideInput {
+  ruleCode: string;
+  isEnabled: boolean | null;
+  threshold1: number | null;
+  threshold2: number | null;
+  reason: string | null;
+}
+
+export async function getProjectExceptionRules(projectId: string, signal?: AbortSignal): Promise<ProjectExceptionRule[]> {
+  const res = await openapiRequest("/api/v1/reporting/projects/{projectId}/exception-rules", "get", {
+    pathParams: { projectId },
+    signal,
+  });
+  return (res.data as unknown as ProjectExceptionRule[]) ?? [];
+}
+
+export async function updateProjectExceptionRules(
+  projectId: string,
+  rules: ExceptionRuleOverrideInput[],
+  signal?: AbortSignal,
+): Promise<ProjectExceptionRule[]> {
+  const res = await openapiRequest("/api/v1/reporting/projects/{projectId}/exception-rules", "put", {
+    pathParams: { projectId },
+    body: { rules },
+    signal,
+  });
+  return (res.data as unknown as ProjectExceptionRule[]) ?? [];
+}
+

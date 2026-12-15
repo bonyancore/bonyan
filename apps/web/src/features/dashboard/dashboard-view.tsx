@@ -9,6 +9,7 @@ import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
+import { Button } from "@/components/ui/button";
 import { KpiTile } from "@/features/dashboard/kpi-tile";
 import { PackageProgress } from "@/features/dashboard/package-progress";
 import { useActiveProject } from "@/features/projects/active-project";
@@ -24,6 +25,7 @@ import { resolveErrorKey } from "@/lib/api/errors";
 export default function HomePage() {
   const nav = useTranslations("nav");
   const t = useTranslations("dashboard");
+  const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const format = useFormatter();
   const { activeProject, activeProjectId } = useActiveProject();
@@ -156,14 +158,27 @@ export default function HomePage() {
                 <p className="text-caption text-ink-600">{t("cashFlow.unit")}</p>
               </div>
             </div>
-            {cashForecastQuery.data && cashForecastQuery.data.positions.length > 0 ? (
+            {cashForecastQuery.isLoading ? (
+              <Card className="h-48 animate-pulse" />
+            ) : cashForecastQuery.isError ? (
+              <InfoBanner
+                tone="danger"
+                action={
+                  <Button size="sm" variant="outline" onClick={() => cashForecastQuery.refetch()}>
+                    {tCommon("retry")}
+                  </Button>
+                }
+              >
+                {tErrors(resolveErrorKey(cashForecastQuery.error))}
+              </InfoBanner>
+            ) : cashForecastQuery.data && cashForecastQuery.data.positions.length > 0 ? (
               <CashFlowChart
                 points={cashForecastQuery.data.positions.map((p) => ({
                   label: `W${p.weekNumber}`,
                   planned: p.expectedInflows,
                   actual: p.closingBalance,
-                  plannedText: String(p.expectedInflows),
-                  actualText: String(p.closingBalance),
+                  plannedText: `${format.number(p.expectedInflows, "integer")} ${currency}`,
+                  actualText: `${format.number(p.closingBalance, "integer")} ${currency}`,
                   description: `Week ${p.weekNumber}`,
                 }))}
               />
@@ -177,7 +192,20 @@ export default function HomePage() {
         <Reveal delay={0.3}>
           <Card className="flex h-full flex-col gap-5 p-5">
             <Overline className="mb-0">{t("packages.title")}</Overline>
-            {packages.length === 0 ? (
+            {scorecardQuery.isLoading ? (
+              <Card className="h-32 animate-pulse" />
+            ) : scorecardQuery.isError ? (
+              <InfoBanner
+                tone="danger"
+                action={
+                  <Button size="sm" variant="outline" onClick={() => scorecardQuery.refetch()}>
+                    {tCommon("retry")}
+                  </Button>
+                }
+              >
+                {tErrors(resolveErrorKey(scorecardQuery.error))}
+              </InfoBanner>
+            ) : packages.length === 0 ? (
               <EmptyState title={t("packages.noData")} />
             ) : (
               <PackageProgress items={packages} plannedLabel={t("packages.planned")} />
@@ -196,7 +224,20 @@ export default function HomePage() {
         <Reveal delay={0.4}>
           <Card className="flex h-full flex-col gap-5 p-5">
             <Overline className="mb-0">{t("needsYou.title")}</Overline>
-            {(() => {
+            {exceptionSummaryQuery.isLoading || backlogQuery.isLoading ? (
+              <Card className="h-24 animate-pulse" />
+            ) : exceptionSummaryQuery.isError || backlogQuery.isError ? (
+              <InfoBanner
+                tone="danger"
+                action={
+                  <Button size="sm" variant="outline" onClick={() => { exceptionSummaryQuery.refetch(); backlogQuery.refetch(); }}>
+                    {tCommon("retry")}
+                  </Button>
+                }
+              >
+                {tErrors(resolveErrorKey(exceptionSummaryQuery.error ?? backlogQuery.error))}
+              </InfoBanner>
+            ) : (() => {
               const exceptions = exceptionSummaryQuery.data ?? [];
               const totalExceptions = exceptions.reduce((s, e) => s + e.count, 0);
               const pendingApprovals = backlogRows.length;
