@@ -43,7 +43,7 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
   const y = scaleLinear({
     domain: [
       0,
-      Math.max(...points.map((p) => Math.max(p.planned, p.actual ?? 0))) * 1.08,
+      Math.max(...points.map((p) => p.actual ?? 0)) * 1.08,
     ],
     range: [h, 0],
     nice: true,
@@ -112,16 +112,6 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5 }}
           >
-            <LinePath
-              data={points}
-              x={px}
-              y={(p) => y(p.planned)}
-              curve={curveMonotoneX}
-              className="stroke-ink-300"
-              strokeWidth={2}
-              strokeDasharray="5 5"
-              fill="none"
-            />
             <AreaClosed
               data={done}
               x={px}
@@ -165,13 +155,6 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
                 className="stroke-ink-300"
                 strokeDasharray="3 3"
               />
-              <circle
-                cx={px(hovered)}
-                cy={y(hovered.planned)}
-                r={4}
-                className="fill-card stroke-ink-300"
-                strokeWidth={2}
-              />
               {hovered.actual !== null && (
                 <circle
                   cx={px(hovered)}
@@ -200,13 +183,6 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
         >
           <div className="mb-1.5 font-semibold">{hovered.label}</div>
           <dl className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-4">
-              <dt className="flex items-center gap-1.5 text-ink-300">
-                <i aria-hidden className="size-2 rounded-[1px] bg-ink-300" />
-                {t("planned")}
-              </dt>
-              <dd className="font-semibold">{hovered.plannedText}</dd>
-            </div>
             {hovered.actualText && (
               <div className="flex items-center justify-between gap-4">
                 <dt className="flex items-center gap-1.5 text-ink-300">

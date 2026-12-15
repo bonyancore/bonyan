@@ -96,6 +96,10 @@ export default function HomePage() {
     actual: (row.actualPct ?? 0) * 100,
     planned: (row.plannedPct ?? 0) * 100,
   }));
+  const exceptionRows = exceptionSummaryQuery.data ?? [];
+  const totalExceptions = exceptionRows.reduce((s, e) => s + e.count, 0);
+  const pendingApprovals = backlogRows.length;
+  const overdueApprovals = backlogRows.filter((r) => r.isOverdue).length;
 
   const points = Math.round((progressActual - progressPlanned) * 100);
 
@@ -175,7 +179,7 @@ export default function HomePage() {
               <CashFlowChart
                 points={cashForecastQuery.data.positions.map((p) => ({
                   label: `W${p.weekNumber}`,
-                  planned: p.expectedInflows,
+                  planned: p.closingBalance,
                   actual: p.closingBalance,
                   plannedText: `${format.number(p.expectedInflows, "integer")} ${currency}`,
                   actualText: `${format.number(p.closingBalance, "integer")} ${currency}`,
@@ -237,34 +241,27 @@ export default function HomePage() {
               >
                 {tErrors(resolveErrorKey(exceptionSummaryQuery.error ?? backlogQuery.error))}
               </InfoBanner>
-            ) : (() => {
-              const exceptions = exceptionSummaryQuery.data ?? [];
-              const totalExceptions = exceptions.reduce((s, e) => s + e.count, 0);
-              const pendingApprovals = backlogRows.length;
-              const overdueApprovals = backlogRows.filter((r) => r.isOverdue).length;
-              if (totalExceptions === 0 && pendingApprovals === 0) {
-                return <EmptyState title={t("needsYou.noData")} />;
-              }
-              return (
-                <div className="space-y-3">
-                  {totalExceptions > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {exceptions.map((e) => (
-                        <Chip key={`${e.severity}-${e.category}`} tone={e.severity === "critical" ? "danger" : "neutral"} marker={false}>
-                          {e.category} · {e.severity}: {e.count}
-                        </Chip>
-                      ))}
-                    </div>
-                  ) : null}
-                  {pendingApprovals > 0 ? (
-                    <p className="text-ui text-foreground">
-                      {t("kpi.approvals")}: {pendingApprovals}
-                      {overdueApprovals > 0 ? ` (${overdueApprovals} overdue)` : ""}
-                    </p>
-                  ) : null}
-                </div>
-              );
-            })()}
+            ) : totalExceptions === 0 && pendingApprovals === 0 ? (
+              <EmptyState title={t("needsYou.noData")} />
+            ) : (
+              <div className="space-y-3">
+                {totalExceptions > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {exceptionRows.map((e) => (
+                      <Chip key={`${e.severity}-${e.category}`} tone={e.severity === "critical" ? "danger" : "neutral"} marker={false}>
+                        {e.category} · {e.severity}: {e.count}
+                      </Chip>
+                    ))}
+                  </div>
+                ) : null}
+                {pendingApprovals > 0 ? (
+                  <p className="text-ui text-foreground">
+                    {t("kpi.approvals")}: {pendingApprovals}
+                    {overdueApprovals > 0 ? ` (${overdueApprovals} overdue)` : ""}
+                  </p>
+                ) : null}
+              </div>
+            )}
           </Card>
         </Reveal>
       </div>
