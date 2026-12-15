@@ -90,13 +90,14 @@ public static class ModulePermissionCatalog
             ["cost.period.close"] = ["tenant_admin", "project_manager", "finance_controller"],
             ["cost.period.reopen"] = ["tenant_admin", "finance_controller"],
             ["cost.ledger.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
-            // Spec 10 §2 role matrix. tenant_admin and cost_qs_engineer have no Cash access in R1.
+            // Spec 10 §10 permission matrix. tenant_admin and cost_qs_engineer have no Cash access in R1.
             ["cash.receivable.view"] = ["finance_controller", "owner_executive", "project_manager", "contracts_manager"],
             ["cash.receivable.create"] = ["finance_controller"],
             ["cash.receivable.update"] = ["finance_controller"],
             ["cash.payable.view"] = ["finance_controller", "owner_executive", "project_manager", "procurement_officer"],
             ["cash.payable.create"] = ["finance_controller"],
-            ["cash.payable.update"] = ["finance_controller", "procurement_officer"],
+            // Spec 10 §10: procurement_officer may only propose pay dates (not implemented yet); mark-paid is finance-only.
+            ["cash.payable.update"] = ["finance_controller"],
             ["cash.forecast.view"] = ["finance_controller", "owner_executive", "project_manager", "contracts_manager"]
         };
 

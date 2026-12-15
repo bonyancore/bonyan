@@ -69,8 +69,9 @@ public sealed class CashProjectAccessHttpTests
             (await client.GetAsync($"/api/v1/cash/receivables/{env.ReceivableB}")).StatusCode);
 
         // Cross-project create and mark-received are denied.
+        var deniedSourceId = Guid.NewGuid();
         var createB = await client.PostAsJsonAsync("/api/v1/cash/receivables", new CreateReceivableRequest(
-            env.ProjectB, "payment_cert", Guid.NewGuid(), 1, new DateOnly(2026, 12, 20),
+            env.ProjectB, "payment_cert", deniedSourceId, 1, new DateOnly(2026, 12, 20),
             1000m, "SAR", 80, null));
         Assert.Equal(HttpStatusCode.NotFound, createB.StatusCode);
 
@@ -78,6 +79,22 @@ public sealed class CashProjectAccessHttpTests
             $"/api/v1/cash/receivables/{env.ReceivableB}/mark-received",
             new MarkReceivedRequest(new DateOnly(2026, 12, 15), 950m));
         Assert.Equal(HttpStatusCode.NotFound, markReceivedB.StatusCode);
+
+        // Denied cross-project writes did not insert or mutate project B data.
+        using (var scope = env.Factory.Services.CreateScope())
+        {
+            var cashDb = scope.ServiceProvider.GetRequiredService<CashDbContext>();
+            var projectBReceivables = await cashDb.Receivables
+                .Where(r => r.ProjectId == env.ProjectB)
+                .ToListAsync();
+            var unchangedB = Assert.Single(projectBReceivables);
+            Assert.Equal(env.ReceivableB, unchangedB.Id);
+            Assert.DoesNotContain(projectBReceivables, r => r.SourceId == deniedSourceId);
+            Assert.False(unchangedB.Received);
+            Assert.Null(unchangedB.ReceivedDate);
+            Assert.Null(unchangedB.ReceivedAmountBase);
+            Assert.Equal(0, unchangedB.RowVersion);
+        }
 
         // Writes on the member project succeed.
         var createA = await client.PostAsJsonAsync("/api/v1/cash/receivables", new CreateReceivableRequest(
@@ -124,6 +141,21 @@ public sealed class CashProjectAccessHttpTests
             $"/api/v1/cash/payables/{env.PayableB}/mark-paid",
             new MarkPaidRequest(new DateOnly(2026, 12, 15), 400m));
         Assert.Equal(HttpStatusCode.NotFound, markPaidB.StatusCode);
+
+        // Denied cross-project write did not mutate project B data.
+        using (var scope = env.Factory.Services.CreateScope())
+        {
+            var cashDb = scope.ServiceProvider.GetRequiredService<CashDbContext>();
+            var projectBPayables = await cashDb.Payables
+                .Where(p => p.ProjectId == env.ProjectB)
+                .ToListAsync();
+            var unchangedB = Assert.Single(projectBPayables);
+            Assert.Equal(env.PayableB, unchangedB.Id);
+            Assert.False(unchangedB.Paid);
+            Assert.Null(unchangedB.PaidDate);
+            Assert.Null(unchangedB.PaidAmountBase);
+            Assert.Equal(0, unchangedB.RowVersion);
+        }
 
         // Write on the member project succeeds.
         var markPaidA = await client.PatchAsJsonAsync(
@@ -199,8 +231,9 @@ public sealed class CashProjectAccessHttpTests
             (await client.GetAsync($"/api/v1/cash/forecast/consolidated?projectIds={env.ProjectA}&projectIds={env.ProjectB}&startWeek={startWeek}")).StatusCode);
 
         // Cross-project writes are still denied even with view_all.
+        var deniedSourceId = Guid.NewGuid();
         var createB = await client.PostAsJsonAsync("/api/v1/cash/receivables", new CreateReceivableRequest(
-            env.ProjectB, "payment_cert", Guid.NewGuid(), 1, new DateOnly(2026, 12, 20),
+            env.ProjectB, "payment_cert", deniedSourceId, 1, new DateOnly(2026, 12, 20),
             1000m, "SAR", 80, null));
         Assert.Equal(HttpStatusCode.NotFound, createB.StatusCode);
 
@@ -217,12 +250,26 @@ public sealed class CashProjectAccessHttpTests
         // Denied cross-project writes did not mutate project B rows.
         using var scope = env.Factory.Services.CreateScope();
         var cashDb = scope.ServiceProvider.GetRequiredService<CashDbContext>();
-        var receivableB = await cashDb.Receivables.FindAsync(env.ReceivableB);
-        var payableB = await cashDb.Payables.FindAsync(env.PayableB);
-        Assert.NotNull(receivableB);
-        Assert.False(receivableB!.Received);
-        Assert.NotNull(payableB);
-        Assert.False(payableB!.Paid);
+        var projectBReceivables = await cashDb.Receivables
+            .Where(r => r.ProjectId == env.ProjectB)
+            .ToListAsync();
+        var receivableB = Assert.Single(projectBReceivables);
+        Assert.Equal(env.ReceivableB, receivableB.Id);
+        Assert.DoesNotContain(projectBReceivables, r => r.SourceId == deniedSourceId);
+        Assert.False(receivableB.Received);
+        Assert.Null(receivableB.ReceivedDate);
+        Assert.Null(receivableB.ReceivedAmountBase);
+        Assert.Equal(0, receivableB.RowVersion);
+
+        var projectBPayables = await cashDb.Payables
+            .Where(p => p.ProjectId == env.ProjectB)
+            .ToListAsync();
+        var payableB = Assert.Single(projectBPayables);
+        Assert.Equal(env.PayableB, payableB.Id);
+        Assert.False(payableB.Paid);
+        Assert.Null(payableB.PaidDate);
+        Assert.Null(payableB.PaidAmountBase);
+        Assert.Equal(0, payableB.RowVersion);
     }
 
     private static async Task<CashApiEnvironment> CreateEnvironmentAsync(bool includeViewAll = false)

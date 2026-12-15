@@ -6,7 +6,7 @@ using Xunit;
 namespace Construction.Platform.Integration.Tests.Catalog;
 
 /// <summary>
-/// CSH-201: verifies the Cash permission catalogue and Spec 10 §2 role matrix.
+/// CSH-201: verifies the Cash permission catalogue and Spec 10 §10 role matrix.
 /// </summary>
 public sealed class CashPermissionCatalogTests
 {
@@ -28,7 +28,7 @@ public sealed class CashPermissionCatalogTests
     }
 
     [Fact]
-    public void RoleMatrix_Matches_Spec10Section2()
+    public void RoleMatrix_Matches_Spec10Section10()
     {
         var grants = ModulePermissionCatalog.ApplyDefaultRoleGrants(
             MasterRoleTemplates.All,
@@ -60,7 +60,7 @@ public sealed class CashPermissionCatalogTests
             ["cash.forecast.view", "cash.receivable.view"],
             map["contracts_manager"]);
         Assert.Equal(
-            ["cash.payable.update", "cash.payable.view"],
+            ["cash.payable.view"],
             map["procurement_officer"]);
         foreach (var role in new[] { "foreman", "superintendent", "document_controller", "qa_qc_engineer", "safety_officer", "estimator" })
         {
