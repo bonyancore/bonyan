@@ -95,7 +95,14 @@ public static class ModulePermissionCatalog
             ["cost.period.prepare"] = ["tenant_admin", "finance_controller", "cost_qs_engineer"],
             ["cost.period.close"] = ["tenant_admin", "project_manager", "finance_controller"],
             ["cost.period.reopen"] = ["tenant_admin", "finance_controller"],
-            ["cost.ledger.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"]
+            ["cost.ledger.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
+            ["cash.receivable.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller"],
+            ["cash.receivable.create"] = ["tenant_admin", "finance_controller"],
+            ["cash.receivable.update"] = ["tenant_admin", "finance_controller"],
+            ["cash.payable.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller"],
+            ["cash.payable.create"] = ["tenant_admin", "finance_controller"],
+            ["cash.payable.update"] = ["tenant_admin", "finance_controller"],
+            ["cash.forecast.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -304,7 +311,29 @@ public static class ModulePermissionCatalog
             "إعادة فتح فترة التكلفة", "Reopen Cost Periods", "Reopen the latest closed cost period with a reason"),
         new(
             "cost.ledger.view", "cost", "ledger", "view",
-            "عرض دفتر التكلفة", "View Cost Ledger", "View ledger entries and the totals per cost measure")
+            "عرض دفتر التكلفة", "View Cost Ledger", "View ledger entries and the totals per cost measure"),
+        new(
+            "cash.receivable.view", "cash", "receivable", "view",
+            "عرض المستحقات", "View Receivables", "View project cash receivables"),
+        new(
+            "cash.receivable.create", "cash", "receivable", "create",
+            "إنشاء مستحق", "Create Receivables", "Create cash receivable entries"),
+        new(
+            "cash.receivable.update", "cash", "receivable", "update",
+            "تحديث مستحق", "Update Receivables", "Update cash receivable status"),
+        new(
+            "cash.payable.view", "cash", "payable", "view",
+            "عرض المدفوعات", "View Payables", "View project cash payables"),
+        new(
+            "cash.payable.create", "cash", "payable", "create",
+            "إنشاء مدفوع", "Create Payables", "Create cash payable entries"),
+        new(
+            "cash.payable.update", "cash", "payable", "update",
+            "تحديث مدفوع", "Update Payables", "Update cash payable status"),
+        new(
+            "cash.forecast.view", "cash", "forecast", "view",
+            "عرض التوقع النقدي", "View Cash Forecast", "View 13-week cash flow forecast",
+            IsProjectScoped: true)
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(
