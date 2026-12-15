@@ -90,7 +90,6 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
             </Card>
           </Link>
           <Link
-          <Link
             href="/cash/receivables"
             className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -114,6 +113,7 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
               </span>
             </Card>
           </Link>
+          <Link
             href="/units"
             className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
