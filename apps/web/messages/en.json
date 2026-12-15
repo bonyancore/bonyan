@@ -145,9 +145,9 @@
   },
   "dashboard": {
     "kpi": {
-      "contract": "Contract value",
+      "contract": "Committed value",
       "progress": "Overall progress",
-      "cash": "Cash position",
+      "cash": "Paid to date",
       "approvals": "Waiting for approval"
     },
     "note": {

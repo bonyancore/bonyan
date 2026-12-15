@@ -73,7 +73,7 @@ export default function HomePage() {
 
   const data = dashboardQuery.data!;
   const currency = (data.cost?.currency ?? activeProject?.contractCurrency ?? "EGP") as Currency;
-  const contractValue = data.cost?.budget ?? data.cost?.committed ?? 0;
+  const contractValue = data.cost?.committed ?? 0;
   const progressActual = data.actualPct ?? 0;
   const progressPlanned = data.plannedPct ?? 0;
   const cashValue = data.cost?.paid ?? 0;
