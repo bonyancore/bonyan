@@ -154,7 +154,78 @@ public sealed class CashProjectAccessHttpTests
             (await client.GetAsync($"/api/v1/cash/forecast/consolidated?projectIds={env.ProjectA}&projectIds={env.ProjectB}&startWeek={startWeek}")).StatusCode);
     }
 
-    private static async Task<CashApiEnvironment> CreateEnvironmentAsync()
+    [Fact]
+    public async Task ProjectViewAll_AllowsCrossProjectReads_ButDeniesCrossProjectWrites()
+    {
+        using var env = await CreateEnvironmentAsync(includeViewAll: true);
+        var client = env.Client;
+        const string startWeek = "2026-12-12";
+
+        // Lists without projectId include both projects when the user has platform.project.view_all.
+        var receivableList = await client.GetAsync("/api/v1/cash/receivables");
+        Assert.True(receivableList.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)receivableList.StatusCode}: {await receivableList.Content.ReadAsStringAsync()}");
+        using (var doc = JsonDocument.Parse(await receivableList.Content.ReadAsStringAsync()))
+        {
+            var projectIds = doc.RootElement.GetProperty("items").EnumerateArray()
+                .Select(i => i.GetProperty("projectId").GetGuid()).ToHashSet();
+            Assert.Contains(env.ProjectA, projectIds);
+            Assert.Contains(env.ProjectB, projectIds);
+        }
+
+        var payableList = await client.GetAsync("/api/v1/cash/payables");
+        Assert.True(payableList.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)payableList.StatusCode}: {await payableList.Content.ReadAsStringAsync()}");
+        using (var doc = JsonDocument.Parse(await payableList.Content.ReadAsStringAsync()))
+        {
+            var projectIds = doc.RootElement.GetProperty("items").EnumerateArray()
+                .Select(i => i.GetProperty("projectId").GetGuid()).ToHashSet();
+            Assert.Contains(env.ProjectA, projectIds);
+            Assert.Contains(env.ProjectB, projectIds);
+        }
+
+        // Cross-project reads succeed for receivables, payables and both forecast endpoints.
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/receivables?projectId={env.ProjectB}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/receivables/{env.ReceivableB}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/payables?projectId={env.ProjectB}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/payables/{env.PayableB}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/forecast?projectId={env.ProjectB}&startWeek={startWeek}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/forecast/consolidated?projectIds={env.ProjectA}&projectIds={env.ProjectB}&startWeek={startWeek}")).StatusCode);
+
+        // Cross-project writes are still denied even with view_all.
+        var createB = await client.PostAsJsonAsync("/api/v1/cash/receivables", new CreateReceivableRequest(
+            env.ProjectB, "payment_cert", Guid.NewGuid(), 1, new DateOnly(2026, 12, 20),
+            1000m, "SAR", 80, null));
+        Assert.Equal(HttpStatusCode.NotFound, createB.StatusCode);
+
+        var markReceivedB = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/receivables/{env.ReceivableB}/mark-received",
+            new MarkReceivedRequest(new DateOnly(2026, 12, 15), 950m));
+        Assert.Equal(HttpStatusCode.NotFound, markReceivedB.StatusCode);
+
+        var markPaidB = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableB}/mark-paid",
+            new MarkPaidRequest(new DateOnly(2026, 12, 15), 400m));
+        Assert.Equal(HttpStatusCode.NotFound, markPaidB.StatusCode);
+
+        // Denied cross-project writes did not mutate project B rows.
+        using var scope = env.Factory.Services.CreateScope();
+        var cashDb = scope.ServiceProvider.GetRequiredService<CashDbContext>();
+        var receivableB = await cashDb.Receivables.FindAsync(env.ReceivableB);
+        var payableB = await cashDb.Payables.FindAsync(env.PayableB);
+        Assert.NotNull(receivableB);
+        Assert.False(receivableB!.Received);
+        Assert.NotNull(payableB);
+        Assert.False(payableB!.Paid);
+    }
+
+    private static async Task<CashApiEnvironment> CreateEnvironmentAsync(bool includeViewAll = false)
     {
         var dbName = Guid.NewGuid().ToString("N");
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -203,7 +274,10 @@ public sealed class CashProjectAccessHttpTests
                 Role.AudienceInternal, true, now);
             db.Roles.Add(role);
 
-            foreach (var code in CashPermissionCodes)
+            var permissionCodes = includeViewAll
+                ? CashPermissionCodes.Append("platform.project.view_all")
+                : CashPermissionCodes;
+            foreach (var code in permissionCodes)
             {
                 var parts = code.Split('.');
                 var permission = Permission.Create(Guid.NewGuid(), code, parts[0], parts[1], parts[2], code, code, code);
