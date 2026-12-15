@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -49,7 +49,11 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
     { purchaseOrderLineId: string; purchaseOrderLineNo: number; description: string; quantity: number; unitCode: string; unitPrice: number; taxRatePct: number }[]
   >([]);
 
-  if (currentVersion && lines.length === 0 && poId) {
+  const filledForPo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!currentVersion || !poId) return;
+    if (filledForPo.current === poId) return;
+    filledForPo.current = poId;
     setLines(
       currentVersion.lines.map((l) => ({
         purchaseOrderLineId: l.id,
@@ -61,7 +65,7 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
         taxRatePct: l.vatRatePct,
       })),
     );
-  }
+  }, [currentVersion, poId]);
 
   const createMutation = useMutation({
     mutationFn: () =>

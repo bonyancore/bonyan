@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -51,9 +51,11 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
     { purchaseOrderLineId: string; purchaseOrderLineNo: number; deliveredQty: number; acceptedQty: number; rejectedQty: number; unitCode: string; condition: string }[]
   >([]);
 
-  // sync lines when PO changes
-  const syncLines = () => {
-    if (!currentVersion) return;
+  const filledForPo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!currentVersion || !poId) return;
+    if (filledForPo.current === poId) return;
+    filledForPo.current = poId;
     setLines(
       currentVersion.lines.map((l) => ({
         purchaseOrderLineId: l.id,
@@ -65,11 +67,7 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
         condition: "good",
       })),
     );
-  };
-  // trigger sync when poDetail arrives
-  if (currentVersion && lines.length === 0 && poId) {
-    syncLines();
-  }
+  }, [currentVersion, poId]);
 
   const createMutation = useMutation({
     mutationFn: () =>
