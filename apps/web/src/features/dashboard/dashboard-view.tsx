@@ -86,8 +86,8 @@ export default function HomePage() {
   const progressPlanned = data.plannedPct ?? 0;
   const cashValue = data.cost?.paid ?? 0;
   const backlogRows = backlogQuery.data ?? [];
-  const approvalsOpen = backlogQuery.isSuccess ? backlogRows.length : data.tradesAtRisk;
-  const approvalsOverdue = backlogQuery.isSuccess ? backlogRows.filter((r) => r.isOverdue).length : data.tradesLate;
+  const approvalsOpen = backlogQuery.isSuccess ? backlogRows.length : 0;
+  const approvalsOverdue = backlogQuery.isSuccess ? backlogRows.filter((r) => r.isOverdue).length : 0;
 
   const packages = (scorecardQuery.data ?? []).map((row) => ({
     name: row.nameAr ?? row.code ?? row.workPackageId,
@@ -148,9 +148,8 @@ export default function HomePage() {
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Reveal delay={0.2} className="xl:col-span-2">
-          <Card className="flex h-full flex-col gap-5 p-5">
+      <Reveal delay={0.2}>
+        <Card className="flex h-full flex-col gap-5 p-5">
             <div className="flex items-center gap-4">
               <div>
                 <Overline className="mb-0.5">{t("cashFlow.title")}</Overline>
@@ -172,8 +171,7 @@ export default function HomePage() {
               <EmptyState title={t("cashFlow.noData")} />
             )}
           </Card>
-        </Reveal>
-      </div>
+      </Reveal>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Reveal delay={0.3}>

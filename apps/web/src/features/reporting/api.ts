@@ -150,21 +150,3 @@ export async function getReportingExceptionSummary(
   return (res.data as unknown as ReportingExceptionSummary[]) ?? [];
 }
 
-export interface BacklogSummaryRow {
-  key: string;
-  count: number;
-  overdueCount: number;
-  avgWaitHours: number;
-  oldestWaitHours: number;
-}
-
-export async function getApprovalBacklogSummary(
-  params?: { groupBy?: string; projectId?: string },
-  signal?: AbortSignal,
-): Promise<BacklogSummaryRow[]> {
-  const res = await openapiRequest("/api/v1/reporting/approval-backlog/summary", "get", {
-    query: params,
-    signal,
-  });
-  return (res.data as unknown as BacklogSummaryRow[]) ?? [];
-}
