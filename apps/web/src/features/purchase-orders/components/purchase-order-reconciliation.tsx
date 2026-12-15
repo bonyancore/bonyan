@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { ArrowLeft } from "lucide-react";
-import { useQuery, useQueries } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Card, Overline } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
@@ -68,65 +68,59 @@ export function PurchaseOrderReconciliation({ orderId }: { orderId: string }) {
   const siRows = useMemo(() => siQuery.data?.items ?? [], [siQuery.data]);
   const pbRows = useMemo(() => pbQuery.data?.items ?? [], [pbQuery.data]);
 
-  const pbDetails = useQueries({
-    queries: pbRows.map((b) => ({
-      queryKey: tenantQueryKey(tenantId, "payment-batch", b.id),
-      queryFn: ({ signal }: { signal?: AbortSignal }) => getPaymentBatch(b.id, signal),
-      enabled: Boolean(tenantId && b.id),
-      staleTime: 30 * 1000,
-    })),
+  const grDetailQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "goods-receipt-details", orderId, grRows.map((g) => g.id).join(",")),
+    queryFn: ({ signal }) => Promise.all(grRows.map((g) => getGoodsReceipt(g.id, signal))),
+    enabled: Boolean(tenantId && grRows.length > 0),
+    staleTime: 30 * 1000,
   });
+  const grDetailRows = useMemo(() => grDetailQuery.data ?? [], [grDetailQuery.data]);
 
-  const grDetails = useQueries({
-    queries: grRows.map((g) => ({
-      queryKey: tenantQueryKey(tenantId, "goods-receipt", g.id),
-      queryFn: ({ signal }: { signal?: AbortSignal }) => getGoodsReceipt(g.id, signal),
-      enabled: Boolean(tenantId && g.id),
-      staleTime: 30 * 1000,
-    })),
+  const siDetailQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "supplier-invoice-details", orderId, siRows.map((i) => i.id).join(",")),
+    queryFn: ({ signal }) => Promise.all(siRows.map((i) => getSupplierInvoice(i.id, signal))),
+    enabled: Boolean(tenantId && siRows.length > 0),
+    staleTime: 30 * 1000,
   });
+  const siDetailRows = useMemo(() => siDetailQuery.data ?? [], [siDetailQuery.data]);
 
-  const siDetails = useQueries({
-    queries: siRows.map((i) => ({
-      queryKey: tenantQueryKey(tenantId, "supplier-invoice", i.id),
-      queryFn: ({ signal }: { signal?: AbortSignal }) => getSupplierInvoice(i.id, signal),
-      enabled: Boolean(tenantId && i.id),
-      staleTime: 30 * 1000,
-    })),
+  const pbDetailQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "payment-batch-details", orderId, pbRows.map((b) => b.id).join(",")),
+    queryFn: ({ signal }) => Promise.all(pbRows.map((b) => getPaymentBatch(b.id, signal))),
+    enabled: Boolean(tenantId && pbRows.length > 0),
+    staleTime: 30 * 1000,
   });
+  const pbDetailRows = useMemo(() => pbDetailQuery.data ?? [], [pbDetailQuery.data]);
 
   const invoiceIds = useMemo(() => new Set(siRows.map((i) => i.id)), [siRows]);
 
   const receivedByLine = useMemo(() => {
     const map = new Map<string, number>();
-    for (const q of grDetails) {
-      const d = q.data as { lines?: { purchaseOrderLineId: string; acceptedQty?: number; quantity?: number }[] } | undefined;
+    for (const d of grDetailRows) {
       for (const l of d?.lines ?? []) {
         const key = l.purchaseOrderLineId;
         map.set(key, (map.get(key) ?? 0) + (l.acceptedQty ?? 0));
       }
     }
     return map;
-  }, [grDetails]);
+  }, [grDetailRows]);
 
   const invoicedByLine = useMemo(() => {
     const map = new Map<string, number>();
-    for (const q of siDetails) {
-      const d = q.data as { lines?: { purchaseOrderLineId: string; acceptedQty?: number; quantity?: number }[] } | undefined;
+    for (const d of siDetailRows) {
       for (const l of d?.lines ?? []) {
         const key = l.purchaseOrderLineId;
         map.set(key, (map.get(key) ?? 0) + (l.quantity ?? 0));
       }
     }
     return map;
-  }, [siDetails]);
+  }, [siDetailRows]);
 
   const invoicedTotal = useMemo(() => siRows.reduce((s: number, i) => s + (i.totalAmount ?? 0), 0), [siRows]);
 
   const paidTotal = useMemo(() => {
     let total = 0;
-    for (const q of pbDetails) {
-      const d = q.data as { payments?: { allocations?: { invoiceId: string; cashAmount: number }[] }[] } | undefined;
+    for (const d of pbDetailRows) {
       for (const p of d?.payments ?? []) {
         for (const a of p.allocations ?? []) {
           if (invoiceIds.has(a.invoiceId)) total += a.cashAmount ?? 0;
@@ -134,7 +128,7 @@ export function PurchaseOrderReconciliation({ orderId }: { orderId: string }) {
       }
     }
     return total;
-  }, [pbDetails, invoiceIds]);
+  }, [pbDetailRows, invoiceIds]);
 
   // payment batches list returns summary without payments/allocations. So paidTotal will be 0 from summary.
   // Need detail fetch for allocations. We'll fetch details for each batch.

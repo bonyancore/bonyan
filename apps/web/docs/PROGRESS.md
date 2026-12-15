@@ -102,6 +102,7 @@ Checklist of tasks from `last-base.md`. `[x]` = done, `[ ]` = open.
 - [x] Purchase-order register.
 - [x] Draft editor, version history, approval status, issue workflow, amendment, cancellation, supplier/project context.
 - [x] Respect If-Match and backend lifecycle rules.
+- [x] Reconciliation view (quantities and money across PO/GR/invoice/payment).
 
 ### 8.3 Goods Receipts
 - [x] Register (list) wired for the active project, with pagination, status filter (where supported), and search.
