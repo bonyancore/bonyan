@@ -8,6 +8,7 @@ import { InfoBanner } from "@/components/ui/info-banner";
 import { Link } from "@/i18n/navigation";
 import { systemTabs } from "@/config/navigation";
 import { ApprovalsPolicies } from "@/features/approvals/approvals-policies";
+import { ApprovalsQueue } from "@/features/approvals/approvals-queue";
 import { AuditLogAdmin } from "@/features/audit/audit-log-admin";
 import { RequirePermission } from "@/features/auth/guard";
 import { NotificationsInbox } from "@/features/notifications/notifications-inbox";
@@ -40,7 +41,10 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
   if (tab.slug === "approvals") {
     return (
       <RequirePermission permission={tab.permission!}>
-        <ApprovalsPolicies />
+        <div className="space-y-6">
+          <ApprovalsQueue />
+          <ApprovalsPolicies />
+        </div>
       </RequirePermission>
     );
   }
@@ -110,6 +114,14 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
               <span className="flex flex-col gap-1">
                 <span className="font-semibold text-foreground">{t("costPeriodsLink")}</span>
                 <span className="text-caption text-muted-foreground">{t("costPeriodsHint")}</span>
+            href="/cost/ledger"
+            className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Card className="flex h-full items-start gap-3 p-5 transition-shadow hover:shadow-hover">
+              <Layers className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <span className="flex flex-col gap-1">
+                <span className="font-semibold text-foreground">{t("costLedgerLink")}</span>
+                <span className="text-caption text-muted-foreground">{t("costLedgerHint")}</span>
               </span>
             </Card>
           </Link>

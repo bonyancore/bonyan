@@ -65,6 +65,18 @@ describe("policy-sentence", () => {
     ).toBe("Purchase orders up to 100,000");
   });
 
+  it("labels the module-qualified purchase-order record type", () => {
+    expect(
+      formatPolicyTitle({
+        recordType: "procurement.purchase_order",
+        minAmount: 0,
+        maxAmount: 100000,
+        locale: "en",
+        t: tEn,
+      }),
+    ).toBe("Purchase orders up to 100,000");
+  });
+
   it("formats Arabic and English sentences for 0, 1, and n steps", () => {
     expect(formatPolicySentence([], "ar", tAr)).toBe("عدد الخطوات لم يُحسم بعد.");
     expect(formatPolicySentence([], "en", tEn)).toBe("Approval steps not set yet.");
