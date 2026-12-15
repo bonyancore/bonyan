@@ -40,18 +40,11 @@ export interface Payable {
   rowVersion: number;
 }
 
-export interface ReceivableList { items: Receivable[]; hasMore: boolean; }
-export interface PayableList { items: Payable[]; hasMore: boolean; }
-
 export function listReceivables(params: { projectId?: string; receivedOnly?: boolean; pageSize?: number }, signal?: AbortSignal) {
   return openapiRequest("/api/v1/cash/receivables", "get", {
     query: { projectId: params.projectId, receivedOnly: params.receivedOnly, pageSize: params.pageSize ?? 50 } as never,
     signal,
   });
-}
-
-export function getReceivable(id: string, signal?: AbortSignal) {
-  return openapiRequest("/api/v1/cash/receivables/{id}", "get", { pathParams: { id }, signal });
 }
 
 export function markReceivableReceived(id: string, receivedDate: string, receivedAmountBase: number, signal?: AbortSignal) {
@@ -67,10 +60,6 @@ export function listPayables(params: { projectId?: string; paidOnly?: boolean; p
     query: { projectId: params.projectId, paidOnly: params.paidOnly, pageSize: params.pageSize ?? 50 } as never,
     signal,
   });
-}
-
-export function getPayable(id: string, signal?: AbortSignal) {
-  return openapiRequest("/api/v1/cash/payables/{id}", "get", { pathParams: { id }, signal });
 }
 
 export function markPayablePaid(id: string, paidDate: string, paidAmountBase: number, signal?: AbortSignal) {
