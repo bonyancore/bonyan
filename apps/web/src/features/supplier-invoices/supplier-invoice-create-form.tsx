@@ -15,6 +15,7 @@ import { listPurchaseOrders, getPurchaseOrder } from "@/features/purchase-orders
 import { createSupplierInvoice } from "./api";
 
 export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
+  const t = useTranslations("procurementHome");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
@@ -90,7 +91,7 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
     <div className="space-y-4">
       {error ? <InfoBanner tone="danger">{error}</InfoBanner> : null}
       <Card className="space-y-3 p-4">
-        <Field label="Purchase order">
+        <Field label={t("purchaseOrder")}>
           <select
             className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
             value={poId}
@@ -107,23 +108,23 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
             ))}
           </select>
         </Field>
-        <Field label="Supplier invoice number">
+        <Field label={t("supplierInvoiceNumber")}>
           <Input value={supplierInvoiceNumber} onChange={(e) => setSupplierInvoiceNumber(e.target.value)} />
         </Field>
-        <Field label="Invoice date">
+        <Field label={t("invoiceDate")}>
           <Input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
         </Field>
-        <Field label="Deduction amount">
+        <Field label={t("deductionAmount")}>
           <Input type="number" value={deductionAmount} onChange={(e) => setDeductionAmount(Number(e.target.value))} />
         </Field>
-        <Field label="Comment">
+        <Field label={t("comment")}>
           <Input value={comment} onChange={(e) => setComment(e.target.value)} />
         </Field>
       </Card>
 
       {lines.length > 0 ? (
         <Card className="space-y-2 p-4">
-          <p className="text-ui font-medium">Lines</p>
+          <p className="text-ui font-medium">{t("lines")}</p>
           {lines.map((l, idx) => (
             <div key={idx} className="grid grid-cols-4 gap-2">
               <Input
@@ -133,7 +134,7 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
                   const v = Number(e.target.value);
                   setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, quantity: v } : x)));
                 }}
-                placeholder="Qty"
+                placeholder={t("qty")}
               />
               <Input
                 value={l.unitCode}
@@ -141,7 +142,7 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
                   const v = e.target.value;
                   setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, unitCode: v } : x)));
                 }}
-                placeholder="Unit"
+                placeholder={t("unit")}
               />
               <Input
                 type="number"
@@ -150,7 +151,7 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
                   const v = Number(e.target.value);
                   setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, unitPrice: v } : x)));
                 }}
-                placeholder="Unit price"
+                placeholder={t("unitPrice")}
               />
               <Input
                 type="number"
@@ -159,7 +160,7 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
                   const v = Number(e.target.value);
                   setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, taxRatePct: v } : x)));
                 }}
-                placeholder="Tax %"
+                placeholder={t("taxPct")}
               />
             </div>
           ))}

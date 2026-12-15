@@ -15,6 +15,7 @@ import { listPurchaseOrders, getPurchaseOrder } from "@/features/purchase-orders
 import { createGoodsReceipt } from "./api";
 
 export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
+  const t = useTranslations("procurementHome");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
@@ -93,7 +94,7 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
     <div className="space-y-4">
       {error ? <InfoBanner tone="danger">{error}</InfoBanner> : null}
       <Card className="space-y-3 p-4">
-        <Field label="Purchase order">
+        <Field label={t("purchaseOrder")}>
           <select
             className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
             value={poId}
@@ -110,23 +111,23 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
             ))}
           </select>
         </Field>
-        <Field label="Receipt date">
+        <Field label={t("receiptDate")}>
           <Input type="date" value={receiptDate} onChange={(e) => setReceiptDate(e.target.value)} />
         </Field>
-        <Field label="Delivery note no.">
+        <Field label={t("deliveryNoteNo")}>
           <Input value={deliveryNoteNo} onChange={(e) => setDeliveryNoteNo(e.target.value)} />
         </Field>
-        <Field label="Vehicle ref">
+        <Field label={t("vehicleRef")}>
           <Input value={vehicleRef} onChange={(e) => setVehicleRef(e.target.value)} />
         </Field>
-        <Field label="Comment">
+        <Field label={t("comment")}>
           <Input value={comment} onChange={(e) => setComment(e.target.value)} />
         </Field>
       </Card>
 
       {lines.length > 0 ? (
         <Card className="space-y-2 p-4">
-          <p className="text-ui font-medium">Lines</p>
+          <p className="text-ui font-medium">{t("lines")}</p>
           {lines.map((l, idx) => (
             <div key={idx} className="grid grid-cols-5 gap-2">
               <Input
@@ -136,7 +137,7 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
                   const v = Number(e.target.value);
                   setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, deliveredQty: v } : x)));
                 }}
-                placeholder="Delivered"
+                placeholder={t("delivered")}
               />
               <Input
                 type="number"
@@ -145,7 +146,7 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
                   const v = Number(e.target.value);
                   setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, acceptedQty: v } : x)));
                 }}
-                placeholder="Accepted"
+                placeholder={t("accepted")}
               />
               <Input
                 type="number"
@@ -154,7 +155,7 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
                   const v = Number(e.target.value);
                   setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, rejectedQty: v } : x)));
                 }}
-                placeholder="Rejected"
+                placeholder={t("rejected")}
               />
               <Input
                 value={l.unitCode}
@@ -162,7 +163,7 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
                   const v = e.target.value;
                   setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, unitCode: v } : x)));
                 }}
-                placeholder="Unit"
+                placeholder={t("unit")}
               />
               <Input
                 value={l.condition}
@@ -170,7 +171,7 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
                   const v = e.target.value;
                   setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, condition: v } : x)));
                 }}
-                placeholder="Condition"
+                placeholder={t("condition")}
               />
             </div>
           ))}

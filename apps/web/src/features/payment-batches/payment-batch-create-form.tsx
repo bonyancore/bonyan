@@ -16,6 +16,7 @@ import { listSupplierInvoices } from "../supplier-invoices/api";
 import { createPaymentBatch } from "./api";
 
 export function PaymentBatchCreateForm({ onDone }: { onDone: () => void }) {
+  const t = useTranslations("procurementHome");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
@@ -73,10 +74,10 @@ export function PaymentBatchCreateForm({ onDone }: { onDone: () => void }) {
     <div className="space-y-4">
       {error ? <InfoBanner tone="danger">{error}</InfoBanner> : null}
       <Card className="space-y-3 p-4">
-        <Field label="Currency">
+        <Field label={t("currency")}>
           <Input value={currency} onChange={(e) => setCurrency(e.target.value)} />
         </Field>
-        <Field label="Supplier">
+        <Field label={t("supplier")}>
           <select
             className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
             value={supplierId}
@@ -90,13 +91,13 @@ export function PaymentBatchCreateForm({ onDone }: { onDone: () => void }) {
             ))}
           </select>
         </Field>
-        <Field label="Scheduled date">
+        <Field label={t("scheduledDate")}>
           <Input type="date" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} />
         </Field>
-        <Field label="Method">
+        <Field label={t("method")}>
           <Input value={method} onChange={(e) => setMethod(e.target.value)} />
         </Field>
-        <Field label="Invoice">
+        <Field label={t("invoice")}>
           <select
             className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
             value={invoiceId}
@@ -110,7 +111,7 @@ export function PaymentBatchCreateForm({ onDone }: { onDone: () => void }) {
             ))}
           </select>
         </Field>
-        <Field label="Cash amount">
+        <Field label={t("cashAmount")}>
           <Input type="number" value={cashAmount} onChange={(e) => setCashAmount(Number(e.target.value))} />
         </Field>
       </Card>
