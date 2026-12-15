@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { Building2, ShoppingCart } from "lucide-react";
+import { Building2, CreditCard, FileText, PackageCheck, ShoppingCart } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/shell/page-header";
 import { ProcurementNav } from "@/features/purchase-orders/components/procurement-nav";
@@ -30,6 +30,27 @@ export default async function ProcurementPage() {
             <Building2 className="h-5 w-5 text-primary" aria-hidden />
             <h2 className="text-h2 text-foreground">{ts("title")}</h2>
             <p className="text-caption text-muted-foreground">{ts("subtitle")}</p>
+          </Card>
+        </Link>
+        <Link href="/procurement/goods-receipts" className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <Card className="flex h-full flex-col gap-2 p-5 transition-colors hover:bg-hover">
+            <PackageCheck className="h-5 w-5 text-primary" aria-hidden />
+            <h2 className="text-h2 text-foreground">{t("goodsReceiptsTitle")}</h2>
+            <p className="text-caption text-muted-foreground">{t("goodsReceiptsBody")}</p>
+          </Card>
+        </Link>
+        <Link href="/procurement/supplier-invoices" className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <Card className="flex h-full flex-col gap-2 p-5 transition-colors hover:bg-hover">
+            <FileText className="h-5 w-5 text-primary" aria-hidden />
+            <h2 className="text-h2 text-foreground">{t("supplierInvoicesTitle")}</h2>
+            <p className="text-caption text-muted-foreground">{t("supplierInvoicesBody")}</p>
+          </Card>
+        </Link>
+        <Link href="/procurement/payment-batches" className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <Card className="flex h-full flex-col gap-2 p-5 transition-colors hover:bg-hover">
+            <CreditCard className="h-5 w-5 text-primary" aria-hidden />
+            <h2 className="text-h2 text-foreground">{t("paymentBatchesTitle")}</h2>
+            <p className="text-caption text-muted-foreground">{t("paymentBatchesBody")}</p>
           </Card>
         </Link>
       </div>

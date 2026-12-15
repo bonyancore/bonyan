@@ -1,0 +1,98 @@
+import { openapiRequest } from "@/lib/api/openapi";
+
+export interface PaymentBatchSummary {
+  id: string;
+  batchNumber: string;
+  projectId: string;
+  currency: string;
+  status: string;
+  totalAmount: number;
+}
+
+export interface PaymentSummary {
+  id: string;
+  paymentNumber: string | null;
+  supplierId: string;
+  scheduledDate: string;
+  amount: number;
+  currency: string;
+  method: string;
+  status: string;
+  executedDate: string | null;
+  failureReason: string | null;
+  reversalReason: string | null;
+}
+
+export interface PaymentBatchDetail extends PaymentBatchSummary {
+  payments: PaymentSummary[];
+}
+
+export interface PaymentBatchListPage {
+  items: PaymentBatchSummary[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export async function listPaymentBatches(
+  params: { projectId: string; status?: string; page?: number; pageSize?: number },
+  signal?: AbortSignal,
+): Promise<PaymentBatchListPage> {
+  const res = await openapiRequest("/api/v1/procurement/payment-batches", "get", {
+    query: params,
+    signal,
+  });
+  const data = (res.data as unknown as PaymentBatchListPage) ?? { items: [], page: 1, pageSize: 50, totalCount: 0 };
+  return data;
+}
+
+export async function submitPaymentBatch(id: string): Promise<PaymentBatchSummary> {
+  const res = await openapiRequest("/api/v1/procurement/payment-batches/{id}/submit", "post", {
+    pathParams: { id },
+  });
+  return res.data as unknown as PaymentBatchSummary;
+}
+
+export async function releasePaymentBatch(id: string): Promise<PaymentBatchSummary> {
+  const res = await openapiRequest("/api/v1/procurement/payment-batches/{id}/release", "post", {
+    pathParams: { id },
+  });
+  return res.data as unknown as PaymentBatchSummary;
+}
+
+export async function getPaymentBatch(id: string, signal?: AbortSignal): Promise<PaymentBatchDetail> {
+  const res = await openapiRequest("/api/v1/procurement/payment-batches/{id}", "get", {
+    pathParams: { id },
+    signal,
+  });
+  return res.data as unknown as PaymentBatchDetail;
+}
+
+export async function executePayment(
+  batchId: string,
+  paymentId: string,
+  executedDate: string,
+  bankReference?: string,
+): Promise<PaymentBatchDetail> {
+  const res = await openapiRequest("/api/v1/procurement/payment-batches/{id}/payments/{paymentId}/execute", "post", {
+    pathParams: { id: batchId, paymentId },
+    body: { executedDate, bankReference: bankReference ?? null },
+  });
+  return res.data as unknown as PaymentBatchDetail;
+}
+
+export async function failPayment(batchId: string, paymentId: string, reason: string): Promise<PaymentBatchDetail> {
+  const res = await openapiRequest("/api/v1/procurement/payment-batches/{id}/payments/{paymentId}/fail", "post", {
+    pathParams: { id: batchId, paymentId },
+    body: { reason },
+  });
+  return res.data as unknown as PaymentBatchDetail;
+}
+
+export async function reversePayment(batchId: string, paymentId: string, reason: string): Promise<PaymentBatchDetail> {
+  const res = await openapiRequest("/api/v1/procurement/payment-batches/{id}/payments/{paymentId}/reverse", "post", {
+    pathParams: { id: batchId, paymentId },
+    body: { reason },
+  });
+  return res.data as unknown as PaymentBatchDetail;
+}

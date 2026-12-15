@@ -13,10 +13,11 @@ export default function SystemPage() {
     if (isLoading) return;
     const firstAllowed = systemTabs.find(
       (tab) =>
-        !tab.permission ||
-        (Array.isArray(tab.permission)
-          ? tab.permission.some((p) => can(p as string))
-          : can(tab.permission as string)),
+        !tab.hidden &&
+        (!tab.permission ||
+          (Array.isArray(tab.permission)
+            ? tab.permission.some((p) => can(p as string))
+            : can(tab.permission as string))),
     );
     router.replace(`/system/${firstAllowed?.slug ?? "notifications"}`);
   }, [isLoading, can, router]);

@@ -40,6 +40,7 @@ export interface SystemTabConfig {
   slug: string;
   key: "roles" | "approvals" | "automation" | "masterData" | "notifications" | "users" | "audit";
   permission?: PermissionCode | readonly PermissionCode[];
+  hidden?: boolean;
 }
 
 export const systemTabs: readonly SystemTabConfig[] = [
@@ -50,8 +51,8 @@ export const systemTabs: readonly SystemTabConfig[] = [
     PERMISSIONS.APPROVAL_VIEW_ALL,
     PERMISSIONS.REPORTING_APPROVAL_BACKLOG_VIEW,
   ] },
-  { slug: "automation", key: "automation" },
   { slug: "master-data", key: "masterData" },
+  { slug: "automation", key: "automation", hidden: true },
   { slug: "notifications", key: "notifications" },
   { slug: "users", key: "users", permission: PERMISSIONS.USER_VIEW },
   { slug: "audit", key: "audit", permission: PERMISSIONS.AUDIT_VIEW },

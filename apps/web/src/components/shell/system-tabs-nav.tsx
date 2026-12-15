@@ -10,6 +10,7 @@ export function SystemTabsNav() {
   const { can } = useAuth();
 
   const items = systemTabs
+    .filter((tab) => !tab.hidden)
     .filter((tab) =>
       !tab.permission ||
       (Array.isArray(tab.permission)
