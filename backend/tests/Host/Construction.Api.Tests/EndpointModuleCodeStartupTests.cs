@@ -128,6 +128,7 @@ public sealed class EndpointModuleCodeStartupTests
         Assert.Contains(jobs, j => j.ModuleCode == "platform");
         Assert.Contains(jobs, j => j.JobType.Name == "ExceptionEvaluationJob" && j.ModuleCode == "reporting_basic");
         Assert.Contains(jobs, j => j.JobType.Name == "CashForecastRefreshJob" && j.ModuleCode == "cash");
+        Assert.Contains(jobs, j => j.JobType.Name == "CashForecastDirtyRefreshJob" && j.ModuleCode == "cash");
     }
 
     [Fact]

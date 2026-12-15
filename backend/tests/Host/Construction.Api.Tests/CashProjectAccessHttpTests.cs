@@ -118,6 +118,41 @@ public sealed class CashProjectAccessHttpTests
     }
 
     [Fact]
+    public async Task CreateReceivable_WithSameIdempotencyKey_ReplaysAndInsertsOnce()
+    {
+        using var env = await CreateEnvironmentAsync();
+        var client = env.Client;
+        var sourceId = Guid.NewGuid();
+        var body = new CreateReceivableRequest(
+            env.ProjectA, "payment_cert", sourceId, 1, new DateOnly(2026, 12, 20),
+            1000m, "SAR", 80, "idempotent create");
+        const string key = "receivable-create-replay-001";
+
+        async Task<HttpResponseMessage> SendAsync()
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/cash/receivables")
+            {
+                Content = JsonContent.Create(body)
+            };
+            request.Headers.Add("Idempotency-Key", key);
+            return await client.SendAsync(request);
+        }
+
+        var first = await SendAsync();
+        Assert.True(first.StatusCode == HttpStatusCode.Created,
+            $"Expected 201 but got {(int)first.StatusCode}: {await first.Content.ReadAsStringAsync()}");
+
+        var second = await SendAsync();
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        Assert.True(second.Headers.TryGetValues("Idempotent-Replay", out var replay));
+        Assert.Equal("true", Assert.Single(replay));
+
+        using var scope = env.Factory.Services.CreateScope();
+        var cashDb = scope.ServiceProvider.GetRequiredService<CashDbContext>();
+        Assert.Single(await cashDb.Receivables.Where(r => r.SourceId == sourceId).ToListAsync());
+    }
+
+    [Fact]
     public async Task PayableEndpoints_FilterList_AllowMemberProject_AndDenyCrossProject()
     {
         using var env = await CreateEnvironmentAsync();

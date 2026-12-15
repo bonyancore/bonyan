@@ -43,6 +43,7 @@ public static class CashInfrastructureRegistration
         services.AddScoped<IReceivableRepository, ReceivableRepository>();
         services.AddScoped<IPayableRepository, PayableRepository>();
         services.AddScoped<IForecastDirtyTracker, ForecastDirtyTracker>();
+        services.AddScoped<IForecastDirtyRepository, ForecastDirtyRepository>();
         services.AddScoped<ICashQuery, CashQueryService>();
         services.AddScoped<ICashForecastProjectDirectory, CashForecastProjectDirectory>();
         services.AddScoped<IForecastSettingsRepository, ForecastSettingsRepository>();

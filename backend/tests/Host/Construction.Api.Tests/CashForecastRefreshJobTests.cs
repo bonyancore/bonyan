@@ -63,8 +63,43 @@ public sealed class CashForecastRefreshJobTests
         Assert.Empty(forecast.Calls);
     }
 
+    [Fact]
+    public async Task DirtyRefreshJob_PaginatesDueSignals_DebouncesBy60Seconds_AndIsolatesFailures()
+    {
+        var projectIds = Enumerable.Range(0, 105).Select(_ => Guid.NewGuid()).ToList();
+        var failing = projectIds[0];
+        var dirtySince = new DateTimeOffset(2026, 12, 14, 8, 58, 0, TimeSpan.Zero);
+        var items = projectIds.Select((id, index) =>
+            new Construction.Cash.Core.Application.Ports.ForecastDirtyItem(
+                id, dirtySince.AddMilliseconds(index), "payable.paid", 1)).ToList();
+        var dirtyRepository = new FakeDirtyRepository(items);
+        var forecast = new FakeForecast(failing);
+        using var provider = BuildWorkerProvider(
+            new FakeDirectory([]), forecast, dirtyRepository);
+
+        var job = provider.GetServices<IJob>().Single(j => j.JobName == "cash_forecast_dirty_refresh");
+        Assert.Equal("cash", job.ModuleCode);
+        Assert.Equal("* * * * *", job.Cron);
+
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero)); // Monday
+        var context = new JobContext(new TenantId(Guid.NewGuid()), Guid.NewGuid(), clock);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => job.RunAsync(context, default));
+        Assert.Contains("1 failed", ex.Message);
+
+        Assert.Equal(105, forecast.DirtyCalls.Count);
+        Assert.True(dirtyRepository.Skips.Count >= 2);
+        Assert.All(forecast.DirtyCalls, c =>
+        {
+            Assert.Equal(clock.UtcNow.AddSeconds(-60), c.DueBefore);
+            Assert.Equal(new DateOnly(2026, 12, 12), c.StartWeek); // Saturday before Monday
+            Assert.Equal(1, c.Version);
+        });
+    }
+
     private static ServiceProvider BuildWorkerProvider(
-        ICashForecastProjectDirectory directory, ICashForecastService forecast)
+        ICashForecastProjectDirectory directory, ICashForecastService forecast,
+        Construction.Cash.Core.Application.Ports.IForecastDirtyRepository? dirtyRepository = null)
     {
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -87,6 +122,11 @@ public sealed class CashForecastRefreshJobTests
         services.RemoveAll<ICashForecastService>();
         services.AddScoped(_ => directory);
         services.AddScoped(_ => forecast);
+        if (dirtyRepository is not null)
+        {
+            services.RemoveAll<Construction.Cash.Core.Application.Ports.IForecastDirtyRepository>();
+            services.AddScoped(_ => dirtyRepository);
+        }
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
@@ -103,9 +143,44 @@ public sealed class CashForecastRefreshJobTests
         }
     }
 
+    private sealed class FakeDirtyRepository(
+        IReadOnlyList<Construction.Cash.Core.Application.Ports.ForecastDirtyItem> items)
+        : Construction.Cash.Core.Application.Ports.IForecastDirtyRepository
+    {
+        public List<int> Skips { get; } = [];
+
+        public Task<IReadOnlyList<Construction.Cash.Core.Application.Ports.ForecastDirtyItem>> GetDueAsync(
+            Guid tenantId, DateTimeOffset dueBefore, DateTimeOffset? afterDirtySince, Guid? afterProjectId,
+            int take, CancellationToken ct = default)
+        {
+            var filtered = items
+                .Where(i => i.DirtySince <= dueBefore)
+                .Where(i => !afterDirtySince.HasValue || !afterProjectId.HasValue
+                    || i.DirtySince > afterDirtySince.Value
+                    || (i.DirtySince == afterDirtySince.Value
+                        && i.ProjectId.CompareTo(afterProjectId.Value) > 0))
+                .OrderBy(i => i.DirtySince).ThenBy(i => i.ProjectId)
+                .ToList();
+            Skips.Add(filtered.Count);
+            return Task.FromResult<IReadOnlyList<Construction.Cash.Core.Application.Ports.ForecastDirtyItem>>(
+                filtered.Take(take).ToList());
+        }
+    }
+
     private sealed class FakeForecast(Guid failingProjectId) : ICashForecastService
     {
         public List<(Guid ProjectId, DateOnly StartWeek, int Weeks, decimal FloorAmount)> Calls { get; } = [];
+        public List<(Guid ProjectId, DateOnly StartWeek, DateTimeOffset DueBefore, long Version)> DirtyCalls { get; } = [];
+
+        public Task<bool> RefreshDirtyForecastAsync(
+            Guid tenantId, Guid projectId, DateOnly startWeek, int weeks, decimal floorAmount,
+            DateTimeOffset dueBefore, long expectedDirtyVersion, CancellationToken ct = default)
+        {
+            DirtyCalls.Add((projectId, startWeek, dueBefore, expectedDirtyVersion));
+            if (projectId == failingProjectId)
+                throw new InvalidOperationException("Simulated project failure.");
+            return Task.FromResult(true);
+        }
 
         public Task<CashForecastView> RefreshForecastAsync(
             Guid tenantId, Guid projectId, DateOnly startWeek, int weeks = 13,

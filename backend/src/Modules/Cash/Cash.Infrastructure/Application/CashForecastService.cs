@@ -69,9 +69,64 @@ public sealed class CashForecastService(
                 .ConfigureAwait(false);
 
             PublishForecastEvents(tenantId, projectId, startWeek, floorAmount, view);
+
+            // A full refresh covers any pending change signal, so remove the dirty marker in the
+            // same transaction.
+            var pendingDirty = await db.ForecastDirtyStates
+                .FirstOrDefaultAsync(d => d.TenantId == tenantId && d.ProjectId == projectId, ct)
+                .ConfigureAwait(false);
+            if (pendingDirty is not null)
+            {
+                db.ForecastDirtyStates.Remove(pendingDirty);
+            }
+
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
             return view;
+        }
+        catch
+        {
+            await tx.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    public async Task<bool> RefreshDirtyForecastAsync(
+        Guid tenantId,
+        Guid projectId,
+        DateOnly startWeek,
+        int weeks,
+        decimal floorAmount,
+        DateTimeOffset dueBefore,
+        long expectedDirtyVersion,
+        CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var lockKey = $"cash.forecast.refresh:{tenantId:N}:{projectId:N}";
+            await db.Database.ExecuteSqlRawAsync(
+                "SELECT pg_advisory_xact_lock(hashtext({0}))", [lockKey], ct).ConfigureAwait(false);
+
+            var dirty = await db.ForecastDirtyStates
+                .FirstOrDefaultAsync(d => d.TenantId == tenantId
+                    && d.ProjectId == projectId
+                    && d.Version == expectedDirtyVersion
+                    && d.DirtySince <= dueBefore, ct)
+                .ConfigureAwait(false);
+            if (dirty is null)
+            {
+                await tx.RollbackAsync(ct).ConfigureAwait(false);
+                return false;
+            }
+
+            var view = await BuildViewAsync(tenantId, projectId, startWeek, weeks, floorAmount, ct)
+                .ConfigureAwait(false);
+            PublishForecastEvents(tenantId, projectId, startWeek, floorAmount, view);
+            db.ForecastDirtyStates.Remove(dirty);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+            return true;
         }
         catch
         {

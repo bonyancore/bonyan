@@ -49,6 +49,7 @@ internal static class AppModules
         if (modules.Cash)
         {
             services.AddSingleton<IJob, CashForecastRefreshJob>();
+            services.AddSingleton<IJob, CashForecastDirtyRefreshJob>();
         }
 
         return services;

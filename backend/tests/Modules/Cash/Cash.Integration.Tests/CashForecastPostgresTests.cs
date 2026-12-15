@@ -291,6 +291,88 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
     }
 
     [CashPostgresFact]
+    public async Task DirtyRefresh_WaitsForDebounce_RefreshesOnce_AndClearsDirtyMarker()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        await SeedAsync(tenantId, projectId, receivableAmount: 5_000m, payableAmount: 0m);
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var tracker = new ForecastDirtyTracker(db);
+            await tracker.MarkDirtyAsync(tenantId, projectId, "receivable.created", Clock.UtcNow);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+
+            // 60-second debounce not elapsed yet: skip without writing events or clearing the marker.
+            Assert.False(await service.RefreshDirtyForecastAsync(
+                tenantId, projectId, StartWeek, 13, 0m,
+                dueBefore: Clock.UtcNow.AddSeconds(-60), expectedDirtyVersion: 1));
+        }
+
+        Assert.Equal(0, await CountOutboxAsync(tenantId));
+        Assert.Equal(1, await CountDirtyAsync(tenantId));
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+
+            Assert.True(await service.RefreshDirtyForecastAsync(
+                tenantId, projectId, StartWeek, 13, 0m,
+                dueBefore: Clock.UtcNow, expectedDirtyVersion: 1));
+
+            // Repeating with the already-consumed marker is a no-op (idempotent, no duplicate events).
+            Assert.False(await service.RefreshDirtyForecastAsync(
+                tenantId, projectId, StartWeek, 13, 0m,
+                dueBefore: Clock.UtcNow, expectedDirtyVersion: 1));
+        }
+
+        Assert.Equal(1, await CountOutboxByTypeAsync(tenantId, "cash.forecast.refreshed.v1"));
+        Assert.Equal(0, await CountDirtyAsync(tenantId));
+    }
+
+    [CashPostgresFact]
+    public async Task DirtyTracker_MultipleChangesResetDebounceAndIncrementVersion()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var later = Clock.UtcNow.AddSeconds(30);
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var tracker = new ForecastDirtyTracker(db);
+            await tracker.MarkDirtyAsync(tenantId, projectId, "receivable.created", Clock.UtcNow);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var tracker = new ForecastDirtyTracker(db);
+            await tracker.MarkDirtyAsync(tenantId, projectId, "payable.paid", later);
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = CreateDb(tenantId);
+        var state = Assert.Single(await check.ForecastDirtyStates
+            .Where(d => d.TenantId == tenantId && d.ProjectId == projectId).ToListAsync());
+        Assert.Equal(2, state.Version);
+        Assert.Equal("payable.paid", state.Reason);
+        Assert.Equal(later, state.DirtySince);
+        var dueRepository = new ForecastDirtyRepository(check);
+        Assert.Single(await dueRepository.GetDueAsync(tenantId, dueBefore: later, null, null, 10));
+        Assert.Empty(await dueRepository.GetDueAsync(
+            tenantId, dueBefore: later.AddSeconds(-1), null, null, 10));
+    }
+
+    [CashPostgresFact]
     public async Task ForecastSettings_Upsert_UpdatesExistingRowAndEnforcesTenantIsolation()
     {
         if (!fixture.Enabled) return;
@@ -363,6 +445,16 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT COUNT(*) FROM platform.outbox WHERE tenant_id = @t;";
+        cmd.Parameters.AddWithValue("t", tenantId);
+        return (long)(await cmd.ExecuteScalarAsync())!;
+    }
+
+    private async Task<long> CountDirtyAsync(Guid tenantId)
+    {
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM cash.forecast_dirty_state WHERE tenant_id = @t;";
         cmd.Parameters.AddWithValue("t", tenantId);
         return (long)(await cmd.ExecuteScalarAsync())!;
     }

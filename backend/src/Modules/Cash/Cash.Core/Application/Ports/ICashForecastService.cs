@@ -26,6 +26,22 @@ public interface ICashForecastService
         decimal floorAmount = 0,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// CSH-202 debounced dirty refresh: inside the same transaction and advisory lock, recomputes
+    /// and publishes only when the dirty marker still has <paramref name="expectedDirtyVersion"/>,
+    /// is due (<c>DirtySince &lt;= dueBefore</c>), then removes the marker. Returns false when the
+    /// work is skipped so repeated or concurrent runs do not publish duplicate events.
+    /// </summary>
+    Task<bool> RefreshDirtyForecastAsync(
+        Guid tenantId,
+        Guid projectId,
+        DateOnly startWeek,
+        int weeks,
+        decimal floorAmount,
+        DateTimeOffset dueBefore,
+        long expectedDirtyVersion,
+        CancellationToken ct = default);
+
     Task<ConsolidatedForecastView> GetConsolidatedForecastAsync(
         Guid tenantId,
         IReadOnlyList<Guid> projectIds,
