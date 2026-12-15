@@ -15,6 +15,7 @@ import {
   listReportingExceptions,
   acknowledgeReportingException,
   dismissReportingException,
+  snoozeReportingException,
   type ReportingException,
 } from "./api";
 
@@ -29,6 +30,9 @@ export function ReportingExceptionsList() {
   const canDismiss = useCan(PERMISSIONS.REPORTING_EXCEPTION_DISMISS);
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [snoozingId, setSnoozingId] = useState<string | null>(null);
+  const [snoozeUntil, setSnoozeUntil] = useState<string>("");
+  const [snoozeReason, setSnoozeReason] = useState<string>("");
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: tenantQueryKey(tenantId, "reporting-exceptions"),
@@ -55,12 +59,25 @@ export function ReportingExceptionsList() {
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
+  const snoozeMutation = useMutation({
+    mutationFn: (e: ReportingException) => {
+      const until = snoozeUntil || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      return snoozeReportingException(e.id, e.rowVersion, until, snoozeReason || undefined);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "reporting-exceptions") });
+      setActionError(null);
+      setSnoozingId(null);
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
   const rows: ReportingException[] = data ?? [];
 
   const titleOf = (e: ReportingException) =>
     locale === "ar" ? e.titleAr : e.titleEn;
 
-  const busy = ackMutation.isPending || dismissMutation.isPending;
+  const busy = ackMutation.isPending || dismissMutation.isPending || snoozeMutation.isPending;
 
   return (
     <>
@@ -113,7 +130,61 @@ export function ReportingExceptionsList() {
                     {t("dismiss")}
                   </Button>
                 ) : null}
+                {canAcknowledge && e.state !== "dismissed" && e.state !== "snoozed" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      setSnoozingId(e.id);
+                      const d = new Date(Date.now() + 7 * 86400000);
+                      setSnoozeUntil(d.toISOString().slice(0, 10));
+                      setSnoozeReason("");
+                    }}
+                  >
+                    Snooze
+                  </Button>
+                ) : null}
               </div>
+              {snoozingId === e.id ? (
+                <div className="space-y-2 rounded-md border border-border p-3">
+                  <label className="block text-caption text-muted-foreground">
+                    Snooze until
+                    <input
+                      type="date"
+                      className="mt-1 w-full rounded border border-border bg-background px-2 py-1 text-ui"
+                      value={snoozeUntil}
+                      onChange={(ev) => setSnoozeUntil(ev.target.value)}
+                    />
+                  </label>
+                  <label className="block text-caption text-muted-foreground">
+                    Reason (optional)
+                    <input
+                      type="text"
+                      className="mt-1 w-full rounded border border-border bg-background px-2 py-1 text-ui"
+                      value={snoozeReason}
+                      onChange={(ev) => setSnoozeReason(ev.target.value)}
+                    />
+                  </label>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      disabled={busy || !snoozeUntil}
+                      onClick={() => snoozeMutation.mutate(e)}
+                    >
+                      Confirm snooze
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setSnoozingId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </Card>
           ))}
         </div>

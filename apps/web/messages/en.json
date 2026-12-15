@@ -39,9 +39,9 @@
     "cashReceivablesLink": "Cash receivables",
     "cashReceivablesHint": "Expected cash receipts",
     "cashPayablesLink": "Cash payables",
-    "cashPayablesHint": "Cash payments due"
+    "cashPayablesHint": "Cash payments due",
     "costPeriodsLink": "Cost periods",
-    "costPeriodsHint": "Monthly cost periods"
+    "costPeriodsHint": "Monthly cost periods",
     "costLedgerLink": "Cost ledger",
     "costLedgerHint": "Cost entries by measure"
   },
@@ -145,9 +145,9 @@
   },
   "dashboard": {
     "kpi": {
-      "contract": "Contract value",
+      "contract": "Committed value",
       "progress": "Overall progress",
-      "cash": "Cash position",
+      "cash": "Paid to date",
       "approvals": "Waiting for approval"
     },
     "note": {
@@ -161,24 +161,31 @@
       "planned": "Planned",
       "actual": "Actual",
       "point": "{month}: planned {planned}, actual {actual}",
-      "unit": "Cumulative, EGP millions"
+      "unit": "Cumulative, EGP millions",
+      "noData": "No cash-flow data yet."
     },
     "millions": "{value}M",
     "needsYou": {
       "title": "Needs you today",
-      "all": "Open my tasks"
+      "all": "Open my tasks",
+      "noData": "Nothing needs your attention right now."
     },
     "packages": {
       "title": "Progress by package",
-      "planned": "Planned"
+      "planned": "Planned",
+      "noData": "No package progress yet."
     },
     "pipeline": {
       "title": "Procurement pipeline",
       "requested": "Requested",
       "ordered": "Ordered",
       "delivered": "Delivered",
-      "invoiced": "Invoiced"
-    }
+      "invoiced": "Invoiced",
+      "noData": "Procurement pipeline is not available yet."
+    },
+    "noProjectTitle": "No active project",
+    "noProjectBody": "Select a project to view its dashboard.",
+    "noData": "No data yet."
   },
   "auth": {
     "signInTitle": "Sign in",
@@ -1279,6 +1286,7 @@
     "actions": "Actions",
     "markPaid": "Mark paid",
     "noRows": "No payables"
+  },
   "costPeriods": {
     "title": "Cost periods",
     "subtitle": "Monthly cost periods",
@@ -1296,6 +1304,7 @@
     "preparedAt": "Prepared at",
     "closedAt": "Closed at",
     "reopenReason": "Reopen reason"
+  },
   "costLedger": {
     "title": "Cost ledger",
     "subtitle": "Append-only cost entries by measure",
@@ -1323,6 +1332,7 @@
     "accrued": "Accrued",
     "invoiced": "Invoiced",
     "paid": "Paid"
+  },
   "procurementHome": {
     "title": "Procurement",
     "subtitle": "Purchasing and supplier management",

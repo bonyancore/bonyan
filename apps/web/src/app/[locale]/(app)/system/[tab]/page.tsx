@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Ruler, Tag, Wallet, Zap } from "lucide-react";
+import { CalendarDays, Layers, Ruler, Tag, Wallet, Zap } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Card } from "@/components/ui/card";
 import { InfoBanner } from "@/components/ui/info-banner";
@@ -102,14 +102,6 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
               <span className="flex flex-col gap-1">
                 <span className="font-semibold text-foreground">{t("cashReceivablesLink")}</span>
                 <span className="text-caption text-muted-foreground">{t("cashReceivablesHint")}</span>
-            href="/cost/periods"
-            className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <Card className="flex h-full items-start gap-3 p-5 transition-shadow hover:shadow-hover">
-              <CalendarDays className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-              <span className="flex flex-col gap-1">
-                <span className="font-semibold text-foreground">{t("costPeriodsLink")}</span>
-                <span className="text-caption text-muted-foreground">{t("costPeriodsHint")}</span>
               </span>
             </Card>
           </Link>
@@ -122,6 +114,10 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
               <span className="flex flex-col gap-1">
                 <span className="font-semibold text-foreground">{t("cashPayablesLink")}</span>
                 <span className="text-caption text-muted-foreground">{t("cashPayablesHint")}</span>
+              </span>
+            </Card>
+          </Link>
+          <Link
             href="/cost/periods"
             className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -130,6 +126,10 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
               <span className="flex flex-col gap-1">
                 <span className="font-semibold text-foreground">{t("costPeriodsLink")}</span>
                 <span className="text-caption text-muted-foreground">{t("costPeriodsHint")}</span>
+              </span>
+            </Card>
+          </Link>
+          <Link
             href="/cost/ledger"
             className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -157,6 +157,7 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
       </>
     );
   }
+
 
   return (
     <>

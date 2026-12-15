@@ -55,3 +55,155 @@ export async function dismissReportingException(
   });
   return res.data as unknown as ReportingException;
 }
+
+export async function snoozeReportingException(
+  id: string,
+  rowVersion: number,
+  until: string,
+  reason?: string,
+): Promise<ReportingException> {
+  const res = await openapiRequest("/api/v1/reporting/exceptions/{id}/snooze", "post", {
+    pathParams: { id },
+    ifMatch: String(rowVersion),
+    body: { until, reason: reason ?? null },
+  });
+  return res.data as unknown as ReportingException;
+}
+
+export interface ProjectDashboard {
+  projectId: string;
+  code: string;
+  nameAr: string;
+  status: string;
+  asOf: string;
+  plannedPct: number | null;
+  actualPct: number | null;
+  tradesLate: number;
+  tradesAtRisk: number;
+  cost: {
+    currency: string;
+    budget: number | null;
+    committed: number | null;
+    accrued: number | null;
+    invoiced: number | null;
+    paid: number | null;
+    cpi: number | null;
+    spi: number | null;
+    eac: number | null;
+    overrun: number | null;
+  } | null;
+}
+
+export interface TradeScorecardRow {
+  workPackageId: string;
+  code: string | null;
+  nameAr: string | null;
+  status: string;
+  statusReasons: string[];
+  plannedPct: number | null;
+  actualPct: number | null;
+  cost: {
+    budget: number | null;
+    committed: number | null;
+    accrued: number | null;
+    invoiced: number | null;
+    paid: number | null;
+    pv: number | null;
+    ev: number | null;
+    cpi: number | null;
+    spi: number | null;
+    eac: number | null;
+    overrun: number | null;
+  } | null;
+}
+
+export async function getProjectDashboard(projectId: string, signal?: AbortSignal): Promise<ProjectDashboard> {
+  const res = await openapiRequest("/api/v1/reporting/projects/{projectId}/dashboard", "get", {
+    pathParams: { projectId },
+    signal,
+  });
+  return res.data as unknown as ProjectDashboard;
+}
+
+export async function getTradeScorecard(projectId: string, signal?: AbortSignal): Promise<TradeScorecardRow[]> {
+  const res = await openapiRequest("/api/v1/reporting/projects/{projectId}/trade-scorecard", "get", {
+    pathParams: { projectId },
+    signal,
+  });
+  return (res.data as unknown as TradeScorecardRow[]) ?? [];
+}
+
+export interface ReportingExceptionSummary {
+  severity: string;
+  category: string;
+  count: number;
+}
+
+export async function getReportingExceptionSummary(
+  params?: { projectId?: string },
+  signal?: AbortSignal,
+): Promise<ReportingExceptionSummary[]> {
+  const res = await openapiRequest("/api/v1/reporting/exceptions/summary", "get", {
+    query: params,
+    signal,
+  });
+  return (res.data as unknown as ReportingExceptionSummary[]) ?? [];
+}
+
+export async function getReportingException(id: string, signal?: AbortSignal): Promise<ReportingException> {
+  const res = await openapiRequest("/api/v1/reporting/exceptions/{id}", "get", {
+    pathParams: { id },
+    signal,
+  });
+  return res.data as unknown as ReportingException;
+}
+
+export async function getTradeScorecardRow(projectId: string, workPackageId: string, signal?: AbortSignal): Promise<TradeScorecardRow> {
+  const res = await openapiRequest("/api/v1/reporting/projects/{projectId}/trade-scorecard/{workPackageId}", "get", {
+    pathParams: { projectId, workPackageId },
+    signal,
+  });
+  return res.data as unknown as TradeScorecardRow;
+}
+
+export interface ProjectExceptionRule {
+  ruleCode: string;
+  category: string;
+  nameAr: string;
+  nameEn: string;
+  isEnabled: boolean;
+  threshold1: number;
+  threshold2: number | null;
+  isOverridden: boolean;
+  overrideReason: string | null;
+}
+
+export interface ExceptionRuleOverrideInput {
+  ruleCode: string;
+  isEnabled: boolean | null;
+  threshold1: number | null;
+  threshold2: number | null;
+  reason: string | null;
+}
+
+export async function getProjectExceptionRules(projectId: string, signal?: AbortSignal): Promise<ProjectExceptionRule[]> {
+  const res = await openapiRequest("/api/v1/reporting/projects/{projectId}/exception-rules", "get", {
+    pathParams: { projectId },
+    signal,
+  });
+  return (res.data as unknown as ProjectExceptionRule[]) ?? [];
+}
+
+export async function updateProjectExceptionRules(
+  projectId: string,
+  rules: ExceptionRuleOverrideInput[],
+  signal?: AbortSignal,
+): Promise<ProjectExceptionRule[]> {
+  const res = await openapiRequest("/api/v1/reporting/projects/{projectId}/exception-rules", "put", {
+    pathParams: { projectId },
+    body: { rules },
+    signal,
+  });
+  return (res.data as unknown as ProjectExceptionRule[]) ?? [];
+}
+
