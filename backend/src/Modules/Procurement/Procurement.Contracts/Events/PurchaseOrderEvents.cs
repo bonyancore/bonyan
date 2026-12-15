@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Construction.Messaging;
 
 namespace Construction.Procurement.Contracts.Events;
@@ -17,9 +18,13 @@ public sealed record PurchaseOrderIssuedV1(
     decimal BaseTotalAmount,
     string Currency,
     decimal FxRate,
-    IReadOnlyList<PurchaseOrderIssuedLineV1> Lines)
+    IReadOnlyList<PurchaseOrderIssuedLineV1> Lines) : IIntegrationEvent
 {
     public const string EventTypeName = "procurement.purchase_order.issued.v1";
+
+    // The outbox keys the row by its aggregate, so the event carries the PO identity itself instead of
+    // falling back to the project.
+    [JsonIgnore] public Guid AggregateId => PoId;
 }
 
 public sealed record PurchaseOrderIssuedLineV1(
@@ -46,9 +51,11 @@ public sealed record PurchaseOrderChangedV1(
     string Kind,
     string ChangeReason,
     decimal DeltaBaseAmount,
-    IReadOnlyList<PurchaseOrderChangedLineV1> Lines)
+    IReadOnlyList<PurchaseOrderChangedLineV1> Lines) : IIntegrationEvent
 {
     public const string EventTypeName = "procurement.purchase_order.changed.v1";
+
+    [JsonIgnore] public Guid AggregateId => PoId;
 }
 
 public sealed record PurchaseOrderChangedLineV1(
@@ -74,9 +81,11 @@ public sealed record PurchaseOrderCancelledV1(
     int VersionNo,
     string Reason,
     decimal ReleasedBaseAmount,
-    IReadOnlyList<PurchaseOrderCancelledLineV1> Lines)
+    IReadOnlyList<PurchaseOrderCancelledLineV1> Lines) : IIntegrationEvent
 {
     public const string EventTypeName = "procurement.purchase_order.cancelled.v1";
+
+    [JsonIgnore] public Guid AggregateId => PoId;
 }
 
 public sealed record PurchaseOrderCancelledLineV1(

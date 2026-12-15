@@ -11,11 +11,14 @@ public sealed class DbProcessedEventStore : IProcessedEventStore
 {
     private readonly Func<CancellationToken, Task<DbConnection>> _connectionFactory;
     private readonly string _tableName;
+    private readonly Action<DbTransaction>? _transactionBegun;
 
     public DbProcessedEventStore(
         Func<CancellationToken, Task<DbConnection>> connectionFactory,
-        string tableName = "platform.processed_events")
+        string tableName = "platform.processed_events",
+        Action<DbTransaction>? transactionBegun = null)
     {
+        _transactionBegun = transactionBegun;
         _connectionFactory = connectionFactory ?? throw new ArgumentNullException(nameof(connectionFactory));
         _tableName = tableName;
     }
@@ -29,6 +32,7 @@ public sealed class DbProcessedEventStore : IProcessedEventStore
         }
 
         var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        _transactionBegun?.Invoke(transaction);
         return new DbConsumerTransactionContext(connection, transaction, _tableName);
     }
 

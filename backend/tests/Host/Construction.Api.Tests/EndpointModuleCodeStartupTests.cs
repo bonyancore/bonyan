@@ -121,7 +121,8 @@ public sealed class EndpointModuleCodeStartupTests
 
         var jobs = EventConsumerModuleCodeValidator.ValidateRegisteredJobs(sp);
         Assert.True(jobs.Count >= 4);
-        Assert.All(jobs, j => Assert.Equal("platform", j.ModuleCode));
+        Assert.Contains(jobs, j => j.ModuleCode == "platform");
+        Assert.Contains(jobs, j => j.JobType.Name == "ExceptionEvaluationJob" && j.ModuleCode == "reporting_basic");
     }
 
     [Fact]

@@ -77,7 +77,7 @@ public sealed class PartyBankAccount : ITenantScopedEntity, IAuditableEntity
         if (Status != BankAccountStatus.PendingVerification)
             throw new DomainRuleViolation("core.party_invalid_transition");
         if (verifiedBy == CreatedBy)
-            throw new DomainRuleViolation("core.party_review_same_user");
+            throw new DomainRuleViolation("core.bank_verifier_same_as_creator");
         Status                   = BankAccountStatus.Verified;
         VerificationMethodValue  = method;
         EvidenceFileId           = evidenceFileId;

@@ -1,3 +1,4 @@
+using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Contracts.Events;
 using Construction.Core.Core.Domain.Parties;
@@ -88,7 +89,7 @@ public sealed class PartyBlockAndMergeTests(CorePostgresFixture fixture)
         var now = DateTimeOffset.UtcNow;
 
         var mismatch = await merge.MergeAsync(person.Id, _actor, new MergePartyRequest(keep.Id, "same"), now);
-        Assert.Equal("core.party_merge_kind_mismatch", mismatch.Error.Code);
+        Assert.Equal(CoreErrorCodes.PartyMergeInvalid, mismatch.Error.Code);
 
         var merged = await merge.MergeAsync(duplicate.Id, _actor, new MergePartyRequest(keep.Id, "same"), now);
         Assert.True(merged.IsSuccess, merged.IsFailure ? merged.Error.Message : null);

@@ -1,3 +1,4 @@
+using Construction.Platform.Contracts.Jobs;
 using Construction.Web.Idempotency;
 using Microsoft.Extensions.DependencyInjection;
 

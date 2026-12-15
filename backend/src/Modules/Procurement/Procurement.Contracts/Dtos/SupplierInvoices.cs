@@ -2,18 +2,23 @@ namespace Construction.Procurement.Contracts.Dtos;
 
 public sealed record CreateSupplierInvoiceRequest(Guid ProjectId, Guid PurchaseOrderId,
     string SupplierInvoiceNumber, DateOnly InvoiceDate, string Currency,
-    decimal DeductionAmount, string? Comment, IReadOnlyList<CreateSupplierInvoiceLine> Lines);
+    decimal DeductionAmount, string? Comment, IReadOnlyList<CreateSupplierInvoiceLine> Lines,
+    decimal? PrintedGrossAmount = null);
 
 public sealed record CreateSupplierInvoiceLine(Guid PurchaseOrderLineId, int PurchaseOrderLineNo,
     string? Description, decimal Quantity, string UnitCode, decimal UnitPrice, decimal TaxRatePct);
 
+public sealed record UpdateSupplierInvoiceRequest(decimal DeductionAmount, string? Comment,
+    IReadOnlyList<CreateSupplierInvoiceLine> Lines, decimal? PrintedGrossAmount = null);
+
 public sealed record DisputeSupplierInvoiceRequest(string Reason);
+public sealed record SupplierInvoiceReasonRequest(string Reason);
 
 public sealed record SupplierInvoiceDetails(Guid Id, string? InvoiceNumber, string SupplierInvoiceNumber,
     Guid ProjectId, Guid SupplierId, Guid PurchaseOrderId, Guid? PurchaseOrderVersionId,
     DateOnly InvoiceDate, DateOnly DueDate, string Currency, decimal SubtotalAmount,
-    decimal TaxAmount, decimal DeductionAmount, decimal TotalAmount, decimal AmountPaid,
-    string Status, string? DisputeReason, uint RowVersion, IReadOnlyList<SupplierInvoiceLineDetails> Lines);
+    decimal TaxAmount, decimal PrintedGrossAmount, decimal DeductionAmount, decimal TotalAmount, decimal AmountPaid,
+    string Status, string? DisputeReason, string? HoldReason, uint RowVersion, IReadOnlyList<SupplierInvoiceLineDetails> Lines);
 
 public sealed record SupplierInvoiceListPage(IReadOnlyList<SupplierInvoiceDetails> Items, int Page, int PageSize, int TotalCount);
 

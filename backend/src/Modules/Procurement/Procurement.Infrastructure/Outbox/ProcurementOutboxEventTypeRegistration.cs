@@ -18,9 +18,12 @@ internal sealed class ProcurementOutboxEventTypeRegistration : IOutboxEventTypeR
         registry.RegisterEventType(GoodsReceiptPostedV1.EventTypeName, typeof(GoodsReceiptPostedV1));
         registry.RegisterEventType(GoodsReceiptReversedV1.EventTypeName, typeof(GoodsReceiptReversedV1));
         registry.RegisterEventType(SupplierInvoiceRegisteredV1.EventTypeName, typeof(SupplierInvoiceRegisteredV1));
+        registry.RegisterEventType("procurement.supplier_invoice.registered.v1", typeof(SupplierInvoiceRegisteredV1));
         registry.RegisterEventType(SupplierInvoicePostedV1.EventTypeName, typeof(SupplierInvoicePostedV1));
         registry.RegisterEventType(SupplierInvoiceDisputedV1.EventTypeName, typeof(SupplierInvoiceDisputedV1));
+        registry.RegisterEventType("procurement.supplier_invoice.disputed.v1", typeof(SupplierInvoiceDisputedV1));
         registry.RegisterEventType(SupplierInvoiceMatchedV1.EventTypeName, typeof(SupplierInvoiceMatchedV1));
+        registry.RegisterEventType("procurement.supplier_invoice.matched.v1", typeof(SupplierInvoiceMatchedV1));
         registry.RegisterEventType(PaymentScheduledV1.EventTypeName, typeof(PaymentScheduledV1));
         registry.RegisterEventType(PaymentExecutedV1.EventTypeName, typeof(PaymentExecutedV1));
     }

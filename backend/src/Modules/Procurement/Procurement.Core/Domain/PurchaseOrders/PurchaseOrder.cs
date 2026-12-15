@@ -175,12 +175,14 @@ public sealed class PurchaseOrder : ITenantScopedEntity, IAuditableEntity, IConc
         Touch(actorId, now);
     }
 
-    public void Issue(Guid actorId, bool supplierBlocked, bool periodOpen, DateTimeOffset now)
+    public void Issue(Guid actorId, bool supplierEligible, bool periodOpen, DateTimeOffset now)
     {
         if (Status != PurchaseOrderStatus.Approved || CurrentVersion.Status != PurchaseOrderVersionStatus.Approved)
             throw new DomainRuleViolation("procurement.po_not_approved", "Only an approved PO can be issued.");
-        if (supplierBlocked)
-            throw new DomainRuleViolation("procurement.supplier_blocked", "A blocked supplier cannot receive a PO.");
+        if (!supplierEligible)
+            throw new DomainRuleViolation(
+                "procurement.supplier_not_eligible",
+                "Only an approved, non-blocked supplier can receive a purchase order.");
         if (!periodOpen)
             throw new DomainRuleViolation("procurement.period_closed", "The purchase order date is in a closed period.");
         if (actorId == Guid.Empty)
@@ -356,7 +358,8 @@ public sealed record PurchaseOrderVersionInput(
     decimal TransportVatRatePct,
     IReadOnlyList<PurchaseOrderLineInput> Lines,
     string? PaymentTermsCode = null,
-    int CreditDays = 0);
+    int CreditDays = 0,
+    decimal OtherChargesAmount = 0m);
 
 public sealed record PurchaseOrderLineInput(
     Guid? PurchaseRequestLineId,

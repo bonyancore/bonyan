@@ -1,3 +1,4 @@
+using Construction.Cost.Contracts.Events;
 using Construction.Cost.Core.Application.Budgets;
 using Construction.Cost.Infrastructure.Outbox;
 using Construction.Cost.Infrastructure.Persistence;
@@ -30,9 +31,36 @@ public static class CostInfrastructureRegistration
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, Outbox.ApprovalOutcomeConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.PurchaseOrderIssuedV1>,
+            Outbox.PurchaseOrderIssuedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.PurchaseOrderChangedV1>,
+            Outbox.PurchaseOrderChangedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.PurchaseOrderCancelledV1>,
+            Outbox.PurchaseOrderCancelledCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.GoodsReceiptPostedV1>,
+            Outbox.GoodsReceiptPostedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.GoodsReceiptReversedV1>,
+            Outbox.GoodsReceiptReversedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.SupplierInvoiceMatchedV1>,
+            Outbox.SupplierInvoiceMatchedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.PaymentExecutedV1>,
+            Outbox.PaymentExecutedCostConsumer>());
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ProgressVerifiedV1>, Outbox.ProgressVerifiedConsumer>());
+
+        // PLT-209 Phase 4: budget events notify the tenant's budget audience.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<BudgetApprovedV1>, Outbox.BudgetApprovedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<BudgetRevisedV1>, Outbox.BudgetRevisedNotificationHandler>());
 
         // CST-206: the budget integration events this module publishes, registered with the shared
         // dispatcher so subscribers resolve the typed payload.
@@ -52,6 +80,11 @@ public static class CostInfrastructureRegistration
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
 
         services.AddScoped<IBudgetService, Budgets.BudgetService>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Planning.Contracts.Events.ScheduleBaselinedV1>, Outbox.ScheduleBaselinedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Planning.Contracts.Events.ScheduleRevisedV1>, Outbox.ScheduleRevisedConsumer>());
+        services.AddScoped<Construction.Cost.Contracts.Queries.ICostPositionQuery, EarnedValue.CostPositionQuery>();
         services.AddScoped<Construction.Cost.Contracts.Queries.IApprovedBudgetWeights, Budgets.ApprovedBudgetWeights>();
 
         // PLT-210: the first real import type. Platform owns the pipeline; this handler owns the rules.

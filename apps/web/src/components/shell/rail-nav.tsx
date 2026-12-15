@@ -1,26 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { isActive, navItems } from "@/config/navigation";
-import { useEntitlements } from "@/features/entitlements";
+import { isActive } from "@/config/navigation";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
+import { useVisibleNavItems } from "./use-visible-nav";
 
 export function RailNav() {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const { data: entitlements } = useEntitlements();
-
-  const visibleItems = navItems.filter((item) => {
-    if (!item.moduleCode || !entitlements?.modules) {
-      return true;
-    }
-    const mod = entitlements.modules.find((m) => m.moduleCode === item.moduleCode);
-    if (!mod) {
-      return true;
-    }
-    return mod.effectiveStatus !== "NotEnabled" && mod.effectiveStatus !== "Suspended";
-  });
+  const visibleItems = useVisibleNavItems();
 
   return (
     <nav aria-label={t("label")} className="flex flex-col gap-1.5">

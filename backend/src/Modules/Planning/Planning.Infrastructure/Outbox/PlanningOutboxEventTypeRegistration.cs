@@ -8,6 +8,8 @@ internal sealed class PlanningOutboxEventTypeRegistration : IOutboxEventTypeRegi
     public void RegisterEventTypes(IOutboxEventTypeRegistrar registry)
     {
         registry.RegisterEventType(ProgressVerifiedV1.EventTypeName, typeof(ProgressVerifiedV1));
+        registry.RegisterEventType(ScheduleBaselinedV1.EventTypeName, typeof(ScheduleBaselinedV1));
+        registry.RegisterEventType(ScheduleRevisedV1.EventTypeName, typeof(ScheduleRevisedV1));
         registry.RegisterEventType(SiteRequestConfirmedV1.EventTypeName, typeof(SiteRequestConfirmedV1));
         registry.RegisterEventType(DailyReportSubmittedV1.EventTypeName, typeof(DailyReportSubmittedV1));
     }

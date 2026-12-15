@@ -4,11 +4,13 @@ using Construction.Kernel;
 using Construction.Kernel.Persistence;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
+using Construction.Persistence;
 using Construction.Platform.Contracts;
 using Construction.Procurement.Contracts;
 using Construction.Procurement.Contracts.Dtos;
 using Construction.Procurement.Contracts.Events;
 using Construction.Procurement.Core.Application.Ports;
+using Construction.Procurement.Core.Domain;
 using Construction.Procurement.Core.Domain.GoodsReceipts;
 using Construction.Procurement.Core.Domain.PurchaseOrders;
 using Construction.Procurement.Core.Domain.SupplierInvoices;
@@ -22,11 +24,11 @@ namespace Construction.Procurement.Infrastructure.Application;
 internal sealed class GoodsReceiptService(
     ProcurementDbContext db,
     ITenantContext tenantContext,
+    IClock clock,
     ICostPeriodGuard? periodGuard = null,
     IFileEvidenceGateway? fileEvidence = null,
     IProcurementDocumentGateway? documents = null,
     IUnitConverter? units = null,
-    IOutbox? outbox = null,
     ISupplierInvoiceService? invoiceMatcher = null,
     ILogger<GoodsReceiptService>? logger = null) : IGoodsReceiptService
 {
@@ -65,7 +67,7 @@ internal sealed class GoodsReceiptService(
                 request.ClientRef, request.ProjectId, order.Id, version.Id, order.SupplierId,
                 request.ReceiptDate, request.DeliveryNoteNo, request.VehicleRef, request.ReceivedBy,
                 request.SiteZoneId, request.DeviceCapturedAt, request.Comment, actorId,
-                DateTimeOffset.UtcNow, converted.Value, attachments);
+                clock.UtcNow, converted.Value, attachments);
             db.GoodsReceipts.Add(receipt);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
@@ -132,7 +134,7 @@ internal sealed class GoodsReceiptService(
             var fileError = await VerifyAttachmentsAsync(attachments, transaction, ct).ConfigureAwait(false);
             if (fileError is not null) return Result.Failure<GoodsReceiptDetails>(fileError);
             receipt.ReplaceDraft(request.ReceiptDate, request.DeliveryNoteNo, request.VehicleRef,
-                request.ReceivedBy, request.Comment, actorId, DateTimeOffset.UtcNow, converted.Value, attachments);
+                request.ReceivedBy, request.Comment, actorId, clock.UtcNow, converted.Value, attachments);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(receipt));
@@ -148,8 +150,8 @@ internal sealed class GoodsReceiptService(
         string? acceptOverReason, CancellationToken ct = default)
     {
         if (!HasTenant()) return TenantRequired<GoodsReceiptDetails>();
-        if (periodGuard is null || documents is null || outbox is null)
-            return DependencyMissing<GoodsReceiptDetails>("Posting requires Cost period control, Platform numbering and the transactional outbox.");
+        if (periodGuard is null || documents is null)
+            return DependencyMissing<GoodsReceiptDetails>("Posting requires Cost period control and Platform numbering.");
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var receipt = await db.GoodsReceipts.Include(item => item.Lines).Include(item => item.Attachments)
             .SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
@@ -166,18 +168,19 @@ internal sealed class GoodsReceiptService(
             if (version is null || version.Status is not (PurchaseOrderVersionStatus.Issued or PurchaseOrderVersionStatus.Superseded))
                 return Conflict<GoodsReceiptDetails>("purchase_order_version_not_issued", "The receipt does not reference an issued PO version.");
             var poLines = version.Lines.ToDictionary(line => line.Id, line => new GoodsReceiptPoLineSnapshot(
-                line.Id, line.LineNo, line.Quantity, line.UnitCode, line.UnitPrice, line.DiscountPct, 0m));
+                line.Id, line.LineNo, line.Quantity, line.UnitCode, line.UnitPrice, line.DiscountPct,
+                ProcurementToleranceDefaults.ReceiptOverDeliveryPct));
             var lineIds = receipt.Lines.Select(line => line.PurchaseOrderLineId).ToArray();
             var accepted = await db.GoodsReceipts.Where(item => item.Id != id && item.PurchaseOrderId == receipt.PurchaseOrderId && item.Status == GoodsReceiptStatus.Posted)
                 .SelectMany(item => item.Lines).Where(line => lineIds.Contains(line.PurchaseOrderLineId))
                 .GroupBy(line => line.PurchaseOrderLineId).Select(group => new { Id = group.Key, Qty = group.Sum(line => line.AcceptedQty) })
                 .ToDictionaryAsync(group => group.Id, group => group.Qty, ct).ConfigureAwait(false);
             var number = await documents.AllocateDocumentNumberAsync(db.Database.GetDbConnection(), transaction.GetDbTransaction(), "PRC_GRN", receipt.Id, ct).ConfigureAwait(false);
-            receipt.Post(number, actorId, DateTimeOffset.UtcNow, periodOpen, requireReceiptEvidence: true,
+            receipt.Post(number, actorId, clock.UtcNow, periodOpen, requireReceiptEvidence: true,
                 mayAcceptOver, acceptOverReason, poLines, accepted);
             var events = receipt.DrainIntegrationEvents();
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             Publish(events, receipt.ProjectId, actorId);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             await transaction.DisposeAsync().ConfigureAwait(false);
             try
@@ -206,8 +209,8 @@ internal sealed class GoodsReceiptService(
         ReverseGoodsReceiptRequest request, CancellationToken ct = default)
     {
         if (!HasTenant()) return TenantRequired<GoodsReceiptDetails>();
-        if (periodGuard is null || outbox is null)
-            return DependencyMissing<GoodsReceiptDetails>("Reversal requires Cost period control and the transactional outbox.");
+        if (periodGuard is null)
+            return DependencyMissing<GoodsReceiptDetails>("Reversal requires Cost period control.");
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var receipt = await db.GoodsReceipts.Include(item => item.Lines).Include(item => item.Attachments)
             .SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
@@ -216,7 +219,7 @@ internal sealed class GoodsReceiptService(
         {
             if (!await LockPurchaseOrderAsync(receipt.PurchaseOrderId, ct).ConfigureAwait(false))
                 return NotFound<GoodsReceiptDetails>("purchase_order_not_found", "The receipt's purchase order was not found.");
-            var periodOpen = await periodGuard.IsOpenAsync(receipt.ProjectId, DateOnly.FromDateTime(DateTime.UtcNow), ct).ConfigureAwait(false);
+            var periodOpen = await periodGuard.IsOpenAsync(receipt.ProjectId, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime), ct).ConfigureAwait(false);
             var lineIds = receipt.Lines.Select(line => line.PurchaseOrderLineId).ToArray();
             var accepted = await db.GoodsReceipts.Where(item => item.PurchaseOrderId == receipt.PurchaseOrderId && item.Status == GoodsReceiptStatus.Posted)
                 .SelectMany(item => item.Lines).Where(line => lineIds.Contains(line.PurchaseOrderLineId))
@@ -227,10 +230,10 @@ internal sealed class GoodsReceiptService(
                 .SelectMany(item => item.Lines).Where(line => lineIds.Contains(line.PurchaseOrderLineId))
                 .GroupBy(line => line.PurchaseOrderLineId).Select(group => new { Id = group.Key, Qty = group.Sum(line => line.Quantity) })
                 .ToDictionaryAsync(group => group.Id, group => group.Qty, ct).ConfigureAwait(false);
-            receipt.Reverse(request?.Reason ?? string.Empty, actorId, DateTimeOffset.UtcNow, periodOpen, accepted, invoiced);
+            receipt.Reverse(request?.Reason ?? string.Empty, actorId, clock.UtcNow, periodOpen, accepted, invoiced);
             var events = receipt.DrainIntegrationEvents();
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             Publish(events, receipt.ProjectId, actorId);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(receipt));
         }
@@ -249,7 +252,7 @@ internal sealed class GoodsReceiptService(
         if (receipt is null) return NotFound<GoodsReceiptDetails>("goods_receipt_not_found", "The goods receipt was not found.");
         try
         {
-            receipt.Discard(actorId, DateTimeOffset.UtcNow);
+            receipt.Discard(actorId, clock.UtcNow);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(receipt));
         }
@@ -336,12 +339,13 @@ internal sealed class GoodsReceiptService(
 
     private void Publish(IReadOnlyList<object> events, Guid projectId, Guid actorId)
     {
+        var outbox = new EfOutboxWriter(db, tenantContext, clock);
         foreach (var item in events)
         {
             switch (item)
             {
-                case GoodsReceiptPostedV1 posted: outbox!.Publish(posted, projectId, actorId); break;
-                case GoodsReceiptReversedV1 reversed: outbox!.Publish(reversed, projectId, actorId); break;
+                case GoodsReceiptPostedV1 posted: outbox.Publish(posted, projectId, actorId); break;
+                case GoodsReceiptReversedV1 reversed: outbox.Publish(reversed, projectId, actorId); break;
             }
         }
     }

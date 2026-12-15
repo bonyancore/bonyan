@@ -42,6 +42,12 @@
         null
       ]
     },
+    "nameAr": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "costCodeIds": {
       "type": [
         "array",

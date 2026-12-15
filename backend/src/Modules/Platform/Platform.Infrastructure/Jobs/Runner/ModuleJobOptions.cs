@@ -10,12 +10,14 @@ public sealed class ModuleJobOptions
     public bool Platform { get; set; } = true;
     public bool Cost { get; set; }
     public bool Cash { get; set; }
+    public bool Reporting { get; set; }
 
     public bool IsEnabled(string moduleCode) => moduleCode.ToLowerInvariant() switch
     {
         "platform" => Platform,
         "cost" => Cost,
         "cash" => Cash,
+        "reporting_basic" or "reporting" => Reporting,
         _ => false
     };
 }

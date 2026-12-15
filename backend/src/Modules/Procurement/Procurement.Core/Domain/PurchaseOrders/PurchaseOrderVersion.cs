@@ -20,6 +20,7 @@ public sealed class PurchaseOrderVersion : ITenantScopedEntity
     public decimal FxRate { get; private set; }
     public decimal HeaderDiscountAmount { get; private set; }
     public decimal TransportAmount { get; private set; }
+    public decimal OtherChargesAmount { get; private set; }
     public decimal TransportVatRatePct { get; private set; }
     public decimal SubtotalAmount { get; private set; }
     public decimal VatAmount { get; private set; }
@@ -72,6 +73,7 @@ public sealed class PurchaseOrderVersion : ITenantScopedEntity
             FxRate = FxRate,
             HeaderDiscountAmount = HeaderDiscountAmount,
             TransportAmount = TransportAmount,
+            OtherChargesAmount = OtherChargesAmount,
             TransportVatRatePct = TransportVatRatePct,
             ChangeReason = changeReason,
             CreatedAt = now
@@ -88,7 +90,8 @@ public sealed class PurchaseOrderVersion : ITenantScopedEntity
         if (input is null || input.Lines is null || input.Lines.Count == 0)
             throw new DomainRuleViolation("procurement.po_lines_required", "A PO must have at least one line.");
         if (string.IsNullOrWhiteSpace(input.Currency) || input.FxRate <= 0 || input.HeaderDiscountAmount < 0 ||
-            input.TransportAmount < 0 || input.TransportVatRatePct is < 0 or > 100 || input.CreditDays < 0)
+            input.TransportAmount < 0 || input.OtherChargesAmount < 0 ||
+            input.TransportVatRatePct is < 0 or > 100 || input.CreditDays < 0)
             throw new DomainRuleViolation("procurement.po_values_invalid", "PO currency, exchange rate, discount or transport values are invalid.");
         if (input.Lines.Any(line => line is null || line.Schedule is null))
             throw new DomainRuleViolation("procurement.po_line_invalid", "PO lines and delivery schedules are required.");
@@ -111,6 +114,7 @@ public sealed class PurchaseOrderVersion : ITenantScopedEntity
         FxRate = input.FxRate;
         HeaderDiscountAmount = input.HeaderDiscountAmount;
         TransportAmount = input.TransportAmount;
+        OtherChargesAmount = input.OtherChargesAmount;
         TransportVatRatePct = input.TransportVatRatePct;
         Lines = createdLines;
         RecalculateTotals();
@@ -126,7 +130,8 @@ public sealed class PurchaseOrderVersion : ITenantScopedEntity
         var allocation = SubtotalAmount > 0m
             ? line.LineAmount / SubtotalAmount
             : 1m / Lines.Count;
-        var amount = line.LineAmount - HeaderDiscountAmount * allocation + TransportAmount * allocation;
+        var amount = line.LineAmount - HeaderDiscountAmount * allocation +
+            (TransportAmount + OtherChargesAmount) * allocation;
         return Round(amount / line.Quantity);
     }
 
@@ -194,8 +199,8 @@ public sealed class PurchaseOrderVersion : ITenantScopedEntity
             throw new DomainRuleViolation("procurement.po_discount_invalid", "Header discount cannot exceed the PO subtotal.");
         var discountFactor = SubtotalAmount == 0 ? 1m : 1m - HeaderDiscountAmount / SubtotalAmount;
         VatAmount = Round(Lines.Sum(line => line.LineVatAmount) * discountFactor + TransportAmount * TransportVatRatePct / 100m);
-        TotalAmount = Round(SubtotalAmount - HeaderDiscountAmount + TransportAmount + VatAmount);
-        BaseTotalAmount = Round((SubtotalAmount - HeaderDiscountAmount + TransportAmount) * FxRate);
+        TotalAmount = Round(SubtotalAmount - HeaderDiscountAmount + TransportAmount + OtherChargesAmount + VatAmount);
+        BaseTotalAmount = Round((SubtotalAmount - HeaderDiscountAmount + TransportAmount + OtherChargesAmount) * FxRate);
     }
 
     private static decimal Round(decimal amount) => Math.Round(amount, 4, MidpointRounding.AwayFromZero);

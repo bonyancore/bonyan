@@ -177,6 +177,18 @@ public sealed class ProjectLifecycleTests
     }
 
     [Fact]
+    public void UpdateDetails_OnHeldProject_ThrowsOnHold()
+    {
+        var project = NewActive();
+        project.Hold("waiting for the client");
+
+        var ex = Assert.Throws<DomainRuleViolation>(() =>
+            project.UpdateDetails(new ProjectDetailsUpdate { City = "Giza" }));
+
+        Assert.Equal("core.project_on_hold", ex.Code);
+    }
+
+    [Fact]
     public void Resume_FromOnHold_ReturnsToActiveAndClearsReason()
     {
         var project = NewActive();

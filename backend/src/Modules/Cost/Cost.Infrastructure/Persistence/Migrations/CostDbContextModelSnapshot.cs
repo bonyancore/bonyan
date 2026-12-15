@@ -432,6 +432,57 @@ namespace Construction.Cost.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Cost.Core.Domain.EarnedValue.WpPlannedCurvePoint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BaselineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<int>("BaselineVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("baseline_version");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_current");
+
+                    b.Property<decimal>("PlannedPct")
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("planned_pct");
+
+                    b.Property<DateOnly>("PointDate")
+                        .HasColumnType("date")
+                        .HasColumnName("point_date");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WorkPackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_package_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_wp_planned_curve");
+
+                    b.HasIndex("TenantId", "ProjectId", "IsCurrent")
+                        .HasDatabaseName("ix_wp_planned_curve_tenant_id_project_id_is_current");
+
+                    b.HasIndex("TenantId", "BaselineId", "WorkPackageId", "PointDate")
+                        .IsUnique()
+                        .HasDatabaseName("ix_wp_planned_curve_tenant_id_baseline_id_work_package_id_poin");
+
+                    b.ToTable("wp_planned_curve", "cost");
+                });
+
             modelBuilder.Entity("Construction.Cost.Core.Domain.Ledger.CostEntry", b =>
                 {
                     b.Property<Guid>("Id")

@@ -17,6 +17,8 @@ public sealed class ProcurementLifecycleEventContractTests
 
     public static TheoryData<string, object> Samples => new()
     {
+        { SupplierInvoiceRegisteredV1.EventTypeName, new SupplierInvoiceRegisteredV1(Id, "PRC_SI-1", "SUP-1",
+            ProjectId, SupplierId, Id, 100m, "EGP", "matched") },
         { SupplierInvoiceMatchedV1.EventTypeName, new SupplierInvoiceMatchedV1(Id, "PRC_SI-1", "SUP-1",
             ProjectId, SupplierId, Id, 100m, "EGP", "matched",
             [new SupplierInvoiceMatchedLineV1(Id, 1m, 1m, "matched", 0m, 100m)]) },
@@ -49,7 +51,7 @@ public sealed class ProcurementLifecycleEventContractTests
     {
         var eventTypes = new[]
         {
-            typeof(SupplierInvoiceMatchedV1), typeof(SupplierInvoiceDisputedV1),
+            typeof(SupplierInvoiceRegisteredV1), typeof(SupplierInvoiceMatchedV1), typeof(SupplierInvoiceDisputedV1),
             typeof(PaymentScheduledV1), typeof(PaymentExecutedV1)
         };
 

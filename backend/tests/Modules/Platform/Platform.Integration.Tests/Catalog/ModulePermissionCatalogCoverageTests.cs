@@ -25,7 +25,10 @@ public sealed class ModulePermissionCatalogCoverageTests
         typeof(AddCorePermissions),
         typeof(AddCoreZonePermissions),
         typeof(AddCostBudgetPermissions),
-        typeof(SyncModulePermissionCatalog)
+        typeof(SyncModulePermissionCatalog),
+        typeof(AddTradeAndTemplateManagePermissions),
+        typeof(AddTradeImportPermission),
+        typeof(AddReportingPermissions)
     ];
 
     [Fact]

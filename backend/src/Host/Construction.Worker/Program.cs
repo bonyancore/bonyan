@@ -2,6 +2,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Platform.Infrastructure.Audit;
 using Construction.Platform.Infrastructure.Entitlements;
 using Construction.Worker;
+using Microsoft.AspNetCore.Routing;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -15,6 +16,10 @@ if (backfillParse.IsBackfillCommand)
         Console.Error);
     return;
 }
+
+// Routing services are required by AddAuthorization (registered by PlatformModule)
+// even though the worker has no HTTP endpoints.
+builder.Services.AddRouting();
 
 // Ambient tenant is set per job by JobRunner; default fails closed.
 builder.Services.AddSingleton<AsyncLocalTenantContext>();

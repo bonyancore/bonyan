@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Construction.Core.Domain.Tests" />
     <InternalsVisibleTo Include="Construction.Core.Integration.Tests" />
   </ItemGroup>
@@ -9,7 +13,6 @@
     <ProjectReference Include="..\Core.Core\Core.Core.csproj" />
     <ProjectReference Include="..\Core.Contracts\Core.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Shared\Construction.Persistence\Construction.Persistence.csproj" />
-    <ProjectReference Include="..\..\..\Shared\Construction.Web\Construction.Web.csproj" />
     <ProjectReference Include="..\..\Platform\Platform.Contracts\Platform.Contracts.csproj" />
     <ProjectReference Include="..\..\Platform\Platform.Core\Platform.Core.csproj" />
   </ItemGroup>

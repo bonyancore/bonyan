@@ -40,7 +40,7 @@ internal abstract class SupplierPartyEventConsumer<TEvent>(
         Guid tenantId,
         Guid partyId,
         CancellationToken cancellationToken) => db.SupplierProfiles.SingleOrDefaultAsync(
-            item => item.TenantId.Value == tenantId && item.PartyId == partyId,
+            item => item.TenantId == new TenantId(tenantId) && item.PartyId == partyId,
             cancellationToken);
 }
 

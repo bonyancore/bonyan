@@ -176,6 +176,39 @@ internal sealed class LedgerReader(
             .ConfigureAwait(false) ?? 0m;
     }
 
+    public async Task<LedgerUnallocated> UnallocatedAsync(
+        Guid projectId,
+        Guid? periodId,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = db.Entries.AsNoTracking()
+            .Where(e => e.ProjectId == projectId
+                && (e.WorkPackageId == null || e.CostCodeId == null));
+
+        if (periodId is { } id)
+        {
+            rows = rows.Where(e => e.PeriodId == id);
+        }
+
+        var grouped = await rows
+            .GroupBy(e => new { e.CostCategory, e.Measure })
+            .Select(g => new LedgerUnallocatedRow(
+                g.Key.CostCategory,
+                g.Key.Measure.ToWireName(),
+                g.Sum(e => e.AmountBase),
+                g.Count()))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new LedgerUnallocated(
+            projectId,
+            periodId,
+            grouped
+                .OrderBy(row => row.CostCategory)
+                .ThenBy(row => row.Measure, StringComparer.Ordinal)
+                .ToList());
+    }
+
     private async Task<string> ResolveCurrencyAsync(
         IQueryable<Core.Domain.Ledger.CostEntry> rows, CancellationToken cancellationToken)
     {
