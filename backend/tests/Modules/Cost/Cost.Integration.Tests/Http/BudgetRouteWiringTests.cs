@@ -48,6 +48,7 @@ public sealed class BudgetRouteWiringTests(CostPostgresFixture fixture)
 
         var routes = new (HttpMethod Method, string Path)[]
         {
+            (HttpMethod.Get, $"/api/v1/cost/budgets?projectId={Guid.NewGuid()}"),
             (HttpMethod.Get, $"/api/v1/cost/budgets/{Guid.NewGuid()}"),
             (HttpMethod.Post, "/api/v1/cost/budgets"),
             (HttpMethod.Put, $"/api/v1/cost/budgets/{Guid.NewGuid()}/lines"),

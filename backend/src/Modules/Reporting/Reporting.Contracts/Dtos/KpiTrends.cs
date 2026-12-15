@@ -13,5 +13,4 @@ public sealed record KpiTrendsDto(
 public sealed record KpiTrendSeriesDto(
     IReadOnlyList<decimal> Committed,
     IReadOnlyList<decimal> Paid,
-    IReadOnlyList<decimal> CashBalance,
     IReadOnlyList<int> Approvals);

@@ -1,4 +1,3 @@
-using Construction.Cash.Contracts.Queries;
 using Construction.Core.Contracts.Queries;
 using Construction.Cost.Contracts.Queries;
 using Construction.Kernel;
@@ -27,7 +26,6 @@ internal sealed class DashboardQuery(
     ExceptionRuleLoader ruleLoader,
     IProjectReportSource core,
     ICostTrendQuery costTrends,
-    ICashTrendQuery cashTrends,
     IApprovalTrendQuery approvalTrends,
     IClock clock) : IDashboardQuery
 {
@@ -89,14 +87,11 @@ internal sealed class DashboardQuery(
         var cost = includeCost
             ? await costTrends.GetAsync(projectId, dates, ct).ConfigureAwait(false)
             : new CostTrendSeries([], []);
-        IReadOnlyList<decimal> cash = includeCost
-            ? await cashTrends.GetBalanceAsync(projectId, dates, ct).ConfigureAwait(false)
-            : [];
         var approvals = await approvalTrends.GetOpenCountsAsync(projectId, dates, ct).ConfigureAwait(false);
 
         return Result.Success(new KpiTrendsDto(
             projectId, dates,
-            new KpiTrendSeriesDto(cost.Committed, cost.Paid, cash, approvals)));
+            new KpiTrendSeriesDto(cost.Committed, cost.Paid, approvals)));
     }
 
     /// <summary>Rows always carry cost here; the status needs it even when the caller may not see it.</summary>

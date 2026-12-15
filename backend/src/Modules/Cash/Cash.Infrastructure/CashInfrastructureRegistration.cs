@@ -44,7 +44,6 @@ public static class CashInfrastructureRegistration
         services.AddScoped<IPayableRepository, PayableRepository>();
         services.AddScoped<ICashQuery, CashQueryService>();
         services.AddScoped<ICashForecastService, CashForecastService>();
-        services.AddScoped<Construction.Cash.Contracts.Queries.ICashTrendQuery, CashTrendQuery>();
 
         // CSH-201: inbound — PRC-410 matched invoice → payable outflow
         // Using SupplierInvoiceMatchedV1 (not Posted) per Spec 08 §4: a matched invoice

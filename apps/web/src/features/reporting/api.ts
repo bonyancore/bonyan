@@ -7,7 +7,6 @@ export interface KpiTrends {
   series: {
     committed: number[];
     paid: number[];
-    cashBalance: number[];
     approvals: number[];
   };
 }
