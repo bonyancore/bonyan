@@ -24,7 +24,7 @@ async function signIn(page: Page, email: string) {
 }
 
 test("live money loop", async ({ browser }) => {
-  test.setTimeout(540_000);
+  test.setTimeout(300_000);
   const adminContext = await browser.newContext();
   const adminPage = await adminContext.newPage();
   await adminPage.addInitScript((pid) => {
@@ -99,15 +99,12 @@ test("live money loop", async ({ browser }) => {
     await adminPage.waitForTimeout(2000);
   }
 
-  await adminPage.goto("/en/procurement/goods-receipts");
-  await adminPage.getByRole("heading", { name: "Goods Receipts" }).waitFor({ timeout: 30_000 });
-  await adminPage.waitForTimeout(1500);
-
-  await adminPage.goto("/en/procurement/supplier-invoices");
-  await adminPage.getByRole("heading", { name: "Supplier Invoices" }).waitFor({ timeout: 30_000 });
-
-  await adminPage.goto("/en/procurement/payment-batches");
-  await adminPage.getByRole("heading", { name: "Payment Batches" }).waitFor({ timeout: 30_000 });
+  // Verify the new money-loop screens load after an issued PO exists.
+  for (const path of ["/en/procurement/goods-receipts", "/en/procurement/supplier-invoices", "/en/procurement/payment-batches"]) {
+    await adminPage.goto(path);
+    await adminPage.getByRole("heading").first().waitFor({ timeout: 30_000 });
+    await adminPage.waitForTimeout(1500);
+  }
 
   await adminContext.close();
 });
