@@ -62,21 +62,23 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT type, project_id, tenant_id, payload->>'projectId', payload->>'deficitWeeks'
+            SELECT type, project_id, tenant_id, payload->>'projectId',
+                   payload->>'deficitWeeks', payload->>'shortfallWeekCount'
             FROM platform.outbox
             WHERE tenant_id = @t ORDER BY type;
             """;
         cmd.Parameters.AddWithValue("t", tenantId);
         await using var reader = await cmd.ExecuteReaderAsync();
-        var rows = new List<(string Type, Guid ProjectId, Guid TenantId, string PayloadProject, string? Deficit)>();
+        var rows = new List<(string Type, Guid ProjectId, Guid TenantId, string PayloadProject, string? Deficit, string? ShortfallWeeks)>();
         while (await reader.ReadAsync())
         {
             rows.Add((reader.GetString(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetString(3),
-                reader.IsDBNull(4) ? null : reader.GetString(4)));
+                reader.IsDBNull(4) ? null : reader.GetString(4),
+                reader.IsDBNull(5) ? null : reader.GetString(5)));
         }
 
-        Assert.Contains(rows, r => r.Type == "cash.forecast.refreshed.v1" && r.ProjectId == projectId && r.TenantId == tenantId && r.PayloadProject == projectId.ToString());
-        Assert.Contains(rows, r => r.Type == "cash.shortfall.detected.v1" && r.ProjectId == projectId && r.Deficit != null);
+        Assert.Contains(rows, r => r.Type == "cash.forecast.refreshed.v1" && r.ProjectId == projectId && r.TenantId == tenantId && r.PayloadProject == projectId.ToString() && r.Deficit == "13");
+        Assert.Contains(rows, r => r.Type == "cash.shortfall.detected.v1" && r.ProjectId == projectId && r.TenantId == tenantId && r.PayloadProject == projectId.ToString() && r.ShortfallWeeks == "13");
     }
 
     [CashPostgresFact]
