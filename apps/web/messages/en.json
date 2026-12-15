@@ -161,23 +161,27 @@
       "planned": "Planned",
       "actual": "Actual",
       "point": "{month}: planned {planned}, actual {actual}",
-      "unit": "Cumulative, EGP millions"
+      "unit": "Cumulative, EGP millions",
+      "noData": "No cash-flow data yet."
     },
     "millions": "{value}M",
     "needsYou": {
       "title": "Needs you today",
-      "all": "Open my tasks"
+      "all": "Open my tasks",
+      "noData": "Nothing needs your attention right now."
     },
     "packages": {
       "title": "Progress by package",
-      "planned": "Planned"
+      "planned": "Planned",
+      "noData": "No package progress yet."
     },
     "pipeline": {
       "title": "Procurement pipeline",
       "requested": "Requested",
       "ordered": "Ordered",
       "delivered": "Delivered",
-      "invoiced": "Invoiced"
+      "invoiced": "Invoiced",
+      "noData": "Procurement pipeline is not available yet."
     },
     "noProjectTitle": "No active project",
     "noProjectBody": "Select a project to view its dashboard.",
