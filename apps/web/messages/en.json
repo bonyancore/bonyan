@@ -43,7 +43,9 @@
     "costPeriodsLink": "Cost periods",
     "costPeriodsHint": "Monthly cost periods",
     "costLedgerLink": "Cost ledger",
-    "costLedgerHint": "Cost entries by measure"
+    "costLedgerHint": "Cost entries by measure",
+    "budgetsLink": "Budgets",
+    "budgetsHint": "Budget versions and lines"
   },
   "topbar": {
     "project": "Project",
@@ -181,7 +183,7 @@
       "ordered": "Ordered",
       "delivered": "Delivered",
       "invoiced": "Invoiced",
-      "noData": "Procurement pipeline is not available yet."
+      "noData": "No procurement activity yet."
     },
     "noProjectTitle": "No active project",
     "noProjectBody": "Select a project to view its dashboard.",
@@ -1304,6 +1306,33 @@
     "preparedAt": "Prepared at",
     "closedAt": "Closed at",
     "reopenReason": "Reopen reason"
+  },
+  "budgets": {
+    "title": "Budgets",
+    "subtitle": "Project budget versions and lines",
+    "noProjectTitle": "No active project",
+    "noProjectBody": "Select a project to view its budgets.",
+    "permissionDenied": "You do not have permission to view budgets.",
+    "version": "Version",
+    "status": "Status",
+    "current": "Current",
+    "total": "Total",
+    "lineCount": "Lines",
+    "noBudgets": "No budgets yet",
+    "selectBudget": "Select a budget",
+    "detail": "Budget detail",
+    "changeReason": "Change reason",
+    "createdAt": "Created at",
+    "workPackage": "Work package",
+    "costCode": "Cost code",
+    "material": "Material",
+    "labour": "Labour",
+    "subcontract": "Subcontract",
+    "equipment": "Equipment",
+    "other": "Other",
+    "lineTotal": "Line total",
+    "yes": "Yes",
+    "no": "No"
   },
   "costLedger": {
     "title": "Cost ledger",

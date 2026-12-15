@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
-import { getProjectDashboard, getTradeScorecard, getReportingExceptionSummary } from "./api";
+import { getProjectDashboard, getProjectKpiTrends, getTradeScorecard, getReportingExceptionSummary } from "./api";
 
 export function useProjectDashboard(projectId: string | undefined) {
   const { user } = useAuth();
@@ -21,6 +21,18 @@ export function useTradeScorecard(projectId: string | undefined) {
     queryKey: ["tenant", tenantId ?? "anonymous", "reporting", "trade-scorecard", projectId ?? ""],
     queryFn: ({ signal }) => getTradeScorecard(projectId!, signal),
     enabled: Boolean(tenantId && projectId),
+  });
+}
+
+export function useProjectKpiTrends(projectId: string | undefined, weeks = 8) {
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+  return useQuery({
+    queryKey: ["tenant", tenantId ?? "anonymous", "reporting", "kpi-trends", projectId ?? "", weeks],
+    queryFn: ({ signal }) => getProjectKpiTrends(projectId!, weeks, signal),
+    enabled: Boolean(tenantId && projectId),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
   });
 }
 

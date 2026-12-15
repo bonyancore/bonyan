@@ -1,4 +1,28 @@
+import { apiRequest } from "@/lib/api/client";
 import { openapiRequest } from "@/lib/api/openapi";
+
+export interface KpiTrends {
+  projectId: string;
+  asOfDates: string[];
+  series: {
+    committed: number[];
+    paid: number[];
+    cashBalance: number[];
+    approvals: number[];
+  };
+}
+
+export async function getProjectKpiTrends(
+  projectId: string,
+  weeks?: number,
+  signal?: AbortSignal,
+): Promise<KpiTrends> {
+  const res = await apiRequest<KpiTrends>(
+    `/api/v1/reporting/projects/${projectId}/kpi-trends`,
+    { query: { weeks }, signal },
+  );
+  return res.data;
+}
 
 export interface ReportingException {
   id: string;

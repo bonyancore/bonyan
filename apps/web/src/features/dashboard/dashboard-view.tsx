@@ -18,8 +18,16 @@ import { getCashForecast } from "@/features/cash/api";
 import { CashFlowChart } from "@/features/dashboard/cash-flow-chart";
 import { tenantQueryKey } from "@/features/tenancy";
 import { listApprovalBacklog } from "@/features/approvals/api";
+import { listPurchaseOrders } from "@/features/purchase-orders/api";
+import { listGoodsReceipts } from "@/features/goods-receipts/api";
+import { listSupplierInvoices } from "@/features/supplier-invoices/api";
 import { useQuery } from "@tanstack/react-query";
-import { useProjectDashboard, useTradeScorecard, useReportingExceptionSummary } from "@/features/reporting/queries";
+import {
+  useProjectDashboard,
+  useProjectKpiTrends,
+  useTradeScorecard,
+  useReportingExceptionSummary,
+} from "@/features/reporting/queries";
 import { resolveErrorKey } from "@/lib/api/errors";
 
 export default function HomePage() {
@@ -34,6 +42,28 @@ export default function HomePage() {
   const dashboardQuery = useProjectDashboard(activeProjectId ?? undefined);
   const scorecardQuery = useTradeScorecard(activeProjectId ?? undefined);
   const exceptionSummaryQuery = useReportingExceptionSummary(activeProjectId ?? undefined);
+  const trendsQuery = useProjectKpiTrends(activeProjectId ?? undefined);
+  const pipelinePoQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "pipeline-po", activeProjectId ?? ""),
+    queryFn: async ({ signal }) =>
+      (await listPurchaseOrders(activeProjectId!, { pageSize: 200 }, signal)).data,
+    enabled: Boolean(tenantId && activeProjectId),
+    staleTime: 60 * 1000,
+  });
+  const pipelineReceiptsQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "pipeline-receipts", activeProjectId ?? ""),
+    queryFn: ({ signal }) =>
+      listGoodsReceipts({ projectId: activeProjectId!, pageSize: 200 }, signal),
+    enabled: Boolean(tenantId && activeProjectId),
+    staleTime: 60 * 1000,
+  });
+  const pipelineInvoicesQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "pipeline-invoices", activeProjectId ?? ""),
+    queryFn: ({ signal }) =>
+      listSupplierInvoices({ projectId: activeProjectId!, pageSize: 200 }, signal),
+    enabled: Boolean(tenantId && activeProjectId),
+    staleTime: 60 * 1000,
+  });
   const cashForecastQuery = useQuery({
     queryKey: tenantQueryKey(tenantId, "cash-forecast", activeProjectId ?? ""),
     queryFn: ({ signal }) => getCashForecast({ projectId: activeProjectId! }, signal),
@@ -102,6 +132,38 @@ export default function HomePage() {
   const overdueApprovals = backlogRows.filter((r) => r.isOverdue).length;
 
   const points = Math.round((progressActual - progressPlanned) * 100);
+  const trends = trendsQuery.data?.series;
+
+  const poItems = pipelinePoQuery.data?.items ?? [];
+  const receivedPoIds = new Set(
+    (pipelineReceiptsQuery.data?.items ?? [])
+      .filter((r) => r.status !== "cancelled" && r.status !== "reversed")
+      .map((r) => r.purchaseOrderId),
+  );
+  const invoicedPoIds = new Set(
+    (pipelineInvoicesQuery.data?.items ?? [])
+      .filter((i) => i.status !== "cancelled" && i.status !== "reversed")
+      .map((i) => i.purchaseOrderId),
+  );
+  const pipelineCounts = { requested: 0, ordered: 0, delivered: 0, invoiced: 0 };
+  for (const po of poItems) {
+    if (po.status === "cancelled") continue;
+    if (invoicedPoIds.has(po.id)) pipelineCounts.invoiced += 1;
+    else if (receivedPoIds.has(po.id)) pipelineCounts.delivered += 1;
+    else if (po.status === "draft" || po.status === "pending_approval") pipelineCounts.requested += 1;
+    else pipelineCounts.ordered += 1;
+  }
+  const pipelineStages = [
+    { key: "requested", color: "bg-sand-500" },
+    { key: "ordered", color: "bg-info-700" },
+    { key: "delivered", color: "bg-primary" },
+    { key: "invoiced", color: "bg-ok-600" },
+  ] as const;
+  const pipelineMax = Math.max(1, ...Object.values(pipelineCounts));
+  const pipelineLoading =
+    pipelinePoQuery.isLoading || pipelineReceiptsQuery.isLoading || pipelineInvoicesQuery.isLoading;
+  const pipelineError =
+    pipelinePoQuery.error ?? pipelineReceiptsQuery.error ?? pipelineInvoicesQuery.error;
 
   return (
     <>
@@ -119,7 +181,7 @@ export default function HomePage() {
               })}
             </Chip>
           }
-          trend={[]}
+          trend={trends?.committed ?? []}
         />
         <KpiTile
           order={1}
@@ -139,7 +201,7 @@ export default function HomePage() {
               {t("note.runway", { weeks: 0 })}
             </Chip>
           }
-          trend={[]}
+          trend={trends?.paid ?? []}
         />
         <KpiTile
           order={3}
@@ -150,7 +212,7 @@ export default function HomePage() {
               {t("note.overdue", { count: approvalsOverdue })}
             </Chip>
           }
-          trend={[]}
+          trend={trends?.approvals ?? []}
         />
       </div>
 
@@ -217,7 +279,49 @@ export default function HomePage() {
         <Reveal delay={0.35}>
           <Card className="flex h-full flex-col gap-5 p-5">
             <Overline className="mb-0">{t("pipeline.title")}</Overline>
-            <EmptyState title={t("pipeline.noData")} />
+            {pipelineLoading ? (
+              <Card className="h-32 animate-pulse" />
+            ) : pipelineError ? (
+              <InfoBanner
+                tone="danger"
+                action={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      pipelinePoQuery.refetch();
+                      pipelineReceiptsQuery.refetch();
+                      pipelineInvoicesQuery.refetch();
+                    }}
+                  >
+                    {tCommon("retry")}
+                  </Button>
+                }
+              >
+                {tErrors(resolveErrorKey(pipelineError))}
+              </InfoBanner>
+            ) : Object.values(pipelineCounts).every((count) => count === 0) ? (
+              <EmptyState title={t("pipeline.noData")} />
+            ) : (
+              <ul className="flex flex-col gap-5">
+                {pipelineStages.map(({ key, color }) => (
+                  <li key={key} className="flex items-center gap-4">
+                    <span className="w-24 shrink-0 text-ui font-semibold">
+                      {t(`pipeline.${key}`)}
+                    </span>
+                    <span className="h-2.5 flex-1 overflow-hidden rounded-[2px] bg-track">
+                      <i
+                        className={`block h-full ${color}`}
+                        style={{ width: `${(pipelineCounts[key] / pipelineMax) * 100}%` }}
+                      />
+                    </span>
+                    <span className="num w-6 text-end text-ui font-semibold">
+                      {pipelineCounts[key]}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         </Reveal>
       </div>
