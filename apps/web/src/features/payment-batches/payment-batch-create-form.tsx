@@ -12,7 +12,7 @@ import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { listSuppliers } from "@/features/suppliers/api";
-import { listSupplierInvoices } from "../supplier-invoices/api";
+import { listSupplierInvoices } from "@/features/supplier-invoices/api";
 import { createPaymentBatch } from "./api";
 
 export function PaymentBatchCreateForm({ onDone }: { onDone: () => void }) {
