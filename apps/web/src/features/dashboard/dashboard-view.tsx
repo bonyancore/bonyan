@@ -146,34 +146,11 @@ export default function HomePage() {
           <Card className="flex h-full flex-col gap-5 p-5">
             <div className="flex items-center gap-4">
               <div>
-                <Overline className="mb-0.5">Cost position</Overline>
-                <p className="text-caption text-ink-600">{currency}</p>
+                <Overline className="mb-0.5">{t("cashFlow.title")}</Overline>
+                <p className="text-caption text-ink-600">{t("cashFlow.unit")}</p>
               </div>
             </div>
-            {(() => {
-              const cost = data.cost;
-              const bars = [
-                { label: "Committed", value: cost?.committed ?? 0 },
-                { label: "Accrued", value: cost?.accrued ?? 0 },
-                { label: "Invoiced", value: cost?.invoiced ?? 0 },
-                { label: "Paid", value: cost?.paid ?? 0 },
-              ];
-              const max = Math.max(1, ...bars.map((b) => b.value));
-              return (
-                <div className="flex items-end gap-3 pt-2" style={{ height: 160 }}>
-                  {bars.map((b) => (
-                    <div key={b.label} className="flex flex-1 flex-col items-center gap-1">
-                      <div
-                        className="w-full rounded-t bg-primary/70"
-                        style={{ height: `${(b.value / max) * 120}px` }}
-                        title={`${b.label}: ${b.value}`}
-                      />
-                      <span className="text-caption text-ink-600">{b.label}</span>
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
+            <EmptyState title={t("cashFlow.noData")} />
           </Card>
         </Reveal>
       </div>
