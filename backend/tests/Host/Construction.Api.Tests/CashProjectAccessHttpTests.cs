@@ -1,0 +1,318 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Construction.Cash.Contracts.Dtos;
+using Construction.Cash.Core.Domain;
+using Construction.Cash.Infrastructure.Persistence;
+using Construction.Kernel;
+using Construction.Kernel.Identity;
+using Construction.Kernel.Tenancy;
+using Construction.Platform.Contracts.Entitlements;
+using Construction.Platform.Core.Domain.Identity;
+using Construction.Platform.Core.Domain.Tenancy;
+using Construction.Platform.Infrastructure.Identity;
+using Construction.Platform.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Xunit;
+
+namespace Construction.Api.Tests;
+
+/// <summary>
+/// CSH-201 API-level proof: every Cash receivable, payable and forecast endpoint enforces
+/// project membership via the real ProjectContext, filters list results to visible projects,
+/// and denies cross-project reads and writes.
+/// </summary>
+public sealed class CashProjectAccessHttpTests
+{
+    private static readonly string[] CashPermissionCodes =
+    [
+        "cash.receivable.view", "cash.receivable.create", "cash.receivable.update",
+        "cash.payable.view", "cash.payable.create", "cash.payable.update",
+        "cash.forecast.view"
+    ];
+
+    [Fact]
+    public async Task ReceivableEndpoints_FilterList_AllowMemberProject_AndDenyCrossProject()
+    {
+        using var env = await CreateEnvironmentAsync();
+        var client = env.Client;
+
+        // List without projectId filters to projects the user is a member of.
+        var listAll = await client.GetAsync("/api/v1/cash/receivables");
+        Assert.True(listAll.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)listAll.StatusCode}: {await listAll.Content.ReadAsStringAsync()}");
+        using (var doc = JsonDocument.Parse(await listAll.Content.ReadAsStringAsync()))
+        {
+            var items = doc.RootElement.GetProperty("items").EnumerateArray().ToList();
+            var item = Assert.Single(items);
+            Assert.Equal(env.ProjectA, item.GetProperty("projectId").GetGuid());
+            Assert.NotEqual(env.ReceivableB, item.GetProperty("id").GetGuid());
+        }
+
+        // Explicit visible project succeeds.
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/receivables?projectId={env.ProjectA}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/receivables/{env.ReceivableA}")).StatusCode);
+
+        // Cross-project list and detail are denied.
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/receivables?projectId={env.ProjectB}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/receivables/{env.ReceivableB}")).StatusCode);
+
+        // Cross-project create and mark-received are denied.
+        var createB = await client.PostAsJsonAsync("/api/v1/cash/receivables", new CreateReceivableRequest(
+            env.ProjectB, "payment_cert", Guid.NewGuid(), 1, new DateOnly(2026, 12, 20),
+            1000m, "SAR", 80, null));
+        Assert.Equal(HttpStatusCode.NotFound, createB.StatusCode);
+
+        var markReceivedB = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/receivables/{env.ReceivableB}/mark-received",
+            new MarkReceivedRequest(new DateOnly(2026, 12, 15), 950m));
+        Assert.Equal(HttpStatusCode.NotFound, markReceivedB.StatusCode);
+
+        // Writes on the member project succeed.
+        var createA = await client.PostAsJsonAsync("/api/v1/cash/receivables", new CreateReceivableRequest(
+            env.ProjectA, "payment_cert", Guid.NewGuid(), 1, new DateOnly(2026, 12, 22),
+            1200m, "SAR", 85, "api test"));
+        Assert.Equal(HttpStatusCode.Created, createA.StatusCode);
+
+        var markReceivedA = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/receivables/{env.ReceivableA}/mark-received",
+            new MarkReceivedRequest(new DateOnly(2026, 12, 15), 950m));
+        Assert.Equal(HttpStatusCode.NoContent, markReceivedA.StatusCode);
+    }
+
+    [Fact]
+    public async Task PayableEndpoints_FilterList_AllowMemberProject_AndDenyCrossProject()
+    {
+        using var env = await CreateEnvironmentAsync();
+        var client = env.Client;
+
+        // List without projectId filters to projects the user is a member of.
+        var listAll = await client.GetAsync("/api/v1/cash/payables");
+        Assert.Equal(HttpStatusCode.OK, listAll.StatusCode);
+        using (var doc = JsonDocument.Parse(await listAll.Content.ReadAsStringAsync()))
+        {
+            var items = doc.RootElement.GetProperty("items").EnumerateArray().ToList();
+            var item = Assert.Single(items);
+            Assert.Equal(env.ProjectA, item.GetProperty("projectId").GetGuid());
+            Assert.NotEqual(env.PayableB, item.GetProperty("id").GetGuid());
+        }
+
+        // Explicit visible project succeeds.
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/payables?projectId={env.ProjectA}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/payables/{env.PayableA}")).StatusCode);
+
+        // Cross-project list, detail and mark-paid are denied.
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/payables?projectId={env.ProjectB}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/payables/{env.PayableB}")).StatusCode);
+
+        var markPaidB = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableB}/mark-paid",
+            new MarkPaidRequest(new DateOnly(2026, 12, 15), 400m));
+        Assert.Equal(HttpStatusCode.NotFound, markPaidB.StatusCode);
+
+        // Write on the member project succeeds.
+        var markPaidA = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableA}/mark-paid",
+            new MarkPaidRequest(new DateOnly(2026, 12, 15), 400m));
+        Assert.Equal(HttpStatusCode.NoContent, markPaidA.StatusCode);
+    }
+
+    [Fact]
+    public async Task ForecastEndpoints_AllowMemberProject_AndDenyCrossProject()
+    {
+        using var env = await CreateEnvironmentAsync();
+        var client = env.Client;
+        const string startWeek = "2026-12-12";
+
+        // Single-project forecast succeeds for member project and denies other project.
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/forecast?projectId={env.ProjectA}&startWeek={startWeek}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/forecast?projectId={env.ProjectB}&startWeek={startWeek}")).StatusCode);
+
+        // Consolidated forecast succeeds only when every requested project is visible.
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/forecast/consolidated?projectIds={env.ProjectA}&startWeek={startWeek}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/forecast/consolidated?projectIds={env.ProjectB}&startWeek={startWeek}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/forecast/consolidated?projectIds={env.ProjectA}&projectIds={env.ProjectB}&startWeek={startWeek}")).StatusCode);
+    }
+
+    private static async Task<CashApiEnvironment> CreateEnvironmentAsync()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<PlatformDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<PlatformDbContext>>();
+                services.AddDbContext<PlatformDbContext>((_, options) =>
+                    options.UseInMemoryDatabase("cash_api_plt_" + dbName));
+
+                services.RemoveAll<DbContextOptions<CashDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<CashDbContext>>();
+                services.AddDbContext<CashDbContext>((_, options) =>
+                    options.UseInMemoryDatabase("cash_api_cash_" + dbName));
+
+                services.RemoveAll<IEntitlementService>();
+                services.AddSingleton<IEntitlementService, ActiveEntitlementService>();
+            });
+        });
+
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var projectA = Guid.NewGuid();
+        var projectB = Guid.NewGuid();
+        var actorId = userId;
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero));
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var tenantIdVo = TenantId.From(tenantId);
+            var now = clock.UtcNow;
+
+            var tenant = Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "شركة", "Company", "growth");
+            tenant.Activate();
+            db.Tenants.Add(tenant);
+
+            var user = User.Create(userId, tenantIdVo, $"u-{userId:N}@acme.test", "مستخدم", "User");
+            user.SetPassword("hashed_pw", now);
+            db.Users.Add(user);
+
+            var role = Role.CreateSystem(
+                Guid.NewGuid(), tenantIdVo, "tenant_admin", "مدير", "Admin", "Admin",
+                Role.AudienceInternal, true, now);
+            db.Roles.Add(role);
+
+            foreach (var code in CashPermissionCodes)
+            {
+                var parts = code.Split('.');
+                var permission = Permission.Create(Guid.NewGuid(), code, parts[0], parts[1], parts[2], code, code, code);
+                db.Permissions.Add(permission);
+                db.RolePermissions.Add(RolePermission.Create(
+                    Guid.NewGuid(), tenantIdVo, role.Id, permission.Id, FieldScope.All, now));
+            }
+
+            db.UserRoles.Add(UserRole.Create(
+                Guid.NewGuid(), tenantIdVo, userId, role.Id, null, null, now, null));
+
+            // Member of project A only; project B is not visible.
+            db.ProjectMembers.Add(ProjectMember.Create(
+                Guid.NewGuid(), tenantIdVo, projectA, userId, null, null, null, actorId, now));
+
+            await db.SaveChangesAsync();
+        }
+
+        Guid receivableA, receivableB, payableA, payableB;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var cashDb = scope.ServiceProvider.GetRequiredService<CashDbContext>();
+
+            var recA = Receivable.Create(tenantId, projectA, "payment_cert", Guid.NewGuid(), 1,
+                new DateOnly(2026, 12, 20), 1000m, "SAR", 80, actorId, clock);
+            var recB = Receivable.Create(tenantId, projectB, "payment_cert", Guid.NewGuid(), 1,
+                new DateOnly(2026, 12, 21), 2000m, "SAR", 80, actorId, clock);
+            var payA = Payable.Create(tenantId, projectA, "supplier_invoice", Guid.NewGuid(), 1,
+                new DateOnly(2026, 12, 22), 500m, "SAR", actorId, clock);
+            var payB = Payable.Create(tenantId, projectB, "supplier_invoice", Guid.NewGuid(), 1,
+                new DateOnly(2026, 12, 23), 700m, "SAR", actorId, clock);
+
+            cashDb.Receivables.AddRange(recA, recB);
+            cashDb.Payables.AddRange(payA, payB);
+            await cashDb.SaveChangesAsync();
+
+            receivableA = recA.Id;
+            receivableB = recB.Id;
+            payableA = payA.Id;
+            payableB = payB.Id;
+        }
+
+        string token;
+        using (var scope = factory.Services.CreateScope())
+        {
+            token = scope.ServiceProvider.GetRequiredService<ITokenService>().GenerateAccessToken(
+                UserId.From(userId), TenantId.From(tenantId), $"u-{userId:N}@acme.test",
+                roles: [], permissions: []);
+        }
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        return new CashApiEnvironment(
+            factory, client, projectA, projectB,
+            receivableA, receivableB, payableA, payableB);
+    }
+
+    private sealed class CashApiEnvironment(
+        WebApplicationFactory<Program> factory,
+        HttpClient client,
+        Guid projectA,
+        Guid projectB,
+        Guid receivableA,
+        Guid receivableB,
+        Guid payableA,
+        Guid payableB) : IDisposable
+    {
+        public WebApplicationFactory<Program> Factory { get; } = factory;
+        public HttpClient Client { get; } = client;
+        public Guid ProjectA { get; } = projectA;
+        public Guid ProjectB { get; } = projectB;
+        public Guid ReceivableA { get; } = receivableA;
+        public Guid ReceivableB { get; } = receivableB;
+        public Guid PayableA { get; } = payableA;
+        public Guid PayableB { get; } = payableB;
+
+        public void Dispose()
+        {
+            Client.Dispose();
+            Factory.Dispose();
+        }
+    }
+
+    private sealed class FixedClock(DateTimeOffset utcNow) : IClock
+    {
+        public DateTimeOffset UtcNow => utcNow;
+    }
+
+    private sealed class ActiveEntitlementService : IEntitlementService
+    {
+        public Task<EffectiveEntitlementStatus> GetModuleStatusAsync(
+            Guid tenantId, string moduleCode, CancellationToken cancellationToken = default) =>
+            Task.FromResult(EffectiveEntitlementStatus.Active);
+
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId, string moduleCode, string? featureCode = null,
+            CancellationToken cancellationToken = default) => Task.FromResult(true);
+
+        public Task<EntitlementSnapshotDto> GetSnapshotAsync(
+            Guid tenantId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<LimitCheckResultDto> CheckLimitAsync(
+            Guid tenantId, string metric, decimal currentUsage,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new LimitCheckResultDto(
+                metric, currentUsage, null, LimitCheckStatus.Allowed, null));
+
+        public void InvalidateTenantCache(Guid tenantId) { }
+    }
+}
