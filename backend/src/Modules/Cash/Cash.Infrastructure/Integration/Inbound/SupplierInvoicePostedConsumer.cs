@@ -1,20 +1,19 @@
-using Construction.Cash.Contracts;
-using Construction.Cash.Core.Application.Ports;
 using Construction.Cash.Core.Domain;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
 using Construction.Procurement.Contracts.Events;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Construction.Cash.Infrastructure.Integration.Inbound;
 
 /// <summary>
-/// CSH-201: Consumes <c>procurement.supplier_invoice.posted.v1</c> (PRC-410) and creates a
-/// <see cref="Payable"/> for the outflow side of the cash forecast.
-/// Idempotent via <c>platform.processed_events</c> (uq_receivables_tenant_source guards duplicates).
+/// CSH-201: Consumes <c>procurement.supplier_invoice.posted.v1</c> and creates/updates the
+/// <see cref="Payable"/> using the real <c>DueDate</c> carried by the posted event
+/// (Spec 10 §6.3 BR-CSH-18). The payable write and processed-event marker share one transaction.
 /// </summary>
 public sealed class SupplierInvoicePostedConsumer(
-    IPayableRepository repository,
+    IServiceScopeFactory scopeFactory,
     IProcessedEventStore eventStore,
     ITenantSetter tenantSetter,
     IClock clock)
@@ -27,15 +26,25 @@ public sealed class SupplierInvoicePostedConsumer(
         IConsumerTransactionContext context,
         CancellationToken cancellationToken)
     {
-        var evt = envelope.Payload;
+        await using var session = await PayableConsumerSession.OpenAsync(
+            scopeFactory, context, envelope.TenantId, cancellationToken).ConfigureAwait(false);
 
-        // Idempotency guard: skip if we already created a payable for this invoice
-        var existing = await repository.FindBySourceAsync(
-            envelope.TenantId, evt.SupplierInvoiceId, "supplier_invoice", cancellationToken);
+        var evt = envelope.Payload;
+        var actorId = envelope.ActorId is { } envelopeActor && envelopeActor != Guid.Empty
+            ? envelopeActor
+            : SupplierInvoiceMatchedConsumer.SystemActorId;
+
+        var existing = await session.Payables.FindBySourceAsync(
+            envelope.TenantId, evt.SupplierInvoiceId, "supplier_invoice", cancellationToken)
+            .ConfigureAwait(false);
 
         if (existing is not null)
         {
-            return; // already processed — ON CONFLICT handled by uq_payables_tenant_source
+            existing.ApplyPosted(
+                evt.DueDate, evt.TotalAmount, evt.Currency, $"Invoice {evt.InvoiceNumber}",
+                actorId, clock);
+            await session.Payables.UpdateAsync(existing, cancellationToken).ConfigureAwait(false);
+            return;
         }
 
         var payable = Payable.Create(
@@ -47,11 +56,10 @@ public sealed class SupplierInvoicePostedConsumer(
             dueDate: evt.DueDate,
             amountBase: evt.TotalAmount,
             currency: evt.Currency,
-            createdBy: Guid.Empty, // system-created from event
+            createdBy: actorId,
             clock: clock,
-            paymentTerms: null,
             notes: $"Invoice {evt.InvoiceNumber}");
 
-        await repository.AddAsync(payable, cancellationToken);
+        await session.AddPayableWithSavepointAsync(context, payable, cancellationToken).ConfigureAwait(false);
     }
 }

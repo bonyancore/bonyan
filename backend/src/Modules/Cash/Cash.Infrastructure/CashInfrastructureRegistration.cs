@@ -45,12 +45,17 @@ public static class CashInfrastructureRegistration
         services.AddScoped<ICashQuery, CashQueryService>();
         services.AddScoped<ICashForecastService, CashForecastService>();
 
-        // CSH-201: inbound — PRC-410 matched invoice → payable outflow (Spec 10 §2/F4).
-        // SupplierInvoicePostedV1 is intentionally NOT registered: the owner decision on the
-        // payable trigger belongs to the Cash/Procurement owners.
+        // CSH-201: inbound — PRC-410 posted invoice carries the real DueDate (BR-CSH-18);
+        // matched handles reversal/restore and disputed freezes the payable (BR-CSH-21).
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoicePostedV1>,
+            SupplierInvoicePostedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<SupplierInvoiceMatchedV1>,
             SupplierInvoiceMatchedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoiceDisputedV1>,
+            SupplierInvoiceDisputedConsumer>());
 
         // CSH-202: outbound — register cash event types with the shared outbox dispatcher
         services.TryAddEnumerable(ServiceDescriptor.Singleton<

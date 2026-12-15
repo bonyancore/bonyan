@@ -15,7 +15,7 @@ namespace Construction.Cash.Integration.Tests;
 public sealed class SupplierInvoiceMatchedConsumerDiTests
 {
     [Fact]
-    public void AddCashInfrastructure_Passes_StrictScopeValidation_And_Registers_Only_Matched_Consumer()
+    public void AddCashInfrastructure_Passes_StrictScopeValidation_AndRegistersInvoiceConsumers()
     {
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -33,17 +33,24 @@ public sealed class SupplierInvoiceMatchedConsumerDiTests
         services.AddSingleton<ITenantSetter>(sp => sp.GetRequiredService<SettableTenantContext>());
         services.AddCashInfrastructure(config);
 
+        var posted = Assert.Single(services, d => d.ServiceType == typeof(IEventHandler<SupplierInvoicePostedV1>));
+        Assert.Equal(ServiceLifetime.Singleton, posted.Lifetime);
         var matched = Assert.Single(services, d => d.ServiceType == typeof(IEventHandler<SupplierInvoiceMatchedV1>));
         Assert.Equal(ServiceLifetime.Singleton, matched.Lifetime);
-        Assert.DoesNotContain(services, d => d.ServiceType == typeof(IEventHandler<SupplierInvoicePostedV1>));
+        var disputed = Assert.Single(services, d => d.ServiceType == typeof(IEventHandler<SupplierInvoiceDisputedV1>));
+        Assert.Equal(ServiceLifetime.Singleton, disputed.Lifetime);
 
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true
         });
 
-        var handlers = provider.GetServices<IEventHandler<SupplierInvoiceMatchedV1>>().ToList();
-        Assert.Contains(handlers, h => h is SupplierInvoiceMatchedConsumer);
+        Assert.Contains(provider.GetServices<IEventHandler<SupplierInvoicePostedV1>>(),
+            h => h is SupplierInvoicePostedConsumer);
+        Assert.Contains(provider.GetServices<IEventHandler<SupplierInvoiceMatchedV1>>(),
+            h => h is SupplierInvoiceMatchedConsumer);
+        Assert.Contains(provider.GetServices<IEventHandler<SupplierInvoiceDisputedV1>>(),
+            h => h is SupplierInvoiceDisputedConsumer);
     }
 
     [Fact]

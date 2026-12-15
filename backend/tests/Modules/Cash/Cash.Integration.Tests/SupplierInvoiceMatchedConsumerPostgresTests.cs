@@ -16,7 +16,9 @@ using Xunit;
 namespace Construction.Cash.Integration.Tests;
 
 /// <summary>
-/// CSH-201 PostgreSQL proof: payable write and platform.processed_events share one transaction.
+/// CSH-201 PostgreSQL proof: posted/matched/disputed supplier invoice consumers write the payable
+/// with the real due date, share one transaction with platform.processed_events, and handle
+/// reversal and dispute/restore per BR-CSH-21.
 /// </summary>
 public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixture fixture)
     : IClassFixture<CashPostgresFixture>
@@ -24,51 +26,56 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
     private static readonly FixedClock Clock =
         new FixedClock(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero));
 
+    private static readonly DateOnly PostedDueDate = new(2027, 1, 25);
+
     [CashPostgresFact]
-    public async Task Commit_WritesPayableAndProcessedEventTogether()
+    public async Task Posted_CreatesPayable_WithRealDueDate_AndProcessedEventTogether()
     {
         if (!fixture.Enabled) return;
 
         using var provider = BuildProvider();
-        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoiceMatchedV1>>();
+        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
         var tenantId = Guid.NewGuid();
         var projectId = Guid.NewGuid();
         var invoiceId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
-        var envelope = CreateEnvelope(tenantId, projectId, invoiceId, actorId);
+        var envelope = CreatePostedEnvelope(tenantId, projectId, invoiceId, actorId);
 
         await handler.HandleAsync(envelope);
 
         Assert.Equal(1, await CountPayablesAsync(tenantId));
         Assert.Equal(1, await CountProcessedAsync(envelope.EventId));
-        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
-        await conn.OpenAsync();
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT created_by, due_date, amount_base FROM cash.payables WHERE tenant_id = @t AND source_id = @s;";
-        cmd.Parameters.AddWithValue("t", tenantId);
-        cmd.Parameters.AddWithValue("s", invoiceId);
-        await using var reader = await cmd.ExecuteReaderAsync();
-        Assert.True(await reader.ReadAsync());
-        Assert.Equal(actorId, reader.GetGuid(0));
-        Assert.Equal(DateOnly.FromDateTime(Clock.UtcNow.UtcDateTime.AddDays(30)), reader.GetFieldValue<DateOnly>(1));
-        Assert.Equal(1500.50m, reader.GetDecimal(2));
+        var row = await ReadPayableAsync(tenantId, invoiceId);
+        Assert.Equal(actorId, row.CreatedBy);
+        Assert.Equal(PostedDueDate, row.DueDate);
+        Assert.Equal(1500.50m, row.AmountBase);
+        Assert.Equal("matched", row.Status);
+        Assert.Equal(3, row.Priority); // 41 days until due -> normal (Spec 10 §4.2)
     }
 
     [CashPostgresFact]
-    public async Task Duplicate_Delivery_SameEventId_IsIgnored()
+    public async Task Posted_ReDelivery_UpdatesDueDate_AndDuplicateEventIdIsIgnored()
     {
         if (!fixture.Enabled) return;
 
         using var provider = BuildProvider();
-        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoiceMatchedV1>>();
+        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
         var tenantId = Guid.NewGuid();
-        var envelope = CreateEnvelope(tenantId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var projectId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        var envelope = CreatePostedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid());
 
         await handler.HandleAsync(envelope);
-        await handler.HandleAsync(envelope);
+        await handler.HandleAsync(envelope); // same event id -> ignored
+        Assert.Equal(1, await CountProcessedAsync(envelope.EventId));
+
+        var newDue = PostedDueDate.AddDays(10);
+        await handler.HandleAsync(CreatePostedEnvelope(
+            tenantId, projectId, invoiceId, Guid.NewGuid(), newEventId: Guid.NewGuid(), dueDate: newDue));
 
         Assert.Equal(1, await CountPayablesAsync(tenantId));
-        Assert.Equal(1, await CountProcessedAsync(envelope.EventId));
+        var row = await ReadPayableAsync(tenantId, invoiceId);
+        Assert.Equal(newDue, row.DueDate);
     }
 
     [CashPostgresFact]
@@ -77,9 +84,9 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
         if (!fixture.Enabled) return;
 
         using var provider = BuildProvider(failingRepository: true);
-        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoiceMatchedV1>>();
+        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
         var tenantId = Guid.NewGuid();
-        var envelope = CreateEnvelope(tenantId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var envelope = CreatePostedEnvelope(tenantId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => handler.HandleAsync(envelope));
 
@@ -88,39 +95,69 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
     }
 
     [CashPostgresFact]
-    public async Task Reversal_RemovesExistingPayable()
+    public async Task MatchedReversal_RemovesExistingPayable()
     {
         if (!fixture.Enabled) return;
 
         using var provider = BuildProvider();
-        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoiceMatchedV1>>();
+        var posted = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
+        var matched = provider.GetRequiredService<IEventHandler<SupplierInvoiceMatchedV1>>();
         var tenantId = Guid.NewGuid();
         var projectId = Guid.NewGuid();
         var invoiceId = Guid.NewGuid();
 
-        await handler.HandleAsync(CreateEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid()));
+        await posted.HandleAsync(CreatePostedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid()));
         Assert.Equal(1, await CountPayablesAsync(tenantId));
 
-        var reversal = CreateEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid(),
+        var reversal = CreateMatchedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid(),
             newEventId: Guid.NewGuid(), status: "cancelled", reversal: true);
-        await handler.HandleAsync(reversal);
+        await matched.HandleAsync(reversal);
 
         Assert.Equal(0, await CountPayablesAsync(tenantId));
     }
 
     [CashPostgresFact]
-    public async Task Concurrent_DifferentEventIds_CreateOnlyOnePayable()
+    public async Task Dispute_FreezesPayable_AndLaterMatchedRestoresIt()
     {
         if (!fixture.Enabled) return;
 
         using var provider = BuildProvider();
-        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoiceMatchedV1>>();
+        var posted = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
+        var matched = provider.GetRequiredService<IEventHandler<SupplierInvoiceMatchedV1>>();
+        var disputed = provider.GetRequiredService<IEventHandler<SupplierInvoiceDisputedV1>>();
         var tenantId = Guid.NewGuid();
         var projectId = Guid.NewGuid();
         var invoiceId = Guid.NewGuid();
 
-        var e1 = CreateEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid());
-        var e2 = CreateEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid());
+        await posted.HandleAsync(CreatePostedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid()));
+
+        await disputed.HandleAsync(CreateDisputedEnvelope(tenantId, projectId, invoiceId, "quantity mismatch"));
+        var frozen = await ReadPayableAsync(tenantId, invoiceId);
+        Assert.Equal("disputed", frozen.Status);
+        Assert.Equal("matched", frozen.PreviousStatus);
+        Assert.Equal("quantity mismatch", frozen.DisputedReason);
+
+        await matched.HandleAsync(CreateMatchedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid(),
+            newEventId: Guid.NewGuid()));
+        var restored = await ReadPayableAsync(tenantId, invoiceId);
+        Assert.Equal("matched", restored.Status);
+        Assert.Null(restored.PreviousStatus);
+        Assert.Null(restored.DisputedReason);
+    }
+
+    [CashPostgresFact]
+    public async Task ConcurrentPosted_DifferentEventIds_CreateOnlyOnePayable()
+    {
+        if (!fixture.Enabled) return;
+
+        using var provider = BuildProvider();
+        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+
+        var e1 = CreatePostedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid());
+        var e2 = CreatePostedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid());
 
         await Task.WhenAll(handler.HandleAsync(e1), handler.HandleAsync(e2));
 
@@ -133,10 +170,10 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
         if (!fixture.Enabled) return;
 
         using var provider = BuildProvider();
-        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoiceMatchedV1>>();
+        var handler = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        await handler.HandleAsync(CreateEnvelope(tenantA, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
+        await handler.HandleAsync(CreatePostedEnvelope(tenantA, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
 
         Assert.Equal(1, await CountPayablesViaAppRoleAsync(tenantA));
         Assert.Equal(0, await CountPayablesViaAppRoleAsync(tenantB));
@@ -165,11 +202,36 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
             await conn.OpenAsync(ct);
             return conn;
         }));
+        services.AddSingleton<IEventHandler<SupplierInvoicePostedV1>, SupplierInvoicePostedConsumer>();
         services.AddSingleton<IEventHandler<SupplierInvoiceMatchedV1>, SupplierInvoiceMatchedConsumer>();
+        services.AddSingleton<IEventHandler<SupplierInvoiceDisputedV1>, SupplierInvoiceDisputedConsumer>();
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 
-    private static EventEnvelope<SupplierInvoiceMatchedV1> CreateEnvelope(
+    private static EventEnvelope<SupplierInvoicePostedV1> CreatePostedEnvelope(
+        Guid tenantId, Guid projectId, Guid invoiceId, Guid actorId,
+        Guid? newEventId = null, DateOnly? dueDate = null) =>
+        new(
+            EventId: newEventId ?? Guid.CreateVersion7(),
+            Type: SupplierInvoicePostedV1.EventTypeName,
+            OccurredAt: Clock.UtcNow,
+            TenantId: tenantId,
+            ProjectId: projectId,
+            ActorId: actorId == Guid.Empty ? null : actorId,
+            CorrelationId: Guid.CreateVersion7(),
+            CausationId: null,
+            Payload: new SupplierInvoicePostedV1(
+                SupplierInvoiceId: invoiceId,
+                InvoiceNumber: "INV-1",
+                ProjectId: projectId,
+                SupplierId: Guid.NewGuid(),
+                PurchaseOrderId: Guid.NewGuid(),
+                TotalAmount: 1500.50m,
+                Currency: "SAR",
+                InvoiceDate: PostedDueDate.AddDays(-30),
+                DueDate: dueDate ?? PostedDueDate));
+
+    private static EventEnvelope<SupplierInvoiceMatchedV1> CreateMatchedEnvelope(
         Guid tenantId, Guid projectId, Guid invoiceId, Guid actorId,
         Guid? newEventId = null, string status = "matched", bool reversal = false) =>
         new(
@@ -193,6 +255,55 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
                 Status: status,
                 Lines: [],
                 Reversal: reversal));
+
+    private static EventEnvelope<SupplierInvoiceDisputedV1> CreateDisputedEnvelope(
+        Guid tenantId, Guid projectId, Guid invoiceId, string reason) =>
+        new(
+            EventId: Guid.CreateVersion7(),
+            Type: SupplierInvoiceDisputedV1.EventTypeName,
+            OccurredAt: Clock.UtcNow,
+            TenantId: tenantId,
+            ProjectId: projectId,
+            ActorId: Guid.NewGuid(),
+            CorrelationId: Guid.CreateVersion7(),
+            CausationId: null,
+            Payload: new SupplierInvoiceDisputedV1(
+                SupplierInvoiceId: invoiceId,
+                InvoiceNumber: "INV-1",
+                SupplierInvoiceNumber: "SUP-INV-1",
+                ProjectId: projectId,
+                SupplierId: Guid.NewGuid(),
+                PurchaseOrderId: Guid.NewGuid(),
+                TotalAmount: 1500.50m,
+                Currency: "SAR",
+                Reason: reason));
+
+    private sealed record PayableRow(
+        Guid CreatedBy, DateOnly DueDate, decimal AmountBase, string Status,
+        string? PreviousStatus, string? DisputedReason, int Priority);
+
+    private async Task<PayableRow> ReadPayableAsync(Guid tenantId, Guid invoiceId)
+    {
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT created_by, due_date, amount_base, status, previous_status, disputed_reason, priority
+            FROM cash.payables WHERE tenant_id = @t AND source_id = @s;
+            """;
+        cmd.Parameters.AddWithValue("t", tenantId);
+        cmd.Parameters.AddWithValue("s", invoiceId);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        return new PayableRow(
+            reader.GetGuid(0),
+            reader.GetFieldValue<DateOnly>(1),
+            reader.GetDecimal(2),
+            reader.GetString(3),
+            reader.IsDBNull(4) ? null : reader.GetString(4),
+            reader.IsDBNull(5) ? null : reader.GetString(5),
+            reader.GetInt32(6));
+    }
 
     private async Task<long> CountPayablesAsync(Guid tenantId)
     {

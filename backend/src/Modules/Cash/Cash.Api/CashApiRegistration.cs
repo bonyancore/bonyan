@@ -106,7 +106,7 @@ public static class CashApiRegistration
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
 
             var access = await projects.EnsureAccessAsync(
-                req.ProjectId, isWrite: true, CashPermissions.ReceivableCreate, ct);
+                req.ProjectId, isWrite: true, CashPermissions.ReceivableManage, ct);
             if (access.IsFailure) return FromAccessError(access.Error);
 
             var existing = await repo.FindBySourceAsync(tenantId, req.SourceId, req.SourceType, ct);
@@ -121,7 +121,7 @@ public static class CashApiRegistration
             await repo.AddAsync(receivable, ct);
             return Results.Created($"/api/v1/cash/receivables/{receivable.Id}", ToDto(receivable));
         })
-        .RequireAuthorization(CashPermissions.ReceivableCreate)
+        .RequireAuthorization(CashPermissions.ReceivableManage)
         .WithName("CreateReceivable");
 
         group.MapPatch("{id:guid}/mark-received", async (
@@ -136,14 +136,14 @@ public static class CashApiRegistration
             if (receivable is null) return Results.NotFound();
 
             var access = await projects.EnsureAccessAsync(
-                receivable.ProjectId, isWrite: true, CashPermissions.ReceivableUpdate, ct);
+                receivable.ProjectId, isWrite: true, CashPermissions.ReceivableManage, ct);
             if (access.IsFailure) return FromAccessError(access.Error);
 
             receivable.MarkReceived(req.ReceivedDate, req.ReceivedAmountBase, actorId, clock);
             await repo.UpdateAsync(receivable, ct);
             return Results.NoContent();
         })
-        .RequireAuthorization(CashPermissions.ReceivableUpdate)
+        .RequireAuthorization(CashPermissions.ReceivableManage)
         .WithName("MarkReceivableReceived");
     }
 
@@ -226,15 +226,59 @@ public static class CashApiRegistration
             if (payable is null) return Results.NotFound();
 
             var access = await projects.EnsureAccessAsync(
-                payable.ProjectId, isWrite: true, CashPermissions.PayableUpdate, ct);
+                payable.ProjectId, isWrite: true, CashPermissions.PayablePlan, ct);
             if (access.IsFailure) return FromAccessError(access.Error);
 
             payable.MarkPaid(req.PaidDate, req.PaidAmountBase, actorId, clock);
             await repo.UpdateAsync(payable, ct);
             return Results.NoContent();
         })
-        .RequireAuthorization(CashPermissions.PayableUpdate)
+        .RequireAuthorization(CashPermissions.PayablePlan)
         .WithName("MarkPayablePaid");
+
+        group.MapPatch("{id:guid}/propose", async (
+            Guid id, PlanPayableRequest req, HttpContext ctx,
+            IPayableRepository repo, ITenantSetter tenantSetter,
+            IProjectContext projects, IClock clock, CancellationToken ct) =>
+        {
+            if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+
+            var payable = await repo.GetAsync(tenantId, id, ct);
+            if (payable is null) return Results.NotFound();
+
+            var access = await projects.EnsureAccessAsync(
+                payable.ProjectId, isWrite: true, CashPermissions.PayablePropose, ct);
+            if (access.IsFailure) return FromAccessError(access.Error);
+
+            payable.ProposePlan(req.Priority, req.ProposedPayDate, req.PlannedPayReason, actorId, clock);
+            await repo.UpdateAsync(payable, ct);
+            return Results.Ok(ToPayableDto(payable));
+        })
+        .RequireAuthorization(CashPermissions.PayablePropose)
+        .WithName("ProposePayablePlan");
+
+        group.MapPatch("{id:guid}/plan", async (
+            Guid id, PlanPayableRequest req, HttpContext ctx,
+            IPayableRepository repo, ITenantSetter tenantSetter,
+            IProjectContext projects, IClock clock, CancellationToken ct) =>
+        {
+            if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+
+            var payable = await repo.GetAsync(tenantId, id, ct);
+            if (payable is null) return Results.NotFound();
+
+            var access = await projects.EnsureAccessAsync(
+                payable.ProjectId, isWrite: true, CashPermissions.PayablePlan, ct);
+            if (access.IsFailure) return FromAccessError(access.Error);
+
+            payable.Plan(req.Priority, req.PlannedPayDate, req.PlannedPayReason, req.Confirm, actorId, clock);
+            await repo.UpdateAsync(payable, ct);
+            return Results.Ok(ToPayableDto(payable));
+        })
+        .RequireAuthorization(CashPermissions.PayablePlan)
+        .WithName("PlanPayable");
     }
 
     private static void MapForecastEndpoints(IEndpointRouteBuilder endpoints)
@@ -348,6 +392,8 @@ public static class CashApiRegistration
     private static PayableDto ToPayableDto(Payable p) => new(
         p.Id, p.ProjectId, p.SourceType, p.SourceId, p.SourceVersion,
         p.DueDate, p.AmountBase, p.Currency, p.Priority, p.PaymentTerms,
+        p.Status, p.PreviousStatus, p.DisputedReason,
+        p.PlannedPayDate, p.ProposedPayDate, p.PlannedPayReason,
         p.Paid, p.PaidDate, p.PaidAmountBase, p.Notes,
         p.CreatedAt, p.UpdatedAt, p.RowVersion);
 }

@@ -6,21 +6,27 @@ using Xunit;
 namespace Construction.Platform.Integration.Tests.Catalog;
 
 /// <summary>
-/// CSH-201 PostgreSQL proof: the Cash permission migration inserts the seven codes
-/// as project-scoped and is safe to execute more than once.
+/// CSH-201 PostgreSQL proof: the Cash permission migrations insert the Spec 10 §10 codes
+/// as project-scoped, remove legacy write codes, and are safe to execute more than once.
 /// </summary>
 [Collection("PlatformPostgres")]
 public sealed class CashPermissionMigrationPostgresTests(PlatformPostgresFixture fixture)
 {
     private static readonly string[] CashCodes =
     [
-        "cash.receivable.view", "cash.receivable.create", "cash.receivable.update",
-        "cash.payable.view", "cash.payable.create", "cash.payable.update",
+        "cash.receivable.view", "cash.receivable.manage",
+        "cash.payable.view", "cash.payable.plan", "cash.payable.propose",
         "cash.forecast.view"
     ];
 
+    private static readonly string[] LegacyCodes =
+    [
+        "cash.receivable.create", "cash.receivable.update",
+        "cash.payable.create", "cash.payable.update"
+    ];
+
     [PostgresFact]
-    public async Task Migration_InsertsSevenCashPermissions_AsProjectScoped_AndIsIdempotent()
+    public async Task Migration_InsertsSpecCashPermissions_AsProjectScoped_AndIsIdempotent()
     {
         if (!fixture.Enabled) return;
 
@@ -44,7 +50,14 @@ public sealed class CashPermissionMigrationPostgresTests(PlatformPostgresFixture
             }
         }
 
-        var permissionSql = (string)typeof(AddCashPermissions)
+        await using (var legacy = conn.CreateCommand())
+        {
+            legacy.CommandText = "SELECT COUNT(*) FROM platform.permissions WHERE code = ANY(@codes);";
+            legacy.Parameters.AddWithValue("codes", LegacyCodes);
+            Assert.Equal(0L, (long)(await legacy.ExecuteScalarAsync())!);
+        }
+
+        var permissionSql = (string)typeof(AlignCashSpecPermissions)
             .GetMethod("BuildPermissionSql", BindingFlags.NonPublic | BindingFlags.Static)!
             .Invoke(null, null)!;
 

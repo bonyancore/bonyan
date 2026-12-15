@@ -36,11 +36,10 @@ public sealed class CashForecastCalculationTests
     [InlineData(7,  1)]
     [InlineData(8,  2)] // ≤14
     [InlineData(14, 2)]
-    [InlineData(15, 3)] // ≤30
+    [InlineData(15, 3)] // ≤60
     [InlineData(30, 3)]
-    [InlineData(31, 4)] // ≤60
-    [InlineData(60, 4)]
-    [InlineData(61, 5)] // >60
+    [InlineData(60, 3)]
+    [InlineData(61, 4)] // >60
     public void Payable_CalculatePriority_IsCorrect(int daysUntilDue, int expected)
     {
         var dueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(daysUntilDue));

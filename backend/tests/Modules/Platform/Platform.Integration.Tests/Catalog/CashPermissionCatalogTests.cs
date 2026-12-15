@@ -12,13 +12,13 @@ public sealed class CashPermissionCatalogTests
 {
     private static readonly string[] CashCodes =
     [
-        "cash.receivable.view", "cash.receivable.create", "cash.receivable.update",
-        "cash.payable.view", "cash.payable.create", "cash.payable.update",
+        "cash.receivable.view", "cash.receivable.manage",
+        "cash.payable.view", "cash.payable.plan", "cash.payable.propose",
         "cash.forecast.view"
     ];
 
     [Fact]
-    public void AllSevenCashPermissions_AreInCatalog_AndProjectScoped()
+    public void AllCashPermissions_AreInCatalog_AndProjectScoped()
     {
         foreach (var code in CashCodes)
         {
@@ -46,8 +46,8 @@ public sealed class CashPermissionCatalogTests
         Assert.Empty(map["tenant_admin"]);
         Assert.Equal(
             [
-                "cash.forecast.view", "cash.payable.create", "cash.payable.update", "cash.payable.view",
-                "cash.receivable.create", "cash.receivable.update", "cash.receivable.view"
+                "cash.forecast.view", "cash.payable.plan", "cash.payable.propose", "cash.payable.view",
+                "cash.receivable.manage", "cash.receivable.view"
             ],
             map["finance_controller"]);
         Assert.Equal(
@@ -60,7 +60,7 @@ public sealed class CashPermissionCatalogTests
             ["cash.forecast.view", "cash.receivable.view"],
             map["contracts_manager"]);
         Assert.Equal(
-            ["cash.payable.view"],
+            ["cash.payable.propose", "cash.payable.view"],
             map["procurement_officer"]);
         foreach (var role in new[] { "foreman", "superintendent", "document_controller", "qa_qc_engineer", "safety_officer", "estimator" })
         {
@@ -71,10 +71,10 @@ public sealed class CashPermissionCatalogTests
     [Fact]
     public void MigrationSql_Contains_ProjectScoped_Flag_And_Expected_Grants()
     {
-        var permissionSql = (string)typeof(AddCashPermissions)
+        var permissionSql = (string)typeof(AlignCashSpecPermissions)
             .GetMethod("BuildPermissionSql", BindingFlags.NonPublic | BindingFlags.Static)!
             .Invoke(null, null)!;
-        var grantSql = (string)typeof(AddCashPermissions)
+        var grantSql = (string)typeof(AlignCashSpecPermissions)
             .GetMethod("BuildSystemRoleGrantsSql", BindingFlags.NonPublic | BindingFlags.Static)!
             .Invoke(null, null)!;
 

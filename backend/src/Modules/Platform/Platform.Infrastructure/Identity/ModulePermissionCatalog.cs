@@ -92,12 +92,10 @@ public static class ModulePermissionCatalog
             ["cost.ledger.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
             // Spec 10 §10 permission matrix. tenant_admin and cost_qs_engineer have no Cash access in R1.
             ["cash.receivable.view"] = ["finance_controller", "owner_executive", "project_manager", "contracts_manager"],
-            ["cash.receivable.create"] = ["finance_controller"],
-            ["cash.receivable.update"] = ["finance_controller"],
+            ["cash.receivable.manage"] = ["finance_controller"],
             ["cash.payable.view"] = ["finance_controller", "owner_executive", "project_manager", "procurement_officer"],
-            ["cash.payable.create"] = ["finance_controller"],
-            // Spec 10 §10: procurement_officer may only propose pay dates (not implemented yet); mark-paid is finance-only.
-            ["cash.payable.update"] = ["finance_controller"],
+            ["cash.payable.plan"] = ["finance_controller"],
+            ["cash.payable.propose"] = ["finance_controller", "procurement_officer"],
             ["cash.forecast.view"] = ["finance_controller", "owner_executive", "project_manager", "contracts_manager"]
         };
 
@@ -290,24 +288,20 @@ public static class ModulePermissionCatalog
             "عرض الذمم المدينة النقدية", "View Cash Receivables", "View project cash receivables",
             IsProjectScoped: true),
         new(
-            "cash.receivable.create", "cash", "receivable", "create",
-            "إنشاء ذمم مدينة نقدية", "Create Cash Receivables", "Create manual cash receivable entries",
-            IsProjectScoped: true),
-        new(
-            "cash.receivable.update", "cash", "receivable", "update",
-            "تحديث الذمم المدينة النقدية", "Update Cash Receivables", "Update cash receivable status",
+            "cash.receivable.manage", "cash", "receivable", "manage",
+            "إدارة الذمم المدينة النقدية", "Manage Cash Receivables", "Create, update and cancel manual cash receivables",
             IsProjectScoped: true),
         new(
             "cash.payable.view", "cash", "payable", "view",
             "عرض الذمم الدائنة النقدية", "View Cash Payables", "View project cash payables",
             IsProjectScoped: true),
         new(
-            "cash.payable.create", "cash", "payable", "create",
-            "إنشاء ذمم دائنة نقدية", "Create Cash Payables", "Create manual cash payable entries",
+            "cash.payable.plan", "cash", "payable", "plan",
+            "تخطيط الدفعات النقدية", "Plan Cash Payables", "Set effective payment priority and planned pay date",
             IsProjectScoped: true),
         new(
-            "cash.payable.update", "cash", "payable", "update",
-            "تحديث الذمم الدائنة النقدية", "Update Cash Payables", "Update cash payable priority or status",
+            "cash.payable.propose", "cash", "payable", "propose",
+            "اقتراح مواعيد الدفعات النقدية", "Propose Cash Payable Dates", "Propose a payment priority and pay date for finance confirmation",
             IsProjectScoped: true),
         new(
             "cash.forecast.view", "cash", "forecast", "view",

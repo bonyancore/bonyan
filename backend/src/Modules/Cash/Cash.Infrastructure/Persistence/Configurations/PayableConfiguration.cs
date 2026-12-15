@@ -22,6 +22,12 @@ internal sealed class PayableConfiguration : IEntityTypeConfiguration<Payable>
         builder.Property(x => x.Currency).HasColumnName("currency").IsRequired().HasMaxLength(10);
         builder.Property(x => x.Priority).HasColumnName("priority").IsRequired();
         builder.Property(x => x.PaymentTerms).HasColumnName("payment_terms").IsRequired(false).HasMaxLength(200);
+        builder.Property(x => x.Status).HasColumnName("status").IsRequired().HasMaxLength(30).HasDefaultValue("matched");
+        builder.Property(x => x.PreviousStatus).HasColumnName("previous_status").IsRequired(false).HasMaxLength(30);
+        builder.Property(x => x.DisputedReason).HasColumnName("disputed_reason").IsRequired(false).HasMaxLength(2000);
+        builder.Property(x => x.PlannedPayDate).HasColumnName("planned_pay_date").IsRequired(false);
+        builder.Property(x => x.ProposedPayDate).HasColumnName("proposed_pay_date").IsRequired(false);
+        builder.Property(x => x.PlannedPayReason).HasColumnName("planned_pay_reason").IsRequired(false).HasMaxLength(2000);
         builder.Property(x => x.Paid).HasColumnName("paid").IsRequired();
         builder.Property(x => x.PaidDate).HasColumnName("paid_date").IsRequired(false);
         builder.Property(x => x.PaidAmountBase).HasColumnName("paid_amount_base").HasColumnType("numeric(18,4)").IsRequired(false);

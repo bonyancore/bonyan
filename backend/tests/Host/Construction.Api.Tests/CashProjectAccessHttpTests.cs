@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -33,8 +34,8 @@ public sealed class CashProjectAccessHttpTests
 {
     private static readonly string[] CashPermissionCodes =
     [
-        "cash.receivable.view", "cash.receivable.create", "cash.receivable.update",
-        "cash.payable.view", "cash.payable.create", "cash.payable.update",
+        "cash.receivable.view", "cash.receivable.manage",
+        "cash.payable.view", "cash.payable.plan", "cash.payable.propose",
         "cash.forecast.view"
     ];
 
@@ -162,6 +163,65 @@ public sealed class CashProjectAccessHttpTests
             $"/api/v1/cash/payables/{env.PayableA}/mark-paid",
             new MarkPaidRequest(new DateOnly(2026, 12, 15), 400m));
         Assert.Equal(HttpStatusCode.NoContent, markPaidA.StatusCode);
+    }
+
+    [Fact]
+    public async Task PayableProposeAndPlan_EnforceProjectAccess_AndConfirmProposedDate()
+    {
+        using var env = await CreateEnvironmentAsync();
+        var client = env.Client;
+        var proposed = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5));
+
+        // Cross-project propose and plan are denied and do not mutate project B.
+        var proposeB = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableB}/propose",
+            new PlanPayableRequest(Priority: 2, ProposedPayDate: proposed, PlannedPayReason: "supplier request"));
+        Assert.Equal(HttpStatusCode.NotFound, proposeB.StatusCode);
+
+        var planB = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableB}/plan",
+            new PlanPayableRequest(Priority: 1, PlannedPayDate: proposed, PlannedPayReason: "finance plan"));
+        Assert.Equal(HttpStatusCode.NotFound, planB.StatusCode);
+
+        // Member project: procurement proposes, finance confirms the proposed date.
+        var proposeA = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableA}/propose",
+            new PlanPayableRequest(Priority: 2, ProposedPayDate: proposed, PlannedPayReason: "supplier request"));
+        Assert.True(proposeA.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)proposeA.StatusCode}: {await proposeA.Content.ReadAsStringAsync()}");
+        using (var doc = JsonDocument.Parse(await proposeA.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("matched", doc.RootElement.GetProperty("status").GetString());
+            Assert.Equal(2, doc.RootElement.GetProperty("priority").GetInt32());
+            Assert.Equal(proposed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), doc.RootElement.GetProperty("proposedPayDate").GetString());
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("plannedPayDate").ValueKind);
+        }
+
+        var planA = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableA}/plan",
+            new PlanPayableRequest(Confirm: true));
+        Assert.True(planA.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)planA.StatusCode}: {await planA.Content.ReadAsStringAsync()}");
+        using (var doc = JsonDocument.Parse(await planA.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(proposed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), doc.RootElement.GetProperty("plannedPayDate").GetString());
+            Assert.Equal("supplier request", doc.RootElement.GetProperty("plannedPayReason").GetString());
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("proposedPayDate").ValueKind);
+        }
+
+        // Denied writes left project B unchanged; accepted writes advanced project A only.
+        using var scope = env.Factory.Services.CreateScope();
+        var cashDb = scope.ServiceProvider.GetRequiredService<CashDbContext>();
+        var payableB = Assert.Single(await cashDb.Payables.Where(p => p.ProjectId == env.ProjectB).ToListAsync());
+        Assert.Equal("matched", payableB.Status);
+        Assert.Null(payableB.ProposedPayDate);
+        Assert.Null(payableB.PlannedPayDate);
+        Assert.Equal(0, payableB.RowVersion);
+
+        var payableA = Assert.Single(await cashDb.Payables.Where(p => p.ProjectId == env.ProjectA).ToListAsync());
+        Assert.Equal(proposed, payableA.PlannedPayDate);
+        Assert.Equal(2, payableA.Priority);
+        Assert.Equal(2, payableA.RowVersion);
     }
 
     [Fact]
