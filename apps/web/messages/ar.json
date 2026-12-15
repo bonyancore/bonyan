@@ -39,9 +39,9 @@
     "cashReceivablesLink": "المقبوضات",
     "cashReceivablesHint": "التحصيلات المتوقعة",
     "cashPayablesLink": "المدفوعات",
-    "cashPayablesHint": "المدفوعات المستحقة"
+    "cashPayablesHint": "المدفوعات المستحقة",
     "costPeriodsLink": "فترات التكلفة",
-    "costPeriodsHint": "فترات التكلفة الشهرية"
+    "costPeriodsHint": "فترات التكلفة الشهرية",
     "costLedgerLink": "دفتر التكاليف",
     "costLedgerHint": "قيود التكاليف حسب المقياس"
   },
@@ -178,7 +178,10 @@
       "ordered": "تم الطلب",
       "delivered": "تم التوريد",
       "invoiced": "تمت الفوترة"
-    }
+    },
+    "noProjectTitle": "لا يوجد مشروع نشط",
+    "noProjectBody": "اختر مشروعًا لعرض لوحة التحكم.",
+    "noData": "لا توجد بيانات بعد."
   },
   "auth": {
     "signInTitle": "تسجيل الدخول",
@@ -1279,6 +1282,7 @@
     "actions": "إجراءات",
     "markPaid": "تسجيل دفع",
     "noRows": "لا توجد مدفوعات"
+  },
   "costPeriods": {
     "title": "فترات التكلفة",
     "subtitle": "فترات التكلفة الشهرية",
@@ -1296,6 +1300,7 @@
     "preparedAt": "تاريخ الإعداد",
     "closedAt": "تاريخ الإغلاق",
     "reopenReason": "سبب إعادة الفتح"
+  },
   "costLedger": {
     "title": "دفتر التكاليف",
     "subtitle": "قيود التكلفة (للقراءة فقط) حسب المقياس",
@@ -1323,6 +1328,7 @@
     "accrued": "مستحق",
     "invoiced": "مفوتر",
     "paid": "مدفوع"
+  },
   "procurementHome": {
     "title": "المشتريات",
     "subtitle": "إدارة المشتريات والموردين",

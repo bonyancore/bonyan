@@ -1,27 +1,89 @@
-import { getFormatter, getTranslations } from "next-intl/server";
+"use client";
+
+import { useFormatter, useTranslations } from "next-intl";
 import { Money } from "@/components/i18n/money";
+import type { Currency } from "@/i18n/formats";
 import { Reveal } from "@/components/motion/reveal";
 import { PageHeader } from "@/components/shell/page-header";
 import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InfoBanner } from "@/components/ui/info-banner";
 import { CashFlowChart } from "@/features/dashboard/cash-flow-chart";
 import { KpiTile } from "@/features/dashboard/kpi-tile";
-import { NeedsYou } from "@/features/dashboard/needs-you";
 import { PackageProgress } from "@/features/dashboard/package-progress";
-import { ProcurementPipeline } from "@/features/dashboard/procurement-pipeline";
-import { getDashboard } from "@/features/dashboard/queries";
+import { useActiveProject } from "@/features/projects/active-project";
+import { useProjectDashboard, useTradeScorecard } from "@/features/reporting/queries";
+import { resolveErrorKey } from "@/lib/api/errors";
 
-export const instant = false;
+export default function HomePage() {
+  const nav = useTranslations("nav");
+  const t = useTranslations("dashboard");
+  const tErrors = useTranslations("errors");
+  const format = useFormatter();
+  const { activeProject, activeProjectId } = useActiveProject();
 
-export default async function HomePage() {
-  const [nav, t, format, data] = await Promise.all([
-    getTranslations("nav"),
-    getTranslations("dashboard"),
-    getFormatter(),
-    getDashboard(),
-  ]);
-  const { currency, contract, progress, cash, approvals } = data;
-  const points = Math.round((progress.actual - progress.planned) * 100);
+  const dashboardQuery = useProjectDashboard(activeProjectId ?? undefined);
+  const scorecardQuery = useTradeScorecard(activeProjectId ?? undefined);
+
+  if (!activeProjectId) {
+    return (
+      <>
+        <PageHeader title={nav("home")} />
+        <EmptyState title={t("noProjectTitle")} description={t("noProjectBody")} />
+      </>
+    );
+  }
+
+  if (dashboardQuery.isLoading) {
+    return (
+      <>
+        <PageHeader title={nav("home")} />
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Card key={i} className="h-32 animate-pulse" />
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  if (dashboardQuery.isError) {
+    return (
+      <>
+        <PageHeader title={nav("home")} />
+        <InfoBanner tone="danger">
+          {tErrors(resolveErrorKey(dashboardQuery.error))}
+        </InfoBanner>
+      </>
+    );
+  }
+
+  const data = dashboardQuery.data!;
+  const currency = (data.cost?.currency ?? activeProject?.contractCurrency ?? "EGP") as Currency;
+  const contractValue = data.cost?.budget ?? 0;
+  const progressActual = data.actualPct ?? 0;
+  const progressPlanned = data.plannedPct ?? 0;
+  const cashValue = data.cost?.paid ?? 0;
+  const approvalsOpen = data.tradesAtRisk;
+  const approvalsOverdue = data.tradesLate;
+
+  const packages = (scorecardQuery.data ?? []).map((row) => ({
+    name: row.nameAr ?? row.code ?? row.workPackageId,
+    actual: (row.actualPct ?? 0) * 100,
+    planned: (row.plannedPct ?? 0) * 100,
+  }));
+
+  const months: {
+    label: string;
+    planned: number;
+    actual: number | null;
+    plannedText: string;
+    actualText: string | null;
+    description: string;
+  }[] = [];
+
+  const points = Math.round((progressActual - progressPlanned) * 100);
 
   return (
     <>
@@ -31,48 +93,46 @@ export default async function HomePage() {
         <KpiTile
           order={0}
           label={t("kpi.contract")}
-          value={<Money value={contract.value} currency={currency} compact />}
+          value={<Money value={contractValue} currency={currency} compact />}
           note={
             <Chip tone="neutral" marker={false}>
               {t("note.variations", {
-                percent: format.number(contract.variations, "percent"),
+                percent: format.number(data.cost?.overrun ?? 0, "percent"),
               })}
             </Chip>
           }
-          trend={contract.trend}
+          trend={[]}
         />
         <KpiTile
           order={1}
           label={t("kpi.progress")}
           value={
-            <span className="num">
-              {format.number(progress.actual, "percent")}
-            </span>
+            <span className="num">{format.number(progressActual, "percent")}</span>
           }
           note={<Chip tone="ok">{t("note.ahead", { points })}</Chip>}
-          trend={progress.trend}
+          trend={[]}
         />
         <KpiTile
           order={2}
           label={t("kpi.cash")}
-          value={<Money value={cash.value} currency={currency} compact />}
+          value={<Money value={cashValue} currency={currency} compact />}
           note={
             <Chip tone="neutral" marker={false}>
-              {t("note.runway", { weeks: cash.weeks })}
+              {t("note.runway", { weeks: 0 })}
             </Chip>
           }
-          trend={cash.trend}
+          trend={[]}
         />
         <KpiTile
           order={3}
           label={t("kpi.approvals")}
-          value={<span className="num">{approvals.open}</span>}
+          value={<span className="num">{approvalsOpen}</span>}
           note={
             <Chip tone="danger">
-              {t("note.overdue", { count: approvals.overdue })}
+              {t("note.overdue", { count: approvalsOverdue })}
             </Chip>
           }
-          trend={approvals.trend}
+          trend={[]}
         />
       </div>
 
@@ -82,32 +142,15 @@ export default async function HomePage() {
             <div className="flex items-center gap-4">
               <div>
                 <Overline className="mb-0.5">{t("cashFlow.title")}</Overline>
-                <p className="text-caption text-ink-600">
-                  {t("cashFlow.unit")}
-                </p>
+                <p className="text-caption text-ink-600">{t("cashFlow.unit")}</p>
               </div>
-              <ul className="ms-auto flex gap-4 text-caption text-ink-700">
-                <li className="flex items-center gap-2">
-                  <i
-                    aria-hidden
-                    className="h-0 w-4 border-t-2 border-dashed border-ink-300"
-                  />
-                  {t("cashFlow.planned")}
-                </li>
-                <li className="flex items-center gap-2">
-                  <i
-                    aria-hidden
-                    className="h-0.5 w-4 rounded-full bg-primary"
-                  />
-                  {t("cashFlow.actual")}
-                </li>
-              </ul>
             </div>
-            <CashFlowChart points={data.months} />
+            {months.length === 0 ? (
+              <EmptyState title={t("noData")} />
+            ) : (
+              <CashFlowChart points={months} />
+            )}
           </Card>
-        </Reveal>
-        <Reveal delay={0.25}>
-          <NeedsYou />
         </Reveal>
       </div>
 
@@ -115,16 +158,11 @@ export default async function HomePage() {
         <Reveal delay={0.3}>
           <Card className="flex h-full flex-col gap-5 p-5">
             <Overline className="mb-0">{t("packages.title")}</Overline>
-            <PackageProgress
-              items={data.packages}
-              plannedLabel={t("packages.planned")}
-            />
-          </Card>
-        </Reveal>
-        <Reveal delay={0.35}>
-          <Card className="flex h-full flex-col gap-5 p-5">
-            <Overline className="mb-0">{t("pipeline.title")}</Overline>
-            <ProcurementPipeline />
+            {packages.length === 0 ? (
+              <EmptyState title={t("noData")} />
+            ) : (
+              <PackageProgress items={packages} plannedLabel={t("packages.planned")} />
+            )}
           </Card>
         </Reveal>
       </div>

@@ -55,3 +55,66 @@ export async function dismissReportingException(
   });
   return res.data as unknown as ReportingException;
 }
+
+export interface ProjectDashboard {
+  projectId: string;
+  code: string;
+  nameAr: string;
+  status: string;
+  asOf: string;
+  plannedPct: number | null;
+  actualPct: number | null;
+  tradesLate: number;
+  tradesAtRisk: number;
+  cost: {
+    currency: string;
+    budget: number | null;
+    committed: number | null;
+    accrued: number | null;
+    invoiced: number | null;
+    paid: number | null;
+    cpi: number | null;
+    spi: number | null;
+    eac: number | null;
+    overrun: number | null;
+  } | null;
+}
+
+export interface TradeScorecardRow {
+  workPackageId: string;
+  code: string | null;
+  nameAr: string | null;
+  status: string;
+  statusReasons: string[];
+  plannedPct: number | null;
+  actualPct: number | null;
+  cost: {
+    budget: number | null;
+    committed: number | null;
+    accrued: number | null;
+    invoiced: number | null;
+    paid: number | null;
+    pv: number | null;
+    ev: number | null;
+    cpi: number | null;
+    spi: number | null;
+    eac: number | null;
+    overrun: number | null;
+  } | null;
+}
+
+export async function getProjectDashboard(projectId: string, signal?: AbortSignal): Promise<ProjectDashboard> {
+  const res = await openapiRequest("/api/v1/reporting/projects/{projectId}/dashboard", "get", {
+    pathParams: { projectId },
+    signal,
+  });
+  return res.data as unknown as ProjectDashboard;
+}
+
+export async function getTradeScorecard(projectId: string, signal?: AbortSignal): Promise<TradeScorecardRow[]> {
+  const res = await openapiRequest("/api/v1/reporting/projects/{projectId}/trade-scorecard", "get", {
+    pathParams: { projectId },
+    signal,
+  });
+  return (res.data as unknown as TradeScorecardRow[]) ?? [];
+}
