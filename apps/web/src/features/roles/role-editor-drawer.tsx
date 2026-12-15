@@ -10,7 +10,7 @@ import { Field, Input, Select, Switch, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
-import { PERMISSIONS, useCanTenant } from "@/features/authorization";
+import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useEntitlements, useModuleReadOnly } from "@/features/entitlements";
 import { resolveErrorKey } from "@/lib/api/errors";
 import type {
@@ -133,8 +133,7 @@ function RoleEditorContent({
   const locale = useLocale();
   const tErrors = useTranslations("errors");
   const { push } = useToast();
-  // Role management is tenant-wide; do not hide it behind project member roles.
-  const canManage = useCanTenant(PERMISSIONS.ROLE_MANAGE);
+  const canManage = useCan(PERMISSIONS.ROLE_MANAGE);
   const isReadOnlyModule = useModuleReadOnly();
   const { data: entitlements } = useEntitlements();
 

@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
-import { PERMISSIONS, useCanTenant } from "@/features/authorization";
+import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useActiveProject } from "@/features/projects/active-project";
 import { useRouter } from "@/i18n/navigation";
 import { resolveErrorKey } from "@/lib/api/errors";
@@ -49,8 +49,7 @@ export function NotificationsInbox() {
   const tErrors = useTranslations("errors");
   const router = useRouter();
   const { activeProject } = useActiveProject();
-  // Template management is tenant-wide; do not hide it behind project member roles.
-  const canManageTemplates = useCanTenant(PERMISSIONS.NOTIFICATION_MANAGE_TEMPLATES);
+  const canManageTemplates = useCan(PERMISSIONS.NOTIFICATION_MANAGE_TEMPLATES);
 
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);

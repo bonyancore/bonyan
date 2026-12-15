@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
@@ -130,6 +130,17 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
             <Overline>{t("status")}</Overline>
             <StatusChip tone={poStatusTone(order.status)}>{t(poStatusLabelKey(order.status))}</StatusChip>
           </div>
+          {order.approvalInstanceId ? (
+            <div>
+              <Overline>{t("viewApproval")}</Overline>
+              <Link
+                href={`/system/approvals/instances/${order.approvalInstanceId}`}
+                className="text-ui font-medium text-primary underline-offset-2 hover:underline"
+              >
+                {t("viewApproval")}
+              </Link>
+            </div>
+          ) : null}
           <div>
             <Overline>{t("origin")}</Overline>
             <p className="text-ui text-foreground">{t(poOriginLabelKey(order.origin))}</p>

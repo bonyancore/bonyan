@@ -12,7 +12,8 @@
     "money": "Money",
     "quality": "Quality",
     "projects": "Projects",
-    "system": "System"
+    "system": "System",
+    "reporting": "Reporting"
   },
   "system": {
     "tabsLabel": "Module sections",
@@ -482,6 +483,11 @@
     "completeAction": "Complete",
     "bannerText": "A requester cannot approve their own order. If an approver is away, they can delegate by name for a set period.",
     "simulateButton": "Test scenario",
+    "queueTitle": "Pending approvals",
+    "queueEmpty": "No pending approvals.",
+    "waitingHours": "{hours} h waiting",
+    "viewApproval": "View approval",
+    "overdue": "overdue",
     "emptyTitle": "No approval policies yet",
     "emptyDescription": "Create an approval policy to define who approves orders and certificates.",
     "loadError": "Could not load approval policies.",
@@ -1317,6 +1323,7 @@
     "poStatusIssued": "Issued",
     "poStatusCancelled": "Cancelled",
     "poStatusClosed": "Closed",
+    "viewApproval": "View approval",
     "budgetNotChecked": "Not checked",
     "budgetWithin": "Within budget",
     "budgetWarning": "Warning",
@@ -1326,5 +1333,20 @@
     "kpiOpen": "Open orders",
     "kpiCommitted": "Committed value",
     "versionsTitle": "Versions"
+  },
+  "suppliers": {
+    "title": "Suppliers",
+    "emptyTitle": "No suppliers found",
+    "approve": "Approve",
+    "hold": "Hold",
+    "block": "Block",
+    "subtitle": "Supplier profiles and status"
+  },
+  "reporting": {
+    "title": "Reporting Exceptions",
+    "emptyTitle": "No exceptions found",
+    "subtitle": "Reporting exceptions across accessible projects",
+    "acknowledge": "Acknowledge",
+    "dismiss": "Dismiss"
   }
 }

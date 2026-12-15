@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { PolicyCard } from "@/components/ui/policy-card";
 import { useAuthStore } from "@/features/auth/store";
-import { PERMISSIONS, useCanTenant } from "@/features/authorization";
+import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useModuleReadOnly } from "@/features/entitlements";
 import { useActiveProject } from "@/features/projects/active-project";
 import { fetchRoles, type RoleSummary } from "@/features/roles/api";
@@ -31,8 +31,7 @@ export function ApprovalsPolicies() {
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
   const numerals = useAuthStore((s) => s.user?.numerals ?? null);
   const { activeProject } = useActiveProject();
-  // Approval policies are tenant-level, so the project role narrowing must not hide this action.
-  const canManage = useCanTenant(PERMISSIONS.APPROVAL_POLICY_MANAGE);
+  const canManage = useCan(PERMISSIONS.APPROVAL_POLICY_MANAGE);
   const isReadOnly = useModuleReadOnly();
 
   const { data: policies = [], isLoading, isError, error, refetch } = useApprovalPolicies();

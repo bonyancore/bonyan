@@ -12,7 +12,8 @@
     "money": "المال",
     "quality": "الجودة",
     "projects": "المشاريع",
-    "system": "النظام"
+    "system": "النظام",
+    "reporting": "التقارير"
   },
   "system": {
     "tabsLabel": "أقسام الوحدة",
@@ -482,6 +483,11 @@
     "completeAction": "أكمل",
     "bannerText": "لا يمكن للمنشئ اعتماد أمره بنفسه. وإن غاب المعتمد يفوّض بالاسم ولمدة محددة.",
     "simulateButton": "اختبر سيناريو",
+    "queueTitle": "اعتمادات معلقة",
+    "queueEmpty": "لا توجد اعتمادات معلقة.",
+    "waitingHours": "{hours} ساعة انتظار",
+    "viewApproval": "عرض الموافقة",
+    "overdue": "متأخر",
     "emptyTitle": "لا توجد سياسات اعتماد بعد",
     "emptyDescription": "أنشئ سياسة اعتماد لتحديد من يعتمد الأوامر والمستخلصات.",
     "loadError": "تعذر تحميل سياسات الاعتماد.",
@@ -1317,6 +1323,7 @@
     "poStatusIssued": "صادر",
     "poStatusCancelled": "ملغى",
     "poStatusClosed": "مغلق",
+    "viewApproval": "عرض الموافقة",
     "budgetNotChecked": "لم يُفحص",
     "budgetWithin": "ضمن الميزانية",
     "budgetWarning": "تحذير",
@@ -1326,5 +1333,20 @@
     "kpiOpen": "الأوامر المفتوحة",
     "kpiCommitted": "القيمة الملتزم بها",
     "versionsTitle": "الإصدارات"
+  },
+  "suppliers": {
+    "title": "الموردون",
+    "emptyTitle": "لا يوجد موردون",
+    "approve": "اعتماد",
+    "hold": "تعليق",
+    "block": "حظر",
+    "subtitle": "ملفات الموردين وحالتهم"
+  },
+  "reporting": {
+    "title": "استثناءات التقارير",
+    "emptyTitle": "لا توجد استثناءات",
+    "subtitle": "استثناءات التقارير عبر المشاريع المتاحة",
+    "acknowledge": "إقرار",
+    "dismiss": "استبعاد"
   }
 }

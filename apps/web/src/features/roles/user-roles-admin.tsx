@@ -10,7 +10,7 @@ import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { useAuthStore } from "@/features/auth/store";
-import { PERMISSIONS, useCan, useCanTenant } from "@/features/authorization";
+import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useModuleReadOnly } from "@/features/entitlements";
 import {
   addProjectMember,
@@ -36,8 +36,7 @@ export function UserRolesAdmin() {
   const { users, resolveUserName } = useUserDirectory();
   const qc = useQueryClient();
 
-  // User management is tenant-wide; do not hide it behind project member roles.
-  const canManageUsers = useCanTenant(PERMISSIONS.USER_MANAGE);
+  const canManageUsers = useCan(PERMISSIONS.USER_MANAGE);
   const canManageMembers = useCan(PERMISSIONS.PROJECT_MEMBER_MANAGE);
   const isReadOnly = useModuleReadOnly();
 

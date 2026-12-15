@@ -20,6 +20,11 @@ export const PERMISSIONS = {
   AUDIT_VIEW: "platform.audit.view",
   AUDIT_VIEW_RECORD: "platform.audit.view_record",
   AUDIT_VERIFY: "platform.audit.verify",
+  // Reporting
+  REPORTING_APPROVAL_BACKLOG_VIEW: "reporting.approval_backlog.view",
+  REPORTING_EXCEPTION_VIEW: "reporting.exception.view",
+  REPORTING_EXCEPTION_ACKNOWLEDGE: "reporting.exception.acknowledge",
+  REPORTING_EXCEPTION_DISMISS: "reporting.exception.dismiss",
   NOTIFICATION_MANAGE_TEMPLATES: "platform.notification.manage_templates",
   PLAN_VIEW: "platform.plan.view",
   ENTITLEMENT_READ: "platform.entitlement.read",

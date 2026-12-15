@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@/i18n/navigation";
-import { hasPermission } from "@/features/authorization";
+import { canPermission } from "@/features/authorization";
 import {
   fetchCurrentUser,
   fetchMyPermissions,
@@ -256,7 +256,7 @@ export function useAuth() {
     isAuthenticated: status === "authenticated" && user !== null,
     isLoading: status === "idle" || status === "loading",
     can: (permission: string) =>
-      hasPermission(effectivePermissions ?? user?.permissions, permission),
+      canPermission(permission, user?.permissions, effectivePermissions),
     logout,
   };
 }

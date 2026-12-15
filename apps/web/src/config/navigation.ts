@@ -1,5 +1,6 @@
 import {
   Banknote,
+  BarChart3,
   HardHat,
   House,
   LayoutGrid,
@@ -17,7 +18,7 @@ export type Section = (typeof sections)[number];
 export const isSection = (value: string): value is Section => sections.includes(value as Section);
 
 export interface NavItemConfig {
-  key: "home" | "tasks" | "procurement" | "site" | "money" | "quality" | "projects" | "system";
+  key: "home" | "tasks" | "procurement" | "site" | "money" | "quality" | "projects" | "reporting" | "system";
   href: string;
   icon: typeof House;
   moduleCode?: string;
@@ -30,6 +31,7 @@ export const navItems: readonly NavItemConfig[] = [
   { key: "site", href: "/site", icon: HardHat, moduleCode: "planning" },
   { key: "money", href: "/money", icon: Banknote, moduleCode: "cost" },
   { key: "quality", href: "/quality", icon: ShieldCheck, moduleCode: "quality" },
+  { key: "reporting", href: "/reporting/exceptions", icon: BarChart3, moduleCode: "reporting" },
   { key: "projects", href: "/projects", icon: LayoutGrid },
   { key: "system", href: "/system", icon: Settings },
 ];
@@ -37,12 +39,17 @@ export const navItems: readonly NavItemConfig[] = [
 export interface SystemTabConfig {
   slug: string;
   key: "roles" | "approvals" | "automation" | "masterData" | "notifications" | "users" | "audit";
-  permission?: PermissionCode;
+  permission?: PermissionCode | readonly PermissionCode[];
 }
 
 export const systemTabs: readonly SystemTabConfig[] = [
   { slug: "roles", key: "roles", permission: PERMISSIONS.ROLE_VIEW },
-  { slug: "approvals", key: "approvals", permission: PERMISSIONS.APPROVAL_POLICY_VIEW },
+  { slug: "approvals", key: "approvals", permission: [
+    PERMISSIONS.APPROVAL_POLICY_VIEW,
+    PERMISSIONS.APPROVAL_DECIDE,
+    PERMISSIONS.APPROVAL_VIEW_ALL,
+    PERMISSIONS.REPORTING_APPROVAL_BACKLOG_VIEW,
+  ] },
   { slug: "automation", key: "automation" },
   { slug: "master-data", key: "masterData" },
   { slug: "notifications", key: "notifications" },

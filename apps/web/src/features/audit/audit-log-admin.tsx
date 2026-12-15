@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
-import { PERMISSIONS, useCanTenant } from "@/features/authorization";
+import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useActiveProject } from "@/features/projects/active-project";
 import { useUserDirectory } from "@/features/users/use-user-directory";
 import { resolveErrorKey } from "@/lib/api/errors";
@@ -30,8 +30,7 @@ export function AuditLogAdmin() {
   const tErrors = useTranslations("errors");
   const { activeProject } = useActiveProject();
   const { users, resolveUserName } = useUserDirectory();
-  // Chain verification is tenant-wide; do not hide it behind project member roles.
-  const canVerify = useCanTenant(PERMISSIONS.AUDIT_VERIFY);
+  const canVerify = useCan(PERMISSIONS.AUDIT_VERIFY);
 
   const [draftUserId, setDraftUserId] = useState("");
   const [draftEntityType, setDraftEntityType] = useState("");
