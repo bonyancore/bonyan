@@ -179,10 +179,8 @@ export default function HomePage() {
               <CashFlowChart
                 points={cashForecastQuery.data.positions.map((p) => ({
                   label: `W${p.weekNumber}`,
-                  planned: p.closingBalance,
-                  actual: p.closingBalance,
-                  plannedText: `${format.number(p.expectedInflows, "integer")} ${currency}`,
-                  actualText: `${format.number(p.closingBalance, "integer")} ${currency}`,
+                  value: p.closingBalance,
+                  valueText: `${format.number(p.closingBalance, "integer")} ${currency}`,
                   description: `Week ${p.weekNumber}`,
                 }))}
               />
