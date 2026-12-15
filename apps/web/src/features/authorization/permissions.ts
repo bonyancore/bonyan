@@ -28,6 +28,7 @@ export const PERMISSIONS = {
   SITE_REQUEST_VIEW_ALL: "planning.site_request.view_all",
   SITE_REQUEST_CREATE: "planning.site_request.create",
   SITE_REQUEST_CONFIRM: "planning.site_request.confirm",
+  COST_LEDGER_VIEW: "cost.ledger.view",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
