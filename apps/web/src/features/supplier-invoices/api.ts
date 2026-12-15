@@ -21,6 +21,60 @@ export interface SupplierInvoiceListPage {
   totalCount: number;
 }
 
+export interface SupplierInvoiceLineDetail {
+  id: string;
+  lineNo: number;
+  purchaseOrderLineId: string;
+  purchaseOrderLineNo: number;
+  description: string;
+  quantity: number;
+  unitCode: string;
+  unitPrice: number;
+  originalUnitCode: string | null;
+  conversionFactor: number;
+  taxRatePct: number;
+  lineAmount: number;
+  taxAmount: number;
+  matchResult: string;
+  matchableQuantity: number;
+  quantityVariance: number;
+  priceVariancePct: number | null;
+  amountVariance: number;
+  accruedAmountMatched: number;
+}
+
+export interface SupplierInvoiceDetail {
+  id: string;
+  invoiceNumber: string | null;
+  supplierInvoiceNumber: string;
+  projectId: string;
+  supplierId: string;
+  purchaseOrderId: string;
+  purchaseOrderVersionId: string | null;
+  invoiceDate: string;
+  dueDate: string;
+  currency: string;
+  subtotalAmount: number;
+  taxAmount: number;
+  printedGrossAmount: number;
+  deductionAmount: number;
+  totalAmount: number;
+  amountPaid: number;
+  status: string;
+  disputeReason: string | null;
+  holdReason: string | null;
+  rowVersion: number;
+  lines: SupplierInvoiceLineDetail[];
+}
+
+export async function getSupplierInvoice(id: string, signal?: AbortSignal): Promise<SupplierInvoiceDetail> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}", "get", {
+    pathParams: { id },
+    signal,
+  });
+  return res.data as unknown as SupplierInvoiceDetail;
+}
+
 export async function listSupplierInvoices(
   params: { projectId: string; purchaseOrderId?: string; status?: string; page?: number; pageSize?: number },
   signal?: AbortSignal,

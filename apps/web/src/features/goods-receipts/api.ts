@@ -18,6 +18,50 @@ export interface GoodsReceiptListPage {
   totalCount: number;
 }
 
+export interface GoodsReceiptLineDetail {
+  id: string;
+  lineNo: number;
+  purchaseOrderLineId: string;
+  purchaseOrderLineNo: number;
+  deliveredQty: number;
+  acceptedQty: number;
+  rejectedQty: number;
+  unitCode: string;
+  originalUnitCode: string | null;
+  condition: string;
+  rejectionReason: string | null;
+  toleranceDecision: string;
+  batchRef: string | null;
+  expiryDate: string | null;
+  note: string | null;
+}
+
+export interface GoodsReceiptDetail {
+  id: string;
+  grnNumber: string | null;
+  clientRef: string;
+  projectId: string;
+  purchaseOrderId: string;
+  purchaseOrderVersionId: string;
+  supplierId: string;
+  status: string;
+  receiptDate: string;
+  deliveryNoteNo: string | null;
+  vehicleRef: string | null;
+  receivedBy: string;
+  reversalReason: string | null;
+  rowVersion: number;
+  lines: GoodsReceiptLineDetail[];
+}
+
+export async function getGoodsReceipt(id: string, signal?: AbortSignal): Promise<GoodsReceiptDetail> {
+  const res = await openapiRequest("/api/v1/procurement/goods-receipts/{id}", "get", {
+    pathParams: { id },
+    signal,
+  });
+  return res.data as unknown as GoodsReceiptDetail;
+}
+
 export async function listGoodsReceipts(
   params: { projectId: string; purchaseOrderId?: string; page?: number; pageSize?: number },
   signal?: AbortSignal,

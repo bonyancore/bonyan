@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
+import { Link } from "@/i18n/navigation";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Button } from "@/components/ui/button";
@@ -104,9 +105,12 @@ export function GoodsReceiptsList() {
           {rows.map((r) => (
             <Card key={r.id} className="flex items-center justify-between gap-3 p-4">
               <div className="min-w-0 space-y-1">
-                <p className="truncate text-ui font-medium text-foreground">
+                <Link
+                  href={`/procurement/goods-receipts/${r.id}`}
+                  className="truncate text-ui font-medium text-primary underline-offset-2 hover:underline"
+                >
                   {r.grnNumber ?? r.id.slice(0, 8)}
-                </p>
+                </Link>
                 <p className="text-caption text-muted-foreground">
                   {r.status} · {r.receiptDate}
                 </p>
