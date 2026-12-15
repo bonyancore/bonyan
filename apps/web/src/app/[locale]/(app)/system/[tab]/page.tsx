@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Ruler, Tag, Zap } from "lucide-react";
+import { Ruler, Tag, Wallet, Zap } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Card } from "@/components/ui/card";
 import { InfoBanner } from "@/components/ui/info-banner";
@@ -90,6 +90,30 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
             </Card>
           </Link>
           <Link
+          <Link
+            href="/cash/receivables"
+            className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Card className="flex h-full items-start gap-3 p-5 transition-shadow hover:shadow-hover">
+              <Wallet className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <span className="flex flex-col gap-1">
+                <span className="font-semibold text-foreground">{t("cashReceivablesLink")}</span>
+                <span className="text-caption text-muted-foreground">{t("cashReceivablesHint")}</span>
+              </span>
+            </Card>
+          </Link>
+          <Link
+            href="/cash/payables"
+            className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Card className="flex h-full items-start gap-3 p-5 transition-shadow hover:shadow-hover">
+              <Wallet className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <span className="flex flex-col gap-1">
+                <span className="font-semibold text-foreground">{t("cashPayablesLink")}</span>
+                <span className="text-caption text-muted-foreground">{t("cashPayablesHint")}</span>
+              </span>
+            </Card>
+          </Link>
             href="/units"
             className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >

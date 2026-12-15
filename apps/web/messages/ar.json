@@ -34,7 +34,11 @@
     "costCodesHint": "هيكل أكواد التكلفة والاستخدام والنقل",
     "unitsLink": "كتالوج الوحدات",
     "unitsHint": "الوحدات وتحويل الكميات",
-    "usersSubtitle": "إدارة الحسابات والأدوار وعضوية المشروعات."
+    "usersSubtitle": "إدارة الحسابات والأدوار وعضوية المشروعات.",
+    "cashReceivablesLink": "المقبوضات",
+    "cashReceivablesHint": "التحصيلات المتوقعة",
+    "cashPayablesLink": "المدفوعات",
+    "cashPayablesHint": "المدفوعات المستحقة"
   },
   "topbar": {
     "project": "المشروع",
@@ -1224,5 +1228,40 @@
     "subtitle": "العمليات الميدانية",
     "requestsTitle": "طلبات الموقع",
     "requestsBody": "ارفع وتابع طلبات المواد والمعدات والعمالة من الموقع."
+  },
+  "cashReceivables": {
+    "title": "المقبوضات",
+    "subtitle": "التحصيلات المتوقعة",
+    "noProjectTitle": "لا يوجد مشروع نشط",
+    "noProjectBody": "اختر مشروعًا لعرض المقبوضات.",
+    "permissionDenied": "ليس لديك صلاحية عرض المقبوضات.",
+    "status": "الحالة",
+    "all": "الكل",
+    "open": "مفتوح",
+    "received": "مقبوض",
+    "expectedDate": "تاريخ التوقع",
+    "source": "المصدر",
+    "amount": "المبلغ",
+    "actions": "إجراءات",
+    "markReceived": "تسجيل قبض",
+    "noRows": "لا توجد مقبوضات"
+  },
+  "cashPayables": {
+    "title": "المدفوعات",
+    "subtitle": "المدفوعات المستحقة",
+    "noProjectTitle": "لا يوجد مشروع نشط",
+    "noProjectBody": "اختر مشروعًا لعرض المدفوعات.",
+    "permissionDenied": "ليس لديك صلاحية عرض المدفوعات.",
+    "status": "الحالة",
+    "all": "الكل",
+    "open": "مفتوح",
+    "paid": "مدفوع",
+    "dueDate": "تاريخ الاستحقاق",
+    "source": "المصدر",
+    "amount": "المبلغ",
+    "priority": "الأولوية",
+    "actions": "إجراءات",
+    "markPaid": "تسجيل دفع",
+    "noRows": "لا توجد مدفوعات"
   }
 }

@@ -28,6 +28,12 @@ export const PERMISSIONS = {
   SITE_REQUEST_VIEW_ALL: "planning.site_request.view_all",
   SITE_REQUEST_CREATE: "planning.site_request.create",
   SITE_REQUEST_CONFIRM: "planning.site_request.confirm",
+  CASH_RECEIVABLE_VIEW: "cash.receivable.view",
+  CASH_RECEIVABLE_CREATE: "cash.receivable.create",
+  CASH_RECEIVABLE_UPDATE: "cash.receivable.update",
+  CASH_PAYABLE_VIEW: "cash.payable.view",
+  CASH_PAYABLE_CREATE: "cash.payable.create",
+  CASH_PAYABLE_UPDATE: "cash.payable.update",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

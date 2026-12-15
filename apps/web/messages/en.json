@@ -34,7 +34,11 @@
     "costCodesHint": "Cost code hierarchy, usage and moves",
     "unitsLink": "Units catalogue",
     "unitsHint": "Units and quantity conversion",
-    "usersSubtitle": "Manage accounts, roles and project membership."
+    "usersSubtitle": "Manage accounts, roles and project membership.",
+    "cashReceivablesLink": "Cash receivables",
+    "cashReceivablesHint": "Expected cash receipts",
+    "cashPayablesLink": "Cash payables",
+    "cashPayablesHint": "Cash payments due"
   },
   "topbar": {
     "project": "Project",
@@ -1224,5 +1228,40 @@
     "subtitle": "Field operations",
     "requestsTitle": "Site Requests",
     "requestsBody": "Raise and track material, equipment and labour requests from site."
+  },
+  "cashReceivables": {
+    "title": "Cash receivables",
+    "subtitle": "Expected cash receipts",
+    "noProjectTitle": "No active project",
+    "noProjectBody": "Select a project to view receivables.",
+    "permissionDenied": "You do not have permission to view receivables.",
+    "status": "Status",
+    "all": "All",
+    "open": "Open",
+    "received": "Received",
+    "expectedDate": "Expected date",
+    "source": "Source",
+    "amount": "Amount",
+    "actions": "Actions",
+    "markReceived": "Mark received",
+    "noRows": "No receivables"
+  },
+  "cashPayables": {
+    "title": "Cash payables",
+    "subtitle": "Cash payments due",
+    "noProjectTitle": "No active project",
+    "noProjectBody": "Select a project to view payables.",
+    "permissionDenied": "You do not have permission to view payables.",
+    "status": "Status",
+    "all": "All",
+    "open": "Open",
+    "paid": "Paid",
+    "dueDate": "Due date",
+    "source": "Source",
+    "amount": "Amount",
+    "priority": "Priority",
+    "actions": "Actions",
+    "markPaid": "Mark paid",
+    "noRows": "No payables"
   }
 }
