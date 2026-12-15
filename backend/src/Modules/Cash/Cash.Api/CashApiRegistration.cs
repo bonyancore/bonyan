@@ -246,9 +246,10 @@ public static class CashApiRegistration
 
     private static DateOnly GetCurrentWeekStart()
     {
+        // Spec 10: week starts on Saturday by default (locale.week_start, 01 BR-PLT-153).
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var dow = (int)today.DayOfWeek;
-        return today.AddDays(-dow); // Sunday
+        var daysSinceSaturday = ((int)today.DayOfWeek + 1) % 7;
+        return today.AddDays(-daysSinceSaturday);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

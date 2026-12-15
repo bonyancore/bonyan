@@ -5,6 +5,8 @@ using Construction.Modules;
 using Construction.Platform;
 using Construction.Platform.Infrastructure;
 using Construction.Platform.Infrastructure.Jobs.Runner;
+using Construction.Platform.Contracts.Jobs;
+using Construction.Cash;
 using Construction.Cost;
 using Construction.Procurement;
 using Construction.Planning;
@@ -29,6 +31,7 @@ internal static class AppModules
         services.AddModule<CoreModule>(config);
         services.AddModule<CostModule>(config);
         services.AddModule<PlanningModule>(config);
+        services.AddModule<CashModule>(config);
         services.AddModule<ReportingModule>(config);
         services.AddModule<DocsModule>(config);
 
@@ -41,6 +44,11 @@ internal static class AppModules
                 ProjectCreatedMembershipHandler>());
             services.AddHostedService<JobSchedulerHostedService>();
             services.AddHostedService<OutboxDispatcherHostedService>();
+        }
+
+        if (modules.Cash)
+        {
+            services.AddSingleton<IJob, CashForecastRefreshJob>();
         }
 
         return services;

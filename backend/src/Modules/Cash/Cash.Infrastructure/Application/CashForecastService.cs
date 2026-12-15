@@ -3,7 +3,8 @@ using Construction.Cash.Contracts.Events;
 using Construction.Cash.Core.Application.Ports;
 using Construction.Cash.Infrastructure.Persistence;
 using Construction.Kernel;
-using Construction.Messaging;
+using Construction.Kernel.Tenancy;
+using Construction.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Construction.Cash.Infrastructure.Application;
@@ -11,12 +12,18 @@ namespace Construction.Cash.Infrastructure.Application;
 /// <summary>
 /// CSH-202: 13-week rolling cash forecast.
 /// Spec 10 §3: opening + inflows - outflows = closing; shortfall when closing &lt; floor_amount.
-/// Publishes <c>cash.forecast.refreshed.v1</c> after every generation, and
-/// <c>cash.shortfall.detected.v1</c> when one or more weeks are in shortfall.
+/// GetForecastAsync / GetConsolidatedForecastAsync are strictly read-only.
+/// RefreshForecastAsync publishes <c>cash.forecast.refreshed.v1</c> and, when one or more weeks are
+/// in shortfall, <c>cash.shortfall.detected.v1</c> through an outbox writer bound to
+/// <see cref="CashDbContext"/>, inside one PostgreSQL transaction with a per-tenant/project advisory
+/// lock so concurrent refresh runs for the same forecast are serialized.
+///
+/// Owner decisions still open (kept unchanged): opening balance is 0, and shortfall probability uses
+/// the existing 0.2/0.8 heuristic. Do not treat these as approved rules.
 /// </summary>
 public sealed class CashForecastService(
     CashDbContext db,
-    IOutbox outbox,
+    ITenantContext tenantContext,
     IClock clock) : ICashForecastService
 {
     public async Task<CashForecastView> GetForecastAsync(
@@ -27,13 +34,40 @@ public sealed class CashForecastService(
         decimal floorAmount = 0,
         CancellationToken ct = default)
     {
-        var view = await BuildViewAsync(tenantId, projectId, startWeek, weeks, floorAmount, ct);
+        return await BuildViewAsync(tenantId, projectId, startWeek, weeks, floorAmount, ct)
+            .ConfigureAwait(false);
+    }
 
-        // Publish outbox events in the same EF transaction (SaveChanges will flush them)
-        PublishForecastEvents(tenantId, projectId, startWeek, floorAmount, view);
-        await db.SaveChangesAsync(ct);
+    public async Task<CashForecastView> RefreshForecastAsync(
+        Guid tenantId,
+        Guid projectId,
+        DateOnly startWeek,
+        int weeks = 13,
+        decimal floorAmount = 0,
+        CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        try
+        {
+            // Serialize concurrent refreshes for the same tenant/project across processes for the
+            // duration of this transaction. The lock is released on commit or rollback.
+            var lockKey = $"cash.forecast.refresh:{tenantId:N}:{projectId:N}";
+            await db.Database.ExecuteSqlRawAsync(
+                "SELECT pg_advisory_xact_lock(hashtext({0}))", [lockKey], ct).ConfigureAwait(false);
 
-        return view;
+            var view = await BuildViewAsync(tenantId, projectId, startWeek, weeks, floorAmount, ct)
+                .ConfigureAwait(false);
+
+            PublishForecastEvents(tenantId, projectId, startWeek, floorAmount, view);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+            return view;
+        }
+        catch
+        {
+            await tx.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
     }
 
     public async Task<ConsolidatedForecastView> GetConsolidatedForecastAsync(
@@ -54,7 +88,8 @@ public sealed class CashForecastService(
                      && r.ExpectedDate >= startWeek
                      && r.ExpectedDate < endDate)
             .Select(r => new { r.ExpectedDate, r.AmountBase, r.ProbabilityPct })
-            .ToListAsync(ct);
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
 
         var payables = await db.Payables
             .AsNoTracking()
@@ -64,7 +99,8 @@ public sealed class CashForecastService(
                      && p.DueDate >= startWeek
                      && p.DueDate < endDate)
             .Select(p => new { p.DueDate, p.AmountBase })
-            .ToListAsync(ct);
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
 
         var positions = BuildPositions(startWeek, weeks, floorAmount,
             receivables.Select(r => (r.ExpectedDate, r.AmountBase, r.ProbabilityPct)).ToList(),
@@ -96,7 +132,8 @@ public sealed class CashForecastService(
                      && r.ExpectedDate >= startWeek
                      && r.ExpectedDate < endDate)
             .Select(r => new { r.ExpectedDate, r.AmountBase, r.ProbabilityPct })
-            .ToListAsync(ct);
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
 
         var payables = await db.Payables
             .AsNoTracking()
@@ -106,7 +143,8 @@ public sealed class CashForecastService(
                      && p.DueDate >= startWeek
                      && p.DueDate < endDate)
             .Select(p => new { p.DueDate, p.AmountBase })
-            .ToListAsync(ct);
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
 
         var positions = BuildPositions(startWeek, weeks, floorAmount,
             receivables.Select(r => (r.ExpectedDate, r.AmountBase, r.ProbabilityPct)).ToList(),
@@ -127,7 +165,10 @@ public sealed class CashForecastService(
         DateOnly startWeek, decimal floorAmount,
         CashForecastView view)
     {
-        // Always publish refresh event
+        // Cash cannot use the host IOutbox: that writer is bound to PlatformDbContext and its rows
+        // would not join the Cash transaction. Write through the Cash context instead.
+        var outbox = new EfOutboxWriter(db, tenantContext, clock);
+
         outbox.Publish(
             new ForecastRefreshedV1(
                 ProjectId: projectId,
@@ -138,7 +179,6 @@ public sealed class CashForecastService(
                 GeneratedAt: view.GeneratedAt),
             projectId: projectId);
 
-        // Publish shortfall event only when at least one week is in deficit
         if (view.DeficitWeeks > 0)
         {
             var firstShortfall = view.Positions.First(p => p.IsShortfall);
@@ -184,6 +224,7 @@ public sealed class CashForecastService(
                 .Where(r => r.Date > weekEnd && r.Date <= weekEnd.AddDays(14) && r.ProbabilityPct >= 70)
                 .Sum(r => r.Amount * r.ProbabilityPct / 100m);
 
+            // Existing heuristic pending owner approval (Spec 10 does not define this formula).
             decimal shortfallProbability = 0m;
             if (isShortfall)
             {
