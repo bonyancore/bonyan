@@ -15,5 +15,6 @@ public interface IForecastSettingsRepository
         DateOnly openingBalanceDate,
         Guid actorId,
         Construction.Kernel.IClock clock,
+        bool saveChanges = true,
         CancellationToken ct = default);
 }

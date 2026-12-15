@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Construction.Cash.Contracts;
 using Construction.Cash.Contracts.Dtos;
 using Construction.Cash.Contracts.Events;
@@ -44,8 +47,13 @@ public sealed class CashForecastService(
         decimal floorAmount = 0,
         CancellationToken ct = default)
     {
-        return await BuildViewAsync(tenantId, projectId, startWeek, weeks, floorAmount, ct)
+        var inputs = await LoadInputsAsync(tenantId, projectId, startWeek, weeks, ct)
             .ConfigureAwait(false);
+        var snapshot = await db.ForecastSnapshots
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.ProjectId == projectId, ct)
+            .ConfigureAwait(false);
+        return BuildView(projectId, startWeek, weeks, floorAmount, inputs, clock.UtcNow, snapshot);
     }
 
     public async Task<CashForecastView> RefreshForecastAsync(
@@ -65,16 +73,38 @@ public sealed class CashForecastService(
             await db.Database.ExecuteSqlRawAsync(
                 "SELECT pg_advisory_xact_lock(hashtext({0}))", [lockKey], ct).ConfigureAwait(false);
 
-            var view = await BuildViewAsync(tenantId, projectId, startWeek, weeks, floorAmount, ct)
-                .ConfigureAwait(false);
-
-            PublishForecastEvents(tenantId, projectId, startWeek, floorAmount, view);
-
-            // A full refresh covers any pending change signal, so remove the dirty marker in the
-            // same transaction.
+            // Capture the Dirty marker before calculation. If a newer Dirty version is committed
+            // while the forecast is being computed, the concurrency token on Version makes the
+            // consume fail and rolls back the whole refresh, leaving the newer signal pending.
             var pendingDirty = await db.ForecastDirtyStates
                 .FirstOrDefaultAsync(d => d.TenantId == tenantId && d.ProjectId == projectId, ct)
                 .ConfigureAwait(false);
+            var consumedDirtyVersion = pendingDirty?.Version;
+
+            var inputs = await LoadInputsAsync(tenantId, projectId, startWeek, weeks, ct)
+                .ConfigureAwait(false);
+            var refreshedAt = clock.UtcNow;
+            var fingerprint = ComputeInputFingerprint(startWeek, weeks, floorAmount, inputs);
+            var snapshot = await db.ForecastSnapshots
+                .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.ProjectId == projectId, ct)
+                .ConfigureAwait(false);
+            if (snapshot is null)
+            {
+                snapshot = ForecastSnapshot.Create(
+                    tenantId, projectId, fingerprint, consumedDirtyVersion,
+                    refreshedAt, startWeek, weeks, floorAmount);
+                db.ForecastSnapshots.Add(snapshot);
+            }
+            else
+            {
+                snapshot.RecordSuccess(
+                    fingerprint, consumedDirtyVersion, refreshedAt, startWeek, weeks, floorAmount);
+            }
+
+            var view = BuildView(
+                projectId, startWeek, weeks, floorAmount, inputs, refreshedAt, snapshot);
+            PublishForecastEvents(tenantId, projectId, startWeek, floorAmount, view);
+
             if (pendingDirty is not null)
             {
                 pendingDirty.Consume();
@@ -120,8 +150,29 @@ public sealed class CashForecastService(
                 return false;
             }
 
-            var view = await BuildViewAsync(tenantId, projectId, startWeek, weeks, floorAmount, ct)
+            var consumedDirtyVersion = dirty.Version;
+            var inputs = await LoadInputsAsync(tenantId, projectId, startWeek, weeks, ct)
                 .ConfigureAwait(false);
+            var refreshedAt = clock.UtcNow;
+            var fingerprint = ComputeInputFingerprint(startWeek, weeks, floorAmount, inputs);
+            var snapshot = await db.ForecastSnapshots
+                .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.ProjectId == projectId, ct)
+                .ConfigureAwait(false);
+            if (snapshot is null)
+            {
+                snapshot = ForecastSnapshot.Create(
+                    tenantId, projectId, fingerprint, consumedDirtyVersion,
+                    refreshedAt, startWeek, weeks, floorAmount);
+                db.ForecastSnapshots.Add(snapshot);
+            }
+            else
+            {
+                snapshot.RecordSuccess(
+                    fingerprint, consumedDirtyVersion, refreshedAt, startWeek, weeks, floorAmount);
+            }
+
+            var view = BuildView(
+                projectId, startWeek, weeks, floorAmount, inputs, refreshedAt, snapshot);
             PublishForecastEvents(tenantId, projectId, startWeek, floorAmount, view);
             dirty.Consume();
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -218,9 +269,9 @@ public sealed class CashForecastService(
 
     // ── Internals ─────────────────────────────────────────────────────────────
 
-    private async Task<CashForecastView> BuildViewAsync(
+    private async Task<ForecastInputs> LoadInputsAsync(
         Guid tenantId, Guid projectId,
-        DateOnly startWeek, int weeks, decimal floorAmount,
+        DateOnly startWeek, int weeks,
         CancellationToken ct)
     {
         var endDate = startWeek.AddDays(weeks * 7);
@@ -232,15 +283,6 @@ public sealed class CashForecastService(
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
-        var openingBalance = setting?.OpeningBalanceAmount ?? 0m;
-        var warnings = new List<string>();
-        var source = OpeningBalanceSourceSettings;
-        if (setting is null)
-        {
-            source = OpeningBalanceSourceMissing;
-            warnings.Add(OpeningBalanceMissingWarning);
-        }
-
         var receivables = await db.Receivables
             .AsNoTracking()
             .Where(r => r.TenantId == tenantId
@@ -248,7 +290,8 @@ public sealed class CashForecastService(
                      && !r.Received
                      && r.ExpectedDate >= startWeek
                      && r.ExpectedDate < endDate)
-            .Select(r => new { r.Id, r.SourceType, r.SourceId, r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence })
+            .Select(r => new ReceivableInput(
+                r.Id, r.SourceType, r.SourceId, r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence))
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -260,17 +303,93 @@ public sealed class CashForecastService(
                      && p.Status != PayableStatuses.Disputed
                      && p.DueDate >= startWeek
                      && p.DueDate < endDate)
-            .Select(p => new { p.DueDate, p.AmountBase })
+            .Select(p => new PayableInput(p.Id, p.DueDate, p.AmountBase))
             .ToListAsync(ct)
             .ConfigureAwait(false);
+
+        return new ForecastInputs(
+            setting?.OpeningBalanceAmount,
+            receivables,
+            payables);
+    }
+
+    private static string ComputeInputFingerprint(
+        DateOnly startWeek,
+        int weeks,
+        decimal floorAmount,
+        ForecastInputs inputs)
+    {
+        var canonical = new StringBuilder();
+        canonical.Append("csh202:v1|")
+            .Append(startWeek.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append('|')
+            .Append(weeks.ToString(CultureInfo.InvariantCulture)).Append('|')
+            .Append(floorAmount.ToString("0.####", CultureInfo.InvariantCulture)).Append('|')
+            .Append(inputs.OpeningBalanceAmount.HasValue
+                ? "open:" + inputs.OpeningBalanceAmount.Value.ToString("0.####", CultureInfo.InvariantCulture)
+                : "open:missing")
+            .Append('|');
+
+        foreach (var r in inputs.Receivables
+            .OrderBy(r => r.Id)
+            .ThenBy(r => r.Date)
+            .ThenBy(r => r.SourceType, StringComparer.Ordinal)
+            .ThenBy(r => r.SourceId)
+            .ThenBy(r => r.Amount)
+            .ThenBy(r => r.ProbabilityPct)
+            .ThenBy(r => r.Confidence, StringComparer.Ordinal))
+        {
+            canonical.Append("R|")
+                .Append(r.Id.ToString("N")).Append('|')
+                .Append(r.SourceType).Append('|')
+                .Append(r.SourceId.ToString("N")).Append('|')
+                .Append(r.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append('|')
+                .Append(r.Amount.ToString("0.####", CultureInfo.InvariantCulture)).Append('|')
+                .Append(r.ProbabilityPct.ToString(CultureInfo.InvariantCulture)).Append('|')
+                .Append(r.Confidence).Append('\n');
+        }
+
+        foreach (var p in inputs.Payables
+            .OrderBy(p => p.Id)
+            .ThenBy(p => p.Date)
+            .ThenBy(p => p.Amount))
+        {
+            canonical.Append("P|")
+                .Append(p.Id.ToString("N")).Append('|')
+                .Append(p.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append('|')
+                .Append(p.Amount.ToString("0.####", CultureInfo.InvariantCulture)).Append('\n');
+        }
+
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString()));
+        return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
+    private static CashForecastView BuildView(
+        Guid projectId,
+        DateOnly startWeek,
+        int weeks,
+        decimal floorAmount,
+        ForecastInputs inputs,
+        DateTimeOffset generatedAt,
+        ForecastSnapshot? snapshot)
+    {
+        var openingBalance = inputs.OpeningBalanceAmount ?? 0m;
+        var warnings = new List<string>();
+        var source = OpeningBalanceSourceSettings;
+        if (!inputs.OpeningBalanceAmount.HasValue)
+        {
+            source = OpeningBalanceSourceMissing;
+            warnings.Add(OpeningBalanceMissingWarning);
+        }
 
         var positions = BuildPositions(
             startWeek,
             weeks,
             floorAmount,
             openingBalance,
-            receivables.Select(r => (r.Id, r.SourceType, r.SourceId, r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence)).ToList(),
-            payables.Select(p => (p.DueDate, p.AmountBase)).ToList(),
+            inputs.Receivables
+                .Select(r => (r.Id, r.SourceType, r.SourceId, r.Date, r.Amount, r.ProbabilityPct, r.Confidence))
+                .ToList(),
+            inputs.Payables.Select(p => (p.Date, p.Amount)).ToList(),
             out var conservativeMinBalance,
             out var conservativeFirstShortfallWeek,
             out var conservativeDeficitAmount);
@@ -282,13 +401,17 @@ public sealed class CashForecastService(
             Positions: positions,
             LowestBalance: positions.Count > 0 ? positions.Min(p => p.ClosingBalance) : openingBalance,
             DeficitWeeks: positions.Count(p => p.IsShortfall),
-            GeneratedAt: DateOnly.FromDateTime(clock.UtcNow.UtcDateTime),
+            GeneratedAt: DateOnly.FromDateTime(generatedAt.UtcDateTime),
             OpeningBalance: openingBalance,
             OpeningBalanceSource: source,
             Warnings: warnings,
             ConservativeMinBalance: conservativeMinBalance,
             ConservativeFirstShortfallWeek: conservativeFirstShortfallWeek,
-            ConservativeDeficitAmount: conservativeDeficitAmount);
+            ConservativeDeficitAmount: conservativeDeficitAmount,
+            LastRefreshedAt: snapshot?.LastRefreshedAt,
+            InputVersion: snapshot?.InputVersion,
+            InputFingerprint: snapshot?.InputFingerprint,
+            ConsumedDirtyVersion: snapshot?.ConsumedDirtyVersion);
     }
 
     private void PublishForecastEvents(
@@ -433,4 +556,20 @@ public sealed class CashForecastService(
         string.Equals(confidence, "high", StringComparison.OrdinalIgnoreCase)
             ? expectedDate
             : expectedDate.AddDays(ConservativeDelayDays);
+
+    private sealed record ReceivableInput(
+        Guid Id,
+        string SourceType,
+        Guid SourceId,
+        DateOnly Date,
+        decimal Amount,
+        int ProbabilityPct,
+        string Confidence);
+
+    private sealed record PayableInput(Guid Id, DateOnly Date, decimal Amount);
+
+    private sealed record ForecastInputs(
+        decimal? OpeningBalanceAmount,
+        List<ReceivableInput> Receivables,
+        List<PayableInput> Payables);
 }

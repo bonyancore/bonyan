@@ -18,6 +18,7 @@ internal sealed class ForecastSettingsRepository(CashDbContext db) : IForecastSe
         DateOnly openingBalanceDate,
         Guid actorId,
         IClock clock,
+        bool saveChanges = true,
         CancellationToken ct = default)
     {
         var setting = await GetAsync(tenantId, projectId, ct).ConfigureAwait(false);
@@ -33,7 +34,11 @@ internal sealed class ForecastSettingsRepository(CashDbContext db) : IForecastSe
             db.ForecastSettings.Update(setting);
         }
 
-        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        if (saveChanges)
+        {
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+
         return setting;
     }
 }

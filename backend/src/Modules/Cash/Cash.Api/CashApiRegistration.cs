@@ -448,9 +448,12 @@ public static class CashApiRegistration
             var openingDate = req.OpeningBalanceDate ?? DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
             var setting = await repo.UpsertAsync(
                 tenantId, projectId, req.OpeningBalanceAmount, currency, openingDate,
-                actorId, clock, ct);
+                actorId, clock, saveChanges: false, ct);
             await dirty.MarkDirtyAsync(tenantId, projectId,
                 ForecastDirtyReasons.ForecastSettingsUpdated, clock.UtcNow, ct);
+            var db = GetDb(ctx);
+            if (db is null) return Results.Problem("Database not available.", statusCode: 503);
+            await db.SaveChangesAsync(ct);
             return Results.Ok(new ForecastSettingsDto(
                 projectId, setting.OpeningBalanceAmount, setting.Currency,
                 setting.OpeningBalanceDate, true));

@@ -121,6 +121,12 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
             s2.RefreshForecastAsync(tenantId, projectId, StartWeek));
 
         Assert.Equal(2, await CountOutboxByTypeAsync(tenantId, "cash.forecast.refreshed.v1"));
+
+        await using var check = CreateDb(tenantId);
+        var snapshot = await check.ForecastSnapshots
+            .SingleAsync(s => s.TenantId == tenantId && s.ProjectId == projectId);
+        Assert.Equal(2, snapshot.InputVersion);
+        Assert.Equal(1, snapshot.RowVersion);
     }
 
     [CashPostgresFact]
@@ -507,6 +513,209 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
 
         Assert.Equal(2, await CountOutboxByTypeAsync(tenantId, "cash.forecast.refreshed.v1"));
         Assert.Equal(0, await CountDirtyAsync(tenantId));
+    }
+
+    [CashPostgresFact]
+    public async Task RefreshForecast_PersistsSnapshotMetadata_AndKeepsPreviousOnFailure()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        await SeedAsync(tenantId, projectId, receivableAmount: 1_000m, payableAmount: 0m);
+
+        Construction.Cash.Contracts.Dtos.CashForecastView first;
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+            first = await service.RefreshForecastAsync(tenantId, projectId, StartWeek);
+        }
+
+        Assert.Equal(Clock.UtcNow, first.LastRefreshedAt);
+        Assert.Equal(1, first.InputVersion);
+        Assert.NotNull(first.InputFingerprint);
+        Assert.Matches("^[0-9a-f]{64}$", first.InputFingerprint!);
+        Assert.Null(first.ConsumedDirtyVersion);
+        var firstFingerprint = first.InputFingerprint!;
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var stored = await db.ForecastSnapshots
+                .SingleAsync(s => s.TenantId == tenantId && s.ProjectId == projectId);
+            Assert.Equal(1, stored.InputVersion);
+            Assert.Equal(firstFingerprint, stored.InputFingerprint);
+            Assert.Equal(Clock.UtcNow, stored.LastRefreshedAt);
+            Assert.Equal(0, stored.RowVersion);
+
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+            var view = await service.GetForecastAsync(tenantId, projectId, StartWeek);
+            Assert.Equal(1, view.InputVersion);
+            Assert.Equal(firstFingerprint, view.InputFingerprint);
+            Assert.Equal(Clock.UtcNow, view.LastRefreshedAt);
+        }
+
+        var beforeFailureOutbox = await CountOutboxByTypeAsync(tenantId, "cash.forecast.refreshed.v1");
+        await using (var db = CreateDb(tenantId))
+        {
+            db.Receivables.Add(Receivable.Create(
+                tenantId, projectId, "payment_cert", Guid.NewGuid(), 1, StartWeek.AddDays(3),
+                500m, "SAR", 100, Guid.NewGuid(), Clock));
+            await db.SaveChangesAsync();
+        }
+
+        var later = new FixedClock(Clock.UtcNow.AddMinutes(5));
+        await using (var db = CreateDb(tenantId, throwOnOutboxSave: true))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), later);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                service.RefreshForecastAsync(tenantId, projectId, StartWeek));
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var stored = await db.ForecastSnapshots
+                .SingleAsync(s => s.TenantId == tenantId && s.ProjectId == projectId);
+            Assert.Equal(1, stored.InputVersion);
+            Assert.Equal(firstFingerprint, stored.InputFingerprint);
+            Assert.Equal(Clock.UtcNow, stored.LastRefreshedAt);
+            Assert.Equal(0, stored.RowVersion);
+        }
+        Assert.Equal(beforeFailureOutbox, await CountOutboxByTypeAsync(tenantId, "cash.forecast.refreshed.v1"));
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), later);
+            var second = await service.RefreshForecastAsync(tenantId, projectId, StartWeek);
+            Assert.Equal(2, second.InputVersion);
+            Assert.Equal(later.UtcNow, second.LastRefreshedAt);
+            Assert.NotEqual(firstFingerprint, second.InputFingerprint);
+            Assert.Matches("^[0-9a-f]{64}$", second.InputFingerprint!);
+        }
+        Assert.Equal(beforeFailureOutbox + 1, await CountOutboxByTypeAsync(tenantId, "cash.forecast.refreshed.v1"));
+    }
+
+    [CashPostgresFact]
+    public async Task DirtyRefresh_RecordsConsumedDirtyVersion_SeparatelyFromInputVersion()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        await SeedAsync(tenantId, projectId, receivableAmount: 5_000m, payableAmount: 0m);
+
+        await using (var db = CreateDb(tenantId))
+        {
+            await new ForecastDirtyTracker(db).MarkDirtyAsync(
+                tenantId, projectId, "receivable.created", Clock.UtcNow.AddMinutes(-2));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+            Assert.True(await service.RefreshDirtyForecastAsync(
+                tenantId, projectId, StartWeek, 13, 0m, Clock.UtcNow, expectedDirtyVersion: 1));
+        }
+
+        string firstFingerprint;
+        await using (var db = CreateDb(tenantId))
+        {
+            var stored = await db.ForecastSnapshots
+                .SingleAsync(s => s.TenantId == tenantId && s.ProjectId == projectId);
+            Assert.Equal(1, stored.InputVersion);
+            Assert.Equal(1, stored.ConsumedDirtyVersion);
+            Assert.Equal(Clock.UtcNow, stored.LastRefreshedAt);
+            firstFingerprint = stored.InputFingerprint;
+            Assert.Matches("^[0-9a-f]{64}$", firstFingerprint);
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            await new ForecastDirtyTracker(db).MarkDirtyAsync(
+                tenantId, projectId, "payable.created", Clock.UtcNow);
+            await db.SaveChangesAsync();
+        }
+
+        var later = new FixedClock(Clock.UtcNow.AddMinutes(1));
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), later);
+            // Consume 1->2 then Mark 2->3: the Dirty version stays separate from InputVersion.
+            Assert.True(await service.RefreshDirtyForecastAsync(
+                tenantId, projectId, StartWeek, 13, 0m, later.UtcNow, expectedDirtyVersion: 3));
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var stored = await db.ForecastSnapshots
+                .SingleAsync(s => s.TenantId == tenantId && s.ProjectId == projectId);
+            Assert.Equal(2, stored.InputVersion);
+            Assert.Equal(3, stored.ConsumedDirtyVersion);
+            Assert.Equal(firstFingerprint, stored.InputFingerprint);
+            Assert.Equal(later.UtcNow, stored.LastRefreshedAt);
+            Assert.Equal(1, stored.RowVersion);
+
+            var service = new CashForecastService(db, TenantContext(tenantId), later);
+            var view = await service.GetForecastAsync(tenantId, projectId, StartWeek);
+            Assert.Equal(2, view.InputVersion);
+            Assert.Equal(3, view.ConsumedDirtyVersion);
+            Assert.Equal(firstFingerprint, view.InputFingerprint);
+        }
+    }
+
+    [CashPostgresFact]
+    public async Task ConservativeScenario_DefersEachInflowExactlyOnce_AndKeeps13WeekBoundary()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var mediumSourceId = Guid.NewGuid();
+        var boundarySourceId = Guid.NewGuid();
+        await using (var db = CreateDb(tenantId))
+        {
+            // Medium + low confidence in week 1 defer to week 3 once each.
+            db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert",
+                mediumSourceId, 1, StartWeek, 1_000m, "SAR", 70, actor, Clock));
+            db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert",
+                Guid.NewGuid(), 1, StartWeek, 1_000m, "SAR", 30, actor, Clock));
+            // Medium confidence in the last day of week 13 shifts past the 13-week window.
+            db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert",
+                boundarySourceId, 1, StartWeek.AddDays(13 * 7 - 1), 1_000m, "SAR", 50, actor, Clock));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+            var view = await service.GetForecastAsync(tenantId, projectId, StartWeek, 13);
+
+            // Normal view: week 1 has both early sources; week 13 has the boundary source once.
+            Assert.Equal(1_000m, view.Positions[0].ExpectedInflows);
+            Assert.Equal(500m, view.Positions[12].ExpectedInflows);
+            Assert.Equal(1_500m, view.Positions.Sum(p => p.ExpectedInflows));
+            Assert.Equal(1, view.Positions.SelectMany(p => p.InflowSources)
+                .Count(s => s.SourceId == boundarySourceId));
+
+            // Conservative view: week 1 and week 2 have 0; week 3 gets the 1,000 once.
+            Assert.Equal(0m, view.Positions[0].ConservativeClosingBalance);
+            Assert.Equal(0m, view.Positions[1].ConservativeClosingBalance);
+            Assert.Equal(1_000m, view.Positions[2].ConservativeClosingBalance);
+            for (var week = 3; week < 13; week++)
+            {
+                Assert.Equal(view.Positions[2].ConservativeClosingBalance,
+                    view.Positions[week].ConservativeClosingBalance);
+            }
+
+            // Week 13 boundary source is excluded from conservative totals (deferred past window).
+            Assert.Equal(1_000m, view.Positions[12].ConservativeClosingBalance);
+            var conservativeIncrease = view.Positions
+                .Select((p, i) => p.ConservativeClosingBalance
+                    - (i == 0 ? 0m : view.Positions[i - 1].ConservativeClosingBalance))
+                .Sum();
+            Assert.Equal(1_000m, conservativeIncrease);
+        }
     }
 
     private CashDbContext CreateDb(Guid tenantId, bool throwOnOutboxSave = false)

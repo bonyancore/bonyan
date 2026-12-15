@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Construction.Cash.Contracts;
 using Construction.Cash.Contracts.Dtos;
 using Construction.Cash.Core.Domain;
 using Construction.Cash.Infrastructure.Persistence;
@@ -376,6 +377,68 @@ public sealed class CashProjectAccessHttpTests
     }
 
     [Fact]
+    public async Task ForecastSettings_ViewOnlyPermission_AllowsGet_AndForbidsPut()
+    {
+        using var env = await CreateEnvironmentAsync(permissionCodes: [CashPermissions.ForecastView]);
+        var client = env.Client;
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectA}")).StatusCode);
+        var put = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(1_000m, "SAR", new DateOnly(2026, 12, 1)));
+        Assert.Equal(HttpStatusCode.Forbidden, put.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectB}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ForecastSettings_WriteOnlyPermission_AllowsPut_PersistsDirtySignal_AndForbidsGet()
+    {
+        using var env = await CreateEnvironmentAsync(permissionCodes: [CashPermissions.PayablePlan]);
+        var client = env.Client;
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectA}")).StatusCode);
+        var put = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(2_500m, "SAR", new DateOnly(2026, 12, 1)));
+        Assert.True(put.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)put.StatusCode}: {await put.Content.ReadAsStringAsync()}");
+
+        var deniedCrossProject = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectB}",
+            new UpdateForecastSettingsRequest(1_000m, "SAR", new DateOnly(2026, 12, 1)));
+        Assert.Equal(HttpStatusCode.NotFound, deniedCrossProject.StatusCode);
+
+        using var scope = env.Factory.Services.CreateScope();
+        var cashDb = scope.ServiceProvider.GetRequiredService<CashDbContext>();
+        var setting = await cashDb.ForecastSettings
+            .SingleAsync(s => s.ProjectId == env.ProjectA);
+        Assert.Equal(2_500m, setting.OpeningBalanceAmount);
+        var dirty = await cashDb.ForecastDirtyStates
+            .SingleAsync(d => d.ProjectId == env.ProjectA);
+        Assert.Equal(ForecastDirtyReasons.ForecastSettingsUpdated, dirty.Reason);
+        Assert.Equal(1, dirty.Version);
+        Assert.False(await cashDb.ForecastSettings.AnyAsync(s => s.ProjectId == env.ProjectB));
+        Assert.False(await cashDb.ForecastDirtyStates.AnyAsync(d => d.ProjectId == env.ProjectB));
+    }
+
+    [Fact]
+    public async Task ForecastSettings_WithoutRelevantPermission_DeniesGetAndPut()
+    {
+        using var env = await CreateEnvironmentAsync(permissionCodes: []);
+        var client = env.Client;
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectA}")).StatusCode);
+        var put = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(1_000m, "SAR", new DateOnly(2026, 12, 1)));
+        Assert.Equal(HttpStatusCode.Forbidden, put.StatusCode);
+    }
+
+    [Fact]
     public async Task ForecastEndpoints_AllowMemberProject_AndDenyCrossProject()
     {
         using var env = await CreateEnvironmentAsync();
@@ -494,7 +557,9 @@ public sealed class CashProjectAccessHttpTests
         return client.SendAsync(request);
     }
 
-    private static async Task<CashApiEnvironment> CreateEnvironmentAsync(bool includeViewAll = false)
+    private static async Task<CashApiEnvironment> CreateEnvironmentAsync(
+        bool includeViewAll = false,
+        IReadOnlyCollection<string>? permissionCodes = null)
     {
         var dbName = Guid.NewGuid().ToString("N");
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -543,10 +608,11 @@ public sealed class CashProjectAccessHttpTests
                 Role.AudienceInternal, true, now);
             db.Roles.Add(role);
 
-            var permissionCodes = includeViewAll
-                ? CashPermissionCodes.Append("platform.project.view_all")
-                : CashPermissionCodes;
-            foreach (var code in permissionCodes)
+            var effectivePermissions = permissionCodes
+                ?? (includeViewAll
+                    ? CashPermissionCodes.Append("platform.project.view_all").ToArray()
+                    : CashPermissionCodes);
+            foreach (var code in effectivePermissions)
             {
                 var parts = code.Split('.');
                 var permission = Permission.Create(Guid.NewGuid(), code, parts[0], parts[1], parts[2], code, code, code);

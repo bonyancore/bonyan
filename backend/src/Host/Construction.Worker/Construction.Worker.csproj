@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Construction.Api.Tests" />
+    <InternalsVisibleTo Include="Construction.Cash.Integration.Tests" />
   </ItemGroup>
 
   <ItemGroup>

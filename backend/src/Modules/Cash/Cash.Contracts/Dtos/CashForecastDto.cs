@@ -14,7 +14,15 @@ public sealed record CashForecastView(
     IReadOnlyList<string> Warnings,
     decimal ConservativeMinBalance,
     DateOnly? ConservativeFirstShortfallWeek,
-    decimal? ConservativeDeficitAmount);
+    decimal? ConservativeDeficitAmount,
+    /// <summary>CSH-202: timestamp of the latest successful refresh represented by this metadata.</summary>
+    DateTimeOffset? LastRefreshedAt = null,
+    /// <summary>CSH-202: per-project sequence of the latest successful forecast snapshot.</summary>
+    long? InputVersion = null,
+    /// <summary>CSH-202: deterministic SHA-256 fingerprint of the inputs used for the snapshot.</summary>
+    string? InputFingerprint = null,
+    /// <summary>CSH-202: Dirty version consumed by that refresh, separate from InputVersion.</summary>
+    long? ConsumedDirtyVersion = null);
 
 /// <summary>One week in the 13-week cash forecast.</summary>
 public sealed record WeeklyCashPosition(
