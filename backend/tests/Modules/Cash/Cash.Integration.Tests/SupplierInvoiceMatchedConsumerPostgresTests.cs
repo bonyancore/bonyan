@@ -167,6 +167,52 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
     }
 
     [CashPostgresFact]
+    public async Task DuplicateDisputedAndMatchedEvents_AreIdempotent_AndRestorePreservesStatus()
+    {
+        if (!fixture.Enabled) return;
+
+        using var provider = BuildProvider();
+        var posted = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
+        var matched = provider.GetRequiredService<IEventHandler<SupplierInvoiceMatchedV1>>();
+        var disputed = provider.GetRequiredService<IEventHandler<SupplierInvoiceDisputedV1>>();
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+
+        await posted.HandleAsync(CreatePostedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid()));
+
+        // Same disputed event id delivered twice is processed once.
+        var disputedEnvelope = CreateDisputedEnvelope(tenantId, projectId, invoiceId, "price mismatch");
+        await disputed.HandleAsync(disputedEnvelope);
+        await disputed.HandleAsync(disputedEnvelope);
+        Assert.Equal(1, await CountProcessedAsync(disputedEnvelope.EventId));
+        var frozen = await ReadPayableAsync(tenantId, invoiceId);
+        Assert.Equal("disputed", frozen.Status);
+        Assert.Equal("matched", frozen.PreviousStatus);
+
+        // Same matched event id delivered twice restores once and keeps matched status.
+        var matchedEventId = Guid.NewGuid();
+        var matchedEnvelope = CreateMatchedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid(),
+            newEventId: matchedEventId);
+        await matched.HandleAsync(matchedEnvelope);
+        await matched.HandleAsync(matchedEnvelope);
+        Assert.Equal(1, await CountProcessedAsync(matchedEventId));
+        var restored = await ReadPayableAsync(tenantId, invoiceId);
+        Assert.Equal("matched", restored.Status);
+        Assert.Equal(PostedDueDate, restored.DueDate);
+        Assert.Null(restored.DisputedReason);
+
+        // Same reversal event id delivered twice removes the payable once and is idempotent.
+        var reversalEventId = Guid.NewGuid();
+        var reversal = CreateMatchedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid(),
+            newEventId: reversalEventId, status: "cancelled", reversal: true);
+        await matched.HandleAsync(reversal);
+        await matched.HandleAsync(reversal);
+        Assert.Equal(1, await CountProcessedAsync(reversalEventId));
+        Assert.Equal(0, await CountPayablesAsync(tenantId));
+    }
+
+    [CashPostgresFact]
     public async Task TenantB_CannotRead_TenantA_Payables_ThroughAppRole()
     {
         if (!fixture.Enabled) return;

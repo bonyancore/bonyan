@@ -239,6 +239,59 @@ public sealed class CashProjectAccessHttpTests
     }
 
     [Fact]
+    public async Task PayableProposal_CanBeRejectedResubmitted_AndAudited()
+    {
+        using var env = await CreateEnvironmentAsync();
+        var client = env.Client;
+        var firstDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5));
+        var secondDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(8));
+
+        var propose1 = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableA}/propose",
+            new PlanPayableRequest(Priority: 2, ProposedPayDate: firstDate, PlannedPayReason: "supplier request"));
+        Assert.True(propose1.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)propose1.StatusCode}: {await propose1.Content.ReadAsStringAsync()}");
+
+        var reject = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableA}/plan",
+            new PlanPayableRequest(PlannedPayReason: "date too early", Reject: true));
+        Assert.True(reject.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)reject.StatusCode}: {await reject.Content.ReadAsStringAsync()}");
+        using (var doc = JsonDocument.Parse(await reject.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("proposedPayDate").ValueKind);
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("plannedPayDate").ValueKind);
+        }
+
+        var propose2 = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableA}/propose",
+            new PlanPayableRequest(ProposedPayDate: secondDate, PlannedPayReason: "revised request"));
+        Assert.Equal(HttpStatusCode.OK, propose2.StatusCode);
+
+        var confirm = await client.PatchAsJsonAsync(
+            $"/api/v1/cash/payables/{env.PayableA}/plan",
+            new PlanPayableRequest(Confirm: true));
+        Assert.Equal(HttpStatusCode.OK, confirm.StatusCode);
+
+        var history = await client.GetAsync($"/api/v1/cash/payables/{env.PayableA}/history");
+        Assert.True(history.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)history.StatusCode}: {await history.Content.ReadAsStringAsync()}");
+        using (var doc = JsonDocument.Parse(await history.Content.ReadAsStringAsync()))
+        {
+            var actions = doc.RootElement.EnumerateArray()
+                .Select(e => e.GetProperty("action").GetString()).ToList();
+            Assert.Equal(["proposed", "rejected", "proposed", "confirmed"], actions);
+            var last = doc.RootElement.EnumerateArray().Last();
+            Assert.Equal(secondDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                last.GetProperty("plannedPayDate").GetString());
+        }
+
+        // History of another project is denied.
+        var denied = await client.GetAsync($"/api/v1/cash/payables/{env.PayableB}/history");
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+    }
+
+    [Fact]
     public async Task ForecastEndpoints_AllowMemberProject_AndDenyCrossProject()
     {
         using var env = await CreateEnvironmentAsync();

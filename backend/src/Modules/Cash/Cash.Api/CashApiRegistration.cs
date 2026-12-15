@@ -246,8 +246,9 @@ public static class CashApiRegistration
 
         group.MapPatch("{id:guid}/propose", async (
             Guid id, PlanPayableRequest req, HttpContext ctx,
-            IPayableRepository repo, ITenantSetter tenantSetter,
-            IProjectContext projects, IForecastDirtyTracker dirty, IClock clock, CancellationToken ct) =>
+            IPayableRepository repo, IPayablePlanAuditRepository audit,
+            ITenantSetter tenantSetter, IProjectContext projects, IForecastDirtyTracker dirty,
+            IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
@@ -259,10 +260,17 @@ public static class CashApiRegistration
                 payable.ProjectId, isWrite: true, CashPermissions.PayablePropose, ct);
             if (access.IsFailure) return FromAccessError(access.Error);
 
-            payable.ProposePlan(req.Priority, req.ProposedPayDate, req.PlannedPayReason, actorId, clock);
-            await dirty.MarkDirtyAsync(tenantId, payable.ProjectId,
-                ForecastDirtyReasons.PayablePlanned, clock.UtcNow, ct);
-            await repo.UpdateAsync(payable, ct);
+            var changed = payable.ProposePlan(req.Priority, req.ProposedPayDate, req.PlannedPayReason, actorId, clock);
+            if (changed)
+            {
+                await audit.RecordAsync(PayablePlanAudit.Create(
+                    tenantId, payable.ProjectId, payable.Id, PayablePlanActions.Proposed,
+                    payable.Priority, payable.ProposedPayDate, payable.PlannedPayDate,
+                    payable.ProposedPayReason, actorId, clock.UtcNow), ct);
+                await dirty.MarkDirtyAsync(tenantId, payable.ProjectId,
+                    ForecastDirtyReasons.PayablePlanned, clock.UtcNow, ct);
+                await repo.UpdateAsync(payable, ct);
+            }
             return Results.Ok(ToPayableDto(payable));
         })
         .RequireAuthorization(CashPermissions.PayablePropose)
@@ -270,8 +278,9 @@ public static class CashApiRegistration
 
         group.MapPatch("{id:guid}/plan", async (
             Guid id, PlanPayableRequest req, HttpContext ctx,
-            IPayableRepository repo, ITenantSetter tenantSetter,
-            IProjectContext projects, IForecastDirtyTracker dirty, IClock clock, CancellationToken ct) =>
+            IPayableRepository repo, IPayablePlanAuditRepository audit,
+            ITenantSetter tenantSetter, IProjectContext projects, IForecastDirtyTracker dirty,
+            IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
@@ -283,14 +292,54 @@ public static class CashApiRegistration
                 payable.ProjectId, isWrite: true, CashPermissions.PayablePlan, ct);
             if (access.IsFailure) return FromAccessError(access.Error);
 
-            payable.Plan(req.Priority, req.PlannedPayDate, req.PlannedPayReason, req.Confirm, actorId, clock);
-            await dirty.MarkDirtyAsync(tenantId, payable.ProjectId,
-                ForecastDirtyReasons.PayablePlanned, clock.UtcNow, ct);
-            await repo.UpdateAsync(payable, ct);
+            string action;
+            bool changed;
+            if (req.Reject)
+            {
+                changed = payable.RejectProposal(actorId, clock);
+                action = PayablePlanActions.Rejected;
+            }
+            else
+            {
+                changed = payable.Plan(req.Priority, req.PlannedPayDate, req.PlannedPayReason, req.Confirm, actorId, clock);
+                action = req.Confirm ? PayablePlanActions.Confirmed : PayablePlanActions.Planned;
+            }
+
+            if (changed)
+            {
+                await audit.RecordAsync(PayablePlanAudit.Create(
+                    tenantId, payable.ProjectId, payable.Id, action,
+                    payable.Priority, payable.ProposedPayDate, payable.PlannedPayDate,
+                    req.PlannedPayReason, actorId, clock.UtcNow), ct);
+                await dirty.MarkDirtyAsync(tenantId, payable.ProjectId,
+                    ForecastDirtyReasons.PayablePlanned, clock.UtcNow, ct);
+                await repo.UpdateAsync(payable, ct);
+            }
             return Results.Ok(ToPayableDto(payable));
         })
         .RequireAuthorization(CashPermissions.PayablePlan)
         .WithName("PlanPayable");
+
+        group.MapGet("{id:guid}/history", async (
+            Guid id, HttpContext ctx,
+            IPayableRepository repo, IPayablePlanAuditRepository audit,
+            ITenantSetter tenantSetter, IProjectContext projects, CancellationToken ct) =>
+        {
+            if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+
+            var payable = await repo.GetAsync(tenantId, id, ct);
+            if (payable is null) return Results.NotFound();
+
+            var access = await projects.EnsureAccessAsync(
+                payable.ProjectId, isWrite: false, CashPermissions.PayableView, ct);
+            if (access.IsFailure) return FromAccessError(access.Error);
+
+            var entries = await audit.ListAsync(tenantId, id, ct);
+            return Results.Ok(entries.Select(ToAuditDto));
+        })
+        .RequireAuthorization(CashPermissions.PayableView)
+        .WithName("GetPayablePlanHistory");
     }
 
     private static void MapForecastEndpoints(IEndpointRouteBuilder endpoints)
@@ -401,11 +450,15 @@ public static class CashApiRegistration
         r.Received, r.ReceivedDate, r.ReceivedAmountBase, r.Notes,
         r.CreatedAt, r.UpdatedAt, r.RowVersion);
 
+    private static PayablePlanAuditDto ToAuditDto(PayablePlanAudit a) => new(
+        a.Id, a.PayableId, a.Action, a.Priority, a.ProposedPayDate, a.PlannedPayDate,
+        a.Reason, a.ActorId, a.OccurredAt);
+
     private static PayableDto ToPayableDto(Payable p) => new(
         p.Id, p.ProjectId, p.SourceType, p.SourceId, p.SourceVersion,
         p.DueDate, p.AmountBase, p.Currency, p.Priority, p.PaymentTerms,
         p.Status, p.PreviousStatus, p.DisputedReason,
-        p.PlannedPayDate, p.ProposedPayDate, p.PlannedPayReason,
+        p.PlannedPayDate, p.ProposedPayDate, p.ProposedPayReason, p.PlannedPayReason,
         p.Paid, p.PaidDate, p.PaidAmountBase, p.Notes,
         p.CreatedAt, p.UpdatedAt, p.RowVersion);
 }

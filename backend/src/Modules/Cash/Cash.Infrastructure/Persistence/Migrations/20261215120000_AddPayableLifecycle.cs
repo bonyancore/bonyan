@@ -24,6 +24,7 @@ public partial class AddPayableLifecycle : Migration
                 ADD COLUMN disputed_reason TEXT,
                 ADD COLUMN planned_pay_date DATE,
                 ADD COLUMN proposed_pay_date DATE,
+                ADD COLUMN proposed_pay_reason TEXT,
                 ADD COLUMN planned_pay_reason TEXT;
 
             ALTER TABLE cash.payables
@@ -52,6 +53,7 @@ public partial class AddPayableLifecycle : Migration
             ALTER TABLE cash.payables
                 DROP COLUMN IF EXISTS planned_pay_reason,
                 DROP COLUMN IF EXISTS proposed_pay_date,
+                DROP COLUMN IF EXISTS proposed_pay_reason,
                 DROP COLUMN IF EXISTS planned_pay_date,
                 DROP COLUMN IF EXISTS disputed_reason,
                 DROP COLUMN IF EXISTS previous_status,

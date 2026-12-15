@@ -12,6 +12,7 @@ public static class CashErrorCodes
     public const string DisputeReasonRequired   = "cash.dispute_reason_required";
     public const string PlannedDateInPast       = "cash.planned_date_in_past";
     public const string PlannedReasonRequired   = "cash.planned_reason_required";
+    public const string NoProposedPlan          = "cash.no_proposed_plan";
     public const string InvalidProbability      = "cash.invalid_probability";
     public const string InvalidPriority         = "cash.invalid_priority";
     public const string InvalidPagination       = "cash.invalid_pagination";
@@ -28,6 +29,7 @@ public static class CashErrorCodes
         DisputeReasonRequired     => "A dispute reason is required.",
         PlannedDateInPast         => "A planned pay date cannot be in the past.",
         PlannedReasonRequired     => "A planned pay date after the due date requires a reason.",
+        NoProposedPlan            => "There is no proposed pay date to reject.",
         InvalidProbability        => "Probability must be between 0 and 100.",
         InvalidPriority           => "Priority must be between 1 and 4.",
         InvalidPagination         => "pageSize must be 1–100 and both cursors supplied together.",
