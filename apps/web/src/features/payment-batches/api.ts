@@ -53,6 +53,31 @@ export async function submitPaymentBatch(id: string): Promise<PaymentBatchSummar
   return res.data as unknown as PaymentBatchSummary;
 }
 
+export async function createPaymentBatch(body: {
+  projectId: string;
+  currency: string;
+  payments: {
+    supplierId: string;
+    scheduledDate: string;
+    method: string;
+    allocations: { invoiceId: string; cashAmount: number }[];
+  }[];
+}): Promise<PaymentBatchSummary> {
+  const res = await openapiRequest("/api/v1/procurement/payment-batches", "post", {
+    body: {
+      projectId: body.projectId,
+      currency: body.currency,
+      payments: body.payments.map((p) => ({
+        supplierId: p.supplierId,
+        scheduledDate: p.scheduledDate,
+        method: p.method,
+        allocations: p.allocations.map((a) => ({ invoiceId: a.invoiceId, cashAmount: a.cashAmount })),
+      })),
+    },
+  });
+  return res.data as unknown as PaymentBatchSummary;
+}
+
 export async function releasePaymentBatch(id: string): Promise<PaymentBatchSummary> {
   const res = await openapiRequest("/api/v1/procurement/payment-batches/{id}/release", "post", {
     pathParams: { id },

@@ -13,6 +13,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { listSupplierInvoices, rematchSupplierInvoice, type SupplierInvoiceSummary } from "./api";
+import { SupplierInvoiceCreateForm } from "./supplier-invoice-create-form";
 
 export function SupplierInvoicesList() {
   const t = useTranslations("procurementHome");
@@ -23,7 +24,9 @@ export function SupplierInvoicesList() {
   const qc = useQueryClient();
   const canView = useCan(PERMISSIONS.SUPPLIER_INVOICE_VIEW);
   const canMatch = useCan(PERMISSIONS.SUPPLIER_INVOICE_MATCH);
+  const canCreate = useCan(PERMISSIONS.SUPPLIER_INVOICE_CREATE);
 
+  const [showCreate, setShowCreate] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -49,6 +52,16 @@ export function SupplierInvoicesList() {
 
   return (
     <div className="space-y-4">
+      {canCreate ? (
+        <div className="flex justify-end">
+          <Button size="sm" onClick={() => setShowCreate((v) => !v)}>
+            {showCreate ? tCommon("cancel") : tCommon("add")}
+          </Button>
+        </div>
+      ) : null}
+      {showCreate ? (
+        <SupplierInvoiceCreateForm onDone={() => setShowCreate(false)} />
+      ) : null}
       {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
       {isLoading ? (
         <div className="space-y-2">

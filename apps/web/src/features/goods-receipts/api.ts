@@ -30,6 +30,59 @@ export async function listGoodsReceipts(
   return data;
 }
 
+export async function createGoodsReceipt(body: {
+  projectId: string;
+  purchaseOrderId: string;
+  clientRef: string;
+  receiptDate: string;
+  receivedBy: string;
+  deliveryNoteNo?: string;
+  vehicleRef?: string;
+  comment?: string;
+  lines: {
+    purchaseOrderLineId: string;
+    purchaseOrderLineNo: number;
+    deliveredQty: number;
+    acceptedQty: number;
+    rejectedQty: number;
+    unitCode: string;
+    condition: string;
+    rejectionReason?: string;
+    batchRef?: string;
+    expiryDate?: string;
+    note?: string;
+  }[];
+}): Promise<GoodsReceiptSummary> {
+  const res = await openapiRequest("/api/v1/procurement/goods-receipts", "post", {
+    body: {
+      projectId: body.projectId,
+      purchaseOrderId: body.purchaseOrderId,
+      clientRef: body.clientRef,
+      receiptDate: body.receiptDate,
+      receivedBy: body.receivedBy,
+      siteZoneId: null,
+      deviceCapturedAt: null,
+      deliveryNoteNo: body.deliveryNoteNo ?? null,
+      vehicleRef: body.vehicleRef ?? null,
+      comment: body.comment ?? null,
+      lines: body.lines.map((l) => ({
+        purchaseOrderLineId: l.purchaseOrderLineId,
+        purchaseOrderLineNo: l.purchaseOrderLineNo,
+        deliveredQty: l.deliveredQty,
+        acceptedQty: l.acceptedQty,
+        rejectedQty: l.rejectedQty,
+        unitCode: l.unitCode,
+        condition: l.condition,
+        rejectionReason: l.rejectionReason ?? null,
+        batchRef: l.batchRef ?? null,
+        expiryDate: l.expiryDate ?? null,
+        note: l.note ?? null,
+      })),
+    },
+  });
+  return res.data as unknown as GoodsReceiptSummary;
+}
+
 export async function postGoodsReceipt(id: string, acceptOverReason?: string): Promise<GoodsReceiptSummary> {
   const res = await openapiRequest("/api/v1/procurement/goods-receipts/{id}/post", "post", {
     pathParams: { id },

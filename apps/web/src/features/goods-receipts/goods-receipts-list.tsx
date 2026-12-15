@@ -13,6 +13,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { listGoodsReceipts, postGoodsReceipt, type GoodsReceiptSummary } from "./api";
+import { GoodsReceiptCreateForm } from "./goods-receipt-create-form";
 
 export function GoodsReceiptsList() {
   const t = useTranslations("procurementHome");
@@ -23,7 +24,9 @@ export function GoodsReceiptsList() {
   const qc = useQueryClient();
   const canView = useCan(PERMISSIONS.GOODS_RECEIPT_VIEW);
   const canPost = useCan(PERMISSIONS.GOODS_RECEIPT_POST);
+  const canCreate = useCan(PERMISSIONS.GOODS_RECEIPT_CREATE);
 
+  const [showCreate, setShowCreate] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -49,6 +52,16 @@ export function GoodsReceiptsList() {
 
   return (
     <div className="space-y-4">
+      {canCreate ? (
+        <div className="flex justify-end">
+          <Button size="sm" onClick={() => setShowCreate((v) => !v)}>
+            {showCreate ? tCommon("cancel") : tCommon("add")}
+          </Button>
+        </div>
+      ) : null}
+      {showCreate ? (
+        <GoodsReceiptCreateForm onDone={() => setShowCreate(false)} />
+      ) : null}
       {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
       {isLoading ? (
         <div className="space-y-2">

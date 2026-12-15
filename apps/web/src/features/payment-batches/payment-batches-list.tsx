@@ -14,6 +14,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { listPaymentBatches, submitPaymentBatch, releasePaymentBatch, type PaymentBatchSummary } from "./api";
+import { PaymentBatchCreateForm } from "./payment-batch-create-form";
 
 export function PaymentBatchesList() {
   const t = useTranslations("procurementHome");
@@ -23,9 +24,11 @@ export function PaymentBatchesList() {
   const { activeProjectId } = useActiveProject();
   const qc = useQueryClient();
   const canView = useCan(PERMISSIONS.PAYMENT_BATCH_VIEW);
+  const canCreate = useCan(PERMISSIONS.PAYMENT_BATCH_CREATE);
   const canSubmit = useCan(PERMISSIONS.PAYMENT_BATCH_CREATE);
   const canRelease = useCan(PERMISSIONS.PAYMENT_BATCH_RELEASE);
 
+  const [showCreate, setShowCreate] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -62,6 +65,16 @@ export function PaymentBatchesList() {
 
   return (
     <div className="space-y-4">
+      {canCreate ? (
+        <div className="flex justify-end">
+          <Button size="sm" onClick={() => setShowCreate((v) => !v)}>
+            {showCreate ? tCommon("cancel") : tCommon("add")}
+          </Button>
+        </div>
+      ) : null}
+      {showCreate ? (
+        <PaymentBatchCreateForm onDone={() => setShowCreate(false)} />
+      ) : null}
       {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
       {isLoading ? (
         <div className="space-y-2">

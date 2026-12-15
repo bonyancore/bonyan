@@ -33,6 +33,49 @@ export async function listSupplierInvoices(
   return data;
 }
 
+export async function createSupplierInvoice(body: {
+  projectId: string;
+  purchaseOrderId: string;
+  supplierInvoiceNumber: string;
+  invoiceDate: string;
+  currency: string;
+  deductionAmount: number;
+  comment?: string;
+  printedGrossAmount?: number;
+  lines: {
+    purchaseOrderLineId: string;
+    purchaseOrderLineNo: number;
+    description?: string;
+    quantity: number;
+    unitCode: string;
+    unitPrice: number;
+    taxRatePct: number;
+  }[];
+}): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices", "post", {
+    body: {
+      projectId: body.projectId,
+      purchaseOrderId: body.purchaseOrderId,
+      supplierInvoiceNumber: body.supplierInvoiceNumber,
+      invoiceDate: body.invoiceDate,
+      currency: body.currency,
+      deductionAmount: body.deductionAmount,
+      comment: body.comment ?? null,
+      printedGrossAmount: body.printedGrossAmount ?? null,
+      lines: body.lines.map((l) => ({
+        purchaseOrderLineId: l.purchaseOrderLineId,
+        purchaseOrderLineNo: l.purchaseOrderLineNo,
+        description: l.description ?? null,
+        quantity: l.quantity,
+        unitCode: l.unitCode,
+        unitPrice: l.unitPrice,
+        taxRatePct: l.taxRatePct,
+      })),
+    },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
 export async function rematchSupplierInvoice(id: string): Promise<SupplierInvoiceSummary> {
   const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/rematch", "post", {
     pathParams: { id },
