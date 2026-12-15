@@ -242,6 +242,38 @@ public static class CashApiRegistration
         })
         .RequireAuthorization(CashPermissions.ForecastView)
         .WithName("GetConsolidatedCashForecast");
+
+        // BR-CSH-06: per-project forecast settings (opening balance).
+        group.MapGet("settings", async (
+            HttpContext ctx,
+            IForecastSettingsRepository repo,
+            ITenantSetter tenantSetter,
+            Guid projectId,
+            CancellationToken ct) =>
+        {
+            if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var setting = await repo.GetAsync(tenantId, projectId, ct);
+            return Results.Ok(new ForecastSettingsDto(
+                projectId, setting?.OpeningBalanceAmount ?? 0m, setting is not null));
+        })
+        .RequireAuthorization(CashPermissions.ForecastView)
+        .WithName("GetForecastSettings");
+
+        group.MapPut("settings", async (
+            UpdateForecastSettingsRequest req, HttpContext ctx,
+            IForecastSettingsRepository repo, ITenantSetter tenantSetter,
+            IClock clock, Guid projectId, CancellationToken ct) =>
+        {
+            if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var setting = await repo.UpsertAsync(
+                tenantId, projectId, req.OpeningBalanceAmount, actorId, clock, ct);
+            return Results.Ok(new ForecastSettingsDto(projectId, setting.OpeningBalanceAmount, true));
+        })
+        // Finance-only write; PR #129 renames cash write permissions to the Spec 10 names.
+        .RequireAuthorization(CashPermissions.PayableUpdate)
+        .WithName("UpdateForecastSettings");
     }
 
     private static DateOnly GetCurrentWeekStart()

@@ -1,6 +1,7 @@
 using Construction.Cash.Contracts.Dtos;
 using Construction.Cash.Contracts.Events;
 using Construction.Cash.Core.Application.Ports;
+using Construction.Cash.Core.Domain;
 using Construction.Cash.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
@@ -18,14 +19,22 @@ namespace Construction.Cash.Infrastructure.Application;
 /// <see cref="CashDbContext"/>, inside one PostgreSQL transaction with a per-tenant/project advisory
 /// lock so concurrent refresh runs for the same forecast are serialized.
 ///
-/// Owner decisions still open (kept unchanged): opening balance is 0, and shortfall probability uses
-/// the existing 0.2/0.8 heuristic. Do not treat these as approved rules.
+/// BR-CSH-06: opening balance comes from <c>cash.forecast_settings.opening_balance_amount</c>;
+/// when no settings row exists the forecast starts from 0 and reports the
+/// <c>cash.opening_balance_missing</c> warning.
+/// BR-CSH-05: the conservative view defers medium/low-confidence inflows by 14 days and reports the
+/// conservative minimum balance, first deficit week and deficit amount.
 /// </summary>
 public sealed class CashForecastService(
     CashDbContext db,
     ITenantContext tenantContext,
     IClock clock) : ICashForecastService
 {
+    public const string OpeningBalanceMissingWarning = "cash.opening_balance_missing";
+    public const string OpeningBalanceSourceSettings = "settings";
+    public const string OpeningBalanceSourceMissing = "missing";
+    private const int ConservativeDelayDays = 14;
+
     public async Task<CashForecastView> GetForecastAsync(
         Guid tenantId,
         Guid projectId,
@@ -80,6 +89,28 @@ public sealed class CashForecastService(
     {
         var endDate = startWeek.AddDays(weeks * 7);
 
+        var settings = await db.ForecastSettings
+            .AsNoTracking()
+            .Where(s => s.TenantId == tenantId && projectIds.Contains(s.ProjectId))
+            .Select(s => new { s.ProjectId, s.OpeningBalanceAmount })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        var openingBalance = settings.Sum(s => s.OpeningBalanceAmount);
+        var configured = settings.Count == projectIds.Distinct().Count();
+        var warnings = new List<string>();
+        var source = OpeningBalanceSourceSettings;
+        if (settings.Count == 0)
+        {
+            source = OpeningBalanceSourceMissing;
+            warnings.Add(OpeningBalanceMissingWarning);
+        }
+        else if (!configured)
+        {
+            source = "partial";
+            warnings.Add(OpeningBalanceMissingWarning);
+        }
+
         var receivables = await db.Receivables
             .AsNoTracking()
             .Where(r => r.TenantId == tenantId
@@ -87,7 +118,7 @@ public sealed class CashForecastService(
                      && !r.Received
                      && r.ExpectedDate >= startWeek
                      && r.ExpectedDate < endDate)
-            .Select(r => new { r.ExpectedDate, r.AmountBase, r.ProbabilityPct })
+            .Select(r => new { r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence })
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -102,17 +133,30 @@ public sealed class CashForecastService(
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        var positions = BuildPositions(startWeek, weeks, floorAmount,
-            receivables.Select(r => (r.ExpectedDate, r.AmountBase, r.ProbabilityPct)).ToList(),
-            payables.Select(p => (p.DueDate, p.AmountBase)).ToList());
+        var positions = BuildPositions(
+            startWeek,
+            weeks,
+            floorAmount,
+            openingBalance,
+            receivables.Select(r => (r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence)).ToList(),
+            payables.Select(p => (p.DueDate, p.AmountBase)).ToList(),
+            out var conservativeMinBalance,
+            out var conservativeFirstShortfallWeek,
+            out var conservativeDeficitAmount);
 
         return new ConsolidatedForecastView(
             ProjectIds: projectIds,
             StartWeek: startWeek,
             Weeks: weeks,
             Positions: positions,
-            LowestBalance: positions.Count > 0 ? positions.Min(p => p.ClosingBalance) : 0,
-            DeficitWeeks: positions.Count(p => p.IsShortfall));
+            LowestBalance: positions.Count > 0 ? positions.Min(p => p.ClosingBalance) : openingBalance,
+            DeficitWeeks: positions.Count(p => p.IsShortfall),
+            OpeningBalance: openingBalance,
+            OpeningBalanceSource: source,
+            Warnings: warnings,
+            ConservativeMinBalance: conservativeMinBalance,
+            ConservativeFirstShortfallWeek: conservativeFirstShortfallWeek,
+            ConservativeDeficitAmount: conservativeDeficitAmount);
     }
 
     // ── Internals ─────────────────────────────────────────────────────────────
@@ -124,6 +168,22 @@ public sealed class CashForecastService(
     {
         var endDate = startWeek.AddDays(weeks * 7);
 
+        var setting = await db.ForecastSettings
+            .AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.ProjectId == projectId)
+            .Select(s => new { s.OpeningBalanceAmount })
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+
+        var openingBalance = setting?.OpeningBalanceAmount ?? 0m;
+        var warnings = new List<string>();
+        var source = OpeningBalanceSourceSettings;
+        if (setting is null)
+        {
+            source = OpeningBalanceSourceMissing;
+            warnings.Add(OpeningBalanceMissingWarning);
+        }
+
         var receivables = await db.Receivables
             .AsNoTracking()
             .Where(r => r.TenantId == tenantId
@@ -131,7 +191,7 @@ public sealed class CashForecastService(
                      && !r.Received
                      && r.ExpectedDate >= startWeek
                      && r.ExpectedDate < endDate)
-            .Select(r => new { r.ExpectedDate, r.AmountBase, r.ProbabilityPct })
+            .Select(r => new { r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence })
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -146,18 +206,31 @@ public sealed class CashForecastService(
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        var positions = BuildPositions(startWeek, weeks, floorAmount,
-            receivables.Select(r => (r.ExpectedDate, r.AmountBase, r.ProbabilityPct)).ToList(),
-            payables.Select(p => (p.DueDate, p.AmountBase)).ToList());
+        var positions = BuildPositions(
+            startWeek,
+            weeks,
+            floorAmount,
+            openingBalance,
+            receivables.Select(r => (r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence)).ToList(),
+            payables.Select(p => (p.DueDate, p.AmountBase)).ToList(),
+            out var conservativeMinBalance,
+            out var conservativeFirstShortfallWeek,
+            out var conservativeDeficitAmount);
 
         return new CashForecastView(
             ProjectId: projectId,
             StartWeek: startWeek,
             Weeks: weeks,
             Positions: positions,
-            LowestBalance: positions.Count > 0 ? positions.Min(p => p.ClosingBalance) : 0,
+            LowestBalance: positions.Count > 0 ? positions.Min(p => p.ClosingBalance) : openingBalance,
             DeficitWeeks: positions.Count(p => p.IsShortfall),
-            GeneratedAt: DateOnly.FromDateTime(clock.UtcNow.UtcDateTime));
+            GeneratedAt: DateOnly.FromDateTime(clock.UtcNow.UtcDateTime),
+            OpeningBalance: openingBalance,
+            OpeningBalanceSource: source,
+            Warnings: warnings,
+            ConservativeMinBalance: conservativeMinBalance,
+            ConservativeFirstShortfallWeek: conservativeFirstShortfallWeek,
+            ConservativeDeficitAmount: conservativeDeficitAmount);
     }
 
     private void PublishForecastEvents(
@@ -198,11 +271,16 @@ public sealed class CashForecastService(
         DateOnly startWeek,
         int weeks,
         decimal floorAmount,
-        List<(DateOnly Date, decimal Amount, int ProbabilityPct)> receivables,
-        List<(DateOnly Date, decimal Amount)> payables)
+        decimal openingBalance,
+        List<(DateOnly Date, decimal Amount, int ProbabilityPct, string Confidence)> receivables,
+        List<(DateOnly Date, decimal Amount)> payables,
+        out decimal conservativeMinBalance,
+        out DateOnly? conservativeFirstShortfallWeek,
+        out decimal? conservativeDeficitAmount)
     {
         var positions = new List<WeeklyCashPosition>(weeks);
-        var runningBalance = 0m;
+        var runningBalance = openingBalance;
+        var conservativeRunningBalance = openingBalance;
 
         for (int w = 0; w < weeks; w++)
         {
@@ -219,6 +297,16 @@ public sealed class CashForecastService(
 
             var closing = runningBalance + inflows - outflows;
             var isShortfall = closing < floorAmount;
+
+            // BR-CSH-05 conservative view: medium/low confidence inflows slip by 14 days;
+            // high-confidence (certified/contractual) inflows stay in their expected week.
+            var conservativeInflows = receivables
+                .Where(r => ConservativeDate(r.Date, r.Confidence) >= weekStart
+                         && ConservativeDate(r.Date, r.Confidence) <= weekEnd)
+                .Sum(r => r.Amount * r.ProbabilityPct / 100m);
+
+            var conservativeClosing = conservativeRunningBalance + conservativeInflows - outflows;
+            var isConservativeShortfall = conservativeClosing < floorAmount;
 
             var nearTermInflows = receivables
                 .Where(r => r.Date > weekEnd && r.Date <= weekEnd.AddDays(14) && r.ProbabilityPct >= 70)
@@ -240,11 +328,28 @@ public sealed class CashForecastService(
                 ExpectedOutflows: outflows,
                 ClosingBalance: closing,
                 ShortfallProbability: shortfallProbability,
-                IsShortfall: isShortfall));
+                IsShortfall: isShortfall,
+                ConservativeClosingBalance: conservativeClosing,
+                IsConservativeShortfall: isConservativeShortfall));
 
             runningBalance = closing;
+            conservativeRunningBalance = conservativeClosing;
         }
+
+        conservativeMinBalance = positions.Count > 0
+            ? positions.Min(p => p.ConservativeClosingBalance)
+            : openingBalance;
+        var firstConservativeShortfall = positions.FirstOrDefault(p => p.IsConservativeShortfall);
+        conservativeFirstShortfallWeek = firstConservativeShortfall?.WeekStarting;
+        conservativeDeficitAmount = firstConservativeShortfall is null
+            ? null
+            : floorAmount - firstConservativeShortfall.ConservativeClosingBalance;
 
         return positions;
     }
+
+    private static DateOnly ConservativeDate(DateOnly expectedDate, string confidence) =>
+        string.Equals(confidence, "high", StringComparison.OrdinalIgnoreCase)
+            ? expectedDate
+            : expectedDate.AddDays(ConservativeDelayDays);
 }

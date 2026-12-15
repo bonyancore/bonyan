@@ -9,6 +9,7 @@ public static class CashErrorCodes
     public const string PayableAlreadyPaid      = "cash.already_paid";
     public const string InvalidProbability      = "cash.invalid_probability";
     public const string InvalidPriority         = "cash.invalid_priority";
+    public const string InvalidOpeningBalance   = "cash.invalid_opening_balance";
     public const string InvalidPagination       = "cash.invalid_pagination";
     public const string DuplicateSource         = "cash.duplicate_source";
 

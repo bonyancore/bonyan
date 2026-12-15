@@ -125,10 +125,13 @@ public sealed class CashForecastRefreshJobTests
         public Task<ConsolidatedForecastView> GetConsolidatedForecastAsync(
             Guid tenantId, IReadOnlyList<Guid> projectIds, DateOnly startWeek, int weeks = 13,
             decimal floorAmount = 0, CancellationToken ct = default) =>
-            Task.FromResult(new ConsolidatedForecastView(projectIds, startWeek, weeks, [], 0m, 0));
+            Task.FromResult(new ConsolidatedForecastView(
+                projectIds, startWeek, weeks, [], 0m, 0,
+                0m, "missing", ["cash.opening_balance_missing"], 0m, null, null));
 
         private static CashForecastView EmptyView(Guid projectId, DateOnly startWeek, int weeks) =>
-            new(projectId, startWeek, weeks, [], 0m, 0, startWeek);
+            new(projectId, startWeek, weeks, [], 0m, 0, startWeek,
+                0m, "missing", ["cash.opening_balance_missing"], 0m, null, null);
     }
 
     private sealed class FixedClock(DateTimeOffset utcNow) : IClock

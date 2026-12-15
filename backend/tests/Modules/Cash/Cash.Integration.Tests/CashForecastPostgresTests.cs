@@ -1,6 +1,7 @@
 using Construction.Cash.Core.Domain;
 using Construction.Cash.Infrastructure.Application;
 using Construction.Cash.Infrastructure.Persistence;
+using Construction.Cash.Infrastructure.Persistence.Repositories;
 using Construction.Kernel;
 using Construction.Persistence;
 using Construction.Persistence.Tenancy;
@@ -156,6 +157,166 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
         var count = (long)(await cmd.ExecuteScalarAsync())!;
         await tx.CommitAsync();
         Assert.Equal(0, count);
+    }
+
+    [CashPostgresFact]
+    public async Task GetForecast_WithoutSettings_StartsAtZeroAndReportsWarning()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        await SeedAsync(tenantId, projectId, receivableAmount: 1_000m, payableAmount: 0m);
+
+        await using var db = CreateDb(tenantId);
+        var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+        var view = await service.GetForecastAsync(tenantId, projectId, StartWeek);
+
+        Assert.Equal(0m, view.OpeningBalance);
+        Assert.Equal("missing", view.OpeningBalanceSource);
+        Assert.Contains("cash.opening_balance_missing", view.Warnings);
+        Assert.Equal(0m, view.Positions[0].OpeningBalance);
+    }
+
+    [CashPostgresFact]
+    public async Task GetForecast_WithSettings_UsesOpeningBalanceInWeekOne()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        await SeedAsync(tenantId, projectId, receivableAmount: 1_000m, payableAmount: 4_000m);
+        await using (var db = CreateDb(tenantId))
+        {
+            var repo = new ForecastSettingsRepository(db);
+            await repo.UpsertAsync(tenantId, projectId, 2_500m, Guid.NewGuid(), Clock);
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+            var view = await service.GetForecastAsync(tenantId, projectId, StartWeek);
+
+            Assert.Equal(2_500m, view.OpeningBalance);
+            Assert.Equal("settings", view.OpeningBalanceSource);
+            Assert.Empty(view.Warnings);
+            // 2,500 opening + 1,000 inflow - 4,000 outflow = -500 closing in week 1.
+            Assert.Equal(2_500m, view.Positions[0].OpeningBalance);
+            Assert.Equal(-500m, view.Positions[0].ClosingBalance);
+            Assert.True(view.Positions[0].IsShortfall);
+            Assert.Equal(13, view.DeficitWeeks);
+        }
+    }
+
+    [CashPostgresFact]
+    public async Task GetForecast_ConservativeScenario_DefersMediumAndLowConfidenceInflowsBy14Days()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var anchor = StartWeek.AddDays(2); // Monday of week 1
+
+        await using (var db = CreateDb(tenantId))
+        {
+            db.ForecastSettings.Add(ForecastSetting.Create(tenantId, projectId, 1_000m, Guid.NewGuid(), Clock));
+            // High confidence (>=80%): stays in week 1, contributes 800.
+            db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert", Guid.NewGuid(), 1,
+                anchor, 1_000m, "SAR", 80, Guid.NewGuid(), Clock));
+            // Medium confidence (50-79%): slips 14 days to week 3, contributes 700.
+            db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert", Guid.NewGuid(), 1,
+                anchor, 1_000m, "SAR", 70, Guid.NewGuid(), Clock));
+            // Low confidence (<50%): slips 14 days to week 3, contributes 300.
+            db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert", Guid.NewGuid(), 1,
+                anchor, 1_000m, "SAR", 30, Guid.NewGuid(), Clock));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+            var view = await service.GetForecastAsync(tenantId, projectId, StartWeek, weeks: 4, floorAmount: 1_500m);
+
+            // Normal: week 1 = 1,000 + 800 + 700 + 300 = 2,800 (no shortfall).
+            Assert.Equal(1_800m, view.Positions[0].ExpectedInflows);
+            Assert.Equal(2_800m, view.Positions[0].ClosingBalance);
+            Assert.False(view.Positions[0].IsShortfall);
+
+            // Conservative: week 1 = 1,000 + 800 = 1,800 (closing 1,800 >= floor 1,500); week 2 = 1,800; week 3 = 1,800 + 1,000 = 2,800.
+            Assert.Equal(1_800m, view.Positions[0].ConservativeClosingBalance);
+            Assert.False(view.Positions[0].IsConservativeShortfall);
+            Assert.Equal(1_800m, view.Positions[1].ConservativeClosingBalance);
+            Assert.Equal(2_800m, view.Positions[2].ConservativeClosingBalance);
+            Assert.Equal(1_800m, view.ConservativeMinBalance);
+            Assert.Null(view.ConservativeFirstShortfallWeek);
+            Assert.Null(view.ConservativeDeficitAmount);
+        }
+    }
+
+    [CashPostgresFact]
+    public async Task GetForecast_ConservativeScenario_ReportsFirstShortfallWeekAndDeficitAmount()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var anchor = StartWeek.AddDays(2);
+
+        await using (var db = CreateDb(tenantId))
+        {
+            db.ForecastSettings.Add(ForecastSetting.Create(tenantId, projectId, 1_000m, Guid.NewGuid(), Clock));
+            // Medium confidence inflow in week 1 slips to week 3 under the conservative scenario.
+            db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert", Guid.NewGuid(), 1,
+                anchor, 5_000m, "SAR", 70, Guid.NewGuid(), Clock));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+            var view = await service.GetForecastAsync(tenantId, projectId, StartWeek, weeks: 4, floorAmount: 2_000m);
+
+            // Normal week 1 closes at 1,000 + 3,500 = 4,500 -> no shortfall.
+            Assert.Equal(4_500m, view.Positions[0].ClosingBalance);
+            Assert.Equal(0, view.DeficitWeeks);
+
+            // Conservative week 1 and 2 close at 1,000 -> below floor 2,000 by 1,000.
+            Assert.Equal(1_000m, view.Positions[0].ConservativeClosingBalance);
+            Assert.True(view.Positions[0].IsConservativeShortfall);
+            Assert.Equal(StartWeek, view.ConservativeFirstShortfallWeek);
+            Assert.Equal(1_000m, view.ConservativeMinBalance);
+            Assert.Equal(1_000m, view.ConservativeDeficitAmount);
+            Assert.Equal(4_500m, view.Positions[2].ConservativeClosingBalance);
+        }
+    }
+
+    [CashPostgresFact]
+    public async Task ForecastSettings_Upsert_UpdatesExistingRowAndEnforcesTenantIsolation()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+
+        await using (var db = CreateDb(tenantA))
+        {
+            var repo = new ForecastSettingsRepository(db);
+            var created = await repo.UpsertAsync(tenantA, projectId, 10_000m, actor, Clock);
+            Assert.Equal(10_000m, created.OpeningBalanceAmount);
+            Assert.Equal(0, created.RowVersion);
+
+            var updated = await repo.UpsertAsync(tenantA, projectId, 12_500m, actor, Clock);
+            Assert.Equal(12_500m, updated.OpeningBalanceAmount);
+            Assert.Equal(1, updated.RowVersion);
+        }
+
+        await using (var db = CreateDb(tenantB))
+        {
+            var repo = new ForecastSettingsRepository(db);
+            Assert.Null(await repo.GetAsync(tenantB, projectId));
+        }
     }
 
     private CashDbContext CreateDb(Guid tenantId, bool throwOnOutboxSave = false)
