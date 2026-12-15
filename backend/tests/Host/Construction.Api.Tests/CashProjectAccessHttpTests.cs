@@ -327,6 +327,55 @@ public sealed class CashProjectAccessHttpTests
     }
 
     [Fact]
+    public async Task ForecastSettings_GetPut_AllowMemberAndDenyCrossProject_AndValidateInput()
+    {
+        using var env = await CreateEnvironmentAsync();
+        var client = env.Client;
+
+        var before = await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectA}");
+        Assert.True(before.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)before.StatusCode}: {await before.Content.ReadAsStringAsync()}");
+        using (var doc = JsonDocument.Parse(await before.Content.ReadAsStringAsync()))
+        {
+            Assert.False(doc.RootElement.GetProperty("configured").GetBoolean());
+            Assert.Equal("SAR", doc.RootElement.GetProperty("currency").GetString());
+        }
+
+        var putA = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(15_000m, "sar", new DateOnly(2026, 12, 1)));
+        Assert.True(putA.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)putA.StatusCode}: {await putA.Content.ReadAsStringAsync()}");
+
+        var after = await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectA}");
+        using (var doc = JsonDocument.Parse(await after.Content.ReadAsStringAsync()))
+        {
+            Assert.True(doc.RootElement.GetProperty("configured").GetBoolean());
+            Assert.Equal(15_000m, doc.RootElement.GetProperty("openingBalanceAmount").GetDecimal());
+            Assert.Equal("SAR", doc.RootElement.GetProperty("currency").GetString());
+            Assert.Equal("2026-12-01", doc.RootElement.GetProperty("openingBalanceDate").GetString());
+        }
+
+        // Invalid currency and future date are rejected with 422.
+        var badCurrency = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(100m, "US", new DateOnly(2026, 12, 1)));
+        Assert.Equal((HttpStatusCode)422, badCurrency.StatusCode);
+        var futureDate = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(100m, "SAR", new DateOnly(2099, 1, 1)));
+        Assert.Equal((HttpStatusCode)422, futureDate.StatusCode);
+
+        // Cross-project GET and PUT are denied.
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectB}")).StatusCode);
+        var putB = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectB}",
+            new UpdateForecastSettingsRequest(100m, "SAR", new DateOnly(2026, 12, 1)));
+        Assert.Equal(HttpStatusCode.NotFound, putB.StatusCode);
+    }
+
+    [Fact]
     public async Task ForecastEndpoints_AllowMemberProject_AndDenyCrossProject()
     {
         using var env = await CreateEnvironmentAsync();

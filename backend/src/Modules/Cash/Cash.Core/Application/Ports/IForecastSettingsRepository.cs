@@ -11,6 +11,8 @@ public interface IForecastSettingsRepository
         Guid tenantId,
         Guid projectId,
         decimal openingBalanceAmount,
+        string currency,
+        DateOnly openingBalanceDate,
         Guid actorId,
         Construction.Kernel.IClock clock,
         CancellationToken ct = default);

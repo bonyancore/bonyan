@@ -413,9 +413,8 @@ public static class CashApiRegistration
         // BR-CSH-06: per-project forecast settings (opening balance).
         group.MapGet("settings", async (
             HttpContext ctx,
-            IForecastSettingsRepository repo,
-            ITenantSetter tenantSetter,
-            IProjectContext projects,
+                        IForecastSettingsRepository repo, ITenantSetter tenantSetter,
+            IProjectContext projects, IClock clock,
             Guid projectId,
             CancellationToken ct) =>
         {
@@ -425,8 +424,11 @@ public static class CashApiRegistration
                 projectId, isWrite: false, CashPermissions.ForecastView, ct);
             if (access.IsFailure) return FromAccessError(access.Error);
             var setting = await repo.GetAsync(tenantId, projectId, ct);
+            var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
             return Results.Ok(new ForecastSettingsDto(
-                projectId, setting?.OpeningBalanceAmount ?? 0m, setting is not null));
+                projectId, setting?.OpeningBalanceAmount ?? 0m,
+                setting?.Currency ?? "SAR", setting?.OpeningBalanceDate ?? today,
+                setting is not null));
         })
         .RequireAuthorization(CashPermissions.ForecastView)
         .WithName("GetForecastSettings");
@@ -442,11 +444,16 @@ public static class CashApiRegistration
             var access = await projects.EnsureAccessAsync(
                 projectId, isWrite: true, CashPermissions.PayablePlan, ct);
             if (access.IsFailure) return FromAccessError(access.Error);
+            var currency = string.IsNullOrWhiteSpace(req.Currency) ? "SAR" : req.Currency;
+            var openingDate = req.OpeningBalanceDate ?? DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+            var setting = await repo.UpsertAsync(
+                tenantId, projectId, req.OpeningBalanceAmount, currency, openingDate,
+                actorId, clock, ct);
             await dirty.MarkDirtyAsync(tenantId, projectId,
                 ForecastDirtyReasons.ForecastSettingsUpdated, clock.UtcNow, ct);
-            var setting = await repo.UpsertAsync(
-                tenantId, projectId, req.OpeningBalanceAmount, actorId, clock, ct);
-            return Results.Ok(new ForecastSettingsDto(projectId, setting.OpeningBalanceAmount, true));
+            return Results.Ok(new ForecastSettingsDto(
+                projectId, setting.OpeningBalanceAmount, setting.Currency,
+                setting.OpeningBalanceDate, true));
         })
         // Spec 10: finance-only write uses the unified cash.payable.plan permission.
         .RequireAuthorization(CashPermissions.PayablePlan)

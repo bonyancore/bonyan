@@ -14,6 +14,8 @@ internal sealed class ForecastSettingsRepository(CashDbContext db) : IForecastSe
         Guid tenantId,
         Guid projectId,
         decimal openingBalanceAmount,
+        string currency,
+        DateOnly openingBalanceDate,
         Guid actorId,
         IClock clock,
         CancellationToken ct = default)
@@ -21,12 +23,13 @@ internal sealed class ForecastSettingsRepository(CashDbContext db) : IForecastSe
         var setting = await GetAsync(tenantId, projectId, ct).ConfigureAwait(false);
         if (setting is null)
         {
-            setting = ForecastSetting.Create(tenantId, projectId, openingBalanceAmount, actorId, clock);
+            setting = ForecastSetting.Create(
+                tenantId, projectId, openingBalanceAmount, currency, openingBalanceDate, actorId, clock);
             db.ForecastSettings.Add(setting);
         }
         else
         {
-            setting.SetOpeningBalance(openingBalanceAmount, actorId, clock);
+            setting.SetOpeningBalance(openingBalanceAmount, currency, openingBalanceDate, actorId, clock);
             db.ForecastSettings.Update(setting);
         }
 

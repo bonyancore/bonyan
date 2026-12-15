@@ -77,7 +77,7 @@ public sealed class CashForecastService(
                 .ConfigureAwait(false);
             if (pendingDirty is not null)
             {
-                db.ForecastDirtyStates.Remove(pendingDirty);
+                pendingDirty.Consume();
             }
 
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -123,7 +123,7 @@ public sealed class CashForecastService(
             var view = await BuildViewAsync(tenantId, projectId, startWeek, weeks, floorAmount, ct)
                 .ConfigureAwait(false);
             PublishForecastEvents(tenantId, projectId, startWeek, floorAmount, view);
-            db.ForecastDirtyStates.Remove(dirty);
+            dirty.Consume();
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
             return true;
@@ -174,7 +174,7 @@ public sealed class CashForecastService(
                      && !r.Received
                      && r.ExpectedDate >= startWeek
                      && r.ExpectedDate < endDate)
-            .Select(r => new { r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence })
+            .Select(r => new { r.Id, r.SourceType, r.SourceId, r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence })
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -195,7 +195,7 @@ public sealed class CashForecastService(
             weeks,
             floorAmount,
             openingBalance,
-            receivables.Select(r => (r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence)).ToList(),
+            receivables.Select(r => (r.Id, r.SourceType, r.SourceId, r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence)).ToList(),
             payables.Select(p => (p.DueDate, p.AmountBase)).ToList(),
             out var conservativeMinBalance,
             out var conservativeFirstShortfallWeek,
@@ -248,7 +248,7 @@ public sealed class CashForecastService(
                      && !r.Received
                      && r.ExpectedDate >= startWeek
                      && r.ExpectedDate < endDate)
-            .Select(r => new { r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence })
+            .Select(r => new { r.Id, r.SourceType, r.SourceId, r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence })
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -269,7 +269,7 @@ public sealed class CashForecastService(
             weeks,
             floorAmount,
             openingBalance,
-            receivables.Select(r => (r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence)).ToList(),
+            receivables.Select(r => (r.Id, r.SourceType, r.SourceId, r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence)).ToList(),
             payables.Select(p => (p.DueDate, p.AmountBase)).ToList(),
             out var conservativeMinBalance,
             out var conservativeFirstShortfallWeek,
@@ -330,7 +330,7 @@ public sealed class CashForecastService(
         int weeks,
         decimal floorAmount,
         decimal openingBalance,
-        List<(DateOnly Date, decimal Amount, int ProbabilityPct, string Confidence)> receivables,
+        List<(Guid Id, string SourceType, Guid SourceId, DateOnly Date, decimal Amount, int ProbabilityPct, string Confidence)> receivables,
         List<(DateOnly Date, decimal Amount)> payables,
         out decimal conservativeMinBalance,
         out DateOnly? conservativeFirstShortfallWeek,
@@ -345,9 +345,13 @@ public sealed class CashForecastService(
             var weekStart = startWeek.AddDays(w * 7);
             var weekEnd = weekStart.AddDays(6);
 
-            var inflows = receivables
+            var weekInflows = receivables
                 .Where(r => r.Date >= weekStart && r.Date <= weekEnd)
-                .Sum(r => r.Amount * r.ProbabilityPct / 100m);
+                .Select(r => new ForecastInflowSource(
+                    r.Id, r.SourceType, r.SourceId, r.Confidence, r.ProbabilityPct,
+                    r.Amount, r.Amount * r.ProbabilityPct / 100m))
+                .ToList();
+            var inflows = weekInflows.Sum(r => r.ExpectedInflow);
 
             var outflows = payables
                 .Where(p => p.Date >= weekStart && p.Date <= weekEnd)
@@ -370,6 +374,23 @@ public sealed class CashForecastService(
                 .Where(r => r.Date > weekEnd && r.Date <= weekEnd.AddDays(14) && r.ProbabilityPct >= 70)
                 .Sum(r => r.Amount * r.ProbabilityPct / 100m);
 
+            var deficitReasons = new List<string>();
+            if (isShortfall)
+            {
+                if (outflows > 0 && runningBalance + inflows < outflows + floorAmount)
+                    deficitReasons.Add("outflows_exceed_available_cash");
+                if (floorAmount > 0)
+                    deficitReasons.Add("closing_below_floor");
+            }
+            if (isConservativeShortfall)
+            {
+                if (receivables.Any(r => r.Date >= weekStart && r.Date <= weekEnd
+                        && !string.Equals(r.Confidence, "high", StringComparison.OrdinalIgnoreCase)))
+                    deficitReasons.Add("medium_low_confidence_inflows_deferred");
+                if (!deficitReasons.Contains("outflows_exceed_available_cash")) 
+                    deficitReasons.Add("conservative_outflows_exceed_available_cash");
+            }
+
             // Existing heuristic pending owner approval (Spec 10 does not define this formula).
             decimal shortfallProbability = 0m;
             if (isShortfall)
@@ -388,7 +409,9 @@ public sealed class CashForecastService(
                 ShortfallProbability: shortfallProbability,
                 IsShortfall: isShortfall,
                 ConservativeClosingBalance: conservativeClosing,
-                IsConservativeShortfall: isConservativeShortfall));
+                IsConservativeShortfall: isConservativeShortfall,
+                InflowSources: weekInflows,
+                DeficitReasons: deficitReasons));
 
             runningBalance = closing;
             conservativeRunningBalance = conservativeClosing;

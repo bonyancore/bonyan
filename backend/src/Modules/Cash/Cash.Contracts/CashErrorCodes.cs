@@ -16,6 +16,8 @@ public static class CashErrorCodes
     public const string InvalidProbability      = "cash.invalid_probability";
     public const string InvalidPriority         = "cash.invalid_priority";
     public const string InvalidOpeningBalance   = "cash.invalid_opening_balance";
+    public const string InvalidOpeningBalanceCurrency = "cash.invalid_opening_balance_currency";
+    public const string InvalidOpeningBalanceDate = "cash.invalid_opening_balance_date";
     public const string InvalidPagination       = "cash.invalid_pagination";
     public const string DuplicateSource         = "cash.duplicate_source";
 
@@ -33,6 +35,9 @@ public static class CashErrorCodes
         NoProposedPlan            => "There is no proposed pay date to reject.",
         InvalidProbability        => "Probability must be between 0 and 100.",
         InvalidPriority           => "Priority must be between 1 and 4.",
+        InvalidOpeningBalance     => "Opening balance must be zero or greater.",
+        InvalidOpeningBalanceCurrency => "Opening balance currency must be a 3-letter ISO code.",
+        InvalidOpeningBalanceDate => "Opening balance date must be valid and not in the future.",
         InvalidPagination         => "pageSize must be 1–100 and both cursors supplied together.",
         DuplicateSource           => "A cash entry for this source already exists.",
         _                         => code

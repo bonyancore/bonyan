@@ -189,7 +189,8 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
         await using (var db = CreateDb(tenantId))
         {
             var repo = new ForecastSettingsRepository(db);
-            await repo.UpsertAsync(tenantId, projectId, 2_500m, Guid.NewGuid(), Clock);
+            await repo.UpsertAsync(
+                tenantId, projectId, 2_500m, "SAR", new DateOnly(2026, 12, 1), Guid.NewGuid(), Clock);
         }
 
         await using (var db = CreateDb(tenantId))
@@ -219,7 +220,7 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
 
         await using (var db = CreateDb(tenantId))
         {
-            db.ForecastSettings.Add(ForecastSetting.Create(tenantId, projectId, 1_000m, Guid.NewGuid(), Clock));
+            db.ForecastSettings.Add(ForecastSetting.Create(tenantId, projectId, 1_000m, "SAR", new DateOnly(2026, 12, 1), Guid.NewGuid(), Clock));
             // High confidence (>=80%): stays in week 1, contributes 800.
             db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert", Guid.NewGuid(), 1,
                 anchor, 1_000m, "SAR", 80, Guid.NewGuid(), Clock));
@@ -264,7 +265,7 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
 
         await using (var db = CreateDb(tenantId))
         {
-            db.ForecastSettings.Add(ForecastSetting.Create(tenantId, projectId, 1_000m, Guid.NewGuid(), Clock));
+            db.ForecastSettings.Add(ForecastSetting.Create(tenantId, projectId, 1_000m, "SAR", new DateOnly(2026, 12, 1), Guid.NewGuid(), Clock));
             // Medium confidence inflow in week 1 slips to week 3 under the conservative scenario.
             db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert", Guid.NewGuid(), 1,
                 anchor, 5_000m, "SAR", 70, Guid.NewGuid(), Clock));
@@ -385,13 +386,24 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
         await using (var db = CreateDb(tenantA))
         {
             var repo = new ForecastSettingsRepository(db);
-            var created = await repo.UpsertAsync(tenantA, projectId, 10_000m, actor, Clock);
+            var created = await repo.UpsertAsync(
+                tenantA, projectId, 10_000m, "sar", new DateOnly(2026, 12, 1), actor, Clock);
             Assert.Equal(10_000m, created.OpeningBalanceAmount);
+            Assert.Equal("SAR", created.Currency);
+            Assert.Equal(new DateOnly(2026, 12, 1), created.OpeningBalanceDate);
             Assert.Equal(0, created.RowVersion);
 
-            var updated = await repo.UpsertAsync(tenantA, projectId, 12_500m, actor, Clock);
+            var updated = await repo.UpsertAsync(
+                tenantA, projectId, 12_500m, "USD", new DateOnly(2026, 12, 10), actor, Clock);
             Assert.Equal(12_500m, updated.OpeningBalanceAmount);
+            Assert.Equal("USD", updated.Currency);
+            Assert.Equal(new DateOnly(2026, 12, 10), updated.OpeningBalanceDate);
             Assert.Equal(1, updated.RowVersion);
+
+            await Assert.ThrowsAsync<Construction.Kernel.DomainRuleViolation>(() =>
+                repo.UpsertAsync(tenantA, projectId, 100m, "US", new DateOnly(2026, 12, 10), actor, Clock));
+            await Assert.ThrowsAsync<Construction.Kernel.DomainRuleViolation>(() =>
+                repo.UpsertAsync(tenantA, projectId, 100m, "SAR", new DateOnly(2026, 12, 16), actor, Clock));
         }
 
         await using (var db = CreateDb(tenantB))
@@ -399,6 +411,102 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
             var repo = new ForecastSettingsRepository(db);
             Assert.Null(await repo.GetAsync(tenantB, projectId));
         }
+    }
+
+    [CashPostgresFact]
+    public async Task GetForecast_13WeekBoundaries_AndInflowSourcesAndDeficitReasons()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var firstSource = Guid.NewGuid();
+        var lastSource = Guid.NewGuid();
+        var outsideSource = Guid.NewGuid();
+        await using (var db = CreateDb(tenantId))
+        {
+            db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert",
+                firstSource, 1, StartWeek, 1_000m, "SAR", 100, actor, Clock));
+            db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert",
+                lastSource, 1, StartWeek.AddDays(13 * 7 - 1), 2_000m, "SAR", 80, actor, Clock));
+            db.Receivables.Add(Receivable.Create(tenantId, projectId, "payment_cert",
+                outsideSource, 1, StartWeek.AddDays(13 * 7), 9_000m, "SAR", 100, actor, Clock));
+            db.Payables.Add(Payable.Create(tenantId, projectId, "supplier_invoice",
+                Guid.NewGuid(), 1, StartWeek.AddDays(1), 5_000m, "SAR", actor, Clock));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+            var view = await service.GetForecastAsync(tenantId, projectId, StartWeek, 13);
+            Assert.Equal(13, view.Weeks);
+            Assert.Equal(13, view.Positions.Count);
+            Assert.Equal(StartWeek, view.Positions[0].WeekStarting);
+            Assert.Equal(StartWeek.AddDays(12 * 7), view.Positions[12].WeekStarting);
+            Assert.Equal(StartWeek.AddDays(13 * 7 - 1), view.Positions[12].WeekStarting.AddDays(6));
+
+            // Week 1 includes first source and is shortfall due to outflow > inflow.
+            Assert.Equal(1_000m, view.Positions[0].ExpectedInflows);
+            var firstInflow = Assert.Single(view.Positions[0].InflowSources);
+            Assert.Equal(firstSource, firstInflow.SourceId);
+            Assert.Equal(1_000m, firstInflow.ExpectedInflow);
+            Assert.True(view.Positions[0].IsShortfall);
+            Assert.Contains("outflows_exceed_available_cash", view.Positions[0].DeficitReasons);
+
+            // Week 13 includes last source on the last day; outside-start boundary is excluded.
+            Assert.Equal(1_600m, view.Positions[12].ExpectedInflows);
+            var lastInflow = Assert.Single(view.Positions[12].InflowSources);
+            Assert.Equal(lastSource, lastInflow.SourceId);
+            Assert.DoesNotContain(view.Positions.SelectMany(p => p.InflowSources),
+                s => s.SourceId == outsideSource);
+        }
+    }
+
+    [CashPostgresFact]
+    public async Task StaleDirtyRefresh_WithOldVersion_DoesNotOverwriteNewerDirtyMarker()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        await SeedAsync(tenantId, projectId, receivableAmount: 5_000m, payableAmount: 0m);
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var tracker = new ForecastDirtyTracker(db);
+            await tracker.MarkDirtyAsync(tenantId, projectId, "receivable.created", Clock.UtcNow);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+            Assert.True(await service.RefreshDirtyForecastAsync(
+                tenantId, projectId, StartWeek, 13, 0m, Clock.UtcNow, expectedDirtyVersion: 1));
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var tracker = new ForecastDirtyTracker(db);
+            await tracker.MarkDirtyAsync(tenantId, projectId, "payable.created", Clock.UtcNow);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb(tenantId))
+        {
+            var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+            // Old worker attempt holds version 1, but the marker is version 2.
+            Assert.False(await service.RefreshDirtyForecastAsync(
+                tenantId, projectId, StartWeek, 13, 0m, Clock.UtcNow, expectedDirtyVersion: 1));
+            // Consume(1->2), then Mark(2->3); version never resets to 1 across refresh cycles.
+            Assert.True(await service.RefreshDirtyForecastAsync(
+                tenantId, projectId, StartWeek, 13, 0m, Clock.UtcNow, expectedDirtyVersion: 3));
+        }
+
+        Assert.Equal(2, await CountOutboxByTypeAsync(tenantId, "cash.forecast.refreshed.v1"));
+        Assert.Equal(0, await CountDirtyAsync(tenantId));
     }
 
     private CashDbContext CreateDb(Guid tenantId, bool throwOnOutboxSave = false)
@@ -454,7 +562,7 @@ public sealed class CashForecastPostgresTests(CashPostgresFixture fixture)
         await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) FROM cash.forecast_dirty_state WHERE tenant_id = @t;";
+        cmd.CommandText = "SELECT COUNT(*) FROM cash.forecast_dirty_state WHERE tenant_id = @t AND dirty_since < '9999-01-01T00:00:00Z'::timestamptz;";
         cmd.Parameters.AddWithValue("t", tenantId);
         return (long)(await cmd.ExecuteScalarAsync())!;
     }

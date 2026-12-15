@@ -30,7 +30,21 @@ public sealed record WeeklyCashPosition(
     bool IsShortfall,
     /// <summary>BR-CSH-05: closing balance when medium/low-confidence inflows are deferred 14 days.</summary>
     decimal ConservativeClosingBalance,
-    bool IsConservativeShortfall);
+    bool IsConservativeShortfall,
+    /// <summary>CSH-202: the receivable inflows that make up ExpectedInflows for this week.</summary>
+    IReadOnlyList<ForecastInflowSource> InflowSources,
+    /// <summary>CSH-202: machine-readable reasons when this week is in shortfall.</summary>
+    IReadOnlyList<string> DeficitReasons);
+
+/// <summary>CSH-202: one receivable inflow source shown in a forecast week.</summary>
+public sealed record ForecastInflowSource(
+    Guid ReceivableId,
+    string SourceType,
+    Guid SourceId,
+    string Confidence,
+    int ProbabilityPct,
+    decimal Amount,
+    decimal ExpectedInflow);
 
 /// <summary>Consolidated forecast across multiple projects.</summary>
 public sealed record ConsolidatedForecastView(
@@ -51,7 +65,12 @@ public sealed record ConsolidatedForecastView(
 public sealed record ForecastSettingsDto(
     Guid ProjectId,
     decimal OpeningBalanceAmount,
+    string Currency,
+    DateOnly OpeningBalanceDate,
     bool Configured);
 
 /// <summary>BR-CSH-06: set the opening balance used in week 1 of the project forecast.</summary>
-public sealed record UpdateForecastSettingsRequest(decimal OpeningBalanceAmount);
+public sealed record UpdateForecastSettingsRequest(
+    decimal OpeningBalanceAmount,
+    string? Currency = null,
+    DateOnly? OpeningBalanceDate = null);

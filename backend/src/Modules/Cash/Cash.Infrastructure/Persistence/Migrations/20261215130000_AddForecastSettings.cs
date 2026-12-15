@@ -20,6 +20,8 @@ public partial class AddForecastSettings : Migration
                 tenant_id               UUID           NOT NULL,
                 project_id              UUID           NOT NULL,
                 opening_balance_amount  NUMERIC(18,4)  NOT NULL DEFAULT 0 CHECK (opening_balance_amount >= 0),
+                currency                CHAR(3)        NOT NULL DEFAULT 'SAR' CHECK (currency ~ '^[A-Z]{3}$'),
+                opening_balance_date    DATE           NOT NULL DEFAULT CURRENT_DATE,
                 created_at              TIMESTAMPTZ    NOT NULL DEFAULT now(),
                 created_by              UUID           NOT NULL,
                 updated_at              TIMESTAMPTZ    NOT NULL DEFAULT now(),
