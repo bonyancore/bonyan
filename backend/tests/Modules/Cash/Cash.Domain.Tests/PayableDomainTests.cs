@@ -167,4 +167,50 @@ public sealed class PayableDomainTests
         Assert.Equal(PayableStatuses.Disputed, p.Status);
         Assert.Equal(realDue.AddDays(2), p.DueDate);
     }
+
+    // ── T8: proposal rejection and resubmission (BR-CSH-19) ──────────────────
+
+    [Fact]
+    public void RejectProposal_ClearsProposal_AndProcurementCanProposeAgain()
+    {
+        var p = Build(15);
+        var first = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(10));
+        var second = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(12));
+
+        Assert.Throws<DomainRuleViolation>(() => p.RejectProposal(ActorId, Clock));
+
+        p.ProposePlan(2, first, "supplier request", ActorId, Clock);
+        Assert.True(p.RejectProposal(ActorId, Clock));
+        Assert.Null(p.ProposedPayDate);
+        Assert.Null(p.ProposedPayReason);
+        Assert.Null(p.PlannedPayDate);
+        Assert.Equal(2, p.Priority);
+
+        Assert.True(p.ProposePlan(null, second, "revised request", ActorId, Clock));
+        Assert.Equal(second, p.ProposedPayDate);
+        Assert.Equal("revised request", p.ProposedPayReason);
+    }
+
+    [Fact]
+    public void ApplyPosted_PreservesPlannedAndProposedPaymentPlanning()
+    {
+        var p = Build(30);
+        var planned = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7));
+        var proposed = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(9));
+
+        p.Plan(2, planned, "finance plan", false, ActorId, Clock);
+        p.ProposePlan(3, proposed, "supplier request", ActorId, Clock);
+        var rowVersionBefore = p.RowVersion;
+
+        p.ApplyPosted(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(20)), 44_000m, "SAR",
+            "Invoice INV-10", ActorId, Clock);
+
+        Assert.Equal(planned, p.PlannedPayDate);
+        Assert.Equal("finance plan", p.PlannedPayReason);
+        Assert.Equal(proposed, p.ProposedPayDate);
+        Assert.Equal("supplier request", p.ProposedPayReason);
+        Assert.Equal(3, p.Priority);
+        Assert.Equal(rowVersionBefore + 1, p.RowVersion);
+        Assert.Equal(44_000m, p.AmountBase);
+    }
 }

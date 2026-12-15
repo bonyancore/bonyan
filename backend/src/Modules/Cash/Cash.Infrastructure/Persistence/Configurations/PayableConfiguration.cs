@@ -27,6 +27,7 @@ internal sealed class PayableConfiguration : IEntityTypeConfiguration<Payable>
         builder.Property(x => x.DisputedReason).HasColumnName("disputed_reason").IsRequired(false).HasMaxLength(2000);
         builder.Property(x => x.PlannedPayDate).HasColumnName("planned_pay_date").IsRequired(false);
         builder.Property(x => x.ProposedPayDate).HasColumnName("proposed_pay_date").IsRequired(false);
+        builder.Property(x => x.ProposedPayReason).HasColumnName("proposed_pay_reason").IsRequired(false).HasMaxLength(2000);
         builder.Property(x => x.PlannedPayReason).HasColumnName("planned_pay_reason").IsRequired(false).HasMaxLength(2000);
         builder.Property(x => x.Paid).HasColumnName("paid").IsRequired();
         builder.Property(x => x.PaidDate).HasColumnName("paid_date").IsRequired(false);

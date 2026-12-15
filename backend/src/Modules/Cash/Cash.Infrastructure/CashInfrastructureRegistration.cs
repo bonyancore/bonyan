@@ -42,6 +42,7 @@ public static class CashInfrastructureRegistration
         // Query + repository ports
         services.AddScoped<IReceivableRepository, ReceivableRepository>();
         services.AddScoped<IPayableRepository, PayableRepository>();
+        services.AddScoped<IPayablePlanAuditRepository, PayablePlanAuditRepository>();
         services.AddScoped<IForecastDirtyTracker, ForecastDirtyTracker>();
         services.AddScoped<IForecastDirtyRepository, ForecastDirtyRepository>();
         services.AddScoped<ICashQuery, CashQueryService>();

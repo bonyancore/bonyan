@@ -34,6 +34,7 @@ public sealed class Payable
     public string? DisputedReason { get; private set; }
     public DateOnly? PlannedPayDate { get; private set; }
     public DateOnly? ProposedPayDate { get; private set; }
+    public string? ProposedPayReason { get; private set; }
     public string? PlannedPayReason { get; private set; }
 
     public bool Paid { get; private set; }
@@ -183,7 +184,7 @@ public sealed class Payable
         {
             ValidatePlannedDate(proposedPayDate.Value, reason, clock);
             ProposedPayDate = proposedPayDate;
-            PlannedPayReason = Clean(reason);
+            ProposedPayReason = Clean(reason);
             changed = true;
         }
 
@@ -224,7 +225,7 @@ public sealed class Payable
             effectiveDate ??= ProposedPayDate;
             if (string.IsNullOrWhiteSpace(effectiveReason))
             {
-                effectiveReason = PlannedPayReason;
+                effectiveReason = ProposedPayReason;
             }
         }
 
@@ -239,6 +240,7 @@ public sealed class Payable
         if (confirm && ProposedPayDate.HasValue)
         {
             ProposedPayDate = null;
+            ProposedPayReason = null;
             changed = true;
         }
 
@@ -248,6 +250,19 @@ public sealed class Payable
         }
 
         return changed;
+    }
+
+    /// <summary>Finance rejects a procurement proposal; procurement may propose again (BR-CSH-19).</summary>
+    public bool RejectProposal(Guid updatedBy, IClock clock)
+    {
+        EnsureOpen();
+        if (!ProposedPayDate.HasValue)
+            throw new DomainRuleViolation(CashErrorCodes.NoProposedPlan, CashErrorCodes.English(CashErrorCodes.NoProposedPlan));
+
+        ProposedPayDate = null;
+        ProposedPayReason = null;
+        Touch(updatedBy, clock);
+        return true;
     }
 
     public void MarkPaid(DateOnly paidDate, decimal paidAmountBase, Guid updatedBy, IClock clock)

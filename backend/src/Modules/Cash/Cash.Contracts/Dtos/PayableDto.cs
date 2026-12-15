@@ -17,6 +17,7 @@ public sealed record PayableDto(
     string? DisputedReason,
     DateOnly? PlannedPayDate,
     DateOnly? ProposedPayDate,
+    string? ProposedPayReason,
     string? PlannedPayReason,
     bool Paid,
     DateOnly? PaidDate,
@@ -53,4 +54,17 @@ public sealed record PlanPayableRequest(
     DateOnly? PlannedPayDate = null,
     string? PlannedPayReason = null,
     DateOnly? ProposedPayDate = null,
-    bool Confirm = false);
+    bool Confirm = false,
+    bool Reject = false);
+
+/// <summary>CSH-201: one payable payment-date audit entry.</summary>
+public sealed record PayablePlanAuditDto(
+    Guid Id,
+    Guid PayableId,
+    string Action,
+    int? Priority,
+    DateOnly? ProposedPayDate,
+    DateOnly? PlannedPayDate,
+    string? Reason,
+    Guid ActorId,
+    DateTimeOffset OccurredAt);
