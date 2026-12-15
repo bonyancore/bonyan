@@ -1,0 +1,336 @@
+"use client";
+
+import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/navigation";
+import { AlertTriangle, ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, Overline } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Field, Textarea } from "@/components/ui/field";
+import { PageHeader } from "@/components/shell/page-header";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Chip } from "@/components/ui/chip";
+import { PERMISSIONS } from "@/features/authorization";
+import { useAuth } from "@/features/auth/auth-provider";
+import { formatCurrency, formatDateValue } from "@/lib/format";
+import { resolveErrorKey } from "@/lib/api/errors";
+import { ApiError } from "@/lib/api/client";
+import type { PurchaseOrder } from "../api";
+import { canCancel, canIssue, canSubmit, currentVersion, etagFor, pendingVersion } from "../model";
+import { usePurchaseOrder, useSubmitPurchaseOrder, useIssuePurchaseOrder, useCancelPurchaseOrder } from "../queries";
+import {
+  budgetDecisionLabelKey,
+  budgetDecisionTone,
+  poOriginLabelKey,
+  poStatusLabelKey,
+  poStatusTone,
+} from "../status";
+import { ProcurementNav } from "./procurement-nav";
+
+export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
+  const t = useTranslations("purchaseOrders");
+  const tErrors = useTranslations("errors");
+  const locale = useLocale();
+  const { can, user } = useAuth();
+  const router = useRouter();
+  const numerals = user?.numerals ?? null;
+
+  const query = usePurchaseOrder(orderId);
+  const order = query.data?.data as PurchaseOrder | undefined;
+
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [actionError, setActionError] = useState<unknown>(null);
+
+  const projectId = order?.projectId ?? "";
+  const submitMutation = useSubmitPurchaseOrder(projectId);
+  const issueMutation = useIssuePurchaseOrder(projectId);
+  const cancelMutation = useCancelPurchaseOrder(projectId);
+
+  const canSubmitPermission = can(PERMISSIONS.PROCUREMENT_PO_CREATE);
+  const canIssuePermission = can(PERMISSIONS.PROCUREMENT_PO_ISSUE);
+  const canCancelPermission = can(PERMISSIONS.PROCUREMENT_PO_CANCEL);
+
+  const ver = order ? currentVersion(order) : undefined;
+  const pend = order ? pendingVersion(order) : undefined;
+
+  const handle = async (fn: () => Promise<unknown>) => {
+    setActionError(null);
+    try {
+      await fn();
+    } catch (err) {
+      setActionError(err);
+    }
+  };
+
+  if (query.isLoading) {
+    return (
+      <>
+        <ProcurementNav />
+        <div className="space-y-2" role="status">
+          <Card className="h-20 animate-pulse" />
+          <Card className="h-40 animate-pulse" />
+        </div>
+      </>
+    );
+  }
+
+  if (query.isError || !order) {
+    return (
+      <>
+        <ProcurementNav />
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-s-4 border-danger-700 p-4">
+          <span role="alert" className="text-ui text-danger-900">
+            {tErrors(resolveErrorKey(query.error))}
+          </span>
+          <Button variant="outline" size="sm" onClick={() => query.refetch()}>
+            {t("retry")}
+          </Button>
+        </Card>
+      </>
+    );
+  }
+
+  const actionErrorText =
+    actionError instanceof ApiError
+      ? tErrors(resolveErrorKey(actionError))
+      : actionError
+        ? tErrors("http.unknown")
+        : null;
+
+  return (
+    <>
+      <ProcurementNav />
+      <PageHeader
+        title={`${t("detailTitle")} · ${order.poNumber}`}
+        subtitle={t("detailSubtitle")}
+        actions={
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={() => router.push(`/procurement/purchase-orders/${orderId}/reconciliation`)}>
+              {t("reconciliationTitle")}
+            </Button>
+            <Button variant="ghost" onClick={() => router.push("/procurement/purchase-orders")}>
+              <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+              {t("backToList")}
+            </Button>
+          </div>
+        }
+      />
+
+      {actionErrorText ? (
+        <Card className="flex items-start gap-2 border-s-4 border-danger-700 p-4 text-ui text-danger-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span role="alert">{actionErrorText}</span>
+        </Card>
+      ) : null}
+
+      <Card className="space-y-3 p-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <Overline>{t("poNumber")}</Overline>
+            <p className="text-ui font-medium text-foreground">{order.poNumber}</p>
+          </div>
+          <div>
+            <Overline>{t("status")}</Overline>
+            <StatusChip tone={poStatusTone(order.status)}>{t(poStatusLabelKey(order.status))}</StatusChip>
+          </div>
+          {order.approvalInstanceId ? (
+            <div>
+              <Overline>{t("viewApproval")}</Overline>
+              <Button variant="ghost" size="sm" onClick={() => router.push(`/system/approvals/instances/${order.approvalInstanceId}`)}>
+                {t("viewApproval")}
+              </Button>
+            </div>
+          ) : null}
+          <div>
+            <Overline>{t("origin")}</Overline>
+            <p className="text-ui text-foreground">{t(poOriginLabelKey(order.origin))}</p>
+          </div>
+          <div>
+            <Overline>{t("version")}</Overline>
+            <p className="num text-ui text-foreground">
+              v{order.currentVersionNo}
+              {order.pendingVersionNo ? ` → v${order.pendingVersionNo}` : ""}
+            </p>
+          </div>
+          {order.issuedAt ? (
+            <div>
+              <Overline>{t("issuedAt")}</Overline>
+              <p className="text-ui text-foreground">{formatDateValue(order.issuedAt, { locale, numerals })}</p>
+            </div>
+          ) : null}
+          {order.cancelReason ? (
+            <div>
+              <Overline>{t("cancelReason")}</Overline>
+              <p className="text-ui text-foreground">{order.cancelReason}</p>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap gap-2 pt-2">
+          {canSubmitPermission && canSubmit(order) ? (
+            <Button
+              size="sm"
+              disabled={submitMutation.isPending}
+              onClick={() => handle(() => submitMutation.mutateAsync({ id: order.id, ifMatch: etagFor(order.rowVersion) }))}
+            >
+              {submitMutation.isPending ? t("submitting") : t("submit")}
+            </Button>
+          ) : null}
+          {canIssuePermission && canIssue(order) ? (
+            <Button
+              size="sm"
+              disabled={issueMutation.isPending}
+              onClick={() => handle(() => issueMutation.mutateAsync({ id: order.id, ifMatch: etagFor(order.rowVersion) }))}
+            >
+              {issueMutation.isPending ? t("issuing") : t("issue")}
+            </Button>
+          ) : null}
+          {canCancelPermission && canCancel(order) ? (
+            <Button variant="outline" size="sm" onClick={() => setCancelOpen(true)}>
+              {t("cancelOrder")}
+            </Button>
+          ) : null}
+        </div>
+      </Card>
+
+      {ver ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Card className="p-4">
+            <Overline>{t("total")}</Overline>
+            <p className="num text-h2 font-semibold text-foreground">{formatCurrency(ver.totalAmount, ver.currency, { locale, numerals })}</p>
+          </Card>
+          <Card className="p-4">
+            <Overline>{t("subtotal")}</Overline>
+            <p className="num text-h2 font-semibold text-foreground">{formatCurrency(ver.subtotalAmount, ver.currency, { locale, numerals })}</p>
+          </Card>
+          <Card className="p-4">
+            <Overline>{t("vat")}</Overline>
+            <p className="num text-h2 font-semibold text-foreground">{formatCurrency(ver.vatAmount, ver.currency, { locale, numerals })}</p>
+          </Card>
+          <Card className="p-4">
+            <Overline>{t("budget")}</Overline>
+            <Chip tone={budgetDecisionTone(ver.budgetDecision)}>{t(budgetDecisionLabelKey(ver.budgetDecision))}</Chip>
+          </Card>
+        </div>
+      ) : null}
+
+      {ver ? (
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-h2 text-foreground">{t("version")} {ver.versionNo}</h2>
+          </div>
+          <div className="grid gap-2 text-caption text-muted-foreground sm:grid-cols-3">
+            <span>{t("orderDate")}: {formatDateValue(ver.orderDate, { locale, numerals })}</span>
+            <span>{t("currency")}: {ver.currency}</span>
+            <span>{t("transport")}: {formatCurrency(ver.transportAmount, ver.currency, { locale, numerals })}</span>
+          </div>
+
+          <div className="hidden overflow-x-auto sm:block">
+            <table className="w-full min-w-[720px] border-collapse text-ui">
+              <thead>
+                <tr className="border-b border-border text-start text-caption text-muted-foreground">
+                  <th className="px-3 py-2 text-start font-medium">{t("lineNo")}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t("description")}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t("quantity")}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t("unitPrice")}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t("lineAmount")}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t("neededBy")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ver.lines.map((line) => (
+                  <tr key={line.id} className="border-b border-border last:border-0">
+                    <td className="num px-3 py-2">{line.lineNo}</td>
+                    <td className="px-3 py-2">{line.description}</td>
+                    <td className="num px-3 py-2">{line.quantity} {line.unitCode}</td>
+                    <td className="num px-3 py-2">{formatCurrency(line.unitPrice, ver.currency, { locale, numerals })}</td>
+                    <td className="num px-3 py-2">{formatCurrency(line.lineAmount, ver.currency, { locale, numerals })}</td>
+                    <td className="px-3 py-2">{formatDateValue(line.neededByDate, { locale, numerals })}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ul className="space-y-2 sm:hidden">
+            {ver.lines.map((line) => (
+              <li key={line.id} className="rounded-md border border-border p-3 text-ui">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="num text-caption text-muted-foreground">
+                      {t("lineNo")} {line.lineNo}
+                    </span>
+                    <p className="break-words font-medium text-foreground">{line.description}</p>
+                  </div>
+                  <span className="num shrink-0 font-medium text-foreground">
+                    {formatCurrency(line.lineAmount, ver.currency, { locale, numerals })}
+                  </span>
+                </div>
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-caption">
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-muted-foreground">{t("quantity")}</dt>
+                    <dd className="num">{line.quantity} {line.unitCode}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-muted-foreground">{t("unitPrice")}</dt>
+                    <dd className="num">{formatCurrency(line.unitPrice, ver.currency, { locale, numerals })}</dd>
+                  </div>
+                  <div className="col-span-2 flex justify-between gap-2">
+                    <dt className="text-muted-foreground">{t("neededBy")}</dt>
+                    <dd className="num">{formatDateValue(line.neededByDate, { locale, numerals })}</dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <Card className="space-y-3 p-5">
+        <h2 className="text-h2 text-foreground">{t("versionsTitle")}</h2>
+        <ol className="space-y-2">
+          {order.versions.map((version) => (
+            <li key={version.id} className="flex flex-wrap items-center gap-2 text-ui">
+              <span className="num font-medium text-foreground">v{version.versionNo}</span>
+              <StatusChip tone={poStatusTone(version.status)}>{t(poStatusLabelKey(version.status))}</StatusChip>
+              <span className="ms-auto text-caption text-muted-foreground">
+                {formatDateValue(version.orderDate, { locale, numerals })}
+              </span>
+            </li>
+          ))}
+        </ol>
+        {pend ? (
+          <p className="text-caption text-muted-foreground">{t("pendingVersionHint")}</p>
+        ) : null}
+      </Card>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title={t("cancelTitle")}
+        confirmLabel={cancelMutation.isPending ? t("cancelling") : t("confirmCancel")}
+        cancelLabel={t("cancel")}
+        tone="danger"
+        loading={cancelMutation.isPending}
+        disabled={!cancelReason.trim()}
+        onConfirm={() =>
+          handle(async () => {
+            await cancelMutation.mutateAsync({
+              id: order.id,
+              body: { reason: cancelReason.trim() },
+              ifMatch: etagFor(order.rowVersion),
+            });
+            setCancelOpen(false);
+            setCancelReason("");
+          })
+        }
+      >
+        <Field id="cancel-reason" label={t("reason")} required>
+          <Textarea id="cancel-reason" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+        </Field>
+      </ConfirmDialog>
+    </>
+  );
+}
