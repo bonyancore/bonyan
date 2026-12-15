@@ -31,19 +31,19 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
   const canView = useCan(PERMISSIONS.PAYMENT_BATCH_VIEW);
   const canExecute = useCan(PERMISSIONS.PAYMENT_BATCH_EXECUTE);
 
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: tenantQueryKey(tenantId, "payment-batch", batchId),
+    queryFn: ({ signal }) => getPaymentBatch(batchId, signal),
+    enabled: Boolean(tenantId && batchId && canView),
+    staleTime: 30 * 1000,
+  });
+
   const [actionError, setActionError] = useState<string | null>(null);
   const [executeTarget, setExecuteTarget] = useState<PaymentSummary | null>(null);
   const [executedDate, setExecutedDate] = useState("");
   const [bankReference, setBankReference] = useState("");
   const [reasonTarget, setReasonTarget] = useState<{ payment: PaymentSummary; action: "fail" | "reverse" } | null>(null);
   const [reason, setReason] = useState("");
-
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "payment-batch", batchId),
-    queryFn: ({ signal }) => getPaymentBatch(batchId, signal),
-    enabled: Boolean(tenantId && batchId),
-    staleTime: 30 * 1000,
-  });
 
   const invalidate = () =>
     qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "payment-batch", batchId) });
@@ -81,6 +81,7 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
+  if (!canView) return null;
   if (isLoading) {
     return (
       <div className="space-y-2">
@@ -104,7 +105,6 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
       </InfoBanner>
     );
   }
-  if (!canView) return null;
   if (!data) return <EmptyState title={t("noData")} />;
 
   const payments = data.payments ?? [];

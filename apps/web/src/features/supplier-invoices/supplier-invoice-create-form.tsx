@@ -30,14 +30,14 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   const { data: poList } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "po-list-issued2", activeProjectId),
+    queryKey: tenantQueryKey(tenantId, "purchase-orders", activeProjectId),
     queryFn: ({ signal }) => listPurchaseOrders(activeProjectId!, { pageSize: 100 }, signal),
     enabled: Boolean(tenantId && activeProjectId),
     staleTime: 30 * 1000,
   });
 
   const { data: poDetail } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "po-detail2", poId),
+    queryKey: tenantQueryKey(tenantId, "purchase-order", poId),
     queryFn: ({ signal }) => getPurchaseOrder(poId, signal),
     enabled: Boolean(poId),
     staleTime: 30 * 1000,

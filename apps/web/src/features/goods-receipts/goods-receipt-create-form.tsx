@@ -31,14 +31,14 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   const { data: poList } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "po-list-issued", activeProjectId),
+    queryKey: tenantQueryKey(tenantId, "purchase-orders", activeProjectId),
     queryFn: ({ signal }) => listPurchaseOrders(activeProjectId!, { pageSize: 100 }, signal),
     enabled: Boolean(tenantId && activeProjectId),
     staleTime: 30 * 1000,
   });
 
   const { data: poDetail } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "po-detail", poId),
+    queryKey: tenantQueryKey(tenantId, "purchase-order", poId),
     queryFn: ({ signal }) => getPurchaseOrder(poId, signal),
     enabled: Boolean(poId),
     staleTime: 30 * 1000,

@@ -27,7 +27,6 @@ export function PaymentBatchesList() {
   const qc = useQueryClient();
   const canView = useCan(PERMISSIONS.PAYMENT_BATCH_VIEW);
   const canCreate = useCan(PERMISSIONS.PAYMENT_BATCH_CREATE);
-  const canSubmit = useCan(PERMISSIONS.PAYMENT_BATCH_CREATE);
   const canRelease = useCan(PERMISSIONS.PAYMENT_BATCH_RELEASE);
   const canCancel = useCan(PERMISSIONS.PAYMENT_BATCH_CANCEL);
 
@@ -127,7 +126,7 @@ export function PaymentBatchesList() {
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">
-                {canSubmit && r.status === "Draft" ? (
+                {canCreate && r.status === "Draft" ? (
                   <Button
                     size="sm"
                     variant="outline"

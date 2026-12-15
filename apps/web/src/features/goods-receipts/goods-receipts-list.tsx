@@ -128,7 +128,7 @@ export function GoodsReceiptsList() {
                 ) : null}
                 {canReverse && r.status === "Posted" ? (
                   <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget(r); }}>
-                    Reverse
+                    {t("reverse")}
                   </Button>
                 ) : null}
               </div>
