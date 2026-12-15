@@ -13,6 +13,8 @@ import { KpiTile } from "@/features/dashboard/kpi-tile";
 import { PackageProgress } from "@/features/dashboard/package-progress";
 import { useActiveProject } from "@/features/projects/active-project";
 import { useAuthStore } from "@/features/auth/store";
+import { getCashForecast } from "@/features/cash/api";
+import { CashFlowChart } from "@/features/dashboard/cash-flow-chart";
 import { tenantQueryKey } from "@/features/tenancy";
 import { listApprovalBacklog } from "@/features/approvals/api";
 import { useQuery } from "@tanstack/react-query";
@@ -30,6 +32,12 @@ export default function HomePage() {
   const dashboardQuery = useProjectDashboard(activeProjectId ?? undefined);
   const scorecardQuery = useTradeScorecard(activeProjectId ?? undefined);
   const exceptionSummaryQuery = useReportingExceptionSummary(activeProjectId ?? undefined);
+  const cashForecastQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "cash-forecast", activeProjectId ?? ""),
+    queryFn: ({ signal }) => getCashForecast({ projectId: activeProjectId! }, signal),
+    enabled: Boolean(tenantId && activeProjectId),
+    staleTime: 60 * 1000,
+  });
   const backlogQuery = useQuery({
     queryKey: tenantQueryKey(tenantId, "approval-backlog", activeProjectId ?? ""),
     queryFn: ({ signal }) => listApprovalBacklog(activeProjectId ? { projectId: activeProjectId } : undefined, signal),
@@ -150,7 +158,20 @@ export default function HomePage() {
                 <p className="text-caption text-ink-600">{t("cashFlow.unit")}</p>
               </div>
             </div>
-            <EmptyState title={t("cashFlow.noData")} />
+            {cashForecastQuery.data && cashForecastQuery.data.positions.length > 0 ? (
+              <CashFlowChart
+                points={cashForecastQuery.data.positions.map((p) => ({
+                  label: `W${p.weekNumber}`,
+                  planned: p.expectedInflows,
+                  actual: p.closingBalance,
+                  plannedText: String(p.expectedInflows),
+                  actualText: String(p.closingBalance),
+                  description: `Week ${p.weekNumber}`,
+                }))}
+              />
+            ) : (
+              <EmptyState title={t("cashFlow.noData")} />
+            )}
           </Card>
         </Reveal>
       </div>
