@@ -36,6 +36,8 @@
     "unitsLink": "كتالوج الوحدات",
     "unitsHint": "الوحدات وتحويل الكميات",
     "usersSubtitle": "إدارة الحسابات والأدوار وعضوية المشروعات.",
+    "costPeriodsLink": "فترات التكلفة",
+    "costPeriodsHint": "فترات التكلفة الشهرية"
     "costLedgerLink": "دفتر التكاليف",
     "costLedgerHint": "قيود التكاليف حسب المقياس"
   },
@@ -1239,6 +1241,23 @@
     "requestsTitle": "طلبات الموقع",
     "requestsBody": "ارفع وتابع طلبات المواد والمعدات والعمالة من الموقع."
   },
+  "costPeriods": {
+    "title": "فترات التكلفة",
+    "subtitle": "فترات التكلفة الشهرية",
+    "noProjectTitle": "لا يوجد مشروع نشط",
+    "noProjectBody": "اختر مشروعًا لعرض فترات تكلفته.",
+    "permissionDenied": "ليس لديك صلاحية عرض فترات التكلفة.",
+    "year": "السنة",
+    "allYears": "جميع السنوات",
+    "month": "الشهر",
+    "status": "الحالة",
+    "snapshotVersion": "الإصدار",
+    "noPeriods": "لا توجد فترات",
+    "selectPeriod": "اختر فترة",
+    "detail": "تفاصيل الفترة",
+    "preparedAt": "تاريخ الإعداد",
+    "closedAt": "تاريخ الإغلاق",
+    "reopenReason": "سبب إعادة الفتح"
   "costLedger": {
     "title": "دفتر التكاليف",
     "subtitle": "قيود التكلفة (للقراءة فقط) حسب المقياس",
