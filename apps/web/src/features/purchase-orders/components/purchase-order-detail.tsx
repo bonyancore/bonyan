@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Link, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
@@ -106,10 +106,15 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
         title={`${t("detailTitle")} · ${order.poNumber}`}
         subtitle={t("detailSubtitle")}
         actions={
-          <Button variant="ghost" onClick={() => router.push("/procurement/purchase-orders")}>
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-            {t("backToList")}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={() => router.push(`/procurement/purchase-orders/${orderId}/reconciliation`)}>
+              {t("reconciliationTitle")}
+            </Button>
+            <Button variant="ghost" onClick={() => router.push("/procurement/purchase-orders")}>
+              <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+              {t("backToList")}
+            </Button>
+          </div>
         }
       />
 
@@ -133,12 +138,9 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
           {order.approvalInstanceId ? (
             <div>
               <Overline>{t("viewApproval")}</Overline>
-              <Link
-                href={`/system/approvals/instances/${order.approvalInstanceId}`}
-                className="text-ui font-medium text-primary underline-offset-2 hover:underline"
-              >
+              <Button variant="ghost" size="sm" onClick={() => router.push(`/system/approvals/instances/${order.approvalInstanceId}`)}>
                 {t("viewApproval")}
-              </Link>
+              </Button>
             </div>
           ) : null}
           <div>

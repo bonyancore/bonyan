@@ -102,8 +102,8 @@ export function SupplierInvoicesList() {
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
-  const allRows: SupplierInvoiceSummary[] = data?.items ?? [];
   const rows = useMemo(() => {
+    const allRows = data?.items ?? [];
     const q = search.trim().toLowerCase();
     if (!q) return allRows;
     return allRows.filter((r) =>
@@ -111,7 +111,7 @@ export function SupplierInvoicesList() {
       (r.invoiceNumber ?? "").toLowerCase().includes(q) ||
       r.status.toLowerCase().includes(q),
     );
-  }, [allRows, search]);
+  }, [data, search]);
 
   if (!canView) return null;
 

@@ -1399,7 +1399,18 @@
     "loadError": "Failed to load",
     "kpiOpen": "Open orders",
     "kpiCommitted": "Committed value",
-    "versionsTitle": "Versions"
+    "versionsTitle": "Versions",
+    "reconciliationTitle": "Reconciliation",
+    "reconciliationSubtitle": "Quantities and money across PO, goods receipts, invoices, and payments.",
+    "committed": "Committed",
+    "received": "Received",
+    "invoiced": "Invoiced",
+    "paid": "Paid",
+    "ordered": "Ordered",
+    "goodsReceipts": "Goods receipts",
+    "supplierInvoices": "Supplier invoices",
+    "noData": "No data",
+    "lines": "Lines"
   },
   "suppliers": {
     "title": "Suppliers",

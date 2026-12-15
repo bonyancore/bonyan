@@ -1399,7 +1399,18 @@
     "loadError": "فشل التحميل",
     "kpiOpen": "الأوامر المفتوحة",
     "kpiCommitted": "القيمة الملتزم بها",
-    "versionsTitle": "الإصدارات"
+    "versionsTitle": "الإصدارات",
+    "reconciliationTitle": "التسوية",
+    "reconciliationSubtitle": "الكميات والأموال عبر أمر الشراء ومستندات الاستلام والفاتورات والدفعات.",
+    "committed": "ملتزم",
+    "received": "مستلم",
+    "invoiced": "مفوتر",
+    "paid": "مدفوع",
+    "ordered": "أمر",
+    "goodsReceipts": "مستندات الاستلام",
+    "supplierInvoices": "فواتير الموردين",
+    "noData": "لا توجد بيانات",
+    "lines": "البنود"
   },
   "suppliers": {
     "title": "الموردون",
