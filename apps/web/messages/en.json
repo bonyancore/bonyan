@@ -34,7 +34,9 @@
     "costCodesHint": "Cost code hierarchy, usage and moves",
     "unitsLink": "Units catalogue",
     "unitsHint": "Units and quantity conversion",
-    "usersSubtitle": "Manage accounts, roles and project membership."
+    "usersSubtitle": "Manage accounts, roles and project membership.",
+    "costPeriodsLink": "Cost periods",
+    "costPeriodsHint": "Monthly cost periods"
   },
   "topbar": {
     "project": "Project",
@@ -1224,5 +1226,23 @@
     "subtitle": "Field operations",
     "requestsTitle": "Site Requests",
     "requestsBody": "Raise and track material, equipment and labour requests from site."
+  },
+  "costPeriods": {
+    "title": "Cost periods",
+    "subtitle": "Monthly cost periods",
+    "noProjectTitle": "No active project",
+    "noProjectBody": "Select a project to view its cost periods.",
+    "permissionDenied": "You do not have permission to view cost periods.",
+    "year": "Year",
+    "allYears": "All years",
+    "month": "Month",
+    "status": "Status",
+    "snapshotVersion": "Snapshot",
+    "noPeriods": "No periods",
+    "selectPeriod": "Select a period",
+    "detail": "Period detail",
+    "preparedAt": "Prepared at",
+    "closedAt": "Closed at",
+    "reopenReason": "Reopen reason"
   }
 }
