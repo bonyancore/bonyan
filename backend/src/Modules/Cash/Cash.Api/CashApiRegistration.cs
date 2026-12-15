@@ -6,6 +6,8 @@ using Construction.Cash.Core.Domain;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
+using Construction.Web.Errors;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -33,6 +35,7 @@ public static class CashApiRegistration
             HttpContext ctx,
             IReceivableRepository repo,
             ITenantSetter tenantSetter,
+            IProjectContext projects,
             Guid? projectId,
             bool? receivedOnly,
             int pageSize = 50,
@@ -48,7 +51,20 @@ public static class CashApiRegistration
             if (db is null) return Results.Problem("Database not available.", statusCode: 503);
 
             var query = db.Receivables.Where(r => r.TenantId == tenantId);
-            if (projectId.HasValue) query = query.Where(r => r.ProjectId == projectId.Value);
+            if (projectId.HasValue)
+            {
+                var access = await projects.EnsureAccessAsync(
+                    projectId.Value, isWrite: false, CashPermissions.ReceivableView, ct);
+                if (access.IsFailure) return FromAccessError(access.Error);
+                query = query.Where(r => r.ProjectId == projectId.Value);
+            }
+            else
+            {
+                var visible = await projects.GetVisibleProjectsAsync(ct);
+                if (!visible.HasViewAll)
+                    query = query.Where(r => visible.ProjectIds.Contains(r.ProjectId));
+            }
+
             if (receivedOnly == false) query = query.Where(r => !r.Received);
 
             var items = await query
@@ -64,7 +80,8 @@ public static class CashApiRegistration
         .WithName("ListReceivables");
 
         group.MapGet("{id:guid}", async (
-            Guid id, HttpContext ctx, ITenantSetter tenantSetter, CancellationToken ct) =>
+            Guid id, HttpContext ctx, ITenantSetter tenantSetter,
+            IProjectContext projects, CancellationToken ct) =>
         {
             if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
@@ -72,7 +89,10 @@ public static class CashApiRegistration
             if (db is null) return Results.Problem(statusCode: 503);
 
             var r = await db.Receivables.FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId, ct);
-            return r is null ? Results.NotFound() : Results.Ok(ToDto(r));
+            if (r is null) return Results.NotFound();
+            var access = await projects.EnsureAccessAsync(
+                r.ProjectId, isWrite: false, CashPermissions.ReceivableView, ct);
+            return access.IsFailure ? FromAccessError(access.Error) : Results.Ok(ToDto(r));
         })
         .RequireAuthorization(CashPermissions.ReceivableView)
         .WithName("GetReceivable");
@@ -80,10 +100,14 @@ public static class CashApiRegistration
         group.MapPost("", async (
             CreateReceivableRequest req, HttpContext ctx,
             IReceivableRepository repo, ITenantSetter tenantSetter,
-            IClock clock, CancellationToken ct) =>
+            IProjectContext projects, IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+
+            var access = await projects.EnsureAccessAsync(
+                req.ProjectId, isWrite: true, CashPermissions.ReceivableCreate, ct);
+            if (access.IsFailure) return FromAccessError(access.Error);
 
             var existing = await repo.FindBySourceAsync(tenantId, req.SourceId, req.SourceType, ct);
             if (existing is not null)
@@ -103,13 +127,17 @@ public static class CashApiRegistration
         group.MapPatch("{id:guid}/mark-received", async (
             Guid id, MarkReceivedRequest req, HttpContext ctx,
             IReceivableRepository repo, ITenantSetter tenantSetter,
-            IClock clock, CancellationToken ct) =>
+            IProjectContext projects, IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
 
             var receivable = await repo.GetAsync(tenantId, id, ct);
             if (receivable is null) return Results.NotFound();
+
+            var access = await projects.EnsureAccessAsync(
+                receivable.ProjectId, isWrite: true, CashPermissions.ReceivableUpdate, ct);
+            if (access.IsFailure) return FromAccessError(access.Error);
 
             receivable.MarkReceived(req.ReceivedDate, req.ReceivedAmountBase, actorId, clock);
             await repo.UpdateAsync(receivable, ct);
@@ -126,7 +154,7 @@ public static class CashApiRegistration
             .WithMetadata(new ModuleCodeEndpointMetadata("cash"));
 
         group.MapGet("", async (
-            HttpContext ctx, ITenantSetter tenantSetter,
+            HttpContext ctx, ITenantSetter tenantSetter, IProjectContext projects,
             Guid? projectId, bool? paidOnly,
             int pageSize = 50, CancellationToken ct = default) =>
         {
@@ -140,7 +168,20 @@ public static class CashApiRegistration
             if (db is null) return Results.Problem(statusCode: 503);
 
             var query = db.Payables.Where(p => p.TenantId == tenantId);
-            if (projectId.HasValue) query = query.Where(p => p.ProjectId == projectId.Value);
+            if (projectId.HasValue)
+            {
+                var access = await projects.EnsureAccessAsync(
+                    projectId.Value, isWrite: false, CashPermissions.PayableView, ct);
+                if (access.IsFailure) return FromAccessError(access.Error);
+                query = query.Where(p => p.ProjectId == projectId.Value);
+            }
+            else
+            {
+                var visible = await projects.GetVisibleProjectsAsync(ct);
+                if (!visible.HasViewAll)
+                    query = query.Where(p => visible.ProjectIds.Contains(p.ProjectId));
+            }
+
             if (paidOnly == false) query = query.Where(p => !p.Paid);
 
             var items = await query
@@ -156,7 +197,8 @@ public static class CashApiRegistration
         .WithName("ListPayables");
 
         group.MapGet("{id:guid}", async (
-            Guid id, HttpContext ctx, ITenantSetter tenantSetter, CancellationToken ct) =>
+            Guid id, HttpContext ctx, ITenantSetter tenantSetter,
+            IProjectContext projects, CancellationToken ct) =>
         {
             if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
@@ -164,7 +206,10 @@ public static class CashApiRegistration
             if (db is null) return Results.Problem(statusCode: 503);
 
             var p = await db.Payables.FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId, ct);
-            return p is null ? Results.NotFound() : Results.Ok(ToPayableDto(p));
+            if (p is null) return Results.NotFound();
+            var access = await projects.EnsureAccessAsync(
+                p.ProjectId, isWrite: false, CashPermissions.PayableView, ct);
+            return access.IsFailure ? FromAccessError(access.Error) : Results.Ok(ToPayableDto(p));
         })
         .RequireAuthorization(CashPermissions.PayableView)
         .WithName("GetPayable");
@@ -172,13 +217,17 @@ public static class CashApiRegistration
         group.MapPatch("{id:guid}/mark-paid", async (
             Guid id, MarkPaidRequest req, HttpContext ctx,
             IPayableRepository repo, ITenantSetter tenantSetter,
-            IClock clock, CancellationToken ct) =>
+            IProjectContext projects, IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
 
             var payable = await repo.GetAsync(tenantId, id, ct);
             if (payable is null) return Results.NotFound();
+
+            var access = await projects.EnsureAccessAsync(
+                payable.ProjectId, isWrite: true, CashPermissions.PayableUpdate, ct);
+            if (access.IsFailure) return FromAccessError(access.Error);
 
             payable.MarkPaid(req.PaidDate, req.PaidAmountBase, actorId, clock);
             await repo.UpdateAsync(payable, ct);
@@ -198,6 +247,7 @@ public static class CashApiRegistration
             HttpContext ctx,
             ICashForecastService svc,
             ITenantSetter tenantSetter,
+            IProjectContext projects,
             Guid projectId,
             DateOnly? startWeek,
             int weeks = 13,
@@ -210,6 +260,10 @@ public static class CashApiRegistration
                     { ["weeks"] = ["weeks must be between 1 and 52."] });
 
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var access = await projects.EnsureAccessAsync(
+                projectId, isWrite: false, CashPermissions.ForecastView, ct);
+            if (access.IsFailure) return FromAccessError(access.Error);
+
             var start = startWeek ?? GetCurrentWeekStart();
             var forecast = await svc.GetForecastAsync(tenantId, projectId, start, weeks, floorAmount, ct);
             return Results.Ok(forecast);
@@ -221,6 +275,7 @@ public static class CashApiRegistration
             HttpContext ctx,
             ICashForecastService svc,
             ITenantSetter tenantSetter,
+            IProjectContext projects,
             [Microsoft.AspNetCore.Mvc.FromQuery] Guid[] projectIds,
             DateOnly? startWeek,
             int weeks = 13,
@@ -236,6 +291,13 @@ public static class CashApiRegistration
                     { ["projectIds"] = ["At least one projectId is required."] });
 
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            foreach (var id in projectIds.Distinct())
+            {
+                var access = await projects.EnsureAccessAsync(
+                    id, isWrite: false, CashPermissions.ForecastView, ct);
+                if (access.IsFailure) return FromAccessError(access.Error);
+            }
+
             var start = startWeek ?? GetCurrentWeekStart();
             var forecast = await svc.GetConsolidatedForecastAsync(tenantId, projectIds, start, weeks, floorAmount, ct);
             return Results.Ok(forecast);
@@ -252,6 +314,12 @@ public static class CashApiRegistration
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private static IResult FromAccessError(Error error)
+    {
+        var (statusCode, problem) = error.ToProblemDetails();
+        return Results.Json(problem, statusCode: statusCode, contentType: "application/problem+json");
+    }
 
     private static Construction.Cash.Infrastructure.Persistence.CashDbContext? GetDb(HttpContext ctx) =>
         ctx.RequestServices.GetService(typeof(Construction.Cash.Infrastructure.Persistence.CashDbContext))

@@ -1,5 +1,6 @@
 using Construction.Cash.Infrastructure.Persistence;
 using Construction.Persistence.Tenancy;
+using Construction.Platform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
@@ -15,6 +16,13 @@ public sealed class CashPostgresFixture : IAsyncLifetime
     private const string BootstrapSql = """
         CREATE EXTENSION IF NOT EXISTS citext;
         CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+        DO $$
+        BEGIN
+          IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app') THEN
+            CREATE ROLE app LOGIN PASSWORD 'app_dev_pw' NOSUPERUSER NOBYPASSRLS;
+          END IF;
+        END $$;
 
         DO $$
         DECLARE s text;
@@ -67,6 +75,18 @@ public sealed class CashPostgresFixture : IAsyncLifetime
             await using var bootstrap = conn.CreateCommand();
             bootstrap.CommandText = BootstrapSql;
             await bootstrap.ExecuteNonQueryAsync();
+        }
+
+        // Platform first: processed_events, outbox and permissions are needed by Cash consumers/outbox.
+        var platformOptions = new DbContextOptionsBuilder<PlatformDbContext>()
+            .UseNpgsql(AdminConnectionString,
+                n => n.MigrationsHistoryTable("__ef_migrations_history", PlatformDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using (var platformDb = new PlatformDbContext(platformOptions, new SettableTenantContext()))
+        {
+            await platformDb.Database.MigrateAsync();
         }
 
         var options = new DbContextOptionsBuilder<CashDbContext>()

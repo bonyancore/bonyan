@@ -6,6 +6,7 @@
     <ProjectReference Include="..\Cash.Contracts\Cash.Contracts.csproj" />
     <ProjectReference Include="..\Cash.Core\Cash.Core.csproj" />
     <ProjectReference Include="..\Cash.Infrastructure\Cash.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Platform\Platform.Contracts\Platform.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Shared\Construction.Modules\Construction.Modules.csproj" />
     <ProjectReference Include="..\..\..\Shared\Construction.Web\Construction.Web.csproj" />
   </ItemGroup>
