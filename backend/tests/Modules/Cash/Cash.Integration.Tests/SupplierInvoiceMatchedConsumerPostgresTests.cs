@@ -136,6 +136,7 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
         Assert.Equal("disputed", frozen.Status);
         Assert.Equal("matched", frozen.PreviousStatus);
         Assert.Equal("quantity mismatch", frozen.DisputedReason);
+        Assert.Equal("payable.disputed", await ReadDirtyReasonAsync(tenantId, projectId));
 
         await matched.HandleAsync(CreateMatchedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid(),
             newEventId: Guid.NewGuid()));
@@ -143,6 +144,7 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
         Assert.Equal("matched", restored.Status);
         Assert.Null(restored.PreviousStatus);
         Assert.Null(restored.DisputedReason);
+        Assert.Equal("payable.restored", await ReadDirtyReasonAsync(tenantId, projectId));
     }
 
     [CashPostgresFact]
@@ -196,6 +198,7 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
         else
             services.AddScoped<IPayableRepository>(sp =>
                 new PayableRepository(sp.GetRequiredService<CashDbContext>()));
+        services.AddScoped<IForecastDirtyTracker, ForecastDirtyTracker>();
         services.AddSingleton<IProcessedEventStore>(new DbProcessedEventStore(async ct =>
         {
             var conn = new NpgsqlConnection(fixture.AdminConnectionString);
@@ -303,6 +306,17 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
             reader.IsDBNull(4) ? null : reader.GetString(4),
             reader.IsDBNull(5) ? null : reader.GetString(5),
             reader.GetInt32(6));
+    }
+
+    private async Task<string?> ReadDirtyReasonAsync(Guid tenantId, Guid projectId)
+    {
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT reason FROM cash.forecast_dirty_state WHERE tenant_id = @t AND project_id = @p;";
+        cmd.Parameters.AddWithValue("t", tenantId);
+        cmd.Parameters.AddWithValue("p", projectId);
+        return await cmd.ExecuteScalarAsync() as string;
     }
 
     private async Task<long> CountPayablesAsync(Guid tenantId)

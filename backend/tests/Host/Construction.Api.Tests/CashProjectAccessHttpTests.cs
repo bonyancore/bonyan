@@ -71,7 +71,7 @@ public sealed class CashProjectAccessHttpTests
 
         // Cross-project create and mark-received are denied.
         var deniedSourceId = Guid.NewGuid();
-        var createB = await client.PostAsJsonAsync("/api/v1/cash/receivables", new CreateReceivableRequest(
+        var createB = await PostWithIdempotencyKeyAsync(client, "/api/v1/cash/receivables", new CreateReceivableRequest(
             env.ProjectB, "payment_cert", deniedSourceId, 1, new DateOnly(2026, 12, 20),
             1000m, "SAR", 80, null));
         Assert.Equal(HttpStatusCode.NotFound, createB.StatusCode);
@@ -98,7 +98,7 @@ public sealed class CashProjectAccessHttpTests
         }
 
         // Writes on the member project succeed.
-        var createA = await client.PostAsJsonAsync("/api/v1/cash/receivables", new CreateReceivableRequest(
+        var createA = await PostWithIdempotencyKeyAsync(client, "/api/v1/cash/receivables", new CreateReceivableRequest(
             env.ProjectA, "payment_cert", Guid.NewGuid(), 1, new DateOnly(2026, 12, 22),
             1200m, "SAR", 85, "api test"));
         Assert.Equal(HttpStatusCode.Created, createA.StatusCode);
@@ -107,6 +107,14 @@ public sealed class CashProjectAccessHttpTests
             $"/api/v1/cash/receivables/{env.ReceivableA}/mark-received",
             new MarkReceivedRequest(new DateOnly(2026, 12, 15), 950m));
         Assert.Equal(HttpStatusCode.NoContent, markReceivedA.StatusCode);
+
+        // CSH-201 change signal: project A forecast is marked dirty by the receivable change.
+        using var dirtyScope = env.Factory.Services.CreateScope();
+        var dirtyDb = dirtyScope.ServiceProvider.GetRequiredService<CashDbContext>();
+        var dirty = Assert.Single(await dirtyDb.ForecastDirtyStates
+            .Where(d => d.ProjectId == env.ProjectA).ToListAsync());
+        Assert.Equal("receivable.received", dirty.Reason);
+        Assert.False(await dirtyDb.ForecastDirtyStates.AnyAsync(d => d.ProjectId == env.ProjectB));
     }
 
     [Fact]
@@ -222,6 +230,12 @@ public sealed class CashProjectAccessHttpTests
         Assert.Equal(proposed, payableA.PlannedPayDate);
         Assert.Equal(2, payableA.Priority);
         Assert.Equal(2, payableA.RowVersion);
+
+        // CSH-201 change signal: planning the payable marks project A dirty only.
+        var dirty = Assert.Single(await cashDb.ForecastDirtyStates
+            .Where(d => d.ProjectId == env.ProjectA).ToListAsync());
+        Assert.Equal("payable.planned", dirty.Reason);
+        Assert.False(await cashDb.ForecastDirtyStates.AnyAsync(d => d.ProjectId == env.ProjectB));
     }
 
     [Fact]
@@ -292,7 +306,7 @@ public sealed class CashProjectAccessHttpTests
 
         // Cross-project writes are still denied even with view_all.
         var deniedSourceId = Guid.NewGuid();
-        var createB = await client.PostAsJsonAsync("/api/v1/cash/receivables", new CreateReceivableRequest(
+        var createB = await PostWithIdempotencyKeyAsync(client, "/api/v1/cash/receivables", new CreateReceivableRequest(
             env.ProjectB, "payment_cert", deniedSourceId, 1, new DateOnly(2026, 12, 20),
             1000m, "SAR", 80, null));
         Assert.Equal(HttpStatusCode.NotFound, createB.StatusCode);
@@ -330,6 +344,17 @@ public sealed class CashProjectAccessHttpTests
         Assert.Null(payableB.PaidDate);
         Assert.Null(payableB.PaidAmountBase);
         Assert.Equal(0, payableB.RowVersion);
+    }
+
+    private static Task<HttpResponseMessage> PostWithIdempotencyKeyAsync(
+        HttpClient client, string url, object body)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = JsonContent.Create(body)
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        return client.SendAsync(request);
     }
 
     private static async Task<CashApiEnvironment> CreateEnvironmentAsync(bool includeViewAll = false)

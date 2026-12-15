@@ -8,6 +8,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Modules;
 using Construction.Platform.Contracts.Identity;
 using Construction.Web.Errors;
+using Construction.Web.Idempotency;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -100,7 +101,7 @@ public static class CashApiRegistration
         group.MapPost("", async (
             CreateReceivableRequest req, HttpContext ctx,
             IReceivableRepository repo, ITenantSetter tenantSetter,
-            IProjectContext projects, IClock clock, CancellationToken ct) =>
+            IProjectContext projects, IForecastDirtyTracker dirty, IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
@@ -118,16 +119,19 @@ public static class CashApiRegistration
                 req.ExpectedDate, req.AmountBase, req.Currency, req.ProbabilityPct,
                 actorId, clock, req.Notes);
 
+            await dirty.MarkDirtyAsync(tenantId, receivable.ProjectId,
+                ForecastDirtyReasons.ReceivableCreated, clock.UtcNow, ct);
             await repo.AddAsync(receivable, ct);
             return Results.Created($"/api/v1/cash/receivables/{receivable.Id}", ToDto(receivable));
         })
         .RequireAuthorization(CashPermissions.ReceivableManage)
+        .WithMetadata(IdempotencyMetadata.Required)
         .WithName("CreateReceivable");
 
         group.MapPatch("{id:guid}/mark-received", async (
             Guid id, MarkReceivedRequest req, HttpContext ctx,
             IReceivableRepository repo, ITenantSetter tenantSetter,
-            IProjectContext projects, IClock clock, CancellationToken ct) =>
+            IProjectContext projects, IForecastDirtyTracker dirty, IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
@@ -140,6 +144,8 @@ public static class CashApiRegistration
             if (access.IsFailure) return FromAccessError(access.Error);
 
             receivable.MarkReceived(req.ReceivedDate, req.ReceivedAmountBase, actorId, clock);
+            await dirty.MarkDirtyAsync(tenantId, receivable.ProjectId,
+                ForecastDirtyReasons.ReceivableReceived, clock.UtcNow, ct);
             await repo.UpdateAsync(receivable, ct);
             return Results.NoContent();
         })
@@ -217,7 +223,7 @@ public static class CashApiRegistration
         group.MapPatch("{id:guid}/mark-paid", async (
             Guid id, MarkPaidRequest req, HttpContext ctx,
             IPayableRepository repo, ITenantSetter tenantSetter,
-            IProjectContext projects, IClock clock, CancellationToken ct) =>
+            IProjectContext projects, IForecastDirtyTracker dirty, IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
@@ -230,6 +236,8 @@ public static class CashApiRegistration
             if (access.IsFailure) return FromAccessError(access.Error);
 
             payable.MarkPaid(req.PaidDate, req.PaidAmountBase, actorId, clock);
+            await dirty.MarkDirtyAsync(tenantId, payable.ProjectId,
+                ForecastDirtyReasons.PayablePaid, clock.UtcNow, ct);
             await repo.UpdateAsync(payable, ct);
             return Results.NoContent();
         })
@@ -239,7 +247,7 @@ public static class CashApiRegistration
         group.MapPatch("{id:guid}/propose", async (
             Guid id, PlanPayableRequest req, HttpContext ctx,
             IPayableRepository repo, ITenantSetter tenantSetter,
-            IProjectContext projects, IClock clock, CancellationToken ct) =>
+            IProjectContext projects, IForecastDirtyTracker dirty, IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
@@ -252,6 +260,8 @@ public static class CashApiRegistration
             if (access.IsFailure) return FromAccessError(access.Error);
 
             payable.ProposePlan(req.Priority, req.ProposedPayDate, req.PlannedPayReason, actorId, clock);
+            await dirty.MarkDirtyAsync(tenantId, payable.ProjectId,
+                ForecastDirtyReasons.PayablePlanned, clock.UtcNow, ct);
             await repo.UpdateAsync(payable, ct);
             return Results.Ok(ToPayableDto(payable));
         })
@@ -261,7 +271,7 @@ public static class CashApiRegistration
         group.MapPatch("{id:guid}/plan", async (
             Guid id, PlanPayableRequest req, HttpContext ctx,
             IPayableRepository repo, ITenantSetter tenantSetter,
-            IProjectContext projects, IClock clock, CancellationToken ct) =>
+            IProjectContext projects, IForecastDirtyTracker dirty, IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
@@ -274,6 +284,8 @@ public static class CashApiRegistration
             if (access.IsFailure) return FromAccessError(access.Error);
 
             payable.Plan(req.Priority, req.PlannedPayDate, req.PlannedPayReason, req.Confirm, actorId, clock);
+            await dirty.MarkDirtyAsync(tenantId, payable.ProjectId,
+                ForecastDirtyReasons.PayablePlanned, clock.UtcNow, ct);
             await repo.UpdateAsync(payable, ct);
             return Results.Ok(ToPayableDto(payable));
         })

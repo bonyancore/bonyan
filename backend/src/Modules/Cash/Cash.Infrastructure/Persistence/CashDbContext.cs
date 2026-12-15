@@ -12,6 +12,7 @@ public sealed class CashDbContext(DbContextOptions<CashDbContext> options, ITena
 
     public DbSet<Receivable> Receivables => Set<Receivable>();
     public DbSet<Payable> Payables => Set<Payable>();
+    public DbSet<ForecastDirtyState> ForecastDirtyStates => Set<ForecastDirtyState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

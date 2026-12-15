@@ -1,3 +1,4 @@
+using Construction.Cash.Contracts;
 using Construction.Cash.Core.Domain;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
@@ -43,6 +44,9 @@ public sealed class SupplierInvoicePostedConsumer(
             existing.ApplyPosted(
                 evt.DueDate, evt.TotalAmount, evt.Currency, $"Invoice {evt.InvoiceNumber}",
                 actorId, clock);
+            await session.Dirty.MarkDirtyAsync(
+                envelope.TenantId, existing.ProjectId, ForecastDirtyReasons.PayablePosted,
+                clock.UtcNow, cancellationToken).ConfigureAwait(false);
             await session.Payables.UpdateAsync(existing, cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -60,6 +64,9 @@ public sealed class SupplierInvoicePostedConsumer(
             clock: clock,
             notes: $"Invoice {evt.InvoiceNumber}");
 
+        await session.Dirty.MarkDirtyAsync(
+            envelope.TenantId, payable.ProjectId, ForecastDirtyReasons.PayablePosted,
+            clock.UtcNow, cancellationToken).ConfigureAwait(false);
         await session.AddPayableWithSavepointAsync(context, payable, cancellationToken).ConfigureAwait(false);
     }
 }

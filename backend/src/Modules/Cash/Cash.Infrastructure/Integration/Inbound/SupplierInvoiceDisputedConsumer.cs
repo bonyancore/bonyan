@@ -48,6 +48,9 @@ public sealed class SupplierInvoiceDisputedConsumer(
             : SupplierInvoiceMatchedConsumer.SystemActorId;
         if (existing.MarkDisputed(evt.Reason, actorId, clock))
         {
+            await session.Dirty.MarkDirtyAsync(
+                envelope.TenantId, existing.ProjectId, ForecastDirtyReasons.PayableDisputed,
+                clock.UtcNow, cancellationToken).ConfigureAwait(false);
             await session.Payables.UpdateAsync(existing, cancellationToken).ConfigureAwait(false);
         }
     }

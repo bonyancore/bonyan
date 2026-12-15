@@ -48,6 +48,9 @@ public sealed class SupplierInvoiceMatchedConsumer(
         {
             if (existing is not null)
             {
+                await session.Dirty.MarkDirtyAsync(
+                    envelope.TenantId, existing.ProjectId, ForecastDirtyReasons.PayableReversed,
+                    clock.UtcNow, cancellationToken).ConfigureAwait(false);
                 await session.Payables.RemoveAsync(existing, cancellationToken).ConfigureAwait(false);
             }
 
@@ -64,6 +67,9 @@ public sealed class SupplierInvoiceMatchedConsumer(
             : SystemActorId;
         if (existing.RestoreFromDispute(actorId, clock))
         {
+            await session.Dirty.MarkDirtyAsync(
+                envelope.TenantId, existing.ProjectId, ForecastDirtyReasons.PayableRestored,
+                clock.UtcNow, cancellationToken).ConfigureAwait(false);
             await session.Payables.UpdateAsync(existing, cancellationToken).ConfigureAwait(false);
         }
     }
