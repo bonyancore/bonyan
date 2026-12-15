@@ -9,7 +9,6 @@ import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
-import { CashFlowChart } from "@/features/dashboard/cash-flow-chart";
 import { KpiTile } from "@/features/dashboard/kpi-tile";
 import { PackageProgress } from "@/features/dashboard/package-progress";
 import { useActiveProject } from "@/features/projects/active-project";
@@ -74,15 +73,6 @@ export default function HomePage() {
     planned: (row.plannedPct ?? 0) * 100,
   }));
 
-  const months: {
-    label: string;
-    planned: number;
-    actual: number | null;
-    plannedText: string;
-    actualText: string | null;
-    description: string;
-  }[] = [];
-
   const points = Math.round((progressActual - progressPlanned) * 100);
 
   return (
@@ -145,11 +135,7 @@ export default function HomePage() {
                 <p className="text-caption text-ink-600">{t("cashFlow.unit")}</p>
               </div>
             </div>
-            {months.length === 0 ? (
-              <EmptyState title={t("cashFlow.noData")} />
-            ) : (
-              <CashFlowChart points={months} />
-            )}
+            <EmptyState title={t("cashFlow.noData")} />
           </Card>
         </Reveal>
       </div>
