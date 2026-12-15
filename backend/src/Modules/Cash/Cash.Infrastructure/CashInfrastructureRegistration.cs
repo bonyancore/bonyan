@@ -42,17 +42,23 @@ public static class CashInfrastructureRegistration
         // Query + repository ports
         services.AddScoped<IReceivableRepository, ReceivableRepository>();
         services.AddScoped<IPayableRepository, PayableRepository>();
+        services.AddScoped<IForecastDirtyTracker, ForecastDirtyTracker>();
         services.AddScoped<ICashQuery, CashQueryService>();
         services.AddScoped<ICashForecastProjectDirectory, CashForecastProjectDirectory>();
         services.AddScoped<IForecastSettingsRepository, ForecastSettingsRepository>();
         services.AddScoped<ICashForecastService, CashForecastService>();
 
-        // CSH-201: inbound — PRC-410 matched invoice → payable outflow
-        // Using SupplierInvoiceMatchedV1 (not Posted) per Spec 08 §4: a matched invoice
-        // is confirmed payable; a posted invoice may still be disputed.
+        // CSH-201: inbound — PRC-410 posted invoice carries the real DueDate (BR-CSH-18);
+        // matched handles reversal/restore and disputed freezes the payable (BR-CSH-21).
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoicePostedV1>,
+            SupplierInvoicePostedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<SupplierInvoiceMatchedV1>,
             SupplierInvoiceMatchedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoiceDisputedV1>,
+            SupplierInvoiceDisputedConsumer>());
 
         // CSH-202: outbound — register cash event types with the shared outbox dispatcher
         services.TryAddEnumerable(ServiceDescriptor.Singleton<

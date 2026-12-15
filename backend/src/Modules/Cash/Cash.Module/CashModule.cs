@@ -16,11 +16,10 @@ public sealed class CashModule : IModule
     public IReadOnlyCollection<PermissionDefinition> Permissions =>
     [
         new(CashPermissions.ReceivableView,   "View project cash receivables"),
-        new(CashPermissions.ReceivableCreate, "Create cash receivable entries"),
-        new(CashPermissions.ReceivableUpdate, "Update cash receivable status"),
+        new(CashPermissions.ReceivableManage, "Create and update cash receivable entries"),
         new(CashPermissions.PayableView,      "View project cash payables"),
-        new(CashPermissions.PayableCreate,    "Create cash payable entries"),
-        new(CashPermissions.PayableUpdate,    "Update cash payable status"),
+        new(CashPermissions.PayablePlan,      "Plan and confirm payable payment dates"),
+        new(CashPermissions.PayablePropose,   "Propose payable payment dates"),
         new(CashPermissions.ForecastView,     "View 13-week cash flow forecast"),
     ];
 

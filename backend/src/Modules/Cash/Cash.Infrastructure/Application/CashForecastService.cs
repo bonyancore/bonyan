@@ -1,3 +1,4 @@
+using Construction.Cash.Contracts;
 using Construction.Cash.Contracts.Dtos;
 using Construction.Cash.Contracts.Events;
 using Construction.Cash.Core.Application.Ports;
@@ -127,6 +128,7 @@ public sealed class CashForecastService(
             .Where(p => p.TenantId == tenantId
                      && projectIds.Contains(p.ProjectId)
                      && !p.Paid
+                     && p.Status != PayableStatuses.Disputed
                      && p.DueDate >= startWeek
                      && p.DueDate < endDate)
             .Select(p => new { p.DueDate, p.AmountBase })
@@ -200,6 +202,7 @@ public sealed class CashForecastService(
             .Where(p => p.TenantId == tenantId
                      && p.ProjectId == projectId
                      && !p.Paid
+                     && p.Status != PayableStatuses.Disputed
                      && p.DueDate >= startWeek
                      && p.DueDate < endDate)
             .Select(p => new { p.DueDate, p.AmountBase })

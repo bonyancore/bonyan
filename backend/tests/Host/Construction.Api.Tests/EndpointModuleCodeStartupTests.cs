@@ -120,7 +120,8 @@ public sealed class EndpointModuleCodeStartupTests
         Assert.Contains(consumers, c => c.ConsumerType == typeof(SensitivePermissionGrantedNotificationHandler) && c.ModuleCode == "platform");
         Assert.Contains(consumers, c => c.ConsumerType.Name == "ApprovalOutcomeConsumer" && c.ModuleCode == "procurement");
         Assert.Contains(consumers, c => c.ConsumerType.Name == "SupplierInvoiceMatchedConsumer" && c.ModuleCode == "cash");
-        Assert.DoesNotContain(consumers, c => c.ConsumerType.Name == "SupplierInvoicePostedConsumer");
+        Assert.Contains(consumers, c => c.ConsumerType.Name == "SupplierInvoicePostedConsumer" && c.ModuleCode == "cash");
+        Assert.Contains(consumers, c => c.ConsumerType.Name == "SupplierInvoiceDisputedConsumer" && c.ModuleCode == "cash");
 
         var jobs = EventConsumerModuleCodeValidator.ValidateRegisteredJobs(sp);
         Assert.True(jobs.Count >= 4);

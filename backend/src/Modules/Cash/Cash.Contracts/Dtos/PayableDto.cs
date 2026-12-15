@@ -1,6 +1,6 @@
 namespace Construction.Cash.Contracts.Dtos;
 
-/// <summary>Read model for a cash payable (Spec 10 §2).</summary>
+/// <summary>Read model for a cash payable (Spec 10 §2 / §6.3).</summary>
 public sealed record PayableDto(
     Guid Id,
     Guid ProjectId,
@@ -12,6 +12,12 @@ public sealed record PayableDto(
     string Currency,
     int Priority,
     string? PaymentTerms,
+    string Status,
+    string? PreviousStatus,
+    string? DisputedReason,
+    DateOnly? PlannedPayDate,
+    DateOnly? ProposedPayDate,
+    string? PlannedPayReason,
     bool Paid,
     DateOnly? PaidDate,
     decimal? PaidAmountBase,
@@ -37,3 +43,14 @@ public sealed record CreatePayableRequest(
 public sealed record MarkPaidRequest(
     DateOnly PaidDate,
     decimal PaidAmountBase);
+
+/// <summary>
+/// Request to plan or propose a payable payment date (Spec 10 §7.3, BR-CSH-18/19).
+/// Finance uses plannedPayDate/confirm; procurement uses proposedPayDate.
+/// </summary>
+public sealed record PlanPayableRequest(
+    int? Priority = null,
+    DateOnly? PlannedPayDate = null,
+    string? PlannedPayReason = null,
+    DateOnly? ProposedPayDate = null,
+    bool Confirm = false);

@@ -1,3 +1,4 @@
+using Construction.Cash.Contracts;
 using Construction.Cash.Core.Application.Ports;
 using Construction.Cash.Core.Domain;
 using Construction.Kernel;
@@ -9,12 +10,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Construction.Cash.Infrastructure.Integration.Inbound;
 
 /// <summary>
-/// CSH-201: Consumes <c>procurement.supplier_invoice.matched.v1</c> (PRC-410) and creates a
-/// <see cref="Payable"/> for the outflow side of the cash forecast.
-/// Spec 08 §4: the invoice is confirmed payable once matched against a goods receipt — not at
-/// registration or posting. Using <c>matched</c> (not <c>posted</c>) aligns with the cost ledger
-/// consumer pattern and avoids creating a payable for invoices that may still be disputed.
-/// Idempotent via <c>platform.processed_events</c> + <c>uq_payables_tenant_source</c>.
+/// CSH-201: Consumes <c>procurement.supplier_invoice.matched.v1</c> (PRC-410).
+/// Creation/update with the real due date is owned by <see cref="SupplierInvoicePostedConsumer"/>;
+/// this consumer handles reversal/cancellation removal and restores a disputed payable when the
+/// invoice is matched again (Spec 10 §6.3 BR-CSH-21).
 /// </summary>
 public sealed class SupplierInvoiceMatchedConsumer(
     IServiceScopeFactory scopeFactory,
@@ -23,6 +22,9 @@ public sealed class SupplierInvoiceMatchedConsumer(
     IClock clock)
     : IdempotentConsumer<SupplierInvoiceMatchedV1>(eventStore, tenantSetter)
 {
+    /// <summary>Stable non-empty actor for system-event payable writes when the envelope has no actor.</summary>
+    public static readonly Guid SystemActorId = Guid.Parse("00000000-0000-0000-0000-00000000c501");
+
     public override string ModuleCode => "cash";
 
     protected override async Task HandleInTransactionAsync(
@@ -30,43 +32,45 @@ public sealed class SupplierInvoiceMatchedConsumer(
         IConsumerTransactionContext context,
         CancellationToken cancellationToken)
     {
+        await using var session = await PayableConsumerSession.OpenAsync(
+            scopeFactory, context, envelope.TenantId, cancellationToken).ConfigureAwait(false);
+
         var evt = envelope.Payload;
-
-        await using var scope = scopeFactory.CreateAsyncScope();
-        using var scopedTenant = scope.ServiceProvider
-            .GetRequiredService<ITenantSetter>()
-            .BeginScope(new TenantId(envelope.TenantId));
-
-        var repository = scope.ServiceProvider.GetRequiredService<IPayableRepository>();
-
-        // Skip if a payable already exists for this invoice (idempotency)
-        var existing = await repository.FindBySourceAsync(
+        var existing = await session.Payables.FindBySourceAsync(
             envelope.TenantId, evt.SupplierInvoiceId, "supplier_invoice", cancellationToken)
             .ConfigureAwait(false);
 
-        if (existing is not null)
+        var isReversal = evt.Reversal
+            || string.Equals(evt.Status, "rejected", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(evt.Status, "cancelled", StringComparison.OrdinalIgnoreCase);
+
+        if (isReversal)
+        {
+            if (existing is not null)
+            {
+                await session.Dirty.MarkDirtyAsync(
+                    envelope.TenantId, existing.ProjectId, ForecastDirtyReasons.PayableReversed,
+                    clock.UtcNow, cancellationToken).ConfigureAwait(false);
+                await session.Payables.RemoveAsync(existing, cancellationToken).ConfigureAwait(false);
+            }
+
+            return;
+        }
+
+        if (existing is null || existing.Status != PayableStatuses.Disputed)
         {
             return;
         }
 
-        // The matched event carries total amount but not a due date.
-        // We derive the due date from payment terms: default 30 days from today.
-        // A future ticket (CSH-203) can refine this when payment-terms data is available.
-        var dueDate = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime.AddDays(30));
-
-        var payable = Payable.Create(
-            tenantId: envelope.TenantId,
-            projectId: evt.ProjectId,
-            sourceType: "supplier_invoice",
-            sourceId: evt.SupplierInvoiceId,
-            sourceVersion: 1,
-            dueDate: dueDate,
-            amountBase: evt.TotalAmount,
-            currency: evt.Currency,
-            createdBy: Guid.Empty,
-            clock: clock,
-            notes: $"Invoice {evt.InvoiceNumber}");
-
-        await repository.AddAsync(payable, cancellationToken).ConfigureAwait(false);
+        var actorId = envelope.ActorId is { } envelopeActor && envelopeActor != Guid.Empty
+            ? envelopeActor
+            : SystemActorId;
+        if (existing.RestoreFromDispute(actorId, clock))
+        {
+            await session.Dirty.MarkDirtyAsync(
+                envelope.TenantId, existing.ProjectId, ForecastDirtyReasons.PayableRestored,
+                clock.UtcNow, cancellationToken).ConfigureAwait(false);
+            await session.Payables.UpdateAsync(existing, cancellationToken).ConfigureAwait(false);
+        }
     }
 }
