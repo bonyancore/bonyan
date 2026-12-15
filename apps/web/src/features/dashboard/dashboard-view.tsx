@@ -86,6 +86,7 @@ export default function HomePage() {
     actual: (row.actualPct ?? 0) * 100,
     planned: (row.plannedPct ?? 0) * 100,
   }));
+  const progressTrend = packages.map((p) => p.actual);
 
   const points = Math.round((progressActual - progressPlanned) * 100);
 
@@ -114,7 +115,7 @@ export default function HomePage() {
             <span className="num">{format.number(progressActual, "percent")}</span>
           }
           note={<Chip tone="ok">{t("note.ahead", { points })}</Chip>}
-          trend={[]}
+          trend={progressTrend}
         />
         <KpiTile
           order={2}
