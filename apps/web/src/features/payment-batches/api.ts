@@ -9,6 +9,13 @@ export interface PaymentBatchSummary {
   totalAmount: number;
 }
 
+export interface PaymentAllocationSummary {
+  invoiceId: string;
+  cashAmount: number;
+  paidExVatAmount: number;
+  settledFraction: number;
+}
+
 export interface PaymentSummary {
   id: string;
   paymentNumber: string | null;
@@ -21,6 +28,7 @@ export interface PaymentSummary {
   executedDate: string | null;
   failureReason: string | null;
   reversalReason: string | null;
+  allocations: PaymentAllocationSummary[];
 }
 
 export interface PaymentBatchDetail extends PaymentBatchSummary {

@@ -1296,7 +1296,10 @@
     "reject": "Reject",
     "approveForPayment": "Approve for payment",
     "postInvoice": "Post",
-    "cancelBatch": "Cancel batch"
+    "cancelBatch": "Cancel batch",
+    "addPayment": "Add payment",
+    "paymentN": "Payment",
+    "allocations": "Allocations"
   },
   "purchaseOrders": {
     "title": "Purchase Orders",

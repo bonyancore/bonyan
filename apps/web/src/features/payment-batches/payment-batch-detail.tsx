@@ -123,51 +123,42 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
       ) : (
         <div className="space-y-2">
           {payments.map((p) => (
-            <Card key={p.id} className="flex items-center justify-between gap-3 p-4">
-              <div className="min-w-0 space-y-1">
-                <p className="truncate text-ui font-medium text-foreground">
-                  {p.paymentNumber ?? p.id.slice(0, 8)}
-                </p>
-                <p className="text-caption text-muted-foreground">
-                  {p.status} · {p.currency} {p.amount}
-                </p>
-              </div>
-              {canExecute && p.status === "Released" ? (
-                <div className="flex shrink-0 gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setExecutedDate(new Date().toISOString().slice(0, 10));
-                      setBankReference("");
-                      setExecuteTarget(p);
-                    }}
-                  >
-                    {t("execute")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setReason("");
-                      setReasonTarget({ payment: p, action: "fail" });
-                    }}
-                  >
-                    {t("fail")}
-                  </Button>
+            <Card key={p.id} className="space-y-2 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <p className="truncate text-ui font-medium text-foreground">
+                    {p.paymentNumber ?? p.id.slice(0, 8)}
+                  </p>
+                  <p className="text-caption text-muted-foreground">
+                    {p.status} · {p.currency} {p.amount}
+                  </p>
                 </div>
-              ) : null}
-              {canExecute && p.status === "Executed" ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setReason("");
-                    setReasonTarget({ payment: p, action: "reverse" });
-                  }}
-                >
-                  {t("reverse")}
-                </Button>
+                <div className="flex shrink-0 gap-2">
+                  {canExecute && p.status === "Released" ? (
+                    <>
+                      <Button size="sm" variant="outline" onClick={() => { setExecutedDate(new Date().toISOString().slice(0, 10)); setBankReference(""); setExecuteTarget(p); }}>
+                        {t("execute")}
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ payment: p, action: "fail" }); }}>
+                        {t("fail")}
+                      </Button>
+                    </>
+                  ) : null}
+                  {canExecute && p.status === "Executed" ? (
+                    <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ payment: p, action: "reverse" }); }}>
+                      {t("reverse")}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+              {p.allocations && p.allocations.length > 0 ? (
+                <ul className="space-y-1 pl-2 text-caption text-muted-foreground">
+                  {p.allocations.map((a, idx) => (
+                    <li key={idx}>
+                      {a.invoiceId.slice(0, 8)} · {a.cashAmount}
+                    </li>
+                  ))}
+                </ul>
               ) : null}
             </Card>
           ))}

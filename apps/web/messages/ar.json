@@ -1296,7 +1296,10 @@
     "reject": "رفض",
     "approveForPayment": "اعتماد للدفع",
     "postInvoice": "ترحيل",
-    "cancelBatch": "إلغاء دفعة"
+    "cancelBatch": "إلغاء دفعة",
+    "addPayment": "إضافة دفعة",
+    "paymentN": "دفعة",
+    "allocations": "التخصيصات"
   },
   "purchaseOrders": {
     "title": "أوامر الشراء",
