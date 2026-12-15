@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import {
 import type { ApprovalPolicyDto } from "./types";
 
 const RECORD_TYPES = [
-  "purchase_order",
+  "procurement.purchase_order",
   "payment_certificate",
   "change_order",
   "site_request",
@@ -124,7 +124,7 @@ function PolicyDrawerForm({
 
   const [code, setCode] = useState(prefill ? prefill.code : "PO-STD-100K");
   const [recordType, setRecordType] = useState<string>(
-    prefill?.recordType ?? "purchase_order",
+    prefill?.recordType ?? "procurement.purchase_order",
   );
   const [minAmount, setMinAmount] = useState(
     prefill ? String(prefill.minAmount) : "0",
@@ -211,8 +211,13 @@ function PolicyDrawerForm({
   const hasTenantCurrency = Boolean(tenantCurrency.trim());
   const isValid = hasTenantCurrency && Object.keys(validationErrors).length === 0;
 
-  onValidityChange(isValid);
-  onPendingChange(createPolicy.isPending);
+  useEffect(() => {
+    onValidityChange(isValid);
+  }, [isValid, onValidityChange]);
+
+  useEffect(() => {
+    onPendingChange(createPolicy.isPending);
+  }, [createPolicy.isPending, onPendingChange]);
 
   const parsedMin = Number.isFinite(Number(minAmount)) ? Math.max(0, Number(minAmount)) : 0;
   const parsedMax =

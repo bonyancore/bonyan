@@ -1,5 +1,6 @@
 import { openapiRequest } from "@/lib/api/openapi";
 import type {
+  ApprovalBacklogRowDto,
   ApprovalDecisionRequest,
   ApprovalInstanceDto,
   ApprovalPolicyDto,
@@ -39,6 +40,15 @@ export async function simulateApprovalPolicy(
     body,
   });
   return res.data as unknown as ApprovalSimulationResponse;
+}
+
+export async function listApprovalBacklog(
+  signal?: AbortSignal,
+): Promise<ApprovalBacklogRowDto[]> {
+  const res = await openapiRequest("/api/v1/reporting/approval-backlog", "get", {
+    signal,
+  });
+  return (res.data as unknown as ApprovalBacklogRowDto[]) ?? [];
 }
 
 export async function getApprovalInstance(
