@@ -28,6 +28,16 @@ export const PERMISSIONS = {
   SITE_REQUEST_VIEW_ALL: "planning.site_request.view_all",
   SITE_REQUEST_CREATE: "planning.site_request.create",
   SITE_REQUEST_CONFIRM: "planning.site_request.confirm",
+  // Procurement
+  PROCUREMENT_PO_VIEW: "procurement.purchase_order.view",
+  PROCUREMENT_PO_CREATE: "procurement.purchase_order.create",
+  PROCUREMENT_PO_ISSUE: "procurement.purchase_order.issue",
+  PROCUREMENT_PO_AMEND: "procurement.purchase_order.amend",
+  PROCUREMENT_PO_CANCEL: "procurement.purchase_order.cancel",
+  PROCUREMENT_PR_CREATE: "procurement.purchase_request.create",
+  PROCUREMENT_PR_VIEW: "procurement.purchase_request.view",
+  PROCUREMENT_PRICE_VIEW: "procurement.price.view",
+  PROCUREMENT_SUPPLIER_VIEW: "procurement.supplier.view",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
