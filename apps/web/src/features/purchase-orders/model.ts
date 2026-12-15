@@ -24,7 +24,12 @@ export function canIssue(po: Pick<PurchaseOrder, "status">): boolean {
 }
 
 export function canCancel(po: Pick<PurchaseOrder, "status">): boolean {
-  return po.status === "draft" || po.status === "pending_approval" || po.status === "approved";
+  return (
+    po.status === "draft" ||
+    po.status === "pending_approval" ||
+    po.status === "approved" ||
+    po.status === "issued"
+  );
 }
 
 /** Counts every status, including zero for statuses with no orders. */

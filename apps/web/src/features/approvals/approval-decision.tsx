@@ -11,7 +11,7 @@ import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { useAuthStore } from "@/features/auth/store";
-import { PERMISSIONS, useCan } from "@/features/authorization";
+import { PERMISSIONS, useCanTenant } from "@/features/authorization";
 import { useModuleReadOnly } from "@/features/entitlements";
 import { useUserDirectory } from "@/features/users/use-user-directory";
 import { ApiError } from "@/lib/api/client";
@@ -30,7 +30,8 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
   const { push } = useToast();
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const numerals = useAuthStore((s) => s.user?.numerals ?? null);
-  const canDecide = useCan(PERMISSIONS.APPROVAL_DECIDE);
+  // Approval decisions are tenant-level; do not narrow them by the active project roles.
+  const canDecide = useCanTenant(PERMISSIONS.APPROVAL_DECIDE);
   const isReadOnly = useModuleReadOnly();
   const { resolveUserName } = useUserDirectory();
 

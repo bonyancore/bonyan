@@ -13,7 +13,7 @@ import { InfoBanner } from "@/components/ui/info-banner";
 import { MatrixTable, type MatrixColumn, type MatrixRow } from "@/components/ui/matrix-table";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useActiveProject } from "@/features/projects/active-project";
-import { PERMISSIONS, useCan } from "@/features/authorization";
+import { PERMISSIONS, useCanTenant } from "@/features/authorization";
 import { useModuleReadOnly } from "@/features/entitlements";
 import { resolveErrorKey } from "@/lib/api/errors";
 import type { RoleSummary } from "./api";
@@ -28,7 +28,8 @@ export function RolesAdmin() {
   const tErrors = useTranslations("errors");
   const locale = useLocale();
   const { activeProject } = useActiveProject();
-  const canManage = useCan(PERMISSIONS.ROLE_MANAGE);
+  // Role management is tenant-wide; do not hide it behind project member roles.
+  const canManage = useCanTenant(PERMISSIONS.ROLE_MANAGE);
   const isReadOnly = useModuleReadOnly();
 
   const { data: roles = [], isLoading, isError, error, refetch } = useRoles();

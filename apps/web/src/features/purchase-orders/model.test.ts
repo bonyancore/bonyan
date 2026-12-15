@@ -82,12 +82,13 @@ describe("purchase order model", () => {
     expect(canIssue({ status: "issued" })).toBe(false);
   });
 
-  it("allows cancel from draft, pending approval and approved only", () => {
+  it("allows cancel until the order is cancelled or closed", () => {
     expect(canCancel({ status: "draft" })).toBe(true);
     expect(canCancel({ status: "pending_approval" })).toBe(true);
     expect(canCancel({ status: "approved" })).toBe(true);
-    expect(canCancel({ status: "issued" })).toBe(false);
+    expect(canCancel({ status: "issued" })).toBe(true);
     expect(canCancel({ status: "cancelled" })).toBe(false);
+    expect(canCancel({ status: "closed" })).toBe(false);
   });
 
   it("counts every status, including zero", () => {

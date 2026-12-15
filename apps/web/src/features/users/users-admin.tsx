@@ -13,7 +13,7 @@ import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { useAuthStore } from "@/features/auth/store";
-import { PERMISSIONS, useCan } from "@/features/authorization";
+import { PERMISSIONS, useCanTenant } from "@/features/authorization";
 import { useRoles } from "@/features/roles/queries";
 import { tenantQueryKey } from "@/features/tenancy";
 import { resolveErrorKey } from "@/lib/api/errors";
@@ -25,7 +25,8 @@ export function UsersAdmin() {
   const locale = useLocale();
   const { push } = useToast();
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
-  const canManage = useCan(PERMISSIONS.USER_MANAGE);
+  // User management is tenant-wide; do not hide it behind project member roles.
+  const canManage = useCanTenant(PERMISSIONS.USER_MANAGE);
   const qc = useQueryClient();
 
   const { data: users = [], isLoading, isError, error, refetch } = useQuery({
