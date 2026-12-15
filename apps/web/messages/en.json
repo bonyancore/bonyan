@@ -35,7 +35,9 @@
     "costCodesHint": "Cost code hierarchy, usage and moves",
     "unitsLink": "Units catalogue",
     "unitsHint": "Units and quantity conversion",
-    "usersSubtitle": "Manage accounts, roles and project membership."
+    "usersSubtitle": "Manage accounts, roles and project membership.",
+    "costLedgerLink": "Cost ledger",
+    "costLedgerHint": "Cost entries by measure"
   },
   "topbar": {
     "project": "Project",
@@ -1237,6 +1239,33 @@
     "requestsTitle": "Site Requests",
     "requestsBody": "Raise and track material, equipment and labour requests from site."
   },
+  "costLedger": {
+    "title": "Cost ledger",
+    "subtitle": "Append-only cost entries by measure",
+    "noProjectTitle": "No active project",
+    "noProjectBody": "Select a project to view its cost ledger.",
+    "permissionDenied": "You do not have permission to view the cost ledger.",
+    "summary": "Summary",
+    "entries": "Entries",
+    "unallocated": "Unallocated",
+    "measure": "Measure",
+    "amountBase": "Amount (base)",
+    "entriesCount": "Entries",
+    "openCommitment": "Open commitment",
+    "accruedNotPaid": "Accrued not paid",
+    "currency": "Currency",
+    "category": "Category",
+    "postingDate": "Posting date",
+    "sourceType": "Source",
+    "costCategory": "Cost category",
+    "noEntries": "No ledger entries",
+    "noUnallocated": "No unallocated entries",
+    "loadMore": "Load more",
+    "allMeasures": "All measures",
+    "committed": "Committed",
+    "accrued": "Accrued",
+    "invoiced": "Invoiced",
+    "paid": "Paid"
   "procurementHome": {
     "title": "Procurement",
     "subtitle": "Purchasing and supplier management",

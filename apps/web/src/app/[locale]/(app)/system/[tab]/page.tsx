@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Ruler, Tag, Zap } from "lucide-react";
+import { Layers, Ruler, Tag, Zap } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Card } from "@/components/ui/card";
 import { InfoBanner } from "@/components/ui/info-banner";
@@ -90,6 +90,18 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
               <span className="flex flex-col gap-1">
                 <span className="font-semibold text-foreground">{t("costCodesLink")}</span>
                 <span className="text-caption text-muted-foreground">{t("costCodesHint")}</span>
+              </span>
+            </Card>
+          </Link>
+          <Link
+            href="/cost/ledger"
+            className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Card className="flex h-full items-start gap-3 p-5 transition-shadow hover:shadow-hover">
+              <Layers className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <span className="flex flex-col gap-1">
+                <span className="font-semibold text-foreground">{t("costLedgerLink")}</span>
+                <span className="text-caption text-muted-foreground">{t("costLedgerHint")}</span>
               </span>
             </Card>
           </Link>

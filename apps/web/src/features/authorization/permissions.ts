@@ -51,6 +51,7 @@ export const PERMISSIONS = {
   SITE_REQUEST_VIEW_ALL: "planning.site_request.view_all",
   SITE_REQUEST_CREATE: "planning.site_request.create",
   SITE_REQUEST_CONFIRM: "planning.site_request.confirm",
+  COST_LEDGER_VIEW: "cost.ledger.view",
   // Procurement
   PROCUREMENT_PO_VIEW: "procurement.purchase_order.view",
   PROCUREMENT_PO_CREATE: "procurement.purchase_order.create",
