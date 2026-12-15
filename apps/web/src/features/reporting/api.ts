@@ -56,6 +56,20 @@ export async function dismissReportingException(
   return res.data as unknown as ReportingException;
 }
 
+export async function snoozeReportingException(
+  id: string,
+  rowVersion: number,
+  until: string,
+  reason?: string,
+): Promise<ReportingException> {
+  const res = await openapiRequest("/api/v1/reporting/exceptions/{id}/snooze", "post", {
+    pathParams: { id },
+    ifMatch: String(rowVersion),
+    body: { until, reason: reason ?? null },
+  });
+  return res.data as unknown as ReportingException;
+}
+
 export interface ProjectDashboard {
   projectId: string;
   code: string;
@@ -117,4 +131,40 @@ export async function getTradeScorecard(projectId: string, signal?: AbortSignal)
     signal,
   });
   return (res.data as unknown as TradeScorecardRow[]) ?? [];
+}
+
+export interface ReportingExceptionSummary {
+  severity: string;
+  category: string;
+  count: number;
+}
+
+export async function getReportingExceptionSummary(
+  params?: { projectId?: string },
+  signal?: AbortSignal,
+): Promise<ReportingExceptionSummary[]> {
+  const res = await openapiRequest("/api/v1/reporting/exceptions/summary", "get", {
+    query: params,
+    signal,
+  });
+  return (res.data as unknown as ReportingExceptionSummary[]) ?? [];
+}
+
+export interface BacklogSummaryRow {
+  key: string;
+  count: number;
+  overdueCount: number;
+  avgWaitHours: number;
+  oldestWaitHours: number;
+}
+
+export async function getApprovalBacklogSummary(
+  params?: { groupBy?: string; projectId?: string },
+  signal?: AbortSignal,
+): Promise<BacklogSummaryRow[]> {
+  const res = await openapiRequest("/api/v1/reporting/approval-backlog/summary", "get", {
+    query: params,
+    signal,
+  });
+  return (res.data as unknown as BacklogSummaryRow[]) ?? [];
 }

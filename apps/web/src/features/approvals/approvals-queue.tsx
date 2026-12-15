@@ -26,7 +26,7 @@ export function ApprovalsQueue() {
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: tenantQueryKey(tenantId, "approval-backlog"),
-    queryFn: ({ signal }) => listApprovalBacklog(signal),
+    queryFn: ({ signal }) => listApprovalBacklog(undefined, signal),
     enabled: Boolean(tenantId) && canView,
     staleTime: 30 * 1000,
   });

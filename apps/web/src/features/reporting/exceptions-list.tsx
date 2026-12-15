@@ -15,6 +15,7 @@ import {
   listReportingExceptions,
   acknowledgeReportingException,
   dismissReportingException,
+  snoozeReportingException,
   type ReportingException,
 } from "./api";
 
@@ -55,12 +56,25 @@ export function ReportingExceptionsList() {
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
+  const snoozeMutation = useMutation({
+    mutationFn: (e: ReportingException) => {
+      const days = Number(window.prompt("Snooze for how many days?", "7") ?? "0");
+      const until = new Date(Date.now() + (Number.isFinite(days) && days > 0 ? days : 7) * 86400000);
+      return snoozeReportingException(e.id, e.rowVersion, until.toISOString().slice(0, 10));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "reporting-exceptions") });
+      setActionError(null);
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
   const rows: ReportingException[] = data ?? [];
 
   const titleOf = (e: ReportingException) =>
     locale === "ar" ? e.titleAr : e.titleEn;
 
-  const busy = ackMutation.isPending || dismissMutation.isPending;
+  const busy = ackMutation.isPending || dismissMutation.isPending || snoozeMutation.isPending;
 
   return (
     <>
@@ -111,6 +125,16 @@ export function ReportingExceptionsList() {
                     onClick={() => dismissMutation.mutate(e)}
                   >
                     {t("dismiss")}
+                  </Button>
+                ) : null}
+                {canAcknowledge && e.state !== "dismissed" && e.state !== "snoozed" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => snoozeMutation.mutate(e)}
+                  >
+                    Snooze
                   </Button>
                 ) : null}
               </div>
