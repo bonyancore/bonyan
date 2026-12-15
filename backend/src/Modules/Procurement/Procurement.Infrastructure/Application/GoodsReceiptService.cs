@@ -269,9 +269,10 @@ internal sealed class GoodsReceiptService(
     private async Task<bool> LockPurchaseOrderAsync(Guid purchaseOrderId, CancellationToken ct)
     {
         var tenantId = tenantContext.Current.Value;
-        var locked = await db.PurchaseOrders.FromSqlInterpolated($"SELECT * FROM procurement.purchase_orders WHERE tenant_id = {tenantId} AND id = {purchaseOrderId} FOR UPDATE")
-            .AsNoTracking().SingleOrDefaultAsync(ct).ConfigureAwait(false);
-        return locked is not null;
+        var locked = await db.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM procurement.purchase_orders WHERE tenant_id = {tenantId} AND id = {purchaseOrderId} FOR UPDATE")
+            .SingleOrDefaultAsync(ct).ConfigureAwait(false);
+        return locked != Guid.Empty;
     }
 
     private async Task RematchInvoicesWaitingForReceiptAsync(Guid purchaseOrderId, Guid actorId, CancellationToken ct)

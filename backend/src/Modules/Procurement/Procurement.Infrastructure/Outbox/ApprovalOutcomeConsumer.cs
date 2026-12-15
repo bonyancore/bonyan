@@ -34,7 +34,9 @@ internal sealed class ApprovalOutcomeConsumer(
             approval.RecordType, ProcurementApprovalRecordTypes.PurchaseOrder, StringComparison.Ordinal);
         var isPaymentBatch = string.Equals(
             approval.RecordType, ProcurementApprovalRecordTypes.PaymentBatch, StringComparison.Ordinal);
-        if (!isPurchaseRequest && !isPurchaseOrder && !isPaymentBatch)
+        var isSupplierInvoice = string.Equals(
+            approval.RecordType, ProcurementDocumentTypes.SupplierInvoice, StringComparison.Ordinal);
+        if (!isPurchaseRequest && !isPurchaseOrder && !isPaymentBatch && !isSupplierInvoice)
         {
             return;
         }
@@ -71,6 +73,22 @@ internal sealed class ApprovalOutcomeConsumer(
                 approval.Id,
                 string.Equals(approval.Status, "approved", StringComparison.Ordinal),
                 batchActor,
+                approval.Comment,
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (isSupplierInvoice)
+        {
+            var actorId = envelope.ActorId
+                ?? throw new InvalidOperationException(
+                    $"Approval '{approval.Id}' carries no approving actor.");
+            var invoices = scope.ServiceProvider.GetRequiredService<ISupplierInvoiceService>();
+            await invoices.ApplyApprovalOutcomeAsync(
+                approval.RecordId,
+                approval.Id,
+                string.Equals(approval.Status, "approved", StringComparison.Ordinal),
+                actorId,
                 approval.Comment,
                 cancellationToken).ConfigureAwait(false);
             return;

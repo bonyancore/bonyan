@@ -348,6 +348,25 @@ internal sealed class SupplierInvoiceService(
         { await transaction.RollbackAsync(ct).ConfigureAwait(false); return Result.Failure<SupplierInvoiceDetails>(Error.Validation(ex.Code, ex.Message)); }
     }
 
+    public async Task<Result<SupplierInvoiceDetails>> ApplyApprovalOutcomeAsync(
+        Guid id, Guid approvalInstanceId, bool approved, Guid actorId, string? reason, CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant) return TenantRequired<SupplierInvoiceDetails>();
+        var invoice = await db.SupplierInvoices.Include(item => item.Lines)
+            .SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
+        if (invoice is null) return NotFound<SupplierInvoiceDetails>("supplier_invoice_not_found", "The supplier invoice was not found.");
+        try
+        {
+            invoice.ApplyApprovalOutcome(approvalInstanceId, approved, actorId, reason, clock.UtcNow);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Result.Success(ToDetails(invoice));
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return Result.Failure<SupplierInvoiceDetails>(Error.Validation(ex.Code, ex.Message));
+        }
+    }
+
     public async Task<Result<SupplierInvoiceDetails>> PostAsync(Guid id, Guid actorId, CancellationToken ct = default)
     {
         if (!tenantContext.HasTenant) return TenantRequired<SupplierInvoiceDetails>();
@@ -376,18 +395,19 @@ internal sealed class SupplierInvoiceService(
     private async Task<bool> LockPurchaseOrderAsync(Guid purchaseOrderId, CancellationToken ct)
     {
         var tenantId = tenantContext.Current.Value;
-        var locked = await db.PurchaseOrders.FromSqlInterpolated($"SELECT * FROM procurement.purchase_orders WHERE tenant_id = {tenantId} AND id = {purchaseOrderId} FOR UPDATE")
-            .AsNoTracking().SingleOrDefaultAsync(ct).ConfigureAwait(false);
-        return locked is not null;
+        var locked = await db.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM procurement.purchase_orders WHERE tenant_id = {tenantId} AND id = {purchaseOrderId} FOR UPDATE")
+            .SingleOrDefaultAsync(ct).ConfigureAwait(false);
+        return locked != Guid.Empty;
     }
 
     private async Task<bool> LockInvoiceAsync(Guid invoiceId, CancellationToken ct)
     {
         var tenantId = tenantContext.Current.Value;
-        var locked = await db.SupplierInvoices.FromSqlInterpolated(
-                $"SELECT * FROM procurement.supplier_invoices WHERE tenant_id = {tenantId} AND id = {invoiceId} FOR UPDATE")
-            .AsNoTracking().SingleOrDefaultAsync(ct).ConfigureAwait(false);
-        return locked is not null;
+        var locked = await db.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM procurement.supplier_invoices WHERE tenant_id = {tenantId} AND id = {invoiceId} FOR UPDATE")
+            .SingleOrDefaultAsync(ct).ConfigureAwait(false);
+        return locked != Guid.Empty;
     }
 
     private async Task<Result<SupplierInvoiceDetails>> MutateInvoiceAsync(Guid id, Guid actorId,
