@@ -8,6 +8,7 @@ using Construction.Messaging;
 using Construction.Persistence.Tenancy;
 using Construction.Persistence.Interceptors;
 using Construction.Planning.Infrastructure.Persistence;
+using Construction.Platform.Core.Application.Files;
 using Construction.Platform.Infrastructure;
 using Construction.Platform.Infrastructure.Persistence;
 using Construction.Procurement.Infrastructure.Persistence;
@@ -73,7 +74,9 @@ public sealed class GoldenFixture : IAsyncLifetime
                 new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:Default"] = ConnectionAs("app", "app_dev_pw"),
-                    ["ConnectionStrings:OutboxDispatcher"] = ConnectionAs("cc_outbox_dispatcher", "dispatcher_dev_pw")
+                    ["ConnectionStrings:OutboxDispatcher"] = ConnectionAs("cc_outbox_dispatcher", "dispatcher_dev_pw"),
+                    ["CoreApi:BaseAddress"] = "http://localhost",
+                    ["Logging:LogLevel:Default"] = "Error"
                 }));
 
             // The API host does not dispatch events. The Worker's registrations (consumer registry and
@@ -94,6 +97,13 @@ public sealed class GoldenFixture : IAsyncLifetime
                 services.AddSingleton<IProcessedEventStore>(_ => new DbProcessedEventStore(
                     _ => Task.FromResult<DbConnection>(new NpgsqlConnection(ConnectionAs("app", "app_dev_pw"))),
                     transactionBegun: SingleContextTransactionGuardInterceptor.ForgetPreviousOwner));
+                services.AddHttpClient("procurement.core_party_api")
+                    .ConfigurePrimaryHttpMessageHandler(sp =>
+                        sp.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>() is Microsoft.AspNetCore.TestHost.TestServer ts
+                            ? ts.CreateHandler()
+                            : new HttpClientHandler());
+                services.RemoveAll<IFileScanner>();
+                services.AddSingleton<IFileScanner, TestCleanFileScanner>();
             });
         });
 
@@ -169,6 +179,12 @@ public sealed class GoldenFixture : IAsyncLifetime
         }
 
         throw new FileNotFoundException($"Could not find {relativePath} above the test output folder.");
+    }
+
+    private sealed class TestCleanFileScanner : IFileScanner
+    {
+        public Task<ScanResult> ScanAsync(Stream content, string detectedContentType, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ScanResult(ScanVerdict.Clean, detectedContentType, null));
     }
 }
 
