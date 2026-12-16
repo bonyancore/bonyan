@@ -29,13 +29,13 @@ import {
 } from "./api";
 import { workPackageKeys } from "./keys";
 
-export function useProjectWorkPackages(projectId: string | undefined) {
+export function useProjectWorkPackages(projectId: string | undefined, enabled = true) {
   const { user } = useAuth();
   const tenantId = user?.tenantId;
   return useQuery({
     queryKey: workPackageKeys.list(tenantId, projectId ?? ""),
     queryFn: ({ signal }) => listWorkPackages({ projectId: projectId! } as never, signal),
-    enabled: Boolean(tenantId && projectId),
+    enabled: Boolean(tenantId && projectId && enabled),
   });
 }
 

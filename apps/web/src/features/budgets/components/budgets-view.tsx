@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Calculator } from "lucide-react";
 import { Card, Overline } from "@/components/ui/card";
@@ -9,8 +10,10 @@ import { InfoBanner } from "@/components/ui/info-banner";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useActiveProject } from "@/features/projects/active-project";
-import { useCan } from "@/features/authorization/hooks/use-can";
+import { useCan, useCanTenant } from "@/features/authorization/hooks/use-can";
 import { PERMISSIONS } from "@/features/authorization";
+import { useProjectWorkPackages } from "@/features/work-packages/queries";
+import { listCostCodes } from "@/features/cost-codes/api";
 import { useBudget, useBudgets } from "../queries";
 import { formatCurrency } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
@@ -23,10 +26,36 @@ export function BudgetsView() {
   const numerals = user?.numerals ?? null;
   const { activeProjectId } = useActiveProject();
   const canView = useCan(PERMISSIONS.COST_BUDGET_VIEW);
+  const canViewWorkPackages = useCan("core.work_package.view");
+  const canViewCostCodes = useCanTenant("core.cost_code.view");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const budgetsQuery = useBudgets(activeProjectId ?? undefined);
   const detailQuery = useBudget(selectedId ?? undefined);
+  const workPackagesQuery = useProjectWorkPackages(activeProjectId ?? undefined, canViewWorkPackages);
+  const costCodesQuery = useQuery({
+    queryKey: ["tenant", user?.tenantId ?? "anonymous", "core", "cost-codes", "picker"],
+    queryFn: ({ signal }) => listCostCodes(undefined, signal),
+    enabled: Boolean(user?.tenantId && canViewCostCodes),
+  });
+
+  const workPackageLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const wp of workPackagesQuery.data?.data?.items ?? []) {
+      const name = locale === "ar" ? wp.nameAr : wp.nameEn || wp.nameAr;
+      labels.set(wp.id, `${wp.code} — ${name}`);
+    }
+    return labels;
+  }, [workPackagesQuery.data, locale]);
+
+  const costCodeLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const cc of costCodesQuery.data?.data ?? []) {
+      const name = locale === "ar" ? cc.nameAr : cc.nameEn || cc.nameAr;
+      labels.set(cc.id, `${cc.code} — ${name}`);
+    }
+    return labels;
+  }, [costCodesQuery.data, locale]);
 
   if (!canView) {
     return (
@@ -141,8 +170,14 @@ export function BudgetsView() {
                     <tbody>
                       {detailQuery.data.lines.map((line) => (
                         <tr key={line.id} className="border-b border-border last:border-0">
-                          <td className="px-3 py-2 font-mono text-caption">{line.workPackageId}</td>
-                          <td className="px-3 py-2 font-mono text-caption">{line.costCodeId}</td>
+                          <td className="px-3 py-2 text-caption">
+                            {workPackageLabels.get(line.workPackageId) ??
+                              (workPackagesQuery.isLoading ? "…" : line.workPackageId)}
+                          </td>
+                          <td className="px-3 py-2 text-caption">
+                            {costCodeLabels.get(line.costCodeId) ??
+                              (costCodesQuery.isLoading ? "…" : line.costCodeId)}
+                          </td>
                           {[line.material, line.labour, line.subcontract, line.equipment, line.other, line.totalAmount].map(
                             (amount, idx) => (
                               <td key={idx} className="num px-3 py-2">
