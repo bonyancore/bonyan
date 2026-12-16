@@ -17,8 +17,9 @@ import { formatCurrency, formatDateValue } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { ApiError } from "@/lib/api/client";
 import type { PurchaseOrder } from "../api";
-import { canCancel, canIssue, canSubmit, currentVersion, etagFor, pendingVersion } from "../model";
-import { usePurchaseOrder, useSubmitPurchaseOrder, useIssuePurchaseOrder, useCancelPurchaseOrder } from "../queries";
+import { canAmend, canCancel, canIssue, canReplaceAmendment, canSubmit, currentVersion, etagFor, pendingVersion } from "../model";
+import { usePurchaseOrder, useSubmitPurchaseOrder, useIssuePurchaseOrder, useCancelPurchaseOrder, useCreatePurchaseOrderAmendment } from "../queries";
+import { PurchaseOrderAmendmentPanel } from "./purchase-order-amendment-panel";
 import {
   budgetDecisionLabelKey,
   budgetDecisionTone,
@@ -41,15 +42,19 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [amendOpen, setAmendOpen] = useState(false);
+  const [amendReason, setAmendReason] = useState("");
   const [actionError, setActionError] = useState<unknown>(null);
 
   const projectId = order?.projectId ?? "";
   const submitMutation = useSubmitPurchaseOrder(projectId);
   const issueMutation = useIssuePurchaseOrder(projectId);
   const cancelMutation = useCancelPurchaseOrder(projectId);
+  const amendMutation = useCreatePurchaseOrderAmendment(projectId);
 
   const canSubmitPermission = can(PERMISSIONS.PROCUREMENT_PO_CREATE);
   const canIssuePermission = can(PERMISSIONS.PROCUREMENT_PO_ISSUE);
+  const canAmendPermission = can(PERMISSIONS.PROCUREMENT_PO_AMEND);
   const canCancelPermission = can(PERMISSIONS.PROCUREMENT_PO_CANCEL);
 
   const ver = order ? currentVersion(order) : undefined;
@@ -125,6 +130,18 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
         </Card>
       ) : null}
 
+      {pend ? (
+        <PurchaseOrderAmendmentPanel
+          order={order}
+          current={ver}
+          pending={pend}
+          canEdit={canAmendPermission && canReplaceAmendment(order)}
+          numerals={numerals}
+          onError={(err) => setActionError(err)}
+          onSaved={() => setActionError(null)}
+        />
+      ) : null}
+
       <Card className="space-y-3 p-5">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -187,6 +204,11 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
               {issueMutation.isPending ? t("issuing") : t("issue")}
             </Button>
           ) : null}
+          {canAmendPermission && canAmend(order) ? (
+            <Button variant="outline" size="sm" onClick={() => setAmendOpen(true)}>
+              {t("amendOrder")}
+            </Button>
+          ) : null}
           {canCancelPermission && canCancel(order) ? (
             <Button variant="outline" size="sm" onClick={() => setCancelOpen(true)}>
               {t("cancelOrder")}
@@ -214,6 +236,18 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
             <Chip tone={budgetDecisionTone(ver.budgetDecision)}>{t(budgetDecisionLabelKey(ver.budgetDecision))}</Chip>
           </Card>
         </div>
+      ) : null}
+
+      {pend ? (
+        <PurchaseOrderAmendmentPanel
+          order={order}
+          current={ver}
+          pending={pend}
+          canEdit={canAmendPermission && canReplaceAmendment(order)}
+          numerals={numerals}
+          onError={(err) => setActionError(err)}
+          onSaved={() => setActionError(null)}
+        />
       ) : null}
 
       {ver ? (
@@ -288,6 +322,18 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
         </Card>
       ) : null}
 
+      {pend ? (
+        <PurchaseOrderAmendmentPanel
+          order={order}
+          current={ver}
+          pending={pend}
+          canEdit={canAmendPermission && canReplaceAmendment(order)}
+          numerals={numerals}
+          onError={(err) => setActionError(err)}
+          onSaved={() => setActionError(null)}
+        />
+      ) : null}
+
       <Card className="space-y-3 p-5">
         <h2 className="text-h2 text-foreground">{t("versionsTitle")}</h2>
         <ol className="space-y-2">
@@ -305,6 +351,31 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
           <p className="text-caption text-muted-foreground">{t("pendingVersionHint")}</p>
         ) : null}
       </Card>
+
+      <ConfirmDialog
+        open={amendOpen}
+        onOpenChange={setAmendOpen}
+        title={t("amendTitle")}
+        confirmLabel={amendMutation.isPending ? t("amending") : t("confirmAmend")}
+        cancelLabel={t("cancel")}
+        loading={amendMutation.isPending}
+        disabled={!amendReason.trim()}
+        onConfirm={() =>
+          handle(async () => {
+            await amendMutation.mutateAsync({
+              id: order.id,
+              body: { changeReason: amendReason.trim() },
+              ifMatch: etagFor(order.rowVersion),
+            });
+            setAmendOpen(false);
+            setAmendReason("");
+          })
+        }
+      >
+        <Field id="amend-reason" label={t("amendmentReason")} required>
+          <Textarea id="amend-reason" value={amendReason} onChange={(e) => setAmendReason(e.target.value)} />
+        </Field>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={cancelOpen}

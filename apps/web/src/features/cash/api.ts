@@ -1,3 +1,4 @@
+import { apiRequest } from "@/lib/api/client";
 import { openapiRequest } from "@/lib/api/openapi";
 
 export interface Receivable {
@@ -96,4 +97,26 @@ export function markPayablePaid(id: string, paidDate: string, paidAmountBase: nu
     body: { paidDate, paidAmountBase } as never,
     signal,
   });
+}
+
+export interface PayablePlanAuditEntry {
+  id: string;
+  action: string;
+  priority: number;
+  proposedPayDate: string | null;
+  plannedPayDate: string | null;
+  reason: string | null;
+  actorId: string;
+  createdAt: string;
+}
+
+export async function getPayableHistory(
+  id: string,
+  signal?: AbortSignal,
+): Promise<PayablePlanAuditEntry[]> {
+  const res = await apiRequest<PayablePlanAuditEntry[]>(
+    `/api/v1/cash/payables/${id}/history`,
+    { signal },
+  );
+  return res.data ?? [];
 }

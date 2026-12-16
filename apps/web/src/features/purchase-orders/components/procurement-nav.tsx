@@ -11,7 +11,12 @@ export function ProcurementNav() {
       label={t("tabsLabel")}
       items={[
         { href: "/procurement", label: t("tabOverview"), exact: true },
+        { href: "/procurement/rfqs", label: t("tabRfqs") },
         { href: "/procurement/purchase-orders", label: t("tabPurchaseOrders") },
+        { href: "/procurement/goods-receipts", label: t("tabGoodsReceipts") },
+        { href: "/procurement/supplier-invoices", label: t("tabSupplierInvoices") },
+        { href: "/procurement/payment-batches", label: t("tabPaymentBatches") },
+        { href: "/procurement/suppliers", label: t("tabSuppliers") },
       ]}
     />
   );
