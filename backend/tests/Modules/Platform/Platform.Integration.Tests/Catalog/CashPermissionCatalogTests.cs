@@ -6,9 +6,8 @@ using Xunit;
 namespace Construction.Platform.Integration.Tests.Catalog;
 
 /// <summary>
-/// CSH-201: verifies the Cash permission catalogue. The Spec 10 §10 codes and the legacy
-/// Cash codes already granted on main must coexist, because PR #129 must not remove an
-/// existing permission or an existing role grant.
+/// CSH-201: verifies the Cash permission catalogue. The Cash codes from main stay with their
+/// main role grants, and the three Spec 10 §10 codes sit next to them.
 /// </summary>
 public sealed class CashPermissionCatalogTests
 {
@@ -38,7 +37,7 @@ public sealed class CashPermissionCatalogTests
     }
 
     [Fact]
-    public void LegacyCashPermissions_AreStillInCatalog()
+    public void MainCashPermissions_AreStillInCatalog()
     {
         foreach (var code in LegacyCodes)
         {
@@ -63,18 +62,21 @@ public sealed class CashPermissionCatalogTests
 
         var map = ByRole();
 
+        // Main rule (Spec 01 §2): tenant_admin has no Cash business-data grant.
+        Assert.Empty(map["tenant_admin"]);
         Assert.Empty(map["cost_qs_engineer"]);
 
-        // finance_controller keeps every legacy code and gains every Spec 10 code.
-        Assert.Equal(AllCashCodes.OrderBy(x => x, StringComparer.Ordinal), map["finance_controller"]);
-
-        // tenant_admin keeps the main grants (view + legacy write) and gets no Spec 10 write code.
+        // finance_controller keeps every main Cash grant and gains the three new Spec 10 codes.
         Assert.Equal(
             [
-                "cash.forecast.view", "cash.payable.create", "cash.payable.update", "cash.payable.view",
-                "cash.receivable.create", "cash.receivable.update", "cash.receivable.view"
+                "cash.forecast.view", "cash.payable.plan", "cash.payable.propose", "cash.payable.update",
+                "cash.payable.view", "cash.receivable.create", "cash.receivable.manage",
+                "cash.receivable.update", "cash.receivable.view"
             ],
-            map["tenant_admin"]);
+            map["finance_controller"]);
+
+        // Main withholds cash.payable.create from every role on purpose.
+        Assert.DoesNotContain("cash.payable.create", map.Values.SelectMany(x => x));
 
         Assert.Equal(
             ["cash.forecast.view", "cash.payable.view", "cash.receivable.view"],
@@ -82,15 +84,12 @@ public sealed class CashPermissionCatalogTests
         Assert.Equal(
             ["cash.forecast.view", "cash.payable.view", "cash.receivable.view"],
             map["project_manager"]);
-
-        // contracts_manager keeps the main view code and gains the Spec 10 forecast view.
         Assert.Equal(
             ["cash.forecast.view", "cash.receivable.view"],
             map["contracts_manager"]);
 
-        Assert.Equal(
-            ["cash.payable.propose", "cash.payable.view"],
-            map["procurement_officer"]);
+        // Main withholds cash.payable.view from procurement_officer; the new propose code is granted.
+        Assert.Equal(["cash.payable.propose"], map["procurement_officer"]);
 
         foreach (var role in new[] { "foreman", "superintendent", "document_controller", "qa_qc_engineer", "safety_officer", "estimator" })
         {
@@ -120,8 +119,9 @@ public sealed class CashPermissionCatalogTests
         Assert.Contains("contracts_manager", grantSql);
         Assert.DoesNotContain("cost_qs_engineer", grantSql);
         Assert.DoesNotContain("foreman", grantSql);
+        Assert.DoesNotContain("tenant_admin", grantSql);
 
-        // The align migration must not drop the legacy codes or their grants.
+        // The align migration must not mention the legacy codes, so it cannot drop them.
         foreach (var code in LegacyCodes)
         {
             Assert.DoesNotContain(code, permissionSql);
@@ -141,9 +141,15 @@ public sealed class CashPermissionCatalogTests
         foreach (var code in LegacyCodes)
         {
             Assert.Contains(code, permissionSql);
+        }
+
+        // Main gives cash.payable.create no default role, so it has no grant row.
+        foreach (var code in LegacyCodes.Where(code => code != "cash.payable.create"))
+        {
             Assert.Contains(code, grantSql);
         }
 
-        Assert.Contains("tenant_admin", grantSql);
+        Assert.DoesNotContain("cash.payable.create", grantSql);
+        Assert.Contains("finance_controller", grantSql);
     }
 }
