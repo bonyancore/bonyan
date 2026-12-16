@@ -1,3 +1,5 @@
+using System.Text;
+using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -7,44 +9,99 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Construction.Platform.Infrastructure.Persistence.Migrations;
 
 /// <summary>
-/// CSH-201: keeps the original migration id <c>20261215100000_AddCashPermissions</c> in the
-/// migration history, but only removes the legacy Cash write codes
-/// (receivable.create/update, payable.create/update) and their role grants.
-/// The Spec 10 §10 codes are seeded by <see cref="AddCashPermissions"/> and
-/// <see cref="AlignCashSpecPermissions"/>; this migration seeds nothing, so it is idempotent
-/// and safe in both the fresh-database and already-migrated cases.
+/// Seeds the seven Cash permission codes (Spec 10 §2/§6), marks them project-scoped,
+/// and grants them to the system roles defined by the role matrix.
+/// tenant_admin and cost_qs_engineer receive no Cash access in R1.
 /// </summary>
 [DbContext(typeof(PlatformDbContext))]
 [Migration("20261215100000_AddCashPermissions")]
-public partial class AddCashPermissionsLegacyCleanup : Migration
+public partial class AddCashPermissionsLegacySeed : Migration
 {
-    private static readonly string[] LegacyCashCodes =
+    private static readonly IReadOnlySet<string> CashCodes = new HashSet<string>(
     [
+        "cash.receivable.view",
         "cash.receivable.create",
         "cash.receivable.update",
+        "cash.payable.view",
         "cash.payable.create",
-        "cash.payable.update"
-    ];
+        "cash.payable.update",
+        "cash.forecast.view"
+    ], StringComparer.Ordinal);
+
+    private static readonly IReadOnlyList<PermissionCatalogSeed> CashCatalog = ModulePermissionCatalog.Catalog
+        .Where(permission => CashCodes.Contains(permission.Code))
+        .ToArray();
 
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        var legacyCodes = string.Join(", ", LegacyCashCodes.Select(code => $"'{Sql(code)}'"));
+        migrationBuilder.Sql(BuildPermissionSql());
+        migrationBuilder.Sql(BuildSystemRoleGrantsSql());
+    }
+
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        var permissionCodes = string.Join(", ", CashCodes.Select(code => $"'{Sql(code)}'"));
         migrationBuilder.Sql($"""
             DELETE FROM platform.role_permissions rp
             USING platform.permissions p
-            WHERE rp.permission_id = p.id AND p.code IN ({legacyCodes});
+            WHERE rp.permission_id = p.id AND p.code IN ({permissionCodes});
 
-            DELETE FROM platform.permissions WHERE code IN ({legacyCodes});
+            DELETE FROM platform.permissions WHERE code IN ({permissionCodes});
             """);
     }
 
-    /// <summary>
-    /// The removed legacy codes are not restored on rollback: the catalogue no longer declares
-    /// them, so re-inserting them would contradict <see cref="ModulePermissionCatalog"/>.
-    /// </summary>
-    protected override void Down(MigrationBuilder migrationBuilder)
+    private static string BuildPermissionSql()
     {
+        var sb = new StringBuilder();
+        sb.AppendLine("INSERT INTO platform.permissions (id, code, module, resource, action, name_ar, name_en, description, is_amount_limited, is_project_scoped, is_sensitive, min_plan, release, deprecated_at, created_at)");
+        sb.AppendLine("VALUES");
+        for (var index = 0; index < CashCatalog.Count; index++)
+        {
+            var permission = CashCatalog[index];
+            var comma = index < CashCatalog.Count - 1 ? "," : string.Empty;
+            sb.AppendLine(
+                $"    (gen_random_uuid(), '{Sql(permission.Code)}', '{Sql(permission.Module)}', '{Sql(permission.Resource)}', '{Sql(permission.Action)}', '{Sql(permission.NameAr)}', '{Sql(permission.NameEn)}', '{Sql(permission.Description)}', {Bool(permission.IsAmountLimited)}, {Bool(permission.IsProjectScoped)}, {Bool(permission.IsSensitive)}, '{Sql(permission.MinPlan)}', '{Sql(permission.Release)}', NULL, now()){comma}");
+        }
+
+        sb.AppendLine("ON CONFLICT (code) DO UPDATE SET module = EXCLUDED.module, resource = EXCLUDED.resource, action = EXCLUDED.action, name_ar = EXCLUDED.name_ar, name_en = EXCLUDED.name_en, description = EXCLUDED.description, is_amount_limited = EXCLUDED.is_amount_limited, is_project_scoped = EXCLUDED.is_project_scoped, is_sensitive = EXCLUDED.is_sensitive, min_plan = EXCLUDED.min_plan, release = EXCLUDED.release;");
+        return sb.ToString();
+    }
+
+    private static string BuildSystemRoleGrantsSql()
+    {
+        var moduleTemplates = ModulePermissionCatalog.ApplyDefaultRoleGrants(
+            MasterRoleTemplates.All,
+            CashCodes);
+        var pairs = moduleTemplates
+            .SelectMany(role => role.Grants
+                .Where(grant => CashCodes.Contains(grant.PermissionCode))
+                .Select(grant => (role.Code, grant.PermissionCode, grant.FieldScope)))
+            .ToArray();
+
+        if (pairs.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder();
+        sb.AppendLine("INSERT INTO platform.role_permissions (id, tenant_id, role_id, permission_id, field_scope, created_at)");
+        sb.AppendLine("SELECT gen_random_uuid(), r.tenant_id, r.id, p.id, v.field_scope, now()");
+        sb.AppendLine("FROM (VALUES");
+        for (var index = 0; index < pairs.Length; index++)
+        {
+            var (roleCode, permissionCode, fieldScope) = pairs[index];
+            var comma = index < pairs.Length - 1 ? "," : string.Empty;
+            sb.AppendLine(
+                $"    ('{Sql(roleCode)}', '{Sql(permissionCode)}', '{Sql(fieldScope.ToDbValue())}'){comma}");
+        }
+
+        sb.AppendLine(") AS v(role_code, permission_code, field_scope)");
+        sb.AppendLine("JOIN platform.roles r ON r.code = v.role_code AND r.kind = 'system'");
+        sb.AppendLine("JOIN platform.permissions p ON p.code = v.permission_code");
+        sb.AppendLine("ON CONFLICT (tenant_id, role_id, permission_id) DO NOTHING;");
+        return sb.ToString();
     }
 
     private static string Sql(string value) => value.Replace("'", "''", StringComparison.Ordinal);
+    private static string Bool(bool value) => value ? "true" : "false";
 }

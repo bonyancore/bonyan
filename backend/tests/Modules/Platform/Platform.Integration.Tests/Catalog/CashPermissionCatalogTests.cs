@@ -6,21 +6,31 @@ using Xunit;
 namespace Construction.Platform.Integration.Tests.Catalog;
 
 /// <summary>
-/// CSH-201: verifies the Cash permission catalogue and Spec 10 §10 role matrix.
+/// CSH-201: verifies the Cash permission catalogue. The Spec 10 §10 codes and the legacy
+/// Cash codes already granted on main must coexist, because PR #129 must not remove an
+/// existing permission or an existing role grant.
 /// </summary>
 public sealed class CashPermissionCatalogTests
 {
-    private static readonly string[] CashCodes =
+    private static readonly string[] SpecCodes =
     [
         "cash.receivable.view", "cash.receivable.manage",
         "cash.payable.view", "cash.payable.plan", "cash.payable.propose",
         "cash.forecast.view"
     ];
 
+    private static readonly string[] LegacyCodes =
+    [
+        "cash.receivable.create", "cash.receivable.update",
+        "cash.payable.create", "cash.payable.update"
+    ];
+
+    private static readonly string[] AllCashCodes = [.. SpecCodes, .. LegacyCodes];
+
     [Fact]
-    public void AllCashPermissions_AreInCatalog_AndProjectScoped()
+    public void SpecCashPermissions_AreInCatalog_AndProjectScoped()
     {
-        foreach (var code in CashCodes)
+        foreach (var code in SpecCodes)
         {
             var permission = ModulePermissionCatalog.Catalog.Single(p => p.Code == code);
             Assert.True(permission.IsProjectScoped, $"{code} must be project-scoped.");
@@ -28,40 +38,60 @@ public sealed class CashPermissionCatalogTests
     }
 
     [Fact]
-    public void RoleMatrix_Matches_Spec10Section10()
+    public void LegacyCashPermissions_AreStillInCatalog()
+    {
+        foreach (var code in LegacyCodes)
+        {
+            var matches = ModulePermissionCatalog.Catalog.Where(p => p.Code == code).ToArray();
+            Assert.True(matches.Length == 1, $"{code} must stay in the catalogue exactly once.");
+            Assert.Equal("cash", matches[0].Module);
+        }
+    }
+
+    [Fact]
+    public void RoleMatrix_KeepsMainGrants_AndAddsSpec10Grants()
     {
         var grants = ModulePermissionCatalog.ApplyDefaultRoleGrants(
             MasterRoleTemplates.All,
-            new HashSet<string>(CashCodes, StringComparer.Ordinal));
+            new HashSet<string>(AllCashCodes, StringComparer.Ordinal));
 
         Dictionary<string, string[]> ByRole() => grants.ToDictionary(
             r => r.Code,
-            r => r.Grants.Where(g => CashCodes.Contains(g.PermissionCode))
+            r => r.Grants.Where(g => AllCashCodes.Contains(g.PermissionCode))
                 .Select(g => g.PermissionCode).OrderBy(x => x, StringComparer.Ordinal).ToArray(),
             StringComparer.Ordinal);
 
         var map = ByRole();
 
         Assert.Empty(map["cost_qs_engineer"]);
-        Assert.Empty(map["tenant_admin"]);
+
+        // finance_controller keeps every legacy code and gains every Spec 10 code.
+        Assert.Equal(AllCashCodes.OrderBy(x => x, StringComparer.Ordinal), map["finance_controller"]);
+
+        // tenant_admin keeps the main grants (view + legacy write) and gets no Spec 10 write code.
         Assert.Equal(
             [
-                "cash.forecast.view", "cash.payable.plan", "cash.payable.propose", "cash.payable.view",
-                "cash.receivable.manage", "cash.receivable.view"
+                "cash.forecast.view", "cash.payable.create", "cash.payable.update", "cash.payable.view",
+                "cash.receivable.create", "cash.receivable.update", "cash.receivable.view"
             ],
-            map["finance_controller"]);
+            map["tenant_admin"]);
+
         Assert.Equal(
             ["cash.forecast.view", "cash.payable.view", "cash.receivable.view"],
             map["owner_executive"]);
         Assert.Equal(
             ["cash.forecast.view", "cash.payable.view", "cash.receivable.view"],
             map["project_manager"]);
+
+        // contracts_manager keeps the main view code and gains the Spec 10 forecast view.
         Assert.Equal(
             ["cash.forecast.view", "cash.receivable.view"],
             map["contracts_manager"]);
+
         Assert.Equal(
             ["cash.payable.propose", "cash.payable.view"],
             map["procurement_officer"]);
+
         foreach (var role in new[] { "foreman", "superintendent", "document_controller", "qa_qc_engineer", "safety_officer", "estimator" })
         {
             Assert.Empty(map[role]);
@@ -69,7 +99,7 @@ public sealed class CashPermissionCatalogTests
     }
 
     [Fact]
-    public void MigrationSql_Contains_ProjectScoped_Flag_And_Expected_Grants()
+    public void AlignMigration_SeedsSpecCodes_AndDeletesNothing()
     {
         var permissionSql = (string)typeof(AlignCashSpecPermissions)
             .GetMethod("BuildPermissionSql", BindingFlags.NonPublic | BindingFlags.Static)!
@@ -78,18 +108,42 @@ public sealed class CashPermissionCatalogTests
             .GetMethod("BuildSystemRoleGrantsSql", BindingFlags.NonPublic | BindingFlags.Static)!
             .Invoke(null, null)!;
 
-        foreach (var code in CashCodes)
+        foreach (var code in SpecCodes)
         {
             Assert.Contains(code, permissionSql);
             Assert.Contains(code, grantSql);
-            Assert.Contains(", true,", permissionSql); // is_project_scoped rendered as boolean true
         }
 
+        Assert.Contains(", true,", permissionSql); // is_project_scoped rendered as boolean true
         Assert.Contains("finance_controller", grantSql);
         Assert.Contains("procurement_officer", grantSql);
         Assert.Contains("contracts_manager", grantSql);
-        Assert.DoesNotContain("tenant_admin", grantSql);
         Assert.DoesNotContain("cost_qs_engineer", grantSql);
         Assert.DoesNotContain("foreman", grantSql);
+
+        // The align migration must not drop the legacy codes or their grants.
+        foreach (var code in LegacyCodes)
+        {
+            Assert.DoesNotContain(code, permissionSql);
+        }
+    }
+
+    [Fact]
+    public void LegacySeedMigration_StillSeedsTheMainCashCodes()
+    {
+        var permissionSql = (string)typeof(AddCashPermissionsLegacySeed)
+            .GetMethod("BuildPermissionSql", BindingFlags.NonPublic | BindingFlags.Static)!
+            .Invoke(null, null)!;
+        var grantSql = (string)typeof(AddCashPermissionsLegacySeed)
+            .GetMethod("BuildSystemRoleGrantsSql", BindingFlags.NonPublic | BindingFlags.Static)!
+            .Invoke(null, null)!;
+
+        foreach (var code in LegacyCodes)
+        {
+            Assert.Contains(code, permissionSql);
+            Assert.Contains(code, grantSql);
+        }
+
+        Assert.Contains("tenant_admin", grantSql);
     }
 }

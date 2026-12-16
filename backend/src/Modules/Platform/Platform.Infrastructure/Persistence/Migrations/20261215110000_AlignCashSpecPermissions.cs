@@ -9,11 +9,11 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Construction.Platform.Infrastructure.Persistence.Migrations;
 
 /// <summary>
-/// CSH-201: aligns the Cash catalogue with Spec 10 §10 permission names
-/// (receivable.manage, payable.plan, payable.propose) and removes the earlier
-/// legacy write codes (receivable.create/update, payable.create/update).
-/// Idempotent and safe to run after <see cref="AddCashPermissions"/> and
-/// <see cref="AddCashPermissionsLegacyCleanup"/>.
+/// CSH-201: adds the Cash catalogue codes of Spec 10 §10 (receivable.manage,
+/// payable.plan, payable.propose) next to the codes already seeded by
+/// <see cref="AddCashPermissions"/> and <see cref="AddCashPermissionsLegacySeed"/>.
+/// The legacy write codes (receivable.create/update, payable.create/update) are kept,
+/// so their existing grants keep working. Idempotent and safe to run again.
 /// </summary>
 [DbContext(typeof(PlatformDbContext))]
 [Migration("20261215110000_AlignCashSpecPermissions")]
@@ -29,28 +29,12 @@ public partial class AlignCashSpecPermissions : Migration
         "cash.forecast.view"
     ], StringComparer.Ordinal);
 
-    private static readonly string[] LegacyCashCodes =
-    [
-        "cash.receivable.create",
-        "cash.receivable.update",
-        "cash.payable.create",
-        "cash.payable.update"
-    ];
-
     private static readonly IReadOnlyList<PermissionCatalogSeed> CashCatalog = ModulePermissionCatalog.Catalog
         .Where(permission => CashCodes.Contains(permission.Code))
         .ToArray();
 
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        var legacyCodes = string.Join(", ", LegacyCashCodes.Select(code => $"'{Sql(code)}'"));
-        migrationBuilder.Sql($"""
-            DELETE FROM platform.role_permissions rp
-            USING platform.permissions p
-            WHERE rp.permission_id = p.id AND p.code IN ({legacyCodes});
-
-            DELETE FROM platform.permissions WHERE code IN ({legacyCodes});
-            """);
         migrationBuilder.Sql(BuildPermissionSql());
         migrationBuilder.Sql(BuildSystemRoleGrantsSql());
     }

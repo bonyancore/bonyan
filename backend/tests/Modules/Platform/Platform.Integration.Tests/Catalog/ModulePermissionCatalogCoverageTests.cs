@@ -33,7 +33,7 @@ public sealed class ModulePermissionCatalogCoverageTests
         typeof(AddProcurementDocumentPermissions),
         typeof(SeedBudgetViewAmountsPermission),
         typeof(AddCashPermissions),
-        typeof(AddCashPermissionsLegacyCleanup),
+        typeof(AddCashPermissionsLegacySeed),
         typeof(AlignCashSpecPermissions)
     ];
 

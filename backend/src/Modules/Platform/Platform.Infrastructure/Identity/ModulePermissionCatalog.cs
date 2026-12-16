@@ -98,13 +98,19 @@ public static class ModulePermissionCatalog
             ["cost.period.close"] = ["tenant_admin", "project_manager", "finance_controller"],
             ["cost.period.reopen"] = ["tenant_admin", "finance_controller"],
             ["cost.ledger.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
-            // Spec 10 §10 permission matrix. tenant_admin and cost_qs_engineer have no Cash access in R1.
-            ["cash.receivable.view"] = ["finance_controller", "owner_executive", "project_manager", "contracts_manager"],
+            // Spec 10 §10 permission matrix, plus the legacy Cash codes already granted on main.
+            // The legacy write codes stay so existing grants keep working; tenant_admin keeps them
+            // and keeps no Spec 10 write code. cost_qs_engineer has no Cash access in R1.
+            ["cash.receivable.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "contracts_manager"],
+            ["cash.receivable.create"] = ["tenant_admin", "finance_controller"],
+            ["cash.receivable.update"] = ["tenant_admin", "finance_controller"],
             ["cash.receivable.manage"] = ["finance_controller"],
-            ["cash.payable.view"] = ["finance_controller", "owner_executive", "project_manager", "procurement_officer"],
+            ["cash.payable.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "procurement_officer"],
+            ["cash.payable.create"] = ["tenant_admin", "finance_controller"],
+            ["cash.payable.update"] = ["tenant_admin", "finance_controller"],
             ["cash.payable.plan"] = ["finance_controller"],
             ["cash.payable.propose"] = ["finance_controller", "procurement_officer"],
-            ["cash.forecast.view"] = ["finance_controller", "owner_executive", "project_manager", "contracts_manager"]
+            ["cash.forecast.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "contracts_manager"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -327,6 +333,12 @@ public static class ModulePermissionCatalog
             "عرض الذمم المدينة النقدية", "View Cash Receivables", "View project cash receivables",
             IsProjectScoped: true),
         new(
+            "cash.receivable.create", "cash", "receivable", "create",
+            "إنشاء مستحق", "Create Receivables", "Create cash receivable entries"),
+        new(
+            "cash.receivable.update", "cash", "receivable", "update",
+            "تحديث مستحق", "Update Receivables", "Update cash receivable status"),
+        new(
             "cash.receivable.manage", "cash", "receivable", "manage",
             "إدارة الذمم المدينة النقدية", "Manage Cash Receivables", "Create, update and cancel manual cash receivables",
             IsProjectScoped: true),
@@ -334,6 +346,12 @@ public static class ModulePermissionCatalog
             "cash.payable.view", "cash", "payable", "view",
             "عرض الذمم الدائنة النقدية", "View Cash Payables", "View project cash payables",
             IsProjectScoped: true),
+        new(
+            "cash.payable.create", "cash", "payable", "create",
+            "إنشاء مدفوع", "Create Payables", "Create cash payable entries"),
+        new(
+            "cash.payable.update", "cash", "payable", "update",
+            "تحديث مدفوع", "Update Payables", "Update cash payable status"),
         new(
             "cash.payable.plan", "cash", "payable", "plan",
             "تخطيط الدفعات النقدية", "Plan Cash Payables", "Set effective payment priority and planned pay date",
