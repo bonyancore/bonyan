@@ -63,7 +63,7 @@ function renderApp(node: React.ReactNode, locale: "ar" | "en" = "en") {
 }
 
 const request = (overrides: Partial<PurchaseRequestDetails> = {}): PurchaseRequestDetails => ({
-  id: "pr-1",
+  id: "purchase-request-1",
   prNumber: "PR-0087",
   projectId: "proj-1",
   status: "draft",
@@ -100,7 +100,7 @@ describe("Purchase Request detail", () => {
     mockState.detailLoading = false;
     mockState.detail = request();
 
-    const html = renderApp(<PurchaseRequestDetail requestId="pr-1" />, "en");
+    const html = renderApp(<PurchaseRequestDetail requestId="purchase-request-1" />, "en");
     expect(html).toContain("PR-0087");
     expect(html).toContain("Draft");
     expect(html).toContain("Urgent");
@@ -114,25 +114,25 @@ describe("Purchase Request detail", () => {
       "procurement.purchase_request.create",
     ];
     mockState.detail = request({ status: "draft" });
-    const draftHtml = renderApp(<PurchaseRequestDetail requestId="pr-1" />, "en");
+    const draftHtml = renderApp(<PurchaseRequestDetail requestId="purchase-request-1" />, "en");
     expect(draftHtml).toContain("Submit for approval");
 
     mockState.detail = request({ status: "submitted" });
-    const submittedHtml = renderApp(<PurchaseRequestDetail requestId="pr-1" />, "en");
+    const submittedHtml = renderApp(<PurchaseRequestDetail requestId="purchase-request-1" />, "en");
     expect(submittedHtml).not.toContain("Submit for approval");
   });
 
   it("hides submit without create permission", () => {
     mockState.permissions = ["procurement.purchase_request.view"];
     mockState.detail = request({ status: "draft" });
-    const html = renderApp(<PurchaseRequestDetail requestId="pr-1" />, "en");
+    const html = renderApp(<PurchaseRequestDetail requestId="purchase-request-1" />, "en");
     expect(html).not.toContain("Submit for approval");
   });
 
   it("links to the approval instance when one exists", () => {
     mockState.permissions = ["procurement.purchase_request.view"];
     mockState.detail = request({ status: "submitted", approvalInstanceId: "ap-1" });
-    const html = renderApp(<PurchaseRequestDetail requestId="pr-1" />, "en");
+    const html = renderApp(<PurchaseRequestDetail requestId="purchase-request-1" />, "en");
     expect(html).toContain("/system/approvals/instances/ap-1");
   });
 
@@ -155,7 +155,7 @@ describe("Purchase Request detail", () => {
         },
       ],
     });
-    const html = renderApp(<PurchaseRequestDetail requestId="pr-1" />, "en");
+    const html = renderApp(<PurchaseRequestDetail requestId="purchase-request-1" />, "en");
     expect(html).toContain("Pricing not available");
   });
 
@@ -163,7 +163,7 @@ describe("Purchase Request detail", () => {
     mockState.permissions = ["procurement.purchase_request.view"];
     mockState.detail = undefined;
     mockState.detailError = new ApiError(404, { title: "Not found", status: 404 });
-    const html = renderApp(<PurchaseRequestDetail requestId="pr-404" />, "en");
+    const html = renderApp(<PurchaseRequestDetail requestId="purchase-request-404" />, "en");
     expect(html).toContain("Purchase request not found");
   });
 
@@ -171,7 +171,7 @@ describe("Purchase Request detail", () => {
     mockState.permissions = ["procurement.purchase_request.view"];
     mockState.detailError = null;
     mockState.detail = request();
-    const html = renderApp(<PurchaseRequestDetail requestId="pr-1" />, "ar");
+    const html = renderApp(<PurchaseRequestDetail requestId="purchase-request-1" />, "ar");
     expect(html).toContain("PR-0087");
     expect(html).toContain("مسودة");
   });
