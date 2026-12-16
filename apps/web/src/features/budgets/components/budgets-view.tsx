@@ -12,7 +12,7 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { useActiveProject } from "@/features/projects/active-project";
 import { useCan, useCanTenant } from "@/features/authorization/hooks/use-can";
 import { PERMISSIONS } from "@/features/authorization";
-import { useProjectWorkPackages } from "@/features/work-packages/queries";
+import { useAllProjectWorkPackages } from "@/features/work-packages/queries";
 import { listCostCodes } from "@/features/cost-codes/api";
 import { useBudget, useBudgets } from "../queries";
 import { formatCurrency } from "@/lib/format";
@@ -32,7 +32,7 @@ export function BudgetsView() {
 
   const budgetsQuery = useBudgets(activeProjectId ?? undefined);
   const detailQuery = useBudget(selectedId ?? undefined);
-  const workPackagesQuery = useProjectWorkPackages(activeProjectId ?? undefined, canViewWorkPackages);
+  const workPackagesQuery = useAllProjectWorkPackages(activeProjectId ?? undefined, canViewWorkPackages);
   const costCodesQuery = useQuery({
     queryKey: ["tenant", user?.tenantId ?? "anonymous", "core", "cost-codes", "picker"],
     queryFn: ({ signal }) => listCostCodes(undefined, signal),
@@ -41,7 +41,7 @@ export function BudgetsView() {
 
   const workPackageLabels = useMemo(() => {
     const labels = new Map<string, string>();
-    for (const wp of workPackagesQuery.data?.data?.items ?? []) {
+    for (const wp of workPackagesQuery.data ?? []) {
       const name = locale === "ar" ? wp.nameAr : wp.nameEn || wp.nameAr;
       labels.set(wp.id, `${wp.code} — ${name}`);
     }

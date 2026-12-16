@@ -11,6 +11,7 @@ import {
   getTradeTemplate,
   getWorkPackage,
   holdWorkPackage,
+  listAllWorkPackages,
   listTradeTemplates,
   listTrades,
   listWorkPackages,
@@ -29,12 +30,22 @@ import {
 } from "./api";
 import { workPackageKeys } from "./keys";
 
-export function useProjectWorkPackages(projectId: string | undefined, enabled = true) {
+export function useProjectWorkPackages(projectId: string | undefined) {
   const { user } = useAuth();
   const tenantId = user?.tenantId;
   return useQuery({
     queryKey: workPackageKeys.list(tenantId, projectId ?? ""),
     queryFn: ({ signal }) => listWorkPackages({ projectId: projectId! } as never, signal),
+    enabled: Boolean(tenantId && projectId),
+  });
+}
+
+export function useAllProjectWorkPackages(projectId: string | undefined, enabled = true) {
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+  return useQuery({
+    queryKey: [...workPackageKeys.list(tenantId, projectId ?? ""), "all"] as const,
+    queryFn: ({ signal }) => listAllWorkPackages({ projectId: projectId!, limit: 200 }, signal),
     enabled: Boolean(tenantId && projectId && enabled),
   });
 }
