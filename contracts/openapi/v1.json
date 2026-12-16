@@ -427,6 +427,31 @@
         }
       }
     },
+    "/api/v1/platform/outbox/dead/replay-batch": {
+      "post": {
+        "tags": [
+          "Platform Outbox Dead Letters"
+        ],
+        "summary": "Replay a batch of dead-lettered outbox events",
+        "description": "Atomically replays open dead letters in one transaction; already-resolved or missing ids are skipped idempotently. Requires platform.outbox.manage.",
+        "operationId": "ReplayBatchDeadOutboxMessages",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayBatchDeadOutboxRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/platform/notifications/inbox": {
       "get": {
         "tags": [
@@ -16388,6 +16413,25 @@
         ],
         "type": "object",
         "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ReplayBatchDeadOutboxRequest": {
+        "required": [
+          "ids",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "reason": {
             "type": "string"
           }

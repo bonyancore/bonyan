@@ -287,6 +287,8 @@ public static class PlatformInfrastructureRegistration
             _ => new DictionaryTenantJobEnablement());
         services.AddSingleton<IJob, PlatformHeartbeatJob>();
         services.AddSingleton<IJob, IdempotencyPurgeJob>();
+        services.AddSingleton<IJob, DeadLetterPurgeJob>();
+        services.AddSingleton<IJob, ProcessedEventsPurgeJob>();
         services.AddSingleton<IJob, NotificationDispatchJob>();
         services.AddSingleton<IJob, NotificationDigestJob>();
         services.AddSingleton<IJob, Imports.Jobs.ImportParseJob>();

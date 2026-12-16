@@ -28,6 +28,9 @@ public sealed record DeadOutboxMessageDto(
 /// <summary>Request body for replaying a dead outbox message.</summary>
 public sealed record ReplayDeadOutboxRequest(string Reason);
 
+/// <summary>Request body for batch-replaying dead outbox messages (PLT-204).</summary>
+public sealed record ReplayBatchDeadOutboxRequest(IReadOnlyList<Guid> Ids, string Reason);
+
 /// <summary>Request body for discarding a dead outbox message; the note is mandatory (BR-PLT-63).</summary>
 public sealed record DiscardDeadOutboxRequest(string Note);
 
@@ -35,6 +38,14 @@ public sealed record DiscardDeadOutboxRequest(string Note);
 public sealed record ReplayDeadOutboxResponse(
     Guid DeadMessageId,
     Guid NewOutboxId,
+    DateTimeOffset ReplayedAt,
+    Guid ReplayedBy);
+
+/// <summary>Response body for a batch replay.</summary>
+public sealed record ReplayBatchDeadOutboxResponse(
+    int ReplayedCount,
+    IReadOnlyList<Guid> ReplayedEventIds,
+    IReadOnlyList<Guid> SkippedIds,
     DateTimeOffset ReplayedAt,
     Guid ReplayedBy);
 
@@ -65,6 +76,13 @@ public sealed record DeadLetterMutationResult(DeadLetterResolutionState State, G
 /// <summary>Operational outbox health for the admin endpoint (spec 01 §7.5 <c>GET /outbox/lag</c>).</summary>
 public sealed record OutboxLagDto(double LagSeconds, long PendingCount);
 
+/// <summary>Result of replaying a batch of dead letters inside one transaction (PLT-204).</summary>
+public sealed record DeadLetterBatchReplayResult(
+    int ReplayedCount,
+    IReadOnlyList<Guid> ReplayedEventIds,
+    IReadOnlyList<Guid> SkippedIds,
+    DateTimeOffset At);
+
 public interface IDeadLetterStore
 {
     Task<IReadOnlyList<DeadOutboxMessageDto>> ListAsync(
@@ -88,11 +106,24 @@ public interface IDeadLetterStore
         string reason,
         CancellationToken cancellationToken = default);
 
+    Task<DeadLetterBatchReplayResult> ReplayBatchAsync(
+        Guid tenantId,
+        Guid actorId,
+        IReadOnlyList<Guid> deadMessageIds,
+        string reason,
+        CancellationToken cancellationToken = default);
+
     Task<DeadLetterMutationResult> DiscardAsync(
         Guid tenantId,
         Guid actorId,
         Guid deadMessageId,
         string note,
+        CancellationToken cancellationToken = default);
+
+    Task<int> PurgeResolvedAsync(
+        Guid tenantId,
+        DateTimeOffset resolvedBefore,
+        int batchSize,
         CancellationToken cancellationToken = default);
 }
 
