@@ -150,7 +150,7 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
               {submitMutation.isPending ? t("submitting") : t("submit")}
             </Button>
           ) : null}
-          {canCreateRfq && request.status === "approved" && request.lines.length > 0 ? (
+          {canCreateRfq && (request.status === "approved" || request.status === "partly_ordered") && request.lines.length > 0 ? (
             <Link
               href={`/procurement/rfqs/new?purchaseRequestId=${request.id}`}
               className="inline-flex h-9 items-center rounded-md border border-border px-3 text-ui font-medium text-primary hover:bg-hover"

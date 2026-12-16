@@ -20,7 +20,7 @@ describe("purchase request api", () => {
 
   it("creates a request with POST /api/v1/procurement/purchase-requests", async () => {
     fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ id: "pr-1", status: "draft" }), {
+      new Response(JSON.stringify({ id: "purchase-request-1", status: "draft" }), {
         status: 201,
         headers: { "content-type": "application/json" },
       }),
@@ -46,7 +46,7 @@ describe("purchase request api", () => {
       ],
     });
 
-    expect(result.id).toBe("pr-1");
+    expect(result.id).toBe("purchase-request-1");
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toContain("/api/v1/procurement/purchase-requests");
     expect(init?.method).toBe("POST");
@@ -56,31 +56,31 @@ describe("purchase request api", () => {
 
   it("reads a request by id", async () => {
     fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ id: "pr-1", status: "draft", lines: [] }), {
+      new Response(JSON.stringify({ id: "purchase-request-1", status: "draft", lines: [] }), {
         status: 200,
         headers: { "content-type": "application/json" },
       }),
     );
 
-    const result = await getPurchaseRequest("pr-1");
+    const result = await getPurchaseRequest("purchase-request-1");
     expect(result.status).toBe("draft");
     expect(String(fetchMock.mock.calls[0][0])).toContain(
-      "/api/v1/procurement/purchase-requests/pr-1",
+      "/api/v1/procurement/purchase-requests/purchase-request-1",
     );
   });
 
   it("submits a request with POST /{id}/submit", async () => {
     fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ id: "pr-1", status: "submitted" }), {
+      new Response(JSON.stringify({ id: "purchase-request-1", status: "submitted" }), {
         status: 200,
         headers: { "content-type": "application/json" },
       }),
     );
 
-    const result = await submitPurchaseRequest("pr-1");
+    const result = await submitPurchaseRequest("purchase-request-1");
     expect(result.status).toBe("submitted");
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toContain("/api/v1/procurement/purchase-requests/pr-1/submit");
+    expect(String(url)).toContain("/api/v1/procurement/purchase-requests/purchase-request-1/submit");
     expect(init?.method).toBe("POST");
   });
 });

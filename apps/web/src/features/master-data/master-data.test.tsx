@@ -83,8 +83,8 @@ describe("Phase 5 Master Data & Approvals", () => {
     expect(sourceHrefForApproval("procurement.purchase_order", "po-1")).toBe(
       "/procurement/purchase-orders/po-1",
     );
-    expect(sourceHrefForApproval("procurement.purchase_request", "pr-1")).toBe(
-      "/procurement/purchase-requests/pr-1",
+    expect(sourceHrefForApproval("procurement.purchase_request", "purchase-request-1")).toBe(
+      "/procurement/purchase-requests/purchase-request-1",
     );
     expect(sourceHrefForApproval("cost.budget", "bud-1")).toBe("/cost/budgets");
     expect(sourceHrefForApproval("unknown.type", "x")).toBeNull();
