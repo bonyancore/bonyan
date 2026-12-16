@@ -12,7 +12,8 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations;
 /// CSH-201: aligns the Cash catalogue with Spec 10 §10 permission names
 /// (receivable.manage, payable.plan, payable.propose) and removes the earlier
 /// legacy write codes (receivable.create/update, payable.create/update).
-/// Idempotent and safe to run after <see cref="AddCashPermissions"/>.
+/// Idempotent and safe to run after <see cref="AddCashPermissions"/> and
+/// <see cref="AddCashPermissionsLegacyCleanup"/>.
 /// </summary>
 [DbContext(typeof(PlatformDbContext))]
 [Migration("20261215110000_AlignCashSpecPermissions")]

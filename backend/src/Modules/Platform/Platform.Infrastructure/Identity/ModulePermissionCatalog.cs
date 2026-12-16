@@ -10,6 +10,14 @@ public static class ModulePermissionCatalog
         {
             ["procurement.purchase_request.create"] = ["tenant_admin", "procurement_officer"],
             ["procurement.purchase_request.view"] = ["tenant_admin", "procurement_officer", "project_manager", "superintendent", "foreman", "cost_qs_engineer"],
+            ["procurement.purchase_order.create"] = ["tenant_admin", "procurement_officer"],
+            ["procurement.purchase_order.view"] = ["tenant_admin", "procurement_officer", "project_manager", "superintendent", "cost_qs_engineer"],
+            ["procurement.purchase_order.issue"] = ["tenant_admin", "procurement_officer"],
+            ["procurement.purchase_order.amend"] = ["tenant_admin", "procurement_officer"],
+            ["procurement.purchase_order.cancel"] = ["tenant_admin", "procurement_officer", "project_manager"],
+            ["procurement.supplier.view"] = ["tenant_admin", "procurement_officer", "project_manager", "cost_qs_engineer"],
+            ["procurement.goods_receipt.view"] = ["tenant_admin", "procurement_officer", "project_manager", "superintendent", "cost_qs_engineer"],
+            ["procurement.supplier_invoice.view"] = ["tenant_admin", "procurement_officer", "project_manager", "finance_controller", "cost_qs_engineer"],
             ["procurement.price.view"] = ["tenant_admin", "procurement_officer", "project_manager", "finance_controller", "cost_qs_engineer"],
             ["planning.schedule.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "procurement_officer", "cost_qs_engineer", "contracts_manager", "document_controller", "qa_qc_engineer", "safety_officer"],
             ["planning.schedule.manage"] = ["tenant_admin", "project_manager", "superintendent"],
@@ -149,6 +157,37 @@ public static class ModulePermissionCatalog
             "عرض الأسعار", "View Procurement Prices", "View estimated purchase prices",
             IsProjectScoped: true,
             IsSensitive: true),
+        new(
+            "procurement.purchase_order.view", "procurement", "purchase_order", "view",
+            "عرض أوامر الشراء", "View Purchase Orders", "View purchase orders within accessible projects",
+            IsProjectScoped: true),
+        new(
+            "procurement.purchase_order.create", "procurement", "purchase_order", "create",
+            "إنشاء أوامر الشراء", "Create Purchase Orders", "Create, edit and submit purchase orders",
+            IsProjectScoped: true),
+        new(
+            "procurement.purchase_order.issue", "procurement", "purchase_order", "issue",
+            "إصدار أوامر الشراء", "Issue Purchase Orders", "Issue approved purchase orders",
+            IsProjectScoped: true),
+        new(
+            "procurement.purchase_order.amend", "procurement", "purchase_order", "amend",
+            "تعديل أوامر الشراء الصادرة", "Amend Purchase Orders", "Amend issued purchase orders",
+            IsProjectScoped: true),
+        new(
+            "procurement.purchase_order.cancel", "procurement", "purchase_order", "cancel",
+            "إلغاء أوامر الشراء", "Cancel Purchase Orders", "Cancel purchase orders",
+            IsProjectScoped: true),
+        new(
+            "procurement.supplier.view", "procurement", "supplier", "view",
+            "عرض الموردين", "View Suppliers", "View supplier profiles"),
+        new(
+            "procurement.goods_receipt.view", "procurement", "goods_receipt", "view",
+            "عرض إذونات الاستلام", "View Goods Receipts", "View goods receipts within accessible projects",
+            IsProjectScoped: true),
+        new(
+            "procurement.supplier_invoice.view", "procurement", "supplier_invoice", "view",
+            "عرض فواتير الموردين", "View Supplier Invoices", "View supplier invoices within accessible projects",
+            IsProjectScoped: true),
         new(
             "core.zone.view", "core", "zone", "view",
             "عرض مناطق المشروع", "View Project Zones", "View hierarchical project zones within accessible projects",

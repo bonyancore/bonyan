@@ -2,6 +2,7 @@ using Construction.Core.Contracts.Queries;
 using Construction.Cost.Contracts.Queries;
 using Construction.Kernel;
 using Construction.Planning.Contracts;
+using Construction.Platform.Contracts;
 using Construction.Platform.Contracts.Identity;
 using Construction.Reporting.Contracts;
 using Construction.Reporting.Contracts.Dtos;
@@ -24,6 +25,8 @@ internal sealed class DashboardQuery(
     ProjectionBackfill backfill,
     ExceptionRuleLoader ruleLoader,
     IProjectReportSource core,
+    ICostTrendQuery costTrends,
+    IApprovalTrendQuery approvalTrends,
     IClock clock) : IDashboardQuery
 {
     public async Task<Result<ProjectDashboardDto>> GetDashboardAsync(Guid projectId, bool includeCost, CancellationToken ct = default)
@@ -64,6 +67,31 @@ internal sealed class DashboardQuery(
             ? loaded.Value.Rows
             : [.. loaded.Value.Rows.Select(x => x with { Cost = null })];
         return Result.Success(rows);
+    }
+
+    public async Task<Result<KpiTrendsDto>> GetTrendsAsync(
+        Guid projectId, bool includeCost, int weeks, CancellationToken ct = default)
+    {
+        var access = await projects
+            .EnsureAccessAsync(projectId, false, ReportingPermissions.DashboardView, ct)
+            .ConfigureAwait(false);
+        if (access.IsFailure)
+            return Result.Failure<KpiTrendsDto>(access.Error);
+
+        var count = Math.Clamp(weeks, 1, 26);
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        var dates = Enumerable.Range(0, count)
+            .Select(i => today.AddDays(-7 * (count - 1 - i)))
+            .ToArray();
+
+        var cost = includeCost
+            ? await costTrends.GetAsync(projectId, dates, ct).ConfigureAwait(false)
+            : new CostTrendSeries([], []);
+        var approvals = await approvalTrends.GetOpenCountsAsync(projectId, dates, ct).ConfigureAwait(false);
+
+        return Result.Success(new KpiTrendsDto(
+            projectId, dates,
+            new KpiTrendSeriesDto(cost.Committed, cost.Paid, approvals)));
     }
 
     /// <summary>Rows always carry cost here; the status needs it even when the caller may not see it.</summary>

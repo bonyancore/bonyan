@@ -3,7 +3,7 @@
 ## 1. Typed OpenAPI Transport (`src/lib/api`)
 
 - **`contracts/openapi/v1.d.ts`** is the single source of truth for API paths, methods, parameters, request bodies, and response types. Do not hand-copy DTOs in features.
-- **`src/lib/api/config.ts`** validates `NEXT_PUBLIC_API_URL`. Production builds/runtimes fail fast if missing or invalid; `http://localhost:5000` is only used in development/test.
+- **`src/lib/api/config.ts`** validates `NEXT_PUBLIC_API_URL`. Production builds/runtimes fail fast if missing or invalid; `http://localhost:5045` (the backend dev port) is only used in development/test.
 - **`src/lib/api/client.ts`** provides `apiRequest` with `X-Request-Id`, query serialization, `AbortSignal` cancellation, `If-Match` / `ETag` support, `204` handling, Problem Details (`ApiError`), and coordinated single-flight 401 token refresh.
 - **`src/lib/api/openapi.ts`** wraps `apiRequest` with compile-time `paths` types from `@contracts/openapi/v1`.
 
