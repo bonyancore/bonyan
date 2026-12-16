@@ -27,11 +27,9 @@ using Xunit;
 namespace Construction.Api.Tests;
 
 /// <summary>
-/// PLT-210 endpoint matrix E01–E14: authentication, per-type permission checks (DB-backed),
-/// tenant isolation, HTTP status codes for malformed/oversized/wrong-media uploads, the 202
-/// upload contract, read/mutation responses, idempotent replay, and mass-assignment resistance.
-/// The pipeline's own behaviour is covered by Platform.Integration.Tests (I01–I10); this suite
-/// exercises the HTTP endpoint layer with a contract-faithful import service substitute.
+/// PLT-210 endpoint matrix E01–E14. The import pipeline is covered by
+/// Platform.Integration.Tests (I01–I10); this suite checks the HTTP layer against a fake
+/// IImportService and a real (InMemory) PlatformDbContext for permissions.
 /// </summary>
 public sealed class ImportEndpointsHttpTests
 {
@@ -48,16 +46,15 @@ public sealed class ImportEndpointsHttpTests
         var client = env.Factory.CreateClient();
         var id = Guid.NewGuid();
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/platform/import-types")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await SendUploadAsync(client, "cost.budget_lines", "lines.csv", "code,amount\nA-1,10\n")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/api/v1/platform/imports/{id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/api/v1/platform/imports/{id}/rows")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/api/v1/platform/imports/{id}/errors")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/api/v1/platform/imports/{id}/error-file")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsJsonAsync($"/api/v1/platform/imports/{id}/mapping", new { mapping = new Dictionary<string, string>() })).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync($"/api/v1/platform/imports/{id}/commit", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync($"/api/v1/platform/imports/{id}/cancel", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync($"/api/v1/platform/imports/{id}/verify?verified=true", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.GetAsync("/api/v1/platform/import-types")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await SendUploadAsync(client, TypeCode, "lines.csv", "code,amount\nA-1,10\n")).StatusCode);
+
+        foreach (var (_, call) in BatchRequests(client, id))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await call()).StatusCode);
+        }
     }
 
     // ---------- E02 ----------
@@ -76,9 +73,9 @@ public sealed class ImportEndpointsHttpTests
             Assert.Equal(ImportPermission, item.GetProperty("permission").GetString());
         }
 
-        // Same tenant, user without the DB permission but with a JWT claim: the list is filtered out.
-        var noPermClient = await env.CreateJwtOnlyClientAsync(ImportPermission);
-        var denied = await noPermClient.GetAsync("/api/v1/platform/import-types");
+        // Same tenant, no DB permission, but a JWT claim: the list is still filtered out.
+        var noPerm = await env.CreateUserClientAsync(dbPermission: null, ImportPermission);
+        var denied = await noPerm.GetAsync("/api/v1/platform/import-types");
         Assert.Equal(HttpStatusCode.OK, denied.StatusCode);
         using (var doc = JsonDocument.Parse(await denied.Content.ReadAsStringAsync()))
         {
@@ -92,22 +89,16 @@ public sealed class ImportEndpointsHttpTests
     public async Task E03_CreateAndMutations_WithoutTypePermission_Return403_EvenWithJwtClaim()
     {
         using var env = await CreateEnvironmentAsync();
-        var created = await UploadOkAsync(env.Client, "code,amount\nA-1,10\n");
-        var id = created.Id;
-
-        var noPerm = await env.CreateJwtOnlyClientAsync(ImportPermission);
+        var id = await UploadOkAsync(env.Client);
+        var noPerm = await env.CreateUserClientAsync(dbPermission: null, ImportPermission);
 
         var upload = await SendUploadAsync(noPerm, TypeCode, "lines.csv", "code,amount\nA-1,10\n");
         Assert.Equal(HttpStatusCode.Forbidden, upload.StatusCode);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await noPerm.GetAsync($"/api/v1/platform/imports/{id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await noPerm.GetAsync($"/api/v1/platform/imports/{id}/rows")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await noPerm.GetAsync($"/api/v1/platform/imports/{id}/errors")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await noPerm.GetAsync($"/api/v1/platform/imports/{id}/error-file")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await noPerm.PutAsJsonAsync($"/api/v1/platform/imports/{id}/mapping", new { mapping = new Dictionary<string, string> { ["code"] = "code" } })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await noPerm.PostAsync($"/api/v1/platform/imports/{id}/commit", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await noPerm.PostAsync($"/api/v1/platform/imports/{id}/cancel", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await noPerm.PostAsync($"/api/v1/platform/imports/{id}/verify?verified=true", null)).StatusCode);
+        foreach (var (_, call) in BatchRequests(noPerm, id))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await call()).StatusCode);
+        }
     }
 
     // ---------- E04 ----------
@@ -116,31 +107,19 @@ public sealed class ImportEndpointsHttpTests
     public async Task E04_ForeignTenantBatch_AndUnknownBatch_Return404_OnEveryRoute()
     {
         using var env = await CreateEnvironmentAsync();
-        var created = await UploadOkAsync(env.Client, "code,amount\nA-1,10\n");
-        var id = created.Id;
+        var id = await UploadOkAsync(env.Client);
 
-        Assert.Equal(HttpStatusCode.NotFound, (await env.Client.GetAsync($"/api/v1/platform/imports/{Guid.NewGuid()}")).StatusCode);
+        var unknown = await env.Client.GetAsync($"/api/v1/platform/imports/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal("platform.import_not_found", await ReadCodeAsync(unknown));
 
         // A user in another tenant, holding the same DB permission, cannot see or mutate the batch.
         var foreign = await env.CreateForeignTenantClientAsync();
-        var routes = new List<Func<Task<HttpResponseMessage>>>
-        {
-            () => foreign.GetAsync($"/api/v1/platform/imports/{id}"),
-            () => foreign.GetAsync($"/api/v1/platform/imports/{id}/rows"),
-            () => foreign.GetAsync($"/api/v1/platform/imports/{id}/errors"),
-            () => foreign.GetAsync($"/api/v1/platform/imports/{id}/error-file"),
-            () => foreign.PutAsJsonAsync($"/api/v1/platform/imports/{id}/mapping", new { mapping = new Dictionary<string, string> { ["code"] = "code" } }),
-            () => foreign.PostAsync($"/api/v1/platform/imports/{id}/commit", null),
-            () => foreign.PostAsync($"/api/v1/platform/imports/{id}/cancel", null),
-            () => foreign.PostAsync($"/api/v1/platform/imports/{id}/verify?verified=true", null)
-        };
-
-        foreach (var call in routes)
+        foreach (var (_, call) in BatchRequests(foreign, id))
         {
             var response = await call();
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Assert.Equal("platform.import_not_found", doc.RootElement.GetProperty("code").GetString());
+            Assert.Equal("platform.import_not_found", await ReadCodeAsync(response));
         }
     }
 
@@ -189,7 +168,7 @@ public sealed class ImportEndpointsHttpTests
         }
 
         // Empty file part.
-        var emptyFile = await SendUploadAsync(env.Client, TypeCode, "empty.csv", Array.Empty<byte>());
+        var emptyFile = await SendUploadAsync(env.Client, TypeCode, "empty.csv", []);
         Assert.Equal(HttpStatusCode.BadRequest, emptyFile.StatusCode);
         Assert.Equal("platform.import_file_required", await ReadCodeAsync(emptyFile));
 
@@ -263,9 +242,8 @@ public sealed class ImportEndpointsHttpTests
     public async Task E10_ReadRoutes_ReturnBatchPreviewRowsAndErrors_ForPermittedCaller()
     {
         using var env = await CreateEnvironmentAsync();
-        var created = await UploadOkAsync(env.Client, "code,amount\nA-1,10\n");
-        env.Store.SeedErrors(created.Id, 1);
-        var id = created.Id;
+        var id = await UploadOkAsync(env.Client);
+        env.Store.SeedErrors(id, 1);
 
         var get = await env.Client.GetAsync($"/api/v1/platform/imports/{id}");
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
@@ -300,15 +278,14 @@ public sealed class ImportEndpointsHttpTests
     public async Task E11_Mutations_MapResultsAndErrors_ToHttpStatuses()
     {
         using var env = await CreateEnvironmentAsync();
-        var uploaded = await UploadOkAsync(env.Client, "code,amount\nA-1,10\n");
-        var id = uploaded.Id;
+        var id = await UploadOkAsync(env.Client);
 
-        // Mapping update, verify (needs a different user), commit and error file all succeed.
         var mapping = await env.Client.PutAsJsonAsync(
             $"/api/v1/platform/imports/{id}/mapping",
             new { mapping = new Dictionary<string, string> { ["code"] = "code", ["amount"] = "amount" } });
         Assert.Equal(HttpStatusCode.OK, mapping.StatusCode);
 
+        // The uploader cannot verify their own batch (409).
         var selfVerify = await env.Client.PostAsync($"/api/v1/platform/imports/{id}/verify?verified=true", null);
         Assert.Equal(HttpStatusCode.Conflict, selfVerify.StatusCode);
         Assert.Equal("platform.import_verification_required", await ReadCodeAsync(selfVerify));
@@ -326,7 +303,7 @@ public sealed class ImportEndpointsHttpTests
         Assert.Equal(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             errorFile.Content.Headers.ContentType?.MediaType);
-        Assert.Contains("IMP-0001-errors.xlsx", errorFile.Content.Headers.ContentDisposition?.FileName ?? string.Empty);
+        Assert.Contains("IMP-0001-errors.xlsx", errorFile.Content.Headers.ContentDisposition?.FileName ?? "");
         Assert.NotEmpty(await errorFile.Content.ReadAsByteArrayAsync());
 
         var commit = await env.Client.PostAsync($"/api/v1/platform/imports/{id}/commit", null);
@@ -347,9 +324,9 @@ public sealed class ImportEndpointsHttpTests
         Assert.Equal("platform.import_invalid_state", await ReadCodeAsync(again));
 
         // Batch with row errors: all-or-nothing commit is blocked (422).
-        var withErrors = await UploadOkAsync(env.Client, "code,amount\nA-1,10\n");
-        env.Store.SeedErrors(withErrors.Id, rowsError: 1);
-        var blocked = await env.Client.PostAsync($"/api/v1/platform/imports/{withErrors.Id}/commit", null);
+        var withErrors = await UploadOkAsync(env.Client);
+        env.Store.SeedErrors(withErrors, rowsError: 1);
+        var blocked = await env.Client.PostAsync($"/api/v1/platform/imports/{withErrors}/commit", null);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, blocked.StatusCode);
         Assert.Equal("platform.import_has_errors", await ReadCodeAsync(blocked));
     }
@@ -368,13 +345,11 @@ public sealed class ImportEndpointsHttpTests
 
         var response = await SendUploadAsync(env.Client, TypeCode, "20k.csv", csv.ToString());
 
-        // Parsing runs asynchronously in platform_import_parse (D-210-2), so the endpoint must accept
-        // the upload and pass the complete, untruncated file; the row cap is enforced by the parser.
+        // Row cap is enforced by the parser (D-210-2), not by the upload endpoint.
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         var call = Assert.Single(env.Store.CreateCalls);
         var receivedText = Encoding.UTF8.GetString(call.Bytes);
-        Assert.Equal(csv.Length, receivedText.Length);
-        Assert.Equal(20_002, receivedText.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(csv.ToString(), receivedText);
     }
 
     // ---------- E13 ----------
@@ -384,33 +359,33 @@ public sealed class ImportEndpointsHttpTests
     {
         using var env = await CreateEnvironmentAsync();
         const string key = "import-create-replay-001";
-        var body = BuildRawMultipart("importboundary", TypeCode, "lines.csv", "code,amount\nA-1,10\n");
+        var body = BuildRawMultipart(TypeCode, "lines.csv", "code,amount\nA-1,10\n");
         async Task<HttpResponseMessage> SendAsync(byte[] payload)
         {
-            var contentType = new MediaTypeHeaderValue("multipart/form-data");
-            contentType.Parameters.Add(new NameValueHeaderValue("boundary", "importboundary"));
             using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/platform/imports");
             request.Content = new ByteArrayContent(payload);
-            request.Content.Headers.ContentType = contentType;
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("multipart/form-data");
+            request.Content.Headers.ContentType.Parameters.Add(new NameValueHeaderValue("boundary", "importboundary"));
             request.Headers.Add("Idempotency-Key", key);
             return await env.Client.SendAsync(request);
         }
 
         var first = await SendAsync(body);
         Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
-        var firstId = JsonDocument.Parse(await first.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+        var firstId = JsonDocument.Parse(await first.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("id").GetGuid();
 
         var replay = await SendAsync(body);
         Assert.Equal(HttpStatusCode.Accepted, replay.StatusCode);
         Assert.Equal("true", Assert.Single(replay.Headers.GetValues("Idempotent-Replay")));
-        var replayId = JsonDocument.Parse(await replay.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+        var replayId = JsonDocument.Parse(await replay.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("id").GetGuid();
         Assert.Equal(firstId, replayId);
         Assert.Equal($"/api/v1/platform/imports/{firstId}", replay.Headers.Location?.OriginalString);
         Assert.Single(env.Store.CreateCalls);
 
         // Same key with a different body is a key-reuse conflict (422).
-        var different = BuildRawMultipart("importboundary", TypeCode, "other.csv", "code,amount\nA-9,20\n");
-        var reuse = await SendAsync(different);
+        var reuse = await SendAsync(BuildRawMultipart(TypeCode, "other.csv", "code,amount\nA-9,20\n"));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, reuse.StatusCode);
         Assert.Equal("platform.idempotency_key_reuse", await ReadCodeAsync(reuse));
         Assert.Single(env.Store.CreateCalls);
@@ -440,12 +415,12 @@ public sealed class ImportEndpointsHttpTests
 
             var upload = await env.Client.PostAsync("/api/v1/platform/imports", form);
             Assert.Equal(HttpStatusCode.Accepted, upload.StatusCode);
-
-            var call = Assert.Single(env.Store.CreateCalls);
-            Assert.Equal(env.TenantId, call.TenantId);
-            Assert.Equal(env.UserId, call.ActorId);
-            Assert.Equal(TypeCode, call.Request.TypeCode);
         }
+
+        var call = Assert.Single(env.Store.CreateCalls);
+        Assert.Equal(env.TenantId, call.TenantId);
+        Assert.Equal(env.UserId, call.ActorId);
+        Assert.Equal(TypeCode, call.Request.TypeCode);
 
         var created = env.Store.LatestBatch;
         Assert.Equal("uploaded", created.Status);
@@ -466,8 +441,7 @@ public sealed class ImportEndpointsHttpTests
         Assert.Equal(HttpStatusCode.OK, mapping.StatusCode);
         var applied = Assert.Single(env.Store.RemapCalls);
         Assert.Equal(created.Id, applied.BatchId);
-        var mappingKeys = Assert.Single(applied.Mapping.Keys);
-        Assert.Equal("code", mappingKeys);
+        Assert.Equal(["code"], applied.Mapping.Keys);
 
         var after = await env.Client.GetAsync($"/api/v1/platform/imports/{created.Id}");
         Assert.Equal(HttpStatusCode.OK, after.StatusCode);
@@ -476,7 +450,22 @@ public sealed class ImportEndpointsHttpTests
         Assert.Equal(0, doc.RootElement.GetProperty("rowsCommitted").GetInt32());
     }
 
-    // ---------- environment / helpers ----------
+    // ---------- helpers ----------
+
+    private static IEnumerable<(string Name, Func<Task<HttpResponseMessage>> Call)> BatchRequests(
+        HttpClient client, Guid id)
+    {
+        yield return ("get", () => client.GetAsync($"/api/v1/platform/imports/{id}"));
+        yield return ("rows", () => client.GetAsync($"/api/v1/platform/imports/{id}/rows"));
+        yield return ("errors", () => client.GetAsync($"/api/v1/platform/imports/{id}/errors"));
+        yield return ("error-file", () => client.GetAsync($"/api/v1/platform/imports/{id}/error-file"));
+        yield return ("mapping", () => client.PutAsJsonAsync(
+            $"/api/v1/platform/imports/{id}/mapping",
+            new { mapping = new Dictionary<string, string> { ["code"] = "code" } }));
+        yield return ("commit", () => client.PostAsync($"/api/v1/platform/imports/{id}/commit", null));
+        yield return ("cancel", () => client.PostAsync($"/api/v1/platform/imports/{id}/cancel", null));
+        yield return ("verify", () => client.PostAsync($"/api/v1/platform/imports/{id}/verify?verified=true", null));
+    }
 
     private static async Task<string?> ReadCodeAsync(HttpResponseMessage response)
     {
@@ -484,16 +473,14 @@ public sealed class ImportEndpointsHttpTests
         return doc.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     }
 
-    private static async Task<FakeBatch> UploadOkAsync(HttpClient client, string csv)
+    private static async Task<Guid> UploadOkAsync(HttpClient client, string csv = "code,amount\nA-1,10\n")
     {
         var response = await SendUploadAsync(client, TypeCode, "lines.csv", csv);
         Assert.True(response.StatusCode == HttpStatusCode.Accepted,
             $"Expected 202 but got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return new FakeBatch(doc.RootElement.GetProperty("id").GetGuid());
+        return doc.RootElement.GetProperty("id").GetGuid();
     }
-
-    private sealed record FakeBatch(Guid Id);
 
     private static Task<HttpResponseMessage> SendUploadAsync(
         HttpClient client, string typeCode, string fileName, string csv) =>
@@ -508,8 +495,9 @@ public sealed class ImportEndpointsHttpTests
         return await client.PostAsync("/api/v1/platform/imports", form);
     }
 
-    private static byte[] BuildRawMultipart(string boundary, string typeCode, string fileName, string content)
+    private static byte[] BuildRawMultipart(string typeCode, string fileName, string content)
     {
+        const string boundary = "importboundary";
         var text = new StringBuilder();
         void Field(string name, string value) =>
             text.Append("--").Append(boundary).Append("\r\n")
@@ -525,10 +513,31 @@ public sealed class ImportEndpointsHttpTests
         return Encoding.UTF8.GetBytes(text.ToString());
     }
 
+    private static HttpClient AuthorizedClient(
+        WebApplicationFactory<Program> factory, Guid tenantId, Guid userId, params string[] jwtPermissions)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", MintToken(factory, tenantId, userId, jwtPermissions));
+        return client;
+    }
+
+    private static string MintToken(
+        WebApplicationFactory<Program> factory, Guid tenantId, Guid userId, params string[] jwtPermissions)
+    {
+        using var scope = factory.Services.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<ITokenService>().GenerateAccessToken(
+            UserId.From(userId),
+            TenantId.From(tenantId),
+            $"u-{userId:N}@acme.test",
+            roles: [],
+            permissions: jwtPermissions);
+    }
+
     private static async Task<ImportTestEnvironment> CreateEnvironmentAsync()
     {
-        var dbName = Guid.NewGuid().ToString("N");
         var store = new ImportStore();
+        var dbName = "import_api_" + Guid.NewGuid().ToString("N");
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
@@ -537,7 +546,7 @@ public sealed class ImportEndpointsHttpTests
                 services.RemoveAll<DbContextOptions<PlatformDbContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<PlatformDbContext>>();
                 services.AddDbContext<PlatformDbContext>((_, options) =>
-                    options.UseInMemoryDatabase("import_api_" + dbName));
+                    options.UseInMemoryDatabase(dbName));
 
                 services.RemoveAll<IEntitlementService>();
                 services.AddSingleton<IEntitlementService, ActiveEntitlementService>();
@@ -549,10 +558,7 @@ public sealed class ImportEndpointsHttpTests
         });
 
         var (tenantId, userId) = await SeedActorAsync(factory, tenantId: null, ImportPermission);
-        var token = MintToken(factory, tenantId, userId);
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
+        var client = AuthorizedClient(factory, tenantId, userId);
         return new ImportTestEnvironment(factory, client, store, tenantId, userId);
     }
 
@@ -607,17 +613,6 @@ public sealed class ImportEndpointsHttpTests
         return (actualTenantId, userId);
     }
 
-    private static string MintToken(WebApplicationFactory<Program> factory, Guid tenantId, Guid userId)
-    {
-        using var scope = factory.Services.CreateScope();
-        return scope.ServiceProvider.GetRequiredService<ITokenService>().GenerateAccessToken(
-            UserId.From(userId),
-            TenantId.From(tenantId),
-            $"u-{userId:N}@acme.test",
-            roles: Array.Empty<string>(),
-            permissions: Array.Empty<string>());
-    }
-
     private sealed class ImportTestEnvironment(
         WebApplicationFactory<Program> factory,
         HttpClient client,
@@ -631,35 +626,19 @@ public sealed class ImportEndpointsHttpTests
         public Guid TenantId { get; } = tenantId;
         public Guid UserId { get; } = userId;
 
-        public async Task<HttpClient> CreateUserClientAsync(string permission) =>
-            await CreateClientAsync(permission, jwtPermissions: []);
-
-        public async Task<HttpClient> CreateJwtOnlyClientAsync(params string[] jwtPermissions) =>
-            await CreateClientAsync(permission: null, jwtPermissions);
-
-        private async Task<HttpClient> CreateClientAsync(string? permission, string[] jwtPermissions)
+        /// <summary>Same tenant; a DB permission (or null for a JWT-only claim) plus extra JWT claims.</summary>
+        public async Task<HttpClient> CreateUserClientAsync(
+            string? dbPermission = null, params string[] jwtPermissions)
         {
-            var permissions = permission is null ? [] : new[] { permission };
-            var (tenant, user) = await SeedActorAsync(Factory, TenantId, permissions);
-            using var scope = Factory.Services.CreateScope();
-            var token = scope.ServiceProvider.GetRequiredService<ITokenService>().GenerateAccessToken(
-                Construction.Kernel.Identity.UserId.From(user),
-                Construction.Kernel.Tenancy.TenantId.From(tenant),
-                $"u-{user:N}@acme.test",
-                roles: Array.Empty<string>(),
-                permissions: jwtPermissions);
-            var client = Factory.CreateClient();
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            return client;
+            var (tenant, user) = await SeedActorAsync(
+                Factory, TenantId, dbPermission is null ? [] : [dbPermission]);
+            return AuthorizedClient(Factory, tenant, user, jwtPermissions);
         }
 
         public async Task<HttpClient> CreateForeignTenantClientAsync()
         {
             var (tenant, user) = await SeedActorAsync(Factory, tenantId: null, ImportPermission);
-            var client = Factory.CreateClient();
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-                "Bearer", MintToken(Factory, tenant, user));
-            return client;
+            return AuthorizedClient(Factory, tenant, user);
         }
 
         public void Dispose()
@@ -691,7 +670,7 @@ public sealed class ImportEndpointsHttpTests
         public void InvalidateTenantCache(Guid tenantId) { }
     }
 
-    // ---------- fake import service (contract-faithful HTTP test double) ----------
+    // ---------- fake import service ----------
 
     private static readonly ImportTypeDto TestType = new(
         TypeCode,
@@ -731,18 +710,9 @@ public sealed class ImportEndpointsHttpTests
         public ConcurrentQueue<CreateCall> CreateCalls { get; } = new();
         public ConcurrentQueue<RemapCall> RemapCalls { get; } = new();
         public int LastPreviewTake { get; set; }
-        public ImportBatchDto LatestBatch
-        {
-            get
-            {
-                var tenant = _currentTenant;
-                return _batches.Values.Where(b => b.TenantId == tenant).OrderByDescending(b => b.Dto.CreatedAt).First().Dto;
-            }
-        }
 
-        private Guid _currentTenant;
-
-        public void SetTenant(Guid tenantId) => _currentTenant = tenantId;
+        public ImportBatchDto LatestBatch =>
+            _batches.Values.OrderByDescending(b => b.Dto.CreatedAt).Last().Dto;
 
         public StoredBatch Add(Guid tenantId, Guid createdBy, ImportBatchDto dto)
         {
@@ -764,19 +734,20 @@ public sealed class ImportEndpointsHttpTests
             batch.Errors.Add(new ImportRowErrorDto(
                 3, "amount", "error", "platform.import.value_invalid", "قيمة غير صالحة", "Value invalid"));
         }
-
     }
 
     private sealed class FakeImportService(ITenantContext tenantContext, ImportStore store) : IImportService
     {
-        private Guid CurrentTenantOrEmpty => tenantContext.HasTenant ? tenantContext.Current.Value : Guid.Empty;
+        private StoredBatch? FindCurrent(Guid id) =>
+            tenantContext.HasTenant ? store.Find(tenantContext.Current.Value, id) : null;
 
-        public Task<IReadOnlyList<ImportTypeDto>> ListTypesAsync(
+        // The endpoint already guards 404/403 and tenant isolation before calling mutations,
+        // so FindCurrent(...)! is safe in them.
+
+        public async Task<IReadOnlyList<ImportTypeDto>> ListTypesAsync(
             Func<string, Task<bool>> canRun,
             CancellationToken cancellationToken = default) =>
-            canRun(TestType.Permission).ContinueWith(
-                allowed => allowed.Result ? (IReadOnlyList<ImportTypeDto>)[TestType] : [],
-                cancellationToken);
+            await canRun(TestType.Permission) ? [TestType] : [];
 
         public async Task<Result<ImportBatchDto>> CreateAsync(
             CreateImportRequest request,
@@ -789,8 +760,7 @@ public sealed class ImportEndpointsHttpTests
             using var buffer = new MemoryStream();
             await file.CopyToAsync(buffer, cancellationToken);
             var bytes = buffer.ToArray();
-            var tenant = CurrentTenantOrEmpty;
-            store.SetTenant(tenant);
+            var tenant = tenantContext.Current.Value;
             store.CreateCalls.Enqueue(new CreateCall(request, actorId, tenant, fileName, contentType, bytes));
 
             var dto = new ImportBatchDto(
@@ -818,14 +788,7 @@ public sealed class ImportEndpointsHttpTests
                 CommittedAt: null);
 
             store.Add(tenant, actorId, dto);
-            store.SetTenant(tenant);
             return Result.Success(dto);
-        }
-
-        private StoredBatch? FindCurrent(Guid id)
-        {
-            if (!tenantContext.HasTenant) return null;
-            return store.Find(tenantContext.Current.Value, id);
         }
 
         public Task<ImportBatchDto?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -838,10 +801,7 @@ public sealed class ImportEndpointsHttpTests
             var batch = FindCurrent(id);
             if (batch is null) return Task.FromResult<ImportPreviewDto?>(null);
 
-            var rows = new List<ImportRowDto>
-            {
-                new(2, "ok", "{\"code\":\"A-1\"}", "{\"code\":\"A-1\"}", null)
-            };
+            List<ImportRowDto> rows = [new(2, "ok", """{"code":"A-1"}""", """{"code":"A-1"}""", null)];
             return Task.FromResult<ImportPreviewDto?>(
                 new ImportPreviewDto(batch.Dto, rows, batch.Errors.ToList(), HasMoreRows: false));
         }
@@ -852,13 +812,7 @@ public sealed class ImportEndpointsHttpTests
             Guid actorId,
             CancellationToken cancellationToken = default)
         {
-            var batch = FindCurrent(id);
-            if (batch is null)
-            {
-                return Task.FromResult(Result.Failure<ImportBatchDto>(Error.NotFound(
-                    "platform.import_not_found", "Import batch not found.")));
-            }
-
+            var batch = FindCurrent(id)!;
             if (batch.Dto.Status == "committed")
             {
                 return Task.FromResult(Result.Failure<ImportBatchDto>(InvalidState()));
@@ -872,14 +826,8 @@ public sealed class ImportEndpointsHttpTests
         public Task<Result<ImportCommitResultDto>> CommitAsync(
             Guid id, Guid actorId, CancellationToken cancellationToken = default)
         {
-            var batch = FindCurrent(id);
-            if (batch is null)
-            {
-                return Task.FromResult(Result.Failure<ImportCommitResultDto>(Error.NotFound(
-                    "platform.import_not_found", "Import batch not found.")));
-            }
-
-            if (batch.Dto.Status != "uploaded" && batch.Dto.Status != "preview_ready")
+            var batch = FindCurrent(id)!;
+            if (batch.Dto.Status is not ("uploaded" or "preview_ready"))
             {
                 return Task.FromResult(Result.Failure<ImportCommitResultDto>(InvalidState()));
             }
@@ -902,13 +850,7 @@ public sealed class ImportEndpointsHttpTests
         public Task<Result<ImportBatchDto>> CancelAsync(
             Guid id, Guid actorId, CancellationToken cancellationToken = default)
         {
-            var batch = FindCurrent(id);
-            if (batch is null)
-            {
-                return Task.FromResult(Result.Failure<ImportBatchDto>(Error.NotFound(
-                    "platform.import_not_found", "Import batch not found.")));
-            }
-
+            var batch = FindCurrent(id)!;
             if (batch.Dto.Status is "committed" or "failed" or "cancelled")
             {
                 return Task.FromResult(Result.Failure<ImportBatchDto>(InvalidState()));
@@ -921,13 +863,7 @@ public sealed class ImportEndpointsHttpTests
         public Task<Result<ImportBatchDto>> VerifyAsync(
             Guid id, bool verified, Guid actorId, CancellationToken cancellationToken = default)
         {
-            var batch = FindCurrent(id);
-            if (batch is null)
-            {
-                return Task.FromResult(Result.Failure<ImportBatchDto>(Error.NotFound(
-                    "platform.import_not_found", "Import batch not found.")));
-            }
-
+            var batch = FindCurrent(id)!;
             if (batch.CreatedBy == actorId)
             {
                 return Task.FromResult(Result.Failure<ImportBatchDto>(Error.Conflict(
@@ -940,15 +876,8 @@ public sealed class ImportEndpointsHttpTests
 
         public Task<Result<Stream>> BuildErrorFileAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            var batch = FindCurrent(id);
-            if (batch is null)
-            {
-                return Task.FromResult(Result.Failure<Stream>(Error.NotFound(
-                    "platform.import_not_found", "Import batch not found.")));
-            }
-
-            Stream stream = new MemoryStream([1, 2, 3, 4]);
-            return Task.FromResult(Result.Success(stream));
+            _ = FindCurrent(id)!;
+            return Task.FromResult(Result.Success<Stream>(new MemoryStream([1, 2, 3, 4])));
         }
 
         public Task<int> ParsePendingAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);

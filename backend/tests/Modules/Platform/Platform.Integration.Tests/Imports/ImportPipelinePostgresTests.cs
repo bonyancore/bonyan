@@ -335,6 +335,121 @@ public sealed class ImportPipelinePostgresTests(PlatformPostgresFixture fixture)
         Assert.Equal(2, batch.RowsCommitted);
     }
 
+    [PostgresFact]
+    public async Task C01_TwentyParallelCommits_ExactlyOneWins()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenant = Guid.CreateVersion7();
+        await SeedImpSeriesAsync(tenant);
+        await using var setup = await OpenScopeAsync(tenant);
+        var created = await setup.Service.CreateAsync(
+            new CreateImportRequest("test.lines", null, null, "Race20", null),
+            Utf8("code,amount\nA-1,10\nA-2,20\n"), "lines.csv", "text/csv", Actor);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : "");
+        await setup.Service.ParsePendingAsync();
+
+        var handler = new FakeImportHandler { CommitDelay = TimeSpan.FromMilliseconds(150) };
+        var scopes = new List<TestScope>();
+        try
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                scopes.Add(await OpenScopeAsync(tenant, handler));
+            }
+
+            var results = await Task.WhenAll(
+                scopes.Select(scope => scope.Service.CommitAsync(created.Value.Id, Actor)));
+
+            Assert.True(results.Count(result => result.IsSuccess) == 1,
+                $"winners={results.Count(result => result.IsSuccess)}");
+            foreach (var loser in results.Where(result => result.IsFailure))
+            {
+                Assert.Equal(PlatformErrorCodes.ImportInvalidState, loser.Error.Code);
+            }
+
+            var batch = await setup.Service.GetAsync(created.Value.Id);
+            Assert.Equal("committed", batch!.Status);
+            Assert.Equal(2, batch.RowsCommitted);
+            Assert.Equal(2, handler.CommittedRowNumbers.Count);
+        }
+        finally
+        {
+            foreach (var scope in scopes) await scope.DisposeAsync();
+        }
+    }
+
+    [PostgresFact]
+    public async Task C02_TwoImporters_OnDifferentBatches_ProgressIndependently()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenant = Guid.CreateVersion7();
+        await SeedImpSeriesAsync(tenant);
+        await using var setup = await OpenScopeAsync(tenant);
+        var first = await setup.Service.CreateAsync(
+            new CreateImportRequest("test.lines", null, null, "First", null),
+            Utf8("code,amount\nA-1,10\nA-2,20\n"), "first.csv", "text/csv", Actor);
+        var second = await setup.Service.CreateAsync(
+            new CreateImportRequest("test.lines", null, null, "Second", null),
+            Utf8("code,amount\nB-1,30\n"), "second.csv", "text/csv", Actor);
+        Assert.True(first.IsSuccess && second.IsSuccess);
+        Assert.NotEqual(first.Value.Number, second.Value.Number);
+        Assert.Equal(2, await setup.Service.ParsePendingAsync());
+
+        var handler = new FakeImportHandler { CommitDelay = TimeSpan.FromMilliseconds(150) };
+        await using var left = await OpenScopeAsync(tenant, handler);
+        await using var right = await OpenScopeAsync(tenant, handler);
+
+        var results = await Task.WhenAll(
+            left.Service.CommitAsync(first.Value.Id, Actor),
+            right.Service.CommitAsync(second.Value.Id, Actor));
+
+        Assert.All(results, result => Assert.True(result.IsSuccess,
+            result.IsFailure ? result.Error.Message : ""));
+        Assert.Equal(2, results[0].Value.RowsCommitted);
+        Assert.Equal(1, results[1].Value.RowsCommitted);
+        Assert.Equal([2, 2, 3], handler.CommittedRowNumbers.OrderBy(x => x).ToArray());
+        Assert.Equal("committed", (await setup.Service.GetAsync(first.Value.Id))!.Status);
+        Assert.Equal("committed", (await setup.Service.GetAsync(second.Value.Id))!.Status);
+    }
+
+    [PostgresFact]
+    public async Task C03_CancelDuringCommit_Loses_AndTheBatchEndsCommitted()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenant = Guid.CreateVersion7();
+        await SeedImpSeriesAsync(tenant);
+        await using var setup = await OpenScopeAsync(tenant);
+        var created = await setup.Service.CreateAsync(
+            new CreateImportRequest("test.lines", null, null, "CancelRace", null),
+            Utf8("code,amount\nA-1,10\nA-2,20\n"), "lines.csv", "text/csv", Actor);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : "");
+        await setup.Service.ParsePendingAsync();
+
+        var slowHandler = new FakeImportHandler { CommitDelay = TimeSpan.FromMilliseconds(500) };
+        await using var committer = await OpenScopeAsync(tenant, slowHandler);
+        await using var canceller = await OpenScopeAsync(tenant);
+
+        var commitTask = committer.Service.CommitAsync(created.Value.Id, Actor);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < deadline
+            && (await setup.Service.GetAsync(created.Value.Id))!.Status != "committing")
+        {
+            await Task.Delay(20);
+        }
+        Assert.Equal("committing", (await setup.Service.GetAsync(created.Value.Id))!.Status);
+
+        var cancel = await canceller.Service.CancelAsync(created.Value.Id, Actor);
+        Assert.True(cancel.IsFailure);
+        Assert.Equal(PlatformErrorCodes.ImportInvalidState, cancel.Error.Code);
+
+        var commit = await commitTask;
+        Assert.True(commit.IsSuccess, commit.IsFailure ? commit.Error.Message : "");
+        Assert.Equal("committed", (await setup.Service.GetAsync(created.Value.Id))!.Status);
+    }
+
     // ---------- helpers ----------
 
     private async Task SeedImpSeriesAsync(Guid tenantId)
