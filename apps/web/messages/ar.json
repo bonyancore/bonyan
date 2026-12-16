@@ -43,7 +43,9 @@
     "costPeriodsLink": "فترات التكلفة",
     "costPeriodsHint": "فترات التكلفة الشهرية",
     "costLedgerLink": "دفتر التكاليف",
-    "costLedgerHint": "قيود التكاليف حسب المقياس"
+    "costLedgerHint": "قيود التكاليف حسب المقياس",
+    "budgetsLink": "الموازنات",
+    "budgetsHint": "إصدارات الموازنة وبنودها"
   },
   "topbar": {
     "project": "المشروع",
@@ -181,7 +183,7 @@
       "ordered": "تم الطلب",
       "delivered": "تم التوريد",
       "invoiced": "تمت الفوترة",
-      "noData": "خط مشتريات المشتريات غير متاح بعد."
+      "noData": "لا يوجد نشاط مشتريات بعد."
     },
     "noProjectTitle": "لا يوجد مشروع نشط",
     "noProjectBody": "اختر مشروعًا لعرض لوحة التحكم.",
@@ -1304,6 +1306,33 @@
     "preparedAt": "تاريخ الإعداد",
     "closedAt": "تاريخ الإغلاق",
     "reopenReason": "سبب إعادة الفتح"
+  },
+  "budgets": {
+    "title": "الموازنات",
+    "subtitle": "إصدارات موازنة المشروع وبنودها",
+    "noProjectTitle": "لا يوجد مشروع نشط",
+    "noProjectBody": "اختر مشروعًا لعرض موازناته.",
+    "permissionDenied": "ليس لديك صلاحية عرض الموازنات.",
+    "version": "الإصدار",
+    "status": "الحالة",
+    "current": "الحالية",
+    "total": "الإجمالي",
+    "lineCount": "البنود",
+    "noBudgets": "لا توجد موازنات بعد",
+    "selectBudget": "اختر موازنة",
+    "detail": "تفاصيل الموازنة",
+    "changeReason": "سبب التغيير",
+    "createdAt": "تاريخ الإنشاء",
+    "workPackage": "حزمة العمل",
+    "costCode": "رمز التكلفة",
+    "material": "مواد",
+    "labour": "عمالة",
+    "subcontract": "مقاولات فرعية",
+    "equipment": "معدات",
+    "other": "أخرى",
+    "lineTotal": "إجمالي البند",
+    "yes": "نعم",
+    "no": "لا"
   },
   "costLedger": {
     "title": "دفتر التكاليف",

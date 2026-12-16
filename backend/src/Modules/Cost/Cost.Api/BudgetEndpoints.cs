@@ -21,6 +21,30 @@ public static class BudgetEndpoints
             .WithTags("Cost Budgets")
             .WithMetadata(new ModuleCodeEndpointMetadata("cost"));
 
+        group.MapGet("", async (
+                HttpContext httpContext,
+                IBudgetService service,
+                IAuthorizationContext authorization,
+                Guid projectId,
+                CancellationToken cancellationToken) =>
+            {
+                var includeAmounts = await CanViewAmountsAsync(
+                    httpContext, authorization, cancellationToken).ConfigureAwait(false);
+
+                var result = await service.ListAsync(projectId, includeAmounts, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess
+                    ? Results.Ok(result.Value)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CostPermissions.BudgetView)
+            .WithName("ListBudgets")
+            .WithSummary("List a project's budget versions")
+            .WithDescription(
+                "Returns every budget version of one project, newest version first. Requires cost.budget.view. " +
+                "Amount fields are omitted unless the caller also holds cost.budget.view_amounts.");
+
         group.MapGet("/{id:guid}", async (
                 HttpContext httpContext,
                 IBudgetService service,
