@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -41,6 +42,12 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
         <p className="text-caption text-muted-foreground">
           {data.status} · {data.currency} {data.totalAmount}
         </p>
+        <Link
+          href={`/procurement/purchase-orders/${data.purchaseOrderId}`}
+          className="text-caption font-medium text-primary underline-offset-2 hover:underline"
+        >
+          {t("viewPurchaseOrder")}
+        </Link>
         {data.disputeReason ? <p className="text-caption text-danger">{data.disputeReason}</p> : null}
         {data.holdReason ? <p className="text-caption text-danger">{data.holdReason}</p> : null}
       </Card>

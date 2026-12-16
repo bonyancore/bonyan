@@ -1,0 +1,72 @@
+import { openapiRequest } from "./openapi";
+
+export interface CreateUploadResponse {
+  fileId: string;
+  uploadSessionId: string;
+  uploadUrl: string;
+  expiresAt: string;
+  requiredHeaders: Record<string, string>;
+}
+
+export interface CompleteUploadResponse {
+  fileId: string;
+  status: string;
+  scanStatus: string;
+}
+
+export interface FileDownloadResponse {
+  url: string;
+  expiresAt: string;
+  fileName: string;
+}
+
+export async function uploadPlatformFile(
+  file: File,
+  options: {
+    projectId?: string | null;
+    entityType?: string | null;
+    entityId?: string | null;
+    category?: string | null;
+  } = {},
+): Promise<CompleteUploadResponse> {
+  const created = await openapiRequest("/api/v1/platform/files/uploads", "post", {
+    body: {
+      contentType: file.type || "application/octet-stream",
+      sizeBytes: file.size,
+      category: options.category ?? "evidence",
+      originalName: file.name,
+      sha256: null,
+      clientRef: crypto.randomUUID(),
+      projectId: options.projectId ?? null,
+      entityType: options.entityType ?? null,
+      entityId: options.entityId ?? null,
+      visibility: "project",
+    },
+  });
+
+  const session = created.data as unknown as CreateUploadResponse;
+  const uploadRes = await fetch(session.uploadUrl, {
+    method: "PUT",
+    headers: {
+      "Content-Type": file.type || "application/octet-stream",
+      ...(session.requiredHeaders ?? {}),
+    },
+    body: file,
+  });
+
+  if (!uploadRes.ok) {
+    throw new Error(`Upload failed with status ${uploadRes.status}`);
+  }
+
+  const completed = await openapiRequest("/api/v1/platform/files/{id}/complete", "post", {
+    pathParams: { id: session.fileId },
+  });
+  return completed.data as unknown as CompleteUploadResponse;
+}
+
+export async function getFileDownloadUrl(fileId: string): Promise<FileDownloadResponse> {
+  const res = await openapiRequest("/api/v1/platform/files/{id}/download", "get", {
+    pathParams: { id: fileId },
+  });
+  return res.data as unknown as FileDownloadResponse;
+}

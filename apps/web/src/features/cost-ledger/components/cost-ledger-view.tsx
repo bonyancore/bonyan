@@ -2,20 +2,39 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { Layers } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useActiveProject } from "@/features/projects/active-project";
-import { formatCurrency, formatDateValue } from "@/lib/format";
+import { formatCurrency, formatDateValue, formatNumber } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { useCan } from "@/features/authorization/hooks/use-can";
 import { PERMISSIONS } from "@/features/authorization";
+import { CostNav } from "@/features/budgets/components/cost-nav";
+import { useCostPeriods } from "@/features/cost-periods/queries";
+import type { LedgerEntry } from "../api";
 import { useCostLedgerList, useCostLedgerSummary, useCostLedgerUnallocated } from "../queries";
 
 type Tab = "summary" | "entries" | "unallocated";
+
+function sourceHrefFor(entry: LedgerEntry): string | null {
+  switch (entry.sourceType) {
+    case "purchase_order":
+      return `/procurement/purchase-orders/${entry.sourceId}`;
+    case "goods_receipt":
+      return `/procurement/goods-receipts/${entry.sourceId}`;
+    case "supplier_invoice":
+      return `/procurement/supplier-invoices/${entry.sourceId}`;
+    default:
+      return null;
+  }
+}
 
 export function CostLedgerView() {
   const t = useTranslations("costLedger");
@@ -28,22 +47,40 @@ export function CostLedgerView() {
 
   const [tab, setTab] = useState<Tab>("summary");
   const [measureFilter, setMeasureFilter] = useState<string>("");
+  const [periodFilter, setPeriodFilter] = useState<string>("");
+  const [fromDate, setFromDate] = useState<string>("");
+  const [toDate, setToDate] = useState<string>("");
+  const [cursor, setCursor] = useState<string | undefined>(undefined);
+  const [selectedEntry, setSelectedEntry] = useState<LedgerEntry | null>(null);
 
-  const summaryQuery = useCostLedgerSummary(activeProjectId ?? undefined);
-  const unallocatedQuery = useCostLedgerUnallocated(activeProjectId ?? undefined);
+  const periodsQuery = useCostPeriods(activeProjectId ?? undefined);
+  const summaryQuery = useCostLedgerSummary(
+    activeProjectId ?? undefined,
+    periodFilter || undefined,
+  );
+  const unallocatedQuery = useCostLedgerUnallocated(
+    activeProjectId ?? undefined,
+    periodFilter || undefined,
+  );
   const listQuery = useCostLedgerList({
     projectId: activeProjectId ?? undefined,
     measure: measureFilter || undefined,
+    periodId: periodFilter || undefined,
+    from: fromDate || undefined,
+    to: toDate || undefined,
+    cursor,
     limit: 50,
   });
 
   const currency = summaryQuery.data?.currency ?? activeProject?.contractCurrency ?? "";
 
   const entries = listQuery.data?.items ?? [];
+  const nextCursor = listQuery.data?.nextCursor ?? null;
 
   if (!canView) {
     return (
       <>
+        <CostNav />
         <PageHeader title={t("title")} subtitle={t("subtitle")} />
         <InfoBanner tone="danger">{t("permissionDenied")}</InfoBanner>
       </>
@@ -53,6 +90,7 @@ export function CostLedgerView() {
   if (!activeProjectId) {
     return (
       <>
+        <CostNav />
         <PageHeader title={t("title")} subtitle={t("subtitle")} />
         <EmptyState
           icon={<Layers className="h-6 w-6" />}
@@ -65,6 +103,7 @@ export function CostLedgerView() {
 
   return (
     <>
+      <CostNav />
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
       <div className="flex gap-2 border-b border-border">
@@ -153,23 +192,82 @@ export function CostLedgerView() {
 
       {tab === "entries" ? (
         <Card className="space-y-4 p-5">
-          <div className="flex items-end gap-2">
-            <label className="text-caption text-muted-foreground" htmlFor="measure-filter">
-              {t("measure")}
-            </label>
-            <select
-              id="measure-filter"
-              className="h-9 rounded-md border border-border bg-background px-2 text-ui"
-              value={measureFilter}
-              onChange={(e) => setMeasureFilter(e.target.value)}
-            >
-              <option value="">{t("allMeasures")}</option>
-              {["committed", "accrued", "invoiced", "paid"].map((m) => (
-                <option key={m} value={m.toUpperCase()}>
-                  {t(m as never)}
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="mb-1 block text-caption text-muted-foreground" htmlFor="measure-filter">
+                {t("measure")}
+              </label>
+              <Select
+                id="measure-filter"
+                className="h-9 w-40"
+                value={measureFilter}
+                onChange={(e) => {
+                  setCursor(undefined);
+                  setMeasureFilter(e.target.value);
+                }}
+              >
+                <option value="">{t("allMeasures")}</option>
+                {["committed", "accrued", "invoiced", "paid"].map((m) => (
+                  <option key={m} value={m.toUpperCase()}>
+                    {t(m as never)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-caption text-muted-foreground" htmlFor="period-filter">
+                {t("period")}
+              </label>
+              <Select
+                id="period-filter"
+                className="h-9 w-40"
+                value={periodFilter}
+                onChange={(e) => {
+                  setCursor(undefined);
+                  setPeriodFilter(e.target.value);
+                }}
+              >
+                <option value="">{t("allPeriods")}</option>
+                {(periodsQuery.data ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.year}-{String(p.month).padStart(2, "0")}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-caption text-muted-foreground" htmlFor="from-date">
+                {t("fromDate")}
+              </label>
+              <Input
+                id="from-date"
+                type="date"
+                className="h-9 w-40"
+                value={fromDate}
+                onChange={(e) => {
+                  setCursor(undefined);
+                  setFromDate(e.target.value);
+                }}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-caption text-muted-foreground" htmlFor="to-date">
+                {t("toDate")}
+              </label>
+              <Input
+                id="to-date"
+                type="date"
+                className="h-9 w-40"
+                value={toDate}
+                onChange={(e) => {
+                  setCursor(undefined);
+                  setToDate(e.target.value);
+                }}
+              />
+            </div>
           </div>
 
           {listQuery.isLoading && entries.length === 0 ? (
@@ -197,7 +295,11 @@ export function CostLedgerView() {
                   </thead>
                   <tbody>
                     {entries.map((e) => (
-                      <tr key={e.id} className="border-b border-border last:border-0">
+                      <tr
+                        key={e.id}
+                        onClick={() => setSelectedEntry(e)}
+                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${selectedEntry?.id === e.id ? "bg-hover" : ""}`}
+                      >
                         <td className="px-3 py-2 text-muted-foreground">
                           {formatDateValue(e.postingDate, { locale, numerals })}
                         </td>
@@ -212,6 +314,67 @@ export function CostLedgerView() {
                   </tbody>
                 </table>
               </div>
+
+              {(cursor || nextCursor) ? (
+                <div className="flex justify-end gap-2">
+                  {cursor ? (
+                    <Button size="sm" variant="outline" onClick={() => setCursor(undefined)}>
+                      {t("firstPage")}
+                    </Button>
+                  ) : null}
+                  {nextCursor ? (
+                    <Button size="sm" variant="outline" onClick={() => setCursor(nextCursor)}>
+                      {t("nextPage")}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {selectedEntry ? (
+                <Card className="space-y-3 border-s-4 border-primary p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Overline>{t("entryDetail")}</Overline>
+                    {sourceHrefFor(selectedEntry) ? (
+                      <Link
+                        href={sourceHrefFor(selectedEntry)!}
+                        className="text-caption font-medium text-primary hover:underline"
+                      >
+                        {t("viewSourceDocument")}
+                      </Link>
+                    ) : null}
+                  </div>
+                  <div className="grid gap-2 text-ui sm:grid-cols-3">
+                    <div>
+                      <span className="block text-caption text-muted-foreground">{t("postingKey")}</span>
+                      <span className="num">{selectedEntry.postingKey}</span>
+                    </div>
+                    <div>
+                      <span className="block text-caption text-muted-foreground">{t("entryKind")}</span>
+                      <span>{selectedEntry.entryKind}</span>
+                    </div>
+                    <div>
+                      <span className="block text-caption text-muted-foreground">{t("fxRate")}</span>
+                      <span className="num">{formatNumber(selectedEntry.fxRate, { locale, numerals })}</span>
+                    </div>
+                    <div>
+                      <span className="block text-caption text-muted-foreground">{t("vatAmountBase")}</span>
+                      <span className="num">
+                        {formatCurrency(selectedEntry.vatAmountBase, currency, { locale, numerals })}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-caption text-muted-foreground">{t("sourceType")}</span>
+                      <span>{selectedEntry.sourceType}</span>
+                    </div>
+                    {selectedEntry.reason ? (
+                      <div className="sm:col-span-3">
+                        <span className="block text-caption text-muted-foreground">{t("reason")}</span>
+                        <span>{selectedEntry.reason}</span>
+                      </div>
+                    ) : null}
+                  </div>
+                </Card>
+              ) : null}
             </>
           )}
         </Card>

@@ -1,0 +1,122 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/features/auth/auth-provider";
+import {
+  approveBaseline,
+  calculateSchedule,
+  cancelBaseline,
+  createActivity,
+  createBaseline,
+  createProjectSchedule,
+  getProjectSchedule,
+  listBaselines,
+  refreshBaseline,
+} from "./api";
+import { scheduleKeys } from "./keys";
+
+export function useProjectSchedule(projectId: string | undefined, enabled = true) {
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+  return useQuery({
+    queryKey: scheduleKeys.project(tenantId, projectId ?? ""),
+    queryFn: ({ signal }) => getProjectSchedule(projectId!, signal),
+    enabled: Boolean(tenantId && projectId && enabled),
+    retry: false,
+  });
+}
+
+export function useBaselines(projectId: string | undefined, enabled = true) {
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+  return useQuery({
+    queryKey: scheduleKeys.baselines(tenantId, projectId ?? ""),
+    queryFn: ({ signal }) => listBaselines(projectId!, signal),
+    enabled: Boolean(tenantId && projectId && enabled),
+  });
+}
+
+function useInvalidateSchedule(projectId: string | undefined) {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+  return () => {
+    qc.invalidateQueries({ queryKey: scheduleKeys.project(tenantId, projectId ?? "") });
+    qc.invalidateQueries({ queryKey: scheduleKeys.baselines(tenantId, projectId ?? "") });
+  };
+}
+
+export function useCreateProjectSchedule(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: (body: { name: string; startDate: string; dataDate: string }) =>
+      createProjectSchedule(projectId!, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCalculateSchedule(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({ scheduleId, ifMatch }: { scheduleId: string; ifMatch: string }) =>
+      calculateSchedule(scheduleId, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateActivity(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({
+      scheduleId,
+      body,
+      ifMatch,
+    }: {
+      scheduleId: string;
+      body: Parameters<typeof createActivity>[1];
+      ifMatch: string;
+    }) => createActivity(scheduleId, body, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateBaseline(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: (body: { name: string; changeReason?: string | null }) =>
+      createBaseline(projectId!, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRefreshBaseline(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({ baselineId, ifMatch }: { baselineId: string; ifMatch: string }) =>
+      refreshBaseline(baselineId, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useApproveBaseline(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({
+      baselineId,
+      changeReason,
+      ifMatch,
+    }: {
+      baselineId: string;
+      changeReason: string | null;
+      ifMatch: string;
+    }) => approveBaseline(baselineId, changeReason, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCancelBaseline(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({ baselineId, ifMatch }: { baselineId: string; ifMatch: string }) =>
+      cancelBaseline(baselineId, ifMatch),
+    onSuccess: invalidate,
+  });
+}

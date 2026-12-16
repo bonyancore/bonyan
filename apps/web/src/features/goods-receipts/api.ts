@@ -36,6 +36,14 @@ export interface GoodsReceiptLineDetail {
   note: string | null;
 }
 
+export interface GoodsReceiptAttachmentDetail {
+  id: string;
+  fileId: string;
+  goodsReceiptLineId: string | null;
+  kind: string;
+  takenAt: string | null;
+}
+
 export interface GoodsReceiptDetail {
   id: string;
   grnNumber: string | null;
@@ -52,6 +60,7 @@ export interface GoodsReceiptDetail {
   reversalReason: string | null;
   rowVersion: number;
   lines: GoodsReceiptLineDetail[];
+  attachments: GoodsReceiptAttachmentDetail[];
 }
 
 export async function getGoodsReceipt(id: string, signal?: AbortSignal): Promise<GoodsReceiptDetail> {
@@ -96,6 +105,13 @@ export async function createGoodsReceipt(body: {
     expiryDate?: string;
     note?: string;
   }[];
+  attachments?: {
+    fileId: string;
+    lineNo: number | null;
+    kind: string;
+    takenAt?: string | null;
+    gpsJson?: string | null;
+  }[];
 }): Promise<GoodsReceiptSummary> {
   const res = await openapiRequest("/api/v1/procurement/goods-receipts", "post", {
     body: {
@@ -122,6 +138,13 @@ export async function createGoodsReceipt(body: {
         expiryDate: l.expiryDate ?? null,
         note: l.note ?? null,
       })),
+      attachments: body.attachments?.map((a) => ({
+        fileId: a.fileId,
+        lineNo: a.lineNo,
+        kind: a.kind,
+        takenAt: a.takenAt ?? null,
+        gpsJson: a.gpsJson ?? null,
+      })) ?? null,
     },
   });
   return res.data as unknown as GoodsReceiptSummary;

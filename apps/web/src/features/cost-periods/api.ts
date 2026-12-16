@@ -30,3 +30,32 @@ export function getCostPeriod(id: string, signal?: AbortSignal) {
     signal,
   });
 }
+
+export function getOrCreateCostPeriod(projectId: string, year: number, month: number) {
+  return openapiRequest("/api/v1/cost/periods", "post", {
+    body: { projectId, year, month },
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
+}
+
+export function prepareCostPeriod(id: string, ifMatch?: string) {
+  return openapiRequest("/api/v1/cost/periods/{id}/prepare", "post", {
+    pathParams: { id },
+    ifMatch,
+  });
+}
+
+export function closeCostPeriod(id: string, ifMatch: string) {
+  return openapiRequest("/api/v1/cost/periods/{id}/close", "post", {
+    pathParams: { id },
+    ifMatch,
+  });
+}
+
+export function reopenCostPeriod(id: string, reason: string, ifMatch: string) {
+  return openapiRequest("/api/v1/cost/periods/{id}/reopen", "post", {
+    pathParams: { id },
+    body: { reason },
+    ifMatch,
+  });
+}

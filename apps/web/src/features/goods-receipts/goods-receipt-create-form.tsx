@@ -5,12 +5,14 @@ import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
+import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useActiveProject } from "@/features/projects/active-project";
 import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { uploadPlatformFile } from "@/lib/api/files";
 import { listPurchaseOrders, getPurchaseOrder } from "@/features/purchase-orders/api";
 import { createGoodsReceipt } from "./api";
 
@@ -29,6 +31,12 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
   const [vehicleRef, setVehicleRef] = useState("");
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const canUpload = useCan(PERMISSIONS.FILE_UPLOAD);
+  const [attachmentKind, setAttachmentKind] = useState("delivery_note");
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [attachments, setAttachments] = useState<
+    { fileId: string; name: string; kind: string; takenAt: string }[]
+  >([]);
 
   const { data: poList } = useQuery({
     queryKey: tenantQueryKey(tenantId, "purchase-orders", activeProjectId),
@@ -82,6 +90,15 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
         vehicleRef: vehicleRef || undefined,
         comment: comment || undefined,
         lines,
+        attachments:
+          attachments.length > 0
+            ? attachments.map((a) => ({
+                fileId: a.fileId,
+                lineNo: null,
+                kind: a.kind,
+                takenAt: a.takenAt,
+              }))
+            : undefined,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "goods-receipts", activeProjectId) });
@@ -178,9 +195,83 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
         </Card>
       ) : null}
 
+      {canUpload ? (
+        <Card className="space-y-3 p-4">
+          <p className="text-ui font-medium">{t("attachments")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              className="h-9 w-44"
+              value={attachmentKind}
+              onChange={(e) => setAttachmentKind(e.target.value)}
+            >
+              <option value="delivery_note">{t("attachmentKindDeliveryNote")}</option>
+              <option value="photo">{t("attachmentKindPhoto")}</option>
+              <option value="inspection">{t("attachmentKindInspection")}</option>
+            </Select>
+            <Input
+              type="file"
+              disabled={uploadingFile}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                setError(null);
+                setUploadingFile(true);
+                try {
+                  const uploaded = await uploadPlatformFile(file, {
+                    projectId: activeProjectId,
+                    entityType: "procurement.goods_receipt",
+                    category: "evidence",
+                  });
+                  setAttachments((prev) => [
+                    ...prev,
+                    {
+                      fileId: uploaded.fileId,
+                      name: file.name,
+                      kind: attachmentKind,
+                      takenAt: new Date().toISOString(),
+                    },
+                  ]);
+                } catch (err) {
+                  setError(
+                    err instanceof Error ? err.message : tErrors(resolveErrorKey(err)),
+                  );
+                } finally {
+                  setUploadingFile(false);
+                }
+              }}
+            />
+          </div>
+          {uploadingFile ? (
+            <p className="text-caption text-muted-foreground">{t("uploadingEvidence")}</p>
+          ) : null}
+          {attachments.length > 0 ? (
+            <ul className="space-y-1 text-caption">
+              {attachments.map((att) => (
+                <li key={att.fileId} className="flex items-center justify-between gap-2">
+                  <span>
+                    {att.name} ({att.kind})
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setAttachments((prev) => prev.filter((x) => x.fileId !== att.fileId))
+                    }
+                  >
+                    {tCommon("cancel")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </Card>
+      ) : null}
+
       <div className="flex gap-2">
         <Button
-          disabled={!poId || lines.length === 0 || !userId || createMutation.isPending}
+          disabled={!poId || lines.length === 0 || !userId || uploadingFile || createMutation.isPending}
           onClick={() => createMutation.mutate()}
         >
           {tCommon("save")}

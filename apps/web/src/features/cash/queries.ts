@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
 import {
+  getCashForecast,
+  getPayableHistory,
   listPayables,
   listReceivables,
   markPayablePaid,
@@ -57,5 +59,39 @@ export function useMarkPayablePaid() {
     mutationFn: ({ id, paidDate, paidAmountBase }: { id: string; paidDate: string; paidAmountBase: number }) =>
       markPayablePaid(id, paidDate, paidAmountBase),
     onSuccess: () => qc.invalidateQueries({ queryKey: cashKeys.all(tenantId) }),
+  });
+}
+
+export function usePayableHistory(id: string | undefined) {
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+  return useQuery({
+    queryKey: [...cashKeys.all(tenantId), "payable-history", id ?? ""] as const,
+    queryFn: ({ signal }) => getPayableHistory(id!, signal),
+    enabled: Boolean(tenantId && id),
+  });
+}
+
+export function useCashForecast(params: {
+  projectId: string | undefined;
+  weeks?: number;
+  floorAmount?: number;
+  startWeek?: string;
+}) {
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+  return useQuery({
+    queryKey: cashKeys.forecast(tenantId, params.projectId ?? "", params.weeks),
+    queryFn: ({ signal }) =>
+      getCashForecast(
+        {
+          projectId: params.projectId!,
+          weeks: params.weeks,
+          floorAmount: params.floorAmount,
+          startWeek: params.startWeek,
+        },
+        signal,
+      ),
+    enabled: Boolean(tenantId && params.projectId),
   });
 }
