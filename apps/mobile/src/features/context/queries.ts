@@ -237,6 +237,7 @@ export function useValidatedFieldContext(overrideProjectId?: string | null) {
   return {
     user,
     permissions: effectivePermissions,
+    effectivePermissions,
     permissionsQuery,
     canViewProjects,
     canViewZones,
