@@ -166,7 +166,11 @@ public sealed class ApiTenantIsolationTests(
             (a, _) => $"/api/v1/core/zones/{a.ZoneId}",
             t => t.ZoneId),
 
-        // Cost (10)
+        // Cost (11)
+        new("/api/v1/cost/budgets", IsolationKind.ProjectScopedListOrAggregate,
+            t => $"/api/v1/cost/budgets?projectId={t.ProjectId}",
+            (a, _) => $"/api/v1/cost/budgets?projectId={a.ProjectId}",
+            t => t.BudgetId),
         new("/api/v1/cost/budgets/{id:guid}", IsolationKind.SingleResource,
             t => $"/api/v1/cost/budgets/{t.BudgetId}",
             (a, _) => $"/api/v1/cost/budgets/{a.BudgetId}",
@@ -441,11 +445,14 @@ public sealed class ApiTenantIsolationTests(
             t => $"/api/v1/procurement/supplier-invoices/{t.SupplierInvoiceId}/match-result",
             (a, _) => $"/api/v1/procurement/supplier-invoices/{a.SupplierInvoiceId}/match-result"),
 
-        // Reporting (9)
+        // Reporting (10)
         new("/api/v1/reporting/projects/{projectId:guid}/dashboard", IsolationKind.SingleResource,
             t => $"/api/v1/reporting/projects/{t.ProjectId}/dashboard",
             (a, _) => $"/api/v1/reporting/projects/{a.ProjectId}/dashboard",
             t => t.ProjectId),
+        new("/api/v1/reporting/projects/{projectId:guid}/kpi-trends", IsolationKind.ProjectScopedListOrAggregate,
+            t => $"/api/v1/reporting/projects/{t.ProjectId}/kpi-trends",
+            (a, _) => $"/api/v1/reporting/projects/{a.ProjectId}/kpi-trends"),
         new("/api/v1/reporting/projects/{projectId:guid}/trade-scorecard", IsolationKind.SingleResource,
             t => $"/api/v1/reporting/projects/{t.ProjectId}/trade-scorecard",
             (a, _) => $"/api/v1/reporting/projects/{a.ProjectId}/trade-scorecard"),

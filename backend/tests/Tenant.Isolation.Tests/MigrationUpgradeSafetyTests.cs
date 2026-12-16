@@ -26,7 +26,7 @@ namespace Construction.Tenant.Isolation.Tests;
 /// </summary>
 public sealed class MigrationUpgradeSafetyTests(ITestOutputHelper output)
 {
-    private const string PlatformPrecedingMigration = "20261214010000_AddReportingPermissions";
+    private const string PlatformPrecedingMigration = "20261215070000_AddProcurementDocumentPermissions";
     private const string CorePrecedingMigration = "20261214061620_AddTradeDefaultCostCode";
     private const string ProcurementPrecedingMigration = "20261213150000_AddSupplierInvoicePrintedGrossAmount";
 
@@ -428,7 +428,13 @@ public sealed class MigrationUpgradeSafetyTests(ITestOutputHelper output)
             var newlyAppliedCore = (await ReadAppliedMigrationsAsync(admin, "core")).Except(preCoreMigrations, StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToArray();
             var newlyAppliedProcurement = (await ReadAppliedMigrationsAsync(admin, "procurement")).Except(preProcurementMigrations, StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToArray();
 
-            Assert.Equal(["20261215120000_HardenPlatformRlsPolicies", "20261215120500_SyncProcurementCashDocsPermissions"], newlyAppliedPlatform);
+            Assert.Equal(
+                [
+                    "20261215120000_HardenPlatformRlsPolicies",
+                    "20261215120500_SyncProcurementCashDocsPermissions",
+                    "20261216090000_SeedBudgetViewAmountsPermission"
+                ],
+                newlyAppliedPlatform);
             Assert.Equal(["20261215120000_EnableRlsOnTradeDefaultActivities"], newlyAppliedCore);
             Assert.Equal(["20261215120000_EnableRlsOnPaymentTables"], newlyAppliedProcurement);
 

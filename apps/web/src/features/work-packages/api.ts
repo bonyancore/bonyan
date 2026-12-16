@@ -65,6 +65,11 @@ export interface TradeTemplateDetail {
   items: TradeTemplateItemDetail[];
 }
 
+export interface WorkPackagePage {
+  items: WorkPackageItem[];
+  nextCursor?: string | null;
+}
+
 export type ListWorkPackagesParams = QueryParamsFor<"/api/v1/core/work-packages", "get">;
 export type CreateWorkPackageBody = RequestBodyFor<"/api/v1/core/work-packages", "post">;
 export type UpdateWorkPackageBody = RequestBodyFor<"/api/v1/core/work-packages/{id}", "patch">;
@@ -74,11 +79,34 @@ export type ApplyTemplateBody = RequestBodyFor<"/api/v1/core/projects/{id}/apply
 export function listWorkPackages(
   query?: ListWorkPackagesParams,
   signal?: AbortSignal,
-): Promise<ApiResponse<{ items: WorkPackageItem[] }>> {
+): Promise<ApiResponse<WorkPackagePage>> {
   return openapiRequest("/api/v1/core/work-packages", "get", {
     query,
     signal,
-  }) as unknown as Promise<ApiResponse<{ items: WorkPackageItem[] }>>;
+  }) as unknown as Promise<ApiResponse<WorkPackagePage>>;
+}
+
+export async function listAllWorkPackages(
+  query?: ListWorkPackagesParams,
+  signal?: AbortSignal,
+): Promise<WorkPackageItem[]> {
+  const items: WorkPackageItem[] = [];
+  const seenCursors = new Set<string>();
+  let cursor: string | null = null;
+
+  do {
+    const response = await listWorkPackages(cursor ? { ...query, cursor } : query, signal);
+    items.push(...response.data.items);
+    cursor = response.data.nextCursor ?? null;
+    if (cursor && seenCursors.has(cursor)) {
+      break;
+    }
+    if (cursor) {
+      seenCursors.add(cursor);
+    }
+  } while (cursor);
+
+  return items;
 }
 
 export function getWorkPackage(id: string, signal?: AbortSignal) {

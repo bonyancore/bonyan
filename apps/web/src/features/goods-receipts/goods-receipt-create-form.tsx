@@ -1,0 +1,194 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
+import { InfoBanner } from "@/components/ui/info-banner";
+import { useActiveProject } from "@/features/projects/active-project";
+import { tenantQueryKey } from "@/features/tenancy";
+import { useAuthStore } from "@/features/auth/store";
+import { resolveErrorKey } from "@/lib/api/errors";
+import { listPurchaseOrders, getPurchaseOrder } from "@/features/purchase-orders/api";
+import { createGoodsReceipt } from "./api";
+
+export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
+  const t = useTranslations("procurementHome");
+  const tCommon = useTranslations("common");
+  const tErrors = useTranslations("errors");
+  const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const { activeProjectId } = useActiveProject();
+  const qc = useQueryClient();
+
+  const [poId, setPoId] = useState("");
+  const [receiptDate, setReceiptDate] = useState(new Date().toISOString().slice(0, 10));
+  const [deliveryNoteNo, setDeliveryNoteNo] = useState("");
+  const [vehicleRef, setVehicleRef] = useState("");
+  const [comment, setComment] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const { data: poList } = useQuery({
+    queryKey: tenantQueryKey(tenantId, "purchase-orders", activeProjectId),
+    queryFn: ({ signal }) => listPurchaseOrders(activeProjectId!, { pageSize: 100 }, signal),
+    enabled: Boolean(tenantId && activeProjectId),
+    staleTime: 30 * 1000,
+  });
+
+  const { data: poDetail } = useQuery({
+    queryKey: tenantQueryKey(tenantId, "purchase-order", poId),
+    queryFn: ({ signal }) => getPurchaseOrder(poId, signal),
+    enabled: Boolean(poId),
+    staleTime: 30 * 1000,
+  });
+
+  const issuedPos = (poList?.data?.items ?? []).filter((p) => p.status === "Issued" || p.status === "Approved");
+
+  const currentVersion = poDetail?.data?.versions?.find((v) => v.versionNo === poDetail.data?.currentVersionNo);
+
+  const [lines, setLines] = useState<
+    { purchaseOrderLineId: string; purchaseOrderLineNo: number; deliveredQty: number; acceptedQty: number; rejectedQty: number; unitCode: string; condition: string }[]
+  >([]);
+
+  const filledForPo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!currentVersion || !poId) return;
+    if (filledForPo.current === poId) return;
+    filledForPo.current = poId;
+    setLines(
+      currentVersion.lines.map((l) => ({
+        purchaseOrderLineId: l.id,
+        purchaseOrderLineNo: l.lineNo,
+        deliveredQty: l.quantity,
+        acceptedQty: l.quantity,
+        rejectedQty: 0,
+        unitCode: l.unitCode,
+        condition: "good",
+      })),
+    );
+  }, [currentVersion, poId]);
+
+  const createMutation = useMutation({
+    mutationFn: () =>
+      createGoodsReceipt({
+        projectId: activeProjectId!,
+        purchaseOrderId: poId,
+        clientRef: crypto.randomUUID(),
+        receiptDate,
+        receivedBy: userId!,
+        deliveryNoteNo: deliveryNoteNo || undefined,
+        vehicleRef: vehicleRef || undefined,
+        comment: comment || undefined,
+        lines,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "goods-receipts", activeProjectId) });
+      onDone();
+    },
+    onError: (err) => setError(tErrors(resolveErrorKey(err))),
+  });
+
+  return (
+    <div className="space-y-4">
+      {error ? <InfoBanner tone="danger">{error}</InfoBanner> : null}
+      <Card className="space-y-3 p-4">
+        <Field label={t("purchaseOrder")}>
+          <select
+            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={poId}
+            onChange={(e) => {
+              setPoId(e.target.value);
+              setLines([]);
+            }}
+          >
+            <option value="">—</option>
+            {issuedPos.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.poNumber}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("receiptDate")}>
+          <Input type="date" value={receiptDate} onChange={(e) => setReceiptDate(e.target.value)} />
+        </Field>
+        <Field label={t("deliveryNoteNo")}>
+          <Input value={deliveryNoteNo} onChange={(e) => setDeliveryNoteNo(e.target.value)} />
+        </Field>
+        <Field label={t("vehicleRef")}>
+          <Input value={vehicleRef} onChange={(e) => setVehicleRef(e.target.value)} />
+        </Field>
+        <Field label={t("comment")}>
+          <Input value={comment} onChange={(e) => setComment(e.target.value)} />
+        </Field>
+      </Card>
+
+      {lines.length > 0 ? (
+        <Card className="space-y-2 p-4">
+          <p className="text-ui font-medium">{t("lines")}</p>
+          {lines.map((l, idx) => (
+            <div key={idx} className="grid grid-cols-5 gap-2">
+              <Input
+                type="number"
+                value={l.deliveredQty}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, deliveredQty: v } : x)));
+                }}
+                placeholder={t("delivered")}
+              />
+              <Input
+                type="number"
+                value={l.acceptedQty}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, acceptedQty: v } : x)));
+                }}
+                placeholder={t("accepted")}
+              />
+              <Input
+                type="number"
+                value={l.rejectedQty}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, rejectedQty: v } : x)));
+                }}
+                placeholder={t("rejected")}
+              />
+              <Input
+                value={l.unitCode}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, unitCode: v } : x)));
+                }}
+                placeholder={t("unit")}
+              />
+              <Input
+                value={l.condition}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, condition: v } : x)));
+                }}
+                placeholder={t("condition")}
+              />
+            </div>
+          ))}
+        </Card>
+      ) : null}
+
+      <div className="flex gap-2">
+        <Button
+          disabled={!poId || lines.length === 0 || !userId || createMutation.isPending}
+          onClick={() => createMutation.mutate()}
+        >
+          {tCommon("save")}
+        </Button>
+        <Button variant="outline" onClick={onDone}>
+          {tCommon("cancel")}
+        </Button>
+      </div>
+    </div>
+  );
+}

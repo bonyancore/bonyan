@@ -106,7 +106,8 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/core/projects/{id:guid}/zones", "GetZoneTree", "Core", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/core/zones/{zid:guid}", "GetZone", "Core", EndpointClassification.TenantScopedSingleRead),
 
-        // Cost (10)
+        // Cost (11)
+        new("GET", "/api/v1/cost/budgets", "ListBudgets", "Cost", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cost/budgets/{id:guid}", "GetBudget", "Cost", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/cost/earned-value", "GetEarnedValue", "Cost", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/cost/earned-value/s-curve", "GetEarnedValueSCurve", "Cost", EndpointClassification.TenantScopedAggregate),
@@ -194,8 +195,9 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/procurement/supplier-invoices/{id:guid}", "GetSupplierInvoice", "Procurement", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/procurement/supplier-invoices/{id:guid}/match-result", "GetSupplierInvoiceMatchResult", "Procurement", EndpointClassification.TenantScopedSingleRead),
 
-        // Reporting (9)
+        // Reporting (10)
         new("GET", "/api/v1/reporting/projects/{projectId:guid}/dashboard", "GetProjectDashboard", "Reporting", EndpointClassification.TenantScopedAggregate),
+        new("GET", "/api/v1/reporting/projects/{projectId:guid}/kpi-trends", "GetProjectKpiTrends", "Reporting", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/reporting/projects/{projectId:guid}/trade-scorecard", "GetTradeScorecard", "Reporting", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/reporting/projects/{projectId:guid}/trade-scorecard/{workPackageId:guid}", "GetTradeScorecardRow", "Reporting", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/reporting/exceptions", "ListReportingExceptions", "Reporting", EndpointClassification.TenantScopedList),

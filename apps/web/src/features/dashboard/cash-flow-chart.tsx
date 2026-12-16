@@ -13,10 +13,8 @@ import { useDirection } from "@/hooks/use-direction";
 
 type Point = {
   label: string;
-  planned: number;
-  actual: number | null;
-  plannedText: string;
-  actualText: string | null;
+  value: number;
+  valueText: string;
   description: string;
 };
 
@@ -43,17 +41,15 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
   const y = scaleLinear({
     domain: [
       0,
-      Math.max(...points.map((p) => Math.max(p.planned, p.actual ?? 0))) * 1.08,
+      Math.max(...points.map((p) => p.value)) * 1.08,
     ],
     range: [h, 0],
     nice: true,
   });
   const px = (p: Point) => x(p.label) ?? 0;
 
-  const done = points.filter(
-    (p): p is Point & { actual: number } => p.actual !== null,
-  );
-  const last = done[done.length - 1];
+  const done = points;
+  const last = points[points.length - 1];
   const hovered = active === undefined ? undefined : points[active];
 
   const onMove = (event: PointerEvent<SVGRectElement>) => {
@@ -112,20 +108,10 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5 }}
           >
-            <LinePath
-              data={points}
-              x={px}
-              y={(p) => y(p.planned)}
-              curve={curveMonotoneX}
-              className="stroke-ink-300"
-              strokeWidth={2}
-              strokeDasharray="5 5"
-              fill="none"
-            />
             <AreaClosed
               data={done}
               x={px}
-              y={(p) => y(p.actual)}
+              y={(p) => y(p.value)}
               yScale={y}
               curve={curveMonotoneX}
               fill={`url(#${id})`}
@@ -133,7 +119,7 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
             <LinePath
               data={done}
               x={px}
-              y={(p) => y(p.actual)}
+              y={(p) => y(p.value)}
               curve={curveMonotoneX}
               className="stroke-primary"
               strokeWidth={3}
@@ -143,7 +129,7 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
           </m.g>
 
           {last && (
-            <g transform={`translate(${px(last)},${y(last.actual)})`}>
+            <g transform={`translate(${px(last)},${y(last.value)})`}>
               <circle
                 r={9}
                 className="origin-center animate-ping fill-primary/30 transform-fill"
@@ -167,20 +153,11 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
               />
               <circle
                 cx={px(hovered)}
-                cy={y(hovered.planned)}
-                r={4}
-                className="fill-card stroke-ink-300"
-                strokeWidth={2}
+                cy={y(hovered.value)}
+                r={5}
+                className="fill-primary stroke-card"
+                strokeWidth={2.5}
               />
-              {hovered.actual !== null && (
-                <circle
-                  cx={px(hovered)}
-                  cy={y(hovered.actual)}
-                  r={5}
-                  className="fill-primary stroke-card"
-                  strokeWidth={2.5}
-                />
-              )}
             </g>
           )}
           <rect
@@ -202,23 +179,14 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
           <dl className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-4">
               <dt className="flex items-center gap-1.5 text-ink-300">
-                <i aria-hidden className="size-2 rounded-[1px] bg-ink-300" />
-                {t("planned")}
+                <i
+                  aria-hidden
+                  className="size-2 rounded-[1px] bg-amber-500"
+                />
+                {t("actual")}
               </dt>
-              <dd className="font-semibold">{hovered.plannedText}</dd>
+              <dd className="font-semibold">{hovered.valueText}</dd>
             </div>
-            {hovered.actualText && (
-              <div className="flex items-center justify-between gap-4">
-                <dt className="flex items-center gap-1.5 text-ink-300">
-                  <i
-                    aria-hidden
-                    className="size-2 rounded-[1px] bg-amber-500"
-                  />
-                  {t("actual")}
-                </dt>
-                <dd className="font-semibold">{hovered.actualText}</dd>
-              </div>
-            )}
           </dl>
         </div>
       )}

@@ -29,7 +29,11 @@ public sealed class ModulePermissionCatalogCoverageTests
         typeof(AddTradeAndTemplateManagePermissions),
         typeof(AddTradeImportPermission),
         typeof(AddReportingPermissions),
-        typeof(SyncProcurementCashDocsPermissions)
+        typeof(AddPurchaseOrderPermissions),
+        typeof(AddCashPermissions),
+        typeof(AddProcurementDocumentPermissions),
+        typeof(SyncProcurementCashDocsPermissions),
+        typeof(SeedBudgetViewAmountsPermission)
     ];
 
     [Fact]

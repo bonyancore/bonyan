@@ -173,6 +173,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Reporting", "Reporting", "{
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reporting.Domain.Tests", "tests\Modules\Reporting\Reporting.Domain.Tests\Reporting.Domain.Tests.csproj", "{EB85737E-4096-4BEB-A1D7-A9396838FA2E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reporting.Integration.Tests", "tests\Modules\Reporting\Reporting.Integration.Tests\Reporting.Integration.Tests.csproj", "{70CF2096-9514-4783-9AA4-00677A9269B1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -915,6 +917,18 @@ Global
 		{EB85737E-4096-4BEB-A1D7-A9396838FA2E}.Release|x64.Build.0 = Release|Any CPU
 		{EB85737E-4096-4BEB-A1D7-A9396838FA2E}.Release|x86.ActiveCfg = Release|Any CPU
 		{EB85737E-4096-4BEB-A1D7-A9396838FA2E}.Release|x86.Build.0 = Release|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Debug|x64.Build.0 = Debug|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Debug|x86.Build.0 = Debug|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Release|x64.ActiveCfg = Release|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Release|x64.Build.0 = Release|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Release|x86.ActiveCfg = Release|Any CPU
+		{70CF2096-9514-4783-9AA4-00677A9269B1}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -1002,5 +1016,6 @@ Global
 		{E4F5A8C5-8881-4851-B444-84DB2EBB9BB8} = {738763F7-68AC-12DE-A386-1ED9BDE12CF2}
 		{FE46ADB5-281D-63FB-8CFD-2F3078C3B3D2} = {D7DC9B74-6BC4-2470-2038-1E57C2DCB73B}
 		{EB85737E-4096-4BEB-A1D7-A9396838FA2E} = {FE46ADB5-281D-63FB-8CFD-2F3078C3B3D2}
+		{70CF2096-9514-4783-9AA4-00677A9269B1} = {FE46ADB5-281D-63FB-8CFD-2F3078C3B3D2}
 	EndGlobalSection
 EndGlobal
