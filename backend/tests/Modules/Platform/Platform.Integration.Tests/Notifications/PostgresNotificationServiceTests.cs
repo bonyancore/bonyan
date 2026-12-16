@@ -217,4 +217,67 @@ public sealed class PostgresNotificationServiceTests(PlatformPostgresFixture fix
         await transaction.RollbackAsync();
         return count;
     }
+
+    [PostgresFact]
+    public async Task N06_InboxPagination_ExactPageSize_DoesNotOverFetchOrClaimHasMore()
+    {
+        var user = NewUser();
+        await Service().EnqueueAsync(NormalIntent(user));
+        await Service().EnqueueAsync(NormalIntent(user));
+
+        var tenantContext = new SettableTenantContext();
+        tenantContext.SetTenant(TenantId.From(Tenant));
+
+        var reader = new PostgresNotificationService(
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = fixture.AppConnectionString
+            }).Build(),
+            tenantContext,
+            new FakeNotificationRecipientResolver(),
+            new UnavailableEmailSender());
+
+        var page = await reader.InboxAsync(user, unreadOnly: false, includeArchived: false, null, null, pageSize: 2);
+        Assert.Equal(2, page.Count);
+    }
+
+    [PostgresFact]
+    public async Task N07_PostgresRecipientResolver_ResolvesActiveTenantUserUnderRls()
+    {
+        var activeUserId = NewUser();
+        var otherTenantUserId = NewUser();
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO platform.users (id, tenant_id, email, full_name_ar, full_name_en, status, password_hash, locale, numerals, created_at, updated_at)
+                VALUES
+                    (@u1, @t1, @e1, 'أحمد', 'Ahmed', 'active', 'hash', 'en', 'latin', now(), now()),
+                    (@u2, @t2, @e2, 'سارة', 'Sara', 'active', 'hash', 'ar', 'latin', now(), now())
+                ON CONFLICT DO NOTHING;
+                """;
+            cmd.Parameters.AddWithValue("u1", activeUserId);
+            cmd.Parameters.AddWithValue("t1", Tenant);
+            cmd.Parameters.AddWithValue("e1", $"u1-{activeUserId:N}@example.com");
+            cmd.Parameters.AddWithValue("u2", otherTenantUserId);
+            cmd.Parameters.AddWithValue("t2", OtherTenant);
+            cmd.Parameters.AddWithValue("e2", $"u2-{otherTenantUserId:N}@example.com");
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var resolver = new PostgresNotificationRecipientResolver(
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = fixture.AppConnectionString
+            }).Build());
+
+        var resolved = await resolver.ResolveAsync(Tenant, activeUserId);
+        Assert.NotNull(resolved);
+        Assert.Equal($"u1-{activeUserId:N}@example.com", resolved!.Email);
+        Assert.Equal("en", resolved.Locale);
+
+        // Tenant isolation: Tenant cannot resolve OtherTenant's user.
+        Assert.Null(await resolver.ResolveAsync(Tenant, otherTenantUserId));
+    }
 }

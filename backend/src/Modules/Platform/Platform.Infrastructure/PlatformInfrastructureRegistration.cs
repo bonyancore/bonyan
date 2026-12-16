@@ -168,7 +168,7 @@ public static class PlatformInfrastructureRegistration
                 Construction.Platform.Infrastructure.Notifications.UnavailableEmailSender>();
         }
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver,
-            Construction.Platform.Infrastructure.Notifications.UnavailableNotificationRecipientResolver>();
+            Construction.Platform.Infrastructure.Notifications.PostgresNotificationRecipientResolver>();
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationAudienceResolver,
             Construction.Platform.Infrastructure.Notifications.PostgresNotificationAudienceResolver>();
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
