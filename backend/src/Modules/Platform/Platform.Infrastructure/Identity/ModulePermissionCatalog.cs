@@ -132,7 +132,7 @@ public static class ModulePermissionCatalog
             ["cash.payable.create"] = [],
             ["cash.payable.update"] = ["finance_controller"],
             ["cash.forecast.view"] = ["owner_executive", "finance_controller", "project_manager", "contracts_manager"],
-            // Spec 10 §10 Cash codes added by CSH-201/CSH-202, next to the main Cash codes above.
+            // Spec 10 §10 Cash codes added by CSH-201, next to the main Cash codes above.
             ["cash.receivable.manage"] = ["finance_controller"],
             ["cash.payable.plan"] = ["finance_controller"],
             ["cash.payable.propose"] = ["finance_controller", "procurement_officer"],
