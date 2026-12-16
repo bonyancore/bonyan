@@ -1,3 +1,4 @@
+using Construction.Platform.Contracts;
 using System.Data.Common;
 using Construction.Core.Contracts;
 using Construction.Core.Core.Domain.Trades;

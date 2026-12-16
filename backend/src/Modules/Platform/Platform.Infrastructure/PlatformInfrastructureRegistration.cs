@@ -265,8 +265,12 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton(new Imports.Parsing.ImportLimits());
         services.AddSingleton<Construction.Platform.Core.Application.Imports.IImportFileReader,
             Imports.ImportFileReader>();
-        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportService,
+        services.AddScoped<Construction.Platform.Contracts.IImportService,
             Imports.ImportService>();
+        services.AddScoped<Construction.Platform.Contracts.IContractsNumberGateway,
+            Contracts.ContractsNumberGateway>();
+        services.AddScoped<Construction.Platform.Contracts.Identity.IProjectVisibilityService,
+            Identity.ProjectVisibilityService>();
 
         return services;
     }
