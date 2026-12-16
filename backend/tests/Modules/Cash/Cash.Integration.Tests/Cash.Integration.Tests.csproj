@@ -18,6 +18,7 @@
     <ProjectReference Include="..\..\..\..\src\Modules\Cash\Cash.Core\Cash.Core.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Cash\Cash.Contracts\Cash.Contracts.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Platform\Platform.Infrastructure\Platform.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Host\Construction.Worker\Construction.Worker.csproj" Aliases="WorkerHost" />
     <ProjectReference Include="..\..\..\..\src\Shared\Construction.Kernel\Construction.Kernel.csproj" />
   </ItemGroup>
 </Project>

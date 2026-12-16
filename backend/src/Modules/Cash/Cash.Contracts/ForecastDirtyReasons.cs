@@ -11,4 +11,5 @@ public static class ForecastDirtyReasons
     public const string PayableDisputed = "payable.disputed";
     public const string PayableRestored = "payable.restored";
     public const string PayableReversed = "payable.reversed";
+    public const string ForecastSettingsUpdated = "forecast.settings_updated";
 }

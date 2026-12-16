@@ -44,7 +44,10 @@ public static class CashInfrastructureRegistration
         services.AddScoped<IPayableRepository, PayableRepository>();
         services.AddScoped<IPayablePlanAuditRepository, PayablePlanAuditRepository>();
         services.AddScoped<IForecastDirtyTracker, ForecastDirtyTracker>();
+        services.AddScoped<IForecastDirtyRepository, ForecastDirtyRepository>();
         services.AddScoped<ICashQuery, CashQueryService>();
+        services.AddScoped<ICashForecastProjectDirectory, CashForecastProjectDirectory>();
+        services.AddScoped<IForecastSettingsRepository, ForecastSettingsRepository>();
         services.AddScoped<ICashForecastService, CashForecastService>();
 
         // CSH-201: inbound — PRC-410 posted invoice carries the real DueDate (BR-CSH-18);

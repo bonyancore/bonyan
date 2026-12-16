@@ -80,7 +80,7 @@ public sealed class CashPostgresFixture : IAsyncLifetime
             await bootstrap.ExecuteNonQueryAsync();
         }
 
-        // Platform first: processed_events, outbox and permissions are needed by Cash consumers/outbox.
+        // Platform first: processed_events, outbox and permissions are needed by Cash consumers/outbox/tests.
         var platformOptions = new DbContextOptionsBuilder<PlatformDbContext>()
             .UseNpgsql(AdminConnectionString,
                 n => n.MigrationsHistoryTable("__ef_migrations_history", PlatformDbContext.Schema))

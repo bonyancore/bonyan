@@ -409,13 +409,66 @@ public static class CashApiRegistration
         })
         .RequireAuthorization(CashPermissions.ForecastView)
         .WithName("GetConsolidatedCashForecast");
+
+        // BR-CSH-06: per-project forecast settings (opening balance).
+        group.MapGet("settings", async (
+            HttpContext ctx,
+                        IForecastSettingsRepository repo, ITenantSetter tenantSetter,
+            IProjectContext projects, IClock clock,
+            Guid projectId,
+            CancellationToken ct) =>
+        {
+            if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var access = await projects.EnsureAccessAsync(
+                projectId, isWrite: false, CashPermissions.ForecastView, ct);
+            if (access.IsFailure) return FromAccessError(access.Error);
+            var setting = await repo.GetAsync(tenantId, projectId, ct);
+            var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+            return Results.Ok(new ForecastSettingsDto(
+                projectId, setting?.OpeningBalanceAmount ?? 0m,
+                setting?.Currency ?? "SAR", setting?.OpeningBalanceDate ?? today,
+                setting is not null));
+        })
+        .RequireAuthorization(CashPermissions.ForecastView)
+        .WithName("GetForecastSettings");
+
+        group.MapPut("settings", async (
+            UpdateForecastSettingsRequest req, HttpContext ctx,
+            IForecastSettingsRepository repo, ITenantSetter tenantSetter,
+            IProjectContext projects, IForecastDirtyTracker dirty,
+            IClock clock, Guid projectId, CancellationToken ct) =>
+        {
+            if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+            var access = await projects.EnsureAccessAsync(
+                projectId, isWrite: true, CashPermissions.PayablePlan, ct);
+            if (access.IsFailure) return FromAccessError(access.Error);
+            var currency = string.IsNullOrWhiteSpace(req.Currency) ? "SAR" : req.Currency;
+            var openingDate = req.OpeningBalanceDate ?? DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+            var setting = await repo.UpsertAsync(
+                tenantId, projectId, req.OpeningBalanceAmount, currency, openingDate,
+                actorId, clock, saveChanges: false, ct);
+            await dirty.MarkDirtyAsync(tenantId, projectId,
+                ForecastDirtyReasons.ForecastSettingsUpdated, clock.UtcNow, ct);
+            var db = GetDb(ctx);
+            if (db is null) return Results.Problem("Database not available.", statusCode: 503);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new ForecastSettingsDto(
+                projectId, setting.OpeningBalanceAmount, setting.Currency,
+                setting.OpeningBalanceDate, true));
+        })
+        // Spec 10: finance-only write uses the unified cash.payable.plan permission.
+        .RequireAuthorization(CashPermissions.PayablePlan)
+        .WithName("UpdateForecastSettings");
     }
 
     private static DateOnly GetCurrentWeekStart()
     {
+        // Spec 10: week starts on Saturday by default (locale.week_start, 01 BR-PLT-153).
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var dow = (int)today.DayOfWeek;
-        return today.AddDays(-dow); // Sunday
+        var daysSinceSaturday = ((int)today.DayOfWeek + 1) % 7;
+        return today.AddDays(-daysSinceSaturday);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

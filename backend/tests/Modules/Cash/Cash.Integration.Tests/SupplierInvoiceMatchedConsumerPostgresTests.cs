@@ -1,5 +1,8 @@
+using Construction.Cash.Contracts;
+using Construction.Cash.Contracts.Dtos;
 using Construction.Cash.Core.Application.Ports;
 using Construction.Cash.Core.Domain;
+using Construction.Cash.Infrastructure.Application;
 using Construction.Cash.Infrastructure.Integration.Inbound;
 using Construction.Cash.Infrastructure.Persistence;
 using Construction.Cash.Infrastructure.Persistence.Repositories;
@@ -27,6 +30,7 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
         new FixedClock(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero));
 
     private static readonly DateOnly PostedDueDate = new(2027, 1, 25);
+    private static readonly DateOnly ForecastStartWeek = new(2026, 12, 12); // Saturday
 
     [CashPostgresFact]
     public async Task Posted_CreatesPayable_WithRealDueDate_AndProcessedEventTogether()
@@ -213,6 +217,128 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
     }
 
     [CashPostgresFact]
+    public async Task PostedEvent_ThroughConsumer_AppearsInRefreshedForecast()
+    {
+        if (!fixture.Enabled) return;
+
+        using var provider = BuildProvider();
+        var posted = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+
+        await posted.HandleAsync(CreatePostedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid()));
+        Assert.Equal("payable.posted", await ReadDirtyReasonAsync(tenantId, projectId));
+
+        await RefreshDirtyForecastAsync(tenantId, projectId);
+        var view = await GetForecastAsync(tenantId, projectId);
+
+        Assert.Equal(1500.50m, view.Positions.Sum(p => p.ExpectedOutflows));
+        var week = Assert.Single(view.Positions, p => p.ExpectedOutflows > 0);
+        Assert.Equal(1500.50m, week.ExpectedOutflows);
+        Assert.True(week.WeekStarting <= PostedDueDate && PostedDueDate <= week.WeekStarting.AddDays(6));
+        Assert.Equal(1, view.InputVersion);
+        Assert.Equal(1, view.ConsumedDirtyVersion);
+    }
+
+    [CashPostgresFact]
+    public async Task DisputedEvent_ThroughConsumer_ExcludesPayableFromRefreshedForecast()
+    {
+        if (!fixture.Enabled) return;
+
+        using var provider = BuildProvider();
+        var posted = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
+        var disputed = provider.GetRequiredService<IEventHandler<SupplierInvoiceDisputedV1>>();
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+
+        await posted.HandleAsync(CreatePostedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid()));
+        await RefreshDirtyForecastAsync(tenantId, projectId);
+        Assert.Equal(1500.50m, (await GetForecastAsync(tenantId, projectId))
+            .Positions.Sum(p => p.ExpectedOutflows));
+
+        await disputed.HandleAsync(CreateDisputedEnvelope(tenantId, projectId, invoiceId, "quantity mismatch"));
+        Assert.Equal("payable.disputed", await ReadDirtyReasonAsync(tenantId, projectId));
+        await RefreshDirtyForecastAsync(tenantId, projectId);
+
+        var view = await GetForecastAsync(tenantId, projectId);
+        Assert.Equal(0m, view.Positions.Sum(p => p.ExpectedOutflows));
+        Assert.Equal(2, view.InputVersion);
+        Assert.Equal(3, view.ConsumedDirtyVersion);
+    }
+
+    [CashPostgresFact]
+    public async Task MatchedEvent_RestoresPayable_AndReturnsItToRefreshedForecast()
+    {
+        if (!fixture.Enabled) return;
+
+        using var provider = BuildProvider();
+        var posted = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
+        var matched = provider.GetRequiredService<IEventHandler<SupplierInvoiceMatchedV1>>();
+        var disputed = provider.GetRequiredService<IEventHandler<SupplierInvoiceDisputedV1>>();
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+
+        await posted.HandleAsync(CreatePostedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid()));
+        await RefreshDirtyForecastAsync(tenantId, projectId);
+        await disputed.HandleAsync(CreateDisputedEnvelope(tenantId, projectId, invoiceId, "price mismatch"));
+        await RefreshDirtyForecastAsync(tenantId, projectId);
+        Assert.Equal(0m, (await GetForecastAsync(tenantId, projectId))
+            .Positions.Sum(p => p.ExpectedOutflows));
+
+        await matched.HandleAsync(CreateMatchedEnvelope(
+            tenantId, projectId, invoiceId, Guid.NewGuid(), newEventId: Guid.NewGuid()));
+        var payable = await ReadPayableAsync(tenantId, invoiceId);
+        Assert.Equal("matched", payable.Status);
+        Assert.Null(payable.PreviousStatus);
+        Assert.Equal(PostedDueDate, payable.DueDate);
+        Assert.Equal("payable.restored", await ReadDirtyReasonAsync(tenantId, projectId));
+        await RefreshDirtyForecastAsync(tenantId, projectId);
+
+        var view = await GetForecastAsync(tenantId, projectId);
+        Assert.Equal(1500.50m, view.Positions.Sum(p => p.ExpectedOutflows));
+        Assert.Equal(3, view.InputVersion);
+        Assert.Equal(5, view.ConsumedDirtyVersion);
+    }
+
+    [CashPostgresFact]
+    public async Task MarkPaid_PersistedThroughRealPath_ExcludesPayableFromRefreshedForecast()
+    {
+        if (!fixture.Enabled) return;
+
+        using var provider = BuildProvider();
+        var posted = provider.GetRequiredService<IEventHandler<SupplierInvoicePostedV1>>();
+        var tenantId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+
+        await posted.HandleAsync(CreatePostedEnvelope(tenantId, projectId, invoiceId, Guid.NewGuid()));
+        await RefreshDirtyForecastAsync(tenantId, projectId);
+        Assert.Equal(1500.50m, (await GetForecastAsync(tenantId, projectId))
+            .Positions.Sum(p => p.ExpectedOutflows));
+
+        await using (var db = CreateForecastDb(tenantId))
+        {
+            var payable = await db.Payables
+                .FirstAsync(p => p.TenantId == tenantId && p.SourceId == invoiceId);
+            payable.MarkPaid(DateOnly.FromDateTime(Clock.UtcNow.UtcDateTime), 1500.50m, Guid.NewGuid(), Clock);
+            await new ForecastDirtyTracker(db).MarkDirtyAsync(
+                tenantId, projectId, ForecastDirtyReasons.PayablePaid, Clock.UtcNow);
+            await new PayableRepository(db).UpdateAsync(payable);
+        }
+
+        Assert.Equal("payable.paid", await ReadDirtyReasonAsync(tenantId, projectId));
+        await RefreshDirtyForecastAsync(tenantId, projectId);
+
+        var view = await GetForecastAsync(tenantId, projectId);
+        Assert.Equal(0m, view.Positions.Sum(p => p.ExpectedOutflows));
+        Assert.Equal(2, view.InputVersion);
+        Assert.Equal(3, view.ConsumedDirtyVersion);
+    }
+
+    [CashPostgresFact]
     public async Task TenantB_CannotRead_TenantA_Payables_ThroughAppRole()
     {
         if (!fixture.Enabled) return;
@@ -225,6 +351,41 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
 
         Assert.Equal(1, await CountPayablesViaAppRoleAsync(tenantA));
         Assert.Equal(0, await CountPayablesViaAppRoleAsync(tenantB));
+    }
+
+    private CashDbContext CreateForecastDb(Guid tenantId)
+    {
+        var options = new DbContextOptionsBuilder<CashDbContext>()
+            .UseNpgsql(fixture.AdminConnectionString,
+                n => n.MigrationsHistoryTable("__ef_migrations_history", CashDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        return new CashDbContext(options, TenantContext(tenantId));
+    }
+
+    private static SettableTenantContext TenantContext(Guid tenantId)
+    {
+        var context = new SettableTenantContext();
+        context.SetTenant(new TenantId(tenantId));
+        return context;
+    }
+
+    private async Task RefreshDirtyForecastAsync(Guid tenantId, Guid projectId)
+    {
+        await using var db = CreateForecastDb(tenantId);
+        var due = await new ForecastDirtyRepository(db)
+            .GetDueAsync(tenantId, Clock.UtcNow, null, null, 100);
+        var item = Assert.Single(due, d => d.ProjectId == projectId);
+        var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+        Assert.True(await service.RefreshDirtyForecastAsync(
+            tenantId, projectId, ForecastStartWeek, 13, 0m, Clock.UtcNow, item.Version));
+    }
+
+    private async Task<CashForecastView> GetForecastAsync(Guid tenantId, Guid projectId)
+    {
+        await using var db = CreateForecastDb(tenantId);
+        var service = new CashForecastService(db, TenantContext(tenantId), Clock);
+        return await service.GetForecastAsync(tenantId, projectId, ForecastStartWeek, 13);
     }
 
     private ServiceProvider BuildProvider(bool failingRepository = false)
