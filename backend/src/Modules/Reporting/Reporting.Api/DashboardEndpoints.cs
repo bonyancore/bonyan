@@ -29,6 +29,20 @@ public static class DashboardEndpoints
             .WithName("GetProjectDashboard")
             .WithSummary("Project summary: progress, late trades and the cost position");
 
+        group.MapGet("/kpi-trends", async (
+                HttpContext http, IAuthorizationService authorization, IDashboardQuery query,
+                Guid projectId, int? weeks, CancellationToken ct) =>
+            {
+                var result = await query
+                    .GetTrendsAsync(projectId, await SeesCostAsync(http, authorization), weeks ?? 8, ct)
+                    .ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(ReportingPermissions.DashboardView)
+            .Produces<KpiTrendsDto>()
+            .WithName("GetProjectKpiTrends")
+            .WithSummary("Weekly KPI history for the dashboard sparklines");
+
         group.MapGet("/trade-scorecard", async (
                 HttpContext http, IAuthorizationService authorization, IDashboardQuery query, Guid projectId, CancellationToken ct) =>
             {

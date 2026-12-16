@@ -19,7 +19,7 @@ export function KpiTile({ label, value, note, trend, order }: KpiTileProps) {
         <div className="text-h1 font-semibold [&_.num]:font-sans [&_.num]:tabular-nums">
           {value}
         </div>
-        <Sparkline values={trend} />
+        {trend.length > 0 ? <Sparkline values={trend} /> : null}
         <div className="mt-auto">{note}</div>
       </Card>
     </Reveal>

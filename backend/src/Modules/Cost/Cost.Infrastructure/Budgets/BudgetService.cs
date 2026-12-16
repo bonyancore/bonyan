@@ -32,6 +32,58 @@ internal sealed class BudgetService(
     /// </summary>
     private const string DefaultCurrency = "SAR";
 
+    public async Task<Result<IReadOnlyList<BudgetSummaryDto>>> ListAsync(
+        Guid projectId, bool includeAmounts, CancellationToken cancellationToken = default)
+    {
+        if (projectId == Guid.Empty)
+        {
+            return Result.Failure<IReadOnlyList<BudgetSummaryDto>>(Error.Validation(
+                CostErrorCodes.BudgetProjectRequired, "cost.error.budget_project_required"));
+        }
+
+        var rows = await db.Budgets.AsNoTracking()
+            .Where(budget => budget.ProjectId == projectId)
+            .OrderByDescending(budget => budget.Version)
+            .ThenByDescending(budget => budget.CreatedAt)
+            .Select(budget => new
+            {
+                budget.Id,
+                budget.ProjectId,
+                budget.Number,
+                budget.Version,
+                budget.SupersedesId,
+                budget.ChangeReason,
+                budget.Status,
+                budget.IsCurrent,
+                budget.TotalAmount,
+                budget.Currency,
+                budget.ApprovalInstanceId,
+                budget.RowVersion,
+                LineCount = budget.Lines.Count,
+                budget.CreatedAt
+            })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        IReadOnlyList<BudgetSummaryDto> items = rows.Select(row => new BudgetSummaryDto(
+            row.Id,
+            row.ProjectId,
+            row.Number,
+            row.Version,
+            row.SupersedesId,
+            row.ChangeReason,
+            row.Status.ToString().ToLowerInvariant(),
+            row.IsCurrent,
+            includeAmounts ? row.TotalAmount : null,
+            row.Currency,
+            row.ApprovalInstanceId,
+            unchecked((int)row.RowVersion),
+            row.LineCount,
+            row.CreatedAt)).ToArray();
+
+        return Result.Success(items);
+    }
+
     public Task<Result<BudgetDto>> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetAsync(id, includeAmounts: true, cancellationToken);
 

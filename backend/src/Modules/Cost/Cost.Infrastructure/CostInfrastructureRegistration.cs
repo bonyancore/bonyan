@@ -85,6 +85,7 @@ public static class CostInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Planning.Contracts.Events.ScheduleRevisedV1>, Outbox.ScheduleRevisedConsumer>());
         services.AddScoped<Construction.Cost.Contracts.Queries.ICostPositionQuery, EarnedValue.CostPositionQuery>();
+        services.AddScoped<Construction.Cost.Contracts.Queries.ICostTrendQuery, EarnedValue.CostTrendQuery>();
         services.AddScoped<Construction.Cost.Contracts.Queries.IApprovedBudgetWeights, Budgets.ApprovedBudgetWeights>();
 
         // PLT-210: the first real import type. Platform owns the pipeline; this handler owns the rules.

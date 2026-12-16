@@ -10,7 +10,7 @@ public sealed class AuditRecordAccessCheckerTests
     [Fact]
     public async Task CompositeChecker_FailsClosedForUnregisteredEntityType()
     {
-        var auth = new FakeAuthorizationContext("platform.users.view", "platform.roles.view");
+        var auth = new FakeAuthorizationContext("platform.user.view", "platform.role.view");
         var composite = new CompositeAuditRecordAccessChecker([new PlatformAuditRecordAccessChecker(auth)]);
 
         var allowed = await composite.CanReadRecordAsync(
@@ -23,13 +23,16 @@ public sealed class AuditRecordAccessCheckerTests
     }
 
     [Theory]
-    [InlineData("user", "platform.users.view", true)]
-    [InlineData("user", "platform.roles.view", false)]
-    [InlineData("role", "platform.roles.view", true)]
-    [InlineData("role_permission", "platform.roles.view", true)]
-    [InlineData("file", "platform.files.view", true)]
-    [InlineData("number_series", "platform.settings.view", true)]
-    [InlineData("number_series", "platform.users.view", false)]
+    [InlineData("user", "platform.user.view", true)]
+    [InlineData("user", "platform.role.view", false)]
+    [InlineData("role", "platform.role.view", true)]
+    [InlineData("role_permission", "platform.role.view", true)]
+    [InlineData("file", "platform.file.view", true)]
+    [InlineData("file", "platform.user.view", false)]
+    [InlineData("number_series", "platform.number_series.view", true)]
+    [InlineData("number_series", "platform.user.view", false)]
+    [InlineData("project_member", "platform.project_member.manage", true)]
+    [InlineData("project_member", "platform.user.view", false)]
     public async Task PlatformChecker_EnforcesEntityReadPermission(
         string entityType,
         string grantedPermission,

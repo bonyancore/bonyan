@@ -16,4 +16,5 @@ public interface IPayableRepository
     Task<Payable?> FindBySourceAsync(Guid tenantId, Guid sourceId, string sourceType, CancellationToken ct = default);
     Task AddAsync(Payable payable, CancellationToken ct = default);
     Task UpdateAsync(Payable payable, CancellationToken ct = default);
+    Task RemoveAsync(Payable payable, CancellationToken ct = default);
 }

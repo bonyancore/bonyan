@@ -24,4 +24,10 @@ internal sealed class PayableRepository(CashDbContext db) : IPayableRepository
         db.Payables.Update(payable);
         await db.SaveChangesAsync(ct);
     }
+
+    public async Task RemoveAsync(Payable payable, CancellationToken ct = default)
+    {
+        db.Payables.Remove(payable);
+        await db.SaveChangesAsync(ct);
+    }
 }

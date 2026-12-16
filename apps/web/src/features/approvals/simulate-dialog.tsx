@@ -17,7 +17,7 @@ import { getRecordTypeLabel } from "./policy-sentence";
 import type { ApprovalSimulationResponse } from "./types";
 
 const RECORD_TYPES = [
-  "purchase_order",
+  "procurement.purchase_order",
   "payment_certificate",
   "change_order",
   "site_request",
@@ -39,7 +39,7 @@ export function SimulateDialog({
   const { resolveUserName } = useUserDirectory();
   const simulate = useSimulateApprovalPolicy();
 
-  const [recordType, setRecordType] = useState<string>("purchase_order");
+  const [recordType, setRecordType] = useState<string>("procurement.purchase_order");
   const [amount, setAmount] = useState("75000");
   const [currency, setCurrency] = useState(activeProject?.contractCurrency ?? "SAR");
   const [onDate, setOnDate] = useState(() => new Date().toISOString().slice(0, 10));
