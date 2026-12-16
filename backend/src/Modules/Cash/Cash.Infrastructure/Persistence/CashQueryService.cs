@@ -82,6 +82,8 @@ internal sealed class CashQueryService(CashDbContext db) : ICashQuery
             .Select(p => new PayableDto(
                 p.Id, p.ProjectId, p.SourceType, p.SourceId, p.SourceVersion,
                 p.DueDate, p.AmountBase, p.Currency, p.Priority, p.PaymentTerms,
+                p.Status, p.PreviousStatus, p.DisputedReason,
+                p.PlannedPayDate, p.ProposedPayDate, p.ProposedPayReason, p.PlannedPayReason,
                 p.Paid, p.PaidDate, p.PaidAmountBase, p.Notes,
                 p.CreatedAt, p.UpdatedAt, p.RowVersion))
             .ToListAsync(ct);
@@ -99,6 +101,8 @@ internal sealed class CashQueryService(CashDbContext db) : ICashQuery
             .Select(p => new PayableDto(
                 p.Id, p.ProjectId, p.SourceType, p.SourceId, p.SourceVersion,
                 p.DueDate, p.AmountBase, p.Currency, p.Priority, p.PaymentTerms,
+                p.Status, p.PreviousStatus, p.DisputedReason,
+                p.PlannedPayDate, p.ProposedPayDate, p.ProposedPayReason, p.PlannedPayReason,
                 p.Paid, p.PaidDate, p.PaidAmountBase, p.Notes,
                 p.CreatedAt, p.UpdatedAt, p.RowVersion))
             .FirstOrDefaultAsync(ct);

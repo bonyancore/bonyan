@@ -9,6 +9,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Host\Construction.Api\Construction.Api.csproj" />
     <ProjectReference Include="..\..\..\src\Host\Construction.Worker\Construction.Worker.csproj" Aliases="WorkerHost" />
+    <ProjectReference Include="..\..\..\src\Modules\Cash\Cash.Core\Cash.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\Cash\Cash.Contracts\Cash.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\Cash\Cash.Infrastructure\Cash.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
