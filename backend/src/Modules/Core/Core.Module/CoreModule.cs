@@ -32,8 +32,10 @@ public sealed class CoreModule : IModule
         new(CorePermissions.ProjectClose, "Begin closing and close core projects"),
         new(CorePermissions.ProjectReopen, "Reopen closed core projects"),
         new(CorePermissions.TradeView, "View the trade library"),
+        new(CorePermissions.TradeManage, "Create and edit the trade library"),
         new(CorePermissions.TemplateView, "View trade templates"),
         new(CorePermissions.TemplateApply, "Apply a trade template to a project"),
+        new(CorePermissions.TemplateManage, "Create and edit trade templates"),
         new(CorePermissions.SeedRun, "Seed the tenant's reference data"),
         new(CorePermissions.WorkPackageView, "View core work packages"),
         new(CorePermissions.WorkPackageManage, "Create and manage core work packages"),
@@ -51,6 +53,7 @@ public sealed class CoreModule : IModule
         new(CorePermissions.CostCodeImport, "Import cost codes from a file"),
         new(CorePermissions.PartyImport, "Import parties from a file"),
         new(CorePermissions.MaterialImport, "Import materials from a file"),
+        new(CorePermissions.TradeImport, "Import trades from a file"),
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>

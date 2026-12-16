@@ -33,6 +33,7 @@ public sealed class IdentityService : IIdentityService
     private readonly IAuditLog _auditLog;
     private readonly IAuthorizationContext? _authorizationContext;
     private readonly ITenantSetter? _tenantSetter;
+    private readonly IPasswordPolicyValidator _passwordPolicyValidator;
 
     public IdentityService(
         PlatformDbContext dbContext,
@@ -43,7 +44,8 @@ public sealed class IdentityService : IIdentityService
         IAuditLog auditLog,
         IAuthorizationContext? authorizationContext = null,
         ITenantSetter? tenantSetter = null,
-        IOptions<AuditOptions>? auditOptions = null)
+        IOptions<AuditOptions>? auditOptions = null,
+        IPasswordPolicyValidator? passwordPolicyValidator = null)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
@@ -54,6 +56,7 @@ public sealed class IdentityService : IIdentityService
         _auditLog = auditLog ?? throw new ArgumentNullException(nameof(auditLog));
         _authorizationContext = authorizationContext;
         _tenantSetter = tenantSetter;
+        _passwordPolicyValidator = passwordPolicyValidator ?? new PasswordPolicyValidator(options);
     }
 
     public async Task<Result<AuthTokenResponse>> LoginAsync(
@@ -591,6 +594,187 @@ public sealed class IdentityService : IIdentityService
             Permissions: permissions));
     }
 
+    public async Task<Result<AuthTokenResponse>> AcceptInvitationAsync(
+        AcceptInvitationRequest request,
+        string? ip = null,
+        string? userAgent = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.Token))
+        {
+            return Result.Failure<AuthTokenResponse>(
+                Error.Validation("platform.token_invalid", "The invitation token is invalid, expired, or has already been used."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Password))
+        {
+            return Result.Failure<AuthTokenResponse>(
+                Error.Validation("platform.password_policy", "Password does not meet the security policy requirements."));
+        }
+
+        var tokenHash = UserInvitation.HashToken(request.Token);
+        var now = DateTimeOffset.UtcNow;
+
+        var transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        var commitAttempted = false;
+        var committed = false;
+        Exception? primaryException = null;
+
+        try
+        {
+            // Locate and row-lock invitation atomically via SECURITY DEFINER function to prevent concurrent double acceptance.
+            var locked = await LocateAndLockInvitationAsync(tokenHash, cancellationToken);
+            if (locked is null
+                || locked.AcceptedAt.HasValue
+                || locked.RevokedAt.HasValue
+                || locked.ExpiresAt <= now)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Result.Failure<AuthTokenResponse>(
+                    Error.Validation("platform.token_invalid", "The invitation token is invalid, expired, or has already been used."));
+            }
+
+            await SetLocalTenantAsync(locked.TenantId, cancellationToken);
+            using var tenantScope = _tenantSetter?.BeginScope(TenantId.From(locked.TenantId));
+
+            var tenant = await _dbContext.Tenants
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Id == locked.TenantId, cancellationToken);
+
+            if (tenant is null || tenant.Status.Equals("suspended", StringComparison.OrdinalIgnoreCase))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Result.Failure<AuthTokenResponse>(new Error("platform.tenant_suspended", "Tenant workspace is suspended."));
+            }
+
+            var user = await _dbContext.Users
+                .FromSqlInterpolated($"SELECT * FROM platform.users WHERE id = {locked.UserId} AND tenant_id = {locked.TenantId} FOR UPDATE")
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (user is null || user.Status != UserStatus.Invited)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Result.Failure<AuthTokenResponse>(
+                    Error.Validation("platform.token_invalid", "The invitation token is invalid, expired, or has already been used."));
+            }
+
+            var effectiveFullNameAr = string.IsNullOrWhiteSpace(request.FullNameAr) ? user.FullNameAr : request.FullNameAr;
+            var effectiveFullNameEn = string.IsNullOrWhiteSpace(request.FullNameEn) ? user.FullNameEn : request.FullNameEn;
+            var passwordValidation = _passwordPolicyValidator.Validate(
+                request.Password,
+                user.Email,
+                effectiveFullNameAr,
+                effectiveFullNameEn);
+            if (passwordValidation.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Result.Failure<AuthTokenResponse>(passwordValidation.Error);
+            }
+
+            var passwordHash = _passwordHasher.HashPassword(request.Password);
+            user.UpdateProfile(request.FullNameAr, request.FullNameEn, request.Phone);
+            user.SetPassword(passwordHash, now);
+            user.RecordSuccessfulLogin(now);
+
+            await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE platform.user_invitations SET accepted_at = {now} WHERE id = {locked.Id} AND tenant_id = {locked.TenantId}",
+                cancellationToken);
+
+            var accessToken = _tokenService.GenerateAccessToken(
+                UserId.From(user.Id),
+                user.TenantId,
+                user.Email,
+                roles: Array.Empty<string>(),
+                permissions: Array.Empty<string>());
+
+            var rawRefreshToken = _tokenService.GenerateRefreshToken();
+            var refreshHash = _tokenService.HashRefreshToken(rawRefreshToken);
+            var familyId = Guid.NewGuid();
+            var refreshExpiresAt = now.AddDays(_options.RefreshTokenExpirationDays);
+
+            var refreshToken = RefreshToken.Create(
+                Guid.NewGuid(),
+                user.TenantId,
+                user.Id,
+                familyId,
+                refreshHash,
+                ClientKind.Web,
+                now,
+                refreshExpiresAt,
+                deviceLabel: null,
+                ip: ip,
+                userAgent: userAgent);
+
+            _dbContext.RefreshTokens.Add(refreshToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            await WriteAuthAuditAsync(
+                user.TenantId.Value,
+                user.Id,
+                action: "invitation_accepted",
+                reason: null,
+                afterJson: JsonSerializer.Serialize(new { invitation_id = locked.Id, family_id = familyId }),
+                ip: ip,
+                userAgent: userAgent,
+                cancellationToken);
+
+            commitAttempted = true;
+            await transaction.CommitAsync(cancellationToken);
+            committed = true;
+
+            var profile = new UserProfileResponse(
+                user.Id,
+                user.TenantId.Value,
+                user.Email,
+                user.FullNameAr,
+                user.FullNameEn,
+                user.Phone,
+                user.JobTitle,
+                user.Status.ToString().ToLowerInvariant(),
+                user.Locale,
+                user.Numerals,
+                user.CalendarPref,
+                user.TimeZone,
+                user.MfaEnabled,
+                user.LastLoginAt);
+
+            return Result.Success(new AuthTokenResponse(
+                accessToken,
+                rawRefreshToken,
+                _options.AccessTokenExpirationMinutes * 60,
+                "Bearer",
+                profile));
+        }
+        catch (Exception ex)
+        {
+            primaryException = ex;
+            if (!commitAttempted)
+            {
+                try
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                }
+                catch
+                {
+                    // Preserve primary exception.
+                }
+            }
+
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                await transaction.DisposeAsync();
+            }
+            catch when (primaryException is not null || !committed)
+            {
+            }
+        }
+    }
+
     private async Task WriteAuthAuditAsync(
         Guid tenantId,
         Guid? userId,
@@ -754,6 +938,45 @@ public sealed class IdentityService : IIdentityService
 
         return null;
     }
+
+    private async Task<LockedInvitationRecord?> LocateAndLockInvitationAsync(string tokenHash, CancellationToken ct)
+    {
+        var conn = _dbContext.Database.GetDbConnection();
+        if (conn.State != ConnectionState.Open)
+        {
+            await conn.OpenAsync(ct);
+        }
+
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = _dbContext.Database.CurrentTransaction?.GetDbTransaction();
+        cmd.CommandText = "SELECT id, tenant_id, user_id, expires_at, accepted_at, revoked_at FROM platform.locate_and_lock_invitation(@hash)";
+        var p = cmd.CreateParameter();
+        p.ParameterName = "hash";
+        p.Value = tokenHash;
+        cmd.Parameters.Add(p);
+
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (await reader.ReadAsync(ct))
+        {
+            return new LockedInvitationRecord(
+                reader.GetGuid(0),
+                reader.GetGuid(1),
+                reader.GetGuid(2),
+                reader.GetDateTime(3),
+                reader.IsDBNull(4) ? null : reader.GetDateTime(4),
+                reader.IsDBNull(5) ? null : reader.GetDateTime(5));
+        }
+
+        return null;
+    }
+
+    private sealed record LockedInvitationRecord(
+        Guid Id,
+        Guid TenantId,
+        Guid UserId,
+        DateTimeOffset ExpiresAt,
+        DateTimeOffset? AcceptedAt,
+        DateTimeOffset? RevokedAt);
 
     private sealed record PreAuthUserRecord(
         Guid UserId,

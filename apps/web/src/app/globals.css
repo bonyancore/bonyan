@@ -163,6 +163,17 @@
   --sidebar-ring: var(--color-amber-500);
 
   --radius: 8px;
+
+  /* Legacy aliases. Some project and core screens still reference older
+     variable names. They point at the tokens above so no screen can resolve
+     an empty colour. New code uses the semantic utilities directly. */
+  --brand: var(--primary);
+  --ink: var(--foreground);
+  --ink-2: var(--color-ink-700);
+  --ink-3: var(--muted-foreground);
+  --line: var(--border);
+  --surface: var(--card);
+  --danger: var(--destructive);
 }
 
 @theme inline {

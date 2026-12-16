@@ -25,6 +25,10 @@
         "client_request",
         "other"
       ]
+    },
+    "blockedAt": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [

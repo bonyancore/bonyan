@@ -1,3 +1,4 @@
+using Construction.Core.Contracts.Queries;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts.Identity;
@@ -15,7 +16,8 @@ internal sealed class PlanningScheduleService(
     PlanningDbContext db,
     ITenantContext tenantContext,
     IProjectContext projectContext,
-    IPlanningCoreReferenceValidator references) : IScheduleService
+    IPlanningCoreReferenceValidator references,
+    ICoreCalendar calendars) : IScheduleService
 {
     public async Task<Result<ScheduleDto>> GetForProjectAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
@@ -90,6 +92,48 @@ internal sealed class PlanningScheduleService(
         try
         {
             schedule.Update(request.Name, request.StartDate, request.DataDate);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Success(ScheduleMapper.ToDto(schedule));
+        }
+        catch (DomainRuleViolation violation)
+        {
+            return Result.Failure<ScheduleDto>(DomainError(violation.Code));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure<ScheduleDto>(PreconditionFailed());
+        }
+    }
+
+    public async Task<Result<ScheduleDto>> CalculateAsync(
+        Guid scheduleId,
+        uint? expectedRowVersion,
+        CancellationToken cancellationToken = default)
+    {
+        var schedule = await LoadAsync(scheduleId, cancellationToken).ConfigureAwait(false);
+        if (schedule is null)
+            return Result.Failure<ScheduleDto>(NotFound());
+
+        var access = await EnsureProjectAccessAsync(schedule.ProjectId, PlanningPermissions.ScheduleManage, isWrite: true, cancellationToken).ConfigureAwait(false);
+        if (access.IsFailure)
+            return Result.Failure<ScheduleDto>(access.Error);
+        if (!Matches(schedule.RowVersion, expectedRowVersion))
+            return Result.Failure<ScheduleDto>(PreconditionFailed());
+        if (schedule.Status == ScheduleStatus.Frozen)
+            return Result.Failure<ScheduleDto>(DomainError("planning.schedule_frozen"));
+
+        var projectCalendar = await calendars.GetAsync(schedule.ProjectId, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var result = ScheduleCalculator.Calculate(
+                schedule.ProjectId,
+                schedule.StartDate,
+                [.. schedule.Activities.Where(x => !x.IsDeleted)
+                    .Select(x => new ScheduleActivityInput(x.Id, x.Type, x.DurationDays, x.ParentActivityId))],
+                [.. schedule.Dependencies
+                    .Select(x => new ScheduleDependencyInput(x.PredecessorActivityId, x.SuccessorActivityId, x.Type, x.LagDays))],
+                new WorkingCalendar(projectCalendar.Weekend, projectCalendar.Holidays));
+            schedule.ApplyCalculation(result, Guid.CreateVersion7());
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return Result.Success(ScheduleMapper.ToDto(schedule));
         }

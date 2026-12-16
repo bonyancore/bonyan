@@ -125,7 +125,7 @@ public sealed class AuditHttpAuthorizationTests : IClassFixture<WebApplicationFa
         using var client = factory.CreateClient();
 
         // User without platform.audit.view -> 403
-        var (t1, u1) = await SeedUserWithPermissionsAsync(factory.Services, "platform.users.view");
+        var (t1, u1) = await SeedUserWithPermissionsAsync(factory.Services, "platform.user.view");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", MintBearerToken(factory.Services, t1, u1));
         var forbidden = await client.GetAsync("/api/v1/platform/audit");
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
@@ -150,13 +150,13 @@ public sealed class AuditHttpAuthorizationTests : IClassFixture<WebApplicationFa
         using var client = factory.CreateClient();
         var recordId = Guid.NewGuid();
 
-        // Has platform.audit.view_record ONLY (no platform.users.view) -> 403
+        // Has platform.audit.view_record ONLY (no platform.user.view) -> 403
         var (t1, u1) = await SeedUserWithPermissionsAsync(factory.Services, "platform.audit.view_record");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", MintBearerToken(factory.Services, t1, u1));
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/v1/platform/audit/records/user/{recordId}")).StatusCode);
 
-        // Has platform.audit.view_record + platform.users.view -> 200 for 'user', 403 for unregistered 'unknown_entity'
-        var (t2, u2) = await SeedUserWithPermissionsAsync(factory.Services, "platform.audit.view_record", "platform.users.view");
+        // Has platform.audit.view_record + platform.user.view -> 200 for 'user', 403 for unregistered 'unknown_entity'
+        var (t2, u2) = await SeedUserWithPermissionsAsync(factory.Services, "platform.audit.view_record", "platform.user.view");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", MintBearerToken(factory.Services, t2, u2));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/platform/audit/records/user/{recordId}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/v1/platform/audit/records/unknown_entity/{recordId}")).StatusCode);

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 type ModuleTabsProps = {
   label: string;
-  items: { href: string; label: string }[];
+  items: { href: string; label: string; exact?: boolean }[];
 };
 
 export function ModuleTabs({ label, items }: ModuleTabsProps) {
@@ -15,7 +15,10 @@ export function ModuleTabs({ label, items }: ModuleTabsProps) {
   return (
     <nav aria-label={label} className="flex flex-wrap border-b">
       {items.map((item) => {
-        const active = isActive(pathname, item.href);
+        // A tab with `exact` is active only on its own route, so a parent
+        // section (for example a project overview) does not stay selected
+        // while a child section is open.
+        const active = item.exact ? pathname === item.href : isActive(pathname, item.href);
 
         return (
           <Link

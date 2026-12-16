@@ -107,6 +107,9 @@ internal sealed class SeedService(CoreDbContext db, IClock clock, ITenantContext
     private async Task SeedTradesAsync(TenantId tenantId, Guid actorId, Counts counts, CancellationToken ct)
     {
         var existing = await db.Trades.ToDictionaryAsync(t => t.Code, StringComparer.Ordinal, ct).ConfigureAwait(false);
+        var activities = await db.TradeDefaultActivities
+            .ToDictionaryAsync(a => (a.TradeId, a.SortOrder), ct)
+            .ConfigureAwait(false);
 
         var order = 0;
         foreach (var seed in SeedCatalog.Trades)
@@ -129,6 +132,31 @@ internal sealed class SeedService(CoreDbContext db, IClock clock, ITenantContext
             {
                 Touch(trade, actorId);
                 counts.Updated++;
+            }
+
+            if (!SeedCatalog.TradeActivities.TryGetValue(seed.Code, out var activitySeeds))
+            {
+                continue;
+            }
+
+            var activityOrder = 0;
+            foreach (var seedActivity in activitySeeds)
+            {
+                activityOrder++;
+                if (!activities.TryGetValue((trade.Id, activityOrder), out var activity))
+                {
+                    activity = TradeDefaultActivity.Create(
+                        Guid.CreateVersion7(), tenantId, trade.Id, activityOrder, seedActivity.NameAr,
+                        seedActivity.NameEn);
+                    db.TradeDefaultActivities.Add(Stamp(activity, actorId));
+                    activities.Add((trade.Id, activityOrder), activity);
+                    counts.Inserted++;
+                }
+                else if (activity.ApplySeed(seedActivity.NameAr, seedActivity.NameEn))
+                {
+                    Touch(activity, actorId);
+                    counts.Updated++;
+                }
             }
         }
     }

@@ -2,6 +2,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Messaging;
 using Construction.Platform.Core.Application.Notifications;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Construction.Platform.Infrastructure.Identity;
 
@@ -18,13 +19,16 @@ public sealed class SensitivePermissionGrantedNotificationHandler : IEventHandle
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ITenantSetter _tenantSetter;
+    private readonly ILogger<SensitivePermissionGrantedNotificationHandler> _logger;
 
     public SensitivePermissionGrantedNotificationHandler(
         IServiceScopeFactory scopeFactory,
-        ITenantSetter tenantSetter)
+        ITenantSetter tenantSetter,
+        ILogger<SensitivePermissionGrantedNotificationHandler> logger)
     {
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _tenantSetter = tenantSetter ?? throw new ArgumentNullException(nameof(tenantSetter));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     public string ModuleCode => "platform";
@@ -111,7 +115,25 @@ public sealed class SensitivePermissionGrantedNotificationHandler : IEventHandle
             DedupeKey: null);
 
         var sender = scope.ServiceProvider.GetRequiredService<INotificationSender>();
-        await sender.EnqueueAsync(intent, cancellationToken).ConfigureAwait(false);
+        var result = await sender.EnqueueAsync(intent, cancellationToken).ConfigureAwait(false);
+
+        // PLT-209 §13: a transient failure goes back to the outbox for retry. A permanent failure
+        // (missing template, invalid payload) is logged once and never retried.
+        if (result.HasTransientFailure)
+        {
+            throw new InvalidOperationException(
+                $"Notification enqueue failed for template '{TemplateCode}': " +
+                string.Join(", ", result.Failures.Select(failure => failure.ErrorClass)));
+        }
+
+        if (result.IsFailure)
+        {
+            _logger.LogError(
+                "Notification enqueue classified as {Outcome} for template {TemplateCode}: {Failures}",
+                result.Outcome,
+                TemplateCode,
+                string.Join(", ", result.Failures.Select(failure => failure.ErrorClass)));
+        }
     }
 
     private static string NormalizeLocale(string? locale) =>

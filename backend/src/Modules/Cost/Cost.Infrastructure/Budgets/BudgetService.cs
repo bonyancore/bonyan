@@ -2,6 +2,7 @@ using Construction.Cost.Contracts;
 using Construction.Cost.Core.Application.Budgets;
 using Construction.Cost.Core.Domain.Budgets;
 using Construction.Core.Contracts;
+using Construction.Core.Contracts.Queries;
 using Construction.Cost.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
@@ -21,14 +22,67 @@ internal sealed class BudgetService(
     CostDbContext db,
     ICostBudgetPlatformGateway platform,
     IBudgetReferenceReader references,
+    IProjectDirectory projects,
     ITenantContext tenantContext,
     IClock clock) : IBudgetService
 {
     /// <summary>
-    /// The currency of a budget that is not yet linked to a priced source. Project currency
-    /// resolution arrives with the project settings slice; until then the module default applies.
+    /// Used only when Core does not answer with a project that is accepting work; a budget otherwise
+    /// takes its project's contract currency.
     /// </summary>
     private const string DefaultCurrency = "SAR";
+
+    public async Task<Result<IReadOnlyList<BudgetSummaryDto>>> ListAsync(
+        Guid projectId, bool includeAmounts, CancellationToken cancellationToken = default)
+    {
+        if (projectId == Guid.Empty)
+        {
+            return Result.Failure<IReadOnlyList<BudgetSummaryDto>>(Error.Validation(
+                CostErrorCodes.BudgetProjectRequired, "cost.error.budget_project_required"));
+        }
+
+        var rows = await db.Budgets.AsNoTracking()
+            .Where(budget => budget.ProjectId == projectId)
+            .OrderByDescending(budget => budget.Version)
+            .ThenByDescending(budget => budget.CreatedAt)
+            .Select(budget => new
+            {
+                budget.Id,
+                budget.ProjectId,
+                budget.Number,
+                budget.Version,
+                budget.SupersedesId,
+                budget.ChangeReason,
+                budget.Status,
+                budget.IsCurrent,
+                budget.TotalAmount,
+                budget.Currency,
+                budget.ApprovalInstanceId,
+                budget.RowVersion,
+                LineCount = budget.Lines.Count,
+                budget.CreatedAt
+            })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        IReadOnlyList<BudgetSummaryDto> items = rows.Select(row => new BudgetSummaryDto(
+            row.Id,
+            row.ProjectId,
+            row.Number,
+            row.Version,
+            row.SupersedesId,
+            row.ChangeReason,
+            row.Status.ToString().ToLowerInvariant(),
+            row.IsCurrent,
+            includeAmounts ? row.TotalAmount : null,
+            row.Currency,
+            row.ApprovalInstanceId,
+            unchecked((int)row.RowVersion),
+            row.LineCount,
+            row.CreatedAt)).ToArray();
+
+        return Result.Success(items);
+    }
 
     public Task<Result<BudgetDto>> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetAsync(id, includeAmounts: true, cancellationToken);
@@ -54,8 +108,13 @@ internal sealed class BudgetService(
             return Result.Failure<BudgetDto>(DraftExists());
         }
 
+        var project = await projects
+            .ValidateActiveAsync(request.ProjectId, cancellationToken)
+            .ConfigureAwait(false);
+
         var budget = CostBudget.CreateDraft(
-            Guid.CreateVersion7(), tenant, request.ProjectId, DefaultCurrency);
+            Guid.CreateVersion7(), tenant, request.ProjectId,
+            project.IsSuccess ? project.Value.ContractCurrency : DefaultCurrency);
 
         db.Budgets.Add(budget);
 

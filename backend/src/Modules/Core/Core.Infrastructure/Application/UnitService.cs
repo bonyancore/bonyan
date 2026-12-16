@@ -499,6 +499,62 @@ internal sealed class UnitService(
         }
     }
 
+    public async Task<Result<UnitConversionSummary>> UpdateConversionAsync(
+        Guid id,
+        Guid actorId,
+        UpdateUnitConversionRequest request,
+        uint? expectedRowVersion = null,
+        CancellationToken ct = default)
+    {
+        if (id == Guid.Empty)
+        {
+            return Result.Failure<UnitConversionSummary>(Error.Validation(
+                "core.unit_conversion_id_invalid", "Conversion ID cannot be empty."));
+        }
+
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<UnitConversionSummary>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var conversion = await db.UnitConversions
+            .SingleOrDefaultAsync(c => c.Id == id, ct)
+            .ConfigureAwait(false);
+
+        if (conversion is null)
+        {
+            return Result.Failure<UnitConversionSummary>(Error.NotFound(
+                CoreErrorCodes.UnitConversionNotFound, "Unit conversion not found."));
+        }
+
+        if (expectedRowVersion.HasValue && conversion.RowVersion != expectedRowVersion.Value)
+        {
+            return Result.Failure<UnitConversionSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                $"The resource current version ({conversion.RowVersion}) does not match the supplied If-Match precondition."));
+        }
+
+        try
+        {
+            conversion.UpdateFactor(request.Factor, request.Note);
+            conversion.UpdatedBy = actorId == Guid.Empty ? null : actorId;
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return Result.Failure<UnitConversionSummary>(Error.Validation(ex.Code, ex.Message));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure<UnitConversionSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                "The unit conversion was modified by another request. Reload and retry."));
+        }
+
+        return Result.Success(ToSummary(conversion));
+    }
+
     public async Task<Result<bool>> DeleteConversionAsync(Guid id, CancellationToken ct = default)
     {
         if (id == Guid.Empty)

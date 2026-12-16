@@ -1,5 +1,10 @@
+import { Suspense } from "react";
 import { TenantsConsole } from "@/features/operator/tenants-console";
 
 export default function OperatorTenantsPage() {
-  return <TenantsConsole />;
+  return (
+    <Suspense>
+      <TenantsConsole />
+    </Suspense>
+  );
 }

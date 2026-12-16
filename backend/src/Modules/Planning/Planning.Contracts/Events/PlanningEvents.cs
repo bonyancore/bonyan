@@ -45,3 +45,35 @@ public sealed record DailyReportSubmittedV1(
     public const string EventTypeName = "planning.daily_report.submitted.v1";
     [JsonIgnore] public Guid AggregateId => DailyReportId;
 }
+
+public sealed record BaselinePointV1(DateOnly Date, decimal PlannedPct);
+
+public sealed record BaselineWorkPackageV1(
+    Guid WorkPackageId, DateOnly PlannedStart, DateOnly PlannedFinish, decimal Weight,
+    IReadOnlyList<BaselinePointV1> Points);
+
+/// <summary>
+/// The first baseline of a project was approved. When CurvesInline is false the payload was too large:
+/// points are empty and consumers read them through IPlannedProgressQuery.GetCurveAsync.
+/// </summary>
+[EventType(EventTypeName)]
+public sealed record ScheduleBaselinedV1(
+    Guid ScheduleId, Guid BaselineId, string BaselineNo, int Version, DateOnly ProjectStart,
+    DateOnly ProjectFinish, int FormulaVersion, bool CurvesInline,
+    IReadOnlyList<BaselineWorkPackageV1> WorkPackages, IReadOnlyList<BaselinePointV1> ProjectPoints) : IIntegrationEvent
+{
+    public const string EventTypeName = "planning.schedule.baselined.v1";
+    [JsonIgnore] public Guid AggregateId => BaselineId;
+}
+
+/// <summary>A later baseline replaced the current one.</summary>
+[EventType(EventTypeName)]
+public sealed record ScheduleRevisedV1(
+    Guid ScheduleId, Guid BaselineId, string BaselineNo, int Version, DateOnly ProjectStart,
+    DateOnly ProjectFinish, int FormulaVersion, bool CurvesInline,
+    IReadOnlyList<BaselineWorkPackageV1> WorkPackages, IReadOnlyList<BaselinePointV1> ProjectPoints,
+    Guid PreviousBaselineId, string ChangeReason, string? ReasonCategory, int FinishShiftDays) : IIntegrationEvent
+{
+    public const string EventTypeName = "planning.schedule.revised.v1";
+    [JsonIgnore] public Guid AggregateId => BaselineId;
+}

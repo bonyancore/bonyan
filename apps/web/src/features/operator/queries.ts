@@ -4,25 +4,23 @@ import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/client";
 import {
-  changeModulePlan,
   changeTenantPlan,
   confirmPlanDowngrade,
   createPlan,
   createTenant,
   fetchOperatorSession,
   getTenantDetail,
-  grantTenantEntitlement,
   listCatalog,
   listPlans,
   listTenants,
   retryTenantProvisioning,
   updatePlan,
-  type ChangeModuleSubPlanRequest,
   type ChangeTenantPlanRequest,
+  type ChangeTenantPlanResponse,
+  type CreateTenantResponse,
   type ConfirmPlanDowngradeRequest,
   type CreatePlanRequest,
   type CreateTenantRequest,
-  type GrantTenantEntitlementRequest,
   type RetryProvisioningRequest,
   type UpdatePlanRequest,
 } from "./api";
@@ -72,6 +70,8 @@ export function useTenantDetail(
     queryKey: keys.tenantDetail(tenantId ?? "none"),
     queryFn: ({ signal }) => getTenantDetail(tenantId!, signal),
     enabled: Boolean(operatorId) && Boolean(tenantId),
+    refetchInterval: (query) =>
+      query.state.data?.status.toLowerCase() === "provisioning" ? 4000 : false,
   });
 }
 
@@ -132,7 +132,7 @@ function useStableKeyMutation<TInput, TOutput>(
 
 export function useCreateTenant(operatorId: string | null | undefined) {
   const keys = useOperatorKeys(operatorId);
-  return useStableKeyMutation<CreateTenantRequest, unknown>(
+  return useStableKeyMutation<CreateTenantRequest, CreateTenantResponse>(
     (body, key) => createTenant(body, key),
     (qc) => void qc.invalidateQueries({ queryKey: keys.tenants }),
   );
@@ -152,37 +152,12 @@ export function useRetryProvisioning(
   );
 }
 
-export function useGrantEntitlement(
-  operatorId: string | null | undefined,
-  tenantId: string,
-) {
-  const keys = useOperatorKeys(operatorId);
-  return useStableKeyMutation<GrantTenantEntitlementRequest, unknown>(
-    (body, key) => grantTenantEntitlement(tenantId, body, key),
-    (qc) => void qc.invalidateQueries({ queryKey: keys.tenantDetail(tenantId) }),
-  );
-}
-
-export function useChangeModulePlan(
-  operatorId: string | null | undefined,
-  tenantId: string,
-) {
-  const keys = useOperatorKeys(operatorId);
-  return useStableKeyMutation<
-    { moduleCode: string; body: ChangeModuleSubPlanRequest },
-    unknown
-  >(
-    ({ moduleCode, body }, key) => changeModulePlan(tenantId, moduleCode, body, key),
-    (qc) => void qc.invalidateQueries({ queryKey: keys.tenantDetail(tenantId) }),
-  );
-}
-
 export function useChangeTenantPlan(
   operatorId: string | null | undefined,
   tenantId: string,
 ) {
   const keys = useOperatorKeys(operatorId);
-  return useStableKeyMutation<ChangeTenantPlanRequest, ReturnType<typeof changeTenantPlan> extends Promise<infer R> ? R : never>(
+  return useStableKeyMutation<ChangeTenantPlanRequest, ChangeTenantPlanResponse>(
     (body, key) => changeTenantPlan(tenantId, body, key),
     (qc) => {
       void qc.invalidateQueries({ queryKey: keys.tenants });
@@ -196,7 +171,7 @@ export function useConfirmPlanDowngrade(
   tenantId: string,
 ) {
   const keys = useOperatorKeys(operatorId);
-  return useStableKeyMutation<ConfirmPlanDowngradeRequest, unknown>(
+  return useStableKeyMutation<ConfirmPlanDowngradeRequest, ChangeTenantPlanResponse>(
     (body, key) => confirmPlanDowngrade(tenantId, body, key),
     (qc) => {
       void qc.invalidateQueries({ queryKey: keys.tenants });

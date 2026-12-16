@@ -8,6 +8,7 @@ using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 
 using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Application.Outbox;
 using Construction.Platform.Infrastructure.Application;
 using Construction.Platform.Infrastructure.Jobs.Outbox;
@@ -75,6 +76,7 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<Construction.Platform.Core.Domain.Identity.IPasswordPolicyValidator, Identity.PasswordPolicyValidator>();
         services.AddScoped<Construction.Platform.Core.Domain.Identity.ITokenService, Identity.JwtTokenService>();
         services.AddScoped<Construction.Platform.Core.Domain.Identity.IIdentityService, Identity.IdentityService>();
+        services.AddScoped<Construction.Platform.Core.Application.Identity.IUserManagementService, Identity.UserManagementService>();
 
         // PLT-107: Dynamic RBAC authorization, double-key cache, policy provider, provisioning, and role management
         services.AddMemoryCache();
@@ -129,13 +131,48 @@ public static class PlatformInfrastructureRegistration
 
         // One implementation backs both the dead-letter admin endpoints and the lag metric, so the
         // tenant-scoped RLS transaction is written once.
-        // PLT-209: provider-neutral email and recipient ports. Program.cs swaps the development
-        // recipient resolver only in Development; the email adapter stays fail-closed until approved.
-        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.IEmailSender,
-            Construction.Platform.Infrastructure.Notifications.UnavailableEmailSender>();
+        // PLT-111 / PLT-209: Resend transactional email and invitation options.
+        // Uses ResendEmailSender when Notifications:Resend:ApiKey is configured; otherwise stays fail-closed (UnavailableEmailSender).
+        // Rejects the Resend test sender (@resend.dev) in non-Development environments.
+        services.AddOptions<Notifications.ResendOptions>()
+            .Bind(config.GetSection(Notifications.ResendOptions.SectionName))
+            .Validate<IHostEnvironment>((options, env) =>
+            {
+                if (env.IsDevelopment())
+                {
+                    return true;
+                }
+
+                if (string.IsNullOrWhiteSpace(options.ApiKey))
+                {
+                    return true;
+                }
+
+                return !string.IsNullOrWhiteSpace(options.SenderEmail)
+                    && !Notifications.ResendOptions.IsTestSender(options.SenderEmail);
+            }, "Notifications:Resend:SenderEmail must be a verified non-@resend.dev address in non-Development environments when Notifications:Resend:ApiKey is configured.")
+            .ValidateOnStart();
+
+        services.AddOptions<Notifications.InvitationOptions>()
+            .Bind(config.GetSection(Notifications.InvitationOptions.SectionName));
+
+        var resendApiKey = config[$"{Notifications.ResendOptions.SectionName}:ApiKey"];
+        if (!string.IsNullOrWhiteSpace(resendApiKey))
+        {
+            services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.IEmailSender,
+                Construction.Platform.Infrastructure.Notifications.ResendEmailSender>();
+        }
+        else
+        {
+            services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.IEmailSender,
+                Construction.Platform.Infrastructure.Notifications.UnavailableEmailSender>();
+        }
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver,
             Construction.Platform.Infrastructure.Notifications.UnavailableNotificationRecipientResolver>();
+        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationAudienceResolver,
+            Construction.Platform.Infrastructure.Notifications.PostgresNotificationAudienceResolver>();
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
+        services.AddScoped<Construction.Platform.Infrastructure.Notifications.NotificationDigestService>();
         services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationSender>(
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
         services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationReader>(
@@ -144,6 +181,10 @@ public static class PlatformInfrastructureRegistration
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
         services.AddScoped<Approvals.PostgresApprovalService>();
         services.AddScoped<Construction.Platform.Core.Application.Approvals.IApprovalService>(
+            sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
+        services.AddScoped<IPendingApprovalQuery>(
+            sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
+        services.AddScoped<IApprovalTrendQuery>(
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
         services.AddScoped<IProcurementPlatformGateway, Approvals.ProcurementPlatformGateway>();
         services.AddScoped<ICorePlatformGateway, Core.CorePlatformGateway>();
@@ -215,7 +256,8 @@ public static class PlatformInfrastructureRegistration
             new DbProcessedEventStore(
                 cancellationToken =>
                     Task.FromResult<DbConnection>(
-                        new NpgsqlConnection(connectionString))));
+                        new NpgsqlConnection(connectionString)),
+                transactionBegun: SingleContextTransactionGuardInterceptor.ForgetPreviousOwner));
 
         // PLT-210 import pipeline. The API host serves the import endpoints, so the reader and the
         // service belong to the shared infrastructure registration, not to the Worker-only block;
@@ -246,6 +288,7 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJob, PlatformHeartbeatJob>();
         services.AddSingleton<IJob, IdempotencyPurgeJob>();
         services.AddSingleton<IJob, NotificationDispatchJob>();
+        services.AddSingleton<IJob, NotificationDigestJob>();
         services.AddSingleton<IJob, Imports.Jobs.ImportParseJob>();
         services.AddSingleton<IJob, Imports.Jobs.ImportPurgeJob>();
         services.AddHostedService<Imports.ImportTypeSynchronizer>();
@@ -254,6 +297,26 @@ public static class PlatformInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Identity.SensitivePermissionGrantedEvent>,
             Identity.SensitivePermissionGrantedNotificationHandler>());
+
+        // PLT-209 Phase 3: approval requested and decision notifications.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Approvals.ApprovalRequestedEventV1>,
+            Notifications.ApprovalRequestedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.ApprovalOutcomeEvent>,
+            Notifications.ApprovalDecisionNotificationHandler>());
+
+        // PLT-209 Phase 5: only the Platform events that exist today. Suspension and provisioning
+        // events have no producer yet and are a D1 follow-up.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.Operators.UserInvitedEvent>,
+            Notifications.UserInvitedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.Operators.PlanChangedEvent>,
+            Notifications.TenantPlanChangedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent>,
+            Notifications.EntitlementChangedNotificationHandler>());
 
         services.AddSingleton<IOutboxConsumerRegistry>(sp =>
         {
@@ -311,6 +374,15 @@ public static class PlatformInfrastructureRegistration
         registry.RegisterEventType(ApprovalOutcomeEvent.ApprovedEventType, typeof(ApprovalOutcomeEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.RejectedEventType, typeof(ApprovalOutcomeEvent));
         registry.RegisterEventType(
+            Approvals.ApprovalRequestedEventV1.EventTypeName,
+            typeof(Approvals.ApprovalRequestedEventV1));
+        registry.RegisterEventType(
+            Construction.Platform.Contracts.Operators.UserInvitedEvent.EventTypeName,
+            typeof(Construction.Platform.Contracts.Operators.UserInvitedEvent));
+        registry.RegisterEventType(
+            Construction.Platform.Contracts.Operators.PlanChangedEvent.EventTypeName,
+            typeof(Construction.Platform.Contracts.Operators.PlanChangedEvent));
+        registry.RegisterEventType(
             Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent.EventTypeName,
             typeof(Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent));
     }
@@ -355,7 +427,8 @@ public static class PlatformInfrastructureRegistration
         {
             Platform = Flag(config, "Modules:Platform", true),
             Cost = Flag(config, "Modules:Cost", false),
-            Cash = Flag(config, "Modules:Cash", false)
+            Cash = Flag(config, "Modules:Cash", false),
+            Reporting = Flag(config, "Modules:Reporting", false)
         };
     }
 }

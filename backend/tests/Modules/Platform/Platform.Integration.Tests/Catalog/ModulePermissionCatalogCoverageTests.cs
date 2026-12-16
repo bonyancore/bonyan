@@ -25,7 +25,17 @@ public sealed class ModulePermissionCatalogCoverageTests
         typeof(AddCorePermissions),
         typeof(AddCoreZonePermissions),
         typeof(AddCostBudgetPermissions),
-        typeof(SyncModulePermissionCatalog)
+        typeof(SyncModulePermissionCatalog),
+        typeof(AddTradeAndTemplateManagePermissions),
+        typeof(AddTradeImportPermission),
+        typeof(AddReportingPermissions),
+        typeof(AddPurchaseOrderPermissions),
+        typeof(AddCashPermissions),
+        typeof(AddCashPermissionsLegacySeed),
+        typeof(AddProcurementDocumentPermissions),
+        typeof(SyncProcurementCashDocsPermissions),
+        typeof(AlignCashSpecPermissions),
+        typeof(SeedBudgetViewAmountsPermission)
     ];
 
     [Fact]
@@ -70,6 +80,103 @@ public sealed class ModulePermissionCatalogCoverageTests
             unlisted.Length == 0,
             "These migrations seed platform.permissions but are missing from PermissionMigrations: "
             + string.Join(", ", unlisted));
+    }
+
+    [Fact]
+    public void ProcurementCashDocs_46Permissions_GrantZeroBusinessDataPermissionsToTenantAdmin_AndFollowSafeNotionScopes()
+    {
+        var synced46 = CodesDeclaredBy(typeof(SyncProcurementCashDocsPermissions))
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Equal(46, synced46.Count);
+
+        var applied = ModulePermissionCatalog.ApplyDefaultRoleGrants(MasterRoleTemplates.All, synced46);
+        var byRole = applied.ToDictionary(
+            r => r.Code,
+            r => r.Grants.Select(g => g.PermissionCode).ToHashSet(StringComparer.Ordinal),
+            StringComparer.Ordinal);
+
+        // Spec 01 §2 + Specs 06/10/12 §10: tenant_admin has no business-data permissions by default.
+        var tenantAdminLeaks = byRole["tenant_admin"].Intersect(synced46, StringComparer.Ordinal).ToArray();
+        Assert.Empty(tenantAdminLeaks);
+
+        // Cash unused permission has zero default role grants.
+        Assert.DoesNotContain(applied, role => role.Grants.Any(g => g.PermissionCode == "cash.payable.create"));
+
+        // Spec 12 §10 docs.document.create roles.
+        foreach (var role in new[] { "document_controller", "qa_qc_engineer", "superintendent", "foreman", "project_manager", "procurement_officer" })
+        {
+            Assert.Contains("docs.document.create", byRole[role]);
+        }
+
+        // docs.document.update withheld from own-scoped roles until DocumentService enforces FieldScope.Own.
+        Assert.Contains("docs.document.update", byRole["document_controller"]);
+        Assert.Contains("docs.document.update", byRole["project_manager"]);
+        foreach (var withheld in new[] { "qa_qc_engineer", "superintendent", "procurement_officer", "tenant_admin" })
+        {
+            Assert.DoesNotContain("docs.document.update", byRole[withheld]);
+        }
+
+        // Six unrestricted view grants withheld until owning modules enforce Notion role-specific trimming:
+        Assert.DoesNotContain("procurement.purchase_order.view", byRole["foreman"]);
+        Assert.DoesNotContain("procurement.purchase_order.view", byRole["superintendent"]);
+        foreach (var kept in new[] { "owner_executive", "procurement_officer", "project_manager", "finance_controller", "cost_qs_engineer" })
+        {
+            Assert.Contains("procurement.purchase_order.view", byRole[kept]);
+        }
+
+        Assert.DoesNotContain("procurement.payment_batch.view", byRole["procurement_officer"]);
+        foreach (var kept in new[] { "owner_executive", "finance_controller", "project_manager", "cost_qs_engineer" })
+        {
+            Assert.Contains("procurement.payment_batch.view", byRole[kept]);
+        }
+
+        Assert.DoesNotContain("cash.payable.view", byRole["procurement_officer"]);
+        foreach (var kept in new[] { "owner_executive", "finance_controller", "project_manager" })
+        {
+            Assert.Contains("cash.payable.view", byRole[kept]);
+        }
+
+        Assert.DoesNotContain("docs.document.view", byRole["foreman"]);
+        Assert.DoesNotContain("docs.document.view", byRole["procurement_officer"]);
+        foreach (var kept in new[] { "owner_executive", "document_controller", "project_manager", "superintendent", "cost_qs_engineer", "contracts_manager", "qa_qc_engineer", "safety_officer" })
+        {
+            Assert.Contains("docs.document.view", byRole[kept]);
+        }
+
+        // Exact 46-code catalog-to-static-migration role/scope parity check.
+        var expectedCatalogTuples = applied
+            .SelectMany(r => r.Grants
+                .Where(g => synced46.Contains(g.PermissionCode))
+                .Select(g => (r.Code, g.PermissionCode, g.FieldScope.ToString().ToLowerInvariant())))
+            .ToHashSet();
+
+        var migrationTuples = RoleGrantsDeclaredBy(typeof(SyncProcurementCashDocsPermissions)).ToHashSet();
+
+        Assert.Equal(expectedCatalogTuples, migrationTuples);
+    }
+
+    private static IEnumerable<(string RoleCode, string PermissionCode, string FieldScope)> RoleGrantsDeclaredBy(Type migrationType)
+    {
+        var builder = migrationType.GetMethod("BuildSystemRoleGrantsSql", BindingFlags.NonPublic | BindingFlags.Static);
+        if (builder?.Invoke(null, null) is not string sql)
+        {
+            yield break;
+        }
+
+        foreach (var line in sql.Split('\n'))
+        {
+            var trimmed = line.Trim().TrimEnd(',');
+            if (!trimmed.StartsWith("('", StringComparison.Ordinal) || !trimmed.EndsWith("')", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var parts = trimmed[1..^1].Split("', '");
+            if (parts.Length == 3)
+            {
+                yield return (parts[0].TrimStart('\''), parts[1], parts[2].TrimEnd('\''));
+            }
+        }
     }
 
     /// <summary>

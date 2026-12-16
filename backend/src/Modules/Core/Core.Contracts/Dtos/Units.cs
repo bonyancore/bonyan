@@ -43,6 +43,10 @@ public sealed record CreateUnitConversionRequest(
     Guid? MaterialId = null,
     string? Note = null);
 
+public sealed record UpdateUnitConversionRequest(
+    decimal Factor,
+    string? Note = null);
+
 public sealed record UnitConversionSummary(
     Guid Id,
     string FromUnitCode,

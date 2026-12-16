@@ -1,4 +1,4 @@
-const DEV_FALLBACK_API_URL = "http://localhost:5000";
+const DEV_FALLBACK_API_URL = "http://localhost:5045";
 
 /**
  * Returns the validated backend API base URL without a trailing slash.

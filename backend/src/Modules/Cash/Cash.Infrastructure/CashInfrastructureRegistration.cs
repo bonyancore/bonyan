@@ -1,0 +1,78 @@
+using Construction.Cash.Contracts.Events;
+using Construction.Cash.Core.Application.Ports;
+using Construction.Cash.Infrastructure.Application;
+using Construction.Cash.Infrastructure.Integration.Inbound;
+using Construction.Cash.Infrastructure.Outbox;
+using Construction.Cash.Infrastructure.Persistence;
+using Construction.Cash.Infrastructure.Persistence.Repositories;
+using Construction.Messaging;
+using Construction.Persistence;
+using Construction.Persistence.Interceptors;
+using Construction.Procurement.Contracts.Events;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Construction.Cash.Infrastructure;
+
+public static class CashInfrastructureRegistration
+{
+    public static IServiceCollection AddCashInfrastructure(
+        this IServiceCollection services,
+        IConfiguration config)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(config);
+
+        services.AddPersistenceInfrastructure();
+
+        services.AddDbContext<CashDbContext>((sp, o) => o
+            .UseNpgsql(
+                config.GetConnectionString("Default"),
+                n => n.MigrationsHistoryTable(
+                    "__ef_migrations_history",
+                    CashDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(
+                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
+                sp.GetRequiredService<TenantSessionInterceptor>(),
+                sp.GetRequiredService<TenantTransactionInterceptor>()));
+
+        // Query + repository ports
+        services.AddScoped<IReceivableRepository, ReceivableRepository>();
+        services.AddScoped<IPayableRepository, PayableRepository>();
+        services.AddScoped<IPayablePlanAuditRepository, PayablePlanAuditRepository>();
+        services.AddScoped<IForecastDirtyTracker, ForecastDirtyTracker>();
+        services.AddScoped<IForecastDirtyRepository, ForecastDirtyRepository>();
+        services.AddScoped<ICashQuery, CashQueryService>();
+        services.AddScoped<ICashForecastProjectDirectory, CashForecastProjectDirectory>();
+        services.AddScoped<IForecastSettingsRepository, ForecastSettingsRepository>();
+        services.AddScoped<ICashForecastService, CashForecastService>();
+
+        // CSH-201: inbound — PRC-410 posted invoice carries the real DueDate (BR-CSH-18);
+        // matched handles reversal/restore and disputed freezes the payable (BR-CSH-21).
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoicePostedV1>,
+            SupplierInvoicePostedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoiceMatchedV1>,
+            SupplierInvoiceMatchedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoiceDisputedV1>,
+            SupplierInvoiceDisputedConsumer>());
+
+        // CSH-202: outbound — register cash event types with the shared outbox dispatcher
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IOutboxEventTypeRegistration,
+            CashOutboxEventTypeRegistration>());
+
+        // PLT-209 Phase 4: forecast and shortfall events notify the tenant's forecast audience.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ForecastRefreshedV1>, Outbox.ForecastRefreshedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ShortfallDetectedV1>, Outbox.ShortfallDetectedNotificationHandler>());
+
+        return services;
+    }
+}

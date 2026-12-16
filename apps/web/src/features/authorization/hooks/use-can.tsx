@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react";
 import { useAuthStore } from "@/features/auth/store";
-import { hasAnyPermission, hasPermission } from "../application/permission-checker";
+import { canPermission, hasPermission } from "../application/permission-checker";
+
+export { TENANT_LEVEL_PERMISSIONS, canPermission } from "../application/permission-checker";
 
 export function useEffectivePermissions(): readonly string[] | undefined {
   const effective = useAuthStore((s) => s.effectivePermissions);
@@ -11,13 +13,27 @@ export function useEffectivePermissions(): readonly string[] | undefined {
 }
 
 export function useCan(permission: string): boolean {
-  const permissions = useEffectivePermissions();
+  const userPermissions = useAuthStore((s) => s.user?.permissions);
+  const effectivePermissions = useAuthStore((s) => s.effectivePermissions);
+  return canPermission(permission, userPermissions, effectivePermissions);
+}
+
+/**
+ * Tenant-wide permissions from the user profile, without the project-membership
+ * narrowing in `effectivePermissions`. Use it for tenant-level data such as the
+ * cost code tree, whose API calls carry no project scope.
+ */
+export function useCanTenant(permission: string): boolean {
+  const permissions = useAuthStore((s) => s.user?.permissions);
   return hasPermission(permissions, permission);
 }
 
 export function useCanAny(required: readonly string[]): boolean {
-  const permissions = useEffectivePermissions();
-  return hasAnyPermission(permissions, required);
+  const userPermissions = useAuthStore((s) => s.user?.permissions);
+  const effectivePermissions = useAuthStore((s) => s.effectivePermissions);
+  return required.some((permission) =>
+    canPermission(permission, userPermissions, effectivePermissions),
+  );
 }
 
 export function Can({

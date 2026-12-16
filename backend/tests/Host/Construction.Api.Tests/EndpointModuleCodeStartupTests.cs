@@ -99,7 +99,8 @@ public sealed class EndpointModuleCodeStartupTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Default"] = "Host=localhost;Database=construction;Username=app;Password=app_dev_pw",
-                ["Modules:Platform"] = "true"
+                ["Modules:Platform"] = "true",
+                ["Modules:Cash"] = "true"
             })
             .Build();
 
@@ -118,10 +119,16 @@ public sealed class EndpointModuleCodeStartupTests
         Assert.Contains(consumers, c => c.ConsumerType == typeof(WorkerHost::Construction.Worker.Integration.ProjectCreatedMembershipHandler) && c.ModuleCode == "platform");
         Assert.Contains(consumers, c => c.ConsumerType == typeof(SensitivePermissionGrantedNotificationHandler) && c.ModuleCode == "platform");
         Assert.Contains(consumers, c => c.ConsumerType.Name == "ApprovalOutcomeConsumer" && c.ModuleCode == "procurement");
+        Assert.Contains(consumers, c => c.ConsumerType.Name == "SupplierInvoiceMatchedConsumer" && c.ModuleCode == "cash");
+        Assert.Contains(consumers, c => c.ConsumerType.Name == "SupplierInvoicePostedConsumer" && c.ModuleCode == "cash");
+        Assert.Contains(consumers, c => c.ConsumerType.Name == "SupplierInvoiceDisputedConsumer" && c.ModuleCode == "cash");
 
         var jobs = EventConsumerModuleCodeValidator.ValidateRegisteredJobs(sp);
         Assert.True(jobs.Count >= 4);
-        Assert.All(jobs, j => Assert.Equal("platform", j.ModuleCode));
+        Assert.Contains(jobs, j => j.ModuleCode == "platform");
+        Assert.Contains(jobs, j => j.JobType.Name == "ExceptionEvaluationJob" && j.ModuleCode == "reporting_basic");
+        Assert.Contains(jobs, j => j.JobType.Name == "CashForecastRefreshJob" && j.ModuleCode == "cash");
+        Assert.Contains(jobs, j => j.JobType.Name == "CashForecastDirtyRefreshJob" && j.ModuleCode == "cash");
     }
 
     [Fact]

@@ -16,6 +16,9 @@ public sealed class PlanningModule : IModule
     public IReadOnlyCollection<PermissionDefinition> Permissions =>
     [
         new(PlanningPermissions.ScheduleView, "View the project schedule and activities"),
+        new(PlanningPermissions.BaselineView, "View baselines and planned progress"),
+        new(PlanningPermissions.BaselineCreate, "Create and refresh a draft baseline"),
+        new(PlanningPermissions.BaselineApprove, "Approve a baseline"),
         new(PlanningPermissions.ScheduleManage, "Create and edit a project schedule"),
         new(PlanningPermissions.ActivityView, "View planning activities"),
         new(PlanningPermissions.ActivityManage, "Create, edit and remove planning activities"),

@@ -18,6 +18,24 @@ public sealed class ProcurementModule : IModule
         new(PurchaseRequestPermissions.Create, "Create and submit purchase requests"),
         new(PurchaseRequestPermissions.View, "View purchase requests"),
         new(PurchaseRequestPermissions.ViewPrice, "View estimated purchase prices"),
+        new(PurchaseOrderPermissions.Create, "Create, edit and submit purchase orders"),
+        new(PurchaseOrderPermissions.View, "View purchase orders"),
+        new(PurchaseOrderPermissions.Issue, "Issue approved purchase orders"),
+        new(PurchaseOrderPermissions.Amend, "Amend issued purchase orders"),
+        new(PurchaseOrderPermissions.Cancel, "Cancel purchase orders"),
+        new(RfqPermissions.Create, "Create RFQs from approved purchase requests"),
+        new(RfqPermissions.View, "View RFQs, quotes and comparisons"),
+        new(RfqPermissions.Invite, "Invite suppliers to RFQs"),
+        new(RfqPermissions.CaptureQuote, "Capture and revise supplier quotes"),
+        new(RfqPermissions.CaptureLateQuote, "Capture supplier quotes after the deadline"),
+        new(RfqPermissions.Close, "Close, extend or reopen RFQs"),
+        new(RfqPermissions.Award, "Freeze comparisons and award RFQs"),
+        new(RfqPermissions.Cancel, "Cancel RFQs"),
+        new(PaymentBatchPermissions.Create, "Create and submit payment batches"),
+        new(PaymentBatchPermissions.View, "View payment batches"),
+        new(PaymentBatchPermissions.Release, "Release an approved payment batch"),
+        new(PaymentBatchPermissions.Execute, "Record payment execution and reversal"),
+        new(PaymentBatchPermissions.Cancel, "Cancel payment batches"),
         new(SupplierPermissions.View, "View supplier profiles"),
         new(SupplierPermissions.Manage, "Manage supplier profiles"),
         new(SupplierPermissions.OverrideStatus, "Override supplier status restrictions"),
@@ -32,7 +50,9 @@ public sealed class ProcurementModule : IModule
         new(SupplierInvoicePermissions.Match, "Match supplier invoices"),
         new(SupplierInvoicePermissions.Dispute, "Dispute supplier invoices"),
         new(SupplierInvoicePermissions.Approve, "Submit invoices for approval"),
-        new(SupplierInvoicePermissions.Post, "Post approved supplier invoices")
+        new(SupplierInvoicePermissions.Post, "Post approved supplier invoices"),
+        new(SupplierInvoicePermissions.Hold, "Hold or release supplier invoices"),
+        new(SupplierInvoicePermissions.Reject, "Reject or cancel supplier invoices")
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>
@@ -48,6 +68,9 @@ public sealed class ProcurementModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
         app.MapPurchaseRequestEndpoints();
+        app.MapPurchaseOrderEndpoints();
+        app.MapRfqEndpoints();
+        app.MapPaymentBatchEndpoints();
         app.MapSupplierEndpoints();
         app.MapGoodsReceiptEndpoints();
         app.MapSupplierInvoiceEndpoints();

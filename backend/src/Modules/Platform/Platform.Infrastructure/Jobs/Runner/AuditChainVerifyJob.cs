@@ -2,6 +2,7 @@ using System.Data;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Messaging;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Application.Audit;
 using Construction.Platform.Infrastructure.Audit;
 using Construction.Platform.Infrastructure.Persistence;

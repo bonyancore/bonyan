@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Construction.Api.Tests" />
+    <InternalsVisibleTo Include="Construction.Cash.Integration.Tests" />
   </ItemGroup>
 
   <ItemGroup>
@@ -17,7 +18,11 @@
     <ProjectReference Include="..\..\Modules\Procurement\Procurement.Module\Procurement.Module.csproj" />
     <ProjectReference Include="..\..\Modules\Core\Core.Module\Core.Module.csproj" />
     <ProjectReference Include="..\..\Modules\Cost\Cost.Module\Cost.Module.csproj" />
+    <ProjectReference Include="..\..\Modules\Cash\Cash.Module\Cash.Module.csproj" />
+    <ProjectReference Include="..\..\Modules\Cash\Cash.Core\Cash.Core.csproj" />
+    <ProjectReference Include="..\..\Modules\Cash\Cash.Contracts\Cash.Contracts.csproj" />
     <ProjectReference Include="..\..\Modules\Planning\Planning.Module\Planning.Module.csproj" />
+    <ProjectReference Include="..\..\Modules\Reporting\Reporting.Module\Reporting.Module.csproj" />
     <ProjectReference Include="..\..\Modules\Docs\Docs.Module\Docs.Module.csproj" />
   </ItemGroup>
 

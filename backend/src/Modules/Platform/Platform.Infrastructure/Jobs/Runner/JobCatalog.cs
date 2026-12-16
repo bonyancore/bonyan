@@ -1,3 +1,5 @@
+using Construction.Platform.Contracts.Jobs;
+
 namespace Construction.Platform.Infrastructure.Jobs.Runner;
 
 /// <summary>Jobs from modules that are switched on in configuration.</summary>

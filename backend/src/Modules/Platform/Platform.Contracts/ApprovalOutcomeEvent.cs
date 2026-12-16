@@ -9,7 +9,9 @@ public sealed record ApprovalOutcomeEvent(
     string Status,
     decimal Amount,
     string Currency,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Comment = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Comment = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RecordNumber = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RequesterId = null)
 {
     public const string ApprovedEventType = "platform.approval.approved.v1";
     public const string RejectedEventType = "platform.approval.rejected.v1";

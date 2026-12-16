@@ -48,21 +48,23 @@ public sealed class PostgresNotificationService :
         _clock = clock ?? TimeProvider.System;
     }
 
-    public async Task EnqueueAsync(NotificationIntent intent, CancellationToken cancellationToken = default)
+    public async Task<NotificationResult> EnqueueAsync(
+        NotificationIntent intent,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(intent);
 
         if (string.IsNullOrWhiteSpace(intent.TemplateCode) || intent.Recipients.Count == 0)
         {
-            throw new DomainRuleViolation(
+            return NotificationResult.Invalid(
                 "platform.notification_template_invalid",
-                "A template code and at least one recipient are required.");
+                "invalid_template");
         }
 
         var link = NotificationRules.ValidateLink(intent.Link);
         if (link.IsFailure)
         {
-            throw new DomainRuleViolation(link.Error.Code, link.Error.Message);
+            return NotificationResult.Invalid(link.Error.Code, "invalid_payload");
         }
 
         var tenantId = CurrentTenant();
@@ -75,6 +77,11 @@ public sealed class PostgresNotificationService :
         var parameters = new Dictionary<string, object?>(intent.Parameters, StringComparer.Ordinal);
         var preferences = await LoadPreferencesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
 
+        var failures = new List<NotificationFailure>();
+        var created = 0;
+        var duplicates = 0;
+        var suppressed = 0;
+
         foreach (var recipient in intent.Recipients.DistinctBy(r => r.UserId))
         {
             if (intent.DedupeKey is not null &&
@@ -82,6 +89,7 @@ public sealed class PostgresNotificationService :
                     connection, transaction, recipient.UserId, intent.DedupeKey, now, cancellationToken)
                     .ConfigureAwait(false))
             {
+                duplicates++;
                 continue;
             }
 
@@ -91,6 +99,13 @@ public sealed class PostgresNotificationService :
 
             if (template is null)
             {
+                // PLT-209 §8.4: never render a malformed message. A missing template is reported as a
+                // permanent failure instead of a silent skip, and the worker must not retry it.
+                failures.Add(new NotificationFailure(
+                    recipient.UserId,
+                    "platform.notification_template_missing",
+                    "missing_template",
+                    Permanent: true));
                 continue;
             }
 
@@ -99,9 +114,12 @@ public sealed class PostgresNotificationService :
 
             if (missing.Count > 0)
             {
-                throw new DomainRuleViolation(
+                failures.Add(new NotificationFailure(
+                    recipient.UserId,
                     "platform.notification_param_invalid",
-                    $"Missing notification parameters: {string.Join(", ", missing)}.");
+                    "invalid_parameters",
+                    Permanent: true));
+                continue;
             }
 
             var title = NotificationRules.Render(
@@ -114,18 +132,34 @@ public sealed class PostgresNotificationService :
 
             if (notificationId is null)
             {
+                duplicates++;
                 continue;
             }
+
+            created++;
 
             await InsertInAppDeliveryAsync(connection, transaction, tenantId, notificationId.Value, now, cancellationToken)
                 .ConfigureAwait(false);
 
-            await InsertEmailDeliveryAsync(
-                connection, transaction, tenantId, notificationId.Value, intent, template,
-                recipient, preferences, now, cancellationToken).ConfigureAwait(false);
+            if (await InsertEmailDeliveryAsync(
+                    connection, transaction, tenantId, notificationId.Value, intent, template,
+                    recipient, preferences, now, cancellationToken).ConfigureAwait(false))
+            {
+                suppressed++;
+            }
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        var outcome = created > 0
+            ? NotificationOutcome.Created
+            : duplicates > 0
+                ? NotificationOutcome.Duplicate
+                : suppressed > 0
+                    ? NotificationOutcome.Suppressed
+                    : NotificationOutcome.Failed;
+
+        return new NotificationResult(outcome, created, duplicates, suppressed, failures);
     }
 
     public async Task<int> DispatchAsync(int batchSize, CancellationToken cancellationToken = default)
@@ -200,7 +234,9 @@ public sealed class PostgresNotificationService :
             }
             else
             {
+                var permanent = NotificationRules.IsPermanentFailure(result.ErrorClass);
                 var (delay, terminal) = NotificationRules.RetrySchedule(item.Attempts + 1);
+                var stop = terminal || permanent;
                 await using var failed = Command(connection, transaction, """
                     UPDATE platform.notification_deliveries
                     SET status = @status,
@@ -209,8 +245,8 @@ public sealed class PostgresNotificationService :
                         error_class = @errorClass
                     WHERE id = @id;
                     """);
-                Add(failed, "status", terminal ? "failed" : "queued");
-                Add(failed, "nextAttempt", terminal ? DBNull.Value : _clock.GetUtcNow() + delay);
+                Add(failed, "status", stop ? "failed" : "queued");
+                Add(failed, "nextAttempt", stop ? DBNull.Value : _clock.GetUtcNow() + delay);
                 Add(failed, "errorClass", (object?)result.ErrorClass ?? "send_failed");
                 Add(failed, "id", item.DeliveryId);
                 await failed.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -548,7 +584,7 @@ public sealed class PostgresNotificationService :
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task InsertEmailDeliveryAsync(
+    private static async Task<bool> InsertEmailDeliveryAsync(
         DbConnection connection,
         DbTransaction transaction,
         Guid tenantId,
@@ -556,20 +592,26 @@ public sealed class PostgresNotificationService :
         NotificationIntent intent,
         TemplateRow template,
         NotificationRecipient recipient,
-        IReadOnlyDictionary<(Guid, string, string), bool> preferences,
+        IReadOnlyDictionary<(Guid, string, string), PreferenceRow> preferences,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         var mandatory = NotificationRules.IsMandatory(template.Category);
+        var hasPreference = preferences.TryGetValue(
+            (recipient.UserId, template.Category, "email"), out var preference);
         // Opt-out model: a missing preference row means the channel stays enabled.
-        var preferenceEnabled = !preferences.TryGetValue(
-            (recipient.UserId, template.Category, "email"), out var allowed) || allowed;
+        var preferenceEnabled = !hasPreference || preference!.Enabled;
         // Policy settings never suppress a mandatory channel (BR-PLT-112).
         var enabled = NotificationRules.ChannelAllowed(mandatory, preferenceEnabled);
 
+        // The recipient's own quiet hours apply when set; the platform default applies otherwise.
+        var quietHours = hasPreference && preference!.QuietHours is not null
+            ? preference.QuietHours
+            : QuietHours.Default;
+
         var quietEnd = mandatory || intent.Priority is "high" or "urgent"
             ? null
-            : NotificationRules.QuietHoursEndUtc(QuietHours.Default, now, null);
+            : NotificationRules.QuietHoursEndUtc(quietHours, now, null);
 
         if (!enabled)
         {
@@ -583,7 +625,7 @@ public sealed class PostgresNotificationService :
             Add(suppressed, "tenantId", tenantId);
             Add(suppressed, "notificationId", notificationId);
             await suppressed.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            return;
+            return true;
         }
 
         await using var queued = Command(connection, transaction, """
@@ -597,6 +639,7 @@ public sealed class PostgresNotificationService :
         Add(queued, "notificationId", notificationId);
         Add(queued, "nextAttempt", quietEnd ?? now);
         await queued.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        return false;
     }
 
     private static async Task<bool> ApplyDedupeAsync(
@@ -666,20 +709,28 @@ public sealed class PostgresNotificationService :
             : null;
     }
 
-    private static async Task<IReadOnlyDictionary<(Guid, string, string), bool>> LoadPreferencesAsync(
+    private static async Task<IReadOnlyDictionary<(Guid, string, string), PreferenceRow>> LoadPreferencesAsync(
         DbConnection connection,
         DbTransaction transaction,
         CancellationToken cancellationToken)
     {
-        var result = new Dictionary<(Guid, string, string), bool>();
+        var result = new Dictionary<(Guid, string, string), PreferenceRow>();
 
         await using var command = Command(connection, transaction, """
-            SELECT user_id, category, channel, enabled FROM platform.notification_preferences;
+            SELECT user_id, category, channel, enabled, quiet_hours_from, quiet_hours_to
+            FROM platform.notification_preferences;
             """);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            result[(reader.GetGuid(0), reader.GetString(1), reader.GetString(2))] = reader.GetBoolean(3);
+            var hours = reader.IsDBNull(4) || reader.IsDBNull(5)
+                ? null
+                : new QuietHours(
+                    reader.GetFieldValue<TimeOnly>(4),
+                    reader.GetFieldValue<TimeOnly>(5));
+
+            result[(reader.GetGuid(0), reader.GetString(1), reader.GetString(2))] =
+                new PreferenceRow(reader.GetBoolean(3), hours);
         }
 
         return result;
@@ -744,6 +795,8 @@ public sealed class PostgresNotificationService :
 
     private static void Add(DbCommand command, string name, object value) =>
         command.Parameters.Add(new NpgsqlParameter(name, value));
+
+    private sealed record PreferenceRow(bool Enabled, QuietHours? QuietHours);
 
     private sealed record TemplateRow(
         string Code,

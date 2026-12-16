@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Modules;
 using Construction.Web.Errors;
@@ -158,6 +159,41 @@ public static class MaterialEndpoints
         var group = endpoints.MapGroup("/api/v1/core/materials")
             .WithTags("Core Materials")
             .WithMetadata(new ModuleCodeEndpointMetadata("core"));
+
+        // POST /api/v1/core/materials:import - upload through the Platform import pipeline (Spec 02 §7.5)
+        endpoints.MapPost("/api/v1/core/materials:import", async (
+                HttpContext http, IMaterialImportStarter starter, CancellationToken ct) =>
+            {
+                if (!TryGetActor(http.User, out var actorId)) return Results.Forbid();
+
+                if (!http.Request.HasFormContentType)
+                {
+                    return FromError(Construction.Kernel.Error.Validation(
+                        "core.material_import_file_required", "A multipart form with a file is required."));
+                }
+
+                var form = await http.Request.ReadFormAsync(ct).ConfigureAwait(false);
+                var file = form.Files.GetFile("file");
+                if (file is null || file.Length == 0)
+                {
+                    return FromError(Construction.Kernel.Error.Validation(
+                        "core.material_import_file_required", "A file is required."));
+                }
+
+                await using var stream = file.OpenReadStream();
+                var result = await starter
+                    .StartAsync(stream, file.FileName, file.ContentType, actorId, ct)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess
+                    ? Results.Accepted($"/api/v1/platform/imports/{result.Value.ImportId}", result.Value)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.MaterialImport)
+            .WithMetadata(new ModuleCodeEndpointMetadata("core"))
+            .WithName("ImportMaterials")
+            .WithSummary("Import materials from a file")
+            .WithDescription("Creates an import batch of type core.materials. The Platform pipeline parses it and returns a preview before commit. Requires core.material.import.");
 
         // GET /api/v1/core/materials?categoryId=&status=&q=
         group.MapGet("", async (

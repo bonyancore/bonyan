@@ -57,6 +57,21 @@ public sealed class TradeTemplateItem : ITenantScopedEntity, IAuditableEntity
         };
     }
 
+    /// <summary>Edits where and how the item creates work packages.</summary>
+    public void UpdateDetails(
+        TemplateItemScope scope,
+        int sortOrder,
+        bool includeByDefault = true,
+        ProgressMethod? progressMethodOverride = null,
+        CostCodeMode costCodeMode = CostCodeMode.TradeDefaults)
+    {
+        Scope = scope;
+        SortOrder = sortOrder;
+        IncludeByDefault = includeByDefault;
+        ProgressMethodOverride = progressMethodOverride;
+        CostCodeMode = costCodeMode;
+    }
+
     /// <summary>Seed refresh; the caller skips items of customised templates.</summary>
     public bool ApplySeed(TemplateItemScope scope, bool includeByDefault, int sortOrder)
     {

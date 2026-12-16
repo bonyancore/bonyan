@@ -3,6 +3,7 @@ import type { components } from "@contracts/openapi/v1";
 export type CreateApprovalPolicyRequest = components["schemas"]["CreateApprovalPolicyRequest"];
 export type ApprovalSimulationRequest = components["schemas"]["ApprovalSimulationRequest"];
 export type ApprovalDecisionRequest = components["schemas"]["ApprovalDecisionRequest"];
+export type ApprovalBacklogRowDto = components["schemas"]["ApprovalBacklogRowDto"];
 
 export interface ApprovalStepDto {
   order: number;

@@ -14,6 +14,9 @@ type Size = { width: number; height: number };
 function Spark({ values, width, height }: Size & { values: number[] }) {
   const id = useId();
   const rtl = useDirection() === "rtl";
+  if (values.length === 0) {
+    return null;
+  }
   const pad = 4;
   const x = scaleLinear({
     domain: [0, values.length - 1],
@@ -76,7 +79,9 @@ export function Sparkline({ values }: { values: number[] }) {
     >
       <ParentSize>
         {({ width, height }) =>
-          width > 0 && <Spark values={values} width={width} height={height} />
+          width > 0 && values.length > 0 ? (
+            <Spark values={values} width={width} height={height} />
+          ) : null
         }
       </ParentSize>
     </m.div>

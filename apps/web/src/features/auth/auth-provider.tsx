@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@/i18n/navigation";
-import { hasPermission } from "@/features/authorization";
+import { canPermission } from "@/features/authorization";
 import {
   fetchCurrentUser,
   fetchMyPermissions,
@@ -16,8 +16,68 @@ import {
   subscribeAuthEvents,
 } from "./session-coordinator";
 import { ensureApiAuthConfigured, useAuthStore } from "./store";
+import type { CurrentUser, MePermissionsResponse } from "./types";
 
 const RETRY_BACKOFF_MS = [2_000, 4_000, 8_000, 16_000, 30_000];
+
+interface BootstrapDeps {
+  setSession: (accessToken: string, user: CurrentUser, expiresIn?: number) => void;
+  setAccessToken: (accessToken: string | null, expiresIn?: number) => void;
+  setReconnecting: (reconnecting: boolean) => void;
+  setProjectPermissions: (payload: MePermissionsResponse) => void;
+  clearSession: () => void;
+  setExpiresInSeconds: (seconds: number) => void;
+}
+
+let bootstrapInFlight: Promise<void> | null = null;
+
+/**
+ * Restores the session from the refresh cookie exactly once per page load.
+ *
+ * Deliberately module-level and idempotent: React StrictMode invokes effects twice in
+ * development, and a per-effect cancellation flag meant the first pass was cancelled by
+ * its own cleanup while the second pass found status already "loading" and returned.
+ * The session never resolved and the app sat on "Loading session..." forever.
+ */
+function runSessionBootstrap(deps: BootstrapDeps): Promise<void> {
+  if (bootstrapInFlight) {
+    return bootstrapInFlight;
+  }
+
+  const attempt = async (attemptNo: number): Promise<void> => {
+    try {
+      const refreshed = await refreshSessionWithBff();
+      if (!refreshed?.accessToken) {
+        deps.clearSession();
+        return;
+      }
+      const nextExpiresIn = refreshed.expiresIn ?? 900;
+      deps.setExpiresInSeconds(nextExpiresIn);
+      deps.setAccessToken(refreshed.accessToken, nextExpiresIn);
+      const user = refreshed.user ?? (await fetchCurrentUser());
+      deps.setSession(refreshed.accessToken, user, nextExpiresIn);
+      // Permissions are an enhancement, not a precondition for rendering. A failure here
+      // must not strand the app on "Loading session..." — setSession already moved the
+      // store out of loading, so let per-project permissions fill in later.
+      try {
+        deps.setProjectPermissions(await fetchMyPermissions());
+      } catch {
+        void 0;
+      }
+    } catch {
+      deps.setReconnecting(true);
+      const delay = RETRY_BACKOFF_MS[Math.min(attemptNo, RETRY_BACKOFF_MS.length - 1)];
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return attempt(attemptNo + 1);
+    }
+  };
+
+  bootstrapInFlight = attempt(0).finally(() => {
+    bootstrapInFlight = null;
+  });
+
+  return bootstrapInFlight;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const status = useAuthStore((s) => s.status);
@@ -134,64 +194,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router,
   ]);
 
+  // Session bootstrap runs once per page load, outside the component's lifecycle.
+  // It has to be a module-level singleton rather than effect-local state: React
+  // StrictMode double-invokes effects in development, so an effect-scoped `cancelled`
+  // flag let the cleanup kill the first pass while a status guard blocked the second,
+  // leaving every hard reload of an authenticated page stuck on "Loading session...".
   useEffect(() => {
     ensureApiAuthConfigured();
-    if (status !== "idle") {
+
+    if (useAuthStore.getState().status !== "idle") {
       return;
     }
 
     setStatus("loading");
-    let cancelled = false;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const bootstrap = async (attempt: number) => {
-      try {
-        const refreshed = await refreshSessionWithBff();
-        if (cancelled) {
-          return;
-        }
-        if (!refreshed?.accessToken) {
-          clearSession();
-          return;
-        }
-        const nextExpiresIn = refreshed.expiresIn ?? 900;
-        setExpiresInSeconds(nextExpiresIn);
-        setAccessToken(refreshed.accessToken, nextExpiresIn);
-        const user = refreshed.user ?? (await fetchCurrentUser());
-        if (cancelled) {
-          return;
-        }
-        setSession(refreshed.accessToken, user, nextExpiresIn);
-        try {
-          const perms = await fetchMyPermissions();
-          if (!cancelled) {
-            setProjectPermissions(perms);
-          }
-        } catch {
-          return;
-        }
-      } catch {
-        if (cancelled) {
-          return;
-        }
-        setReconnecting(true);
-        const delay = RETRY_BACKOFF_MS[Math.min(attempt, RETRY_BACKOFF_MS.length - 1)];
-        retryTimer = setTimeout(() => {
-          void bootstrap(attempt + 1);
-        }, delay);
-      }
-    };
-
-    void bootstrap(0);
-
-    return () => {
-      cancelled = true;
-      if (retryTimer) {
-        clearTimeout(retryTimer);
-      }
-    };
+    void runSessionBootstrap({
+      setSession,
+      setAccessToken,
+      setReconnecting,
+      setProjectPermissions,
+      clearSession,
+      setExpiresInSeconds,
+    });
   }, [
-    status,
     setSession,
     setAccessToken,
     setStatus,
@@ -232,7 +256,7 @@ export function useAuth() {
     isAuthenticated: status === "authenticated" && user !== null,
     isLoading: status === "idle" || status === "loading",
     can: (permission: string) =>
-      hasPermission(effectivePermissions ?? user?.permissions, permission),
+      canPermission(permission, user?.permissions, effectivePermissions),
     logout,
   };
 }

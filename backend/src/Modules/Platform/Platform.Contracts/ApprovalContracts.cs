@@ -49,7 +49,8 @@ public sealed record CreateApprovalRequestRequest(
     string Currency,
     string? Trade,
     string? Context,
-    string? RecordVersion);
+    string? RecordVersion,
+    string? RecordNumber = null);
 
 public sealed record ApprovalDecisionRequest(string? Comment);
 
