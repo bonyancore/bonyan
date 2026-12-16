@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Construction.Cash.Contracts;
 using Construction.Cash.Contracts.Dtos;
 using Construction.Cash.Core.Domain;
 using Construction.Cash.Infrastructure.Persistence;
@@ -115,6 +116,41 @@ public sealed class CashProjectAccessHttpTests
             .Where(d => d.ProjectId == env.ProjectA).ToListAsync());
         Assert.Equal("receivable.received", dirty.Reason);
         Assert.False(await dirtyDb.ForecastDirtyStates.AnyAsync(d => d.ProjectId == env.ProjectB));
+    }
+
+    [Fact]
+    public async Task CreateReceivable_WithSameIdempotencyKey_ReplaysAndInsertsOnce()
+    {
+        using var env = await CreateEnvironmentAsync();
+        var client = env.Client;
+        var sourceId = Guid.NewGuid();
+        var body = new CreateReceivableRequest(
+            env.ProjectA, "payment_cert", sourceId, 1, new DateOnly(2026, 12, 20),
+            1000m, "SAR", 80, "idempotent create");
+        const string key = "receivable-create-replay-001";
+
+        async Task<HttpResponseMessage> SendAsync()
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/cash/receivables")
+            {
+                Content = JsonContent.Create(body)
+            };
+            request.Headers.Add("Idempotency-Key", key);
+            return await client.SendAsync(request);
+        }
+
+        var first = await SendAsync();
+        Assert.True(first.StatusCode == HttpStatusCode.Created,
+            $"Expected 201 but got {(int)first.StatusCode}: {await first.Content.ReadAsStringAsync()}");
+
+        var second = await SendAsync();
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        Assert.True(second.Headers.TryGetValues("Idempotent-Replay", out var replay));
+        Assert.Equal("true", Assert.Single(replay));
+
+        using var scope = env.Factory.Services.CreateScope();
+        var cashDb = scope.ServiceProvider.GetRequiredService<CashDbContext>();
+        Assert.Single(await cashDb.Receivables.Where(r => r.SourceId == sourceId).ToListAsync());
     }
 
     [Fact]
@@ -292,6 +328,117 @@ public sealed class CashProjectAccessHttpTests
     }
 
     [Fact]
+    public async Task ForecastSettings_GetPut_AllowMemberAndDenyCrossProject_AndValidateInput()
+    {
+        using var env = await CreateEnvironmentAsync();
+        var client = env.Client;
+
+        var before = await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectA}");
+        Assert.True(before.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)before.StatusCode}: {await before.Content.ReadAsStringAsync()}");
+        using (var doc = JsonDocument.Parse(await before.Content.ReadAsStringAsync()))
+        {
+            Assert.False(doc.RootElement.GetProperty("configured").GetBoolean());
+            Assert.Equal("SAR", doc.RootElement.GetProperty("currency").GetString());
+        }
+
+        var putA = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(15_000m, "sar", new DateOnly(2026, 12, 1)));
+        Assert.True(putA.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)putA.StatusCode}: {await putA.Content.ReadAsStringAsync()}");
+
+        var after = await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectA}");
+        using (var doc = JsonDocument.Parse(await after.Content.ReadAsStringAsync()))
+        {
+            Assert.True(doc.RootElement.GetProperty("configured").GetBoolean());
+            Assert.Equal(15_000m, doc.RootElement.GetProperty("openingBalanceAmount").GetDecimal());
+            Assert.Equal("SAR", doc.RootElement.GetProperty("currency").GetString());
+            Assert.Equal("2026-12-01", doc.RootElement.GetProperty("openingBalanceDate").GetString());
+        }
+
+        // Invalid currency and future date are rejected with 422.
+        var badCurrency = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(100m, "US", new DateOnly(2026, 12, 1)));
+        Assert.Equal((HttpStatusCode)422, badCurrency.StatusCode);
+        var futureDate = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(100m, "SAR", new DateOnly(2099, 1, 1)));
+        Assert.Equal((HttpStatusCode)422, futureDate.StatusCode);
+
+        // Cross-project GET and PUT are denied.
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectB}")).StatusCode);
+        var putB = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectB}",
+            new UpdateForecastSettingsRequest(100m, "SAR", new DateOnly(2026, 12, 1)));
+        Assert.Equal(HttpStatusCode.NotFound, putB.StatusCode);
+    }
+
+    [Fact]
+    public async Task ForecastSettings_ViewOnlyPermission_AllowsGet_AndForbidsPut()
+    {
+        using var env = await CreateEnvironmentAsync(permissionCodes: [CashPermissions.ForecastView]);
+        var client = env.Client;
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectA}")).StatusCode);
+        var put = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(1_000m, "SAR", new DateOnly(2026, 12, 1)));
+        Assert.Equal(HttpStatusCode.Forbidden, put.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectB}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ForecastSettings_WriteOnlyPermission_AllowsPut_PersistsDirtySignal_AndForbidsGet()
+    {
+        using var env = await CreateEnvironmentAsync(permissionCodes: [CashPermissions.PayablePlan]);
+        var client = env.Client;
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectA}")).StatusCode);
+        var put = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(2_500m, "SAR", new DateOnly(2026, 12, 1)));
+        Assert.True(put.StatusCode == HttpStatusCode.OK,
+            $"Expected 200 but got {(int)put.StatusCode}: {await put.Content.ReadAsStringAsync()}");
+
+        var deniedCrossProject = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectB}",
+            new UpdateForecastSettingsRequest(1_000m, "SAR", new DateOnly(2026, 12, 1)));
+        Assert.Equal(HttpStatusCode.NotFound, deniedCrossProject.StatusCode);
+
+        using var scope = env.Factory.Services.CreateScope();
+        var cashDb = scope.ServiceProvider.GetRequiredService<CashDbContext>();
+        var setting = await cashDb.ForecastSettings
+            .SingleAsync(s => s.ProjectId == env.ProjectA);
+        Assert.Equal(2_500m, setting.OpeningBalanceAmount);
+        var dirty = await cashDb.ForecastDirtyStates
+            .SingleAsync(d => d.ProjectId == env.ProjectA);
+        Assert.Equal(ForecastDirtyReasons.ForecastSettingsUpdated, dirty.Reason);
+        Assert.Equal(1, dirty.Version);
+        Assert.False(await cashDb.ForecastSettings.AnyAsync(s => s.ProjectId == env.ProjectB));
+        Assert.False(await cashDb.ForecastDirtyStates.AnyAsync(d => d.ProjectId == env.ProjectB));
+    }
+
+    [Fact]
+    public async Task ForecastSettings_WithoutRelevantPermission_DeniesGetAndPut()
+    {
+        using var env = await CreateEnvironmentAsync(permissionCodes: []);
+        var client = env.Client;
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.GetAsync($"/api/v1/cash/forecast/settings?projectId={env.ProjectA}")).StatusCode);
+        var put = await client.PutAsJsonAsync(
+            $"/api/v1/cash/forecast/settings?projectId={env.ProjectA}",
+            new UpdateForecastSettingsRequest(1_000m, "SAR", new DateOnly(2026, 12, 1)));
+        Assert.Equal(HttpStatusCode.Forbidden, put.StatusCode);
+    }
+
+    [Fact]
     public async Task ForecastEndpoints_AllowMemberProject_AndDenyCrossProject()
     {
         using var env = await CreateEnvironmentAsync();
@@ -410,7 +557,9 @@ public sealed class CashProjectAccessHttpTests
         return client.SendAsync(request);
     }
 
-    private static async Task<CashApiEnvironment> CreateEnvironmentAsync(bool includeViewAll = false)
+    private static async Task<CashApiEnvironment> CreateEnvironmentAsync(
+        bool includeViewAll = false,
+        IReadOnlyCollection<string>? permissionCodes = null)
     {
         var dbName = Guid.NewGuid().ToString("N");
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -459,10 +608,11 @@ public sealed class CashProjectAccessHttpTests
                 Role.AudienceInternal, true, now);
             db.Roles.Add(role);
 
-            var permissionCodes = includeViewAll
-                ? CashPermissionCodes.Append("platform.project.view_all")
-                : CashPermissionCodes;
-            foreach (var code in permissionCodes)
+            var effectivePermissions = permissionCodes
+                ?? (includeViewAll
+                    ? CashPermissionCodes.Append("platform.project.view_all").ToArray()
+                    : CashPermissionCodes);
+            foreach (var code in effectivePermissions)
             {
                 var parts = code.Split('.');
                 var permission = Permission.Create(Guid.NewGuid(), code, parts[0], parts[1], parts[2], code, code, code);

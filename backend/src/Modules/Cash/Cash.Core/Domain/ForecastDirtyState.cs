@@ -42,4 +42,16 @@ public sealed class ForecastDirtyState
         Version++;
         UpdatedAt = now;
     }
+
+    /// <summary>
+    /// CSH-202: consume a refreshed version without deleting the row. Keeping the row and
+    /// incrementing Version prevents a stale worker with an older expected version from
+    /// matching a later dirty marker after a delete would have reset Version to 1.
+    /// </summary>
+    public void Consume()
+    {
+        DirtySince = DateTimeOffset.MaxValue;
+        Version++;
+        UpdatedAt = DateTimeOffset.MaxValue;
+    }
 }
