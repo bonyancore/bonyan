@@ -8699,6 +8699,40 @@
         }
       }
     },
+    "/api/v1/cost/ledger/unallocated": {
+      "get": {
+        "tags": [
+          "Cost Ledger"
+        ],
+        "summary": "List unallocated cost entries",
+        "description": "Entries whose source line has no work package or no cost code (BR-CST-14). They are inside the project totals and must be reclassified before they count per work package. Requires cost.ledger.view.",
+        "operationId": "GetCostLedgerUnallocated",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "periodId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/cost/earned-value": {
       "get": {
         "tags": [
@@ -9332,6 +9366,38 @@
         }
       }
     },
+    "/api/v1/planning/schedules/{scheduleId}/calculate": {
+      "post": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Calculate early and late dates over the project's working calendar",
+        "operationId": "CalculateSchedule",
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/planning/schedules/{scheduleId}/activities": {
       "post": {
         "tags": [
@@ -9490,6 +9556,275 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/planning/projects/{projectId}/baselines": {
+      "get": {
+        "tags": [
+          "Planning Baselines"
+        ],
+        "summary": "List a project's baseline versions",
+        "operationId": "ListBaselines",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BaselineDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Planning Baselines"
+        ],
+        "summary": "Create a draft baseline from the calculated schedule",
+        "operationId": "CreateBaseline",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBaselineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaselineDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/baselines/{baselineId}": {
+      "get": {
+        "tags": [
+          "Planning Baselines"
+        ],
+        "summary": "Get a baseline, optionally with its activities",
+        "operationId": "GetBaseline",
+        "parameters": [
+          {
+            "name": "baselineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaselineDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/baselines/{baselineId}/refresh": {
+      "post": {
+        "tags": [
+          "Planning Baselines"
+        ],
+        "summary": "Copy the working schedule into the draft again",
+        "operationId": "RefreshBaseline",
+        "parameters": [
+          {
+            "name": "baselineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaselineDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/baselines/{baselineId}/approve": {
+      "post": {
+        "tags": [
+          "Planning Baselines"
+        ],
+        "summary": "Freeze the baseline and publish its planned curve",
+        "operationId": "ApproveBaseline",
+        "parameters": [
+          {
+            "name": "baselineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveBaselineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaselineDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/baselines/{baselineId}/cancel": {
+      "post": {
+        "tags": [
+          "Planning Baselines"
+        ],
+        "summary": "Cancel a draft baseline",
+        "operationId": "CancelBaseline",
+        "parameters": [
+          {
+            "name": "baselineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaselineDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/projects/{projectId}/planned-progress": {
+      "get": {
+        "tags": [
+          "Planning Baselines"
+        ],
+        "summary": "Planned percent at a date from the current baseline",
+        "operationId": "GetPlannedProgress",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "workPackageId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannedProgressDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10175,459 +10510,6 @@
         }
       }
     },
-    "/api/v1/docs/documents": {
-      "post": {
-        "tags": [
-          "Docs Documents"
-        ],
-        "operationId": "RegisterDocument",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterDocumentRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "Docs Documents"
-        ],
-        "operationId": "ListDocuments",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/docs/documents/{id}": {
-      "get": {
-        "tags": [
-          "Docs Documents"
-        ],
-        "operationId": "GetDocument",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/docs/documents/{id}/revisions": {
-      "post": {
-        "tags": [
-          "Docs Documents"
-        ],
-        "operationId": "AddDocumentRevision",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddDocumentRevisionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/docs/documents/{id}/revisions/{revisionId}/decision": {
-      "post": {
-        "tags": [
-          "Docs Documents"
-        ],
-        "operationId": "RecordDocumentDecision",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "revisionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordDocumentDecisionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/planning/schedules/{scheduleId}/calculate": {
-      "post": {
-        "tags": [
-          "Planning Schedules"
-        ],
-        "summary": "Calculate early and late dates over the project's working calendar",
-        "operationId": "CalculateSchedule",
-        "parameters": [
-          {
-            "name": "scheduleId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduleDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/planning/projects/{projectId}/baselines": {
-      "get": {
-        "tags": [
-          "Planning Baselines"
-        ],
-        "summary": "List a project's baseline versions",
-        "operationId": "ListBaselines",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BaselineDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Planning Baselines"
-        ],
-        "summary": "Create a draft baseline from the calculated schedule",
-        "operationId": "CreateBaseline",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateBaselineRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BaselineDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/planning/baselines/{baselineId}": {
-      "get": {
-        "tags": [
-          "Planning Baselines"
-        ],
-        "summary": "Get a baseline, optionally with its activities",
-        "operationId": "GetBaseline",
-        "parameters": [
-          {
-            "name": "baselineId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "include",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BaselineDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/planning/baselines/{baselineId}/refresh": {
-      "post": {
-        "tags": [
-          "Planning Baselines"
-        ],
-        "summary": "Copy the working schedule into the draft again",
-        "operationId": "RefreshBaseline",
-        "parameters": [
-          {
-            "name": "baselineId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BaselineDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/planning/baselines/{baselineId}/approve": {
-      "post": {
-        "tags": [
-          "Planning Baselines"
-        ],
-        "summary": "Freeze the baseline and publish its planned curve",
-        "operationId": "ApproveBaseline",
-        "parameters": [
-          {
-            "name": "baselineId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApproveBaselineRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BaselineDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/planning/baselines/{baselineId}/cancel": {
-      "post": {
-        "tags": [
-          "Planning Baselines"
-        ],
-        "summary": "Cancel a draft baseline",
-        "operationId": "CancelBaseline",
-        "parameters": [
-          {
-            "name": "baselineId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BaselineDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/planning/projects/{projectId}/planned-progress": {
-      "get": {
-        "tags": [
-          "Planning Baselines"
-        ],
-        "summary": "Planned percent at a date from the current baseline",
-        "operationId": "GetPlannedProgress",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "asOf",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "workPackageId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlannedProgressDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/reporting/projects/{projectId}/dashboard": {
       "get": {
         "tags": [
@@ -11179,6 +11061,158 @@
           }
         }
       }
+    },
+    "/api/v1/docs/documents": {
+      "post": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "RegisterDocument",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "ListDocuments",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/docs/documents/{id}": {
+      "get": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "GetDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/docs/documents/{id}/revisions": {
+      "post": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "AddDocumentRevision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDocumentRevisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/docs/documents/{id}/revisions/{revisionId}/decision": {
+      "post": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "RecordDocumentDecision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordDocumentDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11235,6 +11269,222 @@
           "override": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "ActivityDependencyDto": {
+        "required": [
+          "id",
+          "predecessorActivityId",
+          "successorActivityId",
+          "type",
+          "lagDays"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "predecessorActivityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "successorActivityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "lagDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ActivityDto": {
+        "required": [
+          "id",
+          "scheduleId",
+          "projectId",
+          "workPackageId",
+          "zoneId",
+          "parentActivityId",
+          "wbsCode",
+          "activityCode",
+          "nameAr",
+          "nameEn",
+          "type",
+          "durationDays",
+          "plannedQuantity",
+          "unitCode",
+          "plannedStart",
+          "plannedFinish",
+          "earlyStart",
+          "earlyFinish",
+          "lateStart",
+          "lateFinish",
+          "totalFloatDays",
+          "isCritical",
+          "isPinned",
+          "responsibleUserId",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "parentActivityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "wbsCode": {
+            "type": "string"
+          },
+          "activityCode": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "durationDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "plannedQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plannedStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "plannedFinish": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "earlyStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "earlyFinish": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "lateStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "lateFinish": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "totalFloatDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isCritical": {
+            "type": "boolean"
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "responsibleUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -11431,6 +11681,83 @@
           }
         }
       },
+      "ApprovalBacklogRowDto": {
+        "required": [
+          "instanceId",
+          "recordType",
+          "recordId",
+          "projectId",
+          "amount",
+          "currency",
+          "requestedBy",
+          "requestedAt",
+          "approverIds",
+          "waitingHours",
+          "isOverdue"
+        ],
+        "type": "object",
+        "properties": {
+          "instanceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordType": {
+            "type": "string"
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approverIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "waitingHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          }
+        }
+      },
       "ApprovalDecisionRequest": {
         "required": [
           "comment"
@@ -11492,6 +11819,17 @@
           }
         }
       },
+      "ApproveBaselineRequest": {
+        "type": "object",
+        "properties": {
+          "changeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AssignUserRolesRequest": {
         "required": [
           "roles"
@@ -11545,6 +11883,210 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "BacklogSummaryRowDto": {
+        "required": [
+          "key",
+          "count",
+          "overdueCount",
+          "avgWaitHours",
+          "oldestWaitHours"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "overdueCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "avgWaitHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "oldestWaitHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "BaselineActivityDto": {
+        "required": [
+          "activityId",
+          "activityCode",
+          "workPackageId",
+          "type",
+          "plannedStart",
+          "plannedFinish",
+          "durationDays",
+          "weight"
+        ],
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activityCode": {
+            "type": "string"
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "plannedStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "plannedFinish": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "durationDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "weight": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "BaselineDto": {
+        "required": [
+          "id",
+          "projectId",
+          "scheduleId",
+          "baselineNo",
+          "name",
+          "version",
+          "status",
+          "isCurrent",
+          "changeReason",
+          "reasonCategory",
+          "weightBasis",
+          "approvedAt",
+          "rowVersion",
+          "activities"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baselineNo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "isCurrent": {
+            "type": "boolean"
+          },
+          "changeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reasonCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "weightBasis": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "activities": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BaselineActivityDto"
+            }
           }
         }
       },
@@ -12347,6 +12889,29 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "CreateBaselineRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "changeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reasonCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14298,6 +14863,20 @@
           }
         }
       },
+      "DismissExceptionRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DisputeSupplierInvoiceRequest": {
         "required": [
           "reason"
@@ -14384,6 +14963,240 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ExceptionDto": {
+        "required": [
+          "id",
+          "ruleCode",
+          "category",
+          "severity",
+          "state",
+          "projectId",
+          "workPackageId",
+          "refType",
+          "refId",
+          "titleAr",
+          "titleEn",
+          "measureAmount",
+          "firstSeenAt",
+          "lastSeenAt",
+          "snoozedUntil",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleCode": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "refType": {
+            "type": "string"
+          },
+          "refId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "titleAr": {
+            "type": "string"
+          },
+          "titleEn": {
+            "type": "string"
+          },
+          "measureAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "firstSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snoozedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "resolvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "resolvedReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ExceptionRuleDto": {
+        "required": [
+          "ruleCode",
+          "category",
+          "nameAr",
+          "nameEn",
+          "isEnabled",
+          "threshold1",
+          "threshold2",
+          "isOverridden",
+          "overrideReason"
+        ],
+        "type": "object",
+        "properties": {
+          "ruleCode": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "isEnabled": {
+            "type": "boolean"
+          },
+          "threshold1": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "threshold2": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "isOverridden": {
+            "type": "boolean"
+          },
+          "overrideReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ExceptionRuleOverrideInput": {
+        "required": [
+          "ruleCode",
+          "isEnabled",
+          "threshold1",
+          "threshold2",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "ruleCode": {
+            "type": "string"
+          },
+          "isEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "threshold1": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "threshold2": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ExceptionSummaryDto": {
+        "required": [
+          "severity",
+          "category",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "severity": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -14846,6 +15659,41 @@
           }
         }
       },
+      "PlannedProgressDto": {
+        "required": [
+          "projectId",
+          "workPackageId",
+          "asOf",
+          "plannedPct"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "plannedPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "PostGoodsReceiptRequest": {
         "required": [
           "acceptOverReason"
@@ -14856,6 +15704,185 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "ProjectCostDto": {
+        "required": [
+          "currency",
+          "budget",
+          "committed",
+          "accrued",
+          "invoiced",
+          "paid",
+          "cpi",
+          "spi",
+          "eac",
+          "overrun"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "budget": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "committed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "accrued": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "invoiced": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "paid": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cpi": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "spi": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "eac": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "overrun": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ProjectDashboardDto": {
+        "required": [
+          "projectId",
+          "code",
+          "nameAr",
+          "status",
+          "asOf",
+          "plannedPct",
+          "actualPct",
+          "tradesLate",
+          "tradesAtRisk",
+          "cost"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "plannedPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "actualPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "tradesLate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tradesAtRisk": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cost": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectCostDto"
+              }
             ]
           }
         }
@@ -15479,6 +16506,76 @@
           }
         }
       },
+      "ScheduleDto": {
+        "required": [
+          "id",
+          "projectId",
+          "name",
+          "startDate",
+          "dataDate",
+          "finishDate",
+          "isDirty",
+          "status",
+          "rowVersion",
+          "activities",
+          "dependencies"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "dataDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "finishDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isDirty": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityDto"
+            }
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityDependencyDto"
+            }
+          }
+        }
+      },
       "SetPartyTradeScopesRequest": {
         "required": [
           "tradeIds"
@@ -15626,6 +16723,25 @@
           }
         }
       },
+      "SnoozeExceptionRequest": {
+        "required": [
+          "until",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "StageProgressInput": {
         "required": [
           "stageId",
@@ -15696,6 +16812,191 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "TradeCostDto": {
+        "required": [
+          "budget",
+          "committed",
+          "accrued",
+          "invoiced",
+          "paid",
+          "pv",
+          "ev",
+          "cpi",
+          "spi",
+          "eac",
+          "overrun"
+        ],
+        "type": "object",
+        "properties": {
+          "budget": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "committed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "accrued": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "invoiced": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "paid": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "pv": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ev": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cpi": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "spi": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "eac": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "overrun": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "TradeScorecardRowDto": {
+        "required": [
+          "workPackageId",
+          "code",
+          "nameAr",
+          "status",
+          "statusReasons",
+          "plannedPct",
+          "actualPct",
+          "cost"
+        ],
+        "type": "object",
+        "properties": {
+          "workPackageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "plannedPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "actualPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cost": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TradeCostDto"
+              }
+            ]
           }
         }
       },
@@ -16307,7 +17608,21 @@
           }
         }
       },
-      "UpdateProjectMemberRequest": {},
+      "UpdateProjectExceptionRulesRequest": {
+        "required": [
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExceptionRuleOverrideInput"
+            }
+          }
+        }
+      },
+      "UpdateProjectMemberRequest": { },
       "UpdateProjectRequest": {
         "type": "object",
         "properties": {
@@ -16866,1287 +18181,6 @@
             ]
           }
         }
-      },
-      "ApproveBaselineRequest": {
-        "type": "object",
-        "properties": {
-          "changeReason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "BaselineDto": {
-        "required": [
-          "id",
-          "projectId",
-          "scheduleId",
-          "baselineNo",
-          "name",
-          "version",
-          "status",
-          "isCurrent",
-          "changeReason",
-          "reasonCategory",
-          "weightBasis",
-          "approvedAt",
-          "rowVersion",
-          "activities"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "scheduleId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "baselineNo": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "version": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "status": {
-            "type": "string"
-          },
-          "isCurrent": {
-            "type": "boolean"
-          },
-          "changeReason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "reasonCategory": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "weightBasis": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "approvedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "rowVersion": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "activities": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/BaselineActivityDto"
-            }
-          }
-        }
-      },
-      "ScheduleDto": {
-        "required": [
-          "id",
-          "projectId",
-          "name",
-          "startDate",
-          "dataDate",
-          "finishDate",
-          "isDirty",
-          "status",
-          "rowVersion",
-          "activities",
-          "dependencies"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "startDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "dataDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "finishDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "isDirty": {
-            "type": "boolean"
-          },
-          "status": {
-            "type": "string"
-          },
-          "rowVersion": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "activities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ActivityDto"
-            }
-          },
-          "dependencies": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ActivityDependencyDto"
-            }
-          }
-        }
-      },
-      "ProjectDashboardDto": {
-        "required": [
-          "projectId",
-          "code",
-          "nameAr",
-          "status",
-          "asOf",
-          "plannedPct",
-          "actualPct",
-          "tradesLate",
-          "tradesAtRisk",
-          "cost"
-        ],
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "type": "string"
-          },
-          "nameAr": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "asOf": {
-            "type": "string",
-            "format": "date"
-          },
-          "plannedPct": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "actualPct": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "tradesLate": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "tradesAtRisk": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "cost": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ProjectCostDto"
-              }
-            ]
-          }
-        }
-      },
-      "ActivityDependencyDto": {
-        "required": [
-          "id",
-          "predecessorActivityId",
-          "successorActivityId",
-          "type",
-          "lagDays"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "predecessorActivityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "successorActivityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "type": {
-            "type": "string"
-          },
-          "lagDays": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          }
-        }
-      },
-      "ProjectCostDto": {
-        "required": [
-          "currency",
-          "budget",
-          "committed",
-          "accrued",
-          "invoiced",
-          "paid",
-          "cpi",
-          "spi",
-          "eac",
-          "overrun"
-        ],
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string"
-          },
-          "budget": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "committed": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "accrued": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "invoiced": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "paid": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "cpi": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "spi": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "eac": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "overrun": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          }
-        }
-      },
-      "TradeScorecardRowDto": {
-        "required": [
-          "workPackageId",
-          "code",
-          "nameAr",
-          "status",
-          "statusReasons",
-          "plannedPct",
-          "actualPct",
-          "cost"
-        ],
-        "type": "object",
-        "properties": {
-          "workPackageId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "nameAr": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "status": {
-            "type": "string"
-          },
-          "statusReasons": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "plannedPct": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "actualPct": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "cost": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/TradeCostDto"
-              }
-            ]
-          }
-        }
-      },
-      "CreateBaselineRequest": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "changeReason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "reasonCategory": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "ActivityDto": {
-        "required": [
-          "id",
-          "scheduleId",
-          "projectId",
-          "workPackageId",
-          "zoneId",
-          "parentActivityId",
-          "wbsCode",
-          "activityCode",
-          "nameAr",
-          "nameEn",
-          "type",
-          "durationDays",
-          "plannedQuantity",
-          "unitCode",
-          "plannedStart",
-          "plannedFinish",
-          "earlyStart",
-          "earlyFinish",
-          "lateStart",
-          "lateFinish",
-          "totalFloatDays",
-          "isCritical",
-          "isPinned",
-          "responsibleUserId",
-          "rowVersion"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "scheduleId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "workPackageId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "zoneId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "parentActivityId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "wbsCode": {
-            "type": "string"
-          },
-          "activityCode": {
-            "type": "string"
-          },
-          "nameAr": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "nameEn": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "type": {
-            "type": "string"
-          },
-          "durationDays": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "plannedQuantity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "unitCode": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "plannedStart": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "plannedFinish": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "earlyStart": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "earlyFinish": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "lateStart": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "lateFinish": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "totalFloatDays": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "isCritical": {
-            "type": "boolean"
-          },
-          "isPinned": {
-            "type": "boolean"
-          },
-          "responsibleUserId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "rowVersion": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          }
-        }
-      },
-      "BaselineActivityDto": {
-        "required": [
-          "activityId",
-          "activityCode",
-          "workPackageId",
-          "type",
-          "plannedStart",
-          "plannedFinish",
-          "durationDays",
-          "weight"
-        ],
-        "type": "object",
-        "properties": {
-          "activityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "activityCode": {
-            "type": "string"
-          },
-          "workPackageId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "type": {
-            "type": "string"
-          },
-          "plannedStart": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "plannedFinish": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "durationDays": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "weight": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          }
-        }
-      },
-      "PlannedProgressDto": {
-        "required": [
-          "projectId",
-          "workPackageId",
-          "asOf",
-          "plannedPct"
-        ],
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "workPackageId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "asOf": {
-            "type": "string",
-            "format": "date"
-          },
-          "plannedPct": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          }
-        }
-      },
-      "TradeCostDto": {
-        "required": [
-          "budget",
-          "committed",
-          "accrued",
-          "invoiced",
-          "paid",
-          "pv",
-          "ev",
-          "cpi",
-          "spi",
-          "eac",
-          "overrun"
-        ],
-        "type": "object",
-        "properties": {
-          "budget": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "committed": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "accrued": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "invoiced": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "paid": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "pv": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "ev": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "cpi": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "spi": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "eac": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "overrun": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          }
-        }
-      },
-      "ApprovalBacklogRowDto": {
-        "required": [
-          "instanceId",
-          "recordType",
-          "recordId",
-          "projectId",
-          "amount",
-          "currency",
-          "requestedBy",
-          "requestedAt",
-          "approverIds",
-          "waitingHours",
-          "isOverdue"
-        ],
-        "type": "object",
-        "properties": {
-          "instanceId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "recordType": {
-            "type": "string"
-          },
-          "recordId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "projectId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "currency": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "requestedBy": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "requestedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "approverIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "waitingHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "isOverdue": {
-            "type": "boolean"
-          }
-        }
-      },
-      "BacklogSummaryRowDto": {
-        "required": [
-          "key",
-          "count",
-          "overdueCount",
-          "avgWaitHours",
-          "oldestWaitHours"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "count": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "overdueCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "avgWaitHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "oldestWaitHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          }
-        }
-      },
-      "DismissExceptionRequest": {
-        "required": [
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "ExceptionDto": {
-        "required": [
-          "id",
-          "ruleCode",
-          "category",
-          "severity",
-          "state",
-          "projectId",
-          "workPackageId",
-          "refType",
-          "refId",
-          "titleAr",
-          "titleEn",
-          "measureAmount",
-          "firstSeenAt",
-          "lastSeenAt",
-          "snoozedUntil",
-          "rowVersion"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "ruleCode": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "severity": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "workPackageId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "refType": {
-            "type": "string"
-          },
-          "refId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "titleAr": {
-            "type": "string"
-          },
-          "titleEn": {
-            "type": "string"
-          },
-          "measureAmount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "firstSeenAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "lastSeenAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "snoozedUntil": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "rowVersion": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "resolvedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "resolvedReason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "ExceptionRuleDto": {
-        "required": [
-          "ruleCode",
-          "category",
-          "nameAr",
-          "nameEn",
-          "isEnabled",
-          "threshold1",
-          "threshold2",
-          "isOverridden",
-          "overrideReason"
-        ],
-        "type": "object",
-        "properties": {
-          "ruleCode": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "nameAr": {
-            "type": "string"
-          },
-          "nameEn": {
-            "type": "string"
-          },
-          "isEnabled": {
-            "type": "boolean"
-          },
-          "threshold1": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "threshold2": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "isOverridden": {
-            "type": "boolean"
-          },
-          "overrideReason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "ExceptionRuleOverrideInput": {
-        "required": [
-          "ruleCode",
-          "isEnabled",
-          "threshold1",
-          "threshold2",
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "ruleCode": {
-            "type": "string"
-          },
-          "isEnabled": {
-            "type": [
-              "null",
-              "boolean"
-            ]
-          },
-          "threshold1": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "threshold2": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "ExceptionSummaryDto": {
-        "required": [
-          "severity",
-          "category",
-          "count"
-        ],
-        "type": "object",
-        "properties": {
-          "severity": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "count": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          }
-        }
-      },
-      "SnoozeExceptionRequest": {
-        "required": [
-          "until",
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "until": {
-            "type": "string",
-            "format": "date"
-          },
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "UpdateProjectExceptionRulesRequest": {
-        "required": [
-          "rules"
-        ],
-        "type": "object",
-        "properties": {
-          "rules": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExceptionRuleOverrideInput"
-            }
-          }
-        }
       }
     },
     "securitySchemes": {
@@ -18283,6 +18317,9 @@
       "name": "Planning Schedules"
     },
     {
+      "name": "Planning Baselines"
+    },
+    {
       "name": "Planning Daily Reports"
     },
     {
@@ -18292,13 +18329,10 @@
       "name": "Planning Progress"
     },
     {
-      "name": "Docs Documents"
-    },
-    {
-      "name": "Planning Baselines"
-    },
-    {
       "name": "Reporting"
+    },
+    {
+      "name": "Docs Documents"
     }
   ]
 }

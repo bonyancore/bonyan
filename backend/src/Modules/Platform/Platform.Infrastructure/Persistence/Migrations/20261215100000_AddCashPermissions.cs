@@ -15,7 +15,7 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations;
 /// </summary>
 [DbContext(typeof(PlatformDbContext))]
 [Migration("20261215100000_AddCashPermissions")]
-public partial class AddCashPermissions : Migration
+public partial class AddCashPermissionsLegacySeed : Migration
 {
     private static readonly IReadOnlySet<string> CashCodes = new HashSet<string>(
     [

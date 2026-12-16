@@ -10,6 +10,9 @@ namespace Construction.Cost.Core.Application.Budgets;
 /// </summary>
 public interface IBudgetService
 {
+    Task<Result<IReadOnlyList<BudgetSummaryDto>>> ListAsync(
+        Guid projectId, bool includeAmounts, CancellationToken cancellationToken = default);
+
     Task<Result<BudgetDto>> GetAsync(
         Guid id, bool includeAmounts, CancellationToken cancellationToken = default);
     Task<Result<BudgetDto>> GetAsync(Guid id, CancellationToken cancellationToken = default);
