@@ -1,0 +1,282 @@
+using Construction.Core.Contracts.Dtos;
+using Construction.Core.Core.Application.Ports;
+using Construction.Cost.Contracts;
+using Construction.Cost.Contracts.EarnedValue;
+using Construction.Cost.Core.Application.Budgets;
+using Construction.Cost.Core.Application.EarnedValue;
+using Construction.Cost.Core.Application.Periods;
+using Construction.Kernel;
+using Construction.Procurement.Contracts;
+using Construction.Procurement.Contracts.Dtos;
+using Construction.Procurement.Core.Application.Ports;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace Construction.Tenant.Isolation.Tests.Seed;
+
+public sealed record ProcurementCostCashSeedResult(
+    Guid BudgetId,
+    Guid EarnedValueSnapshotId,
+    Guid CostPeriodId,
+    Guid PurchaseRequestId,
+    Guid RfqId,
+    Guid PurchaseOrderId,
+    Guid GoodsReceiptId,
+    Guid SupplierInvoiceId,
+    Guid PaymentBatchId,
+    Guid ReceivableId,
+    Guid PayableId);
+
+public static class ProcurementCostCashSeeder
+{
+    public static async Task<ProcurementCostCashSeedResult> SeedAsync(
+        TenantIsolationFixture fixture,
+        Guid tenantId,
+        Guid actorId,
+        Guid projectId,
+        Guid workPackageId,
+        Guid costCodeId,
+        Guid materialId,
+        Guid partyId,
+        Guid evidenceFileId,
+        string marker,
+        CancellationToken ct = default)
+    {
+        Guid budgetId = Guid.Empty;
+        var earnedValueSnapshotId = Guid.NewGuid();
+        Guid costPeriodId = Guid.Empty;
+        var purchaseRequestId = Guid.NewGuid();
+
+        // 1. Cost: budget, period, earned value snapshot via domain services.
+        await fixture.InTenantScopeAsync(tenantId, async sp =>
+        {
+            var budgets = sp.GetRequiredService<IBudgetService>();
+            var budget = Ok(await budgets.CreateAsync(actorId, new CreateBudgetRequest(projectId), ct));
+            budgetId = budget.Id;
+        });
+
+        await fixture.InTenantScopeAsync(tenantId, async sp =>
+        {
+            var budgets = sp.GetRequiredService<IBudgetService>();
+            var current = Ok(await budgets.GetAsync(budgetId, ct));
+            Ok(await budgets.ReplaceLinesAsync(
+                budgetId,
+                actorId,
+                (uint?)current.RowVersion,
+                new BulkBudgetLinesRequest([new BudgetLineInput(workPackageId, costCodeId, 0m, 0m, 100000m, 0m, 0m)]),
+                ct));
+        });
+
+        await fixture.InTenantScopeAsync(tenantId, async sp =>
+        {
+            var periods = sp.GetRequiredService<ICostPeriodService>();
+            var period = Ok(await periods.GetOrCreateAsync(projectId, 2026, 1, actorId, ct));
+            costPeriodId = period.Id;
+        });
+
+        Guid bankAccountId = Guid.Empty;
+        var bankName = "CIB Egypt";
+        var accountName = $"Supplier {marker}";
+        await fixture.InTenantScopeAsync(tenantId, async sp =>
+        {
+            var bankSvc = sp.GetRequiredService<IPartyBankAccountService>();
+            var created = Ok(await bankSvc.CreateAsync(
+                partyId,
+                actorId,
+                new CreateBankAccountRequest(
+                    bankName,
+                    accountName,
+                    "EGP",
+                    Iban: "EG380019000500000000263180002",
+                    IsPrimary: true),
+                ct));
+            bankAccountId = created.Id;
+            Ok(await bankSvc.VerifyAsync(
+                partyId,
+                bankAccountId,
+                Guid.NewGuid(),
+                new VerifyBankAccountRequest("bank_letter", EvidenceFileId: evidenceFileId),
+                DateTimeOffset.UtcNow,
+                ct));
+        });
+
+        // 2. Procurement read-target tables + Cost EV snapshot + Cash tables via admin SQL (all constraints & RLS intact).
+        var rfqId = Guid.NewGuid();
+        var poId = Guid.NewGuid();
+        var poVerId = Guid.NewGuid();
+        var grId = Guid.NewGuid();
+        var siId = Guid.NewGuid();
+        var pbId = Guid.NewGuid();
+        var recId = Guid.NewGuid();
+        var payId = Guid.NewGuid();
+
+        await using (var adminConn = await fixture.OpenAdminConnectionAsync(ct))
+        {
+            await using (var budCmd = new NpgsqlCommand(
+                """
+                UPDATE cost.budgets
+                SET status = 'approved', is_current = true
+                WHERE tenant_id = @tid AND id = @budId;
+                """,
+                adminConn))
+            {
+                budCmd.Parameters.AddWithValue("tid", tenantId);
+                budCmd.Parameters.AddWithValue("budId", budgetId);
+                var updatedBudgets = await budCmd.ExecuteNonQueryAsync(ct);
+                if (updatedBudgets != 1)
+                {
+                    throw new InvalidOperationException(
+                        $"Expected 1 cost.budgets row updated for tenant '{tenantId}' budget '{budgetId}', got {updatedBudgets}.");
+                }
+            }
+
+            await using var cmd = new NpgsqlCommand(
+                """
+                INSERT INTO cost.earned_value_snapshots
+                    (id, tenant_id, project_id, status_date, formula_version, budget_id, budget_version, bac, actual_percent, accrued_cost, ev, cv, created_at, created_by)
+                VALUES
+                    (@evId, @tid, @pid, DATE '2026-01-20', 'v1', @budId, 1, 100000, 0.25, 25000, 25000, 0, now(), @actor);
+
+                INSERT INTO procurement.purchase_requests
+                    (id, tenant_id, project_id, pr_number, requested_by, currency, priority, notes, status, created_at, updated_at)
+                VALUES
+                    (@prId, @tid, @pid, @prNo, @actor, 'EGP', 'normal', @marker, 'draft', now(), now());
+
+                INSERT INTO procurement.purchase_request_lines
+                    (tenant_id, purchase_request_id, id, work_package_id, cost_code_id, material_id, description, is_duplicate, sourcing_route, status, requested_quantity, requested_unit_code, ordered_quantity, ordered_unit_code, received_quantity, received_unit_code, created_at, updated_at, created_by, updated_by)
+                VALUES
+                    (@tid, @prId, @prLineId, @wpId, @ccId, @matId, @marker, false, 'manual_rfq', 'in_sourcing', 10, 't', 0, 't', 0, 't', now(), now(), @actor, @actor);
+
+                INSERT INTO procurement.supplier_profiles
+                    (tenant_id, party_id, party_no, party_kind, name_ar, name_en, core_status, status, delivers_to_sites, created_by, updated_by, created_at, updated_at)
+                VALUES
+                    (@tid, @partyId, @partyNo, 'company', @marker, @marker, 'active', 'approved', true, @actor, @actor, now(), now())
+                ON CONFLICT (tenant_id, party_id) DO NOTHING;
+
+                INSERT INTO procurement.rfqs
+                    (id, tenant_id, project_id, rfq_number, title, deadline_at, need_by_date, status, created_by, updated_by, created_at, updated_at)
+                VALUES
+                    (@rfqId, @tid, @pid, @rfqNo, @marker, now() + interval '14 days', CURRENT_DATE + 21, 'draft', @actor, @actor, now(), now());
+
+                INSERT INTO procurement.purchase_orders
+                    (id, tenant_id, project_id, po_number, supplier_id, origin, status, current_version_no, created_by, updated_by, created_at, updated_at)
+                VALUES
+                    (@poId, @tid, @pid, @poNo, @partyId, 'manual', 'draft', 1, @actor, @actor, now(), now());
+
+                INSERT INTO procurement.purchase_order_versions
+                    (id, tenant_id, purchase_order_id, version_no, status, order_date, currency, fx_rate, credit_days, subtotal_amount, header_discount_amount, other_charges_amount, transport_amount, transport_vat_rate_pct, vat_amount, total_amount, base_total_amount, budget_decision, created_at)
+                VALUES
+                    (@poVerId, @tid, @poId, 1, 'draft', CURRENT_DATE, 'EGP', 1, 30, 1000, 0, 0, 0, 0, 0, 1000, 1000, 'not_checked', now());
+
+                INSERT INTO procurement.goods_receipts
+                    (id, tenant_id, client_ref, project_id, purchase_order_id, purchase_order_version_id, supplier_id, grn_number, receipt_date, received_by, status, created_by, updated_by, created_at, updated_at)
+                VALUES
+                    (@grId, @tid, @grId, @pid, @poId, @poVerId, @partyId, @grnNo, CURRENT_DATE, @actor, 'draft', @actor, @actor, now(), now());
+
+                INSERT INTO procurement.supplier_invoices
+                    (id, tenant_id, project_id, purchase_order_id, purchase_order_version_id, supplier_id, invoice_number, supplier_invoice_number, supplier_invoice_number_normalized, invoice_date, due_date, currency, subtotal_amount, tax_amount, printed_gross_amount, deduction_amount, total_amount, amount_paid, status, created_by, updated_by, created_at, updated_at)
+                VALUES
+                    (@siId, @tid, @pid, @poId, @poVerId, @partyId, @invNo, @supInvNo, @supInvNo, CURRENT_DATE, CURRENT_DATE + 30, 'EGP', 1000, 0, 1000, 0, 1000, 0, 'draft', @actor, @actor, now(), now());
+
+                INSERT INTO procurement.payment_batches
+                    (id, tenant_id, project_id, batch_number, currency, total_amount, status, created_by, updated_by, created_at, updated_at)
+                VALUES
+                    (@pbId, @tid, @pid, @pbNo, 'EGP', 1000, 'approved', @actor, @actor, now(), now());
+
+                INSERT INTO procurement.payments
+                    (tenant_id, id, payment_batch_id, project_id, supplier_id, payment_number, method, amount, currency, scheduled_date, status, bank_account_id, bank_name_snapshot, account_name_snapshot, created_by, updated_by, created_at, updated_at)
+                VALUES
+                    (@tid, @pmtId, @pbId, @pid, @partyId, @pmtNo, 'bank_transfer', 1000, 'EGP', CURRENT_DATE, 'scheduled', @bankAcctId, @bankName, @acctName, @actor, @actor, now(), now());
+
+                INSERT INTO procurement.rfq_invitations
+                    (tenant_id, rfq_id, id, supplier_id, channel, status)
+                VALUES
+                    (@tid, @rfqId, @rfqInvId, @partyId, 'email', 'quoted');
+
+                INSERT INTO procurement.rfq_lines
+                    (tenant_id, rfq_id, id, purchase_request_line_id, work_package_id, cost_code_id, material_id, description, quantity, unit_code)
+                VALUES
+                    (@tid, @rfqId, @rfqLineId, @prLineId, @wpId, @ccId, @matId, @marker, 10, 't');
+
+                INSERT INTO procurement.quotes
+                    (tenant_id, id, rfq_id, supplier_id, quote_number, revision_no, is_current, is_late, channel, currency, fx_rate, credit_days, advance_pct, discount_amount, transport_amount, other_charges_amount, minimum_order_amount, vat_included, received_on, status)
+                VALUES
+                    (@tid, @quoteId, @rfqId, @partyId, @quoteNo, 1, true, false, 'email', 'EGP', 1, 30, 0, 0, 0, 0, 0, false, CURRENT_DATE, 'received');
+
+                INSERT INTO procurement.quote_lines
+                    (tenant_id, quote_id, id, rfq_id, rfq_line_id, quantity, unit_price, discount_pct, vat_rate_pct, lead_time_days, spec_match)
+                VALUES
+                    (@tid, @quoteId, @quoteLineId, @rfqId, @rfqLineId, 10, 100, 0, 0, 5, 'match');
+
+                INSERT INTO cash.receivables
+                    (id, tenant_id, project_id, source_type, source_id, source_version, expected_date, amount_base, currency, probability_pct, confidence, received, created_by, updated_by)
+                VALUES
+                    (@recId, @tid, @pid, 'invoice', @recId, 1, CURRENT_DATE + 14, 2500.0000, 'EGP', 100, 'high', false, @actor, @actor);
+
+                INSERT INTO cash.payables
+                    (id, tenant_id, project_id, source_type, source_id, source_version, due_date, amount_base, currency, priority, paid, created_by, updated_by)
+                VALUES
+                    (@payId, @tid, @pid, 'supplier_invoice', @siId, 1, CURRENT_DATE + 14, 1500.0000, 'EGP', 2, false, @actor, @actor);
+                """,
+                adminConn);
+
+            cmd.Parameters.AddWithValue("prId", purchaseRequestId);
+            cmd.Parameters.AddWithValue("prNo", $"PR-{marker}");
+            cmd.Parameters.AddWithValue("evId", earnedValueSnapshotId);
+            cmd.Parameters.AddWithValue("budId", budgetId);
+            cmd.Parameters.AddWithValue("tid", tenantId);
+            cmd.Parameters.AddWithValue("pid", projectId);
+            cmd.Parameters.AddWithValue("actor", actorId);
+            cmd.Parameters.AddWithValue("partyId", partyId);
+            cmd.Parameters.AddWithValue("partyNo", $"SUP-{marker[..6]}");
+            cmd.Parameters.AddWithValue("rfqId", rfqId);
+            cmd.Parameters.AddWithValue("rfqNo", $"RFQ-{marker}");
+            cmd.Parameters.AddWithValue("poId", poId);
+            cmd.Parameters.AddWithValue("poNo", $"PO-{marker}");
+            cmd.Parameters.AddWithValue("poVerId", poVerId);
+            cmd.Parameters.AddWithValue("grId", grId);
+            cmd.Parameters.AddWithValue("grnNo", $"GRN-{marker}");
+            cmd.Parameters.AddWithValue("siId", siId);
+            cmd.Parameters.AddWithValue("invNo", $"INV-{marker}");
+            cmd.Parameters.AddWithValue("supInvNo", $"SINV-{marker}");
+            cmd.Parameters.AddWithValue("pbId", pbId);
+            cmd.Parameters.AddWithValue("pbNo", $"PB-{marker}");
+            cmd.Parameters.AddWithValue("pmtId", Guid.NewGuid());
+            cmd.Parameters.AddWithValue("pmtNo", $"PMT-{marker}");
+            cmd.Parameters.AddWithValue("bankAcctId", bankAccountId);
+            cmd.Parameters.AddWithValue("bankName", bankName);
+            cmd.Parameters.AddWithValue("acctName", accountName);
+            cmd.Parameters.AddWithValue("rfqInvId", Guid.NewGuid());
+            cmd.Parameters.AddWithValue("rfqLineId", Guid.NewGuid());
+            cmd.Parameters.AddWithValue("prLineId", Guid.NewGuid());
+            cmd.Parameters.AddWithValue("wpId", workPackageId);
+            cmd.Parameters.AddWithValue("ccId", costCodeId);
+            cmd.Parameters.AddWithValue("matId", materialId);
+            cmd.Parameters.AddWithValue("quoteId", Guid.NewGuid());
+            cmd.Parameters.AddWithValue("quoteLineId", Guid.NewGuid());
+            cmd.Parameters.AddWithValue("quoteNo", $"QT-{marker}");
+            cmd.Parameters.AddWithValue("recId", recId);
+            cmd.Parameters.AddWithValue("payId", payId);
+            cmd.Parameters.AddWithValue("marker", marker);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        return new ProcurementCostCashSeedResult(
+            budgetId,
+            earnedValueSnapshotId,
+            costPeriodId,
+            purchaseRequestId,
+            rfqId,
+            poId,
+            grId,
+            siId,
+            pbId,
+            recId,
+            payId);
+    }
+
+    private static T Ok<T>(Result<T> result) =>
+        result.IsSuccess
+            ? result.Value
+            : throw new InvalidOperationException($"{result.Error.Code}: {result.Error.Message}");
+}

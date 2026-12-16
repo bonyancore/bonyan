@@ -45,7 +45,3 @@ export function useReportingExceptionSummary(projectId: string | undefined) {
     enabled: Boolean(tenantId),
   });
 }
-
-
-
-

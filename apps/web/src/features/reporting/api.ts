@@ -229,4 +229,3 @@ export async function updateProjectExceptionRules(
   });
   return (res.data as unknown as ProjectExceptionRule[]) ?? [];
 }
-
