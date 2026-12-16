@@ -105,6 +105,19 @@ export const PERMISSIONS = {
   PROCUREMENT_RFQ_CANCEL: "procurement.rfq.cancel",
   FILE_UPLOAD: "platform.file.upload",
   FILE_VIEW: "platform.file.view",
+  CORE_MATERIAL_VIEW: "core.material.view",
+  CORE_MATERIAL_CREATE: "core.material.create",
+  CORE_MATERIAL_MANAGE: "core.material.manage",
+  CORE_MATERIAL_APPROVE: "core.material.approve",
+  CORE_PARTY_VIEW: "core.party.view",
+  CORE_PARTY_CREATE: "core.party.create",
+  CORE_PARTY_MANAGE: "core.party.manage",
+  CORE_PARTY_APPROVE: "core.party.approve",
+  CORE_PARTY_BLOCK: "core.party.block",
+  DOCS_DOCUMENT_VIEW: "docs.document.view",
+  DOCS_DOCUMENT_CREATE: "docs.document.create",
+  DOCS_DOCUMENT_UPDATE: "docs.document.update",
+  DOCS_DOCUMENT_RECORD_DECISION: "docs.document.record_decision",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
