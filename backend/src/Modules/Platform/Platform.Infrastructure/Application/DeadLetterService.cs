@@ -2,6 +2,7 @@ using Construction.Kernel;
 using Construction.Platform.Core.Application.Outbox;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace Construction.Platform.Infrastructure.Application;
 
@@ -69,12 +70,12 @@ public sealed class DeadLetterService : IDeadLetterStore, IOutboxMetricsStore
             ORDER BY dead_at DESC, id DESC
             LIMIT @limit;
             """;
-        command.Parameters.AddWithValue("tenantId", tenantId);
-        command.Parameters.AddWithValue("eventType", (object?)eventType ?? DBNull.Value);
-        command.Parameters.AddWithValue("resolution", (object?)resolution ?? DBNull.Value);
-        command.Parameters.AddWithValue("cursorDeadAt", (object?)cursorDeadAt ?? DBNull.Value);
-        command.Parameters.AddWithValue("cursorId", (object?)cursorId ?? DBNull.Value);
-        command.Parameters.AddWithValue("limit", pageSize + 1);
+        command.Parameters.AddWithValue("tenantId", NpgsqlDbType.Uuid, tenantId);
+        command.Parameters.AddWithValue("eventType", NpgsqlDbType.Text, (object?)eventType ?? DBNull.Value);
+        command.Parameters.AddWithValue("resolution", NpgsqlDbType.Text, (object?)resolution ?? DBNull.Value);
+        command.Parameters.AddWithValue("cursorDeadAt", NpgsqlDbType.TimestampTz, (object?)cursorDeadAt ?? DBNull.Value);
+        command.Parameters.AddWithValue("cursorId", NpgsqlDbType.Uuid, (object?)cursorId ?? DBNull.Value);
+        command.Parameters.AddWithValue("limit", NpgsqlDbType.Integer, pageSize + 1);
 
         var rows = new List<DeadOutboxMessageDto>(pageSize + 1);
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))

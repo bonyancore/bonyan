@@ -332,7 +332,40 @@ public sealed class ImportService(
                 ErrorType.Conflict);
         }
 
-        // Single winner: only a preview_ready batch may move to committing.
+        var connection = db.Database.GetDbConnection();
+        await db.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+
+        // One committer per batch: a second parallel call returns 409 instead of double-committing.
+        // The session advisory lock is released when the connection closes, so a crashed commit
+        // can still be resumed by a new call later.
+        var lockKey = batch.Id.ToString();
+        if (!await TryAdvisoryLockAsync(connection, lockKey, cancellationToken).ConfigureAwait(false))
+        {
+            await db.Database.CloseConnectionAsync().ConfigureAwait(false);
+            return InvalidState<ImportCommitResultDto>();
+        }
+
+        try
+        {
+            return await CommitLockedAsync(batch, handler, actorId, connection, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            await UnlockAdvisoryLockAsync(connection, lockKey).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<Result<ImportCommitResultDto>> CommitLockedAsync(
+        ImportBatch batch,
+        IImportTypeHandler handler,
+        Guid actorId,
+        DbConnection connection,
+        CancellationToken cancellationToken)
+    {
+        var id = batch.Id;
+
+        // Only a preview_ready batch may move to committing; a resuming caller finds committing.
         if (batch.Status == ImportBatchStatus.PreviewReady)
         {
             var moved = await db.ImportBatches
@@ -359,9 +392,6 @@ public sealed class ImportService(
                 && (row.Status == ImportRowStatus.Ok || row.Status == ImportRowStatus.Warning))
             .OrderBy(row => row.RowNo)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-
-        var connection = db.Database.GetDbConnection();
-        await db.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
 
         var committed = batch.RowsCommitted;
 
@@ -439,6 +469,31 @@ public sealed class ImportService(
             batch.ErrorReportFileId));
     }
 
+    private static async Task<bool> TryAdvisoryLockAsync(
+        DbConnection connection, string key, CancellationToken cancellationToken)
+    {
+        await using var command = CreateLockCommand(connection, "pg_try_advisory_lock", key);
+        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return result is true;
+    }
+
+    private static async Task UnlockAdvisoryLockAsync(DbConnection connection, string key)
+    {
+        await using var command = CreateLockCommand(connection, "pg_advisory_unlock", key);
+        await command.ExecuteScalarAsync(CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private static DbCommand CreateLockCommand(DbConnection connection, string function, string key)
+    {
+        var command = connection.CreateCommand();
+        command.CommandText = $"SELECT {function}(hashtextextended(@key, 0));";
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = "key";
+        parameter.Value = key;
+        command.Parameters.Add(parameter);
+        return command;
+    }
+
     public async Task<Result<ImportBatchDto>> CancelAsync(
         Guid id,
         Guid actorId,
@@ -457,8 +512,24 @@ public sealed class ImportService(
             return InvalidState<ImportBatchDto>();
         }
 
-        batch.Cancel(clock.UtcNow);
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var now = clock.UtcNow;
+        batch.Cancel(now);
+
+        // Conditional guard: a commit that already moved the batch to committing wins the race.
+        var moved = await db.ImportBatches
+            .Where(row => row.Id == id
+                && (row.Status == ImportBatchStatus.Uploaded || row.Status == ImportBatchStatus.PreviewReady))
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(row => row.Status, ImportBatchStatus.Cancelled)
+                    .SetProperty(row => row.UpdatedAt, now),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        db.Entry(batch).State = EntityState.Detached;
+        if (moved == 0)
+        {
+            return InvalidState<ImportBatchDto>();
+        }
 
         _ = actorId;
         return Result.Success(ToDto(batch));
