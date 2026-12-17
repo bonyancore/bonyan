@@ -218,4 +218,70 @@ public sealed class DeadLetterServicePostgresTests(PlatformPostgresFixture fixtu
         Assert.Contains(open2, ids);
         Assert.DoesNotContain(toReplay, ids);
     }
+
+    // ── T7: batch replay is atomic and idempotent (skips already resolved) ──
+
+    [PostgresFact]
+    public async Task ReplayBatchAsync_ReplaysOpenOnly_AndSkipsAlreadyResolved()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var service = BuildService();
+
+        var open1 = await InsertDeadLetterAsync(tenantId);
+        var open2 = await InsertDeadLetterAsync(tenantId);
+        var alreadyResolved = await InsertDeadLetterAsync(tenantId);
+        await service.DiscardAsync(tenantId, actorId, alreadyResolved, "Already discarded");
+
+        var first = await service.ReplayBatchAsync(
+            tenantId, actorId, [open1, open2, alreadyResolved], "Batch recovery");
+
+        Assert.Equal(2, first.ReplayedCount);
+        Assert.Equal(2, first.ReplayedEventIds.Count);
+        Assert.Single(first.SkippedIds);
+        Assert.Contains(alreadyResolved, first.SkippedIds);
+
+        // Second call with the same IDs must replay 0 and skip all (strict idempotency).
+        var second = await service.ReplayBatchAsync(
+            tenantId, actorId, [open1, open2], "Duplicate batch click");
+        Assert.Equal(0, second.ReplayedCount);
+        Assert.Equal(2, second.SkippedIds.Count);
+    }
+
+    // ── T8: BR-PLT-66 1-year retention purge removes only old resolved rows ─
+
+    [PostgresFact]
+    public async Task PurgeResolvedAsync_DeletesOnlyResolvedRowsOlderThanCutoff()
+    {
+        if (!fixture.Enabled) return;
+
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var service = BuildService();
+
+        var oldResolved = await InsertDeadLetterAsync(tenantId);
+        var recentResolved = await InsertDeadLetterAsync(tenantId);
+        var oldOpen = await InsertDeadLetterAsync(tenantId);
+
+        await service.DiscardAsync(tenantId, actorId, oldResolved, "Old resolved");
+        await service.DiscardAsync(tenantId, actorId, recentResolved, "Recent resolved");
+
+        // Backdate resolved_at on oldResolved past 365 days.
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "UPDATE platform.outbox_dead SET resolved_at = now() - interval '366 days' WHERE id = @id;";
+            cmd.Parameters.AddWithValue("id", oldResolved);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var purged = await service.PurgeResolvedAsync(tenantId, DateTimeOffset.UtcNow.AddDays(-365), 100);
+        Assert.Equal(1, purged);
+        Assert.Null(await service.GetAsync(tenantId, oldResolved));
+        Assert.NotNull(await service.GetAsync(tenantId, recentResolved));
+        Assert.NotNull(await service.GetAsync(tenantId, oldOpen));
+    }
 }

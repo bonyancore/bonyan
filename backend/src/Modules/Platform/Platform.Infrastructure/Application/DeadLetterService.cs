@@ -193,6 +193,140 @@ public sealed class DeadLetterService : IDeadLetterStore, IOutboxMetricsStore
         return new DeadLetterMutationResult(DeadLetterResolutionState.Resolved, newEventId, now);
     }
 
+    public async Task<DeadLetterBatchReplayResult> ReplayBatchAsync(
+        Guid tenantId,
+        Guid actorId,
+        IReadOnlyList<Guid> deadMessageIds,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureTenant(tenantId);
+        EnsureActor(actorId);
+        var trimmed = EnsureReason(reason, nameof(reason));
+        ArgumentNullException.ThrowIfNull(deadMessageIds);
+
+        var distinctIds = deadMessageIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (distinctIds.Length == 0 || distinctIds.Length > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(deadMessageIds), "Batch size must be between 1 and 100.");
+        }
+
+        var now = _clock.UtcNow;
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var replayedDeadIds = new HashSet<Guid>();
+        var replayedEventIds = new List<Guid>(distinctIds.Length);
+
+        var claimed = new List<(Guid DeadId, string Type, string Payload, string AggregateType, Guid AggregateId, int AggregateVersion)>();
+        await using (var update = connection.CreateCommand())
+        {
+            update.Transaction = transaction;
+            update.CommandText = """
+                UPDATE platform.outbox_dead
+                SET resolution = 'replayed',
+                    resolved_by = @actorId,
+                    resolved_at = @now,
+                    resolution_note = @reason,
+                    replayed_at = @now,
+                    replayed_by = @actorId,
+                    replay_reason = @reason
+                WHERE tenant_id = @tenantId
+                  AND id = ANY(@ids)
+                  AND resolution = 'open'
+                RETURNING id, type, payload, aggregate_type, aggregate_id, aggregate_version;
+                """;
+            update.Parameters.AddWithValue("now", NpgsqlDbType.TimestampTz, now);
+            update.Parameters.AddWithValue("actorId", NpgsqlDbType.Uuid, actorId);
+            update.Parameters.AddWithValue("reason", NpgsqlDbType.Text, trimmed);
+            update.Parameters.AddWithValue("tenantId", NpgsqlDbType.Uuid, tenantId);
+            update.Parameters.AddWithValue("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid, distinctIds);
+
+            await using var reader = await update.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                claimed.Add((
+                    reader.GetGuid(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetGuid(4),
+                    reader.GetInt32(5)));
+            }
+        }
+
+        foreach (var row in claimed)
+        {
+            var newEventId = Guid.CreateVersion7();
+            await using var insert = connection.CreateCommand();
+            insert.Transaction = transaction;
+            insert.CommandText = """
+                INSERT INTO platform.outbox
+                    (id, tenant_id, aggregate_type, aggregate_id, aggregate_version, type, payload,
+                     occurred_at, attempts, next_attempt_at, locked_by, locked_until, dispatched_at, dead_at)
+                VALUES
+                    (@newEventId, @tenantId, @aggregateType, @aggregateId, @aggregateVersion, @type, @payload::jsonb,
+                     @now, 0, @now, NULL, NULL, NULL, NULL);
+                """;
+            insert.Parameters.AddWithValue("newEventId", NpgsqlDbType.Uuid, newEventId);
+            insert.Parameters.AddWithValue("tenantId", NpgsqlDbType.Uuid, tenantId);
+            insert.Parameters.AddWithValue("aggregateType", NpgsqlDbType.Text, row.AggregateType);
+            insert.Parameters.AddWithValue("aggregateId", NpgsqlDbType.Uuid, row.AggregateId);
+            insert.Parameters.AddWithValue("aggregateVersion", NpgsqlDbType.Integer, row.AggregateVersion);
+            insert.Parameters.AddWithValue("type", NpgsqlDbType.Text, row.Type);
+            insert.Parameters.AddWithValue("payload", NpgsqlDbType.Text, row.Payload);
+            insert.Parameters.AddWithValue("now", NpgsqlDbType.TimestampTz, now);
+            await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+            replayedDeadIds.Add(row.DeadId);
+            replayedEventIds.Add(newEventId);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        var skippedIds = distinctIds.Where(id => !replayedDeadIds.Contains(id)).ToArray();
+        return new DeadLetterBatchReplayResult(replayedEventIds.Count, replayedEventIds, skippedIds, now);
+    }
+
+    public async Task<int> PurgeResolvedAsync(
+        Guid tenantId,
+        DateTimeOffset resolvedBefore,
+        int batchSize,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureTenant(tenantId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            WITH doomed AS (
+                SELECT id
+                FROM platform.outbox_dead
+                WHERE tenant_id = @tenantId
+                  AND resolution IN ('replayed', 'discarded')
+                  AND resolved_at IS NOT NULL
+                  AND resolved_at < @resolvedBefore
+                ORDER BY resolved_at, id
+                LIMIT @batchSize
+            )
+            DELETE FROM platform.outbox_dead d
+            USING doomed
+            WHERE d.id = doomed.id;
+            """;
+        command.Parameters.AddWithValue("tenantId", NpgsqlDbType.Uuid, tenantId);
+        command.Parameters.AddWithValue("resolvedBefore", NpgsqlDbType.TimestampTz, resolvedBefore);
+        command.Parameters.AddWithValue("batchSize", NpgsqlDbType.Integer, batchSize);
+
+        var deleted = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return deleted;
+    }
+
     public async Task<DeadLetterMutationResult> DiscardAsync(
         Guid tenantId,
         Guid actorId,

@@ -297,6 +297,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/outbox/dead/replay-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay a batch of dead-lettered outbox events
+         * @description Atomically replays open dead letters in one transaction; already-resolved or missing ids are skipped idempotently. Requires platform.outbox.manage.
+         */
+        post: operations["ReplayBatchDeadOutboxMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/notifications/inbox": {
         parameters: {
             query?: never;
@@ -6850,6 +6870,10 @@ export interface components {
         ReplayDeadOutboxRequest: {
             reason: string;
         };
+        ReplayBatchDeadOutboxRequest: {
+            ids: string[];
+            reason: string;
+        };
         RequestPartyBlockRequest: {
             reason: string;
             reasonCode?: null | string;
@@ -7604,6 +7628,28 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DiscardDeadOutboxRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReplayBatchDeadOutboxMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplayBatchDeadOutboxRequest"];
             };
         };
         responses: {

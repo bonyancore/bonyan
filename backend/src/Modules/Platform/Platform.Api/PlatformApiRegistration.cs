@@ -215,6 +215,64 @@ public static class PlatformApiRegistration
             .WithDescription(
                 "Creates a fresh outbox event and records who replayed it and why. A second replay is 409. Requires platform.outbox.manage.");
 
+        group.MapPost("/replay-batch", async (
+                HttpContext httpContext,
+                IDeadLetterStore store,
+                ITenantSetter tenantSetter,
+                ReplayBatchDeadOutboxRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetTenantAndActor(httpContext.User, out var tenantId, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+                if (!IsValidNote(request.Reason))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["reason"] = [$"A replay reason of 1 to {MaxNoteLength} characters is required."]
+                    });
+                }
+                var distinctIds = request.Ids?.Where(id => id != Guid.Empty).Distinct().ToArray() ?? [];
+                if (distinctIds.Length == 0 || distinctIds.Length > 100)
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["ids"] = ["Between 1 and 100 non-empty dead letter ids are required."]
+                    });
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+
+                if (!IsPlatformOperator(httpContext.User))
+                {
+                    foreach (var id in distinctIds)
+                    {
+                        var dead = await store.GetAsync(tenantId, id, cancellationToken);
+                        if (dead is not null && IsFinancialEvent(dead.Type))
+                        {
+                            return PlatformApiResults.FromError(Construction.Kernel.Error.Forbidden(
+                                PlatformErrorCodes.FinancialEventRequiresOperator,
+                                PlatformErrorCodes.English(PlatformErrorCodes.FinancialEventRequiresOperator)));
+                        }
+                    }
+                }
+
+                var result = await store.ReplayBatchAsync(tenantId, actorId, distinctIds, request.Reason, cancellationToken);
+                return Results.Ok(new ReplayBatchDeadOutboxResponse(
+                    result.ReplayedCount,
+                    result.ReplayedEventIds,
+                    result.SkippedIds,
+                    result.At,
+                    actorId));
+            })
+            .RequireAuthorization(ManagePermission)
+            .RequireRateLimiting(AdminMutationRateLimit)
+            .WithName("ReplayBatchDeadOutboxMessages")
+            .WithSummary("Replay a batch of dead-lettered outbox events")
+            .WithDescription(
+                "Atomically replays open dead letters in one transaction; already-resolved or missing ids are skipped idempotently. Requires platform.outbox.manage.");
+
         group.MapPost("/{id:guid}/discard", async (
                 HttpContext httpContext,
                 IDeadLetterStore store,
