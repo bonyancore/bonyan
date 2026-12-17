@@ -147,6 +147,13 @@ internal sealed class ContractVersionConfiguration : IEntityTypeConfiguration<Co
             .HasForeignKey(x => x.SupersedesId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasMany(x => x.RetentionReleaseRules)
+            .WithOne()
+            .HasForeignKey(r => r.ContractVersionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Navigation(x => x.RetentionReleaseRules).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.HasIndex(x => new { x.TenantId, x.ContractId, x.Version })
             .IsUnique()
             .HasDatabaseName("uq_contract_versions_version");

@@ -13,6 +13,7 @@ using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Application.Imports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -270,7 +271,7 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<ReferenceUsageChecker>());
         });
         services.AddScoped<Construction.Core.Contracts.Queries.IProjectDirectory, ProjectDirectoryAdapter>();
-        services.AddSingleton<Construction.Core.Contracts.Queries.ICoreCalendar, CoreCalendarAdapter>();
+        services.AddScoped<Construction.Core.Contracts.Queries.ICoreCalendar, CoreCalendarAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
         services.AddScoped<IWorkPackageService>(sp =>
         {
@@ -284,6 +285,26 @@ public static class CoreInfrastructureRegistration
                 tenantContext,
                 sp.GetRequiredService<ReferenceUsageChecker>());
         });
+
+        // COR-E1 services & contract providers
+        services.AddScoped<ICompanySettingsService, CompanySettingsService>();
+        services.AddScoped<TaxCodeService>();
+        services.AddScoped<ITaxCodeService>(sp => sp.GetRequiredService<TaxCodeService>());
+        services.AddScoped<ITaxCodeProvider>(sp => sp.GetRequiredService<TaxCodeService>());
+        services.AddScoped<FiscalCalendarService>();
+        services.AddScoped<IFiscalCalendarService>(sp => sp.GetRequiredService<FiscalCalendarService>());
+        services.AddScoped<IFiscalCalendar>(sp => sp.GetRequiredService<FiscalCalendarService>());
+        services.AddScoped<ExchangeRateService>();
+        services.AddScoped<IExchangeRateService>(sp => sp.GetRequiredService<ExchangeRateService>());
+        services.AddScoped<IExchangeRateProvider>(sp => sp.GetRequiredService<ExchangeRateService>());
+        services.AddScoped<IHolidayService, HolidayService>();
+
+        // Spec 02 §9 background jobs (PLT-E12)
+        services.AddSingleton<IJob, Jobs.CoreReadinessRefreshJob>();
+        services.AddSingleton<IJob, Jobs.CorePartyQualificationExpiryJob>();
+        services.AddSingleton<IJob, Jobs.CoreDuplicateScanJob>();
+        services.AddSingleton<IJob, Jobs.CoreFxStaleCheckJob>();
+        services.AddSingleton<IJob, Jobs.CoreFiscalYearReminderJob>();
 
         return services;
     }

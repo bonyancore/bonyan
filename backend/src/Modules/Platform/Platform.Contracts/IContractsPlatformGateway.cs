@@ -6,6 +6,7 @@ namespace Construction.Platform.Contracts;
 public static class ContractsApprovalRecordTypes
 {
     public const string PaymentApplication = "contracts.payment_application";
+    public const string RetentionRelease = "contracts.retention_release";
 }
 
 public static class ContractsNumberSeriesCodes
@@ -14,6 +15,7 @@ public static class ContractsNumberSeriesCodes
     public const string MeasurementSheet = "MS";
     public const string PaymentApplication = "PA";
     public const string Certificate = "CRT";
+    public const string RetentionRelease = "RRL";
 }
 
 /// <summary>

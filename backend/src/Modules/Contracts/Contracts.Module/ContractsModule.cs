@@ -36,7 +36,10 @@ public sealed class ContractsModule : IModule
         new(ContractsPermissions.PaymentApplicationReview, "Approve or reject internal payment application reviews"),
         new(ContractsPermissions.PaymentApplicationSubmit, "Submit reviewed payment applications to client or record client return"),
         new(ContractsPermissions.PaymentApplicationRecordCertification, "Record client payment certificates and variances"),
-        new(ContractsPermissions.PaymentApplicationSkipSequence, "Skip sequential period enforcement when creating payment applications")
+        new(ContractsPermissions.PaymentApplicationSkipSequence, "Skip sequential period enforcement when creating payment applications"),
+        new(ContractsPermissions.RetentionView, "View contract retention balances, release rules, and gate status"),
+        new(ContractsPermissions.RetentionRequestRelease, "Request a staged retention release when closeout gates are satisfied"),
+        new(ContractsPermissions.RetentionApproveRelease, "Approve, reject, or cancel a retention release request")
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>
@@ -55,5 +58,6 @@ public sealed class ContractsModule : IModule
         var group = app.MapGroup("").WithMetadata(metadata);
         group.MapMeasurementEndpoints();
         group.MapPaymentApplicationEndpoints();
+        group.MapRetentionEndpoints();
     }
 }

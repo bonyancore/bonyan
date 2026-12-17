@@ -77,6 +77,16 @@ public static class ModulePermissionCatalog
             ["core.material.manage_catalog"] = ["tenant_admin", "owner_executive", "cost_qs_engineer"],
             ["core.material.approve"] = ["tenant_admin", "owner_executive", "procurement_officer", "cost_qs_engineer"],
             ["core.material.merge"] = ["tenant_admin"],
+            ["core.company.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
+            ["core.company.manage"] = ["tenant_admin"],
+            ["core.tax_code.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager", "procurement_officer"],
+            ["core.tax_code.manage"] = ["tenant_admin", "finance_controller"],
+            ["core.fiscal_calendar.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer"],
+            ["core.fiscal_calendar.manage"] = ["tenant_admin", "finance_controller"],
+            ["core.exchange_rate.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager", "procurement_officer"],
+            ["core.exchange_rate.manage"] = ["tenant_admin", "finance_controller"],
+            ["core.calendar.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "planning_engineer", "cost_qs_engineer"],
+            ["core.calendar.manage"] = ["tenant_admin", "project_manager"],
             ["cost.budget.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
             ["cost.budget.view_amounts"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer"],
             ["cost.budget.create"] = ["tenant_admin", "project_manager", "cost_qs_engineer"],
@@ -160,7 +170,10 @@ public static class ModulePermissionCatalog
             ["contracts.payment_application.review"] = ["project_manager", "owner_executive"],
             ["contracts.payment_application.submit"] = ["contracts_manager", "cost_qs_engineer"],
             ["contracts.payment_application.record_certification"] = ["contracts_manager", "cost_qs_engineer"],
-            ["contracts.payment_application.skip_sequence"] = ["project_manager"]
+            ["contracts.payment_application.skip_sequence"] = ["project_manager"],
+            ["contracts.retention.view"] = ["contracts_manager", "finance_controller", "project_manager", "owner_executive"],
+            ["contracts.retention.request_release"] = ["contracts_manager"],
+            ["contracts.retention.approve_release"] = ["finance_controller", "contracts_manager", "owner_executive"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -266,6 +279,16 @@ public static class ModulePermissionCatalog
             "إعادة فتح المشاريع", "Reopen Projects", "Reopen closed projects",
             IsProjectScoped: true,
             IsSensitive: true),
+        new("core.company.view", "core", "company", "view", "عرض إعدادات الشركة", "View Company Settings", "View company settings and enabled currencies"),
+        new("core.company.manage", "core", "company", "manage", "إدارة إعدادات الشركة", "Manage Company Settings", "Update company settings and currencies"),
+        new("core.tax_code.view", "core", "tax_code", "view", "عرض الأكواد الضريبية", "View Tax Codes", "View tax codes and effective rates"),
+        new("core.tax_code.manage", "core", "tax_code", "manage", "إدارة الأكواد الضريبية", "Manage Tax Codes", "Create and update tax codes and rates"),
+        new("core.fiscal_calendar.view", "core", "fiscal_calendar", "view", "عرض التقويم المالي", "View Fiscal Calendar", "View fiscal years and periods"),
+        new("core.fiscal_calendar.manage", "core", "fiscal_calendar", "manage", "إدارة التقويم المالي", "Manage Fiscal Calendar", "Create fiscal years and generate periods"),
+        new("core.exchange_rate.view", "core", "exchange_rate", "view", "عرض أسعار الصرف", "View Exchange Rates", "View and resolve currency exchange rates"),
+        new("core.exchange_rate.manage", "core", "exchange_rate", "manage", "إدارة أسعار الصرف", "Manage Exchange Rates", "Enter and import currency exchange rates"),
+        new("core.calendar.view", "core", "calendar", "view", "عرض الإجازات والتقويم", "View Holidays", "View company and project working-day calendars"),
+        new("core.calendar.manage", "core", "calendar", "manage", "إدارة الإجازات والتقويم", "Manage Holidays", "Manage company and project holidays"),
         new(
             "core.work_package.view", "core", "work_package", "view",
             "عرض حزم العمل", "View Work Packages", "View work packages within accessible projects",
@@ -416,7 +439,10 @@ public static class ModulePermissionCatalog
         new("contracts.payment_application.review", "contracts", "payment_application", "review", "مراجعة مستخلص", "Review Payment Application", "Approve or reject payment application reviews", IsAmountLimited: true, IsProjectScoped: true, IsSensitive: true),
         new("contracts.payment_application.submit", "contracts", "payment_application", "submit", "تقديم مستخلص", "Submit Payment Application", "Submit reviewed payment applications to client", IsProjectScoped: true),
         new("contracts.payment_application.record_certification", "contracts", "payment_application", "record_certification", "تسجيل اعتماد العميل", "Record Client Certification", "Record client certificate figures and differences", IsProjectScoped: true),
-        new("contracts.payment_application.skip_sequence", "contracts", "payment_application", "skip_sequence", "تجاوز تسلسل المستخلصات", "Skip Payment Application Sequence", "Override sequential period lock on payment applications", IsProjectScoped: true, IsSensitive: true)
+        new("contracts.payment_application.skip_sequence", "contracts", "payment_application", "skip_sequence", "تجاوز تسلسل المستخلصات", "Skip Payment Application Sequence", "Override sequential period lock on payment applications", IsProjectScoped: true, IsSensitive: true),
+        new("contracts.retention.view", "contracts", "retention", "view", "عرض جدول المحتجزات", "View Retention Schedule", "View contract retention balances, release rules, and gate status", IsProjectScoped: true),
+        new("contracts.retention.request_release", "contracts", "retention", "request_release", "طلب إفراج عن محتجز", "Request Retention Release", "Request a staged retention release when closeout gates are satisfied", IsProjectScoped: true),
+        new("contracts.retention.approve_release", "contracts", "retention", "approve_release", "اعتماد إفراج عن محتجز", "Approve Retention Release", "Approve, reject, or cancel a retention release request", IsAmountLimited: true, IsProjectScoped: true, IsSensitive: true)
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

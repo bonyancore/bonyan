@@ -190,7 +190,6 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Construction.Contracts.Core.Domain.Certificate", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -313,7 +312,6 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Construction.Contracts.Core.Domain.CertificateDifference", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -522,6 +520,148 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_contracts_type", "contract_type IN ('measure','lump_sum','cost_plus','design_build')");
 
                             t.HasCheckConstraint("ck_contracts_value_non_negative", "original_contract_value >= 0 AND current_contract_value >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Contracts.Core.Domain.CloseoutGateFact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AsOf")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("as_of");
+
+                    b.Property<DateOnly?>("HandoverCompletedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("handover_completed_on");
+
+                    b.Property<Guid?>("HandoverPackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("handover_package_id");
+
+                    b.Property<string>("HandoverType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("handover_type");
+
+                    b.Property<Guid>("LastEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_event_id");
+
+                    b.Property<int>("OpenCriticalPunchCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("open_critical_punch_count");
+
+                    b.Property<int>("OpenPunchCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("open_punch_count");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_closeout_gate_facts");
+
+                    b.HasIndex("TenantId", "ProjectId", "HandoverType")
+                        .IsUnique()
+                        .HasDatabaseName("uq_closeout_gate_facts_project_handover");
+
+                    b.ToTable("closeout_gate_facts", "contracts", t =>
+                        {
+                            t.HasCheckConstraint("ck_closeout_gate_facts_handover_type", "handover_type IN ('preliminary','final')");
+
+                            t.HasCheckConstraint("ck_closeout_gate_facts_punch_counts", "open_critical_punch_count >= 0 AND open_punch_count >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Contracts.Core.Domain.ContractRetentionReleaseRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ContractVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_version_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int?>("DlpMonthsAfter")
+                        .HasColumnType("integer")
+                        .HasColumnName("dlp_months_after");
+
+                    b.Property<decimal>("ReleasePctOfHeld")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("release_pct_of_held");
+
+                    b.Property<bool>("RequiresNoOpenCriticalPunch")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("requires_no_open_critical_punch");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("stage");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contract_retention_release_rules");
+
+                    b.HasIndex("ContractVersionId")
+                        .HasDatabaseName("ix_contract_retention_release_rules_contract_version_id");
+
+                    b.HasIndex("TenantId", "ContractVersionId", "Stage")
+                        .IsUnique()
+                        .HasDatabaseName("uq_contract_retention_release_rules_version_stage");
+
+                    b.ToTable("contract_retention_release_rules", "contracts", t =>
+                        {
+                            t.HasCheckConstraint("ck_retention_release_rules_dlp_months", "(stage = 'after_dlp' AND dlp_months_after IS NOT NULL AND dlp_months_after > 0) OR (stage <> 'after_dlp' AND dlp_months_after IS NULL)");
+
+                            t.HasCheckConstraint("ck_retention_release_rules_pct", "release_pct_of_held > 0 AND release_pct_of_held <= 100");
+
+                            t.HasCheckConstraint("ck_retention_release_rules_stage", "stage IN ('preliminary_handover','final_handover','after_dlp')");
                         });
                 });
 
@@ -788,7 +928,6 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Construction.Contracts.Core.Domain.MeasurementLine", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1206,7 +1345,6 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Construction.Contracts.Core.Domain.PaymentApplicationDeduction", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1263,7 +1401,6 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Construction.Contracts.Core.Domain.PaymentApplicationLine", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1351,6 +1488,233 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("uq_pa_lines_app_boq");
 
                     b.ToTable("payment_application_lines", "contracts");
+                });
+
+            modelBuilder.Entity("Construction.Contracts.Core.Domain.RetentionLedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<decimal>("BalanceAfter")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("balance_after");
+
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EntryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("entry_date");
+
+                    b.Property<string>("EntryType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("entry_type");
+
+                    b.Property<Guid?>("ReleaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("release_id");
+
+                    b.Property<Guid?>("ReversesEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reverses_entry_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_retention_ledger");
+
+                    b.HasIndex("ContractId")
+                        .HasDatabaseName("ix_retention_ledger_contract_id");
+
+                    b.HasIndex("ReversesEntryId")
+                        .HasDatabaseName("ix_retention_ledger_reverses_entry_id");
+
+                    b.HasIndex("TenantId", "ApplicationId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_retention_ledger_held_application")
+                        .HasFilter("entry_type = 'held' AND application_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ReleaseId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_retention_ledger_released_release")
+                        .HasFilter("entry_type = 'released' AND release_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ReversesEntryId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_retention_ledger_reverses_entry")
+                        .HasFilter("reverses_entry_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ContractId", "EntryDate", "Id")
+                        .HasDatabaseName("ix_retention_ledger_contract_entry_date");
+
+                    b.ToTable("retention_ledger", "contracts", t =>
+                        {
+                            t.HasCheckConstraint("ck_retention_ledger_amount_positive", "amount > 0");
+
+                            t.HasCheckConstraint("ck_retention_ledger_balance_non_negative", "balance_after >= 0");
+
+                            t.HasCheckConstraint("ck_retention_ledger_entry_type", "entry_type IN ('held','released','reversal')");
+
+                            t.HasCheckConstraint("ck_retention_ledger_source_links", "(entry_type <> 'held' OR application_id IS NOT NULL) AND (entry_type <> 'released' OR release_id IS NOT NULL) AND (entry_type <> 'reversal' OR reverses_entry_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Contracts.Core.Domain.RetentionRelease", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApprovalInstanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approval_instance_id");
+
+                    b.Property<decimal?>("ApprovedAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("approved_amount");
+
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<DateOnly?>("ExpectedReceiptDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expected_receipt_date");
+
+                    b.Property<string>("GateSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("gate_snapshot");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("ReleaseNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("release_number");
+
+                    b.Property<decimal>("RequestedAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("requested_amount");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("stage");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_retention_releases");
+
+                    b.HasIndex("ContractId")
+                        .HasDatabaseName("ix_retention_releases_contract_id");
+
+                    b.HasIndex("TenantId", "ReleaseNumber")
+                        .IsUnique()
+                        .HasDatabaseName("uq_retention_releases_release_number");
+
+                    b.HasIndex("TenantId", "ContractId", "Stage")
+                        .IsUnique()
+                        .HasDatabaseName("uq_retention_releases_active_stage")
+                        .HasFilter("status IN ('requested','approved','invoiced','collected')");
+
+                    b.ToTable("retention_releases", "contracts", t =>
+                        {
+                            t.HasCheckConstraint("ck_retention_releases_amounts", "requested_amount > 0 AND (approved_amount IS NULL OR (approved_amount > 0 AND approved_amount <= requested_amount))");
+
+                            t.HasCheckConstraint("ck_retention_releases_stage", "stage IN ('preliminary_handover','final_handover','after_dlp')");
+
+                            t.HasCheckConstraint("ck_retention_releases_status", "status IN ('requested','approved','invoiced','collected','rejected','cancelled')");
+                        });
                 });
 
             modelBuilder.Entity("Construction.Persistence.OutboxMessage", b =>
@@ -1480,6 +1844,16 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_certificate_differences_certificates_certificate_id");
                 });
 
+            modelBuilder.Entity("Construction.Contracts.Core.Domain.ContractRetentionReleaseRule", b =>
+                {
+                    b.HasOne("Construction.Contracts.Core.Domain.ContractVersion", null)
+                        .WithMany("RetentionReleaseRules")
+                        .HasForeignKey("ContractVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_contract_retention_release_rules_contract_versions_contract");
+                });
+
             modelBuilder.Entity("Construction.Contracts.Core.Domain.ContractVersion", b =>
                 {
                     b.HasOne("Construction.Contracts.Core.Domain.ClientContract", null)
@@ -1567,6 +1941,32 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_payment_application_lines_boq_items_boq_item_id");
                 });
 
+            modelBuilder.Entity("Construction.Contracts.Core.Domain.RetentionLedgerEntry", b =>
+                {
+                    b.HasOne("Construction.Contracts.Core.Domain.ClientContract", null)
+                        .WithMany()
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_retention_ledger_contracts_contract_id");
+
+                    b.HasOne("Construction.Contracts.Core.Domain.RetentionLedgerEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ReversesEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_retention_ledger_retention_ledger_reverses_entry_id");
+                });
+
+            modelBuilder.Entity("Construction.Contracts.Core.Domain.RetentionRelease", b =>
+                {
+                    b.HasOne("Construction.Contracts.Core.Domain.ClientContract", null)
+                        .WithMany()
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_retention_releases_contracts_contract_id");
+                });
+
             modelBuilder.Entity("Construction.Contracts.Core.Domain.Certificate", b =>
                 {
                     b.Navigation("Differences");
@@ -1577,6 +1977,11 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
                     b.Navigation("BoqItems");
 
                     b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("Construction.Contracts.Core.Domain.ContractVersion", b =>
+                {
+                    b.Navigation("RetentionReleaseRules");
                 });
 
             modelBuilder.Entity("Construction.Contracts.Core.Domain.MeasurementSheet", b =>
@@ -1592,7 +1997,6 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Lines");
                 });
-#pragma warning restore 612, 618
         }
     }
 }

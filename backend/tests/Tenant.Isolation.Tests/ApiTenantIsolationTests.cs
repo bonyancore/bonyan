@@ -220,7 +220,7 @@ public sealed class ApiTenantIsolationTests(
             (a, _) => $"/api/v1/docs/documents/{a.DocumentId}",
             t => t.DocumentId),
 
-        // Contracts (13)
+        // Contracts (14)
         new("/api/v1/contracts", IsolationKind.ListOrAggregateOwn,
             t => $"/api/v1/contracts?projectId={t.ProjectId}",
             (a, _) => $"/api/v1/contracts?projectId={a.ProjectId}",
@@ -272,6 +272,10 @@ public sealed class ApiTenantIsolationTests(
             t => $"/api/v1/certificates/{t.CertificateId}",
             (a, _) => $"/api/v1/certificates/{a.CertificateId}",
             t => t.CertificateId),
+        new("/api/v1/contracts/{id:guid}/retention", IsolationKind.SingleResource,
+            t => $"/api/v1/contracts/{t.ContractId}/retention",
+            (a, _) => $"/api/v1/contracts/{a.ContractId}/retention",
+            t => t.ContractId),
 
         // Planning (14)
         new("/api/v1/planning/projects/{projectId:guid}/baselines", IsolationKind.ProjectScopedListOrAggregate,

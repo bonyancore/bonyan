@@ -33,7 +33,18 @@ public sealed class PostgresNotificationAudienceResolver : INotificationAudience
 
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        await using (var setTenant = connection.CreateCommand())
+        {
+            setTenant.Transaction = transaction;
+            setTenant.CommandText = "SELECT set_config('app.tenant_id', @tenantId, true);";
+            setTenant.Parameters.AddWithValue("tenantId", tenantId.ToString());
+            await setTenant.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             SELECT DISTINCT ur.user_id
             FROM platform.user_roles ur

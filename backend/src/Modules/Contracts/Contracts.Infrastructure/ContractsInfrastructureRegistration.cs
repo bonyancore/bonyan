@@ -47,6 +47,7 @@ public static class ContractsInfrastructureRegistration
         services.AddScoped<IBoqImportService, BoqImportService>();
         services.AddScoped<IMeasurementService, MeasurementService>();
         services.AddScoped<IPaymentApplicationService, PaymentApplicationService>();
+        services.AddScoped<IRetentionService, RetentionService>();
         services.AddScoped<IImportTypeHandler, BoqImportHandler>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IImportErrorMessageProvider, ContractsImportErrorMessageProvider>());
@@ -54,6 +55,12 @@ public static class ContractsInfrastructureRegistration
             IEventHandler<ProgressVerifiedV1>, Consumers.ProgressFeedHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, Consumers.ContractsApprovalOutcomeConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Consumers.CloseoutHandoverCompletedV1>, Consumers.CloseoutHandoverCompletedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Consumers.CloseoutPunchItemRaisedV1>, Consumers.CloseoutPunchItemRaisedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Consumers.CloseoutPunchItemClosedV1>, Consumers.CloseoutPunchItemClosedConsumer>());
 
         return services;
     }

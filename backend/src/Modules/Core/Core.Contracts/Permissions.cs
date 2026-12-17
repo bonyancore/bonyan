@@ -48,4 +48,16 @@ public static class CorePermissions
     public const string MaterialApprove = "core.material.approve";
     public const string MaterialMerge = "core.material.merge";
     public const string MaterialImport = "core.material.import";
+
+    // COR-E1: Company settings, currencies, tax codes, fiscal calendar, exchange rates, holidays
+    public const string CompanyView = "core.company.view";
+    public const string CompanyManage = "core.company.manage";
+    public const string TaxCodeView = "core.tax_code.view";
+    public const string TaxCodeManage = "core.tax_code.manage";
+    public const string FiscalCalendarView = "core.fiscal_calendar.view";
+    public const string FiscalCalendarManage = "core.fiscal_calendar.manage";
+    public const string ExchangeRateView = "core.exchange_rate.view";
+    public const string ExchangeRateManage = "core.exchange_rate.manage";
+    public const string CalendarView = "core.calendar.view";
+    public const string CalendarManage = "core.calendar.manage";
 }
