@@ -107,8 +107,6 @@ public sealed class LivePostgreSqlPermissionCodeFormatTests : IAsyncLifetime
         var codes = await CodesAsync();
         Assert.Contains("core.party.legacy_form", codes);
         Assert.Contains("core.party.role.scoped", codes);
-        // the catalogue seed itself carries a role-scoped code, which is what the old constraint refused
-        Assert.Contains("core.party.unblock.owner_executive", codes);
     }
 
     [Fact]

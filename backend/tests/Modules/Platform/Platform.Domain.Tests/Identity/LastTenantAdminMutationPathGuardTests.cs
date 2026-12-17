@@ -41,11 +41,14 @@ public sealed class LastTenantAdminMutationPathGuardTests
     /// reference Platform.Core, so it cannot reach the User entity at all; the guard must not treat a
     /// same-named member on an unrelated aggregate as a user lifecycle mutation.
     /// </summary>
-    private static bool IsCorePartyAggregate(string file) =>
+    private static bool IsUnrelatedCoreAggregate(string file) =>
         file.EndsWith(Path.Combine("Core", "Core.Core", "Domain", "Parties", "Party.cs"), StringComparison.Ordinal)
         || file.EndsWith(Path.Combine("Core", "Core.Infrastructure", "Application", "PartyService.cs"), StringComparison.Ordinal)
         || file.EndsWith(Path.Combine("Core", "Core.Infrastructure", "Application", "PartyBankAccountService.cs"), StringComparison.Ordinal)
-        || file.EndsWith(Path.Combine("Core", "Core.Infrastructure", "Application", "MaterialService.cs"), StringComparison.Ordinal);
+        || file.EndsWith(Path.Combine("Core", "Core.Infrastructure", "Application", "MaterialService.cs"), StringComparison.Ordinal)
+        // TradeTemplate has its own Reactivate/Deactivate members; it is not a platform User.
+        || file.EndsWith(Path.Combine("Core", "Core.Core", "Domain", "Trades", "TradeTemplate.cs"), StringComparison.Ordinal)
+        || file.EndsWith(Path.Combine("Core", "Core.Infrastructure", "Application", "TradeService.cs"), StringComparison.Ordinal);
 
     [Fact]
     public void NoProductionCode_CallsUserDeactivateOrReactivate_OutsideDomainEntity()
@@ -55,7 +58,7 @@ public sealed class LastTenantAdminMutationPathGuardTests
         var pattern = new Regex(@"\.\s*(Deactivate|Reactivate)\s*\(", RegexOptions.Compiled);
         var offenders = ProductionSources()
             .Where(s => !s.File.EndsWith(Path.Combine("Domain", "Identity", "User.cs"), StringComparison.Ordinal))
-            .Where(s => !IsCorePartyAggregate(s.File))
+            .Where(s => !IsUnrelatedCoreAggregate(s.File))
             .Where(s => pattern.IsMatch(s.Text))
             .Select(s => s.File)
             .ToList();
