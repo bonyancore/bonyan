@@ -133,6 +133,11 @@ public sealed class MaterialPersistenceTests(CoreHttpPostgresFixture fixture)
         using (var scope = OpenTenantScope(provider, tenant, out _))
         {
             var category = await CreateCategoryAsync(scope);
+            var materialService = scope.ServiceProvider.GetRequiredService<IMaterialService>();
+            await materialService.AddAttributeAsync(category.Id, Actor,
+                new CreateCategoryAttributeRequest("strength_class", "فئة المقاومة", "Strength Class", "text", IsMatchingKey: true));
+            await materialService.AddAttributeAsync(category.Id, Actor,
+                new CreateCategoryAttributeRequest("bag_kg", "وزن الشيكارة", "Bag Kg", "number", UnitCode: "kg"));
             var specs = JsonDocument.Parse("""{"strength_class":"42.5N","bag_kg":50}""");
             var created = await CreateMaterialAsync(scope, category.Id, specs: specs);
             id = created.Id;

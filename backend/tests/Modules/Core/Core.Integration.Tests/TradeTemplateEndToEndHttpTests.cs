@@ -71,7 +71,7 @@ public sealed class TradeTemplateEndToEndHttpTests(CoreHttpPostgresFixture fixtu
         if (withClient)
         {
             var party = await actor.Client.PostAsJsonAsync(
-                "/api/v1/core/parties", new CreatePartyRequest("company", "EG", NameEn: $"Client {Guid.NewGuid():N}"));
+                "/api/v1/core/parties", new CreatePartyRequest("company", "EG", NameEn: $"Client {Guid.NewGuid():N}", Roles: ["client"]));
             Assert.Equal(HttpStatusCode.Created, party.StatusCode);
             clientPartyId = (await party.Content.ReadFromJsonAsync<PartySummary>())!.Id;
         }

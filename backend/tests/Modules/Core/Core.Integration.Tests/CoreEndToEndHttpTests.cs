@@ -386,10 +386,10 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         return client;
     }
 
-    private static async Task<PartySummary> CreatePartyAsync(HttpClient client, string name)
+    private static async Task<PartySummary> CreatePartyAsync(HttpClient client, string name, string[]? roles = null)
     {
         var response = await client.PostAsJsonAsync("/api/v1/core/parties",
-            new CreatePartyRequest("company", "EG", NameEn: name));
+            new CreatePartyRequest("company", "EG", NameEn: name, Roles: roles?.ToList()));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<PartySummary>())!;
     }
@@ -591,8 +591,8 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
             "platform.project.view_all");
 
         var client = AuthClient(factory, token);
-        var source = await CreatePartyAsync(client, "Source Party");
-        var target = await CreatePartyAsync(client, "Target Party");
+        var source = await CreatePartyAsync(client, "Source Party", ["client"]);
+        var target = await CreatePartyAsync(client, "Target Party", ["client"]);
 
         var projectResponse = await client.PostAsJsonAsync("/api/v1/core/projects",
             new CreateProjectRequest("مشروع", "commercial", "SAR",
@@ -701,7 +701,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // A project's client must be a real, active party (COR-103 / COR-107).
-        var clientParty = await CreatePartyAsync(client, "Riyadh Tower Owner");
+        var clientParty = await CreatePartyAsync(client, "Riyadh Tower Owner", ["client"]);
 
         // 1. Create Project -> 201 Created, PRJ-0001, ETag header, real platform.outbox row
         var createProjectResponse = await client.PostAsJsonAsync(

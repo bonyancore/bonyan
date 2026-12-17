@@ -13,9 +13,11 @@ internal static class TestParties
     {
         var id = Guid.CreateVersion7();
         name ??= $"Test Party {id:N}";
-        return Party.Create(
+        var party = Party.Create(
             id, tenant, $"PTY-{Guid.NewGuid():N}"[..16], PartyKind.Company,
             normalizedName: name.ToLowerInvariant(), countryCode: "EG",
             requiresReview: false, nameEn: name);
+        party.Roles.Add(PartyRole.Create(Guid.CreateVersion7(), tenant, id, PartyRoleType.Client, qualificationEnabled: false));
+        return party;
     }
 }
