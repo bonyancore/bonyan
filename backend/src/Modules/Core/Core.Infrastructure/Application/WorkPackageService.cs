@@ -76,7 +76,7 @@ internal sealed class WorkPackageService(
 
         var tenantId = tenantContext.Current;
         var workPackageId = Guid.CreateVersion7();
-        
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct)
             .ConfigureAwait(false);
 
@@ -789,33 +789,33 @@ internal sealed class WorkPackageService(
 
         if (string.IsNullOrWhiteSpace(request.NameAr))
         {
-            return Error.Validation(CoreErrorCodes.WorkPackageNameRequired, 
+            return Error.Validation(CoreErrorCodes.WorkPackageNameRequired,
                 "Arabic work package name is required.");
         }
 
         if (string.IsNullOrWhiteSpace(request.NameEn))
         {
-            return Error.Validation("core.work_package_name_en_required", 
+            return Error.Validation("core.work_package_name_en_required",
                 "English work package name is required.");
         }
 
         if (string.IsNullOrWhiteSpace(request.ProgressMethod))
         {
-            return Error.Validation("core.progress_method_required", 
+            return Error.Validation("core.progress_method_required",
                 "Progress method is required.");
         }
 
         // Validate parent-child relationship
         if (request.ParentId.HasValue && request.ParentId.Value == Guid.Empty)
         {
-            return Error.Validation("core.parent_id_invalid", 
+            return Error.Validation("core.parent_id_invalid",
                 "Parent ID cannot be empty if provided.");
         }
 
         // Validate responsible user
         if (request.ResponsibleUserId.HasValue && request.ResponsibleUserId.Value == Guid.Empty)
         {
-            return Error.Validation("core.responsible_user_id_invalid", 
+            return Error.Validation("core.responsible_user_id_invalid",
                 "Responsible user ID cannot be empty if provided.");
         }
 

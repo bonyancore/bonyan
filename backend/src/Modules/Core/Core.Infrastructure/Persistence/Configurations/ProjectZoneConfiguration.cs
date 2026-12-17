@@ -13,7 +13,7 @@ internal sealed class ProjectZoneConfiguration : IEntityTypeConfiguration<Projec
     {
         b.ToTable("zones", CoreDbContext.Schema, t =>
         {
-            t.HasCheckConstraint("ck_zones_depth",  "depth BETWEEN 1 AND 5");
+            t.HasCheckConstraint("ck_zones_depth", "depth BETWEEN 1 AND 5");
             t.HasCheckConstraint("ck_zones_status", "status IN ('active', 'archived')");
             t.HasCheckConstraint(
                 "ck_zones_zone_type",

@@ -668,7 +668,10 @@ public sealed class MaterialPersistenceTests(CoreHttpPostgresFixture fixture)
             no,
             new Dictionary<string, string?>
             {
-                ["categoryCode"] = category, ["nameAr"] = "رمل", ["nameEn"] = "Sand", ["baseUnitCode"] = unit
+                ["categoryCode"] = category,
+                ["nameAr"] = "رمل",
+                ["nameEn"] = "Sand",
+                ["baseUnitCode"] = unit
             },
             new Dictionary<string, object?>());
 

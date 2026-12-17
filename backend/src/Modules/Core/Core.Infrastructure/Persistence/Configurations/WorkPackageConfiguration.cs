@@ -47,11 +47,11 @@ internal sealed class WorkPackageConfiguration : IEntityTypeConfiguration<WorkPa
         b.Property<Guid?>("UpdatedBy");
 
         var statusValues = "'planned','active','on_hold','completed','archived'";
-        var pmValues     = "'quantity','stage','milestone'";
+        var pmValues = "'quantity','stage','milestone'";
 
         b.ToTable(t =>
         {
-            t.HasCheckConstraint("ck_work_packages_status",          $"status IN ({statusValues})");
+            t.HasCheckConstraint("ck_work_packages_status", $"status IN ({statusValues})");
             t.HasCheckConstraint("ck_work_packages_progress_method", $"progress_method IN ({pmValues})");
         });
 

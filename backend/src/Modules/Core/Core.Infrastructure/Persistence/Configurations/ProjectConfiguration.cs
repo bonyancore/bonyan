@@ -79,16 +79,16 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.Property<Guid?>("UpdatedBy");
 
         var statusValues = "'draft','setup','active','on_hold','closing','closed','cancelled'";
-        var typeValues   = "'residential','commercial','infrastructure','fit_out','industrial','mixed'";
+        var typeValues = "'residential','commercial','infrastructure','fit_out','industrial','mixed'";
         var originValues = "'manual','tender','import'";
         var contractValues = "'lump_sum','remeasurable','cost_plus','design_build','other'";
         var setupValues = string.Join(",", SetupSteps.All.Select(s => $"'{s}'"));
 
         b.ToTable(t =>
         {
-            t.HasCheckConstraint("ck_projects_status",        $"status IN ({statusValues})");
-            t.HasCheckConstraint("ck_projects_project_type",  $"project_type IN ({typeValues})");
-            t.HasCheckConstraint("ck_projects_origin_type",   $"origin_type IN ({originValues})");
+            t.HasCheckConstraint("ck_projects_status", $"status IN ({statusValues})");
+            t.HasCheckConstraint("ck_projects_project_type", $"project_type IN ({typeValues})");
+            t.HasCheckConstraint("ck_projects_origin_type", $"origin_type IN ({originValues})");
             t.HasCheckConstraint("ck_projects_planned_dates",
                 "planned_end_date IS NULL OR planned_start_date IS NULL OR planned_end_date >= planned_start_date");
             t.HasCheckConstraint("ck_projects_contract_value",

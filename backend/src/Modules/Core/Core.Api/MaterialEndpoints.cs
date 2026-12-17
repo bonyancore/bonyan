@@ -3,6 +3,7 @@ using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
+using Construction.Kernel;
 using Construction.Modules;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
@@ -371,7 +372,7 @@ public static class MaterialEndpoints
 
     private static void MapTransition(
         RouteGroupBuilder group, string action, string name, string summary, string description, string permission,
-        Func<IMaterialService, Guid, CancellationToken, Task<Construction.Kernel.Result<MaterialDetail>>> run)
+        Func<IMaterialService, Guid, CancellationToken, Task<Result<MaterialDetail>>> run)
     {
         group.MapPost($"/{{id:guid}}/{action}", async (
                 HttpContext http, IMaterialService service, Guid id, CancellationToken ct) =>
