@@ -119,10 +119,13 @@ public static class CostInfrastructureRegistration
         // amount_base column is expressed in.
         services.AddScoped<Construction.Cost.Core.Application.Ledger.ITenantBaseCurrency,
             Ledger.TenantBaseCurrency>();
-        services.AddScoped<Construction.Cost.Contracts.Ledger.ILedgerWriter,
-            Ledger.LedgerWriter>();
+        services.AddScoped<Ledger.LedgerWriter>();
+        services.AddScoped<Construction.Cost.Contracts.Ledger.ILedgerWriter>(
+            sp => sp.GetRequiredService<Ledger.LedgerWriter>());
         services.AddScoped<Construction.Cost.Contracts.Ledger.ILedgerReader,
             Ledger.LedgerReader>();
+        services.AddScoped<Construction.Cost.Core.Application.Ledger.ICostLedgerOperationsService,
+            Ledger.CostLedgerOperationsService>();
 
         // CST-204: earned value reads the approved budget, the accrued ledger and verified progress.
         services.AddScoped<Construction.Cost.Core.Application.EarnedValue.IEarnedValueService,

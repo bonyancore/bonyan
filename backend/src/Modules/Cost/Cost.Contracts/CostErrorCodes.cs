@@ -56,6 +56,16 @@ public static class CostErrorCodes
     public const string FxRateRequired = "cost.fx_rate_required";
     public const string FxRateInvalid = "cost.fx_rate_invalid";
 
+    // Ledger operations (CST-202 / CST-205)
+    public const string LedgerEntryNotFound = "cost.ledger_entry_not_found";
+    public const string SuspenseNotFound = "cost.suspense_not_found";
+    public const string SuspenseReplayModeInvalid = "cost.suspense_replay_mode_invalid";
+    public const string NoOpenPeriodForRollForward = "cost.no_open_period_for_roll_forward";
+    public const string ManualAccrualReasonRequired = "cost.manual_accrual_reason_required";
+    public const string ReclassifyReasonRequired = "cost.reclassify_reason_required";
+    public const string CannotReclassifyReversal = "cost.cannot_reclassify_reversal";
+    public const string PeriodHasParkedSuspense = "cost.period_has_parked_suspense";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
         {
@@ -169,7 +179,31 @@ public static class CostErrorCodes
                 "المبلغ بعملة أجنبية يحتاج سعر صرف موجباً."),
             [FxRateInvalid] = (
                 "The exchange rate is out of range.",
-                "سعر الصرف خارج النطاق المسموح.")
+                "سعر الصرف خارج النطاق المسموح."),
+            [LedgerEntryNotFound] = (
+                "The cost ledger entry was not found.",
+                "قيد دفتر التكلفة غير موجود."),
+            [SuspenseNotFound] = (
+                "The posting suspense entry was not found.",
+                "قيد الترحيل المعلق غير موجود."),
+            [SuspenseReplayModeInvalid] = (
+                "The suspense replay mode must be roll_forward or reopened_period.",
+                "وضع إعادة ترحيل القيد المعلق يجب أن يكون roll_forward أو reopened_period."),
+            [NoOpenPeriodForRollForward] = (
+                "There is no open period to roll the parked posting forward into.",
+                "لا توجد فترة مفتوحة لترحيل القيد المعلق إليها."),
+            [ManualAccrualReasonRequired] = (
+                "A reason is required for a manual accrual.",
+                "سبب الاستحقاق اليدوي مطلوب."),
+            [ReclassifyReasonRequired] = (
+                "A reason is required to reclassify a cost entry.",
+                "سبب إعادة تصنيف قيد التكلفة مطلوب."),
+            [CannotReclassifyReversal] = (
+                "A reversal entry cannot be reclassified.",
+                "لا يمكن إعادة تصنيف قيد عكسي."),
+            [PeriodHasParkedSuspense] = (
+                "The period cannot be closed while parked posting suspense entries exist.",
+                "لا يمكن إغلاق الفترة مع وجود قيود ترحيل معلقة.")
         };
 
     public static string English(string code) =>

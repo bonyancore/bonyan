@@ -116,6 +116,7 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/cost/ledger", "ListCostLedgerEntries", "Cost", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cost/ledger/summary", "GetCostLedgerSummary", "Cost", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/cost/ledger/unallocated", "GetCostLedgerUnallocated", "Cost", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/cost/posting-suspense", "ListPostingSuspense", "Cost", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cost/periods", "ListCostPeriods", "Cost", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cost/periods/{id:guid}", "GetCostPeriod", "Cost", EndpointClassification.TenantScopedSingleRead),
 
