@@ -33,6 +33,9 @@ public static class ContractsErrorCodes
     public const string BoqItemInvalid = "contracts.boq_item_invalid";
     public const string BoqUnmappedWorkPackage = "contracts.boq_unmapped_work_package";
     public const string ProjectAccessDenied = "contracts.project_access_denied";
+    public const string CalcInvalidInput = "contracts.calc_invalid_input";
+    public const string CalcFormulaUnsupported = "contracts.calc_formula_unsupported";
+    public const string CalcSnapshotInvalid = "contracts.calc_snapshot_invalid";
 
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>(StringComparer.Ordinal)
@@ -61,7 +64,10 @@ public static class ContractsErrorCodes
             [BoqInvalidHierarchy] = ("BOQ item parent hierarchy is invalid.", "تسلسل بند المقايسة الأب غير صالح."),
             [BoqItemInvalid] = ("BOQ item fields are invalid.", "بيانات بند المقايسة غير صالحة."),
             [BoqUnmappedWorkPackage] = ("BOQ item has no work package mapping.", "بند المقايسة غير مربوط بحزمة عمل."),
-            [ProjectAccessDenied] = ("You do not have access to this project.", "لا تملك صلاحية الوصول إلى هذا المشروع.")
+            [ProjectAccessDenied] = ("You do not have access to this project.", "لا تملك صلاحية الوصول إلى هذا المشروع."),
+            [CalcInvalidInput] = ("Payment application calculation inputs are invalid.", "مدخلات احتساب المستخلص غير صالحة."),
+            [CalcFormulaUnsupported] = ("Certificate calculation formula version is not supported.", "إصدار معادلة احتساب المستخلص غير مدعوم."),
+            [CalcSnapshotInvalid] = ("Stored calculation input snapshot is invalid.", "لقطة مدخلات الاحتساب المخزنة غير صالحة.")
         };
 
     public static string English(string code) =>
