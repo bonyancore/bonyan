@@ -112,8 +112,8 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
       {error ? <InfoBanner tone="danger">{error}</InfoBanner> : null}
       <Card className="space-y-3 p-4">
         <Field label={t("purchaseOrder")}>
-          <select
-            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+          <Select
+            className="h-9 w-full"
             value={poId}
             onChange={(e) => {
               setPoId(e.target.value);
@@ -126,7 +126,7 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
                 {p.poNumber}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label={t("receiptDate")}>
           <Input type="date" value={receiptDate} onChange={(e) => setReceiptDate(e.target.value)} />

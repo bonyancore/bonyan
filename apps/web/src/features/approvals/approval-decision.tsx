@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { PageHeader } from "@/components/shell/page-header";
@@ -38,11 +41,29 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
   const { data: instance, isLoading, isError, error, refetch } = useApprovalInstance(instanceId);
   const decide = useDecideApproval(instanceId);
 
-  const [comment, setComment] = useState("");
   const [rejectMode, setRejectMode] = useState(false);
-  const [reasonError, setReasonError] = useState<string | null>(null);
   const [conflictBanner, setConflictBanner] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const schema = z.object({
+    comment: z.string(),
+  }).superRefine((data, ctx) => {
+    if (rejectMode && !data.comment.trim()) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: t("rejectReasonRequired"), path: ["comment"] });
+    }
+  });
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    reset,
+    getValues,
+  } = useForm<{ comment: string }>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolver: zodResolver(schema as any),
+    defaultValues: { comment: "" },
+  });
 
   if (isLoading) {
     return <Card className="h-56 animate-pulse p-6" />;
@@ -90,30 +111,41 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
         ? t("notApproverReason")
         : null;
 
-  const handleDecision = async (decision: "approve" | "reject") => {
-    setReasonError(null);
+  const handleApprove = async () => {
     setConflictBanner(null);
     setActionError(null);
-
-    if (decision === "reject" && !rejectMode) {
-      setRejectMode(true);
-      return;
-    }
-
-    if (decision === "reject" && !comment.trim()) {
-      setReasonError(t("rejectReasonRequired"));
-      return;
-    }
-
     try {
       await decide.mutateAsync({
-        decision,
+        decision: "approve",
         rowVersion: instance.rowVersion,
-        comment: comment.trim() || undefined,
+        comment: getValues("comment").trim() || undefined,
       });
-      push(decision === "approve" ? t("approvedSuccess") : t("rejectedSuccess"), "ok");
+      push(t("approvedSuccess"), "ok");
       setRejectMode(false);
-      setComment("");
+      reset();
+      router.back();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 412) {
+        setConflictBanner(t("conflictRefetched"));
+        await refetch();
+      } else {
+        setActionError(tErrors(resolveErrorKey(err)));
+      }
+    }
+  };
+
+  const handleReject = async (data: { comment: string }) => {
+    setConflictBanner(null);
+    setActionError(null);
+    try {
+      await decide.mutateAsync({
+        decision: "reject",
+        rowVersion: instance.rowVersion,
+        comment: data.comment.trim() || undefined,
+      });
+      push(t("rejectedSuccess"), "ok");
+      setRejectMode(false);
+      reset();
       router.back();
     } catch (err) {
       if (err instanceof ApiError && err.status === 412) {
@@ -199,26 +231,31 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
             <Field
               id="approval-comment"
               label={rejectMode ? t("rejectReasonLabel") : t("commentLabel")}
-              error={reasonError ?? undefined}
+              error={errors.comment?.message}
               required={rejectMode}
             >
               <Textarea
                 id="approval-comment"
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
+                {...register("comment")}
               />
             </Field>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 disabled={decide.isPending}
-                onClick={() => handleDecision("approve")}
+                onClick={handleApprove}
               >
                 {t("approveButton")}
               </Button>
               <Button
                 variant="danger"
                 disabled={decide.isPending}
-                onClick={() => handleDecision("reject")}
+                onClick={() => {
+                  if (!rejectMode) {
+                    setRejectMode(true);
+                    return;
+                  }
+                  void handleSubmit(handleReject)();
+                }}
               >
                 {t("rejectButton")}
               </Button>
@@ -227,7 +264,7 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
                   variant="ghost"
                   onClick={() => {
                     setRejectMode(false);
-                    setReasonError(null);
+                    reset();
                   }}
                 >
                   {tCommon("cancel")}

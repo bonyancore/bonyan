@@ -32,6 +32,20 @@ import { SupplierInvoiceCreateForm } from "./supplier-invoice-create-form";
 
 type ReasonKind = "dispute" | "hold" | "reject" | "cancel";
 
+const INVOICE_STATUSES = [
+  "Draft",
+  "Matched",
+  "RequiresReview",
+  "Disputed",
+  "PendingApproval",
+  "Approved",
+  "Posted",
+  "OnHold",
+  "Rejected",
+  "Cancelled",
+  "Reversed",
+] as const;
+
 export function SupplierInvoicesList() {
   const t = useTranslations("procurementHome");
   const tCommon = useTranslations("common");
@@ -113,6 +127,11 @@ export function SupplierInvoicesList() {
     );
   }, [data, search]);
 
+  const statusLabel = (status: string) =>
+    t.has(`statusLabels.${status}` as never)
+      ? t(`statusLabels.${status}` as never)
+      : status;
+
   if (!canView) return null;
 
   return (
@@ -133,14 +152,17 @@ export function SupplierInvoicesList() {
           className="h-9 w-44"
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          aria-label="Status"
+          aria-label={tCommon("status")}
         >
-          <option value="">All statuses</option>
-          {["Draft","Matched","RequiresReview","Disputed","PendingApproval","Approved","Posted","OnHold","Rejected","Cancelled","Reversed"].map((s) => (
-            <option key={s} value={s}>{s}</option>
+          <option value="">{t("allStatuses")}</option>
+          {INVOICE_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {statusLabel(s)}
+            </option>
           ))}
         </Select>
         <Input
+          aria-label={tCommon("search")}
           className="h-9 max-w-xs"
           placeholder={tCommon("search")}
           value={search}
@@ -179,7 +201,7 @@ export function SupplierInvoicesList() {
                   {r.invoiceNumber ? ` (${r.invoiceNumber})` : ""}
                 </Link>
                 <p className="text-caption text-muted-foreground">
-                  {r.status} · {r.currency} {r.totalAmount}
+                  {statusLabel(r.status)} · {r.currency} {r.totalAmount}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">

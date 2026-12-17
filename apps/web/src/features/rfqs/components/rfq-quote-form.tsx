@@ -1,24 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
 import type { CaptureRfqQuoteBody, RfqDetails, RfqQuote } from "../api";
+import { quoteSchema } from "../form-schemas";
 import {
   QUOTE_CHANNELS,
   QUOTE_SPEC_MATCHES,
   channelLabelKey,
   defaultQuoteDraft,
-  hasQuoteErrors,
   quoteDraftFromQuote,
   specMatchLabelKey,
-  validateQuoteDraft,
-  type QuoteChannel,
   type QuoteDraft,
-  type QuoteSpecMatch,
 } from "../model";
 
 interface RfqQuoteFormProps {
@@ -44,42 +42,47 @@ export function RfqQuoteForm({
   const t = useTranslations("rfqs");
   const tCommon = useTranslations("common");
 
-  const [draft, setDraft] = useState<QuoteDraft>(() =>
-    existingQuote ? quoteDraftFromQuote(rfq, existingQuote) : defaultQuoteDraft(rfq),
-  );
-  const [submitted, setSubmitted] = useState(false);
+  const defaultDraft = existingQuote ? quoteDraftFromQuote(rfq, existingQuote) : defaultQuoteDraft(rfq);
 
-  const validation = validateQuoteDraft(draft);
+  const schema = quoteSchema(t);
 
-  const updateLine = (index: number, patch: Partial<QuoteDraft["lines"][number]>) => {
-    setDraft((prev) => ({
-      ...prev,
-      lines: prev.lines.map((line, i) => (i === index ? { ...line, ...patch } : line)),
-    }));
-  };
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors, isSubmitted, dirtyFields },
+    setValue,
+    watch,
+  } = useForm<QuoteDraft>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolver: zodResolver(schema as any),
+    defaultValues: defaultDraft,
+    mode: "onChange",
+  });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitted(true);
-    if (hasQuoteErrors(validation)) return;
+  const { fields } = useFieldArray({ control, name: "lines" });
 
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const vatIncludedValue = watch("vatIncluded");
+
+  const submit = (data: QuoteDraft) => {
     onSubmit({
-      supplierQuoteReference: draft.supplierQuoteReference.trim() || null,
-      channel: draft.channel,
-      currency: draft.currency.trim().toUpperCase(),
-      fxRate: Number(draft.fxRate),
-      receivedOn: draft.receivedOn,
-      validUntil: draft.validUntil.trim() || null,
-      creditDays: Number(draft.creditDays),
-      advancePct: Number(draft.advancePct),
-      transportAmount: Number(draft.transportAmount),
-      otherChargesAmount: Number(draft.otherChargesAmount),
-      discountAmount: Number(draft.discountAmount),
-      minimumOrderAmount: Number(draft.minimumOrderAmount),
-      vatIncluded: draft.vatIncluded,
-      detail: draft.detail.trim() || null,
+      supplierQuoteReference: data.supplierQuoteReference.trim() || null,
+      channel: data.channel,
+      currency: data.currency.trim().toUpperCase(),
+      fxRate: Number(data.fxRate),
+      receivedOn: data.receivedOn,
+      validUntil: data.validUntil.trim() || null,
+      creditDays: Number(data.creditDays),
+      advancePct: Number(data.advancePct),
+      transportAmount: Number(data.transportAmount),
+      otherChargesAmount: Number(data.otherChargesAmount),
+      discountAmount: Number(data.discountAmount),
+      minimumOrderAmount: Number(data.minimumOrderAmount),
+      vatIncluded: data.vatIncluded,
+      detail: data.detail.trim() || null,
       fileId: null,
-      lines: draft.lines.map((line) => ({
+      lines: data.lines.map((line) => ({
         rfqLineId: line.rfqLineId,
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
@@ -91,13 +94,26 @@ export function RfqQuoteForm({
     });
   };
 
+  const headerError = (field: keyof QuoteDraft) => {
+    if (!isSubmitted && !dirtyFields[field as keyof typeof dirtyFields]) return undefined;
+    const message = errors[field]?.message;
+    return typeof message === "string" ? message : undefined;
+  };
+
+  const lineError = (index: number, field: string) => {
+    const dirtyLine = dirtyFields.lines as unknown as
+      | Array<Record<string, boolean> | undefined>
+      | undefined;
+    if (!isSubmitted && !dirtyLine?.[index]?.[field]) return undefined;
+    const msg = (errors.lines as unknown as Array<Record<string, { message?: string }>>)?.[index]?.[field]?.message;
+    return msg;
+  };
+
   return (
     <Card className="space-y-4 border-primary/40 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Overline>
-            {existingQuote ? t("reviseQuoteTitle") : t("captureQuoteTitle")}
-          </Overline>
+          <Overline>{existingQuote ? t("reviseQuoteTitle") : t("captureQuoteTitle")}</Overline>
           <p className="text-ui font-medium text-foreground">{supplierLabel}</p>
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
@@ -112,29 +128,14 @@ export function RfqQuoteForm({
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit(submit)} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label={t("supplierQuoteRef")} id="q-ref">
-            <Input
-              id="q-ref"
-              value={draft.supplierQuoteReference}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, supplierQuoteReference: e.target.value }))
-              }
-            />
+            <Input id="q-ref" {...register("supplierQuoteReference")} />
           </Field>
 
           <Field label={t("channel")} id="q-channel">
-            <Select
-              id="q-channel"
-              value={draft.channel}
-              onChange={(e) =>
-                setDraft((prev) => ({
-                  ...prev,
-                  channel: e.target.value as QuoteChannel,
-                }))
-              }
-            >
+            <Select id="q-channel" {...register("channel")}>
               {QUOTE_CHANNELS.map((ch) => (
                 <option key={ch} value={ch}>
                   {t(channelLabelKey(ch))}
@@ -143,209 +144,49 @@ export function RfqQuoteForm({
             </Select>
           </Field>
 
-          <Field
-            label={t("currency")}
-            id="q-currency"
-            error={
-              submitted && validation.header.currency
-                ? t(validation.header.currency)
-                : undefined
-            }
-          >
-            <Input
-              id="q-currency"
-              value={draft.currency}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, currency: e.target.value.toUpperCase() }))
-              }
-              maxLength={3}
-            />
+          <Field label={t("currency")} id="q-currency" error={headerError("currency")}>
+            <Input id="q-currency" maxLength={3} {...register("currency", { onChange: (e) => setValue("currency", e.target.value.toUpperCase()) })} />
           </Field>
 
-          <Field
-            label={t("fxRate")}
-            id="q-fx"
-            error={
-              submitted && validation.header.fxRate
-                ? t(validation.header.fxRate)
-                : undefined
-            }
-          >
-            <Input
-              id="q-fx"
-              type="number"
-              step="any"
-              value={draft.fxRate}
-              onChange={(e) => setDraft((prev) => ({ ...prev, fxRate: e.target.value }))}
-            />
+          <Field label={t("fxRate")} id="q-fx" error={headerError("fxRate")}>
+            <Input id="q-fx" type="number" step="any" {...register("fxRate")} />
           </Field>
 
-          <Field
-            label={t("receivedOn")}
-            id="q-received"
-            error={
-              submitted && validation.header.receivedOn
-                ? t(validation.header.receivedOn)
-                : undefined
-            }
-          >
-            <Input
-              id="q-received"
-              type="date"
-              value={draft.receivedOn}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, receivedOn: e.target.value }))
-              }
-            />
+          <Field label={t("receivedOn")} id="q-received" error={headerError("receivedOn")}>
+            <Input id="q-received" type="date" {...register("receivedOn")} />
           </Field>
 
-          <Field
-            label={t("validUntil")}
-            id="q-valid"
-            error={
-              submitted && validation.header.validUntil
-                ? t(validation.header.validUntil)
-                : undefined
-            }
-          >
-            <Input
-              id="q-valid"
-              type="date"
-              value={draft.validUntil}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, validUntil: e.target.value }))
-              }
-            />
+          <Field label={t("validUntil")} id="q-valid" error={headerError("validUntil")}>
+            <Input id="q-valid" type="date" {...register("validUntil")} />
           </Field>
 
-          <Field
-            label={t("creditDays")}
-            id="q-credit"
-            error={
-              submitted && validation.header.creditDays
-                ? t(validation.header.creditDays)
-                : undefined
-            }
-          >
-            <Input
-              id="q-credit"
-              type="number"
-              value={draft.creditDays}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, creditDays: e.target.value }))
-              }
-            />
+          <Field label={t("creditDays")} id="q-credit" error={headerError("creditDays")}>
+            <Input id="q-credit" type="number" {...register("creditDays")} />
           </Field>
 
-          <Field
-            label={t("advancePct")}
-            id="q-advance"
-            error={
-              submitted && validation.header.advancePct
-                ? t(validation.header.advancePct)
-                : undefined
-            }
-          >
-            <Input
-              id="q-advance"
-              type="number"
-              step="any"
-              value={draft.advancePct}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, advancePct: e.target.value }))
-              }
-            />
+          <Field label={t("advancePct")} id="q-advance" error={headerError("advancePct")}>
+            <Input id="q-advance" type="number" step="any" {...register("advancePct")} />
           </Field>
 
-          <Field
-            label={t("transportAmount")}
-            id="q-transport"
-            error={
-              submitted && validation.header.transportAmount
-                ? t(validation.header.transportAmount)
-                : undefined
-            }
-          >
-            <Input
-              id="q-transport"
-              type="number"
-              step="any"
-              value={draft.transportAmount}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, transportAmount: e.target.value }))
-              }
-            />
+          <Field label={t("transportAmount")} id="q-transport" error={headerError("transportAmount")}>
+            <Input id="q-transport" type="number" step="any" {...register("transportAmount")} />
           </Field>
 
-          <Field
-            label={t("otherChargesAmount")}
-            id="q-other"
-            error={
-              submitted && validation.header.otherChargesAmount
-                ? t(validation.header.otherChargesAmount)
-                : undefined
-            }
-          >
-            <Input
-              id="q-other"
-              type="number"
-              step="any"
-              value={draft.otherChargesAmount}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, otherChargesAmount: e.target.value }))
-              }
-            />
+          <Field label={t("otherChargesAmount")} id="q-other" error={headerError("otherChargesAmount")}>
+            <Input id="q-other" type="number" step="any" {...register("otherChargesAmount")} />
           </Field>
 
-          <Field
-            label={t("discountAmount")}
-            id="q-discount"
-            error={
-              submitted && validation.header.discountAmount
-                ? t(validation.header.discountAmount)
-                : undefined
-            }
-          >
-            <Input
-              id="q-discount"
-              type="number"
-              step="any"
-              value={draft.discountAmount}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, discountAmount: e.target.value }))
-              }
-            />
+          <Field label={t("discountAmount")} id="q-discount" error={headerError("discountAmount")}>
+            <Input id="q-discount" type="number" step="any" {...register("discountAmount")} />
           </Field>
 
-          <Field
-            label={t("minimumOrderAmount")}
-            id="q-min"
-            error={
-              submitted && validation.header.minimumOrderAmount
-                ? t(validation.header.minimumOrderAmount)
-                : undefined
-            }
-          >
-            <Input
-              id="q-min"
-              type="number"
-              step="any"
-              value={draft.minimumOrderAmount}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, minimumOrderAmount: e.target.value }))
-              }
-            />
+          <Field label={t("minimumOrderAmount")} id="q-min" error={headerError("minimumOrderAmount")}>
+            <Input id="q-min" type="number" step="any" {...register("minimumOrderAmount")} />
           </Field>
         </div>
 
         <label className="flex items-center gap-2 text-ui text-foreground">
-          <input
-            type="checkbox"
-            checked={draft.vatIncluded}
-            onChange={(e) =>
-              setDraft((prev) => ({ ...prev, vatIncluded: e.target.checked }))
-            }
-          />
+          <Checkbox checked={vatIncludedValue} onCheckedChange={(checked) => setValue("vatIncluded", checked)} />
           {t("vatIncluded")}
         </label>
 
@@ -365,72 +206,31 @@ export function RfqQuoteForm({
                 </tr>
               </thead>
               <tbody>
-                {draft.lines.map((line, index) => {
-                  const rfqLine = rfq.lines.find((l) => l.id === line.rfqLineId);
-                  const lineErr = submitted ? validation.lines[index] : undefined;
+                {fields.map((field, index) => {
+                  const rfqLine = rfq.lines.find((l) => l.id === field.rfqLineId);
                   return (
-                    <tr key={line.rfqLineId} className="border-b border-border/60 last:border-0">
+                    <tr key={field.id} className="border-b border-border/60 last:border-0">
                       <td className="px-2 py-2 text-foreground">
-                        {rfqLine?.description ?? line.rfqLineId}
+                        {rfqLine?.description ?? field.rfqLineId}
                       </td>
                       <td className="px-2 py-2">
-                        <Input
-                          className="num h-8 w-24"
-                          type="number"
-                          step="any"
-                          value={line.quantity}
-                          onChange={(e) => updateLine(index, { quantity: e.target.value })}
-                        />
-                        {lineErr?.quantity ? (
-                          <p className="text-caption text-danger-700">{t(lineErr.quantity)}</p>
-                        ) : null}
+                        <Input className="num h-8 w-24" type="number" step="any" {...register(`lines.${index}.quantity`)} />
+                        {lineError(index, "quantity") ? <p className="text-caption text-danger-700">{lineError(index, "quantity")}</p> : null}
                       </td>
                       <td className="px-2 py-2">
-                        <Input
-                          className="num h-8 w-28"
-                          type="number"
-                          step="any"
-                          value={line.unitPrice}
-                          onChange={(e) => updateLine(index, { unitPrice: e.target.value })}
-                        />
-                        {lineErr?.unitPrice ? (
-                          <p className="text-caption text-danger-700">{t(lineErr.unitPrice)}</p>
-                        ) : null}
+                        <Input className="num h-8 w-28" type="number" step="any" {...register(`lines.${index}.unitPrice`)} />
+                        {lineError(index, "unitPrice") ? <p className="text-caption text-danger-700">{lineError(index, "unitPrice")}</p> : null}
                       </td>
                       <td className="px-2 py-2">
-                        <Input
-                          className="num h-8 w-20"
-                          type="number"
-                          step="any"
-                          value={line.discountPct}
-                          onChange={(e) => updateLine(index, { discountPct: e.target.value })}
-                        />
-                        {lineErr?.discountPct ? (
-                          <p className="text-caption text-danger-700">{t(lineErr.discountPct)}</p>
-                        ) : null}
+                        <Input className="num h-8 w-20" type="number" step="any" {...register(`lines.${index}.discountPct`)} />
+                        {lineError(index, "discountPct") ? <p className="text-caption text-danger-700">{lineError(index, "discountPct")}</p> : null}
                       </td>
                       <td className="px-2 py-2">
-                        <Input
-                          className="num h-8 w-20"
-                          type="number"
-                          step="any"
-                          value={line.vatRatePct}
-                          onChange={(e) => updateLine(index, { vatRatePct: e.target.value })}
-                        />
-                        {lineErr?.vatRatePct ? (
-                          <p className="text-caption text-danger-700">{t(lineErr.vatRatePct)}</p>
-                        ) : null}
+                        <Input className="num h-8 w-20" type="number" step="any" {...register(`lines.${index}.vatRatePct`)} />
+                        {lineError(index, "vatRatePct") ? <p className="text-caption text-danger-700">{lineError(index, "vatRatePct")}</p> : null}
                       </td>
                       <td className="px-2 py-2">
-                        <Select
-                          className="h-8 w-32"
-                          value={line.specMatch}
-                          onChange={(e) =>
-                            updateLine(index, {
-                              specMatch: e.target.value as QuoteSpecMatch,
-                            })
-                          }
-                        >
+                        <Select className="h-8 w-32" {...register(`lines.${index}.specMatch`)}>
                           {QUOTE_SPEC_MATCHES.map((m) => (
                             <option key={m} value={m}>
                               {t(specMatchLabelKey(m))}
@@ -439,19 +239,8 @@ export function RfqQuoteForm({
                         </Select>
                       </td>
                       <td className="px-2 py-2">
-                        <Input
-                          className="num h-8 w-20"
-                          type="number"
-                          value={line.leadTimeDays}
-                          onChange={(e) =>
-                            updateLine(index, { leadTimeDays: e.target.value })
-                          }
-                        />
-                        {lineErr?.leadTimeDays ? (
-                          <p className="text-caption text-danger-700">
-                            {t(lineErr.leadTimeDays)}
-                          </p>
-                        ) : null}
+                        <Input className="num h-8 w-20" type="number" {...register(`lines.${index}.leadTimeDays`)} />
+                        {lineError(index, "leadTimeDays") ? <p className="text-caption text-danger-700">{lineError(index, "leadTimeDays")}</p> : null}
                       </td>
                     </tr>
                   );
@@ -462,12 +251,7 @@ export function RfqQuoteForm({
         </div>
 
         <Field label={t("quoteNotes")} id="q-detail">
-          <Textarea
-            id="q-detail"
-            rows={2}
-            value={draft.detail}
-            onChange={(e) => setDraft((prev) => ({ ...prev, detail: e.target.value }))}
-          />
+          <Textarea id="q-detail" rows={2} {...register("detail")} />
         </Field>
 
         <div className="flex justify-end gap-2">

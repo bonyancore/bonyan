@@ -50,7 +50,7 @@ export function ScheduleView() {
   const canViewWps = useCan("core.work_package.view");
 
   const today = new Date().toISOString().slice(0, 10);
-  const [schedName, setSchedName] = useState("Master Schedule");
+  const [schedName, setSchedName] = useState(t("defaultScheduleName"));
   const [schedStart, setSchedStart] = useState(today);
   const [wbsCode, setWbsCode] = useState("");
   const [actCode, setActCode] = useState("");

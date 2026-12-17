@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { AlertTriangle, ArrowLeft, Check, RotateCcw, X } from "lucide-react";
@@ -9,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Textarea } from "@/components/ui/field";
+import { Checkbox, Field, Textarea } from "@/components/ui/field";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/shell/page-header";
@@ -55,10 +58,29 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
   const cancelMutation = useCancelSiteRequest(projectId);
 
   const [decision, setDecision] = useState<DecisionKind | null>(null);
-  const [reason, setReason] = useState("");
-  const [reasonError, setReasonError] = useState<string | null>(null);
   const [overBudget, setOverBudget] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const needsReason =
+    decision === "return" || decision === "reject" || decision === "cancel";
+
+  const reasonSchema = z.object({ reason: z.string() }).superRefine((data, ctx) => {
+    if (needsReason && !data.reason.trim()) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: t("reasonRequired"), path: ["reason"] });
+    }
+  });
+
+  const {
+    register,
+    formState: { errors },
+    trigger,
+    reset,
+    getValues,
+  } = useForm<{ reason: string }>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolver: zodResolver(reasonSchema as any),
+    defaultValues: { reason: "" },
+  });
 
   const request = query.data?.data;
   const canCreate = can(PERMISSIONS.SITE_REQUEST_CREATE);
@@ -96,8 +118,7 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
 
   const closeDecision = () => {
     setDecision(null);
-    setReason("");
-    setReasonError(null);
+    reset();
     setOverBudget(false);
   };
 
@@ -105,7 +126,7 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
     setActionError(tErrors(resolveErrorKey(error)));
   };
 
-  const handleDecision = () => {
+  const handleDecision = async () => {
     setActionError(null);
     if (decision === "submit") {
       submitMutation.mutate(
@@ -146,12 +167,10 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
       return;
     }
 
-    if (decision === "return" || decision === "reject" || decision === "cancel") {
-      if (reason.trim().length === 0) {
-        setReasonError(t("reasonRequired"));
-        return;
-      }
-      const body = { reason: reason.trim() };
+    if (needsReason) {
+      const valid = await trigger("reason");
+      if (!valid) return;
+      const body = { reason: getValues("reason").trim() };
       const mutation =
         decision === "return" ? returnMutation : decision === "reject" ? rejectMutation : cancelMutation;
       const okMessage =
@@ -185,7 +204,6 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
     cancel: { title: t("cancelTitle"), body: t("cancelBody"), confirm: t("cancelRequest"), tone: "danger" },
   };
 
-  const needsReason = decision === "return" || decision === "reject" || decision === "cancel";
 
   return (
     <>
@@ -362,11 +380,10 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
       >
         {decision === "confirm" ? (
           <label className="flex items-start gap-2 text-ui text-foreground">
-            <input
-              type="checkbox"
+            <Checkbox
               className="mt-1"
               checked={overBudget}
-              onChange={(event) => setOverBudget(event.target.checked)}
+              onCheckedChange={setOverBudget}
             />
             <span>
               {t("confirmOverBudget")}
@@ -376,14 +393,10 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
         ) : null}
 
         {needsReason ? (
-          <Field id="decision-reason" label={t("reason")} required error={reasonError ?? undefined}>
+          <Field id="decision-reason" label={t("reason")} required error={errors.reason?.message}>
             <Textarea
               id="decision-reason"
-              value={reason}
-              onChange={(event) => {
-                setReason(event.target.value);
-                if (event.target.value.trim()) setReasonError(null);
-              }}
+              {...register("reason")}
             />
           </Field>
         ) : null}

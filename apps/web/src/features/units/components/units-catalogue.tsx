@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/field";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/shell/page-header";
@@ -37,14 +38,14 @@ export function UnitsCatalogue() {
       const data = (res as { data?: { result: number | string; toUnitCode: string } })?.data;
       setResult(data ? `${data.result} ${data.toUnitCode}` : JSON.stringify(res));
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Conversion failed");
+      setError(e instanceof Error ? e.message : t("conversionFailed"));
     } finally {
       setLoading(false);
     }
   }
 
   if (!canView) {
-    return <div className="p-6 text-sm text-[var(--danger)]">{t("forbidden")}</div>;
+    return <div className="p-6 text-sm text-destructive">{t("forbidden")}</div>;
   }
 
   return (
@@ -52,32 +53,40 @@ export function UnitsCatalogue() {
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
       <Card className="p-5">
-        <h3 className="mb-3 text-sm font-semibold text-[var(--ink)]">{t("unitConversion")}</h3>
+        <h3 className="mb-3 text-sm font-semibold text-foreground">{t("unitConversion")}</h3>
         <div className="flex flex-wrap items-end gap-3">
           <label className="w-28 space-y-1 text-sm">
-            <span className="font-medium text-[var(--ink)]">{t("qty")}</span>
-            <input value={qty} onChange={(e) => setQty(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3" />
+            <span className="font-medium text-foreground">{t("qty")}</span>
+            <Input value={qty} onChange={(e) => setQty(e.target.value)} />
           </label>
           <label className="w-40 space-y-1 text-sm">
-            <span className="font-medium text-[var(--ink)]">{t("from")}</span>
-            <select value={from} onChange={(e) => setFrom(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3">
+            <span className="font-medium text-foreground">{t("from")}</span>
+            <Select value={from} onChange={(e) => setFrom(e.target.value)} className="w-full">
               <option value="">{t("select")}</option>
               {units.map((u) => <option key={u.id} value={u.code}>{u.code}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="w-40 space-y-1 text-sm">
-            <span className="font-medium text-[var(--ink)]">{t("to")}</span>
-            <select value={to} onChange={(e) => setTo(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3">
+            <span className="font-medium text-foreground">{t("to")}</span>
+            <Select value={to} onChange={(e) => setTo(e.target.value)} className="w-full">
               <option value="">{t("select")}</option>
               {units.map((u) => <option key={u.id} value={u.code}>{u.code}</option>)}
-            </select>
+            </Select>
           </label>
           <Button onClick={handleConvert} disabled={loading || !from || !to} className="gap-2">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> {t("convert")}
           </Button>
         </div>
-        {result ? <p className="mt-3 text-sm text-[var(--brand)]">{result}</p> : null}
-        {error ? <p className="mt-3 text-sm text-[var(--danger)]">{error}</p> : null}
+        {result ? (
+          <p role="status" className="mt-3 text-sm text-primary">
+            {result}
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
       </Card>
 
       {unitsQuery.isLoading ? (
@@ -87,11 +96,11 @@ export function UnitsCatalogue() {
           {units.map((u) => (
             <Card key={u.id} className="p-4">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-sm font-semibold text-[var(--brand)]">{u.code}</span>
+                <span className="font-mono text-sm font-semibold text-primary">{u.code}</span>
                 <Chip>{u.isActive ? t("active") : t("inactive")}</Chip>
               </div>
-              <div className="mt-1 text-sm text-[var(--ink)]">{isAr ? u.nameAr : u.nameEn}</div>
-              <div className="mt-1 text-xs text-[var(--ink-3)]">{u.dimension} · {u.quantityDecimals} dp</div>
+              <div className="mt-1 text-sm text-foreground">{isAr ? u.nameAr : u.nameEn}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{u.dimension} · {u.quantityDecimals} dp</div>
             </Card>
           ))}
         </div>

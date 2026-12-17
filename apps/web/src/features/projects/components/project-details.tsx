@@ -143,12 +143,12 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
           <Card className="p-5 transition-shadow hover:shadow-hover">
             <div className="flex items-center justify-between">
               <Settings2 className="h-5 w-5 text-primary" />
-              <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
+              <ArrowRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" aria-hidden />
             </div>
-            <h3 className="mt-3 font-semibold text-[var(--ink)]">
+            <h3 className="mt-3 font-semibold text-foreground">
               {t("setupTitle")}
             </h3>
-            <p className="mt-1 text-xs text-[var(--ink-2)]">
+            <p className="mt-1 text-xs text-ink-700">
               {t("setupSubtitle")}
             </p>
           </Card>
@@ -158,12 +158,12 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
           <Card className="p-5 transition-shadow hover:shadow-hover">
             <div className="flex items-center justify-between">
               <Layers className="h-5 w-5 text-primary" />
-              <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
+              <ArrowRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" aria-hidden />
             </div>
-            <h3 className="mt-3 font-semibold text-[var(--ink)]">
+            <h3 className="mt-3 font-semibold text-foreground">
               {t("zonesTitle")}
             </h3>
-            <p className="mt-1 text-xs text-[var(--ink-2)]">
+            <p className="mt-1 text-xs text-ink-700">
               {t("zonesSubtitle")}
             </p>
           </Card>
@@ -173,12 +173,12 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
           <Card className="p-5 transition-shadow hover:shadow-hover">
             <div className="flex items-center justify-between">
               <Package className="h-5 w-5 text-primary" />
-              <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
+              <ArrowRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" aria-hidden />
             </div>
-            <h3 className="mt-3 font-semibold text-[var(--ink)]">
+            <h3 className="mt-3 font-semibold text-foreground">
               {t("workPackagesTitle")}
             </h3>
-            <p className="mt-1 text-xs text-[var(--ink-2)]">
+            <p className="mt-1 text-xs text-ink-700">
               {t("workPackagesSubtitle")}
             </p>
           </Card>
@@ -188,12 +188,12 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
           <Card className="p-5 transition-shadow hover:shadow-hover">
             <div className="flex items-center justify-between">
               <Users className="h-5 w-5 text-primary" />
-              <ArrowRight className="h-4 w-4 text-[var(--ink-3)]" />
+              <ArrowRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" aria-hidden />
             </div>
-            <h3 className="mt-3 font-semibold text-[var(--ink)]">
+            <h3 className="mt-3 font-semibold text-foreground">
               {t("membersTitle")}
             </h3>
-            <p className="mt-1 text-xs text-[var(--ink-2)]">
+            <p className="mt-1 text-xs text-ink-700">
               {t("membersSubtitle")}
             </p>
           </Card>
@@ -201,25 +201,25 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
       </div>
 
       <Card className="p-5">
-        <h3 className="text-sm font-semibold text-[var(--ink)]">
+        <h3 className="text-sm font-semibold text-foreground">
           {t("contractMetadata")}
         </h3>
         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-[var(--ink-3)]">{t("code")}</dt>
-            <dd className="mt-1 font-mono font-medium text-[var(--ink)]">{project.code}</dd>
+            <dt className="text-muted-foreground">{t("code")}</dt>
+            <dd className="mt-1 font-mono font-medium text-foreground">{project.code}</dd>
           </div>
           <div>
-            <dt className="text-[var(--ink-3)]">{t("currency")}</dt>
-            <dd className="mt-1 font-medium text-[var(--ink)]">{project.contractCurrency}</dd>
+            <dt className="text-muted-foreground">{t("currency")}</dt>
+            <dd className="mt-1 font-medium text-foreground">{project.contractCurrency}</dd>
           </div>
           <div>
-            <dt className="text-[var(--ink-3)]">{t("plannedStart")}</dt>
-            <dd className="mt-1 font-medium text-[var(--ink)]">{project.plannedStartDate ?? "—"}</dd>
+            <dt className="text-muted-foreground">{t("plannedStart")}</dt>
+            <dd className="mt-1 font-medium text-foreground">{project.plannedStartDate ?? "—"}</dd>
           </div>
           <div>
-            <dt className="text-[var(--ink-3)]">{t("plannedEnd")}</dt>
-            <dd className="mt-1 font-medium text-[var(--ink)]">{project.plannedEndDate ?? "—"}</dd>
+            <dt className="text-muted-foreground">{t("plannedEnd")}</dt>
+            <dd className="mt-1 font-medium text-foreground">{project.plannedEndDate ?? "—"}</dd>
           </div>
         </dl>
         <div className="mt-4 flex items-center gap-2 text-caption text-muted-foreground">

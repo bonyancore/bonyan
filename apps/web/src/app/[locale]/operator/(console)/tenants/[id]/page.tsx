@@ -1,3 +1,4 @@
+export const instant = false;
 import { notFound } from "next/navigation";
 import { TenantDetailPage } from "@/features/operator/tenant-detail-page";
 

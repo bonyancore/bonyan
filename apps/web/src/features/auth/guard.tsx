@@ -8,6 +8,7 @@ import { useAuth } from "./auth-provider";
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
+  const t = useTranslations("auth");
   const router = useRouter();
   const pathname = usePathname();
 
@@ -27,7 +28,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
       >
         <div className="flex flex-col items-center gap-3 text-muted-foreground">
           <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-primary" />
-          <span className="text-caption">Loading session...</span>
+          <span className="text-caption">{t("loadingSession")}</span>
         </div>
       </div>
     );

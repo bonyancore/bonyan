@@ -5,9 +5,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, Layers, Move, Pencil, Plus, SearchX, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { StatusChip } from "@/components/ui/status-chip";
 import { PageHeader } from "@/components/shell/page-header";
 import { projectKeys } from "@/features/projects/keys";
@@ -65,6 +66,7 @@ export function ZonesManager({ projectId }: { projectId: string }) {
   const [editNameEn, setEditNameEn] = useState("");
   const [moveTarget, setMoveTarget] = useState<string>("");
   const [moveParent, setMoveParent] = useState<string>("");
+  const [archiveTarget, setArchiveTarget] = useState<ZoneItem | null>(null);
 
   // list filters
   const [search, setSearch] = useState("");
@@ -185,12 +187,7 @@ export function ZonesManager({ projectId }: { projectId: string }) {
                   aria-label={t("archiveLabel")}
                   title={t("archiveLabel")}
                   onClick={() => {
-                    if (confirm(t("archiveConfirm"))) {
-                      archiveZone.mutate(
-                        { zoneId: z.id, ifMatch: String(z.rowVersion) },
-                        { onSuccess: invalidateSetup },
-                      );
-                    }
+                    setArchiveTarget(z);
                   }}
                   disabled={archiveZone.isPending}
                 >
@@ -435,12 +432,10 @@ export function ZonesManager({ projectId }: { projectId: string }) {
               />
             </Field>
             <label className="flex h-10 items-center gap-2 text-ui text-foreground">
-              <input
-                type="checkbox"
-                checked={roof}
-                onChange={(e) => setRoof(e.target.checked)}
-                className="size-4 accent-primary"
-              />
+                              <Checkbox
+                  checked={roof}
+                  onCheckedChange={setRoof}
+                />
               <span>{t("roof")}</span>
             </label>
             <div className="flex items-end">
@@ -518,6 +513,30 @@ export function ZonesManager({ projectId }: { projectId: string }) {
       ) : (
         <div className="space-y-2">{renderTree(null, 0)}</div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        onOpenChange={(open) => {
+          if (!open) setArchiveTarget(null);
+        }}
+        title={t("archiveConfirm")}
+        confirmLabel={t("archiveLabel")}
+        cancelLabel={t("cancel")}
+        tone="danger"
+        loading={archiveZone.isPending}
+        onConfirm={() => {
+          if (!archiveTarget) return;
+          archiveZone.mutate(
+            { zoneId: archiveTarget.id, ifMatch: String(archiveTarget.rowVersion) },
+            {
+              onSuccess: () => {
+                setArchiveTarget(null);
+                invalidateSetup();
+              },
+            },
+          );
+        }}
+      />
     </div>
   );
 }

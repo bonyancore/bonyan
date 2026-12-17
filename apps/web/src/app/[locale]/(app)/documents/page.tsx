@@ -1,10 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { RequirePermission } from "@/features/auth/guard";
 import { DocumentsView } from "@/features/documents/components/documents-view";
 
 export const instant = false;
-export const metadata: Metadata = { title: "Documents" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("documents");
+  return { title: t("title") };
+}
 
 export default function DocumentsPage() {
   return (

@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
@@ -172,12 +172,12 @@ export function UserRolesAdmin() {
               ))}
             </Select>
           </Field>
-          <Field id="user-manual-id" label="UUID">
+          <Field id="user-manual-id" label={t("userIdLabel")}>
             <Input
               id="user-manual-id"
               value={manualUserId}
               onChange={(e) => setManualUserId(e.target.value)}
-              placeholder="00000000-0000-0000-0000-000000000000"
+              placeholder={t("userUuidPlaceholder")}
             />
           </Field>
         </div>
@@ -200,8 +200,7 @@ export function UserRolesAdmin() {
                     key={role.id}
                     className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-caption"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={checked}
                       disabled={!canManageUsers || isReadOnly}
                       onChange={() =>
@@ -211,7 +210,6 @@ export function UserRolesAdmin() {
                             : [...prev, role.code],
                         )
                       }
-                      className="size-4 accent-primary"
                     />
                     <span>{locale === "ar" ? role.nameAr : role.nameEn}</span>
                   </label>
@@ -306,12 +304,14 @@ export function UserRolesAdmin() {
           {canManageMembers && !isReadOnly ? (
             <form onSubmit={handleAddMember} className="grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-4">
               <Input
+                aria-label={t("userIdLabel")}
                 value={newMemberUserId}
                 onChange={(e) => setNewMemberUserId(e.target.value)}
-                placeholder="User UUID"
+                placeholder={t("userUuidPlaceholder")}
                 required
               />
               <Input
+                aria-label={t("roleCodesLabel")}
                 value={newMemberRoles}
                 onChange={(e) => setNewMemberRoles(e.target.value)}
                 placeholder={t("roleCodesLabel")}

@@ -90,8 +90,13 @@ export function OperatorShell({ children }: { children: ReactNode }) {
 
   if (isLoading || !session) {
     return (
-      <div className="bg-blueprint flex min-h-dvh items-center justify-center">
+      <div
+        role="status"
+        aria-live="polite"
+        className="bg-blueprint flex min-h-dvh items-center justify-center"
+      >
         <div className="size-7 animate-spin rounded-full border-2 border-border border-t-primary" />
+        <span className="sr-only">{tCommon("loading")}</span>
       </div>
     );
   }
@@ -236,7 +241,7 @@ export function OperatorShell({ children }: { children: ReactNode }) {
                 />
               </Field>
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setReauthOpen(false)}>
+                <Button type="button" variant="outline" onClick={() => setReauthOpen(false)}>
                   {tCommon("cancel")}
                 </Button>
                 <Button type="submit" disabled={reauthSubmitting || totpCode.length !== 6}>

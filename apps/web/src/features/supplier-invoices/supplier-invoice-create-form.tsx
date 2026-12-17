@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { useActiveProject } from "@/features/projects/active-project";
 import { tenantQueryKey } from "@/features/tenancy";
@@ -92,8 +92,8 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
       {error ? <InfoBanner tone="danger">{error}</InfoBanner> : null}
       <Card className="space-y-3 p-4">
         <Field label={t("purchaseOrder")}>
-          <select
-            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+          <Select
+            className="h-9 w-full"
             value={poId}
             onChange={(e) => {
               setPoId(e.target.value);
@@ -106,7 +106,7 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
                 {p.poNumber}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label={t("supplierInvoiceNumber")}>
           <Input value={supplierInvoiceNumber} onChange={(e) => setSupplierInvoiceNumber(e.target.value)} />

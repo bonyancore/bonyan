@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/field";
 import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { tenantQueryKey } from "@/features/tenancy";
@@ -149,19 +150,19 @@ export function ReportingExceptionsList() {
               {snoozingId === e.id ? (
                 <div className="space-y-2 rounded-md border border-border p-3">
                   <label className="block text-caption text-muted-foreground">
-                    Snooze until
-                    <input
+                    {t("snoozeUntil")}
+                    <Input
                       type="date"
-                      className="mt-1 w-full rounded border border-border bg-background px-2 py-1 text-ui"
+                      className="mt-1"
                       value={snoozeUntil}
                       onChange={(ev) => setSnoozeUntil(ev.target.value)}
                     />
                   </label>
                   <label className="block text-caption text-muted-foreground">
-                    Reason (optional)
-                    <input
+                    {t("reasonOptional")}
+                    <Input
                       type="text"
-                      className="mt-1 w-full rounded border border-border bg-background px-2 py-1 text-ui"
+                      className="mt-1"
                       value={snoozeReason}
                       onChange={(ev) => setSnoozeReason(ev.target.value)}
                     />

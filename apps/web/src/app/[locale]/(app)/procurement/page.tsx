@@ -7,7 +7,10 @@ import { ProcurementNav } from "@/features/purchase-orders/components/procuremen
 import { Link } from "@/i18n/navigation";
 
 export const instant = false;
-export const metadata: Metadata = { title: "Procurement" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("procurementHome");
+  return { title: t("title") };
+}
 
 export default async function ProcurementPage() {
   const t = await getTranslations("procurementHome");

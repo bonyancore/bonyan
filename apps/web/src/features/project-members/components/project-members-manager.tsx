@@ -6,6 +6,7 @@ import { Trash2, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/shell/page-header";
 import { ApiError } from "@/lib/api/client";
 import type { ProjectMemberItem } from "../api";
@@ -77,38 +78,38 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
       <Card className="p-5">
         <form onSubmit={handleAssign} className="space-y-4">
           {errorMessage ? (
-            <div className="rounded-lg bg-danger-100 px-4 py-3 text-ui text-danger-900">
+            <div role="alert" className="rounded-lg bg-danger-100 px-4 py-3 text-ui text-danger-900">
               {errorMessage}
             </div>
           ) : null}
 
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex-1 min-w-[220px] space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">
+              <span className="font-medium text-foreground">
                 {t("userId")}
               </span>
-              <input
+              <Input
                 required
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
-                placeholder="00000000-0000-0000-0000-000000000000"
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 font-mono text-xs"
-              />
+                                 placeholder={t("uuidPlaceholder")}
+                 className="font-mono text-xs"
+               />
             </label>
 
             <label className="w-56 space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">
+              <span className="font-medium text-foreground">
                 {t("role")}
               </span>
-              <input
+              <Input
                 value={roleCode}
-                onChange={(e) => setRoleCode(e.target.value)}
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-sm"
-              />
+                                 onChange={(e) => setRoleCode(e.target.value)}
+                 className="text-sm"
+               />
             </label>
 
             <Button type="submit" disabled={assignMutation.isPending} className="gap-2">
-              <UserPlus className="h-4 w-4" />
+              <UserPlus className="h-4 w-4" aria-hidden />
               {assignMutation.isPending
                 ? isAr
                   ? "جارٍ التعيين..."
@@ -129,7 +130,7 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
         </div>
       ) : membersQuery.isError ? (
         <Card className="p-8 text-center">
-          <p className="text-sm text-[var(--danger)]">
+          <p className="text-sm text-destructive">
             {membersQuery.error instanceof Error
               ? membersQuery.error.message
               : isAr
@@ -142,8 +143,8 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
         </Card>
       ) : members.length === 0 ? (
         <Card className="p-8 text-center">
-          <Users className="mx-auto h-8 w-8 text-[var(--ink-3)]" />
-          <p className="mt-2 text-sm text-[var(--ink-2)]">
+          <Users className="mx-auto h-8 w-8 text-muted-foreground" />
+          <p className="mt-2 text-sm text-ink-700">
             {t("noMembers")}
           </p>
         </Card>
@@ -152,10 +153,10 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
           {members.map((m) => (
             <Card key={m.userId} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
-                <div className="font-medium text-[var(--ink)]">
+                <div className="font-medium text-foreground">
                   {m.displayName || m.email || m.userId}
                 </div>
-                <div className="font-mono text-xs text-[var(--ink-3)]">{m.userId}</div>
+                <div className="font-mono text-xs text-muted-foreground">{m.userId}</div>
               </div>
               <div className="flex items-center gap-2">
                 {m.roleCode ? <Chip>{m.roleCode}</Chip> : null}
@@ -164,9 +165,9 @@ export function ProjectMembersManager({ projectId }: { projectId: string }) {
                   variant="outline"
                   onClick={() => removeMutation.mutate(m.userId)}
                   disabled={removeMutation.isPending}
-                  className="gap-1.5 text-[var(--danger)]"
+                  className="gap-1.5 text-destructive"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
                   {t("remove")}
                 </Button>
               </div>

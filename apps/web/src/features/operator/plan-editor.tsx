@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input, Switch } from "@/components/ui/field";
+import { Checkbox, Field, Input, Switch } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { resolveErrorKey } from "@/lib/api/errors";
 import type { PlanDto } from "./api";
 import {
   buildPlanModules,
-  validatePlanInput,
   type PlanModuleSelection,
 } from "./forms";
 import { OPERATOR_PERMISSIONS, canOperate } from "./permissions";
@@ -60,15 +62,44 @@ export function PlanEditor({ plan }: { plan: PlanDto | null }) {
     return map;
   }, [plan]);
 
-  const [code, setCode] = useState(plan?.code ?? "");
-  const [nameAr, setNameAr] = useState(plan?.nameAr ?? "");
-  const [nameEn, setNameEn] = useState(plan?.nameEn ?? "");
-  const [tierRank, setTierRank] = useState(String(plan?.tierRank ?? 1));
   const [available, setAvailable] = useState(plan?.isAvailableForNewSubscriptions ?? true);
   const [selections, setSelections] = useState<ModuleSelection>(planDefaults);
-  const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+
+  const schema = z.object({
+    code: z.string(),
+    nameAr: z.string().refine((value) => value.trim().length > 0, t("errors.required")),
+    nameEn: z.string().optional(),
+    tierRank: z.string().refine((value) => {
+      const trimmed = value.trim();
+      return trimmed !== "" && Number.isInteger(Number(trimmed)) && Number(trimmed) >= 0;
+    }, t("errors.invalid_tier")),
+  }).superRefine((data, ctx) => {
+    if (!isEdit && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.code.trim())) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: t("errors.invalid_code"), path: ["code"] });
+    }
+  });
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    watch,
+  } = useForm<{ code: string; nameAr: string; nameEn?: string; tierRank: string }>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolver: zodResolver(schema as any),
+    defaultValues: {
+      code: plan?.code ?? "",
+      nameAr: plan?.nameAr ?? "",
+      nameEn: plan?.nameEn ?? "",
+      tierRank: String(plan?.tierRank ?? 1),
+    },
+  });
+
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const codeValue = watch("code");
+  const codeInvalid = !isEdit && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test((codeValue ?? "").trim());
 
   useEffect(() => {
     if (!dirty) return;
@@ -89,16 +120,6 @@ export function PlanEditor({ plan }: { plan: PlanDto | null }) {
     return { ...option, ...selection, moduleCode: option.code };
   });
 
-  const errors = submitted
-    ? validatePlanInput({
-        nameAr,
-        nameEn,
-        tierRank,
-        isAvailableForNewSubscriptions: available,
-        modules: rows,
-      })
-    : {};
-  const codeInvalid = !isEdit && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(code.trim());
 
   const updateModule = (moduleCode: string, patch: Partial<PlanModuleSelection>) => {
     setDirty(true);
@@ -110,23 +131,13 @@ export function PlanEditor({ plan }: { plan: PlanDto | null }) {
     });
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSubmitted(true);
+  const submitPlan = async (data: { code: string; nameAr: string; nameEn?: string; tierRank: string }) => {
     setServerError(null);
-    const nextErrors = validatePlanInput({
-      nameAr,
-      nameEn,
-      tierRank,
-      isAvailableForNewSubscriptions: available,
-      modules: rows,
-    });
-    if (Object.keys(nextErrors).length > 0 || codeInvalid) return;
-
+    if (codeInvalid) return;
     const payload = {
-      nameAr: nameAr.trim(),
-      nameEn: nameEn.trim() || nameAr.trim(),
-      tierRank: Number(tierRank),
+      nameAr: data.nameAr.trim(),
+      nameEn: (data.nameEn ?? "").trim() || data.nameAr.trim(),
+      tierRank: Number(data.tierRank),
       isAvailableForNewSubscriptions: available,
       modules: buildPlanModules(rows),
     };
@@ -135,7 +146,7 @@ export function PlanEditor({ plan }: { plan: PlanDto | null }) {
       if (plan) {
         await updatePlan.mutateAsync({ code: plan.code, body: payload });
       } else {
-        await createPlan.mutateAsync({ code: code.trim().toLowerCase(), ...payload });
+        await createPlan.mutateAsync({ code: data.code.trim().toLowerCase(), ...payload });
       }
       setDirty(false);
       router.push("/operator/plans");
@@ -178,7 +189,7 @@ export function PlanEditor({ plan }: { plan: PlanDto | null }) {
 
       {serverError ? <InfoBanner tone="danger">{serverError}</InfoBanner> : null}
 
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit(submitPlan)} className="space-y-4" noValidate>
         <Card className="space-y-4 p-6">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
@@ -186,17 +197,13 @@ export function PlanEditor({ plan }: { plan: PlanDto | null }) {
               label={t("codeLabel")}
               required
               hint={isEdit ? t("planCodeImmutable") : t("codeHint")}
-              error={submitted && codeInvalid ? t("errors.invalid_code") : undefined}
+              error={errors.code?.message}
             >
               <Input
                 id="plan-code"
                 className="num font-mono"
                 dir="ltr"
-                value={code}
-                onChange={(event) => {
-                  setDirty(true);
-                  setCode(event.target.value);
-                }}
+                {...register("code", { onChange: () => setDirty(true) })}
                 disabled={isEdit}
                 required
               />
@@ -205,44 +212,32 @@ export function PlanEditor({ plan }: { plan: PlanDto | null }) {
               id="plan-tier"
               label={t("tierRankLabel")}
               required
-              error={errors.tierRank ? t("errors.invalid_tier") : undefined}
+              error={errors.tierRank?.message}
             >
               <Input
                 id="plan-tier"
                 type="number"
                 min={0}
                 className="num"
-                value={tierRank}
-                onChange={(event) => {
-                  setDirty(true);
-                  setTierRank(event.target.value);
-                }}
+                {...register("tierRank", { onChange: () => setDirty(true) })}
               />
             </Field>
             <Field
               id="plan-name-ar"
               label={t("nameArLabel")}
               required
-              error={errors.nameAr ? t("errors.required") : undefined}
+              error={errors.nameAr?.message}
             >
               <Input
                 id="plan-name-ar"
-                value={nameAr}
-                onChange={(event) => {
-                  setDirty(true);
-                  setNameAr(event.target.value);
-                }}
+                {...register("nameAr", { onChange: () => setDirty(true) })}
               />
             </Field>
             <Field id="plan-name-en" label={t("nameEnLabel")}>
               <Input
                 id="plan-name-en"
                 dir="ltr"
-                value={nameEn}
-                onChange={(event) => {
-                  setDirty(true);
-                  setNameEn(event.target.value);
-                }}
+                {...register("nameEn", { onChange: () => setDirty(true) })}
               />
             </Field>
           </div>
@@ -270,14 +265,12 @@ export function PlanEditor({ plan }: { plan: PlanDto | null }) {
                 key={row.moduleCode}
                 className="flex items-center gap-3 rounded-md border border-border p-3"
               >
-                <input
+                <Checkbox
                   id={`plan-module-${row.moduleCode}`}
-                  type="checkbox"
                   checked={row.included}
-                  onChange={(event) =>
-                    updateModule(row.moduleCode, { included: event.target.checked })
+                  onCheckedChange={(checked) =>
+                    updateModule(row.moduleCode, { included: checked })
                   }
-                  className="size-4 accent-[var(--color-steel-700)]"
                 />
                 <label htmlFor={`plan-module-${row.moduleCode}`} className="text-ui">
                   {locale === "ar" ? row.nameAr : row.nameEn}

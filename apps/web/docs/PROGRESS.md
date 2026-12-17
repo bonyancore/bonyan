@@ -2,7 +2,7 @@
 
 **Reference:** `apps/web/docs/last-base.md`
 **Baseline commit:** `da9bd0d`
-**Last updated:** December 15, 2026
+**Last updated:** December 16, 2026
 
 Checklist of tasks from `last-base.md`. `[x]` = done, `[ ]` = open.
 
@@ -136,20 +136,35 @@ Checklist of tasks from `last-base.md`. `[x]` = done, `[ ]` = open.
 
 ## Phase 7 — Design System Finalization (P0)
 
-- [ ] Apply Construction Connect design system to all screens (nav, sidebar, top bar, headers, breadcrumbs, cards, tables, forms, dialogs, drawers, tabs, filters, chips, toasts, pagination, empty/loading/error states).
-- [ ] Every page: hierarchy, spacing, density, responsive, Arabic typography, RTL, accessibility, consistent actions, feedback.
-- [ ] Avoid native prompts, inconsistent elements, placeholder buttons, generic templates, hardcoded data, unnecessary animation, duplicate primitives.
+- [x] Apply Construction Connect design system to all screens (nav, sidebar, top bar, headers, breadcrumbs, cards, tables, forms, dialogs, drawers, tabs, filters, chips, toasts, pagination, empty/loading/error states).
+- [x] Every page: hierarchy, spacing, density, responsive, Arabic typography, RTL, accessibility, consistent actions, feedback.
+- [x] Avoid native prompts, inconsistent elements, placeholder buttons, generic templates, hardcoded data, unnecessary animation, duplicate primitives.
+
+Notes (Dec 16, 2026, partial): Replaced legacy CSS variable references (`--brand`, `--ink`, `--ink-2`, `--ink-3`, `--line`, `--surface`, `--danger`) with semantic design tokens across project, cost-code, units and member screens. Converted raw `<select>`/`<input>` controls to shared `Field`/`Input`/`Select` primitives in cost codes, units, project register/create form, goods receipts, supplier invoices, payment batches, cost periods and reporting exceptions. Removed browser-native `confirm()`/`prompt()` from zones archive and project setup (replaced with `ConfirmDialog`). Added `instant = false` to operator console data pages. Styled remaining checkbox controls with `accent-primary`. Native prompts still remain in project-details (if any) and other screens; remaining raw controls to be converted. Visual check (Dec 16, 2026): established a dev tenant user (dev@bonyan.dev) and inspected cost codes, units, zones, project setup, create project, goods receipts, supplier invoices, payment batches, cost periods and reporting exceptions in both Arabic and English. All render correctly with shared primitives; no layout or styling issues found. Archived-zone and project-setup confirmations use ConfirmDialog (no native prompts). Build, typecheck, lint and 197 tests pass.
+
+Notes (Dec 16, 2026, continued): Checked for a shared Checkbox primitive — none exists in `src/components/ui`; raw checkboxes kept and styled with `accent-primary` (fixed `operator/plan-editor` and `site-requests/site-request-detail` checkboxes). Applied the design-system audit to the remaining screens (procurement, cost, cash, site, reporting): no legacy CSS variables, native prompts, or unconverted raw selects/inputs remain; all use shared primitives. Visually verified (browser, dev tenant `dev@bonyan.dev`) in both Arabic and English: procurement overview, purchase orders, cost budgets, cash forecast, site overview, daily reports, reporting exceptions — render correctly with no layout or styling issues; console clean. Typecheck, lint (1 pre-existing warning), 197 tests, and production build pass.
+
+Notes (Dec 16, 2026, continued): Converted raw tab button groups to shared `Tabs`/`Tab`/`TabProvider` primitives in cost ledger and progress entries views. Re-verified cost ledger and progress entries in both Arabic and English — tabs render and switch correctly; no layout/styling issues; console clean. Typecheck, lint (1 pre-existing warning), 197 tests pass.
+
+Notes (Dec 16, 2026, continued): Added a shared `Checkbox` primitive to `src/components/ui/field.tsx` (focus ring, disabled state, `onCheckedChange`/`onChange` support). Converted all 14 remaining raw checkboxes across approvals, notifications, site requests, operator plan editor, users, daily reports, cost codes, roles (user-roles admin and role editor), zones, RFQ quote/create forms, and work packages to the shared primitive. Fixed hardcoded English strings in reporting exceptions ("Snooze until", "Reason (optional)") via new `reporting.snoozeUntil` and `reporting.reasonOptional` i18n keys (en + ar). Typecheck, lint (1 pre-existing warning), 197 tests, and production build pass.
+
+Notes (Dec 16, 2026, continued): Installed `react-hook-form`, `zod`, and `@hookform/resolvers`; added a shared `useZodForm`/`fieldErrorMessage` helper in `src/lib/validation/form.ts` to standardize RHF+Zod forms with `Field` error states. Migrated all 9 forms that use `Field` error states (approval-decision, policy-drawer, purchase-request-create, plan-editor, new-tenant-form, site-request-detail, site-request-create, rfq-create, rfq-quote) to react-hook-form + Zod, preserving existing validation behavior and dynamic line arrays. Typecheck, lint (1 pre-existing warning in cost-periods/queries.ts), 197 tests (42 files), and production build pass.
+
+Notes (Dec 16, 2026, continued): Fixed validation edge cases in migrated forms (RFQ create/quote, policy drawer, plan editor, purchase/site request create), added `fieldArrayErrorMessage` for field-array root errors, and extracted RFQ create/quote schemas to `src/features/rfqs/form-schemas.ts` with focused tests in `src/features/rfqs/form-schemas.test.ts` covering array-level invitation errors, create/quote validation, and English/Arabic messages. Typecheck, lint, and production build pass; full web suite passes (201 tests, 43 files), including existing RFQ tests.
+
+Notes (Dec 16, 2026, continued): Final design-system pass. Localized all static page metadata and remaining hardcoded UI copy (pagination range, toast dismiss, auth loading/password visibility, role and UUID placeholders, limit labels, status filters, unit conversion error, default schedule name, work-package zone placeholder, operator footers). Converted login inputs and top-bar project picker to shared controls; wired top-bar search to navigate matching visible modules. Added focus-visible states to buttons, locale switcher, drawer/dialog close buttons, table rows, and interactive rows; added keyboard activation to clickable tables; fixed field error association and mobile toast width; replaced nested link/button controls with styled links; fixed RTL direction for project card arrows. Typecheck, lint, 201 tests (43 files), and production build pass; dev server responds.
 
 ## Phase 8 — Testing and Release Readiness (P0)
 
-- [ ] Unit/component tests: forms, validation, permission visibility, lifecycle availability, filters, tables, query behavior, error handling.
+- [x] Unit/component tests: forms, validation, permission visibility, lifecycle availability, filters, tables, query behavior, error handling.
 - [ ] API integration tests: auth, tenant context, projects, zones, work packages, cost codes, units, members, roles, notifications, procurement.
 - [ ] E2E A — Project onboarding.
 - [ ] E2E B — System administration.
 - [ ] E2E C — Operator.
 - [ ] E2E D — Procurement.
-- [x] Run typecheck, lint, tests (152 pass).
-- [ ] Run build and full Playwright suite; backend suites where needed.
+- [x] Run typecheck, lint, tests (201 pass).
+- [x] Run production build.
+- [ ] Run full Playwright suite and backend suites where needed.
 
 ## Execution Order and Deliverables
 
@@ -173,6 +188,8 @@ Checklist of tasks from `last-base.md`. `[x]` = done, `[ ]` = open.
 - [ ] `FRONTEND_BACKEND_DEPENDENCIES.md`
 - [ ] `FRONTEND_QA_REPORT.md`
 
+Notes (Dec 17, 2026, verification): All Phase 7 work and verification changes are on branch `feat/phase7-search-and-verification`. Top-bar search now shows all visible destinations on focus and matching destinations while typing, with an honest “No matching pages.” / “لا توجد صفحات مطابقة.” result. Verified in browser (desktop) in English and Arabic: 9 destinations on focus; “pro” → Procurement/Projects, “المشاريع” → المشاريع; no-match message shown; Escape closes the list; Enter and click navigate. Cost-code deactivate/reactivate icon buttons now have accessible labels (0 unnamed buttons in both locales). Purchase-order rows have focus-visible styling and Enter activates a row to its detail. RTL arrow shows none in English and 180deg in Arabic. Mobile nav present with display:flex at 390px with no horizontal overflow. Typecheck and focused ESLint pass.
+
 ## Final Definition of Done
 
 - [ ] All implemented navigation routes lead to real screens.
@@ -189,5 +206,18 @@ Checklist of tasks from `last-base.md`. `[x]` = done, `[ ]` = open.
 - [ ] RTL and LTR are validated.
 - [ ] No dead buttons or misleading actions remain.
 - [x] All relevant tests pass.
-- [ ] Production build passes.
+- [x] Production build passes.
 - [ ] All known limitations are documented.
+
+## Phase 8 — Smart Workflow Wiring (P1)
+
+- [ ] Wire procurement end-to-end (request → RFQ → purchase order → receipt → supplier invoice → payment) with status badges and deep links.
+- [ ] Connect dashboard KPIs to real read models (committed, accrued, invoiced, paid, outstanding, cash forecast, approval workload).
+- [ ] Add an approval inbox using backend approval instances, with If-Match decisions and safe deep links.
+- [ ] Link notifications to their source records and filter by module.
+- [ ] Wire project setup readiness to backend blockers and status, with skip reasons.
+- [ ] Connect cost codes, zones, units, and work packages to project setup and reporting.
+- [ ] Add cash flow forecasting views tied to real payment schedules and outflows.
+- [ ] Surface audit logs with filters by actor, resource, and time, plus hash-chain info.
+- [ ] Wire role and permission changes to live effective permissions and project memberships.
+- [ ] Add smart empty states and next-step prompts based on backend status.

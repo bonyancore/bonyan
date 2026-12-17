@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Drawer } from "@/components/ui/drawer";
-import { Field, Input, Select, Switch, Textarea } from "@/components/ui/field";
+import { Checkbox, Field, Input, Select, Switch, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
@@ -329,6 +329,7 @@ function RoleEditorContent({
       {tab === "permissions" ? (
         <div className="space-y-4">
           <Input
+            aria-label={t("searchPermissions")}
             placeholder={t("searchPermissions")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -353,12 +354,11 @@ function RoleEditorContent({
                         className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5"
                       >
                         <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
-                          <input
-                            type="checkbox"
+                          <Checkbox
+                            className="mt-1"
                             checked={checked}
                             disabled={!editable || planBlocked}
                             onChange={() => togglePermission(perm.code)}
-                            className="mt-1 size-4 accent-primary"
                           />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
@@ -391,8 +391,8 @@ function RoleEditorContent({
                             }
                             className="h-8 w-36 text-caption"
                           >
-                            <option value="all">all</option>
-                            <option value="no_costs">no_costs</option>
+                            <option value="all">{t("fieldScopeAll")}</option>
+                            <option value="no_costs">{t("fieldScopeNoCosts")}</option>
                           </Select>
                         ) : null}
                       </div>
@@ -435,6 +435,7 @@ function RoleEditorContent({
                   className="grid grid-cols-1 gap-2 rounded-md border border-border p-3 sm:grid-cols-4"
                 >
                   <Input
+                    aria-label={t("limitRecordType")}
                     value={lim.recordType}
                     disabled={!editable}
                     onChange={(e) =>
@@ -444,9 +445,10 @@ function RoleEditorContent({
                         ),
                       )
                     }
-                    placeholder="purchase_order"
+                    placeholder={t("limitRecordPlaceholder")}
                   />
                   <Input
+                    aria-label={t("limitMaxAmount")}
                     type="number"
                     className="num"
                     value={String(lim.maxAmount ?? 0)}
@@ -462,6 +464,7 @@ function RoleEditorContent({
                     }
                   />
                   <Input
+                    aria-label={t("limitCurrency")}
                     value={lim.currency}
                     disabled={!editable}
                     onChange={(e) =>

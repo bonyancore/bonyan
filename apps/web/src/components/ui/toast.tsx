@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,7 @@ const TONE_CLASSES: Record<ToastTone, string> = {
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("common");
   const [items, setItems] = React.useState<ToastItem[]>([]);
 
   const dismiss = React.useCallback((id: string) => {
@@ -50,7 +52,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ push, dismiss }}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 end-4 z-[60] flex w-full max-w-sm flex-col gap-2">
+      <div className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col gap-2 sm:inset-x-auto sm:end-4 sm:w-full sm:max-w-sm">
         {items.map((item) => {
           const isAlert = item.tone === "danger" || item.tone === "warn";
           return (
@@ -65,8 +67,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <span>{item.message}</span>
               <button
                 type="button"
+                aria-label={t("dismissNotification")}
                 onClick={() => dismiss(item.id)}
-                className="rounded p-1 opacity-75 hover:opacity-100"
+                className="rounded p-1 opacity-75 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
               >
                 <X className="size-4" aria-hidden />
               </button>

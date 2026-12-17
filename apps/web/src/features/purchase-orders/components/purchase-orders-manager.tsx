@@ -202,7 +202,7 @@ export function PurchaseOrdersManager() {
                     return (
                       <tr
                         key={order.id}
-                        className="cursor-pointer border-b border-border last:border-0 hover:bg-hover"
+                        className="cursor-pointer border-b border-border last:border-0 hover:bg-hover focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                         onClick={() => openOrder(order)}
                         tabIndex={0}
                         onKeyDown={(event) => {

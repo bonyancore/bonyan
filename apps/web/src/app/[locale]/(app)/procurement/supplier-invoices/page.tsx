@@ -5,7 +5,10 @@ import { ProcurementNav } from "@/features/purchase-orders/components/procuremen
 import { SupplierInvoicesList } from "@/features/supplier-invoices/supplier-invoices-list";
 
 export const instant = false;
-export const metadata: Metadata = { title: "Supplier Invoices" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("procurementHome");
+  return { title: t("supplierInvoicesTitle") };
+}
 
 export default async function SupplierInvoicesPage() {
   const t = await getTranslations("procurementHome");

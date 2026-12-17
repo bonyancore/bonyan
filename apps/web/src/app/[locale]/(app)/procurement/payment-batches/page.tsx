@@ -5,7 +5,10 @@ import { ProcurementNav } from "@/features/purchase-orders/components/procuremen
 import { PaymentBatchesList } from "@/features/payment-batches/payment-batches-list";
 
 export const instant = false;
-export const metadata: Metadata = { title: "Payment Batches" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("procurementHome");
+  return { title: t("paymentBatchesTitle") };
+}
 
 export default async function PaymentBatchesPage() {
   const t = await getTranslations("procurementHome");

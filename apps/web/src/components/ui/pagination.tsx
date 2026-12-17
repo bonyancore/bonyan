@@ -29,7 +29,7 @@ export function Pagination({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 text-caption text-muted-foreground">
       <span>
-        {from}-{to} of {totalCount}
+        {from}–{to} {tCommon("of")} {totalCount}
       </span>
       <div className="flex items-center gap-2">
         {onPageSizeChange ? (
@@ -47,6 +47,7 @@ export function Pagination({
           </Select>
         ) : null}
         <Button
+          type="button"
           size="sm"
           variant="outline"
           disabled={page <= 1}
@@ -58,6 +59,7 @@ export function Pagination({
           {tCommon("page")} {page} {tCommon("of")} {totalPages}
         </span>
         <Button
+          type="button"
           size="sm"
           variant="outline"
           disabled={page >= totalPages}

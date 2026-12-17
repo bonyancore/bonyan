@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api/client";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { getSafeRedirectPath } from "@/lib/security/safe-redirect";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
 import { BrandMark, RichText } from "@/components/marketing/BrandMark";
@@ -152,7 +153,7 @@ function LoginContent() {
                   className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                   aria-hidden="true"
                 />
-                <input
+                <Input
                   id="login-email"
                   type="email"
                   autoComplete="email"
@@ -160,7 +161,7 @@ function LoginContent() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t("emailPlaceholder")}
-                  className="w-full rounded-md border border-border bg-white py-2.5 ps-9 pe-3 text-ui text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                  className="bg-white py-2.5 ps-9 pe-3"
                 />
               </div>
             </div>
@@ -177,20 +178,20 @@ function LoginContent() {
                   className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                   aria-hidden="true"
                 />
-                <input
+                <Input
                   id="login-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-md border border-border bg-white py-2.5 ps-9 pe-9 text-ui text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                  className="bg-white py-2.5 ps-9 pe-9"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={showPassword ? t("hidePassword") : t("showPassword")}
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -215,7 +216,7 @@ function LoginContent() {
                       className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                       aria-hidden="true"
                     />
-                    <input
+                    <Input
                       id="login-mfa"
                       type="text"
                       inputMode="numeric"
@@ -223,7 +224,7 @@ function LoginContent() {
                       value={mfaCode}
                       onChange={(e) => setMfaCode(e.target.value)}
                       placeholder="000000"
-                      className="w-full rounded-md border border-border bg-background py-2.5 ps-9 pe-3 text-ui text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                      className="bg-background py-2.5 ps-9 pe-3"
                     />
                   </div>
                 </div>

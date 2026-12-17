@@ -57,8 +57,9 @@
     "project": "Project",
     "noProject": "No project",
     "selectProject": "Select project",
-    "searchPlaceholder": "Search or type a command…",
-    "searchLabel": "Search",
+    "searchPlaceholder": "Search pages…",
+    "searchLabel": "Search pages",
+    "searchNoResults": "No matching pages.",
     "code": "Code",
     "date": "Date",
     "online": "Online",
@@ -87,7 +88,10 @@
     "page": "Page",
     "of": "of",
     "pageSize": "Page size",
-    "search": "Search"
+    "search": "Search",
+    "close": "Close",
+    "dismissNotification": "Dismiss notification",
+    "status": "Status"
   },
   "tasks": {
     "unavailableTitle": "Tasks are not available yet",
@@ -208,6 +212,9 @@
     "signInButton": "Sign in",
     "signingIn": "Signing in...",
     "loginFailed": "Unable to sign in. Please check your credentials.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "loadingSession": "Loading session...",
     "sessionExpired": "Your session has expired. Please sign in again.",
     "logoutUnconfirmed": "Your session was cleared on this device, but the server could not confirm closing the session.",
     "forbiddenTitle": "Access restricted",
@@ -358,7 +365,15 @@
     "usersEmptyDescription": "Invite a user to give them access.",
     "noMatchesTitle": "No matching users",
     "noMatchesDescription": "Try a different search term.",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "userUuidPlaceholder": "User UUID",
+    "codePlaceholder": "site_accountant",
+    "limitRecordPlaceholder": "purchase_order",
+    "fieldScopeAll": "All fields",
+    "fieldScopeNoCosts": "Hide costs",
+    "limitRecordType": "Record type",
+    "limitMaxAmount": "Maximum amount",
+    "limitCurrency": "Currency"
   },
   "errors": {
     "notFoundTitle": "Page not found",
@@ -988,6 +1003,8 @@
     "edit": "Edit",
     "move": "Move",
     "usage": "Usage",
+    "deactivate": "Deactivate cost code",
+    "reactivate": "Reactivate cost code",
     "forbidden": "Forbidden",
     "title": "Cost Code Directory",
     "subtitle": "Manage cost code hierarchy",
@@ -1019,7 +1036,8 @@
     "to": "To",
     "convert": "Convert",
     "active": "Active",
-    "inactive": "Inactive"
+    "inactive": "Inactive",
+    "conversionFailed": "Conversion failed"
   },
   "projectSetup": {
     "title": "Project Setup & Readiness",
@@ -1130,7 +1148,8 @@
     "emptyDescription": "Create a work package or apply a trade template.",
     "noMatchesTitle": "No matching work packages",
     "noMatchesDescription": "Try a different search term or status.",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear filters",
+    "zoneTypesPlaceholder": "area,building"
   },
   "projectMembers": {
     "title": "Project Members",
@@ -1138,7 +1157,8 @@
     "role": "Role",
     "retry": "Retry",
     "noMembers": "No members assigned to this project yet",
-    "remove": "Remove"
+    "remove": "Remove",
+    "uuidPlaceholder": "User UUID"
   },
   "projectRegister": {
     "title": "Project Register",
@@ -1588,7 +1608,24 @@
     "attachmentKindInspection": "Inspection report",
     "uploadingEvidence": "Uploading evidence...",
     "noAttachments": "No evidence attached.",
-    "downloadEvidence": "Download"
+    "downloadEvidence": "Download",
+    "allStatuses": "All statuses",
+    "statusLabels": {
+      "Draft": "Draft",
+      "Matched": "Matched",
+      "RequiresReview": "Requires review",
+      "Disputed": "Disputed",
+      "PendingApproval": "Pending approval",
+      "Approved": "Approved",
+      "Posted": "Posted",
+      "OnHold": "On hold",
+      "Rejected": "Rejected",
+      "Cancelled": "Cancelled",
+      "Reversed": "Reversed",
+      "Released": "Released",
+      "PartlyExecuted": "Partly executed",
+      "Executed": "Executed"
+    }
   },
   "purchaseRequests": {
     "title": "Purchase requests",
@@ -1783,14 +1820,22 @@
     "approve": "Approve",
     "hold": "Hold",
     "block": "Block",
-    "subtitle": "Supplier profiles and status"
+    "subtitle": "Supplier profiles and status",
+    "allStatuses": "All statuses",
+    "statusLabels": {
+      "approved": "Approved",
+      "on_hold": "On hold",
+      "blocked": "Blocked"
+    }
   },
   "reporting": {
     "title": "Reporting Exceptions",
     "emptyTitle": "No exceptions found",
     "subtitle": "Reporting exceptions across accessible projects",
     "acknowledge": "Acknowledge",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "snoozeUntil": "Snooze until",
+    "reasonOptional": "Reason (optional)"
   },
   "rfqs": {
     "title": "Requests for Quotation",
@@ -2097,6 +2142,7 @@
   "schedule": {
     "title": "Schedule & Baselines",
     "subtitle": "Project activities, critical path calculation, and approved baselines.",
+    "defaultScheduleName": "Master Schedule",
     "permissionDenied": "You do not have permission to view the project schedule.",
     "noProjectTitle": "Select a project",
     "noProjectBody": "Choose an active project from the header to view its schedule.",

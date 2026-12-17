@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input } from "@/components/ui/field";
+import { Checkbox, Field, Input } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { PERMISSIONS, useCan } from "@/features/authorization";
@@ -245,11 +245,9 @@ export function NotificationsInbox() {
           </div>
 
           <label className="flex cursor-pointer items-center gap-2 text-caption text-muted-foreground">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={includeArchived}
-              onChange={(e) => setIncludeArchived(e.target.checked)}
-              className="size-4 accent-primary"
+              onCheckedChange={setIncludeArchived}
             />
             <span>{t("showArchived")}</span>
           </label>

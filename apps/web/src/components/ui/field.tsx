@@ -28,14 +28,18 @@ export function Field({
         : undefined
     : undefined;
 
-  const enhancedChild =
-    React.isValidElement<Record<string, unknown>>(children) && describedById
-      ? React.cloneElement(children, {
-          "aria-describedby":
-            (children.props["aria-describedby"] as string | undefined) ?? describedById,
-          ...(error ? { "aria-invalid": true } : {}),
-        })
-      : children;
+  const enhancedChild = React.isValidElement<Record<string, unknown>>(children)
+    ? React.cloneElement(children, {
+        ...(describedById
+          ? {
+              "aria-describedby":
+                (children.props["aria-describedby"] as string | undefined) ??
+                describedById,
+            }
+          : {}),
+        ...(error ? { "aria-invalid": true } : {}),
+      })
+    : children;
 
   return (
     <div className={cn("space-y-1.5", className)}>
@@ -64,6 +68,28 @@ export function Field({
 
 const CONTROL_BASE =
   "w-full rounded-md border border-input bg-card px-3 text-ui text-foreground shadow-none outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:bg-sand-200 disabled:opacity-70";
+
+export interface CheckboxProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
+  onCheckedChange?: (checked: boolean) => void;
+}
+
+export function Checkbox({ className, onCheckedChange, onChange, ...props }: CheckboxProps) {
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    onCheckedChange?.(event.target.checked);
+    onChange?.(event);
+  };
+  return (
+    <input
+      type="checkbox"
+      className={cn(
+        "size-4 shrink-0 rounded border border-input bg-card text-primary accent-primary shadow-none outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
+        className,
+      )}
+      onChange={handleChange}
+      {...props}
+    />
+  );
+}
 
 export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 

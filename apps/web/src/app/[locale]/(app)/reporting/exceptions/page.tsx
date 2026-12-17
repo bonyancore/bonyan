@@ -4,7 +4,10 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ReportingExceptionsList } from "@/features/reporting/exceptions-list";
 
 export const instant = false;
-export const metadata: Metadata = { title: "Reporting Exceptions" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("reporting");
+  return { title: t("title") };
+}
 
 export default async function ReportingExceptionsPage() {
   const t = await getTranslations("reporting");

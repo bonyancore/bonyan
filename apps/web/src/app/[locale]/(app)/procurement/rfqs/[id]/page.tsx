@@ -7,7 +7,10 @@ import { ProcurementNav } from "@/features/purchase-orders/components/procuremen
 import { RfqDetail } from "@/features/rfqs/components/rfq-detail";
 
 export const instant = false;
-export const metadata: Metadata = { title: "RFQ" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("rfqs");
+  return { title: t("detailTitle") };
+}
 
 export default async function RfqDetailPage({
   params,

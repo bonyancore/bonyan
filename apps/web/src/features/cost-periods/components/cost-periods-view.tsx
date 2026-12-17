@@ -88,10 +88,10 @@ export function CostPeriodsView() {
           <label className="text-caption text-muted-foreground" htmlFor="year-filter">
             {t("year")}
           </label>
-          <input
+          <Input
             id="year-filter"
             type="number"
-            className="h-9 w-24 rounded-md border border-border bg-background px-2 text-ui"
+            className="h-9 w-24"
             value={yearFilter}
             onChange={(e) => setYearFilter(e.target.value)}
             placeholder={t("allYears")}
@@ -168,8 +168,15 @@ export function CostPeriodsView() {
                   {periods.map((p) => (
                     <tr
                       key={p.id}
-                      className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${selectedId === p.id ? "bg-hover" : ""}`}
+                      tabIndex={0}
+                      className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover focus-visible:bg-hover ${selectedId === p.id ? "bg-hover" : ""}`}
                       onClick={() => setSelectedId(p.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setSelectedId(p.id);
+                        }
+                      }}
                     >
                       <td className="px-3 py-2">{p.year}</td>
                       <td className="px-3 py-2">{p.month}</td>

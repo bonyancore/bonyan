@@ -7,7 +7,10 @@ import { SiteNav } from "@/features/site-requests/components/site-nav";
 import { Link } from "@/i18n/navigation";
 
 export const instant = false;
-export const metadata: Metadata = { title: "Site" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("siteHome");
+  return { title: t("title") };
+}
 
 export default async function SitePage() {
   const t = await getTranslations("siteHome");

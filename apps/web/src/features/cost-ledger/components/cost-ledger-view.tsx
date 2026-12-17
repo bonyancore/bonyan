@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
+import { Tab, TabProvider, Tabs } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
@@ -106,18 +107,13 @@ export function CostLedgerView() {
       <CostNav />
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
-      <div className="flex gap-2 border-b border-border">
-        {(["summary", "entries", "unallocated"] as Tab[]).map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setTab(value)}
-            className={`px-3 py-2 text-ui ${tab === value ? "border-b-2 border-primary text-foreground" : "text-muted-foreground"}`}
-          >
-            {t(value)}
-          </button>
-        ))}
-      </div>
+      <TabProvider value={tab} onValueChange={(v) => setTab(v as Tab)}>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} label={t("title")}>
+          {(["summary", "entries", "unallocated"] as Tab[]).map((value) => (
+            <Tab key={value} value={value} label={t(value)} />
+          ))}
+        </Tabs>
+      </TabProvider>
 
       {tab === "summary" ? (
         <Card className="space-y-4 p-5">
@@ -297,8 +293,15 @@ export function CostLedgerView() {
                     {entries.map((e) => (
                       <tr
                         key={e.id}
+                        tabIndex={0}
                         onClick={() => setSelectedEntry(e)}
-                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${selectedEntry?.id === e.id ? "bg-hover" : ""}`}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            setSelectedEntry(e);
+                          }
+                        }}
+                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover focus-visible:bg-hover ${selectedEntry?.id === e.id ? "bg-hover" : ""}`}
                       >
                         <td className="px-3 py-2 text-muted-foreground">
                           {formatDateValue(e.postingDate, { locale, numerals })}

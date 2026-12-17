@@ -7,7 +7,10 @@ import { RequirePermission } from "@/features/auth/guard";
 import { PurchaseRequestDetail } from "@/features/purchase-requests/components/purchase-request-detail";
 
 export const instant = false;
-export const metadata: Metadata = { title: "Purchase Request" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("purchaseRequests");
+  return { title: t("detailTitle") };
+}
 
 export default async function PurchaseRequestDetailPage({
   params,

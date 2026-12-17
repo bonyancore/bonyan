@@ -213,8 +213,8 @@ export function RolesAdmin() {
                 {t("newRole")}
               </Dialog.Title>
               <Dialog.Close
-                aria-label={tCommon("cancel")}
-                className="rounded-md p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground"
+                aria-label={tCommon("close")}
+                className="rounded-md p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <X className="size-4" aria-hidden />
               </Dialog.Close>
@@ -228,7 +228,7 @@ export function RolesAdmin() {
                   id="role-code"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  placeholder="site_accountant"
+                  placeholder={t("codePlaceholder")}
                   required
                 />
               </Field>

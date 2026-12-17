@@ -108,7 +108,7 @@ export function DataTable<T>({
                       }
                       className={cn(
                         interactive &&
-                          "cursor-pointer transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
+                          "cursor-pointer transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                       )}
                     >
                       {columns.map((col) => (

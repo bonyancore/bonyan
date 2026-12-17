@@ -19,6 +19,16 @@ import { resolveErrorKey } from "@/lib/api/errors";
 import { listPaymentBatches, submitPaymentBatch, releasePaymentBatch, cancelPaymentBatch, type PaymentBatchSummary } from "./api";
 import { PaymentBatchCreateForm } from "./payment-batch-create-form";
 
+const BATCH_STATUSES = [
+  "Draft",
+  "PendingApproval",
+  "Approved",
+  "Released",
+  "PartlyExecuted",
+  "Executed",
+  "Cancelled",
+] as const;
+
 export function PaymentBatchesList() {
   const t = useTranslations("procurementHome");
   const tCommon = useTranslations("common");
@@ -86,6 +96,11 @@ export function PaymentBatchesList() {
     );
   }, [data, search]);
 
+  const statusLabel = (status: string) =>
+    t.has(`statusLabels.${status}` as never)
+      ? t(`statusLabels.${status}` as never)
+      : status;
+
   if (!canView) return null;
 
   const busy = submitMutation.isPending || releaseMutation.isPending;
@@ -108,14 +123,17 @@ export function PaymentBatchesList() {
           className="h-9 w-44"
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          aria-label="Status"
+          aria-label={tCommon("status")}
         >
-          <option value="">All statuses</option>
-          {["Draft","PendingApproval","Approved","Released","PartlyExecuted","Executed","Cancelled"].map((s) => (
-            <option key={s} value={s}>{s}</option>
+          <option value="">{t("allStatuses")}</option>
+          {BATCH_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {statusLabel(s)}
+            </option>
           ))}
         </Select>
         <Input
+          aria-label={tCommon("search")}
           className="h-9 max-w-xs"
           placeholder={tCommon("search")}
           value={search}
@@ -153,7 +171,7 @@ export function PaymentBatchesList() {
                   {r.batchNumber}
                 </Link>
                 <p className="text-caption text-muted-foreground">
-                  {r.status} · {r.currency} {r.totalAmount}
+                  {statusLabel(r.status)} · {r.currency} {r.totalAmount}
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">

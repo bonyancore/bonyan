@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/field";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/shell/page-header";
 import { ApiError } from "@/lib/api/client";
@@ -66,83 +67,79 @@ export function CreateProjectForm() {
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-[var(--ink)]">
+              <span className="font-medium text-foreground">
                 {msg("nameArabic")}
               </span>
-              <input
+              <Input
                 required
                 value={nameAr}
                 onChange={(e) => setNameAr(e.target.value)}
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[var(--ink)] outline-none focus:border-[var(--brand)]"
               />
             </label>
 
             <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-[var(--ink)]">
+              <span className="font-medium text-foreground">
                 {msg("nameEnglish")}
               </span>
-              <input
+              <Input
                 value={nameEn}
                 onChange={(e) => setNameEn(e.target.value)}
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[var(--ink)] outline-none focus:border-[var(--brand)]"
               />
             </label>
 
             <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-[var(--ink)]">
+              <span className="font-medium text-foreground">
                 {msg("projectType")}
               </span>
-              <select
+              <Select
                 value={projectType}
                 onChange={(e) => setProjectType(e.target.value)}
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[var(--ink)] outline-none focus:border-[var(--brand)]"
+                className="w-full"
               >
                 {PROJECT_TYPES.map((pt) => (
                   <option key={pt.value} value={pt.value}>
                     {isAr ? pt.labelAr : pt.labelEn}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
 
             <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-[var(--ink)]">
+              <span className="font-medium text-foreground">
                 {msg("contractCurrency")}
               </span>
-              <select
+              <Select
                 value={contractCurrency}
                 onChange={(e) => setContractCurrency(e.target.value)}
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[var(--ink)] outline-none focus:border-[var(--brand)]"
+                className="w-full"
               >
                 {CONTRACT_CURRENCIES.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
 
             <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-[var(--ink)]">
+              <span className="font-medium text-foreground">
                 {msg("plannedStart")}
               </span>
-              <input
+              <Input
                 type="date"
                 value={plannedStartDate}
                 onChange={(e) => setPlannedStartDate(e.target.value)}
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[var(--ink)] outline-none focus:border-[var(--brand)]"
               />
             </label>
 
             <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-[var(--ink)]">
+              <span className="font-medium text-foreground">
                 {msg("plannedEnd")}
               </span>
-              <input
+              <Input
                 type="date"
                 value={plannedEndDate}
                 onChange={(e) => setPlannedEndDate(e.target.value)}
-                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[var(--ink)] outline-none focus:border-[var(--brand)]"
               />
             </label>
           </div>

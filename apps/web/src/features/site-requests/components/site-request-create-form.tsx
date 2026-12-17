@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo } from "react";
+import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Plus, Trash2 } from "lucide-react";
@@ -17,6 +20,7 @@ import { listWorkPackages } from "@/features/work-packages/api";
 import { useProjectZones } from "@/features/zones/queries";
 import { ApiError } from "@/lib/api/client";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { fieldArrayErrorMessage } from "@/lib/validation/form";
 import { formatCurrency } from "@/lib/format";
 import {
   REQUEST_PRIORITIES,
@@ -39,14 +43,6 @@ interface DraftLine {
   unitCode: string;
   neededByDate: string;
   estimatedUnitPrice: string;
-}
-
-interface FormErrors {
-  workPackageId?: string;
-  neededByDate?: string;
-  currency?: string;
-  lines?: string;
-  lineErrors: Record<string, Partial<Record<keyof DraftLine, string>>>;
 }
 
 let lineCounter = 0;
@@ -86,15 +82,6 @@ export function SiteRequestCreateForm({
   const { activeProject } = useActiveProject();
 
   const today = todayDateOnly();
-  const [workPackageId, setWorkPackageId] = useState("");
-  const [zoneId, setZoneId] = useState("");
-  const [requestType, setRequestType] = useState<RequestType>("material");
-  const [priority, setPriority] = useState<RequestPriority>("normal");
-  const [neededByDate, setNeededByDate] = useState(today);
-  const [currencyCode, setCurrencyCode] = useState(currency || "EGP");
-  const [notes, setNotes] = useState("");
-  const [lines, setLines] = useState<DraftLine[]>([emptyLine(today)]);
-  const [errors, setErrors] = useState<FormErrors>({ lineErrors: {} });
 
   const workPackagesQuery = useQuery({
     queryKey: ["tenant", user?.tenantId ?? "anonymous", "core", "projects", projectId, "work-packages", "picker"],
@@ -135,102 +122,125 @@ export function SiteRequestCreateForm({
 
   const isAr = locale === "ar";
 
+  const schema = z.object({
+    workPackageId: z.string().min(1, t("validationWorkPackage")),
+    zoneId: z.string(),
+    requestType: z.string(),
+    priority: z.string(),
+    neededByDate: z.string().min(1, t("validationNeededBy")).refine((v) => v >= today, t("validationNeededBy")),
+    currencyCode: z.string().refine((v) => CURRENCY_PATTERN.test(v), t("validationCurrency")),
+    notes: z.string(),
+    lines: z
+      .array(
+        z.object({
+          key: z.string(),
+          costCodeId: z.string().min(1, t("validationCostCode")),
+          materialId: z.string(),
+          itemDescription: z.string(),
+          quantity: z.string().refine((v) => {
+            const n = Number(v);
+            return v.trim() !== "" && Number.isFinite(n) && n > 0;
+          }, t("validationQuantity")),
+          unitCode: z.string().min(1, t("validationUnit")),
+          neededByDate: z.string(),
+          estimatedUnitPrice: z.string().refine((v) => {
+            const n = Number(v);
+            return v.trim() !== "" && Number.isFinite(n) && n >= 0;
+          }, t("validationPrice")),
+        }).superRefine((line, ctx) => {
+          if (!line.materialId && line.itemDescription.trim().length < 3) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: t("validationItem"), path: ["itemDescription"] });
+          }
+        }),
+      )
+      .min(1, t("validationLines")),
+  }).superRefine((data, ctx) => {
+    data.lines.forEach((line, idx) => {
+      if (line.neededByDate && data.neededByDate && line.neededByDate < data.neededByDate) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: t("validationLineDate"), path: ["lines", idx, "neededByDate"] });
+      }
+    });
+  });
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+    watch,
+    setValue,
+  } = useForm<{
+    workPackageId: string;
+    zoneId: string;
+    requestType: string;
+    priority: string;
+    neededByDate: string;
+    currencyCode: string;
+    notes: string;
+    lines: DraftLine[];
+  }>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolver: zodResolver(schema as any),
+    defaultValues: {
+      workPackageId: "",
+      zoneId: "",
+      requestType: "material",
+      priority: "normal",
+      neededByDate: today,
+      currencyCode: currency || "EGP",
+      notes: "",
+      lines: [emptyLine(today)],
+    },
+  });
+
+  const { fields, append, remove } = useFieldArray({ control, name: "lines" });
+
+  const linesError = fieldArrayErrorMessage(errors, "lines");
+
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const watchedLines = watch("lines");
+  const watchedNeededByDate = watch("neededByDate");
+  const watchedCurrencyCode = watch("currencyCode");
+
   const draftTotal = useMemo(
     () =>
-      lines.reduce((sum, line) => {
+      (watchedLines ?? []).reduce((sum, line) => {
         const qty = Number(line.quantity);
         const price = Number(line.estimatedUnitPrice);
-        if (!Number.isFinite(qty) || !Number.isFinite(price)) {
-          return sum;
-        }
+        if (!Number.isFinite(qty) || !Number.isFinite(price)) return sum;
         return sum + qty * price;
       }, 0),
-    [lines],
+    [watchedLines],
   );
 
-  const updateLine = (key: string, patch: Partial<DraftLine>) => {
-    setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
-  };
-
-  const validate = (): FormErrors => {
-    const next: FormErrors = { lineErrors: {} };
-
-    if (!workPackageId) {
-      next.workPackageId = t("validationWorkPackage");
-    }
-    if (!neededByDate || neededByDate < today) {
-      next.neededByDate = t("validationNeededBy");
-    }
-    if (!CURRENCY_PATTERN.test(currencyCode)) {
-      next.currency = t("validationCurrency");
-    }
-    if (lines.length === 0) {
-      next.lines = t("validationLines");
-    }
-
-    for (const line of lines) {
-      const lineError: Partial<Record<keyof DraftLine, string>> = {};
-      if (!line.costCodeId) {
-        lineError.costCodeId = t("validationCostCode");
-      }
-      const qty = Number(line.quantity);
-      if (!line.quantity || !Number.isFinite(qty) || qty <= 0) {
-        lineError.quantity = t("validationQuantity");
-      }
-      if (!line.unitCode) {
-        lineError.unitCode = t("validationUnit");
-      }
-      const price = Number(line.estimatedUnitPrice);
-      if (line.estimatedUnitPrice === "" || !Number.isFinite(price) || price < 0) {
-        lineError.estimatedUnitPrice = t("validationPrice");
-      }
-      // A material is optional, but then the description carries the line (>= 3 chars).
-      if (!line.materialId && line.itemDescription.trim().length < 3) {
-        lineError.itemDescription = t("validationItem");
-      }
-      if (line.neededByDate && neededByDate && line.neededByDate < neededByDate) {
-        lineError.neededByDate = t("validationLineDate");
-      }
-      if (Object.keys(lineError).length > 0) {
-        next.lineErrors[line.key] = lineError;
-      }
-    }
-
-    return next;
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const validation = validate();
-    setErrors(validation);
-    if (
-      validation.workPackageId ||
-      validation.neededByDate ||
-      validation.currency ||
-      validation.lines ||
-      Object.keys(validation.lineErrors).length > 0
-    ) {
-      return;
-    }
-
+  const submit = async (data: {
+    workPackageId: string;
+    zoneId: string;
+    requestType: string;
+    priority: string;
+    neededByDate: string;
+    currencyCode: string;
+    notes: string;
+    lines: DraftLine[];
+  }) => {
     const body: CreateSiteRequestBody = {
       projectId,
-      workPackageId,
+      workPackageId: data.workPackageId,
       activityId: null,
-      zoneId: zoneId || null,
+      zoneId: data.zoneId || null,
       clientRequestId: crypto.randomUUID(),
-      neededByDate,
-      requestType,
-      priority,
-      currency: currencyCode,
-      notes: notes.trim() ? notes.trim() : null,
-      lines: lines.map((line) => ({
+      neededByDate: data.neededByDate,
+      requestType: data.requestType as RequestType,
+      priority: data.priority as RequestPriority,
+      currency: data.currencyCode,
+      notes: data.notes.trim() ? data.notes.trim() : null,
+      lines: data.lines.map((line) => ({
         costCodeId: line.costCodeId,
         materialId: line.materialId || null,
         itemDescription: line.itemDescription.trim() ? line.itemDescription.trim() : null,
         quantity: Number(line.quantity),
         unitCode: line.unitCode,
-        neededByDate: line.neededByDate || neededByDate,
+        neededByDate: line.neededByDate || data.neededByDate,
         estimatedUnitPrice: Number(line.estimatedUnitPrice),
       })),
     };
@@ -238,9 +248,7 @@ export function SiteRequestCreateForm({
     createMutation.mutate(body, {
       onSuccess: (response) => {
         const created = response.data as SiteRequest | undefined;
-        if (created) {
-          onCreated(created);
-        }
+        if (created) onCreated(created);
       },
     });
   };
@@ -254,7 +262,7 @@ export function SiteRequestCreateForm({
         : null;
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+    <form onSubmit={handleSubmit(submit)} noValidate className="space-y-6">
       <PageHeader
         title={t("createTitle")}
         subtitle={t("createSubtitle")}
@@ -267,13 +275,8 @@ export function SiteRequestCreateForm({
 
       <Card className="space-y-5 p-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="sr-work-package" label={t("workPackage")} required error={errors.workPackageId}>
-            <Select
-              id="sr-work-package"
-              value={workPackageId}
-              onChange={(event) => setWorkPackageId(event.target.value)}
-              disabled={workPackagesQuery.isLoading}
-            >
+          <Field id="sr-work-package" label={t("workPackage")} required error={errors.workPackageId?.message}>
+            <Select id="sr-work-package" {...register("workPackageId")} disabled={workPackagesQuery.isLoading}>
               <option value="">{t("selectWorkPackage")}</option>
               {workPackages.map((wp) => (
                 <option key={wp.id} value={wp.id}>
@@ -284,7 +287,7 @@ export function SiteRequestCreateForm({
           </Field>
 
           <Field id="sr-zone" label={t("zone")}>
-            <Select id="sr-zone" value={zoneId} onChange={(event) => setZoneId(event.target.value)}>
+            <Select id="sr-zone" {...register("zoneId")}>
               <option value="">{t("noZone")}</option>
               {zones.map((zone) => (
                 <option key={zone.id} value={zone.id}>
@@ -295,11 +298,7 @@ export function SiteRequestCreateForm({
           </Field>
 
           <Field id="sr-type" label={t("requestType")} required>
-            <Select
-              id="sr-type"
-              value={requestType}
-              onChange={(event) => setRequestType(event.target.value as RequestType)}
-            >
+            <Select id="sr-type" {...register("requestType")}>
               {REQUEST_TYPES.map((type) => (
                 <option key={type} value={type}>
                   {t(typeLabelKey(type))}
@@ -309,11 +308,7 @@ export function SiteRequestCreateForm({
           </Field>
 
           <Field id="sr-priority" label={t("requestPriority")} required>
-            <Select
-              id="sr-priority"
-              value={priority}
-              onChange={(event) => setPriority(event.target.value as RequestPriority)}
-            >
+            <Select id="sr-priority" {...register("priority")}>
               {REQUEST_PRIORITIES.map((value) => (
                 <option key={value} value={value}>
                   {t(priorityLabelKey(value))}
@@ -322,33 +317,21 @@ export function SiteRequestCreateForm({
             </Select>
           </Field>
 
-          <Field id="sr-needed-by" label={t("requestNeededBy")} required error={errors.neededByDate}>
-            <Input
-              id="sr-needed-by"
-              type="date"
-              min={today}
-              value={neededByDate}
-              onChange={(event) => setNeededByDate(event.target.value)}
-            />
+          <Field id="sr-needed-by" label={t("requestNeededBy")} required error={errors.neededByDate?.message}>
+            <Input id="sr-needed-by" type="date" min={today} {...register("neededByDate")} />
           </Field>
 
-          <Field id="sr-currency" label={t("currency")} required error={errors.currency}>
+          <Field id="sr-currency" label={t("currency")} required error={errors.currencyCode?.message}>
             <Input
               id="sr-currency"
-              value={currencyCode}
               maxLength={3}
-              onChange={(event) => setCurrencyCode(event.target.value.toUpperCase())}
+              {...register("currencyCode", { onChange: (event) => setValue("currencyCode", event.target.value.toUpperCase()) })}
             />
           </Field>
         </div>
 
         <Field id="sr-notes" label={t("notes")} hint={t("notesHint")}>
-          <Textarea
-            id="sr-notes"
-            value={notes}
-            maxLength={4000}
-            onChange={(event) => setNotes(event.target.value)}
-          />
+          <Textarea id="sr-notes" maxLength={4000} {...register("notes")} />
         </Field>
       </Card>
 
@@ -358,38 +341,41 @@ export function SiteRequestCreateForm({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setLines((prev) => [...prev, emptyLine(neededByDate)])}
+            type="button"
+            onClick={() => append(emptyLine(watchedNeededByDate || today))}
           >
             <Plus className="h-3.5 w-3.5" />
             {t("addLine")}
           </Button>
         </div>
 
-        {errors.lines ? (
+        {linesError ? (
           <p role="alert" className="text-caption text-danger-700">
-            {errors.lines}
+            {linesError}
           </p>
         ) : null}
 
         <div className="space-y-4">
-          {lines.map((line, index) => {
-            const lineErrors = errors.lineErrors[line.key] ?? {};
+          {fields.map((field, index) => {
+            const lineErrors = errors.lines?.[index];
+            const line = watchedLines?.[index];
             const lineTotal =
-              Number.isFinite(Number(line.quantity)) && Number.isFinite(Number(line.estimatedUnitPrice))
+              Number.isFinite(Number(line?.quantity)) && Number.isFinite(Number(line?.estimatedUnitPrice))
                 ? Number(line.quantity) * Number(line.estimatedUnitPrice)
                 : 0;
             return (
-              <Card key={line.key} className="space-y-3 p-4">
+              <Card key={field.id} className="space-y-3 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-caption font-medium text-muted-foreground">
                     {t("line")} {index + 1}
                   </span>
-                  {lines.length > 1 ? (
+                  {fields.length > 1 ? (
                     <Button
                       variant="ghost"
                       size="sm"
+                      type="button"
                       aria-label={t("removeLine")}
-                      onClick={() => setLines((prev) => prev.filter((item) => item.key !== line.key))}
+                      onClick={() => remove(index)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -397,12 +383,8 @@ export function SiteRequestCreateForm({
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field id={`${line.key}-cost-code`} label={t("costCode")} required error={lineErrors.costCodeId}>
-                    <Select
-                      id={`${line.key}-cost-code`}
-                      value={line.costCodeId}
-                      onChange={(event) => updateLine(line.key, { costCodeId: event.target.value })}
-                    >
+                  <Field id={`${field.id}-cost-code`} label={t("costCode")} required error={lineErrors?.costCodeId?.message}>
+                    <Select id={`${field.id}-cost-code`} {...register(`lines.${index}.costCodeId`)}>
                       <option value="">{t("selectCostCode")}</option>
                       {costCodes.map((code) => (
                         <option key={code.id} value={code.id}>
@@ -412,12 +394,8 @@ export function SiteRequestCreateForm({
                     </Select>
                   </Field>
 
-                  <Field id={`${line.key}-material`} label={t("material")}>
-                    <Select
-                      id={`${line.key}-material`}
-                      value={line.materialId}
-                      onChange={(event) => updateLine(line.key, { materialId: event.target.value })}
-                    >
+                  <Field id={`${field.id}-material`} label={t("material")}>
+                    <Select id={`${field.id}-material`} {...register(`lines.${index}.materialId`)}>
                       <option value="">{t("freeTextItem")}</option>
                       {materials.map((material) => (
                         <option key={material.id} value={material.id}>
@@ -427,26 +405,12 @@ export function SiteRequestCreateForm({
                     </Select>
                   </Field>
 
-                  <Field
-                    id={`${line.key}-description`}
-                    label={t("itemDescription")}
-                    hint={t("itemDescriptionHint")}
-                    error={lineErrors.itemDescription}
-                  >
-                    <Input
-                      id={`${line.key}-description`}
-                      value={line.itemDescription}
-                      maxLength={500}
-                      onChange={(event) => updateLine(line.key, { itemDescription: event.target.value })}
-                    />
+                  <Field id={`${field.id}-description`} label={t("itemDescription")} hint={t("itemDescriptionHint")} error={lineErrors?.itemDescription?.message}>
+                    <Input id={`${field.id}-description`} maxLength={500} {...register(`lines.${index}.itemDescription`)} />
                   </Field>
 
-                  <Field id={`${line.key}-unit`} label={t("unit")} required error={lineErrors.unitCode}>
-                    <Select
-                      id={`${line.key}-unit`}
-                      value={line.unitCode}
-                      onChange={(event) => updateLine(line.key, { unitCode: event.target.value })}
-                    >
+                  <Field id={`${field.id}-unit`} label={t("unit")} required error={lineErrors?.unitCode?.message}>
+                    <Select id={`${field.id}-unit`} {...register(`lines.${index}.unitCode`)}>
                       <option value="">{t("unit")}</option>
                       {units.map((unit) => (
                         <option key={unit.id} value={unit.code}>
@@ -456,54 +420,22 @@ export function SiteRequestCreateForm({
                     </Select>
                   </Field>
 
-                  <Field id={`${line.key}-quantity`} label={t("quantity")} required error={lineErrors.quantity}>
-                    <Input
-                      id={`${line.key}-quantity`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="any"
-                      value={line.quantity}
-                      onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
-                    />
+                  <Field id={`${field.id}-quantity`} label={t("quantity")} required error={lineErrors?.quantity?.message}>
+                    <Input id={`${field.id}-quantity`} type="number" inputMode="decimal" min="0" step="any" {...register(`lines.${index}.quantity`)} />
                   </Field>
 
-                  <Field
-                    id={`${line.key}-price`}
-                    label={t("unitPrice")}
-                    required
-                    error={lineErrors.estimatedUnitPrice}
-                  >
-                    <Input
-                      id={`${line.key}-price`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="any"
-                      value={line.estimatedUnitPrice}
-                      onChange={(event) => updateLine(line.key, { estimatedUnitPrice: event.target.value })}
-                    />
+                  <Field id={`${field.id}-price`} label={t("unitPrice")} required error={lineErrors?.estimatedUnitPrice?.message}>
+                    <Input id={`${field.id}-price`} type="number" inputMode="decimal" min="0" step="any" {...register(`lines.${index}.estimatedUnitPrice`)} />
                   </Field>
 
-                  <Field
-                    id={`${line.key}-needed-by`}
-                    label={t("lineNeededBy")}
-                    required
-                    error={lineErrors.neededByDate}
-                  >
-                    <Input
-                      id={`${line.key}-needed-by`}
-                      type="date"
-                      min={neededByDate || today}
-                      value={line.neededByDate}
-                      onChange={(event) => updateLine(line.key, { neededByDate: event.target.value })}
-                    />
+                  <Field id={`${field.id}-needed-by`} label={t("lineNeededBy")} required error={lineErrors?.neededByDate?.message}>
+                    <Input id={`${field.id}-needed-by`} type="date" min={watchedNeededByDate || today} {...register(`lines.${index}.neededByDate`)} />
                   </Field>
 
                   <div className="flex flex-col justify-end">
                     <span className="text-caption text-muted-foreground">{t("lineTotal")}</span>
                     <span className="text-ui font-medium text-foreground">
-                      {formatCurrency(lineTotal, currencyCode, { locale, numerals })}
+                      {formatCurrency(lineTotal, watchedCurrencyCode, { locale, numerals })}
                     </span>
                   </div>
                 </div>
@@ -515,7 +447,7 @@ export function SiteRequestCreateForm({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-caption text-muted-foreground">{t("total")}</span>
           <span className="text-h2 text-foreground">
-            {formatCurrency(draftTotal, currencyCode, { locale, numerals })}
+            {formatCurrency(draftTotal, watchedCurrencyCode, { locale, numerals })}
           </span>
         </div>
       </Card>

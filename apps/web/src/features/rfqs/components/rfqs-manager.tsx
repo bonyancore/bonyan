@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { AlertTriangle, FileSpreadsheet, Inbox, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/field";
@@ -92,11 +92,9 @@ export function RfqsManager() {
         subtitle={t("subtitle")}
         actions={
           canCreate ? (
-            <Link href="/procurement/rfqs/new">
-              <Button>
-                <Plus className="h-4 w-4" aria-hidden />
-                {t("newRfq")}
-              </Button>
+            <Link href="/procurement/rfqs/new" className={buttonVariants()}>
+              <Plus className="h-4 w-4" aria-hidden />
+              {t("newRfq")}
             </Link>
           ) : null
         }
@@ -165,8 +163,8 @@ export function RfqsManager() {
             description={t("emptyBody")}
             action={
               canCreate ? (
-                <Link href="/procurement/rfqs/new">
-                  <Button>{t("newRfq")}</Button>
+                <Link href="/procurement/rfqs/new" className={buttonVariants()}>
+                  {t("newRfq")}
                 </Link>
               ) : undefined
             }
@@ -189,8 +187,16 @@ export function RfqsManager() {
                 {items.map((rfq) => (
                   <tr
                     key={rfq.id}
-                    className="cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-hover"
+                    tabIndex={0}
+                    className="cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-hover focus-visible:bg-hover"
                     onClick={() => openRfq(rfq)}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        openRfq(rfq);
+                      }
+                    }}
                   >
                     <td className="num px-4 py-3 font-medium text-foreground">
                       {rfq.rfqNumber}

@@ -48,6 +48,11 @@ export function SuppliersList() {
   const nameOf = (s: SupplierSummary) =>
     locale === "ar" ? s.nameAr ?? s.nameEn ?? s.partyNo : s.nameEn ?? s.nameAr ?? s.partyNo;
 
+  const statusLabel = (status: string) =>
+    t.has(`statusLabels.${status}` as never)
+      ? t(`statusLabels.${status}` as never)
+      : status;
+
   return (
     <div className="space-y-4">
       {actionError ? (
@@ -59,14 +64,15 @@ export function SuppliersList() {
           className="h-9 w-40"
           value={statusFilter ?? ""}
           onChange={(e) => setStatusFilter(e.target.value || undefined)}
-          aria-label="Status"
+          aria-label={tCommon("status")}
         >
-          <option value="">All statuses</option>
-          <option value="approved">approved</option>
-          <option value="on_hold">on_hold</option>
-          <option value="blocked">blocked</option>
+          <option value="">{t("allStatuses")}</option>
+          <option value="approved">{statusLabel("approved")}</option>
+          <option value="on_hold">{statusLabel("on_hold")}</option>
+          <option value="blocked">{statusLabel("blocked")}</option>
         </Select>
         <Input
+          aria-label={tCommon("search")}
           className="h-9 max-w-xs"
           placeholder={tCommon("search")}
           value={search}
@@ -109,7 +115,7 @@ export function SuppliersList() {
                   <span className="text-caption text-muted-foreground">({s.partyNo})</span>
                 </p>
                 <p className="text-caption text-muted-foreground">
-                  {s.partyStatus} · {s.status}
+                  {s.partyStatus} · {statusLabel(s.status)}
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">

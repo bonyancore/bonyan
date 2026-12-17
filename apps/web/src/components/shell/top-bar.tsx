@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
+import { Select } from "@/components/ui/field";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { useActiveProject } from "@/features/projects/active-project";
 import type { Locale } from "@/i18n/locales";
@@ -32,13 +33,13 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
         <span className={label}>{t("project")}</span>
         {projects.length > 1 ? (
           <div className="relative flex items-center gap-1">
-            <select
+            <Select
               aria-label={t("selectProject")}
               value={activeProject?.id ?? ""}
               onChange={(e) => setActiveProjectId(e.target.value)}
               className={cn(
                 value,
-                "cursor-pointer appearance-none bg-transparent pe-5 outline-none",
+                "h-auto w-auto cursor-pointer appearance-none rounded-sm border-0 bg-transparent px-0 pe-5 shadow-none focus:border-0 focus:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               )}
             >
               {projects.map((p) => (
@@ -46,7 +47,7 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
                   {locale === "ar" ? p.nameAr : (p.nameEn ?? p.nameAr)}
                 </option>
               ))}
-            </select>
+            </Select>
             <ChevronDown
               size={14}
               aria-hidden

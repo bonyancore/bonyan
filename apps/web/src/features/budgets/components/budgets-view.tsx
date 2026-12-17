@@ -185,8 +185,15 @@ export function BudgetsView() {
                   {budgets.map((b) => (
                     <tr
                       key={b.id}
-                      className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${selectedId === b.id ? "bg-hover" : ""}`}
+                      tabIndex={0}
+                      className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover focus-visible:bg-hover ${selectedId === b.id ? "bg-hover" : ""}`}
                       onClick={() => setSelectedId(b.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setSelectedId(b.id);
+                        }
+                      }}
                     >
                       <td className="px-3 py-2">
                         {b.number ?? `v${b.version}`}

@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { FolderTree, Plus, ShieldOff, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox, Input, Select } from "@/components/ui/field";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/shell/page-header";
@@ -65,10 +66,10 @@ export function CostCodeDirectory() {
       <div key={c.id} className="space-y-1">
         <Card className="flex flex-wrap items-center justify-between gap-3 p-3">
           <div style={{ paddingInlineStart: `${depth * 16}px` }}>
-            <div className="font-medium text-[var(--ink)]">
+            <div className="font-medium text-foreground">
               {isAr ? c.nameAr : c.nameEn}
             </div>
-            <div className="text-xs text-[var(--ink-3)]">
+            <div className="text-xs text-muted-foreground">
               {c.code} ·               {c.isPostable ? t("postable") : t("parent")} · {c.isActive ? t("active") : t("inactive")}
             </div>
           </div>
@@ -111,19 +112,21 @@ export function CostCodeDirectory() {
                   <Button
                     size="sm"
                     variant="outline"
+                    aria-label={t("deactivate")}
                     onClick={() => deactivateMutation.mutate({ id: c.id, ifMatch: String(c.rowVersion) })}
                     disabled={deactivateMutation.isPending}
                   >
-                    <ShieldOff className="h-3 w-3" />
+                    <ShieldOff className="h-3 w-3" aria-hidden />
                   </Button>
                 ) : (
                   <Button
                     size="sm"
                     variant="outline"
+                    aria-label={t("reactivate")}
                     onClick={() => reactivateMutation.mutate({ id: c.id, ifMatch: String(c.rowVersion) })}
                     disabled={reactivateMutation.isPending}
                   >
-                    <ShieldCheck className="h-3 w-3" />
+                    <ShieldCheck className="h-3 w-3" aria-hidden />
                   </Button>
                 )}
               </>
@@ -153,7 +156,7 @@ export function CostCodeDirectory() {
   }
 
   if (!canView) {
-    return <div className="p-6 text-sm text-[var(--danger)]">{t("forbidden")}</div>;
+    return <div className="p-6 text-sm text-destructive">{t("forbidden")}</div>;
   }
 
   return (
@@ -167,28 +170,28 @@ export function CostCodeDirectory() {
         <Card className="p-5">
           <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-3">
             <label className="w-32 space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">{t("code")}</span>
-              <input required value={code} onChange={(e) => setCode(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3" />
+              <span className="font-medium text-foreground">{t("code")}</span>
+              <Input required value={code} onChange={(e) => setCode(e.target.value)} />
             </label>
             <label className="flex-1 min-w-[160px] space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">{t("nameArabic")}</span>
-              <input required value={nameAr} onChange={(e) => setNameAr(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3" />
+              <span className="font-medium text-foreground">{t("nameArabic")}</span>
+              <Input required value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
             </label>
             <label className="flex-1 min-w-[160px] space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">{t("nameEnglish")}</span>
-              <input required value={nameEn} onChange={(e) => setNameEn(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3" />
+              <span className="font-medium text-foreground">{t("nameEnglish")}</span>
+              <Input required value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
             </label>
             <label className="w-44 space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">{t("parent")}</span>
-              <select value={parentId} onChange={(e) => setParentId(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3">
+              <span className="font-medium text-foreground">{t("parent")}</span>
+              <Select value={parentId} onChange={(e) => setParentId(e.target.value)} className="w-full">
                 <option value="">{t("root")}</option>
                 {items.map((c) => (
                   <option key={c.id} value={c.id}>{c.code} · {isAr ? c.nameAr : c.nameEn}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={isPostable} onChange={(e) => setIsPostable(e.target.checked)} />
+              <Checkbox checked={isPostable} onCheckedChange={setIsPostable} />
               {t("postable")}
             </label>
             <Button type="submit" disabled={createMutation.isPending} className="gap-2">
@@ -210,7 +213,7 @@ export function CostCodeDirectory() {
 
       {editing ? (
         <Card className="p-5">
-          <h3 className="mb-3 text-sm font-semibold text-[var(--ink)]">{t("editCostCode")}</h3>
+          <h3 className="mb-3 text-sm font-semibold text-foreground">{t("editCostCode")}</h3>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -230,24 +233,24 @@ export function CostCodeDirectory() {
             className="flex flex-wrap items-end gap-3"
           >
             <label className="flex-1 min-w-[160px] space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">{t("nameArabic")}</span>
-              <input required value={editNameAr} onChange={(e) => setEditNameAr(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3" />
+              <span className="font-medium text-foreground">{t("nameArabic")}</span>
+              <Input required value={editNameAr} onChange={(e) => setEditNameAr(e.target.value)} />
             </label>
             <label className="flex-1 min-w-[160px] space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">{t("nameEnglish")}</span>
-              <input required value={editNameEn} onChange={(e) => setEditNameEn(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3" />
+              <span className="font-medium text-foreground">{t("nameEnglish")}</span>
+              <Input required value={editNameEn} onChange={(e) => setEditNameEn(e.target.value)} />
             </label>
             <label className="w-24 space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">{t("sort")}</span>
-              <input type="number" value={editSortOrder} onChange={(e) => setEditSortOrder(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3" />
+              <span className="font-medium text-foreground">{t("sort")}</span>
+              <Input type="number" value={editSortOrder} onChange={(e) => setEditSortOrder(e.target.value)} />
             </label>
             <label className="w-32 space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">{t("category")}</span>
-              <input value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3" />
+              <span className="font-medium text-foreground">{t("category")}</span>
+              <Input value={editCategory} onChange={(e) => setEditCategory(e.target.value)} />
             </label>
             <label className="w-32 space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">{t("unit")}</span>
-              <input value={editDefaultUnit} onChange={(e) => setEditDefaultUnit(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3" />
+              <span className="font-medium text-foreground">{t("unit")}</span>
+              <Input value={editDefaultUnit} onChange={(e) => setEditDefaultUnit(e.target.value)} />
             </label>
             <Button type="submit" disabled={updateMutation.isPending}>{t("save")}</Button>
             <Button type="button" variant="outline" onClick={() => setEditing(null)}>{t("cancel")}</Button>
@@ -257,16 +260,16 @@ export function CostCodeDirectory() {
 
       {moving ? (
         <Card className="p-5">
-          <h3 className="mb-3 text-sm font-semibold text-[var(--ink)]">{t("moveCostCode")}</h3>
+          <h3 className="mb-3 text-sm font-semibold text-foreground">{t("moveCostCode")}</h3>
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex-1 min-w-[240px] space-y-1 text-sm">
-              <span className="font-medium text-[var(--ink)]">{t("newParent")}</span>
-              <select value={moveParentId} onChange={(e) => setMoveParentId(e.target.value)} className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3">
+              <span className="font-medium text-foreground">{t("newParent")}</span>
+              <Select value={moveParentId} onChange={(e) => setMoveParentId(e.target.value)} className="w-full">
                 <option value="">{t("root")}</option>
                 {items.filter((c) => c.id !== moving.id).map((c) => (
                   <option key={c.id} value={c.id}>{c.code} · {isAr ? c.nameAr : c.nameEn}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             <Button
               onClick={async () => {
@@ -290,8 +293,8 @@ export function CostCodeDirectory() {
         <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <Card key={i} className="h-16 animate-pulse" />)}</div>
       ) : items.length === 0 ? (
         <Card className="p-8 text-center">
-          <FolderTree className="mx-auto h-8 w-8 text-[var(--ink-3)]" />
-          <p className="mt-2 text-sm text-[var(--ink-2)]">{t("noCostCodes")}</p>
+          <FolderTree className="mx-auto h-8 w-8 text-muted-foreground" />
+          <p className="mt-2 text-sm text-ink-700">{t("noCostCodes")}</p>
         </Card>
       ) : (
         <div className="space-y-2">{renderTree(null, 0)}</div>

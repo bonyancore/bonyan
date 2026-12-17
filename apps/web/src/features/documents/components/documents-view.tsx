@@ -295,8 +295,15 @@ export function DocumentsView() {
                     {items.map((doc) => (
                       <tr
                         key={doc.id}
+                        tabIndex={0}
                         onClick={() => setSelectedId(doc.id)}
-                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${selectedId === doc.id ? "bg-hover" : ""}`}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            setSelectedId(doc.id);
+                          }
+                        }}
+                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover focus-visible:bg-hover ${selectedId === doc.id ? "bg-hover" : ""}`}
                       >
                         <td className="px-3 py-2 font-medium text-foreground">
                           {locale === "ar" ? doc.titleAr : doc.titleEn || doc.titleAr}

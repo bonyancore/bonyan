@@ -7,7 +7,10 @@ import { ProcurementNav } from "@/features/purchase-orders/components/procuremen
 import { RfqCreateForm } from "@/features/rfqs/components/rfq-create-form";
 
 export const instant = false;
-export const metadata: Metadata = { title: "New RFQ" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("rfqs");
+  return { title: t("createTitle") };
+}
 
 export default async function NewRfqPage({
   searchParams,

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -26,11 +27,12 @@ export function Drawer({
   onOpenChange,
   title,
   description,
-  closeLabel = "Close",
+  closeLabel,
   size = "md",
   footer,
   children,
 }: DrawerProps) {
+  const t = useTranslations("common");
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -51,8 +53,8 @@ export function Drawer({
               ) : null}
             </div>
             <Dialog.Close
-              aria-label={closeLabel}
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              aria-label={closeLabel ?? t("close")}
+              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <X className="size-4" aria-hidden />
             </Dialog.Close>

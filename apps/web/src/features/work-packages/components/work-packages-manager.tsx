@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { StatusChip } from "@/components/ui/status-chip";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
@@ -580,11 +580,9 @@ export function WorkPackagesManager({ projectId }: { projectId: string }) {
             </Field>
           </div>
           <label className="flex items-center gap-2 text-ui text-foreground">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={isTimeRelated}
-              onChange={(e) => setIsTimeRelated(e.target.checked)}
-              className="size-4 accent-primary"
+              onCheckedChange={setIsTimeRelated}
             />
             <span>{t("timeRelated")}</span>
           </label>
@@ -629,7 +627,7 @@ export function WorkPackagesManager({ projectId }: { projectId: string }) {
               id="wp-zone-types"
               value={zoneTypes}
               onChange={(e) => setZoneTypes(e.target.value)}
-              placeholder="area,building"
+              placeholder={t("zoneTypesPlaceholder")}
             />
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -669,11 +667,9 @@ export function WorkPackagesManager({ projectId }: { projectId: string }) {
             </Field>
           </div>
           <label className="flex items-center gap-2 text-ui text-foreground">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={includeOptional}
-              onChange={(e) => setIncludeOptional(e.target.checked)}
-              className="size-4 accent-primary"
+              onCheckedChange={setIncludeOptional}
             />
             <span>{t("includeOptional")}</span>
           </label>

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { useActiveProject } from "@/features/projects/active-project";
 import { tenantQueryKey } from "@/features/tenancy";
@@ -125,8 +125,8 @@ export function PaymentBatchCreateForm({ onDone }: { onDone: () => void }) {
             ) : null}
           </div>
           <Field label={t("supplier")}>
-            <select
-              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+            <Select
+              className="h-9 w-full"
               value={p.supplierId}
               onChange={(e) => updatePayment(pIdx, { supplierId: e.target.value })}
             >
@@ -136,7 +136,7 @@ export function PaymentBatchCreateForm({ onDone }: { onDone: () => void }) {
                   {s.partyNo}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label={t("scheduledDate")}>
             <Input type="date" value={p.scheduledDate} onChange={(e) => updatePayment(pIdx, { scheduledDate: e.target.value })} />
@@ -149,8 +149,8 @@ export function PaymentBatchCreateForm({ onDone }: { onDone: () => void }) {
             <p className="text-caption font-medium text-muted-foreground">{t("allocations")}</p>
             {p.allocations.map((a, aIdx) => (
               <div key={aIdx} className="grid grid-cols-3 gap-2">
-                <select
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                <Select
+                  className="h-9 w-full"
                   value={a.invoiceId}
                   onChange={(e) => updateAllocation(pIdx, aIdx, { invoiceId: e.target.value })}
                 >
@@ -160,7 +160,7 @@ export function PaymentBatchCreateForm({ onDone }: { onDone: () => void }) {
                       {i.supplierInvoiceNumber}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <Input
                   type="number"
                   value={a.cashAmount}

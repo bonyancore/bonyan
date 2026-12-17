@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -9,7 +12,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { resolveErrorKey } from "@/lib/api/errors";
-import { validateTenantDraft, type TenantDraft } from "./forms";
+import type { TenantDraft } from "./forms";
 import { useCreateTenant, useOperatorSession, usePlans } from "./queries";
 
 const PRESETS = {
@@ -41,55 +44,78 @@ export function NewTenantForm() {
   const { data: plans = [] } = usePlans(session?.operatorId);
   const createTenant = useCreateTenant(session?.operatorId);
 
-  const [draft, setDraft] = useState<TenantDraft>(INITIAL_DRAFT);
-  const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const availablePlans = plans.filter((plan) => plan.isAvailableForNewSubscriptions);
-  const errors = submitted ? validateTenantDraft(draft) : {};
+
+  const codePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  const schema = z.object({
+    code: z
+      .string()
+      .min(1, t("errors.required"))
+      .refine((value) => codePattern.test(value.trim()), t("errors.invalid_code")),
+    nameAr: z.string(),
+    nameEn: z.string().optional(),
+    adminEmail: z
+      .string()
+      .min(1, t("errors.required"))
+      .refine((value) => emailPattern.test(value.trim()), t("errors.invalid_adminEmail")),
+    adminFullNameAr: z.string().optional(),
+    adminFullNameEn: z.string().optional(),
+    planCode: z.string().min(1, t("errors.required")),
+    baseCurrency: z.string(),
+    timeZone: z.string(),
+    defaultLocale: z.string(),
+    countryCode: z.string(),
+  }).superRefine((data, ctx) => {
+    if (!data.nameAr.trim() && !(data.nameEn ?? "").trim()) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: t("errors.nameRequired"), path: ["nameAr"] });
+    }
+  });
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    setValue,
+  } = useForm<TenantDraft>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolver: zodResolver(schema as any),
+    defaultValues: INITIAL_DRAFT,
+  });
 
   const update = <K extends keyof TenantDraft>(key: K, value: TenantDraft[K]) =>
-    setDraft((current) => ({ ...current, [key]: value }));
+    setValue(key, value as never);
 
   const applyPreset = (preset: keyof typeof PRESETS) => {
-    setDraft((current) => ({ ...current, ...PRESETS[preset] }));
+    const presetValues = PRESETS[preset];
+    (Object.keys(presetValues) as Array<keyof typeof presetValues>).forEach((key) => {
+      setValue(key as keyof TenantDraft, presetValues[key]);
+    });
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSubmitted(true);
+  const submitTenant = async (data: TenantDraft) => {
     setServerError(null);
-    if (Object.keys(validateTenantDraft(draft)).length > 0) {
-      return;
-    }
     try {
       const created = await createTenant.mutateAsync({
-        code: draft.code.trim().toLowerCase(),
-        nameAr: draft.nameAr.trim() || null,
-        nameEn: draft.nameEn.trim() || null,
-        planCode: draft.planCode,
-        adminEmail: draft.adminEmail.trim(),
-        adminFullNameAr: draft.adminFullNameAr.trim() || null,
-        adminFullNameEn: draft.adminFullNameEn.trim() || null,
-        baseCurrency: draft.baseCurrency,
-        timeZone: draft.timeZone,
-        defaultLocale: draft.defaultLocale,
-        countryCode: draft.countryCode,
+        code: data.code.trim().toLowerCase(),
+        nameAr: data.nameAr.trim() || null,
+        nameEn: (data.nameEn ?? "").trim() || null,
+        planCode: data.planCode,
+        adminEmail: data.adminEmail.trim(),
+        adminFullNameAr: data.adminFullNameAr.trim() || null,
+        adminFullNameEn: data.adminFullNameEn.trim() || null,
+        baseCurrency: data.baseCurrency,
+        timeZone: data.timeZone,
+        defaultLocale: data.defaultLocale,
+        countryCode: data.countryCode,
       });
       router.push(`/operator/tenants/${created.tenantId}?tab=provisioning`);
     } catch (error) {
       setServerError(tErrors(resolveErrorKey(error)));
     }
-  };
-
-  const fieldError = (key: keyof TenantDraft) => {
-    const code = errors[key];
-    if (!code) return undefined;
-    if (code === "required") return t("errors.required");
-    if (code === "nameRequired") return t("errors.nameRequired");
-    if (key === "code") return t("errors.invalid_code");
-    if (key === "adminEmail") return t("errors.invalid_adminEmail");
-    return t("errors.required");
   };
 
   return (
@@ -114,7 +140,7 @@ export function NewTenantForm() {
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <form onSubmit={handleSubmit} className="space-y-4 lg:col-span-2" noValidate>
+        <form onSubmit={handleSubmit(submitTenant)} className="space-y-4 lg:col-span-2" noValidate>
           {serverError ? <InfoBanner tone="danger">{serverError}</InfoBanner> : null}
 
           <Card className="space-y-4 p-6">
@@ -122,30 +148,27 @@ export function NewTenantForm() {
               <span className="num font-mono text-caption text-ink-600">01</span>
               <h2 className="text-h2 font-semibold text-foreground">{t("stepCompany")}</h2>
             </div>
-            <Field id="new-code" label={t("codeLabel")} required hint={t("codeHint")} error={fieldError("code")}>
+            <Field id="new-code" label={t("codeLabel")} required hint={t("codeHint")} error={errors.code?.message}>
               <Input
                 id="new-code"
                 className="num font-mono"
                 dir="ltr"
-                value={draft.code}
-                onChange={(event) => update("code", event.target.value)}
+                {...register("code", { onChange: (event) => update("code", event.target.value) })}
                 autoComplete="off"
               />
             </Field>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field id="new-name-ar" label={t("nameArLabel")} required error={fieldError("nameAr")}>
+              <Field id="new-name-ar" label={t("nameArLabel")} required error={errors.nameAr?.message}>
                 <Input
                   id="new-name-ar"
-                  value={draft.nameAr}
-                  onChange={(event) => update("nameAr", event.target.value)}
+                  {...register("nameAr", { onChange: (event) => update("nameAr", event.target.value) })}
                 />
               </Field>
               <Field id="new-name-en" label={t("nameEnLabel")}>
                 <Input
                   id="new-name-en"
                   dir="ltr"
-                  value={draft.nameEn}
-                  onChange={(event) => update("nameEn", event.target.value)}
+                  {...register("nameEn", { onChange: (event) => update("nameEn", event.target.value) })}
                 />
               </Field>
             </div>
@@ -160,31 +183,28 @@ export function NewTenantForm() {
               id="new-admin-email"
               label={t("adminEmailLabel")}
               required
-              error={fieldError("adminEmail")}
+              error={errors.adminEmail?.message}
             >
               <Input
                 id="new-admin-email"
                 type="email"
                 dir="ltr"
                 className="num font-mono"
-                value={draft.adminEmail}
-                onChange={(event) => update("adminEmail", event.target.value)}
+                {...register("adminEmail", { onChange: (event) => update("adminEmail", event.target.value) })}
               />
             </Field>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field id="new-admin-ar" label={t("adminNameArLabel")}>
                 <Input
                   id="new-admin-ar"
-                  value={draft.adminFullNameAr}
-                  onChange={(event) => update("adminFullNameAr", event.target.value)}
+                  {...register("adminFullNameAr", { onChange: (event) => update("adminFullNameAr", event.target.value) })}
                 />
               </Field>
               <Field id="new-admin-en" label={t("adminNameEnLabel")}>
                 <Input
                   id="new-admin-en"
                   dir="ltr"
-                  value={draft.adminFullNameEn}
-                  onChange={(event) => update("adminFullNameEn", event.target.value)}
+                  {...register("adminFullNameEn", { onChange: (event) => update("adminFullNameEn", event.target.value) })}
                 />
               </Field>
             </div>
@@ -204,11 +224,10 @@ export function NewTenantForm() {
               </Button>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field id="new-plan" label={t("planLabel")} required error={fieldError("planCode")}>
+              <Field id="new-plan" label={t("planLabel")} required error={errors.planCode?.message}>
                 <Select
                   id="new-plan"
-                  value={draft.planCode}
-                  onChange={(event) => update("planCode", event.target.value)}
+                  {...register("planCode", { onChange: (event) => update("planCode", event.target.value) })}
                 >
                   <option value="" disabled>
                     {t("planLabel")}
@@ -225,8 +244,7 @@ export function NewTenantForm() {
                   id="new-currency"
                   className="num font-mono"
                   dir="ltr"
-                  value={draft.baseCurrency}
-                  onChange={(event) => update("baseCurrency", event.target.value.toUpperCase())}
+                  {...register("baseCurrency", { onChange: (event) => update("baseCurrency", event.target.value.toUpperCase()) })}
                 />
               </Field>
               <Field id="new-timezone" label={t("timeZoneLabel")}>
@@ -234,15 +252,13 @@ export function NewTenantForm() {
                   id="new-timezone"
                   className="num font-mono"
                   dir="ltr"
-                  value={draft.timeZone}
-                  onChange={(event) => update("timeZone", event.target.value)}
+                  {...register("timeZone", { onChange: (event) => update("timeZone", event.target.value) })}
                 />
               </Field>
               <Field id="new-locale" label={t("localeLabel")}>
                 <Select
                   id="new-locale"
-                  value={draft.defaultLocale}
-                  onChange={(event) => update("defaultLocale", event.target.value)}
+                  {...register("defaultLocale", { onChange: (event) => update("defaultLocale", event.target.value) })}
                 >
                   <option value="ar">ar</option>
                   <option value="en">en</option>
@@ -253,8 +269,7 @@ export function NewTenantForm() {
                   id="new-country"
                   className="num font-mono"
                   dir="ltr"
-                  value={draft.countryCode}
-                  onChange={(event) => update("countryCode", event.target.value.toUpperCase())}
+                  {...register("countryCode", { onChange: (event) => update("countryCode", event.target.value.toUpperCase()) })}
                 />
               </Field>
             </div>

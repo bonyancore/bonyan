@@ -7,7 +7,7 @@ import { Link } from "@/i18n/navigation";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Select } from "@/components/ui/field";
+import { Checkbox, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/features/auth/store";
@@ -100,10 +100,9 @@ export function ApprovalsQueue() {
               ))}
             </Select>
             <label className="flex items-center gap-1.5 text-caption text-foreground">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={overdueOnly}
-                onChange={(e) => setOverdueOnly(e.target.checked)}
+                onCheckedChange={setOverdueOnly}
               />
               {t("overdueOnly")}
             </label>

@@ -27,7 +27,7 @@ export function LocaleSwitcher({ className }: { className?: string }) {
             aria-current={active ? "true" : undefined}
             aria-label={active ? undefined : t("switchTo", { language: LOCALES[locale].nativeName })}
             className={cn(
-              "rounded-sm px-3.5 py-1.5 text-[13.5px] font-medium text-ink-700 transition-colors",
+              "rounded-sm px-3.5 py-1.5 text-[13.5px] font-medium text-ink-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               active
                 ? "bg-white font-semibold text-foreground shadow-[0_0_0_1px_#c6c4bd]"
                 : "hover:text-foreground",

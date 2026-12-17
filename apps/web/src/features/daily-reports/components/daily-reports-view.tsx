@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Checkbox, Field, Input, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
@@ -171,8 +171,15 @@ export function DailyReportsView() {
                     {reports.map((r) => (
                       <tr
                         key={r.id}
+                        tabIndex={0}
                         onClick={() => selectReport(r)}
-                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${activeReport?.id === r.id ? "bg-hover" : ""}`}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            selectReport(r);
+                          }
+                        }}
+                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover focus-visible:bg-hover ${activeReport?.id === r.id ? "bg-hover" : ""}`}
                       >
                         <td className="num px-3 py-2 font-medium text-foreground">
                           {r.reportNo}
@@ -246,10 +253,9 @@ export function DailyReportsView() {
                         </Field>
                       </div>
                       <label className="flex items-center gap-2 text-ui">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={workStopped}
-                          onChange={(e) => setWorkStopped(e.target.checked)}
+                          onCheckedChange={setWorkStopped}
                         />
                         {t("workStopped")}
                       </label>

@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
+import { Tab, TabProvider, Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/shell/page-header";
 import { PERMISSIONS, useCan } from "@/features/authorization";
@@ -122,24 +123,14 @@ export function ProgressEntriesView() {
       <div className="space-y-4">
         {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
 
-        <div className="flex gap-2 border-b border-border">
-          <button
-            type="button"
-            onClick={() => setTab("entries")}
-            className={`px-3 py-2 text-ui ${tab === "entries" ? "border-b-2 border-primary text-foreground" : "text-muted-foreground"}`}
-          >
-            {t("tabEntries")}
-          </button>
-          {canVerify ? (
-            <button
-              type="button"
-              onClick={() => setTab("queue")}
-              className={`px-3 py-2 text-ui ${tab === "queue" ? "border-b-2 border-primary text-foreground" : "text-muted-foreground"}`}
-            >
-              {t("tabQueue")} ({(queueQuery.data ?? []).length})
-            </button>
-          ) : null}
-        </div>
+        <TabProvider value={tab} onValueChange={(v) => setTab(v as Tab)}>
+          <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} label={t("title")}>
+            <Tab value="entries" label={t("tabEntries")} />
+            {canVerify ? (
+              <Tab value="queue" label={`${t("tabQueue")} (${(queueQuery.data ?? []).length})`} />
+            ) : null}
+          </Tabs>
+        </TabProvider>
 
         {canCreate && tab === "entries" ? (
           <Card className="space-y-3 p-4">

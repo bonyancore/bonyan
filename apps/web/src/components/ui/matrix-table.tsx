@@ -81,7 +81,7 @@ export function MatrixTable<R, C extends string>({
                   tabIndex={interactive ? 0 : undefined}
                   className={cn(
                     interactive &&
-                      "cursor-pointer transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
+                      "cursor-pointer transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                   )}
                 >
                   <th

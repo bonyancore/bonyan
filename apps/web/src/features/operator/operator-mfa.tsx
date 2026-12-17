@@ -184,7 +184,7 @@ export function OperatorMfa() {
         </Card>
       </main>
 
-      <footer className="text-center text-micro text-muted-foreground">© Bonyan</footer>
+      <footer className="text-center text-micro text-muted-foreground">© {t("consoleTitle")}</footer>
     </div>
   );
 }

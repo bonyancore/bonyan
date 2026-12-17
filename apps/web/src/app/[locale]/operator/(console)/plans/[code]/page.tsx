@@ -1,3 +1,4 @@
+export const instant = false;
 import { PlanEditPage } from "@/features/operator/plan-edit-page";
 
 export default async function OperatorEditPlanPage({

@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +10,7 @@ import { AlertTriangle, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useActiveProject } from "@/features/projects/active-project";
@@ -16,12 +18,9 @@ import { usePurchaseRequest } from "@/features/purchase-requests/queries";
 import { listSuppliers, type SupplierSummary } from "@/features/suppliers/api";
 import { tenantQueryKey } from "@/features/tenancy";
 import { resolveErrorKey } from "@/lib/api/errors";
-import {
-  QUOTE_CHANNELS,
-  channelLabelKey,
-  validateCreateRfq,
-  type QuoteChannel,
-} from "../model";
+import { fieldArrayErrorMessage } from "@/lib/validation/form";
+import { createRfqSchema } from "../form-schemas";
+import { QUOTE_CHANNELS, channelLabelKey, type QuoteChannel } from "../model";
 import { useCreateRfq } from "../queries";
 
 interface SelectedLineState {
@@ -31,22 +30,13 @@ interface SelectedLineState {
   description: string;
 }
 
-interface InvitationRow {
-  supplierId: string;
-  channel: QuoteChannel;
-}
-
 function defaultDeadlineLocal(): string {
   const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function RfqCreateForm({
-  initialPurchaseRequestId = "",
-}: {
-  initialPurchaseRequestId?: string;
-}) {
+export function RfqCreateForm({ initialPurchaseRequestId = "" }: { initialPurchaseRequestId?: string }) {
   const t = useTranslations("rfqs");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
@@ -59,18 +49,8 @@ export function RfqCreateForm({
 
   const [prIdInput, setPrIdInput] = useState(initialPurchaseRequestId);
   const [loadedPrId, setLoadedPrId] = useState(initialPurchaseRequestId);
-  const [title, setTitle] = useState("");
-  const [deadlineAt, setDeadlineAt] = useState(defaultDeadlineLocal);
-  const [needByDate, setNeedByDate] = useState("");
-  const [instructions, setInstructions] = useState("");
-  const [lineOverrides, setLineOverrides] = useState<
-    Record<string, Partial<SelectedLineState>>
-  >({});
-  const [invitations, setInvitations] = useState<InvitationRow[]>([
-    { supplierId: "", channel: "email" },
-  ]);
+  const [lineOverrides, setLineOverrides] = useState<Record<string, Partial<SelectedLineState>>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
 
   const prQuery = usePurchaseRequest(loadedPrId || undefined);
   const createMutation = useCreateRfq();
@@ -111,24 +91,53 @@ export function RfqCreateForm({
       unitCode: state.unitCode,
     }));
 
-  const validation = validateCreateRfq({
-    title,
-    deadlineAt,
-    selectedLines: selectedLinesList,
-    invitations,
-  });
-
   const handleLoadPr = () => {
     const trimmed = prIdInput.trim();
     if (!trimmed) return;
     setLoadedPrId(trimmed);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitted(true);
-    setFormError(null);
+  const schema = createRfqSchema(t, {
+    hasPurchaseRequest: Boolean(prQuery.data),
+    selectedLines: selectedLinesList,
+  });
 
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<{
+    title: string;
+    deadlineAt: string;
+    needByDate: string;
+    instructions: string;
+    invitations: { supplierId: string; channel: QuoteChannel }[];
+  }>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolver: zodResolver(schema as any),
+    defaultValues: {
+      title: "",
+      deadlineAt: defaultDeadlineLocal(),
+      needByDate: "",
+      instructions: "",
+      invitations: [{ supplierId: "", channel: "email" }],
+    },
+  });
+
+  const { fields, append, remove } = useFieldArray({ control, name: "invitations" });
+
+  const linesError = fieldArrayErrorMessage(errors, "lines");
+  const invitationsError = fieldArrayErrorMessage(errors, "invitations");
+
+  const submit = async (data: {
+    title: string;
+    deadlineAt: string;
+    needByDate: string;
+    instructions: string;
+    invitations: { supplierId: string; channel: QuoteChannel }[];
+  }) => {
+    setFormError(null);
     const pr = prQuery.data;
     const projectId = pr?.projectId ?? activeProjectId;
     if (!pr || !projectId) {
@@ -136,35 +145,27 @@ export function RfqCreateForm({
       return;
     }
 
-    if (
-      validation.title ||
-      validation.deadlineAt ||
-      validation.lines ||
-      validation.invalidLine ||
-      validation.invitations
-    ) {
-      return;
-    }
-
-    const deadlineIso = new Date(deadlineAt).toISOString();
+    const deadlineIso = new Date(data.deadlineAt).toISOString();
 
     createMutation.mutate(
       {
         projectId,
         purchaseRequestId: pr.id,
-        title: title.trim(),
+        title: data.title.trim(),
         deadlineAt: deadlineIso,
-        needByDate: needByDate.trim() || null,
-        instructions: instructions.trim() || null,
+        needByDate: data.needByDate.trim() || null,
+        instructions: data.instructions.trim() || null,
         lines: selectedLinesList.map((line) => ({
           purchaseRequestLineId: line.purchaseRequestLineId,
           quantity: Number(line.quantity),
           unitCode: line.unitCode,
         })),
-        invitations: invitations.map((inv) => ({
-          supplierId: inv.supplierId,
-          channel: inv.channel,
-        })),
+        invitations: data.invitations
+          .filter((inv) => inv.supplierId)
+          .map((inv) => ({
+            supplierId: inv.supplierId,
+            channel: inv.channel,
+          })),
       },
       {
         onSuccess: (created) => {
@@ -177,7 +178,7 @@ export function RfqCreateForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit(submit)} className="space-y-4">
       {formError ? (
         <Card className="flex items-start gap-2 border-s-4 border-danger-700 p-4 text-ui text-danger-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -190,20 +191,10 @@ export function RfqCreateForm({
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-[260px] flex-1">
             <Field label={t("purchaseRequestId")} id="rfq-pr-id">
-              <Input
-                id="rfq-pr-id"
-                value={prIdInput}
-                onChange={(e) => setPrIdInput(e.target.value)}
-                placeholder={t("purchaseRequestIdPlaceholder")}
-              />
+              <Input id="rfq-pr-id" value={prIdInput} onChange={(e) => setPrIdInput(e.target.value)} placeholder={t("purchaseRequestIdPlaceholder")} />
             </Field>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleLoadPr}
-            disabled={!prIdInput.trim() || prQuery.isFetching}
-          >
+          <Button type="button" variant="outline" onClick={handleLoadPr} disabled={!prIdInput.trim() || prQuery.isFetching}>
             <Search className="h-4 w-4" aria-hidden />
             {t("loadPurchaseRequest")}
           </Button>
@@ -212,11 +203,7 @@ export function RfqCreateForm({
         {prQuery.isLoading ? (
           <div className="h-20 animate-pulse rounded-md bg-muted" />
         ) : prQuery.isError ? (
-          <EmptyState
-            icon={<AlertTriangle className="h-5 w-5" />}
-            title={t("prLoadErrorTitle")}
-            description={tErrors(resolveErrorKey(prQuery.error))}
-          />
+          <EmptyState icon={<AlertTriangle className="h-5 w-5" />} title={t("prLoadErrorTitle")} description={tErrors(resolveErrorKey(prQuery.error))} />
         ) : prQuery.data ? (
           <div className="space-y-3 rounded-md border border-border p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-ui">
@@ -228,9 +215,9 @@ export function RfqCreateForm({
               </span>
             </div>
 
-            {submitted && (validation.lines || validation.invalidLine) ? (
+            {linesError ? (
               <p className="text-caption text-danger-700" role="alert">
-                {t(validation.lines ?? validation.invalidLine ?? "validationLines")}
+                {linesError}
               </p>
             ) : null}
 
@@ -239,17 +226,13 @@ export function RfqCreateForm({
                 const state = lineSelections[line.id];
                 if (!state) return null;
                 return (
-                  <div
-                    key={line.id}
-                    className="flex flex-wrap items-center gap-3 rounded-md border border-border/60 p-3"
-                  >
-                    <input
-                      type="checkbox"
+                  <div key={line.id} className="flex flex-wrap items-center gap-3 rounded-md border border-border/60 p-3">
+                    <Checkbox
                       checked={state.included}
-                      onChange={(e) =>
+                      onCheckedChange={(checked) =>
                         setLineOverrides((prev) => ({
                           ...prev,
-                          [line.id]: { ...prev[line.id], included: e.target.checked },
+                          [line.id]: { ...prev[line.id], included: checked },
                         }))
                       }
                       aria-label={line.itemDescription}
@@ -286,88 +269,43 @@ export function RfqCreateForm({
       <Card className="space-y-4 p-5">
         <Overline>{t("rfqDetailsSection")}</Overline>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label={t("rfqTitle")}
-            id="rfq-title"
-            error={submitted && validation.title ? t(validation.title) : undefined}
-          >
-            <Input
-              id="rfq-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
+          <Field label={t("rfqTitle")} id="rfq-title" error={errors.title?.message}>
+            <Input id="rfq-title" {...register("title")} />
           </Field>
 
-          <Field
-            label={t("deadline")}
-            id="rfq-deadline"
-            error={submitted && validation.deadlineAt ? t(validation.deadlineAt) : undefined}
-          >
-            <Input
-              id="rfq-deadline"
-              type="datetime-local"
-              value={deadlineAt}
-              onChange={(e) => setDeadlineAt(e.target.value)}
-            />
+          <Field label={t("deadline")} id="rfq-deadline" error={errors.deadlineAt?.message}>
+            <Input id="rfq-deadline" type="datetime-local" {...register("deadlineAt")} />
           </Field>
 
           <Field label={t("needByDate")} id="rfq-need-by">
-            <Input
-              id="rfq-need-by"
-              type="date"
-              value={needByDate}
-              onChange={(e) => setNeedByDate(e.target.value)}
-            />
+            <Input id="rfq-need-by" type="date" {...register("needByDate")} />
           </Field>
         </div>
 
         <Field label={t("instructions")} id="rfq-instructions">
-          <Textarea
-            id="rfq-instructions"
-            rows={3}
-            value={instructions}
-            onChange={(e) => setInstructions(e.target.value)}
-          />
+          <Textarea id="rfq-instructions" rows={3} {...register("instructions")} />
         </Field>
       </Card>
 
       <Card className="space-y-4 p-5">
         <div className="flex items-center justify-between gap-2">
           <Overline>{t("invitationsSection")}</Overline>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              setInvitations((prev) => [...prev, { supplierId: "", channel: "email" }])
-            }
-          >
+          <Button type="button" variant="outline" size="sm" onClick={() => append({ supplierId: "", channel: "email" })}>
             <Plus className="h-4 w-4" aria-hidden />
             {t("addSupplierRow")}
           </Button>
         </div>
 
-        {submitted && validation.invitations ? (
+        {invitationsError ? (
           <p className="text-caption text-danger-700" role="alert">
-            {t(validation.invitations)}
+            {invitationsError}
           </p>
         ) : null}
 
         <div className="space-y-2">
-          {invitations.map((row, idx) => (
-            <div key={idx} className="flex flex-wrap items-center gap-3">
-              <Select
-                className="h-9 min-w-[220px] flex-1"
-                value={row.supplierId}
-                onChange={(e) =>
-                  setInvitations((prev) =>
-                    prev.map((item, i) =>
-                      i === idx ? { ...item, supplierId: e.target.value } : item,
-                    ),
-                  )
-                }
-                aria-label={t("supplier")}
-              >
+          {fields.map((field, idx) => (
+            <div key={field.id} className="flex flex-wrap items-center gap-3">
+              <Select className="h-9 min-w-[220px] flex-1" aria-label={t("supplier")} {...register(`invitations.${idx}.supplierId`)}>
                 <option value="">{t("selectSupplier")}</option>
                 {suppliers.map((s) => (
                   <option key={s.partyId} value={s.partyId}>
@@ -376,18 +314,7 @@ export function RfqCreateForm({
                 ))}
               </Select>
 
-              <Select
-                className="h-9 w-36"
-                value={row.channel}
-                onChange={(e) =>
-                  setInvitations((prev) =>
-                    prev.map((item, i) =>
-                      i === idx ? { ...item, channel: e.target.value as QuoteChannel } : item,
-                    ),
-                  )
-                }
-                aria-label={t("channel")}
-              >
+              <Select className="h-9 w-36" aria-label={t("channel")} {...register(`invitations.${idx}.channel`)}>
                 {QUOTE_CHANNELS.map((ch) => (
                   <option key={ch} value={ch}>
                     {t(channelLabelKey(ch))}
@@ -395,16 +322,8 @@ export function RfqCreateForm({
                 ))}
               </Select>
 
-              {invitations.length > 1 ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    setInvitations((prev) => prev.filter((_, i) => i !== idx))
-                  }
-                  aria-label={t("remove")}
-                >
+              {fields.length > 1 ? (
+                <Button type="button" variant="ghost" size="sm" onClick={() => remove(idx)} aria-label={t("remove")}>
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </Button>
               ) : null}

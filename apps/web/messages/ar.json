@@ -57,8 +57,9 @@
     "project": "المشروع",
     "noProject": "لا يوجد مشروع",
     "selectProject": "اختر مشروعاً",
-    "searchPlaceholder": "ابحث أو اكتب أمراً…",
-    "searchLabel": "بحث",
+    "searchPlaceholder": "ابحث في الصفحات…",
+    "searchLabel": "البحث في الصفحات",
+    "searchNoResults": "لا توجد صفحات مطابقة.",
     "code": "الرمز",
     "date": "التاريخ",
     "online": "متصل",
@@ -87,7 +88,10 @@
     "page": "صفحة",
     "of": "من",
     "pageSize": "حجم الصفحة",
-    "search": "بحث"
+    "search": "بحث",
+    "close": "إغلاق",
+    "dismissNotification": "إغلاق الإشعار",
+    "status": "الحالة"
   },
   "tasks": {
     "unavailableTitle": "المهام غير متاحة بعد",
@@ -208,6 +212,9 @@
     "signInButton": "تسجيل الدخول",
     "signingIn": "جاري تسجيل الدخول...",
     "loginFailed": "تعذر تسجيل الدخول. يرجى التحقق من البيانات.",
+    "showPassword": "إظهار كلمة المرور",
+    "hidePassword": "إخفاء كلمة المرور",
+    "loadingSession": "جارٍ تحميل الجلسة...",
     "sessionExpired": "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مجدداً.",
     "logoutUnconfirmed": "تم مسح جلستك على هذا الجهاز، لكن تعذّر تأكيد إغلاق الجلسة على الخادم.",
     "forbiddenTitle": "الوصول مقيد",
@@ -358,7 +365,15 @@
     "usersEmptyDescription": "ادعُ مستخدماً لمنحه الوصول.",
     "noMatchesTitle": "لا يوجد مستخدمون مطابقون",
     "noMatchesDescription": "جرّب كلمة بحث أخرى.",
-    "clearSearch": "مسح البحث"
+    "clearSearch": "مسح البحث",
+    "userUuidPlaceholder": "معرّف المستخدم (UUID)",
+    "codePlaceholder": "site_accountant",
+    "limitRecordPlaceholder": "purchase_order",
+    "fieldScopeAll": "كل الحقول",
+    "fieldScopeNoCosts": "إخفاء التكاليف",
+    "limitRecordType": "نوع السجل",
+    "limitMaxAmount": "الحد الأقصى للمبلغ",
+    "limitCurrency": "العملة"
   },
   "errors": {
     "notFoundTitle": "الصفحة غير موجودة",
@@ -988,6 +1003,8 @@
     "edit": "تعديل",
     "move": "نقل",
     "usage": "استخدام",
+    "deactivate": "تعطيل كود التكلفة",
+    "reactivate": "إعادة تفعيل كود التكلفة",
     "forbidden": "غير مصرح",
     "title": "دليل أكواد التكلفة",
     "subtitle": "إدارة هيكل أكواد التكلفة",
@@ -1019,7 +1036,8 @@
     "to": "إلى",
     "convert": "تحويل",
     "active": "نشط",
-    "inactive": "غير نشط"
+    "inactive": "غير نشط",
+    "conversionFailed": "فشل التحويل"
   },
   "projectSetup": {
     "title": "إعداد المشروع والجاهزية",
@@ -1130,7 +1148,8 @@
     "emptyDescription": "أنشئ حزمة عمل أو طبّق قالب تخصص.",
     "noMatchesTitle": "لا توجد حزم عمل مطابقة",
     "noMatchesDescription": "جرّب كلمة بحث أخرى أو حالة أخرى.",
-    "clearFilters": "مسح عوامل التصفية"
+    "clearFilters": "مسح عوامل التصفية",
+    "zoneTypesPlaceholder": "area,building"
   },
   "projectMembers": {
     "title": "أعضاء المشروع",
@@ -1138,7 +1157,8 @@
     "role": "الدور",
     "retry": "إعادة المحاولة",
     "noMembers": "لا يوجد أعضاء معيّنون لهذا المشروع بعد",
-    "remove": "إزالة"
+    "remove": "إزالة",
+    "uuidPlaceholder": "معرّف المستخدم (UUID)"
   },
   "projectRegister": {
     "title": "سجل المشاريع",
@@ -1588,7 +1608,24 @@
     "attachmentKindInspection": "تقرير فحص",
     "uploadingEvidence": "جارٍ رفع المرفق...",
     "noAttachments": "لا توجد مرفقات إثبات.",
-    "downloadEvidence": "تنزيل"
+    "downloadEvidence": "تنزيل",
+    "allStatuses": "كل الحالات",
+    "statusLabels": {
+      "Draft": "مسودة",
+      "Matched": "تمت المطابقة",
+      "RequiresReview": "يحتاج مراجعة",
+      "Disputed": "متنازع عليه",
+      "PendingApproval": "بانتظار الاعتماد",
+      "Approved": "معتمد",
+      "Posted": "مُرحّل",
+      "OnHold": "معلّق",
+      "Rejected": "مرفوض",
+      "Cancelled": "ملغى",
+      "Reversed": "معكوس",
+      "Released": "مُفرج عنه",
+      "PartlyExecuted": "منفّذ جزئياً",
+      "Executed": "منفّذ"
+    }
   },
   "purchaseRequests": {
     "title": "طلبات الشراء",
@@ -1783,14 +1820,22 @@
     "approve": "اعتماد",
     "hold": "تعليق",
     "block": "حظر",
-    "subtitle": "ملفات الموردين وحالتهم"
+    "subtitle": "ملفات الموردين وحالتهم",
+    "allStatuses": "كل الحالات",
+    "statusLabels": {
+      "approved": "معتمد",
+      "on_hold": "معلّق",
+      "blocked": "محظور"
+    }
   },
   "reporting": {
     "title": "استثناءات التقارير",
     "emptyTitle": "لا توجد استثناءات",
     "subtitle": "استثناءات التقارير عبر المشاريع المتاحة",
     "acknowledge": "إقرار",
-    "dismiss": "استبعاد"
+    "dismiss": "استبعاد",
+    "snoozeUntil": "تأجيل حتى",
+    "reasonOptional": "السبب (اختياري)"
   },
   "rfqs": {
     "title": "طلبات عروض الأسعار",
@@ -2097,6 +2142,7 @@
   "schedule": {
     "title": "الجدول الزمني والخطوط الأساسية",
     "subtitle": "أنشطة المشروع وحساب المسار الحرج والخطوط الأساسية المعتمدة.",
+    "defaultScheduleName": "الجدول الرئيسي",
     "permissionDenied": "ليست لديك صلاحية عرض الجدول الزمني للمشروع.",
     "noProjectTitle": "اختر مشروعاً",
     "noProjectBody": "اختر مشروعاً نشطاً من الشريط العلوي لعرض جدوله الزمني.",

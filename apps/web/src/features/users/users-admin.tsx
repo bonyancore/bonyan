@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input } from "@/components/ui/field";
+import { Checkbox, Field, Input } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
@@ -302,8 +302,7 @@ export function UsersAdmin() {
                   const checked = selectedRoles.includes(role.code);
                   return (
                     <label key={role.code} className="flex items-center gap-2 text-caption">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={checked}
                         onChange={() =>
                           setSelectedRoles((prev) =>

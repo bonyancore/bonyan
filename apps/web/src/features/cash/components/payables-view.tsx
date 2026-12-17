@@ -235,8 +235,16 @@ export function PayablesView() {
                     return (
                       <tr
                         key={p.id}
+                        tabIndex={0}
                         onClick={() => setSelected(p)}
-                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${selected?.id === p.id ? "bg-hover" : ""}`}
+                        onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget) return;
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            setSelected(p);
+                          }
+                        }}
+                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover focus-visible:bg-hover ${selected?.id === p.id ? "bg-hover" : ""}`}
                       >
                         <td className="px-3 py-2 text-muted-foreground">
                           <span>{formatDateValue(p.dueDate, { locale, numerals })}</span>

@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo } from "react";
+import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
@@ -18,14 +21,12 @@ import { useActiveProject } from "@/features/projects/active-project";
 import { listUnits } from "@/features/units/api";
 import { listWorkPackages } from "@/features/work-packages/api";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { fieldArrayErrorMessage } from "@/lib/validation/form";
 import type { CreatePurchaseRequestBody } from "../api";
 import {
   CURRENCY_PATTERN,
   PURCHASE_REQUEST_PRIORITIES,
-  validateDraftLine,
   type DraftLine,
-  type DraftLineErrorKey,
-  type DraftLineField,
   type PurchaseRequestPriority,
 } from "../model";
 import { useCreatePurchaseRequest } from "../queries";
@@ -60,14 +61,6 @@ export function PurchaseRequestCreateForm() {
   const { activeProject, activeProjectId } = useActiveProject();
   const projectId = activeProjectId ?? "";
 
-  const [currency, setCurrency] = useState(activeProject?.contractCurrency ?? "EGP");
-  const [priority, setPriority] = useState<PurchaseRequestPriority>("normal");
-  const [notes, setNotes] = useState("");
-  const [lines, setLines] = useState<FormLine[]>([emptyLine()]);
-  const [lineErrors, setLineErrors] = useState<Record<string, Partial<Record<DraftLineField, DraftLineErrorKey>>>>({});
-  const [formErrors, setFormErrors] = useState<{ currency?: string; lines?: string }>({});
-  const [actionError, setActionError] = useState<string | null>(null);
-
   const workPackagesQuery = useQuery({
     queryKey: ["tenant", user?.tenantId ?? "anonymous", "core", "projects", projectId, "work-packages", "picker"],
     queryFn: ({ signal }) => listWorkPackages({ projectId }, signal),
@@ -92,43 +85,74 @@ export function PurchaseRequestCreateForm() {
   );
   const units = unitsQuery.data?.data ?? [];
 
-  const updateLine = (key: string, patch: Partial<DraftLine>) => {
-    setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
-  };
+  const schema = z.object({
+    currency: z.string().refine((v) => CURRENCY_PATTERN.test(v), t("validationCurrency")),
+    priority: z.string(),
+    notes: z.string(),
+    lines: z
+      .array(
+        z.object({
+          key: z.string(),
+          workPackageId: z.string().min(1, t("validationWorkPackage")),
+          costCodeId: z.string().min(1, t("validationCostCode")),
+          itemDescription: z.string().refine((v) => v.trim().length >= 3, t("validationItem")),
+          quantity: z.string().refine((v) => {
+            const n = Number(v);
+            return v.trim() !== "" && Number.isFinite(n) && n > 0;
+          }, t("validationQuantity")),
+          unitCode: z.string().min(1, t("validationUnit")),
+          neededByDate: z.string().refine(
+            (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)),
+            t("validationNeededBy"),
+          ),
+          estimatedUnitPrice: z.string().refine((v) => {
+            if (v.trim() === "") return true;
+            const n = Number(v);
+            return Number.isFinite(n) && n >= 0;
+          }, t("validationPrice")),
+        }),
+      )
+      .min(1, t("validationLines")),
+  });
 
-  const removeLine = (key: string) => {
-    setLines((prev) => (prev.length > 1 ? prev.filter((line) => line.key !== key) : prev));
-  };
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+    setValue,
+  } = useForm<{
+    currency: string;
+    priority: string;
+    notes: string;
+    lines: FormLine[];
+  }>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolver: zodResolver(schema as any),
+    defaultValues: {
+      currency: activeProject?.contractCurrency ?? "EGP",
+      priority: "normal",
+      notes: "",
+      lines: [emptyLine()],
+    },
+  });
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setActionError(null);
+  const { fields, append, remove } = useFieldArray({ control, name: "lines" });
 
-    const nextFormErrors: { currency?: string; lines?: string } = {};
-    if (!CURRENCY_PATTERN.test(currency)) nextFormErrors.currency = t("validationCurrency");
-    if (lines.length === 0) nextFormErrors.lines = t("validationLines");
+  const linesError = fieldArrayErrorMessage(errors, "lines");
 
-    const nextLineErrors: Record<string, Partial<Record<DraftLineField, DraftLineErrorKey>>> = {};
-    for (const line of lines) {
-      const result = validateDraftLine(line);
-      if (Object.keys(result).length > 0) nextLineErrors[line.key] = result;
-    }
-    setFormErrors(nextFormErrors);
-    setLineErrors(nextLineErrors);
-    if (
-      nextFormErrors.currency ||
-      nextFormErrors.lines ||
-      Object.keys(nextLineErrors).length > 0
-    ) {
-      return;
-    }
-
+  const submit = async (data: {
+    currency: string;
+    priority: string;
+    notes: string;
+    lines: FormLine[];
+  }) => {
     const body: CreatePurchaseRequestBody = {
       projectId,
-      currency,
-      priority,
-      notes: notes.trim() ? notes.trim() : null,
-      lines: lines.map((line) => ({
+      currency: data.currency,
+      priority: data.priority as PurchaseRequestPriority,
+      notes: data.notes.trim() ? data.notes.trim() : null,
+      lines: data.lines.map((line) => ({
         workPackageId: line.workPackageId,
         costCodeId: line.costCodeId,
         materialId: null,
@@ -146,7 +170,6 @@ export function PurchaseRequestCreateForm() {
         push(t("createdOk"), "ok");
         router.push(`/procurement/purchase-requests/${created.id}`);
       },
-      onError: (error) => setActionError(tErrors(resolveErrorKey(error))),
     });
   };
 
@@ -159,10 +182,14 @@ export function PurchaseRequestCreateForm() {
     );
   }
 
+  const actionError = createMutation.error
+    ? tErrors(resolveErrorKey(createMutation.error))
+    : null;
+
   return (
     <>
       <PageHeader title={t("createTitle")} subtitle={t("createSubtitle")} />
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit(submit)} className="space-y-4" noValidate>
         {actionError ? (
           <InfoBanner tone="danger">
             <span role="alert">{actionError}</span>
@@ -171,11 +198,7 @@ export function PurchaseRequestCreateForm() {
 
         <Card className="grid gap-3 p-4 sm:grid-cols-2">
           <Field id="purchase-request-priority" label={t("priority")}>
-            <Select
-              id="purchase-request-priority"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as PurchaseRequestPriority)}
-            >
+            <Select id="purchase-request-priority" {...register("priority")}>
               {PURCHASE_REQUEST_PRIORITIES.map((value) => (
                 <option key={value} value={value}>
                   {value === "urgent" ? t("priorityUrgent") : t("priorityNormal")}
@@ -183,59 +206,44 @@ export function PurchaseRequestCreateForm() {
               ))}
             </Select>
           </Field>
-          <Field id="purchase-request-currency" label={t("currency")} required error={formErrors.currency}>
+          <Field id="purchase-request-currency" label={t("currency")} required error={errors.currency?.message}>
             <Input
               id="purchase-request-currency"
-              value={currency}
               maxLength={3}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              {...register("currency", { onChange: (e) => setValue("currency", e.target.value.toUpperCase()) })}
             />
           </Field>
           <Field id="purchase-request-notes" label={t("notes")} hint={t("notesHint")} className="sm:col-span-2">
-            <Textarea id="purchase-request-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <Textarea id="purchase-request-notes" {...register("notes")} />
           </Field>
         </Card>
 
         <Card className="space-y-4 p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-h2 text-foreground">{t("lines")}</h2>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setLines((prev) => [...prev, emptyLine()])}
-            >
+            <Button type="button" size="sm" variant="outline" onClick={() => append(emptyLine())}>
               <Plus className="h-4 w-4" aria-hidden />
               {t("addLine")}
             </Button>
           </div>
-          {lines.map((line, idx) => {
-            const errors = lineErrors[line.key] ?? {};
+          {fields.map((field, idx) => {
+            const lineErrors = errors.lines?.[idx];
             return (
-              <div key={line.key} className="space-y-3 rounded-md border border-border p-3">
+              <div key={field.id} className="space-y-3 rounded-md border border-border p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-caption font-medium text-muted-foreground">
                     {t("line")} {idx + 1}
                   </span>
-                  {lines.length > 1 ? (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => removeLine(line.key)}>
+                  {fields.length > 1 ? (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => remove(idx)}>
                       <Trash2 className="h-4 w-4" aria-hidden />
                       {t("removeLine")}
                     </Button>
                   ) : null}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field
-                    id={`line-${line.key}-wp`}
-                    label={t("workPackage")}
-                    required
-                    error={errors.workPackageId ? t(errors.workPackageId) : undefined}
-                  >
-                    <Select
-                      id={`line-${line.key}-wp`}
-                      value={line.workPackageId}
-                      onChange={(e) => updateLine(line.key, { workPackageId: e.target.value })}
-                    >
+                  <Field id={`line-${field.id}-wp`} label={t("workPackage")} required error={lineErrors?.workPackageId?.message}>
+                    <Select id={`line-${field.id}-wp`} {...register(`lines.${idx}.workPackageId`)}>
                       <option value="">{t("selectWorkPackage")}</option>
                       {workPackages.map((wp) => (
                         <option key={wp.id} value={wp.id}>
@@ -244,17 +252,8 @@ export function PurchaseRequestCreateForm() {
                       ))}
                     </Select>
                   </Field>
-                  <Field
-                    id={`line-${line.key}-cc`}
-                    label={t("costCode")}
-                    required
-                    error={errors.costCodeId ? t(errors.costCodeId) : undefined}
-                  >
-                    <Select
-                      id={`line-${line.key}-cc`}
-                      value={line.costCodeId}
-                      onChange={(e) => updateLine(line.key, { costCodeId: e.target.value })}
-                    >
+                  <Field id={`line-${field.id}-cc`} label={t("costCode")} required error={lineErrors?.costCodeId?.message}>
+                    <Select id={`line-${field.id}-cc`} {...register(`lines.${idx}.costCodeId`)}>
                       <option value="">{t("selectCostCode")}</option>
                       {costCodes.map((code) => (
                         <option key={code.id} value={code.id}>
@@ -263,46 +262,14 @@ export function PurchaseRequestCreateForm() {
                       ))}
                     </Select>
                   </Field>
-                  <Field
-                    id={`line-${line.key}-desc`}
-                    label={t("itemDescription")}
-                    required
-                    error={errors.itemDescription ? t(errors.itemDescription) : undefined}
-                    className="sm:col-span-2"
-                  >
-                    <Input
-                      id={`line-${line.key}-desc`}
-                      value={line.itemDescription}
-                      onChange={(e) => updateLine(line.key, { itemDescription: e.target.value })}
-                    />
+                  <Field id={`line-${field.id}-desc`} label={t("itemDescription")} required error={lineErrors?.itemDescription?.message} className="sm:col-span-2">
+                    <Input id={`line-${field.id}-desc`} {...register(`lines.${idx}.itemDescription`)} />
                   </Field>
-                  <Field
-                    id={`line-${line.key}-qty`}
-                    label={t("quantity")}
-                    required
-                    error={errors.quantity ? t(errors.quantity) : undefined}
-                  >
-                    <Input
-                      id={`line-${line.key}-qty`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="any"
-                      value={line.quantity}
-                      onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
-                    />
+                  <Field id={`line-${field.id}-qty`} label={t("quantity")} required error={lineErrors?.quantity?.message}>
+                    <Input id={`line-${field.id}-qty`} type="number" inputMode="decimal" min="0" step="any" {...register(`lines.${idx}.quantity`)} />
                   </Field>
-                  <Field
-                    id={`line-${line.key}-unit`}
-                    label={t("unit")}
-                    required
-                    error={errors.unitCode ? t(errors.unitCode) : undefined}
-                  >
-                    <Select
-                      id={`line-${line.key}-unit`}
-                      value={line.unitCode}
-                      onChange={(e) => updateLine(line.key, { unitCode: e.target.value })}
-                    >
+                  <Field id={`line-${field.id}-unit`} label={t("unit")} required error={lineErrors?.unitCode?.message}>
+                    <Select id={`line-${field.id}-unit`} {...register(`lines.${idx}.unitCode`)}>
                       <option value="">—</option>
                       {units.map((unit) => (
                         <option key={unit.id} value={unit.code}>
@@ -311,42 +278,19 @@ export function PurchaseRequestCreateForm() {
                       ))}
                     </Select>
                   </Field>
-                  <Field
-                    id={`line-${line.key}-date`}
-                    label={t("neededBy")}
-                    required
-                    error={errors.neededByDate ? t(errors.neededByDate) : undefined}
-                  >
-                    <Input
-                      id={`line-${line.key}-date`}
-                      type="date"
-                      value={line.neededByDate}
-                      onChange={(e) => updateLine(line.key, { neededByDate: e.target.value })}
-                    />
+                  <Field id={`line-${field.id}-date`} label={t("neededBy")} required error={lineErrors?.neededByDate?.message}>
+                    <Input id={`line-${field.id}-date`} type="date" {...register(`lines.${idx}.neededByDate`)} />
                   </Field>
-                  <Field
-                    id={`line-${line.key}-price`}
-                    label={t("unitPrice")}
-                    hint={t("unitPriceHint")}
-                    error={errors.estimatedUnitPrice ? t(errors.estimatedUnitPrice) : undefined}
-                  >
-                    <Input
-                      id={`line-${line.key}-price`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="any"
-                      value={line.estimatedUnitPrice}
-                      onChange={(e) => updateLine(line.key, { estimatedUnitPrice: e.target.value })}
-                    />
+                  <Field id={`line-${field.id}-price`} label={t("unitPrice")} hint={t("unitPriceHint")} error={lineErrors?.estimatedUnitPrice?.message}>
+                    <Input id={`line-${field.id}-price`} type="number" inputMode="decimal" min="0" step="any" {...register(`lines.${idx}.estimatedUnitPrice`)} />
                   </Field>
                 </div>
               </div>
             );
           })}
-          {formErrors.lines ? (
+          {linesError ? (
             <p role="alert" className="text-caption text-danger-700">
-              {t("validationLines")}
+              {linesError}
             </p>
           ) : null}
         </Card>
@@ -355,11 +299,7 @@ export function PurchaseRequestCreateForm() {
           <Button type="submit" disabled={createMutation.isPending}>
             {createMutation.isPending ? t("creating") : t("create")}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => router.push("/procurement")}
-          >
+          <Button type="button" variant="outline" onClick={() => router.push("/procurement")}>
             {t("backToProcurement")}
           </Button>
         </div>
