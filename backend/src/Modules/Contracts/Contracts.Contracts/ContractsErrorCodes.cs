@@ -64,6 +64,13 @@ public static class ContractsErrorCodes
     public const string CertificateDifferenceMissing = "contracts.certificate_difference_missing";
     public const string DifferenceSumMismatch = "contracts.difference_sum_mismatch";
 
+    public const string ReleaseGateNotMet = "contracts.release_gate_not_met";
+    public const string ReleaseExceedsBalance = "contracts.release_exceeds_balance";
+    public const string ReleaseStageTaken = "contracts.release_stage_taken";
+    public const string ReleaseNotApproved = "contracts.release_not_approved";
+    public const string RetentionReleaseNotFound = "contracts.retention_release_not_found";
+    public const string RetentionRuleInvalid = "contracts.retention_rule_invalid";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>(StringComparer.Ordinal)
         {
@@ -119,7 +126,13 @@ public static class ContractsErrorCodes
             [AlreadyCertified] = ("Certification has already been recorded for this application.", "تم تسجيل الاعتماد لهذا المستخلص مسبقاً."),
             [CertificateNotFound] = ("Certificate was not found.", "شهادة الاعتماد غير موجودة."),
             [CertificateDifferenceMissing] = ("Certification differences must be explained when certified figures differ from submitted figures.", "يجب شرح فروق الاعتماد عند اختلاف مبالغ العميل عن المقدم."),
-            [DifferenceSumMismatch] = ("Sum of gross-related certification differences must equal differenceGross.", "مجموع فروق الاعتماد المتعلقة بالإجمالي يجب أن يساوي فرق الإجمالي.")
+            [DifferenceSumMismatch] = ("Sum of gross-related certification differences must equal differenceGross.", "مجموع فروق الاعتماد المتعلقة بالإجمالي يجب أن يساوي فرق الإجمالي."),
+            [ReleaseGateNotMet] = ("Retention release gate conditions are not met.", "شروط الإفراج عن المحتجز غير مستوفاة."),
+            [ReleaseExceedsBalance] = ("Requested retention release exceeds the releasable balance.", "الإفراج يتجاوز المتاح."),
+            [ReleaseStageTaken] = ("An active or completed retention release already exists for this stage.", "يوجد طلب إفراج عن المحتجز لهذه المرحلة بالفعل."),
+            [ReleaseNotApproved] = ("Retention release is not approved.", "الإفراج غير معتمد."),
+            [RetentionReleaseNotFound] = ("Retention release was not found.", "طلب الإفراج عن المحتجز غير موجود."),
+            [RetentionRuleInvalid] = ("Retention release rule configuration is invalid.", "إعدادات قاعدة الإفراج عن المحتجز غير صالحة.")
         };
 
     public static string English(string code) =>

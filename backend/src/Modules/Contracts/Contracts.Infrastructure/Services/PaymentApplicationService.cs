@@ -2,6 +2,7 @@ using Construction.Contracts.Contracts;
 using Construction.Contracts.Contracts.Dtos;
 using Construction.Contracts.Core.Application;
 using Construction.Contracts.Core.Domain;
+using Construction.Contracts.Core.Domain.Calculation;
 using Construction.Contracts.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
@@ -216,8 +217,14 @@ public sealed class PaymentApplicationService(
             }
         }
 
+        var retentionEntries = await db.RetentionLedgerEntries
+            .AsNoTracking()
+            .Where(e => e.ContractId == contractId)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
         var (advanceOutstanding, retentionHeld, previousCertifiedGross) =
-            ComputeContractBalances(terms, existingApps);
+            ComputeContractBalances(terms, existingApps, retentionEntries);
 
         var pairsResult = BuildLinePairs(sheet, contract.BoqItems);
         if (pairsResult.IsFailure)
@@ -934,6 +941,33 @@ public sealed class PaymentApplicationService(
 
         db.Certificates.Add(app.Certificate!);
 
+        if (app.Certificate is { CertifiedRetention: > 0m } cert)
+        {
+            var priorEntries = await db.RetentionLedgerEntries
+                .AsNoTracking()
+                .Where(e => e.ContractId == app.ContractId)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+
+            var ledgerTotals = RetentionCalculator.ComputeLedgerTotals(priorEntries);
+            var heldRes = RetentionLedgerEntry.CreateHeld(
+                tenantContext.Current,
+                app.ContractId,
+                app.Id,
+                cert.CertifiedRetention,
+                ledgerTotals.CurrentBalance,
+                request.CertifiedDate,
+                actorId,
+                now);
+
+            if (heldRes.IsFailure)
+            {
+                return Result.Failure<CertificateDto>(heldRes.Error);
+            }
+
+            db.RetentionLedgerEntries.Add(heldRes.Value);
+        }
+
         var outbox = new EfOutboxWriter(db, tenantContext);
         outbox.Publish(
             res.Value,
@@ -1053,7 +1087,13 @@ public sealed class PaymentApplicationService(
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        var (advOut, retHeld, _) = ComputeContractBalances(terms, existingApps);
+        var retentionEntries = await db.RetentionLedgerEntries
+            .AsNoTracking()
+            .Where(e => e.ContractId == app.ContractId)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        var (advOut, retHeld, _) = ComputeContractBalances(terms, existingApps, retentionEntries);
         var pairsResult = BuildLinePairs(sheet, contract.BoqItems);
         if (pairsResult.IsFailure)
         {
@@ -1065,7 +1105,8 @@ public sealed class PaymentApplicationService(
 
     private static (decimal AdvanceOutstanding, decimal RetentionHeldToDate, decimal PreviousCertifiedGross) ComputeContractBalances(
         ContractVersion terms,
-        IReadOnlyList<PaymentApplication> priorApps)
+        IReadOnlyList<PaymentApplication> priorApps,
+        List<RetentionLedgerEntry> retentionEntries)
     {
         var initialAdvance = Math.Round(
             terms.ContractValue * (terms.AdvancePct / 100m),
@@ -1079,7 +1120,9 @@ public sealed class PaymentApplicationService(
 
         var recoveredToDate = certified.Sum(c => c.CertifiedAdvanceRecovery);
         var advanceOutstanding = Math.Max(0m, Math.Round(initialAdvance - recoveredToDate, 4, MidpointRounding.AwayFromZero));
-        var retentionHeldToDate = Math.Round(certified.Sum(c => c.CertifiedRetention), 4, MidpointRounding.AwayFromZero);
+        var retentionHeldToDate = retentionEntries.Count > 0
+            ? RetentionCalculator.ComputeLedgerTotals(retentionEntries).CurrentBalance
+            : Math.Round(certified.Sum(c => c.CertifiedRetention), 4, MidpointRounding.AwayFromZero);
         var previousCertifiedGross = Math.Round(certified.Sum(c => c.CertifiedGross), 4, MidpointRounding.AwayFromZero);
 
         return (advanceOutstanding, retentionHeldToDate, previousCertifiedGross);

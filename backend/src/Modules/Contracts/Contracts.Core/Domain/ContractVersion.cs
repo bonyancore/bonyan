@@ -14,7 +14,11 @@ public sealed class ContractVersion : ITenantScopedEntity, IAuditableEntity, ICo
     public const string DraftStatus = "draft";
     public const string SignedStatus = "signed";
 
+    private readonly List<ContractRetentionReleaseRule> _retentionReleaseRules = [];
+
     private ContractVersion() { }
+
+    public IReadOnlyCollection<ContractRetentionReleaseRule> RetentionReleaseRules => _retentionReleaseRules.AsReadOnly();
 
     public Guid Id { get; private set; }
     public TenantId TenantId { get; set; }
@@ -56,7 +60,7 @@ public sealed class ContractVersion : ITenantScopedEntity, IAuditableEntity, ICo
         Guid actorId,
         DateTimeOffset now)
     {
-        return new ContractVersion
+        var version = new ContractVersion
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -89,6 +93,8 @@ public sealed class ContractVersion : ITenantScopedEntity, IAuditableEntity, ICo
             UpdatedAt = now.UtcDateTime,
             UpdatedBy = actorId
         };
+
+        return version;
     }
 
     public static ContractVersion CreateAmendment(
@@ -100,7 +106,7 @@ public sealed class ContractVersion : ITenantScopedEntity, IAuditableEntity, ICo
         Guid actorId,
         DateTimeOffset now)
     {
-        return new ContractVersion
+        var amendment = new ContractVersion
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -133,6 +139,13 @@ public sealed class ContractVersion : ITenantScopedEntity, IAuditableEntity, ICo
             UpdatedAt = now.UtcDateTime,
             UpdatedBy = actorId
         };
+
+        foreach (var rule in baseVersion._retentionReleaseRules)
+        {
+            amendment._retentionReleaseRules.Add(rule.CloneForVersion(amendment.Id, actorId, now));
+        }
+
+        return amendment;
     }
 
     public Result UpdateDraft(UpdateContractVersionRequest request, Guid actorId, DateTimeOffset now)
@@ -183,10 +196,85 @@ public sealed class ContractVersion : ITenantScopedEntity, IAuditableEntity, ICo
         LatePenaltyCapPct = request.LatePenaltyCapPct.HasValue ? Round2(request.LatePenaltyCapPct.Value) : null;
         VoCumulativeAlertPct = Round2(request.VoCumulativeAlertPct);
         TermsJson = string.IsNullOrWhiteSpace(request.TermsJson) ? null : request.TermsJson.Trim();
+
+        if (request.RetentionReleaseRules is not null)
+        {
+            var ruleRes = ReplaceRetentionReleaseRules(request.RetentionReleaseRules, actorId, now);
+            if (ruleRes.IsFailure)
+            {
+                return ruleRes;
+            }
+        }
+
         UpdatedAt = now.UtcDateTime;
         UpdatedBy = actorId;
         RowVersion++;
         return Result.Success();
+    }
+
+    public Result ReplaceRetentionReleaseRules(
+        IReadOnlyList<RetentionReleaseRuleInput> inputs,
+        Guid actorId,
+        DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+
+        if (Status != DraftStatus)
+        {
+            return Result.Failure(Error.Conflict(
+                ContractsErrorCodes.VersionNotDraft,
+                ContractsErrorCodes.English(ContractsErrorCodes.VersionNotDraft)));
+        }
+
+        var parsedRules = new List<ContractRetentionReleaseRule>(inputs.Count);
+        var seenStages = new HashSet<RetentionReleaseStage>();
+
+        foreach (var input in inputs)
+        {
+            if (!ContractEnumExtensions.TryParseRetentionReleaseStage(input.Stage, out var stage) ||
+                !seenStages.Add(stage))
+            {
+                return Result.Failure(Error.Validation(
+                    ContractsErrorCodes.RetentionRuleInvalid,
+                    ContractsErrorCodes.English(ContractsErrorCodes.RetentionRuleInvalid)));
+            }
+
+            var created = ContractRetentionReleaseRule.Create(
+                TenantId,
+                Id,
+                stage,
+                input.ReleasePctOfHeld,
+                input.RequiresNoOpenCriticalPunch,
+                input.DlpMonthsAfter,
+                actorId,
+                now);
+
+            if (created.IsFailure)
+            {
+                return Result.Failure(created.Error);
+            }
+
+            parsedRules.Add(created.Value);
+        }
+
+        _retentionReleaseRules.Clear();
+        _retentionReleaseRules.AddRange(parsedRules);
+        return Result.Success();
+    }
+
+    public Result ValidateRetentionRulesForSign()
+    {
+        if (_retentionReleaseRules.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        var sum = _retentionReleaseRules.Sum(r => r.ReleasePctOfHeld);
+        return sum == 100m
+            ? Result.Success()
+            : Result.Failure(Error.Validation(
+                ContractsErrorCodes.RetentionRulesNot100,
+                ContractsErrorCodes.English(ContractsErrorCodes.RetentionRulesNot100)));
     }
 
     public static Result ValidateTerms(

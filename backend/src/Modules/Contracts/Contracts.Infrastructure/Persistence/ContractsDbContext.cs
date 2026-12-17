@@ -23,6 +23,10 @@ public sealed class ContractsDbContext(
     public DbSet<PaymentApplicationDeduction> PaymentApplicationDeductions => Set<PaymentApplicationDeduction>();
     public DbSet<Certificate> Certificates => Set<Certificate>();
     public DbSet<CertificateDifference> CertificateDifferences => Set<CertificateDifference>();
+    public DbSet<ContractRetentionReleaseRule> ContractRetentionReleaseRules => Set<ContractRetentionReleaseRule>();
+    public DbSet<RetentionLedgerEntry> RetentionLedgerEntries => Set<RetentionLedgerEntry>();
+    public DbSet<RetentionRelease> RetentionReleases => Set<RetentionRelease>();
+    public DbSet<CloseoutGateFact> CloseoutGateFacts => Set<CloseoutGateFact>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
