@@ -396,17 +396,32 @@ public sealed class CostPostgresFixture : IAsyncLifetime
         return copy.ConnectionString;
     }
 
-    /// <summary>Connection string for the application role pointed at the isolated database.</summary>
+    /// <summary>
+    /// Connection string for the application role pointed at the isolated database.
+    /// <c>COST_PG_APP</c> carries the RLS-enforced credentials; <c>ConnectionStrings__Default</c> is only
+    /// a fallback, and if it names an admin/superuser the tenant-isolation tests would silently stop
+    /// testing anything, so the app credentials are also accepted from it but never the admin user.
+    /// </summary>
     public NpgsqlConnectionStringBuilder AppBuilder()
     {
-        var fromEnvironment = Environment.GetEnvironmentVariable("ConnectionStrings__Default");
+        var appEnvironment = NpgsqlConnectionStringBuilder(
+            Environment.GetEnvironmentVariable("COST_PG_APP"));
+        var defaultEnvironment = Environment.GetEnvironmentVariable("ConnectionStrings__Default");
 
-        var builder = fromEnvironment is null
-            ? new NpgsqlConnectionStringBuilder(
-                "Host=127.0.0.1;Port=5432;Username=app;Password=app_dev_pw")
-            : new NpgsqlConnectionStringBuilder(fromEnvironment);
+        var builder = appEnvironment ?? new NpgsqlConnectionStringBuilder(
+            defaultEnvironment ?? "Host=127.0.0.1;Port=5432;Username=app;Password=app_dev_pw");
+
+        if (appEnvironment is null &&
+            string.Equals(builder.Username, "postgres", StringComparison.OrdinalIgnoreCase))
+        {
+            builder.Username = "app";
+            builder.Password = Environment.GetEnvironmentVariable("COST_PG_APP_PASSWORD") ?? "app_dev_pw";
+        }
 
         builder.Database = DatabaseName;
         return builder;
     }
+
+    private static NpgsqlConnectionStringBuilder? NpgsqlConnectionStringBuilder(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : new NpgsqlConnectionStringBuilder(value);
 }
