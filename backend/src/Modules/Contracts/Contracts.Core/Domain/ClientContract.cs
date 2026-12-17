@@ -122,6 +122,15 @@ public sealed class ClientContract : ITenantScopedEntity, IAuditableEntity, ICon
         };
 
         var v1 = ContractVersion.CreateInitial(tenantId, contractId, terms, actorId, now);
+        if (terms.RetentionReleaseRules is { Count: > 0 } rules)
+        {
+            var ruleRes = v1.ReplaceRetentionReleaseRules(rules, actorId, now);
+            if (ruleRes.IsFailure)
+            {
+                return Result.Failure<ClientContract>(ruleRes.Error);
+            }
+        }
+
         contract._versions.Add(v1);
         return Result.Success(contract);
     }
@@ -205,6 +214,12 @@ public sealed class ClientContract : ITenantScopedEntity, IAuditableEntity, ICon
             return Result.Failure<ContractSignedV1>(ValidationError(ContractsErrorCodes.TermsIncomplete));
         }
 
+        var rulesCheck = targetVersion.ValidateRetentionRulesForSign();
+        if (rulesCheck.IsFailure)
+        {
+            return Result.Failure<ContractSignedV1>(rulesCheck.Error);
+        }
+
         if (!IsBoqWithinTolerance(boqTotal, targetVersion.ContractValue))
         {
             if (!boqMismatchAcknowledged || string.IsNullOrWhiteSpace(boqMismatchReason))
@@ -271,6 +286,12 @@ public sealed class ClientContract : ITenantScopedEntity, IAuditableEntity, ICon
         if (targetVersion.Version <= 1 || targetVersion.Status != ContractVersion.DraftStatus)
         {
             return Result.Failure<ContractVersion>(ConflictError(ContractsErrorCodes.VersionNotDraft));
+        }
+
+        var rulesCheck = targetVersion.ValidateRetentionRulesForSign();
+        if (rulesCheck.IsFailure)
+        {
+            return Result.Failure<ContractVersion>(rulesCheck.Error);
         }
 
         foreach (var v in _versions)

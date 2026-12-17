@@ -93,6 +93,36 @@ public enum DisputeStatus
     WrittenOff = 4
 }
 
+public enum RetentionReleaseStage
+{
+    PreliminaryHandover = 1,
+    FinalHandover = 2,
+    AfterDlp = 3
+}
+
+public enum RetentionLedgerEntryType
+{
+    Held = 1,
+    Released = 2,
+    Reversal = 3
+}
+
+public enum RetentionReleaseStatus
+{
+    Requested = 1,
+    Approved = 2,
+    Invoiced = 3,
+    Collected = 4,
+    Rejected = 5,
+    Cancelled = 6
+}
+
+public enum CloseoutHandoverType
+{
+    Preliminary = 1,
+    Final = 2
+}
+
 public static class ContractEnumExtensions
 {
     public static string ToDbString(this ContractType value) => value switch
@@ -394,4 +424,104 @@ public static class ContractEnumExtensions
         TryParseDisputeStatus(raw, out var parsed)
             ? parsed
             : throw new InvalidOperationException($"Unsupported dispute status '{raw}'.");
+
+    public static string ToDbString(this RetentionReleaseStage value) => value switch
+    {
+        RetentionReleaseStage.PreliminaryHandover => "preliminary_handover",
+        RetentionReleaseStage.FinalHandover => "final_handover",
+        RetentionReleaseStage.AfterDlp => "after_dlp",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseRetentionReleaseStage(string? raw, out RetentionReleaseStage value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "preliminary_handover": value = RetentionReleaseStage.PreliminaryHandover; return true;
+            case "final_handover": value = RetentionReleaseStage.FinalHandover; return true;
+            case "after_dlp": value = RetentionReleaseStage.AfterDlp; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static RetentionReleaseStage ParseRetentionReleaseStage(string? raw) =>
+        TryParseRetentionReleaseStage(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported retention release stage '{raw}'.");
+
+    public static string ToDbString(this RetentionLedgerEntryType value) => value switch
+    {
+        RetentionLedgerEntryType.Held => "held",
+        RetentionLedgerEntryType.Released => "released",
+        RetentionLedgerEntryType.Reversal => "reversal",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseRetentionLedgerEntryType(string? raw, out RetentionLedgerEntryType value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "held": value = RetentionLedgerEntryType.Held; return true;
+            case "released": value = RetentionLedgerEntryType.Released; return true;
+            case "reversal": value = RetentionLedgerEntryType.Reversal; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static RetentionLedgerEntryType ParseRetentionLedgerEntryType(string? raw) =>
+        TryParseRetentionLedgerEntryType(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported retention ledger entry type '{raw}'.");
+
+    public static string ToDbString(this RetentionReleaseStatus value) => value switch
+    {
+        RetentionReleaseStatus.Requested => "requested",
+        RetentionReleaseStatus.Approved => "approved",
+        RetentionReleaseStatus.Invoiced => "invoiced",
+        RetentionReleaseStatus.Collected => "collected",
+        RetentionReleaseStatus.Rejected => "rejected",
+        RetentionReleaseStatus.Cancelled => "cancelled",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseRetentionReleaseStatus(string? raw, out RetentionReleaseStatus value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "requested": value = RetentionReleaseStatus.Requested; return true;
+            case "approved": value = RetentionReleaseStatus.Approved; return true;
+            case "invoiced": value = RetentionReleaseStatus.Invoiced; return true;
+            case "collected": value = RetentionReleaseStatus.Collected; return true;
+            case "rejected": value = RetentionReleaseStatus.Rejected; return true;
+            case "cancelled": value = RetentionReleaseStatus.Cancelled; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static RetentionReleaseStatus ParseRetentionReleaseStatus(string? raw) =>
+        TryParseRetentionReleaseStatus(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported retention release status '{raw}'.");
+
+    public static string ToDbString(this CloseoutHandoverType value) => value switch
+    {
+        CloseoutHandoverType.Preliminary => "preliminary",
+        CloseoutHandoverType.Final => "final",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseCloseoutHandoverType(string? raw, out CloseoutHandoverType value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "preliminary": value = CloseoutHandoverType.Preliminary; return true;
+            case "final": value = CloseoutHandoverType.Final; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static CloseoutHandoverType ParseCloseoutHandoverType(string? raw) =>
+        TryParseCloseoutHandoverType(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported closeout handover type '{raw}'.");
 }

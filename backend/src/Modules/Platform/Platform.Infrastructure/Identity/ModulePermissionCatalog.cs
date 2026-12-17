@@ -160,7 +160,10 @@ public static class ModulePermissionCatalog
             ["contracts.payment_application.review"] = ["project_manager", "owner_executive"],
             ["contracts.payment_application.submit"] = ["contracts_manager", "cost_qs_engineer"],
             ["contracts.payment_application.record_certification"] = ["contracts_manager", "cost_qs_engineer"],
-            ["contracts.payment_application.skip_sequence"] = ["project_manager"]
+            ["contracts.payment_application.skip_sequence"] = ["project_manager"],
+            ["contracts.retention.view"] = ["contracts_manager", "finance_controller", "project_manager", "owner_executive"],
+            ["contracts.retention.request_release"] = ["contracts_manager"],
+            ["contracts.retention.approve_release"] = ["finance_controller", "contracts_manager", "owner_executive"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -416,7 +419,10 @@ public static class ModulePermissionCatalog
         new("contracts.payment_application.review", "contracts", "payment_application", "review", "مراجعة مستخلص", "Review Payment Application", "Approve or reject payment application reviews", IsAmountLimited: true, IsProjectScoped: true, IsSensitive: true),
         new("contracts.payment_application.submit", "contracts", "payment_application", "submit", "تقديم مستخلص", "Submit Payment Application", "Submit reviewed payment applications to client", IsProjectScoped: true),
         new("contracts.payment_application.record_certification", "contracts", "payment_application", "record_certification", "تسجيل اعتماد العميل", "Record Client Certification", "Record client certificate figures and differences", IsProjectScoped: true),
-        new("contracts.payment_application.skip_sequence", "contracts", "payment_application", "skip_sequence", "تجاوز تسلسل المستخلصات", "Skip Payment Application Sequence", "Override sequential period lock on payment applications", IsProjectScoped: true, IsSensitive: true)
+        new("contracts.payment_application.skip_sequence", "contracts", "payment_application", "skip_sequence", "تجاوز تسلسل المستخلصات", "Skip Payment Application Sequence", "Override sequential period lock on payment applications", IsProjectScoped: true, IsSensitive: true),
+        new("contracts.retention.view", "contracts", "retention", "view", "عرض جدول المحتجزات", "View Retention Schedule", "View contract retention balances, release rules, and gate status", IsProjectScoped: true),
+        new("contracts.retention.request_release", "contracts", "retention", "request_release", "طلب إفراج عن محتجز", "Request Retention Release", "Request a staged retention release when closeout gates are satisfied", IsProjectScoped: true),
+        new("contracts.retention.approve_release", "contracts", "retention", "approve_release", "اعتماد إفراج عن محتجز", "Approve Retention Release", "Approve, reject, or cancel a retention release request", IsAmountLimited: true, IsProjectScoped: true, IsSensitive: true)
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

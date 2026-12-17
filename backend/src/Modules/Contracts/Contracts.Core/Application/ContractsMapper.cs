@@ -53,7 +53,18 @@ public static class ContractsMapper
             version.SignedAt,
             version.SignedBy,
             version.TermsJson,
-            version.RowVersion);
+            version.RowVersion,
+            version.RetentionReleaseRules.Count > 0
+                ? version.RetentionReleaseRules
+                    .OrderBy(r => r.Stage)
+                    .Select(r => new ContractRetentionReleaseRuleDto(
+                        r.Id,
+                        r.Stage.ToDbString(),
+                        includeAmounts ? r.ReleasePctOfHeld : 0m,
+                        r.RequiresNoOpenCriticalPunch,
+                        r.DlpMonthsAfter))
+                    .ToArray()
+                : null);
 
     public static ContractDetailDto ToDetailDto(this ClientContract contract, bool includeAmounts)
     {
@@ -310,4 +321,25 @@ public static class ContractsMapper
             includeDetails ? app.Lines.Select(l => l.ToDto(includeAmounts)).ToArray() : null,
             includeDetails ? app.Deductions.Select(d => d.ToDto(includeAmounts)).ToArray() : null,
             includeDetails && app.Certificate is not null ? app.Certificate.ToDto(includeAmounts) : null);
+
+    public static RetentionReleaseDto ToDto(this RetentionRelease release, bool includeAmounts) =>
+        new(
+            release.Id,
+            release.ContractId,
+            release.ProjectId,
+            release.ReleaseNumber,
+            release.Stage.ToDbString(),
+            includeAmounts ? release.RequestedAmount : null,
+            includeAmounts ? release.ApprovedAmount : null,
+            release.Status.ToDbString(),
+            release.GateSnapshotJson,
+            release.ExpectedReceiptDate,
+            release.ApprovalInstanceId,
+            release.RequestedBy,
+            release.RequestedAt,
+            release.DecidedBy,
+            release.DecidedAt,
+            release.DecisionReason,
+            release.Note,
+            release.RowVersion);
 }
