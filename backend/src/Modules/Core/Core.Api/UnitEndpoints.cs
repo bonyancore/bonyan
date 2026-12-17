@@ -227,6 +227,37 @@ public static class UnitEndpoints
             .WithSummary("Add a unit conversion")
             .WithDescription("Adds a pack, density or cross conversion, optionally scoped to one material. Requires core.unit.manage.");
 
+        // PATCH /api/v1/core/unit-conversions/{id}
+        conversionGroup.MapPatch("/{id:guid}", async (
+                HttpContext httpContext,
+                IIfMatchAccessor ifMatch,
+                IUnitService service,
+                Guid id,
+                UpdateUnitConversionRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                if (!CoreApiIfMatch.TryParseOptional(ifMatch, out var expectedVersion, out var parseError))
+                {
+                    return parseError!;
+                }
+
+                var result = await service.UpdateConversionAsync(id, actorId, request, expectedVersion, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess
+                    ? CoreApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CorePermissions.UnitManage)
+            .WithName("UpdateUnitConversion")
+            .WithSummary("Update a unit conversion")
+            .WithDescription("Updates the factor or note of a unit conversion. Requires core.unit.manage.");
+
         // DELETE /api/v1/core/unit-conversions/{id}
         conversionGroup.MapDelete("/{id:guid}", async (
                 IUnitService service,

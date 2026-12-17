@@ -98,7 +98,8 @@ internal sealed class SeedService(CoreDbContext db, IClock clock, ITenantContext
 
             var unit = Unit.Create(
                 Guid.CreateVersion7(), tenantId, seed.Code, seed.NameAr, seed.NameEn, seed.Dimension, order,
-                baseUnitCode: seed.BaseUnitCode, toBaseFactor: seed.ToBaseFactor, isSystem: true);
+                baseUnitCode: seed.BaseUnitCode, toBaseFactor: seed.ToBaseFactor,
+                quantityDecimals: seed.QuantityDecimals, isSystem: true);
             db.Units.Add(Stamp(unit, actorId));
             counts.Inserted++;
         }
