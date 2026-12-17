@@ -372,14 +372,12 @@ public sealed class ImportEndpointsHttpTests
 
         var first = await SendAsync(body);
         Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
-        var firstId = JsonDocument.Parse(await first.Content.ReadAsStringAsync())
-            .RootElement.GetProperty("id").GetGuid();
+        var firstId = JsonElement.Parse(await first.Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
 
         var replay = await SendAsync(body);
         Assert.Equal(HttpStatusCode.Accepted, replay.StatusCode);
         Assert.Equal("true", Assert.Single(replay.Headers.GetValues("Idempotent-Replay")));
-        var replayId = JsonDocument.Parse(await replay.Content.ReadAsStringAsync())
-            .RootElement.GetProperty("id").GetGuid();
+        var replayId = JsonElement.Parse(await replay.Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
         Assert.Equal(firstId, replayId);
         Assert.Equal($"/api/v1/platform/imports/{firstId}", replay.Headers.Location?.OriginalString);
         Assert.Single(env.Store.CreateCalls);
