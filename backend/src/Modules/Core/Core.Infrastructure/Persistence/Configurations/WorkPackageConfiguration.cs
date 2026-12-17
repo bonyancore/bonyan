@@ -31,6 +31,7 @@ internal sealed class WorkPackageConfiguration : IEntityTypeConfiguration<WorkPa
         b.Property(wp => wp.IsTimeRelated).IsRequired();
         b.Property(wp => wp.DefaultUnitCode);
         b.Property(wp => wp.ResponsibleUserId);
+        b.Property(wp => wp.SortOrder).IsRequired().HasDefaultValue(0);
 
         b.Property(wp => wp.Status)
             .IsRequired()
@@ -87,9 +88,9 @@ internal sealed class WorkPackageConfiguration : IEntityTypeConfiguration<WorkPa
             .IsUnique()
             .AreNullsDistinct(false)
             .HasFilter("parent_id IS NULL AND status <> 'archived'");
-        b.HasIndex(wp => new { wp.ProjectId, wp.Status });
-        b.HasIndex(wp => new { wp.ProjectId, wp.TradeId });
-        b.HasIndex(wp => wp.ResponsibleUserId);
+        b.HasIndex(wp => new { wp.TenantId, wp.ProjectId, wp.Status });
+        b.HasIndex(wp => new { wp.TenantId, wp.ProjectId, wp.TradeId });
+        b.HasIndex(wp => new { wp.TenantId, wp.ResponsibleUserId });
     }
 }
 

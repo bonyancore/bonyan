@@ -56,6 +56,7 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
                 v => v == null ? null : v.Value.ToDbValue(),
                 v => v == null ? null : ProjectEnumExtensions.ParseContractType(v));
         b.Property(p => p.ContractValueAmount).HasPrecision(18, 4);
+        b.Property(p => p.ContractValueSource);
         b.Property(p => p.ContractValueIncludesVat).IsRequired().HasDefaultValue(false);
         b.Property(p => p.VatTaxCodeId);
         b.Property(p => p.Address);
@@ -105,7 +106,7 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.HasIndex(p => new { p.TenantId, p.OriginType, p.OriginId })
             .IsUnique()
             .HasFilter("origin_type <> 'manual'");
-        b.HasIndex(p => new { p.Status, p.PlannedEndDate });
+        b.HasIndex(p => new { p.TenantId, p.Status, p.PlannedEndDate });
         // The client and consultant must be real parties (COR-103 validates them for a friendly error;
         // the foreign keys keep a bypassing writer from storing a dangling id).
         b.HasOne<Construction.Core.Core.Domain.Parties.Party>().WithMany()
@@ -114,9 +115,9 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.HasOne<Construction.Core.Core.Domain.Parties.Party>().WithMany()
             .HasForeignKey(p => p.ConsultantPartyId).OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_projects_consultant_party");
-        b.HasIndex(p => p.ClientPartyId);
-        b.HasIndex(p => p.ConsultantPartyId);
-        b.HasIndex(p => new { p.CreatedAt, p.Id }).IsDescending();
+        b.HasIndex(p => new { p.TenantId, p.ClientPartyId });
+        b.HasIndex(p => new { p.TenantId, p.ConsultantPartyId });
+        b.HasIndex(p => new { p.TenantId, p.CreatedAt, p.Id }).IsDescending();
     }
 }
 
