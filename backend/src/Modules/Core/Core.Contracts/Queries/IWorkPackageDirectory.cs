@@ -13,6 +13,12 @@ public interface IWorkPackageDirectory
         Guid projectId,
         Guid workPackageId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Returns all active (non-archived) work-package IDs for one project in a single query.</summary>
+    Task<IReadOnlyList<Guid>> ListActiveIdsByProjectAsync(
+        Guid projectId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 }
 
 public sealed record WorkPackageReference(Guid Id, Guid ProjectId, string Status, string ProgressMethod);

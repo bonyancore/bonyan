@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\Modules\Planning\Planning.Module\Planning.Module.csproj" />
     <ProjectReference Include="..\..\Modules\Reporting\Reporting.Module\Reporting.Module.csproj" />
     <ProjectReference Include="..\..\Modules\Docs\Docs.Module\Docs.Module.csproj" />
+    <ProjectReference Include="..\..\Modules\Contracts\Contracts.Module\Contracts.Module.csproj" />
   </ItemGroup>
 
 </Project>

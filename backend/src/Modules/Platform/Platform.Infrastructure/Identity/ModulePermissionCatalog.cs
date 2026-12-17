@@ -139,7 +139,17 @@ public static class ModulePermissionCatalog
             ["docs.document.create"] = ["document_controller", "qa_qc_engineer", "superintendent", "foreman", "project_manager", "procurement_officer"],
             ["docs.document.view"] = ["owner_executive", "document_controller", "project_manager", "superintendent", "cost_qs_engineer", "contracts_manager", "qa_qc_engineer", "safety_officer"],
             ["docs.document.update"] = ["document_controller", "project_manager"],
-            ["docs.document.record_decision"] = ["document_controller", "project_manager"]
+            ["docs.document.record_decision"] = ["document_controller", "project_manager"],
+            ["contracts.contract.view"] = ["owner_executive", "contracts_manager", "project_manager", "finance_controller", "cost_qs_engineer", "document_controller", "superintendent"],
+            ["contracts.contract.create"] = ["contracts_manager"],
+            ["contracts.contract.update"] = ["contracts_manager"],
+            ["contracts.contract.sign"] = ["owner_executive", "contracts_manager"],
+            ["contracts.contract.amend"] = ["contracts_manager"],
+            ["contracts.contract.terminate"] = ["owner_executive", "contracts_manager"],
+            ["contracts.boq.view"] = ["owner_executive", "contracts_manager", "project_manager", "finance_controller", "cost_qs_engineer", "superintendent"],
+            ["contracts.boq.manage"] = ["contracts_manager", "cost_qs_engineer"],
+            ["contracts.boq.import"] = ["contracts_manager", "cost_qs_engineer"],
+            ["contracts.amounts.view"] = ["owner_executive", "contracts_manager", "project_manager", "finance_controller", "cost_qs_engineer"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -374,7 +384,17 @@ public static class ModulePermissionCatalog
         new("docs.document.create", "docs", "document", "create", "تسجيل مستند", "Create Document", "Register project documents", IsProjectScoped: true),
         new("docs.document.view", "docs", "document", "view", "عرض المستندات", "View Documents", "View project documents and revisions", IsProjectScoped: true),
         new("docs.document.update", "docs", "document", "update", "إضافة مراجعة مستند", "Update Document", "Add document revisions", IsProjectScoped: true),
-        new("docs.document.record_decision", "docs", "document", "record_decision", "تسجيل قرار مراجعة مستند", "Record Document Decision", "Record document revision decisions", IsProjectScoped: true)
+        new("docs.document.record_decision", "docs", "document", "record_decision", "تسجيل قرار مراجعة مستند", "Record Document Decision", "Record document revision decisions", IsProjectScoped: true),
+        new("contracts.contract.view", "contracts", "contract", "view", "عرض عقود العملاء", "View Client Contracts", "View client contracts and versions", IsProjectScoped: true),
+        new("contracts.contract.create", "contracts", "contract", "create", "إنشاء عقد عميل", "Create Client Contract", "Create draft client contracts", IsProjectScoped: true),
+        new("contracts.contract.update", "contracts", "contract", "update", "تعديل عقد عميل", "Update Client Contract", "Edit draft client contracts and lifecycle transitions", IsProjectScoped: true),
+        new("contracts.contract.sign", "contracts", "contract", "sign", "توقيع عقد عميل", "Sign Client Contract", "Sign draft client contracts", IsProjectScoped: true, IsSensitive: true),
+        new("contracts.contract.amend", "contracts", "contract", "amend", "تعديل شروط العقد", "Amend Client Contract", "Create contract amendment versions", IsProjectScoped: true),
+        new("contracts.contract.terminate", "contracts", "contract", "terminate", "إنهاء عقد عميل", "Terminate Client Contract", "Terminate active client contracts", IsProjectScoped: true, IsSensitive: true),
+        new("contracts.boq.view", "contracts", "boq", "view", "عرض مقايسة العقد", "View Contract BOQ", "View contract BOQ items and hierarchy", IsProjectScoped: true),
+        new("contracts.boq.manage", "contracts", "boq", "manage", "إدارة مقايسة العقد", "Manage Contract BOQ", "Create, update, and delete BOQ items on draft contracts", IsProjectScoped: true),
+        new("contracts.boq.import", "contracts", "boq", "import", "استيراد مقايسة العقد", "Import Contract BOQ", "Import BOQ items from Excel or CSV", IsProjectScoped: true),
+        new("contracts.amounts.view", "contracts", "amounts", "view", "عرض المبالغ التعاقدية", "View Contract Amounts", "View monetary contract values, unit rates, and amounts", IsAmountLimited: true, IsProjectScoped: true)
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

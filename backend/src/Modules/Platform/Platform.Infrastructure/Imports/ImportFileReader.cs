@@ -1,3 +1,4 @@
+using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Imports;
 using Construction.Platform.Core.Domain.Imports;
 using Construction.Platform.Infrastructure.Imports.Parsing;
@@ -36,14 +37,18 @@ public sealed class ImportFileReader(ImportLimits? limits = null) : IImportFileR
 
         using var stream = new MemoryStream(bytes, writable: false);
 
+        // Allow one extra raw row for the header line; BuildFromSheet/BuildFromCsv and ImportService
+        // enforce maxRows strictly against data rows.
+        var rawRowCap = maxRows == int.MaxValue ? int.MaxValue : maxRows + 1;
+
         if (XlsxTable.LooksLikeXlsx(header))
         {
-            var sheet = await XlsxTable.ReadFirstSheetAsync(stream, _limits, maxRows, cancellationToken)
+            var sheet = await XlsxTable.ReadFirstSheetAsync(stream, _limits, rawRowCap, cancellationToken)
                 .ConfigureAwait(false);
             return BuildFromSheet(sheet, columns, explicitMapping, maxRows);
         }
 
-        var csv = await CsvTable.ReadAsync(stream, _limits, maxRows, cancellationToken).ConfigureAwait(false);
+        var csv = await CsvTable.ReadAsync(stream, _limits, rawRowCap, cancellationToken).ConfigureAwait(false);
         return BuildFromCsv(csv, columns, explicitMapping, maxRows);
     }
 

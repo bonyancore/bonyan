@@ -30,7 +30,8 @@ public sealed class ImportService(
     IImportFileReader reader,
     IAuditLog audit,
     ITenantContext tenantContext,
-    IClock clock) : IImportService
+    IClock clock,
+    IEnumerable<IImportErrorMessageProvider>? errorMessageProviders = null) : IImportService
 {
     private const int ChunkSize = 1_000;
     private const int PreviewRows = 200;
@@ -651,6 +652,17 @@ public sealed class ImportService(
 
         var issues = result.Issues.Concat(validation.Issues).ToList();
         var issueRows = issues.Select(issue => issue.RowNo).ToHashSet();
+
+        if (errorMessageProviders is not null)
+        {
+            foreach (var provider in errorMessageProviders)
+            {
+                foreach (var (code, textPair) in provider.Messages)
+                {
+                    ImportErrorCodes.Register(code, textPair.Ar, textPair.En);
+                }
+            }
+        }
 
         foreach (var issue in issues)
         {

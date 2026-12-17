@@ -1,3 +1,4 @@
+using Construction.Platform.Contracts;
 using Construction.Platform.Core.Domain.Imports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;

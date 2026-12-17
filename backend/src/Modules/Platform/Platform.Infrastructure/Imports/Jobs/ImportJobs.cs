@@ -1,3 +1,4 @@
+using Construction.Platform.Contracts;
 using Construction.Kernel;
 using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Application.Imports;
