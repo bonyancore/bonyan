@@ -24,9 +24,17 @@ public static class PartyEndpoints
             .WithMetadata(new ModuleCodeEndpointMetadata("core"));
 
         // ------------------------------------------------------------------ 107-A
-        group.MapGet("", async (IPartyService service, string? status, string? role, string? q, CancellationToken ct) =>
-            Respond(await service.ListAsync(status, role, q, ct)))
-            .RequireAuthorization(CorePermissions.PartyView).WithName("ListParties");
+        group.MapGet("", async (HttpContext http, IPartyService service, IAuthorizationService auth, string? status, string? role, string? q, CancellationToken ct) =>
+        {
+            var result = await service.ListAsync(status, role, q, ct);
+            if (!result.IsSuccess) return FromError(result.Error);
+            var canSeeCosts = (await auth.AuthorizeAsync(http.User, CorePermissions.CostVisibilityView)).Succeeded
+                || (await auth.AuthorizeAsync(http.User, CorePermissions.PartyManage)).Succeeded;
+            var items = canSeeCosts
+                ? result.Value
+                : result.Value.Select(p => p with { RatingScore = null }).ToList();
+            return Results.Ok(items);
+        }).RequireAuthorization(CorePermissions.PartyView).WithName("ListParties");
 
         group.MapPost("", async (HttpContext http, IPartyService service, IPartyDuplicateService duplicates,
             CreatePartyRequest request, CancellationToken ct) =>
@@ -48,10 +56,12 @@ public static class PartyEndpoints
         {
             var result = await service.GetAsync(id, ct);
             if (!result.IsSuccess) return FromError(result.Error);
-            // Payment terms are commercial data: hidden from view-only (site) roles.
-            var detail = (await auth.AuthorizeAsync(http.User, CorePermissions.PartyManage)).Succeeded
+            // Payment terms and rating score are commercial/cost data: hidden without cost visibility (BR-COR-38).
+            var canSeeCosts = (await auth.AuthorizeAsync(http.User, CorePermissions.CostVisibilityView)).Succeeded
+                || (await auth.AuthorizeAsync(http.User, CorePermissions.PartyManage)).Succeeded;
+            var detail = canSeeCosts
                 ? result.Value
-                : result.Value with { PaymentTermsDays = null };
+                : result.Value with { PaymentTermsDays = null, RatingScore = null };
             return CoreApiIfMatch.OkWithETag(http, detail, detail.RowVersion);
         }).RequireAuthorization(CorePermissions.PartyView).WithName("GetParty");
 

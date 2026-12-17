@@ -86,7 +86,7 @@ internal sealed class PartyBankAccountService(
             // BR-COR-27: the account name should resemble the party's legal name. A warning, never an error.
             var summary = ToSummary(account, reveal: false);
             if (!AccountNameMatchesParty(request.AccountName, party))
-                summary = summary with { Warnings = ["core.party_bank_account_name_mismatch"] };
+                summary = summary with { Warnings = ["core.bank_account_name_mismatch"] };
             return Result.Success(summary);
         }
         catch (DomainRuleViolation ex)
@@ -236,7 +236,29 @@ internal sealed class PartyBankAccountService(
         return candidates
             .Where(n => !string.IsNullOrWhiteSpace(n))
             .Select(n => PartyNormalization.Name(n!))
-            .Any(n => n.Length > 0 && (n.Contains(account, StringComparison.Ordinal) || account.Contains(n, StringComparison.Ordinal)));
+            .Any(n => n.Length > 0 && (
+                n.Contains(account, StringComparison.Ordinal) ||
+                account.Contains(n, StringComparison.Ordinal) ||
+                TrigramSimilarity(n, account) >= 0.5));
+    }
+
+    private static double TrigramSimilarity(string a, string b)
+    {
+        var ta = Trigrams(a);
+        var tb = Trigrams(b);
+        if (ta.Count == 0 || tb.Count == 0) return 0d;
+        var intersection = ta.Count(t => tb.Contains(t));
+        var union = ta.Count + tb.Count - intersection;
+        return union == 0 ? 0d : (double)intersection / union;
+    }
+
+    private static HashSet<string> Trigrams(string s)
+    {
+        var padded = "  " + s + " ";
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i <= padded.Length - 3; i++)
+            set.Add(padded.Substring(i, 3));
+        return set;
     }
 
     private static Result<BankAccountSummary> Fail(string code, string message)

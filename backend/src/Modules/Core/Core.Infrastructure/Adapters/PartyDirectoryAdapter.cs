@@ -11,9 +11,17 @@ internal sealed class PartyDirectoryAdapter(CoreDbContext db) : IPartyDirectory
     public async Task<Result<PartyInfo>> ValidateActiveAsync(
         Guid partyId, string? requiredRole = null, CancellationToken ct = default)
     {
-        var party = await db.Parties.AsNoTracking()
-            .Include(p => p.Roles)
-            .SingleOrDefaultAsync(p => p.Id == partyId, ct).ConfigureAwait(false);
+        var currentId = partyId;
+        Party? party = null;
+        for (var hop = 0; hop < 5; hop++)
+        {
+            party = await db.Parties.AsNoTracking()
+                .Include(p => p.Roles)
+                .SingleOrDefaultAsync(p => p.Id == currentId, ct).ConfigureAwait(false);
+            if (party is null || party.Status != PartyStatus.Merged || party.MergedIntoId is not { } targetId)
+                break;
+            currentId = targetId;
+        }
 
         if (party is null)
             return Result.Failure<PartyInfo>(Error.NotFound(
@@ -23,7 +31,6 @@ internal sealed class PartyDirectoryAdapter(CoreDbContext db) : IPartyDirectory
             return Result.Failure<PartyInfo>(Error.Validation(
                 "core.party_blocked", "Party is blocked."));
 
-        // A merged party is redirected through core.merge_log (from_id -> to_id): say where it went.
         if (party.Status == PartyStatus.Merged)
             return Result.Failure<PartyInfo>(Error.Validation(
                 "core.party_merged", $"Party was merged into {party.MergedIntoId}."));

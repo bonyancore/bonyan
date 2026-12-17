@@ -529,7 +529,7 @@ public sealed class CoreEndToEndHttpTests(CoreHttpPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, mismatch.StatusCode);
         Assert.True(mismatch.Headers.Contains("Warning"));
         var mismatched = (await mismatch.Content.ReadFromJsonAsync<BankAccountSummary>())!;
-        Assert.Contains("core.party_bank_account_name_mismatch", mismatched.Warnings!);
+        Assert.Contains("core.bank_account_name_mismatch", mismatched.Warnings!);
 
         var matching = await client.PostAsJsonAsync($"/api/v1/core/parties/{party.Id}/bank-accounts",
             new CreateBankAccountRequest("Bank", "Nile Builders", "SAR", Iban: NewValidIban()));
