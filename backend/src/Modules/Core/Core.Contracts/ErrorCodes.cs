@@ -34,6 +34,7 @@ public static class CoreErrorCodes
     public const string CurrencyUnknown           = "core.currency_unknown";
     public const string ProjectNotActive          = "core.project_not_active";
     public const string ProjectContractValueInvalid = "core.project_contract_value_invalid";
+    public const string ProjectContractValueLocked  = "core.project_contract_value_locked";
     public const string ProjectAreaInvalid        = "core.project_area_invalid";
     public const string ProjectCoordinatesInvalid = "core.project_coordinates_invalid";
     public const string ProjectContractTypeInvalid = "core.project_contract_type_invalid";
@@ -62,6 +63,7 @@ public static class CoreErrorCodes
     public const string SetupStepBlocked             = "core.setup_step_blocked";
     public const string PartyScopeInvalid            = "core.party_scope_invalid";
     public const string ProgressMethodInvalid        = "core.progress_method_invalid";
+    public const string ProgressMethodLocked         = "core.progress_method_locked";
 
     // Not found
     public const string WorkPackageNotFound  = "core.work_package_not_found";

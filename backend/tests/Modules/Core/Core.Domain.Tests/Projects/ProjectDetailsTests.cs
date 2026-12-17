@@ -139,11 +139,31 @@ public sealed class ProjectDetailsTests
         var p = NewProject();
         var by = Guid.NewGuid();
 
-        Assert.Throws<DomainRuleViolation>(() => p.RecordGoLiveOverride(" ", by));
+        var blankEx = Assert.Throws<DomainRuleViolation>(() => p.RecordGoLiveOverride(" ", by));
+        Assert.Equal("core.activation_override_reason_required", blankEx.Code);
+
+        var shortEx = Assert.Throws<DomainRuleViolation>(() => p.RecordGoLiveOverride("too short", by));
+        Assert.Equal("core.activation_override_reason_required", shortEx.Code);
 
         p.RecordGoLiveOverride(" client approved ", by);
         Assert.Equal("client approved", p.GoLiveOverrideReason);
         Assert.Equal(by, p.GoLiveOverrideBy);
+    }
+
+    [Fact]
+    public void LockContractValueFromContract_PreventsSubsequentContractValueEdits()
+    {
+        var p = NewProject();
+        p.UpdateDetails(new ProjectDetailsUpdate { ContractValueAmount = 1_000_000m });
+        Assert.Equal("wizard", p.ContractValueSource);
+
+        p.LockContractValueFromContract();
+        Assert.Equal("contract", p.ContractValueSource);
+
+        var ex = Assert.Throws<DomainRuleViolation>(() =>
+            p.UpdateDetails(new ProjectDetailsUpdate { ContractValueAmount = 2_000_000m }));
+        Assert.Equal("core.project_contract_value_locked", ex.Code);
+        Assert.Equal(1_000_000m, p.ContractValueAmount);
     }
 
     [Fact]

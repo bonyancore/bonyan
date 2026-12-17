@@ -31,6 +31,7 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
 
     /// <summary>Set when a trade template created the work package; part of the apply key (BR-COR-32).</summary>
     public Guid? TemplateItemId { get; private set; }
+    public int SortOrder { get; private set; }
     public WorkPackageStatus Status { get; private set; }
 
     // IConcurrencyVersioned
@@ -63,7 +64,8 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
         Guid? parentId = null,
         string? defaultUnitCode = null,
         Guid? responsibleUserId = null,
-        Guid? templateItemId = null)
+        Guid? templateItemId = null,
+        int sortOrder = 0)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("WorkPackageId cannot be empty.", nameof(id));
@@ -98,6 +100,7 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
             IsTimeRelated = isTimeRelated,
             ResponsibleUserId = responsibleUserId,
             TemplateItemId = templateItemId,
+            SortOrder = sortOrder,
             Status = InitialStatusFor(projectStatus)
         };
     }
@@ -111,7 +114,8 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
         string? nameAr = null,
         string? nameEn = null,
         string? defaultUnitCode = null,
-        Guid? responsibleUserId = null)
+        Guid? responsibleUserId = null,
+        int? sortOrder = null)
     {
         if (Status == WorkPackageStatus.Archived)
             throw new DomainRuleViolation("core.work_package_invalid_transition");
@@ -130,6 +134,16 @@ public sealed class WorkPackage : ITenantScopedEntity, IAuditableEntity, IConcur
         if (defaultUnitCode is not null)
             DefaultUnitCode = string.IsNullOrWhiteSpace(defaultUnitCode) ? null : defaultUnitCode.Trim();
         if (responsibleUserId is not null) ResponsibleUserId = responsibleUserId;
+        if (sortOrder is not null) SortOrder = sortOrder.Value;
+    }
+
+    /// <summary>Updates progress method and time-related flag before they are locked (BR-COR-20).</summary>
+    public void UpdateProgressConfiguration(ProgressMethod? progressMethod, bool? isTimeRelated)
+    {
+        if (Status == WorkPackageStatus.Archived)
+            throw new DomainRuleViolation("core.work_package_invalid_transition");
+        if (progressMethod is not null) ProgressMethod = progressMethod.Value;
+        if (isTimeRelated is not null) IsTimeRelated = isTimeRelated.Value;
     }
 
     /// <summary>planned -> active (activate). "Project not closed/cancelled" is checked by the application layer.</summary>
