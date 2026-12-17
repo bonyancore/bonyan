@@ -13,6 +13,7 @@ using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Application.Imports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -284,6 +285,11 @@ public static class CoreInfrastructureRegistration
                 tenantContext,
                 sp.GetRequiredService<ReferenceUsageChecker>());
         });
+
+        // Spec 02 §9 background jobs (PLT-E12)
+        services.AddSingleton<IJob, Jobs.CoreReadinessRefreshJob>();
+        services.AddSingleton<IJob, Jobs.CorePartyQualificationExpiryJob>();
+        services.AddSingleton<IJob, Jobs.CoreDuplicateScanJob>();
 
         return services;
     }
