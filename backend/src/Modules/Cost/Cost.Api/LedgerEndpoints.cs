@@ -1,8 +1,10 @@
 using Construction.Cost.Contracts;
 using Construction.Cost.Contracts.Ledger;
+using Construction.Cost.Core.Application.Ledger;
 using Construction.Kernel;
 using Construction.Modules;
 using Construction.Web.Errors;
+using Construction.Web.Idempotency;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -126,6 +128,45 @@ public static class LedgerEndpoints
                 "Entries whose source line has no work package or no cost code (BR-CST-14). They are " +
                 "inside the project totals and must be reclassified before they count per work package. " +
                 "Requires cost.ledger.view.");
+
+        group.MapPost("/manual-accruals", async (
+                ICostLedgerOperationsService service,
+                ManualAccrualRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service.CreateManualAccrualAsync(request, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess
+                    ? Results.Ok(result.Value)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CostPermissions.PeriodPrepare)
+            .WithMetadata(IdempotencyMetadata.Required)
+            .WithName("CreateManualAccrual")
+            .WithSummary("Post a manual accrual entry")
+            .WithDescription("Posts a manual accrual into the cost ledger with mandatory reason. Requires cost.period.prepare.");
+
+        group.MapPost("/{id:guid}/reclassify", async (
+                ICostLedgerOperationsService service,
+                Guid id,
+                ReclassifyEntryRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await service.ReclassifyEntryAsync(id, request, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess
+                    ? Results.Ok(result.Value)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CostPermissions.PeriodPrepare)
+            .WithMetadata(IdempotencyMetadata.Required)
+            .WithName("ReclassifyCostEntry")
+            .WithSummary("Reclassify a cost ledger entry (BR-CST-15)")
+            .WithDescription(
+                "Reverses the existing cost entry and posts a new reclass entry with updated work package / " +
+                "cost code in one transaction, preserving append-only ledger integrity. Requires cost.period.prepare.");
 
         return endpoints;
     }

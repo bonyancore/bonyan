@@ -33,6 +33,17 @@ internal sealed class LedgerWriter(
             .ConfigureAwait(false);
     }
 
+    internal async Task<PostingResult> PostToPeriodAsync(
+        IReadOnlyList<LedgerEntryDraft> entries,
+        Guid forcedPeriodId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+
+        return await PostCoreAsync(entries, forcedPeriodId, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public async Task<LedgerEntryDto> ReverseAsync(
         Guid entryId,
         string reason,
