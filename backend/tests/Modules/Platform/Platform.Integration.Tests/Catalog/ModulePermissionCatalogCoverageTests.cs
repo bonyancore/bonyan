@@ -36,7 +36,8 @@ public sealed class ModulePermissionCatalogCoverageTests
         typeof(SyncProcurementCashDocsPermissions),
         typeof(AlignCashSpecPermissions),
         typeof(SeedBudgetViewAmountsPermission),
-        typeof(AddContractsPermissions)
+        typeof(AddContractsPermissions),
+        typeof(AddContractsPaymentApplicationPermissions)
     ];
 
     [Fact]

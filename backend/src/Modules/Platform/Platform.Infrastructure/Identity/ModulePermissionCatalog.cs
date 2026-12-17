@@ -149,7 +149,18 @@ public static class ModulePermissionCatalog
             ["contracts.boq.view"] = ["owner_executive", "contracts_manager", "project_manager", "finance_controller", "cost_qs_engineer", "superintendent"],
             ["contracts.boq.manage"] = ["contracts_manager", "cost_qs_engineer"],
             ["contracts.boq.import"] = ["contracts_manager", "cost_qs_engineer"],
-            ["contracts.amounts.view"] = ["owner_executive", "contracts_manager", "project_manager", "finance_controller", "cost_qs_engineer"]
+            ["contracts.amounts.view"] = ["owner_executive", "contracts_manager", "project_manager", "finance_controller", "cost_qs_engineer"],
+            ["contracts.measurement.view"] = ["cost_qs_engineer", "contracts_manager", "project_manager", "superintendent"],
+            ["contracts.measurement.edit"] = ["cost_qs_engineer"],
+            ["contracts.measurement.verify"] = ["superintendent", "cost_qs_engineer"],
+            ["contracts.measurement.correct"] = ["cost_qs_engineer", "project_manager"],
+            ["contracts.payment_application.view"] = ["cost_qs_engineer", "contracts_manager", "project_manager", "finance_controller", "owner_executive", "document_controller", "superintendent"],
+            ["contracts.payment_application.create"] = ["cost_qs_engineer", "contracts_manager"],
+            ["contracts.payment_application.update"] = ["cost_qs_engineer", "contracts_manager"],
+            ["contracts.payment_application.review"] = ["project_manager", "owner_executive"],
+            ["contracts.payment_application.submit"] = ["contracts_manager", "cost_qs_engineer"],
+            ["contracts.payment_application.record_certification"] = ["contracts_manager", "cost_qs_engineer"],
+            ["contracts.payment_application.skip_sequence"] = ["project_manager"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -394,7 +405,18 @@ public static class ModulePermissionCatalog
         new("contracts.boq.view", "contracts", "boq", "view", "عرض مقايسة العقد", "View Contract BOQ", "View contract BOQ items and hierarchy", IsProjectScoped: true),
         new("contracts.boq.manage", "contracts", "boq", "manage", "إدارة مقايسة العقد", "Manage Contract BOQ", "Create, update, and delete BOQ items on draft contracts", IsProjectScoped: true),
         new("contracts.boq.import", "contracts", "boq", "import", "استيراد مقايسة العقد", "Import Contract BOQ", "Import BOQ items from Excel or CSV", IsProjectScoped: true),
-        new("contracts.amounts.view", "contracts", "amounts", "view", "عرض المبالغ التعاقدية", "View Contract Amounts", "View monetary contract values, unit rates, and amounts", IsAmountLimited: true, IsProjectScoped: true)
+        new("contracts.amounts.view", "contracts", "amounts", "view", "عرض المبالغ التعاقدية", "View Contract Amounts", "View monetary contract values, unit rates, and amounts", IsAmountLimited: true, IsProjectScoped: true),
+        new("contracts.measurement.view", "contracts", "measurement", "view", "عرض حصر الأعمال", "View Measurement Sheets", "View measurement sheets and quantities", IsProjectScoped: true),
+        new("contracts.measurement.edit", "contracts", "measurement", "edit", "تعديل حصر الأعمال", "Edit Measurement Sheets", "Create and edit measurement sheet quantities", IsProjectScoped: true),
+        new("contracts.measurement.verify", "contracts", "measurement", "verify", "اعتماد حصر الأعمال", "Verify Measurement Sheets", "Verify executed measurement quantities", IsProjectScoped: true),
+        new("contracts.measurement.correct", "contracts", "measurement", "correct", "تصحيح حصر الأعمال", "Correct Measurement Quantities", "Record negative measurement corrections with reason", IsProjectScoped: true, IsSensitive: true),
+        new("contracts.payment_application.view", "contracts", "payment_application", "view", "عرض المستخلصات", "View Payment Applications", "View payment applications and certificates", IsProjectScoped: true),
+        new("contracts.payment_application.create", "contracts", "payment_application", "create", "إنشاء مستخلص", "Create Payment Application", "Create payment application drafts and revisions", IsProjectScoped: true),
+        new("contracts.payment_application.update", "contracts", "payment_application", "update", "تعديل مستخلص", "Update Payment Application", "Edit draft payment applications and submit for review", IsProjectScoped: true),
+        new("contracts.payment_application.review", "contracts", "payment_application", "review", "مراجعة مستخلص", "Review Payment Application", "Approve or reject payment application reviews", IsAmountLimited: true, IsProjectScoped: true, IsSensitive: true),
+        new("contracts.payment_application.submit", "contracts", "payment_application", "submit", "تقديم مستخلص", "Submit Payment Application", "Submit reviewed payment applications to client", IsProjectScoped: true),
+        new("contracts.payment_application.record_certification", "contracts", "payment_application", "record_certification", "تسجيل اعتماد العميل", "Record Client Certification", "Record client certificate figures and differences", IsProjectScoped: true),
+        new("contracts.payment_application.skip_sequence", "contracts", "payment_application", "skip_sequence", "تجاوز تسلسل المستخلصات", "Skip Payment Application Sequence", "Override sequential period lock on payment applications", IsProjectScoped: true, IsSensitive: true)
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

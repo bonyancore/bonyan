@@ -207,12 +207,19 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/reporting/approval-backlog", "GetApprovalBacklog", "Reporting", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/reporting/approval-backlog/summary", "GetApprovalBacklogSummary", "Reporting", EndpointClassification.TenantScopedAggregate),
 
-        // Contracts (6)
+        // Contracts (13)
         new("GET", "/api/v1/contracts", "ListContracts", "Contracts", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/contracts/{id:guid}", "GetContract", "Contracts", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/contracts/{id:guid}/versions", "ListContractVersions", "Contracts", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/contracts/{contractId:guid}/boq-items", "ListContractBoq", "Contracts", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/contracts/{contractId:guid}/boq-mapping-gaps", "GetContractBoqMappingGaps", "Contracts", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/contracts/{contractId:guid}/boq-imports/{batchId:guid}/preview", "PreviewBoqImport", "Contracts", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/contracts/{contractId:guid}/measurement-sheets", "ListMeasurementSheets", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/measurement-sheets/{sheetId:guid}/lines", "ListMeasurementSheetLines", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/contracts/{contractId:guid}/payment-applications", "ListContractPaymentApplications", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/payment-applications", "ListPaymentApplications", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/payment-applications/{applicationId:guid}", "GetPaymentApplication", "Contracts", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/payment-applications/{applicationId:guid}/readiness", "CheckPaymentApplicationReadiness", "Contracts", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/certificates/{certificateId:guid}", "GetPaymentCertificate", "Contracts", EndpointClassification.TenantScopedSingleRead),
     ];
 }

@@ -29,6 +29,69 @@ public enum BoqItemKind
     Daywork = 4
 }
 
+public enum MeasurementStatus
+{
+    Draft = 1,
+    Verified = 2,
+    Locked = 3
+}
+
+public enum ApplicationStatus
+{
+    Draft = 1,
+    PendingReview = 2,
+    Reviewed = 3,
+    Submitted = 4,
+    Returned = 5,
+    Certified = 6,
+    Invoiced = 7,
+    PartiallyCollected = 8,
+    Collected = 9,
+    Cancelled = 10
+}
+
+public enum DeductionType
+{
+    Penalty = 1,
+    ClientSuppliedMaterial = 2,
+    Insurance = 3,
+    StampDuty = 4,
+    Withholding = 5,
+    BackChargeClient = 6,
+    Other = 7
+}
+
+public enum DifferenceScope
+{
+    Line = 1,
+    Variation = 2,
+    Advance = 3,
+    Retention = 4,
+    Deduction = 5,
+    Vat = 6,
+    Other = 7
+}
+
+public enum DifferenceReason
+{
+    QuantityNotAccepted = 1,
+    RateDispute = 2,
+    WorkNotInspected = 3,
+    MissingDocuments = 4,
+    VariationNotAccepted = 5,
+    ArithmeticCorrection = 6,
+    DeductionAdded = 7,
+    Other = 8
+}
+
+public enum DisputeStatus
+{
+    Accepted = 1,
+    Disputed = 2,
+    Resolved = 3,
+    WrittenOff = 4
+}
+
 public static class ContractEnumExtensions
 {
     public static string ToDbString(this ContractType value) => value switch
@@ -152,4 +215,182 @@ public static class ContractEnumExtensions
         TryParseBoqItemKind(raw, out var parsed)
             ? parsed
             : throw new InvalidOperationException($"Unsupported BOQ item kind '{raw}'.");
+
+    public static string ToDbString(this MeasurementStatus value) => value switch
+    {
+        MeasurementStatus.Draft => "draft",
+        MeasurementStatus.Verified => "verified",
+        MeasurementStatus.Locked => "locked",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static MeasurementStatus ParseMeasurementStatus(string? raw) => raw?.Trim().ToLowerInvariant() switch
+    {
+        "draft" => MeasurementStatus.Draft,
+        "verified" => MeasurementStatus.Verified,
+        "locked" => MeasurementStatus.Locked,
+        _ => throw new InvalidOperationException($"Unsupported measurement status '{raw}'.")
+    };
+
+    public static string ToDbString(this ApplicationStatus value) => value switch
+    {
+        ApplicationStatus.Draft => "draft",
+        ApplicationStatus.PendingReview => "pending_review",
+        ApplicationStatus.Reviewed => "reviewed",
+        ApplicationStatus.Submitted => "submitted",
+        ApplicationStatus.Returned => "returned",
+        ApplicationStatus.Certified => "certified",
+        ApplicationStatus.Invoiced => "invoiced",
+        ApplicationStatus.PartiallyCollected => "partially_collected",
+        ApplicationStatus.Collected => "collected",
+        ApplicationStatus.Cancelled => "cancelled",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseApplicationStatus(string? raw, out ApplicationStatus value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "draft": value = ApplicationStatus.Draft; return true;
+            case "pending_review": value = ApplicationStatus.PendingReview; return true;
+            case "reviewed": value = ApplicationStatus.Reviewed; return true;
+            case "submitted": value = ApplicationStatus.Submitted; return true;
+            case "returned": value = ApplicationStatus.Returned; return true;
+            case "certified": value = ApplicationStatus.Certified; return true;
+            case "invoiced": value = ApplicationStatus.Invoiced; return true;
+            case "partially_collected": value = ApplicationStatus.PartiallyCollected; return true;
+            case "collected": value = ApplicationStatus.Collected; return true;
+            case "cancelled": value = ApplicationStatus.Cancelled; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static ApplicationStatus ParseApplicationStatus(string? raw) =>
+        TryParseApplicationStatus(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported application status '{raw}'.");
+
+    public static string ToDbString(this DeductionType value) => value switch
+    {
+        DeductionType.Penalty => "penalty",
+        DeductionType.ClientSuppliedMaterial => "client_supplied_material",
+        DeductionType.Insurance => "insurance",
+        DeductionType.StampDuty => "stamp_duty",
+        DeductionType.Withholding => "withholding",
+        DeductionType.BackChargeClient => "back_charge_client",
+        DeductionType.Other => "other",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseDeductionType(string? raw, out DeductionType value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "penalty": value = DeductionType.Penalty; return true;
+            case "client_supplied_material": value = DeductionType.ClientSuppliedMaterial; return true;
+            case "insurance": value = DeductionType.Insurance; return true;
+            case "stamp_duty": value = DeductionType.StampDuty; return true;
+            case "withholding": value = DeductionType.Withholding; return true;
+            case "back_charge_client": value = DeductionType.BackChargeClient; return true;
+            case "other": value = DeductionType.Other; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static DeductionType ParseDeductionType(string? raw) =>
+        TryParseDeductionType(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported deduction type '{raw}'.");
+
+    public static string ToDbString(this DifferenceScope value) => value switch
+    {
+        DifferenceScope.Line => "line",
+        DifferenceScope.Variation => "variation",
+        DifferenceScope.Advance => "advance",
+        DifferenceScope.Retention => "retention",
+        DifferenceScope.Deduction => "deduction",
+        DifferenceScope.Vat => "vat",
+        DifferenceScope.Other => "other",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseDifferenceScope(string? raw, out DifferenceScope value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "line": value = DifferenceScope.Line; return true;
+            case "variation": value = DifferenceScope.Variation; return true;
+            case "advance": value = DifferenceScope.Advance; return true;
+            case "retention": value = DifferenceScope.Retention; return true;
+            case "deduction": value = DifferenceScope.Deduction; return true;
+            case "vat": value = DifferenceScope.Vat; return true;
+            case "other": value = DifferenceScope.Other; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static DifferenceScope ParseDifferenceScope(string? raw) =>
+        TryParseDifferenceScope(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported difference scope '{raw}'.");
+
+    public static string ToDbString(this DifferenceReason value) => value switch
+    {
+        DifferenceReason.QuantityNotAccepted => "quantity_not_accepted",
+        DifferenceReason.RateDispute => "rate_dispute",
+        DifferenceReason.WorkNotInspected => "work_not_inspected",
+        DifferenceReason.MissingDocuments => "missing_documents",
+        DifferenceReason.VariationNotAccepted => "variation_not_accepted",
+        DifferenceReason.ArithmeticCorrection => "arithmetic_correction",
+        DifferenceReason.DeductionAdded => "deduction_added",
+        DifferenceReason.Other => "other",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseDifferenceReason(string? raw, out DifferenceReason value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "quantity_not_accepted": value = DifferenceReason.QuantityNotAccepted; return true;
+            case "rate_dispute": value = DifferenceReason.RateDispute; return true;
+            case "work_not_inspected": value = DifferenceReason.WorkNotInspected; return true;
+            case "missing_documents": value = DifferenceReason.MissingDocuments; return true;
+            case "variation_not_accepted": value = DifferenceReason.VariationNotAccepted; return true;
+            case "arithmetic_correction": value = DifferenceReason.ArithmeticCorrection; return true;
+            case "deduction_added": value = DifferenceReason.DeductionAdded; return true;
+            case "other": value = DifferenceReason.Other; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static DifferenceReason ParseDifferenceReason(string? raw) =>
+        TryParseDifferenceReason(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported difference reason '{raw}'.");
+
+    public static string ToDbString(this DisputeStatus value) => value switch
+    {
+        DisputeStatus.Accepted => "accepted",
+        DisputeStatus.Disputed => "disputed",
+        DisputeStatus.Resolved => "resolved",
+        DisputeStatus.WrittenOff => "written_off",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseDisputeStatus(string? raw, out DisputeStatus value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "accepted": value = DisputeStatus.Accepted; return true;
+            case "disputed": value = DisputeStatus.Disputed; return true;
+            case "resolved": value = DisputeStatus.Resolved; return true;
+            case "written_off": value = DisputeStatus.WrittenOff; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static DisputeStatus ParseDisputeStatus(string? raw) =>
+        TryParseDisputeStatus(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported dispute status '{raw}'.");
 }

@@ -25,7 +25,18 @@ public sealed class ContractsModule : IModule
         new(ContractsPermissions.BoqView, "View contract BOQ items and hierarchy"),
         new(ContractsPermissions.BoqManage, "Create, update, and delete BOQ items on draft contracts"),
         new(ContractsPermissions.BoqImport, "Import BOQ items from Excel or CSV"),
-        new(ContractsPermissions.AmountsView, "View monetary contract values, unit rates, and amounts")
+        new(ContractsPermissions.AmountsView, "View monetary contract values, unit rates, and amounts"),
+        new(ContractsPermissions.MeasurementView, "View measurement sheets and lines"),
+        new(ContractsPermissions.MeasurementEdit, "Create and edit draft measurement sheets and lines"),
+        new(ContractsPermissions.MeasurementVerify, "Verify and reopen measurement sheets"),
+        new(ContractsPermissions.MeasurementCorrect, "Enter negative correction quantities on measurement lines"),
+        new(ContractsPermissions.PaymentApplicationView, "View payment applications and certificates"),
+        new(ContractsPermissions.PaymentApplicationCreate, "Create draft and revised payment applications"),
+        new(ContractsPermissions.PaymentApplicationUpdate, "Edit, recalculate, cancel, or request review on draft payment applications"),
+        new(ContractsPermissions.PaymentApplicationReview, "Approve or reject internal payment application reviews"),
+        new(ContractsPermissions.PaymentApplicationSubmit, "Submit reviewed payment applications to client or record client return"),
+        new(ContractsPermissions.PaymentApplicationRecordCertification, "Record client payment certificates and variances"),
+        new(ContractsPermissions.PaymentApplicationSkipSequence, "Skip sequential period enforcement when creating payment applications")
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>
@@ -41,5 +52,8 @@ public sealed class ContractsModule : IModule
         var metadata = new ModuleCodeEndpointMetadata(ModuleInfo.Code);
         app.MapContractEndpoints().WithMetadata(metadata);
         app.MapBoqEndpoints().WithMetadata(metadata);
+        var group = app.MapGroup("").WithMetadata(metadata);
+        group.MapMeasurementEndpoints();
+        group.MapPaymentApplicationEndpoints();
     }
 }

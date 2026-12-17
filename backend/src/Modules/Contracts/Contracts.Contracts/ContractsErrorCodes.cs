@@ -37,6 +37,33 @@ public static class ContractsErrorCodes
     public const string CalcFormulaUnsupported = "contracts.calc_formula_unsupported";
     public const string CalcSnapshotInvalid = "contracts.calc_snapshot_invalid";
 
+    public const string BoqItemUnmapped = "contracts.boq_item_unmapped";
+    public const string PreviousSheetNotLocked = "contracts.previous_sheet_not_locked";
+    public const string PeriodOverlap = "contracts.period_overlap";
+    public const string SheetNotEditable = "contracts.sheet_not_editable";
+    public const string SheetNotFound = "contracts.sheet_not_found";
+    public const string SheetLineNotFound = "contracts.sheet_line_not_found";
+    public const string NegativeQuantity = "contracts.negative_quantity";
+    public const string CorrectionReasonRequired = "contracts.correction_reason_required";
+    public const string MeasurementNotVerified = "contracts.measurement_not_verified";
+    public const string NoExecutedFact = "contracts.no_executed_fact";
+
+    public const string ContractNotActive = "contracts.contract_not_active";
+    public const string SheetNotVerified = "contracts.sheet_not_verified";
+    public const string PeriodSequenceBroken = "contracts.period_sequence_broken";
+    public const string ApplicationOpenExists = "contracts.application_open_exists";
+    public const string ApplicationNotFound = "contracts.application_not_found";
+    public const string ApplicationFrozen = "contracts.application_frozen";
+    public const string ProgressNotVerified = "contracts.progress_not_verified";
+    public const string OverBoqNotAcknowledged = "contracts.over_boq_not_acknowledged";
+    public const string ApplicationChangedSinceReview = "contracts.application_changed_since_review";
+    public const string SelfApprovalNotAllowed = "contracts.self_approval_not_allowed";
+    public const string NotReturned = "contracts.not_returned";
+    public const string AlreadyCertified = "contracts.already_certified";
+    public const string CertificateNotFound = "contracts.certificate_not_found";
+    public const string CertificateDifferenceMissing = "contracts.certificate_difference_missing";
+    public const string DifferenceSumMismatch = "contracts.difference_sum_mismatch";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>(StringComparer.Ordinal)
         {
@@ -67,7 +94,32 @@ public static class ContractsErrorCodes
             [ProjectAccessDenied] = ("You do not have access to this project.", "لا تملك صلاحية الوصول إلى هذا المشروع."),
             [CalcInvalidInput] = ("Payment application calculation inputs are invalid.", "مدخلات احتساب المستخلص غير صالحة."),
             [CalcFormulaUnsupported] = ("Certificate calculation formula version is not supported.", "إصدار معادلة احتساب المستخلص غير مدعوم."),
-            [CalcSnapshotInvalid] = ("Stored calculation input snapshot is invalid.", "لقطة مدخلات الاحتساب المخزنة غير صالحة.")
+            [CalcSnapshotInvalid] = ("Stored calculation input snapshot is invalid.", "لقطة مدخلات الاحتساب المخزنة غير صالحة."),
+            [BoqItemUnmapped] = ("BOQ item is not mapped to a work package.", "بند المقايسة غير مربوط بحزمة عمل."),
+            [PreviousSheetNotLocked] = ("Previous period measurement sheet is not locked.", "حصر الفترة السابقة غير مقفل."),
+            [PeriodOverlap] = ("Measurement period overlaps an existing sheet or is not contiguous.", "فترة الحصر تتداخل مع حصر سابق أو غير متصلة."),
+            [SheetNotEditable] = ("Measurement sheet is not editable.", "الحصر غير قابل للتعديل."),
+            [SheetNotFound] = ("Measurement sheet was not found.", "كشف الحصر غير موجود."),
+            [SheetLineNotFound] = ("Measurement line was not found.", "بند الحصر غير موجود."),
+            [NegativeQuantity] = ("Current quantity cannot be negative without an authorized correction.", "الكمية الحالية لا يمكن أن تكون سالبة بدون تصحيح معتمد."),
+            [CorrectionReasonRequired] = ("Correction reason is required for negative quantity adjustments.", "سبب التصحيح مطلوب لتعديلات الكميات السالبة."),
+            [MeasurementNotVerified] = ("Every positive measurement line must be site-verified before sheet verification.", "يجب اعتماد جميع بنود الحصر الموجبة ميدانياً قبل اعتماد الكشف."),
+            [NoExecutedFact] = ("Measurement line has no verified executed-quantity fact to verify against.", "بند الحصر لا يحتوي على كمية منفذة معتمدة للتحقق منها."),
+            [ContractNotActive] = ("Contract must be active to create a payment application.", "يجب أن يكون العقد نشطاً لإنشاء مستخلص."),
+            [SheetNotVerified] = ("Measurement sheet must be verified before creating a payment application.", "يجب اعتماد كشف الحصر قبل إنشاء المستخلص."),
+            [PeriodSequenceBroken] = ("Previous period application must be submitted before starting the next period.", "يجب تقديم مستخلص الفترة السابقة قبل بدء الفترة التالية."),
+            [ApplicationOpenExists] = ("An open payment application already exists for this period.", "يوجد مستخلص مفتوح بالفعل لهذه الفترة."),
+            [ApplicationNotFound] = ("Payment application was not found.", "المستخلص غير موجود."),
+            [ApplicationFrozen] = ("Submitted or certified payment applications cannot be modified.", "لا يمكن تعديل المستخلص بعد تقديمه أو اعتماده."),
+            [ProgressNotVerified] = ("All lines with positive quantities must have verified progress.", "يجب أن تكون جميع البنود ذات الكميات الموجبة معتمدة التقدم."),
+            [OverBoqNotAcknowledged] = ("Over-BOQ lines must be acknowledged by the project manager before review.", "يجب إقرار البنود المتجاوزة لكميات المقايسة قبل المراجعة."),
+            [ApplicationChangedSinceReview] = ("Payment application changed after review and must be re-reviewed.", "تم تعديل المستخلص بعد المراجعة ويجب إعادة مراجعته."),
+            [SelfApprovalNotAllowed] = ("You cannot approve your own payment application.", "لا يمكنك اعتماد مستخلص قمت بإعداده."),
+            [NotReturned] = ("Only returned payment applications can be revised.", "يمكن تعديل المستخلصات المعادة فقط."),
+            [AlreadyCertified] = ("Certification has already been recorded for this application.", "تم تسجيل الاعتماد لهذا المستخلص مسبقاً."),
+            [CertificateNotFound] = ("Certificate was not found.", "شهادة الاعتماد غير موجودة."),
+            [CertificateDifferenceMissing] = ("Certification differences must be explained when certified figures differ from submitted figures.", "يجب شرح فروق الاعتماد عند اختلاف مبالغ العميل عن المقدم."),
+            [DifferenceSumMismatch] = ("Sum of gross-related certification differences must equal differenceGross.", "مجموع فروق الاعتماد المتعلقة بالإجمالي يجب أن يساوي فرق الإجمالي.")
         };
 
     public static string English(string code) =>

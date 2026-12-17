@@ -278,6 +278,8 @@ public static class PlatformInfrastructureRegistration
             Imports.ImportService>();
         services.AddScoped<Construction.Platform.Contracts.IContractsNumberGateway,
             Contracts.ContractsNumberGateway>();
+        services.AddScoped<Construction.Platform.Contracts.IContractsPlatformGateway,
+            Contracts.ContractsPlatformGateway>();
         services.AddScoped<Construction.Platform.Contracts.Identity.IProjectVisibilityService,
             Identity.ProjectVisibilityService>();
 

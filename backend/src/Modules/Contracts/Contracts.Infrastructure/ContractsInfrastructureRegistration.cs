@@ -5,8 +5,9 @@ using Construction.Contracts.Infrastructure.Persistence;
 using Construction.Contracts.Infrastructure.Services;
 using Construction.Messaging;
 using Construction.Persistence;
-using Construction.Persistence.Interceptors;
+using Construction.Planning.Contracts.Events;
 using Construction.Platform.Contracts;
+using Construction.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,9 +44,15 @@ public static class ContractsInfrastructureRegistration
         services.AddScoped<IContractService, ContractService>();
         services.AddScoped<IBoqService, BoqService>();
         services.AddScoped<IBoqImportService, BoqImportService>();
+        services.AddScoped<IMeasurementService, MeasurementService>();
+        services.AddScoped<IPaymentApplicationService, PaymentApplicationService>();
         services.AddScoped<IImportTypeHandler, BoqImportHandler>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IImportErrorMessageProvider, ContractsImportErrorMessageProvider>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ProgressVerifiedV1>, Consumers.ProgressFeedHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ApprovalOutcomeEvent>, Consumers.ContractsApprovalOutcomeConsumer>());
 
         return services;
     }
