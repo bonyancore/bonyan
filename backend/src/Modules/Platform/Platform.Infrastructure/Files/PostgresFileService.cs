@@ -319,6 +319,7 @@ public sealed class PostgresFileService : IFileService
             return Result.Failure<FileDownloadResponse>(Error.NotFound("platform.file_not_found", "The file was not found."));
         }
 
+        var linkedRecords = new List<(string EntityType, Guid EntityId)>();
         await using (var links = connection.CreateCommand())
         {
             links.Transaction = transaction;
@@ -330,15 +331,17 @@ public sealed class PostgresFileService : IFileService
             await using var reader = await links.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                var entityType = reader.GetString(0);
-                var entityId = reader.GetGuid(1);
+                linkedRecords.Add((reader.GetString(0), reader.GetGuid(1)));
+            }
+        }
 
-                if (!await _access.CanReadLinkedRecordAsync(
-                        tenantId, entityType, entityId, actorId, cancellationToken).ConfigureAwait(false))
-                {
-                    await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                    return Result.Failure<FileDownloadResponse>(Error.NotFound("platform.file_not_found", "The file was not found."));
-                }
+        foreach (var (entityType, entityId) in linkedRecords)
+        {
+            if (!await _access.CanReadLinkedRecordAsync(
+                    tenantId, entityType, entityId, actorId, cancellationToken).ConfigureAwait(false))
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Failure<FileDownloadResponse>(Error.NotFound("platform.file_not_found", "The file was not found."));
             }
         }
 
@@ -478,10 +481,13 @@ public sealed class PostgresFileService : IFileService
             Add(insert, "linkRole", (object?)request.LinkRole ?? DBNull.Value);
             Add(insert, "caption", (object?)request.Caption ?? DBNull.Value);
 
-            await using var reader = await insert.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-            id = reader.GetGuid(0);
-            var createdAt = reader.GetFieldValue<DateTimeOffset>(1);
+            DateTimeOffset createdAt;
+            await using (var reader = await insert.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+            {
+                await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+                id = reader.GetGuid(0);
+                createdAt = reader.GetFieldValue<DateTimeOffset>(1);
+            }
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result.Success(new FileLinkDto(
