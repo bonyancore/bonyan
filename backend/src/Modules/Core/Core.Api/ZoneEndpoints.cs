@@ -25,6 +25,9 @@ public static class ZoneEndpoints
                 IProjectContext projectContext,
                 IZoneService service,
                 Guid id,
+                string? zoneType,
+                Guid? parentId,
+                string? status,
                 CancellationToken cancellationToken) =>
             {
                 var access = await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.ZoneView, cancellationToken).ConfigureAwait(false);
@@ -34,7 +37,26 @@ public static class ZoneEndpoints
                 }
 
                 var result = await service.GetTreeAsync(id, cancellationToken).ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                if (result.IsFailure)
+                {
+                    return FromError(result.Error);
+                }
+
+                IEnumerable<ZoneSummary> items = result.Value;
+                if (!string.IsNullOrWhiteSpace(zoneType))
+                {
+                    items = items.Where(z => string.Equals(z.ZoneType, zoneType.Trim(), StringComparison.OrdinalIgnoreCase));
+                }
+                if (parentId is { } pid)
+                {
+                    items = items.Where(z => z.ParentId == pid);
+                }
+                if (!string.IsNullOrWhiteSpace(status))
+                {
+                    items = items.Where(z => string.Equals(z.Status, status.Trim(), StringComparison.OrdinalIgnoreCase));
+                }
+
+                return Results.Ok(items.ToList());
             })
             .RequireAuthorization(CorePermissions.ZoneView)
             .WithName("GetZoneTree")
