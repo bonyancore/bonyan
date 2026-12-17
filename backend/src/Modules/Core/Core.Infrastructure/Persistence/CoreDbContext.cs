@@ -3,6 +3,7 @@ using Construction.Core.Core.Domain.Materials;
 using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.Seeding;
+using Construction.Core.Core.Domain.Settings;
 using Construction.Core.Core.Domain.Trades;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Core.Domain.WorkPackages;
@@ -49,6 +50,14 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, ITena
     public DbSet<MaterialAlias> MaterialAliases => Set<MaterialAlias>();
     public DbSet<MaterialAlternative> MaterialAlternatives => Set<MaterialAlternative>();
     public DbSet<MaterialMergeJournal> MaterialMergeJournal => Set<MaterialMergeJournal>();
+    public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
+    public DbSet<Currency> Currencies => Set<Currency>();
+    public DbSet<TaxCode> TaxCodes => Set<TaxCode>();
+    public DbSet<TaxCodeRate> TaxCodeRates => Set<TaxCodeRate>();
+    public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
+    public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+    public DbSet<Holiday> Holidays => Set<Holiday>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

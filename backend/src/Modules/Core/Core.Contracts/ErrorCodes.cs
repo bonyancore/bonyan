@@ -159,4 +159,24 @@ public static class CoreErrorCodes
     public const string MaterialAttributeNotFound = "core.material_attribute_not_found";
     public const string MaterialAttributeDuplicate = "core.material_attribute_duplicate";
     public const string MaterialAttributeInvalid = "core.material_attribute_invalid";
+
+    // COR-E1: Company settings, currencies, tax codes, fiscal calendar, exchange rates, holidays
+    public const string BaseCurrencyLocked = "core.base_currency_locked";
+    public const string BaseCurrencyCannotDisable = "core.base_currency_cannot_disable";
+    public const string FiscalStartInvalid = "core.fiscal_start_invalid";
+    public const string TaxCodeDuplicate = "core.tax_code_duplicate";
+    public const string TaxCodeNotFound = "core.tax_code_not_found";
+    public const string TaxRateOverlap = "core.tax_rate_overlap";
+    public const string TaxRateMissing = "core.tax_rate_missing";
+    public const string TaxCodeInUse = "core.tax_code_in_use";
+    public const string DefaultVatTaxCodeInvalid = "core.default_vat_tax_code_invalid";
+    public const string FiscalYearNotFound = "core.fiscal_year_not_found";
+    public const string FiscalYearGap = "core.fiscal_year_gap";
+    public const string FiscalYearOverlap = "core.fiscal_year_overlap";
+    public const string FiscalPeriodMissing = "core.fiscal_period_missing";
+    public const string FxRateInvalid = "core.fx_rate_invalid";
+    public const string FxRateMissing = "core.fx_rate_missing";
+    public const string FxRateStale = "core.fx_rate_stale";
+    public const string HolidayDuplicate = "core.holiday_duplicate";
+    public const string HolidayNotFound = "core.holiday_not_found";
 }

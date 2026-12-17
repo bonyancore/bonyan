@@ -1995,6 +1995,674 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.ToTable("seed_runs", "core");
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.CompanySettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AddressAr")
+                        .HasColumnType("text")
+                        .HasColumnName("address_ar");
+
+                    b.Property<string>("AddressEn")
+                        .HasColumnType("text")
+                        .HasColumnName("address_en");
+
+                    b.Property<string>("BaseCurrency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("base_currency");
+
+                    b.Property<string>("CalendarDisplay")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("calendar_display");
+
+                    b.Property<string>("City")
+                        .HasColumnType("text")
+                        .HasColumnName("city");
+
+                    b.Property<string>("CommercialRegisterNo")
+                        .HasColumnType("text")
+                        .HasColumnName("commercial_register_no");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("country_code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DefaultLanguage")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("default_language");
+
+                    b.Property<int?>("DefaultPaymentTermsDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("default_payment_terms_days");
+
+                    b.Property<string>("DefaultTimezone")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("default_timezone");
+
+                    b.Property<Guid?>("DefaultVatTaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("default_vat_tax_code_id");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<int>("FiscalYearStartMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("fiscal_year_start_month");
+
+                    b.Property<int>("FxMaxAgeDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("fx_max_age_days");
+
+                    b.Property<string>("Governorate")
+                        .HasColumnType("text")
+                        .HasColumnName("governorate");
+
+                    b.Property<string>("LegalNameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("legal_name_ar");
+
+                    b.Property<string>("LegalNameEn")
+                        .HasColumnType("text")
+                        .HasColumnName("legal_name_en");
+
+                    b.Property<Guid?>("LogoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_file_id");
+
+                    b.Property<bool>("MaterialReviewRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("material_review_required");
+
+                    b.Property<string>("NumeralSystem")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("numeral_system");
+
+                    b.Property<DateTimeOffset?>("OnboardingCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("onboarding_completed_at");
+
+                    b.Property<bool>("PartyReviewRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("party_review_required");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text")
+                        .HasColumnName("phone");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<bool>("ScheduleRequiredForGoLive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("schedule_required_for_go_live");
+
+                    b.Property<string>("SeedVersion")
+                        .HasColumnType("text")
+                        .HasColumnName("seed_version");
+
+                    b.Property<string>("TaxOffice")
+                        .HasColumnType("text")
+                        .HasColumnName("tax_office");
+
+                    b.Property<string>("TaxRegistrationNo")
+                        .HasColumnType("text")
+                        .HasColumnName("tax_registration_no");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TradeName")
+                        .HasColumnType("text")
+                        .HasColumnName("trade_name");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Website")
+                        .HasColumnType("text")
+                        .HasColumnName("website");
+
+                    b.PrimitiveCollection<int[]>("WeekendDays")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("weekend_days");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_settings");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_settings_tenant_id");
+
+                    b.ToTable("company_settings", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_company_settings_calendar", "calendar_display IN ('gregorian','hijri')");
+
+                            t.HasCheckConstraint("ck_company_settings_fiscal_start", "fiscal_year_start_month BETWEEN 1 AND 12");
+
+                            t.HasCheckConstraint("ck_company_settings_fx_age", "fx_max_age_days >= 1");
+
+                            t.HasCheckConstraint("ck_company_settings_numeral", "numeral_system IN ('western','arabic_indic')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.Currency", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Decimals")
+                        .HasColumnType("integer")
+                        .HasColumnName("decimals");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("Symbol")
+                        .HasColumnType("text")
+                        .HasColumnName("symbol");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_currencies");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_currencies_tenant_id_code");
+
+                    b.ToTable("currencies", "core");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.ExchangeRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("FromCurrency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("from_currency");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("rate");
+
+                    b.Property<DateOnly>("RateDate")
+                        .HasColumnType("date")
+                        .HasColumnName("rate_date");
+
+                    b.Property<string>("RateType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rate_type");
+
+                    b.Property<string>("Reference")
+                        .HasColumnType("text")
+                        .HasColumnName("reference");
+
+                    b.Property<string>("SourceKind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_kind");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("ToCurrency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("to_currency");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateOnly?>("ValidToDate")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_to_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_exchange_rates");
+
+                    b.HasIndex("TenantId", "FromCurrency", "ToCurrency", "RateType", "RateDate")
+                        .HasDatabaseName("ix_exchange_rates_tenant_id_from_currency_to_currency_rate_typ");
+
+                    b.ToTable("exchange_rates", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_exchange_rates_distinct", "from_currency <> to_currency");
+
+                            t.HasCheckConstraint("ck_exchange_rates_rate", "rate > 0");
+
+                            t.HasCheckConstraint("ck_exchange_rates_source", "source_kind IN ('manual','import','feed','bank_quote')");
+
+                            t.HasCheckConstraint("ck_exchange_rates_type", "rate_type IN ('spot','contract','budget')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.FiscalPeriod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<Guid>("FiscalYearId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fiscal_year_id");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<int>("PeriodNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("period_no");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_fiscal_periods");
+
+                    b.HasIndex("FiscalYearId")
+                        .HasDatabaseName("ix_fiscal_periods_fiscal_year_id");
+
+                    b.HasIndex("TenantId", "FiscalYearId", "PeriodNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_fiscal_periods_tenant_id_fiscal_year_id_period_no");
+
+                    b.HasIndex("TenantId", "StartDate", "EndDate")
+                        .HasDatabaseName("ix_fiscal_periods_tenant_id_start_date_end_date");
+
+                    b.ToTable("fiscal_periods", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_fiscal_periods_dates", "end_date >= start_date");
+
+                            t.HasCheckConstraint("ck_fiscal_periods_no", "period_no BETWEEN 1 AND 13");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.FiscalYear", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("YearLabel")
+                        .HasColumnType("integer")
+                        .HasColumnName("year_label");
+
+                    b.HasKey("Id")
+                        .HasName("pk_fiscal_years");
+
+                    b.HasIndex("TenantId", "YearLabel")
+                        .IsUnique()
+                        .HasDatabaseName("ix_fiscal_years_tenant_id_year_label");
+
+                    b.ToTable("fiscal_years", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_fiscal_years_dates", "end_date >= start_date");
+
+                            t.HasCheckConstraint("ck_fiscal_years_status", "status IN ('planned','current','past')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.Holiday", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("HolidayDate")
+                        .HasColumnType("date")
+                        .HasColumnName("holiday_date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("scope");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_holidays");
+
+                    b.HasIndex("TenantId", "Scope", "ProjectId", "HolidayDate")
+                        .HasDatabaseName("ix_holidays_tenant_id_scope_project_id_holiday_date");
+
+                    b.ToTable("holidays", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_holidays_kind", "kind IN ('holiday','working_day')");
+
+                            t.HasCheckConstraint("ck_holidays_scope", "scope IN ('company','project')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.TaxCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AppliesTo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("applies_to");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_default");
+
+                    b.Property<bool>("IsRecoverable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_recoverable");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("TaxType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tax_type");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tax_codes");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tax_codes_tenant_id_code");
+
+                    b.HasIndex("TenantId", "TaxType", "AppliesTo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tax_codes_tenant_id_tax_type_applies_to")
+                        .HasFilter("is_default = true");
+
+                    b.ToTable("tax_codes", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_tax_codes_applies_to", "applies_to IN ('purchases','sales','both')");
+
+                            t.HasCheckConstraint("ck_tax_codes_type", "tax_type IN ('vat','withholding','stamp','other')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.TaxCodeRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_to");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("rate_percent");
+
+                    b.Property<Guid>("TaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tax_code_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tax_code_rates");
+
+                    b.HasIndex("TaxCodeId")
+                        .HasDatabaseName("ix_tax_code_rates_tax_code_id");
+
+                    b.HasIndex("TenantId", "TaxCodeId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tax_code_rates_tenant_id_tax_code_id_effective_from");
+
+                    b.ToTable("tax_code_rates", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_tax_code_rates_percent", "rate_percent >= 0 AND rate_percent <= 100");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Trades.Trade", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3224,6 +3892,26 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_project_setup_steps_projects_tenant_id_project_id");
                 });
 
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.FiscalPeriod", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Settings.FiscalYear", null)
+                        .WithMany("Periods")
+                        .HasForeignKey("FiscalYearId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_fiscal_periods_fiscal_years_fiscal_year_id");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.TaxCodeRate", b =>
+                {
+                    b.HasOne("Construction.Core.Core.Domain.Settings.TaxCode", null)
+                        .WithMany("Rates")
+                        .HasForeignKey("TaxCodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tax_code_rates_tax_codes_tax_code_id");
+                });
+
             modelBuilder.Entity("Construction.Core.Core.Domain.Trades.Trade", b =>
                 {
                     b.HasOne("Construction.Core.Core.Domain.CostCodes.CostCode", null)
@@ -3380,6 +4068,16 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.Navigation("Identifiers");
 
                     b.Navigation("Roles");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.FiscalYear", b =>
+                {
+                    b.Navigation("Periods");
+                });
+
+            modelBuilder.Entity("Construction.Core.Core.Domain.Settings.TaxCode", b =>
+                {
+                    b.Navigation("Rates");
                 });
 #pragma warning restore 612, 618
         }
