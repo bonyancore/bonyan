@@ -3,7 +3,7 @@ using Construction.Cost.Contracts.Periods;
 using Construction.Kernel;
 using Construction.Kernel.Persistence;
 using Construction.Kernel.Tenancy;
-using Construction.Messaging;
+using Construction.Persistence;
 using Construction.Platform.Contracts;
 using Construction.Procurement.Contracts;
 using Construction.Procurement.Contracts.Dtos;
@@ -22,11 +22,11 @@ namespace Construction.Procurement.Infrastructure.Application;
 internal sealed class GoodsReceiptService(
     ProcurementDbContext db,
     ITenantContext tenantContext,
+    IClock clock,
     ICostPeriodGuard? periodGuard = null,
     IFileEvidenceGateway? fileEvidence = null,
     IProcurementDocumentGateway? documents = null,
     IUnitConverter? units = null,
-    IOutbox? outbox = null,
     ISupplierInvoiceService? invoiceMatcher = null,
     ILogger<GoodsReceiptService>? logger = null) : IGoodsReceiptService
 {
@@ -148,8 +148,8 @@ internal sealed class GoodsReceiptService(
         string? acceptOverReason, CancellationToken ct = default)
     {
         if (!HasTenant()) return TenantRequired<GoodsReceiptDetails>();
-        if (periodGuard is null || documents is null || outbox is null)
-            return DependencyMissing<GoodsReceiptDetails>("Posting requires Cost period control, Platform numbering and the transactional outbox.");
+        if (periodGuard is null || documents is null)
+            return DependencyMissing<GoodsReceiptDetails>("Posting requires Cost period control and Platform numbering.");
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var receipt = await db.GoodsReceipts.Include(item => item.Lines).Include(item => item.Attachments)
             .SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
@@ -173,11 +173,13 @@ internal sealed class GoodsReceiptService(
                 .GroupBy(line => line.PurchaseOrderLineId).Select(group => new { Id = group.Key, Qty = group.Sum(line => line.AcceptedQty) })
                 .ToDictionaryAsync(group => group.Id, group => group.Qty, ct).ConfigureAwait(false);
             var number = await documents.AllocateDocumentNumberAsync(db.Database.GetDbConnection(), transaction.GetDbTransaction(), "PRC_GRN", receipt.Id, ct).ConfigureAwait(false);
-            receipt.Post(number, actorId, DateTimeOffset.UtcNow, periodOpen, requireReceiptEvidence: true,
+            receipt.Post(number, actorId, clock.UtcNow, periodOpen, requireReceiptEvidence: true,
                 mayAcceptOver, acceptOverReason, poLines, accepted);
             var events = receipt.DrainIntegrationEvents();
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            // The outbox rows join the receipt in this context's change tracker, so the single
+            // SaveChanges below commits the receipt and its events together or not at all.
             Publish(events, receipt.ProjectId, actorId);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             await transaction.DisposeAsync().ConfigureAwait(false);
             try
@@ -206,8 +208,8 @@ internal sealed class GoodsReceiptService(
         ReverseGoodsReceiptRequest request, CancellationToken ct = default)
     {
         if (!HasTenant()) return TenantRequired<GoodsReceiptDetails>();
-        if (periodGuard is null || outbox is null)
-            return DependencyMissing<GoodsReceiptDetails>("Reversal requires Cost period control and the transactional outbox.");
+        if (periodGuard is null)
+            return DependencyMissing<GoodsReceiptDetails>("Reversal requires Cost period control.");
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var receipt = await db.GoodsReceipts.Include(item => item.Lines).Include(item => item.Attachments)
             .SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
@@ -227,10 +229,10 @@ internal sealed class GoodsReceiptService(
                 .SelectMany(item => item.Lines).Where(line => lineIds.Contains(line.PurchaseOrderLineId))
                 .GroupBy(line => line.PurchaseOrderLineId).Select(group => new { Id = group.Key, Qty = group.Sum(line => line.Quantity) })
                 .ToDictionaryAsync(group => group.Id, group => group.Qty, ct).ConfigureAwait(false);
-            receipt.Reverse(request?.Reason ?? string.Empty, actorId, DateTimeOffset.UtcNow, periodOpen, accepted, invoiced);
+            receipt.Reverse(request?.Reason ?? string.Empty, actorId, clock.UtcNow, periodOpen, accepted, invoiced);
             var events = receipt.DrainIntegrationEvents();
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             Publish(events, receipt.ProjectId, actorId);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(receipt));
         }
@@ -263,12 +265,18 @@ internal sealed class GoodsReceiptService(
         return await query.SingleOrDefaultAsync(item => item.Id == id, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Takes the row lock on the purchase order for the rest of this transaction. The lock is read
+    /// with <see cref="RelationalDatabaseFacadeExtensions.SqlQuery{TResult}"/> because an entity query
+    /// maps the table's <c>xmin</c> system column, which <c>SELECT *</c> does not return.
+    /// </summary>
     private async Task<bool> LockPurchaseOrderAsync(Guid purchaseOrderId, CancellationToken ct)
     {
         var tenantId = tenantContext.Current.Value;
-        var locked = await db.PurchaseOrders.FromSqlInterpolated($"SELECT * FROM procurement.purchase_orders WHERE tenant_id = {tenantId} AND id = {purchaseOrderId} FOR UPDATE")
-            .AsNoTracking().SingleOrDefaultAsync(ct).ConfigureAwait(false);
-        return locked is not null;
+        var locked = await db.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM procurement.purchase_orders WHERE tenant_id = {tenantId} AND id = {purchaseOrderId} FOR UPDATE")
+            .ToListAsync(ct).ConfigureAwait(false);
+        return locked.Count > 0;
     }
 
     private async Task RematchInvoicesWaitingForReceiptAsync(Guid purchaseOrderId, Guid actorId, CancellationToken ct)
@@ -334,14 +342,22 @@ internal sealed class GoodsReceiptService(
         return null;
     }
 
+    /// <summary>
+    /// Enqueues the receipts' events in the Procurement context and its open transaction. Writing them
+    /// through any other context would commit them separately from the receipt.
+    /// </summary>
     private void Publish(IReadOnlyList<object> events, Guid projectId, Guid actorId)
     {
+        if (events.Count == 0) return;
+        var outbox = new EfOutboxWriter(db, tenantContext, clock);
         foreach (var item in events)
         {
             switch (item)
             {
-                case GoodsReceiptPostedV1 posted: outbox!.Publish(posted, projectId, actorId); break;
-                case GoodsReceiptReversedV1 reversed: outbox!.Publish(reversed, projectId, actorId); break;
+                case GoodsReceiptPostedV1 posted: outbox.Publish(posted, projectId, actorId); break;
+                case GoodsReceiptReversedV1 reversed: outbox.Publish(reversed, projectId, actorId); break;
+                default: throw new InvalidOperationException(
+                    $"Goods receipt '{projectId}' produced an unknown integration event '{item.GetType().Name}'.");
             }
         }
     }
