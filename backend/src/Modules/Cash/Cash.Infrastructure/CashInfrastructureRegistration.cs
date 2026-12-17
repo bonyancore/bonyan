@@ -61,6 +61,9 @@ public static class CashInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<SupplierInvoiceDisputedV1>,
             SupplierInvoiceDisputedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PaymentExecutedV1>,
+            PaymentExecutedConsumer>());
 
         // CSH-202: outbound — register cash event types with the shared outbox dispatcher
         services.TryAddEnumerable(ServiceDescriptor.Singleton<

@@ -279,6 +279,70 @@ public sealed class Payable
         Touch(updatedBy, clock);
     }
 
+    /// <summary>
+    /// Records an executed payment allocation against this payable, accumulating
+    /// <see cref="PaidAmountBase"/> and transitioning between <see cref="PayableStatuses.PartlyPaid"/>
+    /// and <see cref="PayableStatuses.Paid"/>.
+    /// </summary>
+    public void RecordPayment(decimal cashAmount, DateOnly paidDate, Guid updatedBy, IClock clock)
+    {
+        if (cashAmount <= 0m)
+            throw new DomainRuleViolation("cash.invalid_amount", "Payment amount must be positive.");
+        if (Status == PayableStatuses.Disputed)
+            throw new DomainRuleViolation(CashErrorCodes.PayableDisputed, CashErrorCodes.English(CashErrorCodes.PayableDisputed));
+        if (Status == PayableStatuses.Cancelled)
+            throw new DomainRuleViolation(CashErrorCodes.PayableNotOpen, CashErrorCodes.English(CashErrorCodes.PayableNotOpen));
+
+        var accumulated = decimal.Round((PaidAmountBase ?? 0m) + cashAmount, 4, MidpointRounding.AwayFromZero);
+        PaidAmountBase = accumulated;
+        PaidDate = paidDate;
+        if (accumulated >= AmountBase)
+        {
+            Paid = true;
+            Status = PayableStatuses.Paid;
+        }
+        else
+        {
+            Paid = false;
+            Status = PayableStatuses.PartlyPaid;
+        }
+
+        Touch(updatedBy, clock);
+    }
+
+    /// <summary>
+    /// Reverses an executed payment allocation against this payable, restoring
+    /// <see cref="PayableStatuses.PartlyPaid"/> or <see cref="PayableStatuses.Scheduled"/>/<see cref="PayableStatuses.Matched"/>.
+    /// </summary>
+    public void ReversePayment(decimal cashAmount, Guid updatedBy, IClock clock)
+    {
+        if (cashAmount <= 0m)
+            throw new DomainRuleViolation("cash.invalid_amount", "Reversal amount must be positive.");
+
+        var remaining = decimal.Round(Math.Max(0m, (PaidAmountBase ?? 0m) - cashAmount), 4, MidpointRounding.AwayFromZero);
+        if (remaining <= 0m)
+        {
+            PaidAmountBase = null;
+            PaidDate = null;
+            Paid = false;
+            if (Status != PayableStatuses.Disputed && Status != PayableStatuses.Cancelled)
+            {
+                Status = PlannedPayDate.HasValue ? PayableStatuses.Scheduled : PayableStatuses.Matched;
+            }
+        }
+        else
+        {
+            PaidAmountBase = remaining;
+            Paid = remaining >= AmountBase;
+            if (Status != PayableStatuses.Disputed && Status != PayableStatuses.Cancelled)
+            {
+                Status = Paid ? PayableStatuses.Paid : PayableStatuses.PartlyPaid;
+            }
+        }
+
+        Touch(updatedBy, clock);
+    }
+
     /// <summary>Priority 1 = urgent, 2 = high, 3 = normal, 4 = low (Spec 10 §4.2).</summary>
     public static int CalculatePriority(DateOnly dueDate, IClock clock)
     {

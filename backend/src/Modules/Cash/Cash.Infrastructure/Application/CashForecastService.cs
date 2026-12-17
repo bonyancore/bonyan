@@ -229,17 +229,23 @@ public sealed class CashForecastService(
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        var payables = await db.Payables
+        var payablesRaw = await db.Payables
             .AsNoTracking()
             .Where(p => p.TenantId == tenantId
                      && projectIds.Contains(p.ProjectId)
                      && !p.Paid
                      && p.Status != PayableStatuses.Disputed
+                     && p.Status != PayableStatuses.Cancelled
                      && p.DueDate >= startWeek
                      && p.DueDate < endDate)
-            .Select(p => new { p.DueDate, p.AmountBase })
+            .Select(p => new { p.DueDate, p.AmountBase, p.PaidAmountBase })
             .ToListAsync(ct)
             .ConfigureAwait(false);
+
+        var payables = payablesRaw
+            .Select(p => (p.DueDate, RemainingAmountBase: Math.Max(0m, p.AmountBase - (p.PaidAmountBase ?? 0m))))
+            .Where(p => p.RemainingAmountBase > 0m)
+            .ToList();
 
         var positions = BuildPositions(
             startWeek,
@@ -247,7 +253,7 @@ public sealed class CashForecastService(
             floorAmount,
             openingBalance,
             receivables.Select(r => (r.Id, r.SourceType, r.SourceId, r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence)).ToList(),
-            payables.Select(p => (p.DueDate, p.AmountBase)).ToList(),
+            payables,
             out var conservativeMinBalance,
             out var conservativeFirstShortfallWeek,
             out var conservativeDeficitAmount);
@@ -295,17 +301,26 @@ public sealed class CashForecastService(
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        var payables = await db.Payables
+        var payablesRaw = await db.Payables
             .AsNoTracking()
             .Where(p => p.TenantId == tenantId
                      && p.ProjectId == projectId
                      && !p.Paid
                      && p.Status != PayableStatuses.Disputed
+                     && p.Status != PayableStatuses.Cancelled
                      && p.DueDate >= startWeek
                      && p.DueDate < endDate)
-            .Select(p => new PayableInput(p.Id, p.DueDate, p.AmountBase))
+            .Select(p => new { p.Id, p.DueDate, p.AmountBase, p.PaidAmountBase })
             .ToListAsync(ct)
             .ConfigureAwait(false);
+
+        var payables = payablesRaw
+            .Select(p => new PayableInput(
+                p.Id,
+                p.DueDate,
+                Math.Max(0m, p.AmountBase - (p.PaidAmountBase ?? 0m))))
+            .Where(p => p.Amount > 0m)
+            .ToList();
 
         return new ForecastInputs(
             setting?.OpeningBalanceAmount,

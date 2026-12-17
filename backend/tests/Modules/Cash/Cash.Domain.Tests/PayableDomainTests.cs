@@ -76,6 +76,50 @@ public sealed class PayableDomainTests
             p.MarkPaid(DateOnly.FromDateTime(DateTime.UtcNow), 50_000m, ActorId, Clock));
     }
 
+    [Fact]
+    public void RecordPayment_PartialThenFinal_AccumulatesAndTransitionsToPaid()
+    {
+        var p = Build();
+        var d1 = DateOnly.FromDateTime(DateTime.UtcNow);
+        var d2 = d1.AddDays(3);
+
+        p.RecordPayment(20_000m, d1, ActorId, Clock);
+
+        Assert.False(p.Paid);
+        Assert.Equal(20_000m, p.PaidAmountBase);
+        Assert.Equal(d1, p.PaidDate);
+        Assert.Equal(PayableStatuses.PartlyPaid, p.Status);
+
+        p.RecordPayment(30_000m, d2, ActorId, Clock);
+
+        Assert.True(p.Paid);
+        Assert.Equal(50_000m, p.PaidAmountBase);
+        Assert.Equal(d2, p.PaidDate);
+        Assert.Equal(PayableStatuses.Paid, p.Status);
+    }
+
+    [Fact]
+    public void ReversePayment_RevertsPaidToPartlyPaidThenMatched()
+    {
+        var p = Build();
+        var d1 = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        p.RecordPayment(20_000m, d1, ActorId, Clock);
+        p.RecordPayment(30_000m, d1, ActorId, Clock);
+        Assert.True(p.Paid);
+
+        p.ReversePayment(30_000m, ActorId, Clock);
+        Assert.False(p.Paid);
+        Assert.Equal(20_000m, p.PaidAmountBase);
+        Assert.Equal(PayableStatuses.PartlyPaid, p.Status);
+
+        p.ReversePayment(20_000m, ActorId, Clock);
+        Assert.False(p.Paid);
+        Assert.Null(p.PaidAmountBase);
+        Assert.Null(p.PaidDate);
+        Assert.Equal(PayableStatuses.Matched, p.Status);
+    }
+
     // ── T5: dispute lifecycle (BR-CSH-21) ─────────────────────────────────────
 
     [Fact]
