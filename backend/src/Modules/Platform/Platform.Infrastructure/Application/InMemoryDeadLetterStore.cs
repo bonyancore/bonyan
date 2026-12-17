@@ -127,6 +127,82 @@ public sealed class InMemoryDeadLetterStore : IDeadLetterStore, IOutboxMetricsSt
         return ResolveAsync(tenantId, actorId, deadMessageId, "replayed", reason);
     }
 
+    public Task<DeadLetterBatchReplayResult> ReplayBatchAsync(
+        Guid tenantId,
+        Guid actorId,
+        IReadOnlyList<Guid> deadMessageIds,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > DeadLetterService.MaxNoteLength)
+        {
+            throw new ArgumentException("A replay reason of 1 to 500 characters is required.", nameof(reason));
+        }
+        ArgumentNullException.ThrowIfNull(deadMessageIds);
+
+        var distinctIds = deadMessageIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (distinctIds.Length == 0 || distinctIds.Length > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(deadMessageIds), "Batch size must be between 1 and 100.");
+        }
+
+        var now = _clock.UtcNow;
+        var replayedEvents = new List<Guid>();
+        var skippedIds = new List<Guid>();
+
+        lock (_lock)
+        {
+            foreach (var id in distinctIds)
+            {
+                var index = _rows.FindIndex(r => r.Id == id && r.TenantId == tenantId);
+                if (index < 0 || !string.Equals(_rows[index].Resolution, "open", StringComparison.Ordinal))
+                {
+                    skippedIds.Add(id);
+                    continue;
+                }
+
+                var row = _rows[index];
+                _rows[index] = row with
+                {
+                    Resolution = "replayed",
+                    ResolvedBy = actorId,
+                    ResolvedAt = now,
+                    ResolutionNote = reason.Trim(),
+                    ReplayedAt = now
+                };
+                replayedEvents.Add(Guid.CreateVersion7());
+            }
+        }
+
+        return Task.FromResult(new DeadLetterBatchReplayResult(replayedEvents.Count, replayedEvents, skippedIds, now));
+    }
+
+    public Task<int> PurgeResolvedAsync(
+        Guid tenantId,
+        DateTimeOffset resolvedBefore,
+        int batchSize,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
+
+        lock (_lock)
+        {
+            var doomed = _rows
+                .Where(r => r.TenantId == tenantId
+                            && (r.Resolution == "replayed" || r.Resolution == "discarded")
+                            && r.ResolvedAt.HasValue
+                            && r.ResolvedAt.Value < resolvedBefore)
+                .OrderBy(r => r.ResolvedAt)
+                .ThenBy(r => r.Id)
+                .Take(batchSize)
+                .Select(r => r.Id)
+                .ToHashSet();
+
+            _rows.RemoveAll(r => doomed.Contains(r.Id));
+            return Task.FromResult(doomed.Count);
+        }
+    }
+
     public Task<DeadLetterMutationResult> DiscardAsync(
         Guid tenantId,
         Guid actorId,
