@@ -1029,7 +1029,7 @@ internal sealed class TradeService(
         // Wizard order. A project without a stored row has not started that step.
         return Result.Success<IReadOnlyList<SetupStepSummary>>([.. SetupSteps.All.Select(key =>
             rows.TryGetValue(key, out var row)
-                ? new SetupStepSummary(key, row.Status, row.CompletedAt)
+                ? new SetupStepSummary(key, row.Status, row.CompletedAt, row.SkipReason)
                 : new SetupStepSummary(key, SetupStepStatuses.NotStarted, null))]);
     }
 

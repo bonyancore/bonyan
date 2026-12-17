@@ -26,6 +26,7 @@ public interface IPaymentBatchService
         Guid projectId,
         string? status,
         Guid? supplierId,
+        Guid? purchaseOrderId,
         DateOnly? scheduledFrom,
         DateOnly? scheduledTo,
         int page,

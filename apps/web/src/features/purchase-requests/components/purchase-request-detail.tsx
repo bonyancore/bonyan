@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { AlertTriangle } from "lucide-react";
@@ -14,17 +15,19 @@ import { PERMISSIONS } from "@/features/authorization";
 import { useAuth } from "@/features/auth/auth-provider";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatCurrency, formatDateValue } from "@/lib/format";
-import {
-  canSubmitPurchaseRequest,
+import { canSubmitPurchaseRequest,
   hasAnyUnpricedLine,
   purchaseRequestLineTotal,
   purchaseRequestStatusLabelKey,
 } from "../model";
+import { listRfqs } from "@/features/rfqs/api";
+import { rfqStatusLabelKey, rfqStatusTone } from "@/features/rfqs/model";
 import { usePurchaseRequest, useSubmitPurchaseRequest } from "../queries";
 import { purchaseRequestStatusTone } from "../status";
 
 export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
   const t = useTranslations("purchaseRequests");
+  const tRfqs = useTranslations("rfqs");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
@@ -39,6 +42,15 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
   const canCreate = can(PERMISSIONS.PROCUREMENT_PR_CREATE);
   const canCreateRfq = can(PERMISSIONS.PROCUREMENT_RFQ_CREATE);
   const request = query.data;
+
+  const relatedRfqsQuery = useQuery({
+    queryKey: ["purchase-requests", "related-rfqs", user?.tenantId, request?.projectId, requestId],
+    queryFn: ({ signal }) => listRfqs(request!.projectId, { pageSize: 100 }, signal),
+    enabled: Boolean(user?.tenantId && request?.projectId),
+  });
+  const relatedRfqs = (relatedRfqsQuery.data?.items ?? []).filter((rfq) =>
+    rfq.lines.some((line) => request?.lines.some((prLine) => prLine.id === line.purchaseRequestLineId)),
+  );
 
   if (query.isLoading) {
     return (
@@ -212,6 +224,25 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
           <p className="text-caption text-muted-foreground">{t("pricingHidden")}</p>
         ) : null}
       </Card>
+
+      {relatedRfqs.length > 0 ? (
+        <Card className="space-y-2 p-5">
+          <h2 className="text-h2 text-foreground">{t("relatedRfqs")}</h2>
+          <div className="space-y-2">
+            {relatedRfqs.map((rfq) => (
+              <div key={rfq.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-ui font-medium text-foreground">{rfq.rfqNumber}</span>
+                  <StatusChip tone={rfqStatusTone(rfq.status)}>{tRfqs(rfqStatusLabelKey(rfq.status))}</StatusChip>
+                </div>
+                <Link href={`/procurement/rfqs/${rfq.id}`} className="text-ui font-medium text-primary hover:underline">
+                  {t("viewRfq")}
+                </Link>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
     </div>
   );
 }

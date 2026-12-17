@@ -82,7 +82,11 @@ export default function HomePage() {
     return (
       <>
         <PageHeader title={nav("home")} />
-        <EmptyState title={t("noProjectTitle")} description={t("noProjectBody")} />
+        <EmptyState
+          title={t("noProjectTitle")}
+          description={t("noProjectBody")}
+          nextStep={{ label: nav("projects"), href: "/projects" }}
+        />
       </>
     );
   }
@@ -122,7 +126,9 @@ export default function HomePage() {
   const approvalsOverdue = backlogQuery.isSuccess ? backlogRows.filter((r) => r.isOverdue).length : 0;
 
   const packages = (scorecardQuery.data ?? []).map((row) => ({
-    name: row.nameAr ?? row.code ?? row.workPackageId,
+    name: [row.nameAr ?? row.code ?? row.workPackageId, row.zoneName ?? row.zoneCode]
+      .filter(Boolean)
+      .join(" — "),
     actual: (row.actualPct ?? 0) * 100,
     planned: (row.plannedPct ?? 0) * 100,
   }));
@@ -198,7 +204,7 @@ export default function HomePage() {
           value={<Money value={cashValue} currency={currency} compact />}
           note={
             <Chip tone="neutral" marker={false}>
-              {t("note.runway", { weeks: 0 })}
+              {t("note.deficit", { count: cashForecastQuery.data?.deficitWeeks ?? 0 })}
             </Chip>
           }
           trend={trends?.paid ?? []}
@@ -213,6 +219,41 @@ export default function HomePage() {
             </Chip>
           }
           trend={trends?.approvals ?? []}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <KpiTile
+          order={4}
+          label={t("kpi.accrued")}
+          value={<Money value={data.cost?.accrued ?? 0} currency={currency} compact />}
+          note={<Chip tone="neutral" marker={false}><Money value={(data.cost?.committed ?? 0) - (data.cost?.accrued ?? 0)} currency={currency} compact /></Chip>}
+          trend={[]}
+        />
+        <KpiTile
+          order={5}
+          label={t("kpi.invoiced")}
+          value={<Money value={data.cost?.invoiced ?? 0} currency={currency} compact />}
+          note={<Chip tone="neutral" marker={false}><Money value={(data.cost?.accrued ?? 0) - (data.cost?.invoiced ?? 0)} currency={currency} compact /></Chip>}
+          trend={[]}
+        />
+        <KpiTile
+          order={6}
+          label={t("kpi.outstanding")}
+          value={<Money value={(data.cost?.invoiced ?? 0) - (data.cost?.paid ?? 0)} currency={currency} compact />}
+          note={<Chip tone="neutral" marker={false}><Money value={data.cost?.paid ?? 0} currency={currency} compact /></Chip>}
+          trend={[]}
+        />
+        <KpiTile
+          order={7}
+          label={t("kpi.cashForecast")}
+          value={<Money value={cashForecastQuery.data?.lowestBalance ?? 0} currency={currency} compact />}
+          note={
+            <Chip tone={cashForecastQuery.data?.deficitWeeks ? "danger" : "ok"}>
+              {t("note.deficit", { count: cashForecastQuery.data?.deficitWeeks ?? 0 })}
+            </Chip>
+          }
+          trend={[]}
         />
       </div>
 
@@ -247,7 +288,10 @@ export default function HomePage() {
                 }))}
               />
             ) : (
-              <EmptyState title={t("cashFlow.noData")} />
+              <EmptyState
+                title={t("cashFlow.noData")}
+                nextStep={{ label: nav("procurement"), href: "/procurement/purchase-orders" }}
+              />
             )}
           </Card>
       </Reveal>
@@ -270,7 +314,10 @@ export default function HomePage() {
                 {tErrors(resolveErrorKey(scorecardQuery.error))}
               </InfoBanner>
             ) : packages.length === 0 ? (
-              <EmptyState title={t("packages.noData")} />
+              <EmptyState
+                title={t("packages.noData")}
+                nextStep={{ label: nav("projects"), href: "/projects" }}
+              />
             ) : (
               <PackageProgress items={packages} plannedLabel={t("packages.planned")} />
             )}
@@ -301,7 +348,10 @@ export default function HomePage() {
                 {tErrors(resolveErrorKey(pipelineError))}
               </InfoBanner>
             ) : Object.values(pipelineCounts).every((count) => count === 0) ? (
-              <EmptyState title={t("pipeline.noData")} />
+              <EmptyState
+                title={t("pipeline.noData")}
+                nextStep={{ label: nav("procurement"), href: "/procurement/purchase-orders" }}
+              />
             ) : (
               <ul className="flex flex-col gap-5">
                 {pipelineStages.map(({ key, color }) => (

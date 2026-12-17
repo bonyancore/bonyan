@@ -8,7 +8,7 @@ import { InfoBanner } from "@/components/ui/info-banner";
 import { Link } from "@/i18n/navigation";
 import { systemTabs } from "@/config/navigation";
 import { ApprovalsPolicies } from "@/features/approvals/approvals-policies";
-import { ApprovalsQueue } from "@/features/approvals/approvals-queue";
+import { ApprovalInbox } from "@/features/approvals/approval-inbox";
 import { AuditLogAdmin } from "@/features/audit/audit-log-admin";
 import { RequirePermission } from "@/features/auth/guard";
 import { NotificationsInbox } from "@/features/notifications/notifications-inbox";
@@ -42,7 +42,7 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
     return (
       <RequirePermission permission={tab.permission!}>
         <div className="space-y-6">
-          <ApprovalsQueue />
+          <ApprovalInbox />
           <ApprovalsPolicies />
         </div>
       </RequirePermission>

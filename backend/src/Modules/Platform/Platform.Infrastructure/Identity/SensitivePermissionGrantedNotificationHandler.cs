@@ -112,7 +112,8 @@ public sealed class SensitivePermissionGrantedNotificationHandler : IEventHandle
             EntityId: payload.RoleId,
             ProjectId: null,
             Priority: PriorityHigh,
-            DedupeKey: null);
+            DedupeKey: null,
+            ModuleCode: "platform");
 
         var sender = scope.ServiceProvider.GetRequiredService<INotificationSender>();
         var result = await sender.EnqueueAsync(intent, cancellationToken).ConfigureAwait(false);

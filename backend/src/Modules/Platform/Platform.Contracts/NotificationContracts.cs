@@ -10,7 +10,11 @@ public sealed record NotificationDto(
     string Priority,
     bool IsRead,
     bool IsArchived,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? EntityType = null,
+    Guid? EntityId = null,
+    Guid? ProjectId = null,
+    string? ModuleCode = null);
 
 public sealed record NotificationPreferenceDto(
     string Category,

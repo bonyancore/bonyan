@@ -124,7 +124,8 @@ internal static class CashNotificationAudience
             EntityType: "cash_forecast",
             EntityId: null,
             ProjectId: projectId,
-            Priority: priority);
+            Priority: priority,
+            ModuleCode: "cash");
 
         await NotificationEnqueueSupport.SendAsync(
             scopeFactory, tenantSetter, logger, tenantId, intent, cancellationToken)

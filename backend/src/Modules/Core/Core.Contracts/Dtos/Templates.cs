@@ -71,7 +71,8 @@ public sealed record TemplateDetail(
 
 public sealed record SetupStepSummary(
     string StepKey, string Status,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    string? SkipReason = null);
 
 public sealed record SkipSetupStepRequest(string Reason);
 

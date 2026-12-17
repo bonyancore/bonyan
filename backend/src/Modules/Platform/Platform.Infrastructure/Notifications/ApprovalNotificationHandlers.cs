@@ -57,11 +57,12 @@ public sealed class ApprovalRequestedNotificationHandler(
                 ["amount"] = payload.Amount,
                 ["currency"] = payload.Currency
             },
-            Link: $"/approvals/{payload.Id}",
+            Link: $"/system/approvals/instances/{payload.Id}",
             EntityType: "approval_instance",
             EntityId: payload.Id,
             ProjectId: envelope.ProjectId,
-            Priority: "high");
+            Priority: "high",
+            ModuleCode: "platform");
 
         await NotificationEnqueueSupport.SendAsync(
             scopeFactory, tenantSetter, logger, envelope.TenantId, intent, cancellationToken)
@@ -105,11 +106,12 @@ public sealed class ApprovalDecisionNotificationHandler(
                 ["amount"] = payload.Amount,
                 ["currency"] = payload.Currency
             },
-            Link: $"/approvals/{payload.Id}",
+            Link: $"/system/approvals/instances/{payload.Id}",
             EntityType: "approval_instance",
             EntityId: payload.Id,
             ProjectId: envelope.ProjectId,
-            Priority: "high");
+            Priority: "high",
+            ModuleCode: "platform");
 
         await NotificationEnqueueSupport.SendAsync(
             scopeFactory, tenantSetter, logger, envelope.TenantId, intent, cancellationToken)

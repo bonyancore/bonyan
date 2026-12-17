@@ -26,6 +26,7 @@ export interface ProjectSetupStepItem {
   stepKey: string;
   status: string;
   completedAt?: string | null;
+  skipReason?: string | null;
 }
 
 export interface ReadinessCheckItem {

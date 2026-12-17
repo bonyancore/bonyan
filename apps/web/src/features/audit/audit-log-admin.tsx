@@ -34,6 +34,7 @@ export function AuditLogAdmin() {
 
   const [draftUserId, setDraftUserId] = useState("");
   const [draftEntityType, setDraftEntityType] = useState("");
+  const [draftEntityId, setDraftEntityId] = useState("");
   const [draftAction, setDraftAction] = useState("");
   const [draftFrom, setDraftFrom] = useState("");
   const [draftTo, setDraftTo] = useState("");
@@ -60,12 +61,14 @@ export function AuditLogAdmin() {
     () => data?.pages.flatMap((p) => p.items) ?? [],
     [data],
   );
+  const hasFilters = Object.values(appliedFilters).some(Boolean);
 
   const handleApplyFilters = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setAppliedFilters({
       userId: draftUserId || undefined,
       entityType: draftEntityType.trim() || undefined,
+      entityId: draftEntityId.trim() || undefined,
       action: draftAction.trim() || undefined,
       from: draftFrom || undefined,
       to: draftTo || undefined,
@@ -75,6 +78,7 @@ export function AuditLogAdmin() {
   const handleResetFilters = () => {
     setDraftUserId("");
     setDraftEntityType("");
+    setDraftEntityId("");
     setDraftAction("");
     setDraftFrom("");
     setDraftTo("");
@@ -135,6 +139,15 @@ export function AuditLogAdmin() {
         </span>
       ),
     },
+    {
+      key: "chain",
+      header: t("colChain"),
+      render: (row) => (
+        <span className="num font-mono text-caption text-muted-foreground">
+          #{row.chainSeq} · v{row.hashVersion}
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -184,7 +197,7 @@ export function AuditLogAdmin() {
       <Card className="p-4">
         <form
           onSubmit={handleApplyFilters}
-          className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-6"
+          className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-8"
         >
           <Field id="audit-user" label={t("filterUser")}>
             <Select
@@ -205,6 +218,14 @@ export function AuditLogAdmin() {
               id="audit-entity"
               value={draftEntityType}
               onChange={(e) => setDraftEntityType(e.target.value)}
+            />
+          </Field>
+          <Field id="audit-resource" label={t("filterResource")}>
+            <Input
+              id="audit-resource"
+              value={draftEntityId}
+              onChange={(e) => setDraftEntityId(e.target.value)}
+              placeholder="entity id"
             />
           </Field>
           <Field id="audit-action" label={t("filterAction")}>
@@ -264,6 +285,11 @@ export function AuditLogAdmin() {
               <EmptyState
                 title={t("emptyTitle")}
                 description={t("emptyDescription")}
+                nextStep={
+                  hasFilters
+                    ? { label: t("resetFilters"), onClick: handleResetFilters }
+                    : undefined
+                }
               />
             }
           />

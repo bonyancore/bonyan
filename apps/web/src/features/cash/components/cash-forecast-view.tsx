@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { AlertTriangle, TrendingDown } from "lucide-react";
@@ -22,6 +22,7 @@ import { CashNav } from "./cash-nav";
 
 export function CashForecastView() {
   const t = useTranslations("cashForecast");
+  const tNav = useTranslations("nav");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
   const { user } = useAuth();
@@ -34,6 +35,7 @@ export function CashForecastView() {
 
   const [weeks, setWeeks] = useState<number>(13);
   const [floorAmount, setFloorAmount] = useState<string>("0");
+  const [expandedWeeks, setExpandedWeeks] = useState<Set<number>>(new Set());
 
   const parsedFloor = Number(floorAmount);
   const forecastQuery = useCashForecast({
@@ -84,6 +86,7 @@ export function CashForecastView() {
           icon={<TrendingDown className="h-6 w-6" />}
           title={t("noProjectTitle")}
           description={t("noProjectBody")}
+          nextStep={{ label: tNav("projects"), href: "/projects" }}
         />
       </>
     );
@@ -221,10 +224,34 @@ export function CashForecastView() {
                     </tr>
                   </thead>
                   <tbody>
-                    {forecast.positions.map((pos) => (
-                      <tr key={pos.weekNumber} className="border-b border-border/60 last:border-0">
+                    {forecast.positions.map((pos) => {
+                      const weekStart = new Date(pos.weekStarting);
+                      const weekEnd = new Date(weekStart);
+                      weekEnd.setDate(weekEnd.getDate() + 6);
+                      const weekPayables = (payablesQuery.data ?? []).filter((p) => {
+                        const d = new Date(p.dueDate);
+                        return !p.paid && d >= weekStart && d <= weekEnd;
+                      });
+                      const isExpanded = expandedWeeks.has(pos.weekNumber);
+                      return (
+                      <Fragment key={pos.weekNumber}>
+                      <tr className="border-b border-border/60 last:border-0">
                         <td className="num px-3 py-2 font-medium text-foreground">
-                          W{pos.weekNumber}
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 text-primary hover:underline"
+                            onClick={() => {
+                              setExpandedWeeks((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(pos.weekNumber)) next.delete(pos.weekNumber);
+                                else next.add(pos.weekNumber);
+                                return next;
+                              });
+                            }}
+                            aria-expanded={isExpanded}
+                          >
+                            {isExpanded ? "▾" : "▸"} W{pos.weekNumber}
+                          </button>
                         </td>
                         <td className="num px-3 py-2 text-muted-foreground">
                           {formatDateValue(pos.weekStarting, { locale, numerals })}
@@ -251,7 +278,55 @@ export function CashForecastView() {
                           )}
                         </td>
                       </tr>
-                    ))}
+                      {isExpanded ? (
+                        <tr className="border-b border-border/60 bg-muted/30">
+                          <td colSpan={7} className="px-3 py-3">
+                            <div className="space-y-2 text-caption">
+                              <div>
+                                <p className="font-medium text-foreground">{t("inflows")}</p>
+                                {pos.inflowSources && pos.inflowSources.length > 0 ? (
+                                  <ul className="mt-1 space-y-1">
+                                    {pos.inflowSources.map((src) => (
+                                      <li key={src.receivableId} className="flex justify-between gap-2">
+                                        <span>
+                                          {src.sourceType} · {src.confidence} ({src.probabilityPct}%)
+                                        </span>
+                                        <span className="num">
+                                          {formatCurrency(src.expectedInflow, currency, { locale, numerals })}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p className="text-muted-foreground">—</p>
+                                )}
+                              </div>
+                              <div>
+                                <p className="font-medium text-foreground">{t("outflows")}</p>
+                                {weekPayables.length > 0 ? (
+                                  <ul className="mt-1 space-y-1">
+                                    {weekPayables.map((p) => (
+                                      <li key={p.id} className="flex justify-between gap-2">
+                                        <span>
+                                          {p.sourceType ?? "payable"} · {p.dueDate}
+                                        </span>
+                                        <span className="num">
+                                          {formatCurrency(p.amountBase, currency, { locale, numerals })}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p className="text-muted-foreground">—</p>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : null}
+                      </Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
