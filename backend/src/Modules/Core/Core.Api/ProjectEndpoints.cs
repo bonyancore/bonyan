@@ -62,10 +62,11 @@ public static class ProjectEndpoints
                     return FromError(access.Error);
                 }
 
-                // The contract value is only shown to callers who can manage the project (Spec 02 §4.2.1).
-                var canSeeContractValue = (await projectContext
-                    .EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectManage, cancellationToken)
-                    .ConfigureAwait(false)).IsSuccess;
+                // Contract value is visible to callers with core.cost_visibility.view (or project.manage),
+                // or to site roles when project.site_roles_see_costs is enabled (BR-COR-38).
+                var canSeeContractValue =
+                    (await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.CostVisibilityView, cancellationToken).ConfigureAwait(false)).IsSuccess
+                    || (await projectContext.EnsureAccessAsync(id, isWrite: false, CorePermissions.ProjectManage, cancellationToken).ConfigureAwait(false)).IsSuccess;
 
                 var result = await service.GetDetailAsync(id, canSeeContractValue, cancellationToken).ConfigureAwait(false);
                 return result.IsSuccess

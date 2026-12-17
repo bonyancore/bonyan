@@ -20,6 +20,7 @@ public static class CorePermissions
     public const string ProjectActivateOverride = "core.project.activate_override";
     public const string ProjectClose  = "core.project.close";
     public const string ProjectReopen = "core.project.reopen";
+    public const string CostVisibilityView = "core.cost_visibility.view";
 
     public const string TradeView = "core.trade.view";
     public const string TemplateView = "core.template.view";

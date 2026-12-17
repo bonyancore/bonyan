@@ -29,11 +29,11 @@ public sealed record PartyBankAccountVerifiedV1(
 [EventType("core.cost_code.created.v1")]
 public sealed record CostCodeCreatedV1(
     Guid CostCodeId, string Code, string NameAr, string? Category,
-    Guid? TradeId, Guid? ParentId, bool IsPostable, string Path);
+    Guid? TradeId, Guid? ParentId, bool IsPostable, string Path) : IIntegrationEvent;
 
 [EventType("core.cost_code.updated.v1")]
 public sealed record CostCodeUpdatedV1(
-    Guid CostCodeId, string[] ChangedFields, bool IsActive, bool IsPostable, string Path);
+    Guid CostCodeId, string[] ChangedFields, bool IsActive, bool IsPostable, string Path) : IIntegrationEvent;
 
 [EventType("core.project.created.v1")]
 public sealed record ProjectCreatedV1(
@@ -45,7 +45,8 @@ public sealed record WorkPackageCreatedV1(
     Guid WorkPackageId, Guid ProjectId, Guid TradeId, Guid? ZoneId,
     string Code, string NameAr, string Status,
     string ProgressMethod, bool IsTimeRelated,
-    Guid[]? CostCodeIds = null) : IIntegrationEvent;
+    Guid[]? CostCodeIds = null,
+    Guid? DefaultCostCodeId = null) : IIntegrationEvent;
 
 [EventType("core.project.activated.v1")]
 public sealed record ProjectActivatedV1(
