@@ -327,6 +327,18 @@ internal sealed class CostCodeService(
             }
 
             normalizedCode = ChildCode(parent, normalizedCode);
+
+            if (request.IsPostable)
+            {
+                var ancestorCat = await FindAncestorCategoryAsync(parent.Id, ct).ConfigureAwait(false);
+                if (ancestorCat is not null &&
+                    !string.Equals(ancestorCat, request.Category?.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return Result.Failure<CostCodeSummary>(Error.Validation(
+                        CoreErrorCodes.CostCodeCategoryInvalid,
+                        $"Postable cost code category '{request.Category}' must match ancestor category '{ancestorCat}'."));
+                }
+            }
         }
 
         var duplicateExists = await db.CostCodes
@@ -497,6 +509,19 @@ internal sealed class CostCodeService(
         try
         {
             var before = (costCode.NameAr, costCode.NameEn, costCode.SortOrder, costCode.Category, costCode.DefaultUnitCode);
+
+            if (costCode.IsPostable && request.Category is not null && costCode.ParentId is { } pid)
+            {
+                var ancestorCat = await FindAncestorCategoryAsync(pid, ct).ConfigureAwait(false);
+                if (ancestorCat is not null &&
+                    !string.Equals(ancestorCat, request.Category.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                    return Result.Failure<CostCodeSummary>(Error.Validation(
+                        CoreErrorCodes.CostCodeCategoryInvalid,
+                        $"Postable cost code category '{request.Category}' must match ancestor category '{ancestorCat}'."));
+                }
+            }
 
             costCode.UpdateDetails(
                 request.NameAr,
@@ -686,6 +711,25 @@ internal sealed class CostCodeService(
                 "concurrency.precondition_failed",
                 "The resource was modified concurrently. Refresh and retry with the latest ETag."));
         }
+    }
+
+    private async Task<string?> FindAncestorCategoryAsync(Guid? startParentId, CancellationToken ct)
+    {
+        var currentId = startParentId;
+        for (var hop = 0; hop < CostCodeHierarchy.MaxLevel && currentId is { } id; hop++)
+        {
+            var node = await db.CostCodes
+                .AsNoTracking()
+                .Where(c => c.Id == id)
+                .Select(c => new { c.Category, c.ParentId })
+                .SingleOrDefaultAsync(ct)
+                .ConfigureAwait(false);
+            if (node is null) break;
+            if (!string.IsNullOrWhiteSpace(node.Category)) return node.Category;
+            currentId = node.ParentId;
+        }
+
+        return null;
     }
 
     private async Task<Error?> ValidateUnitCodeAsync(string unitCode, CancellationToken ct)

@@ -39,6 +39,7 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrenc
     public Guid? ConsultantPartyId { get; private set; }
     public ContractType? ContractType { get; private set; }
     public decimal? ContractValueAmount { get; private set; }
+    public string? ContractValueSource { get; private set; }
     public bool ContractValueIncludesVat { get; private set; }
     public Guid? VatTaxCodeId { get; private set; }
     public string? Address { get; private set; }
@@ -140,6 +141,9 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrenc
         if (update.ClientPartyId == Guid.Empty || update.ConsultantPartyId == Guid.Empty)
             throw new DomainRuleViolation("core.project_client_required");
 
+        if (update.ContractValueAmount is not null && string.Equals(ContractValueSource, "contract", StringComparison.Ordinal))
+            throw new DomainRuleViolation("core.project_contract_value_locked");
+
         if (update.ContractValueAmount is < 0)
             throw new DomainRuleViolation("core.project_contract_value_invalid");
 
@@ -154,7 +158,11 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrenc
         if (update.ClientPartyId is not null) ClientPartyId = update.ClientPartyId;
         if (update.ConsultantPartyId is not null) ConsultantPartyId = update.ConsultantPartyId;
         if (update.ContractType is not null) ContractType = update.ContractType;
-        if (update.ContractValueAmount is not null) ContractValueAmount = update.ContractValueAmount;
+        if (update.ContractValueAmount is not null)
+        {
+            ContractValueAmount = update.ContractValueAmount;
+            ContractValueSource ??= "wizard";
+        }
         if (update.ContractValueIncludesVat is not null) ContractValueIncludesVat = update.ContractValueIncludesVat.Value;
         if (update.VatTaxCodeId is not null) VatTaxCodeId = update.VatTaxCodeId;
         if (update.Address is not null) Address = NullIfBlank(update.Address);
@@ -185,11 +193,19 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrenc
         TradeTemplateId = templateId;
     }
 
-    /// <summary>Marks an activation that went live with open blockers (BR-COR-15). The reason is mandatory.</summary>
+    /// <summary>Marks contract value as authoritative from Contracts (BR-COR-12), locking it from Core edits.</summary>
+    public void LockContractValueFromContract()
+    {
+        if (Status is ProjectStatus.Closed or ProjectStatus.Cancelled)
+            throw new DomainRuleViolation("core.project_closed");
+        ContractValueSource = "contract";
+    }
+
+    /// <summary>Marks an activation that went live with open blockers (BR-COR-15). The reason is mandatory (>= 10 chars, BR-COR-16).</summary>
     public void RecordGoLiveOverride(string reason, Guid by)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-            throw new DomainRuleViolation("core.project_reason_required");
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 10)
+            throw new DomainRuleViolation("core.activation_override_reason_required");
         GoLiveOverrideReason = reason.Trim();
         GoLiveOverrideBy = by;
     }

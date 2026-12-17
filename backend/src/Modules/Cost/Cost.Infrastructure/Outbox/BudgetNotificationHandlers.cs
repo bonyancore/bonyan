@@ -120,7 +120,8 @@ internal static class BudgetNotificationAudience
             Link: "/cost/budgets",
             EntityType: "budget",
             EntityId: ParseEntityId(entityKey),
-            ProjectId: projectId);
+            ProjectId: projectId,
+            ModuleCode: "cost");
 
         await NotificationEnqueueSupport.SendAsync(
             scopeFactory, tenantSetter, logger, tenantId, intent, cancellationToken)

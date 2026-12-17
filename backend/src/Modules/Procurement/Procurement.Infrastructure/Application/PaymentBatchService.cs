@@ -215,7 +215,7 @@ internal sealed class PaymentBatchService(
     }
 
     public async Task<Result<PaymentBatchListPage>> ListAsync(
-        Guid projectId, string? status, Guid? supplierId, DateOnly? scheduledFrom, DateOnly? scheduledTo,
+        Guid projectId, string? status, Guid? supplierId, Guid? purchaseOrderId, DateOnly? scheduledFrom, DateOnly? scheduledTo,
         int page, int pageSize, CancellationToken cancellationToken = default)
     {
         if (!tenantContext.HasTenant)
@@ -232,9 +232,19 @@ internal sealed class PaymentBatchService(
             parsedStatus = parsed;
         }
 
+        var invoiceIds = Array.Empty<Guid>();
+        if (purchaseOrderId.HasValue)
+        {
+            invoiceIds = await db.SupplierInvoices.AsNoTracking()
+                .Where(invoice => invoice.ProjectId == projectId && invoice.PurchaseOrderId == purchaseOrderId.Value)
+                .Select(invoice => invoice.Id)
+                .ToArrayAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         var query = db.PaymentBatches.AsNoTracking().Where(batch => batch.ProjectId == projectId);
         if (parsedStatus.HasValue) query = query.Where(batch => batch.Status == parsedStatus.Value);
         if (supplierId.HasValue) query = query.Where(batch => batch.Payments.Any(payment => payment.SupplierId == supplierId.Value));
+        if (purchaseOrderId.HasValue) query = query.Where(batch => batch.Payments.Any(payment => payment.Allocations.Any(allocation => invoiceIds.Contains(allocation.InvoiceId))));
         if (scheduledFrom.HasValue) query = query.Where(batch => batch.Payments.Any(payment => payment.ScheduledDate >= scheduledFrom.Value));
         if (scheduledTo.HasValue) query = query.Where(batch => batch.Payments.Any(payment => payment.ScheduledDate <= scheduledTo.Value));
 

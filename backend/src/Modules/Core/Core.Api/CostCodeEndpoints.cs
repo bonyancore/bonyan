@@ -19,16 +19,47 @@ public static class CostCodeEndpoints
             .WithTags("Core Cost Codes")
             .WithMetadata(new ModuleCodeEndpointMetadata("core"));
 
-        // GET /api/v1/core/cost-codes?parentId=&isActive=
+        // GET /api/v1/core/cost-codes?parentId=&isActive=&category=&tradeId=&isPostable=&q=
         group.MapGet("", async (
                 ICostCodeService service,
                 Guid? parentId,
                 bool? isActive,
+                string? category,
+                Guid? tradeId,
+                bool? isPostable,
+                string? q,
                 CancellationToken cancellationToken) =>
             {
                 var result = await service.ListAsync(parentId, isActive, cancellationToken)
                     .ConfigureAwait(false);
-                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+                if (result.IsFailure)
+                {
+                    return FromError(result.Error);
+                }
+
+                IEnumerable<CostCodeSummary> items = result.Value;
+                if (!string.IsNullOrWhiteSpace(category))
+                {
+                    items = items.Where(c => string.Equals(c.Category, category.Trim(), StringComparison.OrdinalIgnoreCase));
+                }
+                if (tradeId is { } tid)
+                {
+                    items = items.Where(c => c.TradeId == tid);
+                }
+                if (isPostable is { } postable)
+                {
+                    items = items.Where(c => c.IsPostable == postable);
+                }
+                if (!string.IsNullOrWhiteSpace(q))
+                {
+                    var term = q.Trim();
+                    items = items.Where(c =>
+                        c.Code.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                        c.NameAr.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                        (c.NameEn != null && c.NameEn.Contains(term, StringComparison.OrdinalIgnoreCase)));
+                }
+
+                return Results.Ok(items.ToList());
             })
             .RequireAuthorization(CorePermissions.CostCodeView)
             .WithName("ListCostCodes")

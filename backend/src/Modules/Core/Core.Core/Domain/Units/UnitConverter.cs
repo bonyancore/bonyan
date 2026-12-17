@@ -112,15 +112,33 @@ public sealed class UnitConverter(
     /// </summary>
     private bool TryResolveSegment(decimal qty, string from, string to, Guid? materialId, out decimal result)
     {
-        if (TryFindRow(from, to, materialId, out var row))
+        // BR-COR-02 resolution order:
+        // (2) material-specific forward, (3) material-specific inverse,
+        // (4) general forward or general inverse, (5) same dimension via to_base_factor.
+        if (materialId.HasValue)
         {
-            result = qty * row.Factor;
+            if (Find(from, to, materialId.Value) is { } matForward)
+            {
+                result = qty * matForward.Factor;
+                return true;
+            }
+
+            if (Find(to, from, materialId.Value) is { } matInverse)
+            {
+                result = qty / matInverse.Factor;
+                return true;
+            }
+        }
+
+        if (Find(from, to, materialId: null) is { } genForward)
+        {
+            result = qty * genForward.Factor;
             return true;
         }
 
-        if (TryFindRow(to, from, materialId, out var inverse))
+        if (Find(to, from, materialId: null) is { } genInverse)
         {
-            result = qty / inverse.Factor;
+            result = qty / genInverse.Factor;
             return true;
         }
 
@@ -136,21 +154,6 @@ public sealed class UnitConverter(
 
         result = 0m;
         return false;
-    }
-
-    private bool TryFindRow(string from, string to, Guid? materialId, out UnitConversion row)
-    {
-        UnitConversion? match = null;
-
-        if (materialId.HasValue)
-        {
-            match = Find(from, to, materialId.Value);
-        }
-
-        match ??= Find(from, to, materialId: null);
-
-        row = match!;
-        return match is not null;
     }
 
     private UnitConversion? Find(string from, string to, Guid? materialId)

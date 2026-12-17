@@ -94,13 +94,16 @@ public sealed class ProjectZoneTests
     }
 
     [Fact]
-    public void Rename_WithBlankNameAr_ThrowsZoneNameRequired()
+    public void Rename_WithBothNamesBlank_ThrowsZoneNameRequired()
     {
         var zone = ProjectZone.Create(
             Guid.NewGuid(), DefaultTenant, DefaultProjectId, "B3", "مبنى 3", ZoneType.Building, "/B3", 1, 1);
 
-        var ex = Assert.Throws<DomainRuleViolation>(() => zone.Rename("  ", "Tower 3"));
+        var ex = Assert.Throws<DomainRuleViolation>(() => zone.Rename("  ", " "));
         Assert.Equal("core.zone_name_required", ex.Code);
+
+        zone.Rename("  ", "Tower 3");
+        Assert.Equal("Tower 3", zone.NameEn);
     }
 
     [Fact]

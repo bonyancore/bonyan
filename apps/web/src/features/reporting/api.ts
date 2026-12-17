@@ -121,6 +121,10 @@ export interface TradeScorecardRow {
   workPackageId: string;
   code: string | null;
   nameAr: string | null;
+  zoneId?: string | null;
+  zoneCode?: string | null;
+  zoneName?: string | null;
+  defaultUnitCode?: string | null;
   status: string;
   statusReasons: string[];
   plannedPct: number | null;

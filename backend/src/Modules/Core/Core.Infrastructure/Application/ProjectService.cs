@@ -65,7 +65,7 @@ internal sealed class ProjectService(
                 CoreErrorCodes.ProjectTypeInvalid, "Unknown project type."));
         }
 
-        var partyCheck = await ValidateParty(request.ClientPartyId, ct).ConfigureAwait(false);
+        var partyCheck = await ValidateParty(request.ClientPartyId, "client", ct).ConfigureAwait(false);
         if (partyCheck is not null)
         {
             return Result.Failure<ProjectSummary>(partyCheck);
@@ -206,6 +206,11 @@ internal sealed class ProjectService(
 
             projects = projects.Where(p => p.Status == status);
         }
+        else
+        {
+            // Spec 02 §5.1: cancelled projects are hidden from default lists.
+            projects = projects.Where(p => p.Status != ProjectStatus.Cancelled);
+        }
 
         if (!string.IsNullOrWhiteSpace(query.ProjectType))
         {
@@ -302,13 +307,16 @@ internal sealed class ProjectService(
             }
         }
 
-        foreach (var partyId in new[] { request.ClientPartyId, request.ConsultantPartyId })
+        var clientCheck = await ValidateParty(request.ClientPartyId, "client", ct).ConfigureAwait(false);
+        if (clientCheck is not null)
         {
-            var partyCheck = await ValidateParty(partyId, ct).ConfigureAwait(false);
-            if (partyCheck is not null)
-            {
-                return Result.Failure<ProjectDetail>(partyCheck);
-            }
+            return Result.Failure<ProjectDetail>(clientCheck);
+        }
+
+        var consultantCheck = await ValidateParty(request.ConsultantPartyId, "consultant", ct).ConfigureAwait(false);
+        if (consultantCheck is not null)
+        {
+            return Result.Failure<ProjectDetail>(consultantCheck);
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
@@ -720,14 +728,14 @@ internal sealed class ProjectService(
             : Result.Success(project);
     }
 
-    private async Task<Error?> ValidateParty(Guid? partyId, CancellationToken ct)
+    private async Task<Error?> ValidateParty(Guid? partyId, string? requiredRole, CancellationToken ct)
     {
         if (partyId is null)
         {
             return null;
         }
 
-        var party = await _parties.ValidateActiveAsync(partyId.Value, requiredRole: null, ct)
+        var party = await _parties.ValidateActiveAsync(partyId.Value, requiredRole: requiredRole, ct)
             .ConfigureAwait(false);
         return party.IsFailure ? party.Error : null;
     }
@@ -816,7 +824,7 @@ internal sealed class ProjectService(
         ClientPartyId: project.ClientPartyId,
         ConsultantPartyId: project.ConsultantPartyId,
         ContractType: project.ContractType?.ToDbValue(),
-        ContractValueAmount: includeContractValue ? project.ContractValueAmount : null,
+        ContractValueAmount: (includeContractValue || project.SiteRolesSeeCosts) ? project.ContractValueAmount : null,
         ContractValueIncludesVat: project.ContractValueIncludesVat,
         Address: project.Address,
         City: project.City,

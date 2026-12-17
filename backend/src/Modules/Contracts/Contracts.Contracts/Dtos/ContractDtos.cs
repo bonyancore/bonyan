@@ -66,24 +66,64 @@ public sealed record ContractDetailDto(
     IReadOnlyList<ContractVersionDto>? Versions,
     uint RowVersion);
 
-public sealed record CreateContractVersionTermsRequest(
-    decimal ContractValue,
-    DateOnly StartDate,
-    DateOnly CompletionDate,
-    int DefectsLiabilityMonths = 12,
-    int PaymentTermsDays = 30,
-    int? ApplicationCycleDay = null,
-    decimal AdvancePct = 0m,
-    decimal AdvanceRecoveryPct = 10m,
-    decimal RetentionPct = 5m,
-    decimal? RetentionCapPct = null,
-    Guid VatTaxCodeId = default,
-    decimal VatRatePct = 14m,
-    int CertificateRoundingScale = 0,
-    decimal? LatePenaltyPctPerWeek = null,
-    decimal? LatePenaltyCapPct = null,
-    decimal VoCumulativeAlertPct = 10m,
-    string? TermsJson = null);
+public sealed record CreateContractVersionTermsRequest
+{
+    public CreateContractVersionTermsRequest(
+        decimal ContractValue,
+        DateOnly StartDate,
+        DateOnly CompletionDate,
+        int DefectsLiabilityMonths = 12,
+        int PaymentTermsDays = 30,
+        int? ApplicationCycleDay = null,
+        decimal AdvancePct = 0m,
+        decimal AdvanceRecoveryPct = 10m,
+        decimal RetentionPct = 5m,
+        decimal? RetentionCapPct = null,
+        Guid? VatTaxCodeId = null,
+        decimal VatRatePct = 14m,
+        int CertificateRoundingScale = 0,
+        decimal? LatePenaltyPctPerWeek = null,
+        decimal? LatePenaltyCapPct = null,
+        decimal VoCumulativeAlertPct = 10m,
+        string? TermsJson = null)
+    {
+        this.ContractValue = ContractValue;
+        this.StartDate = StartDate;
+        this.CompletionDate = CompletionDate;
+        this.DefectsLiabilityMonths = DefectsLiabilityMonths;
+        this.PaymentTermsDays = PaymentTermsDays;
+        this.ApplicationCycleDay = ApplicationCycleDay;
+        this.AdvancePct = AdvancePct;
+        this.AdvanceRecoveryPct = AdvanceRecoveryPct;
+        this.RetentionPct = RetentionPct;
+        this.RetentionCapPct = RetentionCapPct;
+        this.VatTaxCodeId = VatTaxCodeId ?? Guid.Empty;
+        this.VatRatePct = VatRatePct;
+        this.CertificateRoundingScale = CertificateRoundingScale;
+        this.LatePenaltyPctPerWeek = LatePenaltyPctPerWeek;
+        this.LatePenaltyCapPct = LatePenaltyCapPct;
+        this.VoCumulativeAlertPct = VoCumulativeAlertPct;
+        this.TermsJson = TermsJson;
+    }
+
+    public decimal ContractValue { get; init; }
+    public DateOnly StartDate { get; init; }
+    public DateOnly CompletionDate { get; init; }
+    public int DefectsLiabilityMonths { get; init; }
+    public int PaymentTermsDays { get; init; }
+    public int? ApplicationCycleDay { get; init; }
+    public decimal AdvancePct { get; init; }
+    public decimal AdvanceRecoveryPct { get; init; }
+    public decimal RetentionPct { get; init; }
+    public decimal? RetentionCapPct { get; init; }
+    public Guid VatTaxCodeId { get; init; }
+    public decimal VatRatePct { get; init; }
+    public int CertificateRoundingScale { get; init; }
+    public decimal? LatePenaltyPctPerWeek { get; init; }
+    public decimal? LatePenaltyCapPct { get; init; }
+    public decimal VoCumulativeAlertPct { get; init; }
+    public string? TermsJson { get; init; }
+}
 
 public sealed record CreateContractRequest(
     Guid ProjectId,

@@ -116,9 +116,24 @@ internal sealed class CostPeriodService(
         Guid id, Guid actorId, uint? expectedRowVersion, CancellationToken cancellationToken = default) =>
         TransitionAsync(id, expectedRowVersion, period => period.Prepare(actorId, clock.UtcNow), cancellationToken);
 
-    public Task<Result<CostPeriodDto>> CloseAsync(
-        Guid id, Guid actorId, uint? expectedRowVersion, CancellationToken cancellationToken = default) =>
-        TransitionAsync(id, expectedRowVersion, period => period.Close(actorId, clock.UtcNow), cancellationToken);
+    public async Task<Result<CostPeriodDto>> CloseAsync(
+        Guid id, Guid actorId, uint? expectedRowVersion, CancellationToken cancellationToken = default)
+    {
+        var hasParkedSuspense = await db.PostingSuspenses
+            .AsNoTracking()
+            .AnyAsync(s => s.PeriodId == id, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (hasParkedSuspense)
+        {
+            return Result.Failure<CostPeriodDto>(Error.Conflict(
+                CostErrorCodes.PeriodHasParkedSuspense, "cost.error.period_has_parked_suspense"));
+        }
+
+        return await TransitionAsync(
+            id, expectedRowVersion, period => period.Close(actorId, clock.UtcNow), cancellationToken)
+            .ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Reopens a closed period. Only the latest closed period of the project may be reopened, so a

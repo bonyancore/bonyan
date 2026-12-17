@@ -985,6 +985,13 @@ internal sealed class TradeService(
         }
 
         var result = await readiness.EvaluateAsync(projectId, ct).ConfigureAwait(false);
+        if (result.Checks.Any(c => c.Check.MessageCode == "core.checklist.provider_unavailable"))
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<ReadinessSummary>(Error.Failure(
+                CoreErrorCodes.ReadinessProviderUnavailable,
+                "One or more readiness providers are unavailable."));
+        }
 
         try
         {
@@ -1022,7 +1029,7 @@ internal sealed class TradeService(
         // Wizard order. A project without a stored row has not started that step.
         return Result.Success<IReadOnlyList<SetupStepSummary>>([.. SetupSteps.All.Select(key =>
             rows.TryGetValue(key, out var row)
-                ? new SetupStepSummary(key, row.Status, row.CompletedAt)
+                ? new SetupStepSummary(key, row.Status, row.CompletedAt, row.SkipReason)
                 : new SetupStepSummary(key, SetupStepStatuses.NotStarted, null))]);
     }
 
@@ -1067,7 +1074,7 @@ internal sealed class TradeService(
             return row;
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.UtcNow;
         var step = Row(stepKey);
         switch (action)
         {

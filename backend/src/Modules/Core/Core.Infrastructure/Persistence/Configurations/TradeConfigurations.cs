@@ -245,6 +245,10 @@ internal sealed class WorkPackageCostCodeConfiguration : IEntityTypeConfiguratio
 
         b.HasIndex(x => new { x.TenantId, x.WorkPackageId, x.CostCodeId }).IsUnique()
             .HasDatabaseName("ux_work_package_cost_codes_tenant_wp_code");
+        b.HasIndex(x => new { x.TenantId, x.WorkPackageId })
+            .IsUnique()
+            .HasFilter("is_default = true")
+            .HasDatabaseName("ux_work_package_cost_codes_tenant_wp_default");
     }
 }
 

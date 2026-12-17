@@ -82,8 +82,8 @@ internal sealed class PartyDuplicateService(
                 JOIN core.party_identifiers i2 ON i2.tenant_id = i1.tenant_id
                      AND i2.normalized_value = i1.normalized_value AND i1.party_id < i2.party_id
                 WHERE i1.tenant_id = {0}
-                  AND i1.id_type IN ('tax_registration','tax_card','vat_registration')
-                  AND i2.id_type IN ('tax_registration','tax_card','vat_registration')
+                  AND i1.id_type IN ('tax_registration','commercial_register','tax_card','vat_registration')
+                  AND i2.id_type IN ('tax_registration','commercial_register','tax_card','vat_registration')
                 UNION
                 SELECT a.id, b.id, 100.00::numeric, 'name_exact'
                 FROM core.parties a JOIN core.parties b ON b.tenant_id = a.tenant_id AND a.id < b.id

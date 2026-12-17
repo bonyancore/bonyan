@@ -184,15 +184,15 @@ public sealed class CoreDbContextModelTests
             && i.GetFilter() == "origin_type <> 'manual'");
 
         Assert.Contains(indexes, i =>
-            !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["Status", "PlannedEndDate"]));
+            !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["TenantId", "Status", "PlannedEndDate"]));
 
         Assert.Contains(indexes, i =>
-            !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["ClientPartyId"]));
+            !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["TenantId", "ClientPartyId"]));
 
         Assert.Contains(indexes, i =>
             !i.IsUnique
-            && i.Properties.Select(p => p.Name).SequenceEqual(["CreatedAt", "Id"])
-            && i.IsDescending is { Count: 0 } or [true, true]);
+            && i.Properties.Select(p => p.Name).SequenceEqual(["TenantId", "CreatedAt", "Id"])
+            && i.IsDescending is { Count: 0 } or [false, true, true]);
     }
 
     [Fact]
@@ -216,13 +216,13 @@ public sealed class CoreDbContextModelTests
         Assert.Equal(false, slotIndex.FindAnnotation("Npgsql:NullsDistinct")?.Value);
 
         Assert.Contains(indexes, i =>
-            !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["ProjectId", "Status"]));
+            !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["TenantId", "ProjectId", "Status"]));
 
         Assert.Contains(indexes, i =>
-            !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["ProjectId", "TradeId"]));
+            !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["TenantId", "ProjectId", "TradeId"]));
 
         Assert.Contains(indexes, i =>
-            !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["ResponsibleUserId"]));
+            !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["TenantId", "ResponsibleUserId"]));
 
         Assert.Contains(indexes, i =>
             !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(["ParentId"]));

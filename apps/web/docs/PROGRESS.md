@@ -70,10 +70,10 @@ Checklist of tasks from `last-base.md`. `[x]` = done, `[ ]` = open.
 - [x] Approval policy administration UI (list/create/simulate).
 - [x] Approval instance detail and decisions with If-Match.
 - [x] Safe notification deep links.
-- [ ] Document missing approval inbox API as backend dependency (no fake pending list).
+- [x] Approval inbox using backend approval instances, with If-Match decisions and safe deep links.
 
 ### 6.4 Notifications
-- [x] Preferences matrix, channel configuration, digest modes, quiet hours, mandatory rules, template admin, ar/en, deep links, error handling.
+- [x] Preferences matrix, channel configuration, digest modes, quiet hours, mandatory rules, template admin, ar/en, safe source-record deep links, module filter, error handling.
 
 ### 6.5 Audit Logs
 - [x] Audit log register, search, filters, actor/resource/timestamp/details, pagination, hash-chain info.

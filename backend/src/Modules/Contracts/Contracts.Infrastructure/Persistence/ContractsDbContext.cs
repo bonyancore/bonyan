@@ -15,6 +15,14 @@ public sealed class ContractsDbContext(
     public DbSet<ClientContract> Contracts => Set<ClientContract>();
     public DbSet<ContractVersion> ContractVersions => Set<ContractVersion>();
     public DbSet<BoqItem> BoqItems => Set<BoqItem>();
+    public DbSet<ExecutedQuantityFact> ExecutedQuantityFacts => Set<ExecutedQuantityFact>();
+    public DbSet<MeasurementSheet> MeasurementSheets => Set<MeasurementSheet>();
+    public DbSet<MeasurementLine> MeasurementLines => Set<MeasurementLine>();
+    public DbSet<PaymentApplication> PaymentApplications => Set<PaymentApplication>();
+    public DbSet<PaymentApplicationLine> PaymentApplicationLines => Set<PaymentApplicationLine>();
+    public DbSet<PaymentApplicationDeduction> PaymentApplicationDeductions => Set<PaymentApplicationDeduction>();
+    public DbSet<Certificate> Certificates => Set<Certificate>();
+    public DbSet<CertificateDifference> CertificateDifferences => Set<CertificateDifference>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -9,5 +9,7 @@ public sealed class ContractsOutboxEventTypeRegistration : IOutboxEventTypeRegis
     {
         ArgumentNullException.ThrowIfNull(registry);
         registry.RegisterEventType("contracts.contract.signed.v1", typeof(ContractSignedV1));
+        registry.RegisterEventType(PaymentApplicationSubmittedV1.EventTypeName, typeof(PaymentApplicationSubmittedV1));
+        registry.RegisterEventType(PaymentApplicationCertifiedV1.EventTypeName, typeof(PaymentApplicationCertifiedV1));
     }
 }

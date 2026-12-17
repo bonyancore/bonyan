@@ -6,7 +6,7 @@ using Construction.Core.Core.Domain.WorkPackages;
 namespace Construction.Core.Core.Domain.Seeding;
 
 public sealed record SeedUnit(
-    string Code, string NameEn, string NameAr, string Dimension, string? BaseUnitCode = null, decimal? ToBaseFactor = null);
+    string Code, string NameEn, string NameAr, string Dimension, string? BaseUnitCode = null, decimal? ToBaseFactor = null, int QuantityDecimals = 2);
 
 public sealed record SeedCostCode(string Suffix, string NameEn, string NameAr);
 
@@ -56,12 +56,12 @@ public static class SeedCatalog
         new("mm", "Millimetre", "مليمتر", "length", "m", 0.001m),
         new("km", "Kilometre", "كيلومتر", "length", "m", 1000m),
         new("m2", "Square metre", "متر مربع", "area"),
-        new("m3", "Cubic metre", "متر مكعب", "volume"),
+        new("m3", "Cubic metre", "متر مكعب", "volume", QuantityDecimals: 3),
         new("l", "Litre", "لتر", "volume", "m3", 0.001m),
         new("kg", "Kilogram", "كيلوجرام", "mass"),
         new("t", "Tonne", "طن", "mass", "kg", 1000m),
-        new("ea", "Each", "عدد", "count"),
-        new("pt", "Point", "نقطة", "count"),
+        new("ea", "Each", "عدد", "count", QuantityDecimals: 0),
+        new("pt", "Point", "نقطة", "count", QuantityDecimals: 0),
         new("set", "Set", "طقم", "count"),
         new("pc", "Piece", "قطعة", "count"),
         new("unit", "Unit", "وحدة", "count"),

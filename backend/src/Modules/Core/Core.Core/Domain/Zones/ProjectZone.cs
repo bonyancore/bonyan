@@ -58,7 +58,7 @@ public sealed class ProjectZone : ITenantScopedEntity, IAuditableEntity, IConcur
             throw new ArgumentException("ProjectId cannot be empty.", nameof(projectId));
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Zone code is required.", nameof(code));
-        if (string.IsNullOrWhiteSpace(nameAr))
+        if (string.IsNullOrWhiteSpace(nameAr) && string.IsNullOrWhiteSpace(nameEn))
             throw new DomainRuleViolation("core.zone_name_required");
         if (depth is < 1 or > 5)
             throw new DomainRuleViolation("core.zone_depth_exceeded");
@@ -69,29 +69,29 @@ public sealed class ProjectZone : ITenantScopedEntity, IAuditableEntity, IConcur
 
         return new ProjectZone
         {
-            Id          = id,
-            TenantId    = tenantId,
-            ProjectId   = projectId,
-            ParentId    = parentId,
-            Code        = code.Trim(),
-            NameAr      = nameAr.Trim(),
-            NameEn      = string.IsNullOrWhiteSpace(nameEn) ? null : nameEn.Trim(),
-            ZoneType    = zoneType,
-            Path        = path,
-            Depth       = depth,
-            SortOrder   = sortOrder,
-            LevelNo     = levelNo,
+            Id = id,
+            TenantId = tenantId,
+            ProjectId = projectId,
+            ParentId = parentId,
+            Code = code.Trim(),
+            NameAr = string.IsNullOrWhiteSpace(nameAr) ? string.Empty : nameAr.Trim(),
+            NameEn = string.IsNullOrWhiteSpace(nameEn) ? null : nameEn.Trim(),
+            ZoneType = zoneType,
+            Path = path,
+            Depth = depth,
+            SortOrder = sortOrder,
+            LevelNo = levelNo,
             GrossAreaM2 = grossAreaM2,
-            Status      = ZoneStatus.Active
+            Status = ZoneStatus.Active
         };
     }
 
     public void Rename(string nameAr, string? nameEn = null)
     {
-        if (string.IsNullOrWhiteSpace(nameAr))
+        if (string.IsNullOrWhiteSpace(nameAr) && string.IsNullOrWhiteSpace(nameEn))
             throw new DomainRuleViolation("core.zone_name_required");
 
-        NameAr = nameAr.Trim();
+        NameAr = string.IsNullOrWhiteSpace(nameAr) ? string.Empty : nameAr.Trim();
         NameEn = string.IsNullOrWhiteSpace(nameEn) ? null : nameEn.Trim();
     }
 
@@ -117,9 +117,9 @@ public sealed class ProjectZone : ITenantScopedEntity, IAuditableEntity, IConcur
         if (string.IsNullOrWhiteSpace(path))
             throw new ArgumentException("Zone path is required.", nameof(path));
 
-        ParentId  = parentId;
-        Path      = path;
-        Depth     = depth;
+        ParentId = parentId;
+        Path = path;
+        Depth = depth;
         SortOrder = sortOrder;
     }
 
@@ -130,7 +130,7 @@ public sealed class ProjectZone : ITenantScopedEntity, IAuditableEntity, IConcur
         if (string.IsNullOrWhiteSpace(path))
             throw new ArgumentException("Zone path is required.", nameof(path));
 
-        Path  = path;
+        Path = path;
         Depth = depth;
     }
 }

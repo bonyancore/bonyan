@@ -13,7 +13,7 @@ internal sealed class ProjectZoneConfiguration : IEntityTypeConfiguration<Projec
     {
         b.ToTable("zones", CoreDbContext.Schema, t =>
         {
-            t.HasCheckConstraint("ck_zones_depth",  "depth BETWEEN 1 AND 5");
+            t.HasCheckConstraint("ck_zones_depth", "depth BETWEEN 1 AND 5");
             t.HasCheckConstraint("ck_zones_status", "status IN ('active', 'archived')");
             t.HasCheckConstraint(
                 "ck_zones_zone_type",
@@ -30,7 +30,7 @@ internal sealed class ProjectZoneConfiguration : IEntityTypeConfiguration<Projec
         b.Property(z => z.ProjectId).IsRequired();
         b.Property(z => z.ParentId);
         b.Property(z => z.Code).IsRequired();
-        b.Property(z => z.NameAr).IsRequired();
+        b.Property(z => z.NameAr);
         b.Property(z => z.NameEn);
 
         b.Property(z => z.ZoneType)
@@ -72,11 +72,11 @@ internal sealed class ProjectZoneConfiguration : IEntityTypeConfiguration<Projec
             .HasDatabaseName("ux_zones_tenant_project_code");
 
         // Query indexes
-        b.HasIndex(z => new { z.ProjectId, z.ParentId, z.SortOrder })
+        b.HasIndex(z => new { z.TenantId, z.ProjectId, z.ParentId, z.SortOrder })
             .HasDatabaseName("ix_zones_project_parent_sort");
 
-        b.HasIndex(z => new { z.ProjectId, z.Path })
+        b.HasIndex(z => new { z.TenantId, z.ProjectId, z.Path })
             .HasDatabaseName("ix_zones_project_path")
-            .HasOperators(null!, "text_pattern_ops");
+            .HasOperators(null!, null!, "text_pattern_ops");
     }
 }

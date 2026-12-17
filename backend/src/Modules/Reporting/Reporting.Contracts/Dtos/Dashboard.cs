@@ -28,7 +28,11 @@ public sealed record TradeScorecardRowDto(
     IReadOnlyList<string> StatusReasons,
     decimal? PlannedPct,
     decimal? ActualPct,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TradeCostDto? Cost);
+    Guid? ZoneId = null,
+    string? ZoneCode = null,
+    string? ZoneName = null,
+    string? DefaultUnitCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TradeCostDto? Cost = null);
 
 public sealed record TradeCostDto(
     decimal? Budget, decimal? Committed, decimal? Accrued, decimal? Invoiced, decimal? Paid,

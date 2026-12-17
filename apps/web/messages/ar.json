@@ -158,12 +158,17 @@
       "contract": "القيمة الملتزم بها",
       "progress": "التقدم الكلي",
       "cash": "المدفوع حتى الآن",
-      "approvals": "بانتظار الاعتماد"
+      "approvals": "بانتظار الاعتماد",
+      "accrued": "المستحق",
+      "invoiced": "المفوتر",
+      "outstanding": "المتبقي",
+      "cashForecast": "توقعات التدفق النقدي"
     },
     "note": {
       "variations": "{percent} أوامر تغيير معتمدة",
       "ahead": "متقدم عن الخطة بـ {points} نقاط",
       "runway": "{weeks, plural, zero {لا أسابيع} one {يغطي أسبوعًا} two {يغطي أسبوعين} few {يغطي # أسابيع} many {يغطي # أسبوعًا} other {يغطي # أسبوع}} من المصروفات",
+      "deficit": "{count, plural, zero {لا أسابيع} one {أسبوع واحد} other {# أسابيع}} نقص",
       "overdue": "{count} متأخرة"
     },
     "cashFlow": {
@@ -219,6 +224,8 @@
     "inboxAriaLabel": "الإشعارات ({count} غير مقروء)",
     "filterAll": "الكل",
     "filterUnread": "غير مقروء",
+      "filterModule": "تصفية حسب الوحدة",
+      "allModules": "كل الوحدات",
     "showArchived": "عرض المؤرشف",
     "markAllRead": "تعليم الكل كمقروء",
     "loading": "جاري تحميل الإشعارات...",
@@ -567,6 +574,7 @@
     "bannerText": "لا يمكن للمنشئ اعتماد أمره بنفسه. وإن غاب المعتمد يفوّض بالاسم ولمدة محددة.",
     "simulateButton": "اختبر سيناريو",
     "queueTitle": "اعتمادات معلقة",
+      "inboxTitle": "صندوق الموافقات",
     "queueEmpty": "لا توجد اعتمادات معلقة.",
     "waitingHours": "{hours} ساعة انتظار",
     "viewApproval": "عرض الموافقة",
@@ -914,6 +922,7 @@
     "filterAction": "الإجراء",
     "filterFrom": "من",
     "filterTo": "إلى",
+  "filterResource": "المورد (معرّف)",
     "applyFilters": "تصفية",
     "resetFilters": "إعادة ضبط",
     "colTime": "الوقت",
@@ -922,6 +931,7 @@
     "colEntity": "السجل",
     "colAction": "الإجراء",
     "colReason": "السبب",
+  "colChain": "السلسلة",
     "emptyTitle": "لا توجد سجلات تدقيق",
     "emptyDescription": "لم تطابق أي سجلات معايير البحث.",
     "loadMore": "تحميل المزيد",
@@ -1022,6 +1032,7 @@
     "inactive": "غير نشط"
   },
   "projectSetup": {
+    "nextStepTitle": "الخطوة التالية",
     "title": "إعداد المشروع والجاهزية",
     "subtitle": "استكمال خطوات الإعداد والتحقق من جاهزية التشغيل",
     "evaluateReadiness": "تقييم الجاهزية",
@@ -1658,7 +1669,9 @@
     "statusPartlyDelivered": "مُستلم جزئياً",
     "statusDelivered": "مُستلم",
     "statusClosed": "مغلق",
-    "createRfq": "إنشاء طلب عرض سعر"
+    "createRfq": "إنشاء طلب عرض سعر",
+    "relatedRfqs": "طلبات عروض الأسعار ذات الصلة",
+    "viewRfq": "عرض طلب عرض السعر"
   },
   "purchaseOrders": {
     "title": "أوامر الشراء",
@@ -1684,6 +1697,16 @@
     "emptyFilteredBody": "جرّب مرشحاً مختلفاً.",
     "detailTitle": "أمر شراء",
     "detailSubtitle": "التفاصيل والإجراءات.",
+    "sourcePurchaseRequest": "طلب الشراء المصدر",
+    "sourceRfq": "طلب عرض السعر المصدر",
+    "viewPurchaseRequest": "عرض طلب الشراء",
+    "viewRfq": "عرض طلب عرض السعر",
+    "relatedGoodsReceipts": "استلامات البضاعة",
+    "relatedSupplierInvoices": "فواتير الموردين",
+    "viewGoodsReceipt": "عرض الاستلام",
+    "viewSupplierInvoice": "عرض الفاتورة",
+    "relatedPaymentBatches": "دفعات السداد",
+    "viewPaymentBatch": "عرض دفعة السداد",
     "backToList": "العودة للقائمة",
     "issuedAt": "تاريخ الإصدار",
     "cancelReason": "سبب الإلغاء",

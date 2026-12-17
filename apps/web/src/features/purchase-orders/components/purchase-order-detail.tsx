@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
@@ -17,6 +18,10 @@ import { formatCurrency, formatDateValue } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { ApiError } from "@/lib/api/client";
 import type { PurchaseOrder } from "../api";
+import { listGoodsReceipts } from "@/features/goods-receipts/api";
+import { listSupplierInvoices } from "@/features/supplier-invoices/api";
+import { listPaymentBatches } from "@/features/payment-batches/api";
+
 import { canAmend, canCancel, canIssue, canReplaceAmendment, canSubmit, currentVersion, etagFor, pendingVersion } from "../model";
 import { usePurchaseOrder, useSubmitPurchaseOrder, useIssuePurchaseOrder, useCancelPurchaseOrder, useCreatePurchaseOrderAmendment } from "../queries";
 import { PurchaseOrderAmendmentPanel } from "./purchase-order-amendment-panel";
@@ -59,6 +64,25 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
 
   const ver = order ? currentVersion(order) : undefined;
   const pend = order ? pendingVersion(order) : undefined;
+
+  const goodsReceiptsQuery = useQuery({
+    queryKey: ["purchase-orders", "goods-receipts", projectId, orderId],
+    queryFn: ({ signal }) => listGoodsReceipts({ projectId, purchaseOrderId: orderId, pageSize: 100 }, signal),
+    enabled: Boolean(projectId && orderId),
+  });
+  const supplierInvoicesQuery = useQuery({
+    queryKey: ["purchase-orders", "supplier-invoices", projectId, orderId],
+    queryFn: ({ signal }) => listSupplierInvoices({ projectId, purchaseOrderId: orderId, pageSize: 100 }, signal),
+    enabled: Boolean(projectId && orderId),
+  });
+  const paymentBatchesQuery = useQuery({
+    queryKey: ["purchase-orders", "payment-batches", projectId, orderId],
+    queryFn: async ({ signal }) => {
+      const page = await listPaymentBatches({ projectId, purchaseOrderId: orderId, pageSize: 100 }, signal);
+      return page.items;
+    },
+    enabled: Boolean(projectId && orderId),
+  });
 
   const handle = async (fn: () => Promise<unknown>) => {
     setActionError(null);
@@ -160,6 +184,28 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
               </Button>
             </div>
           ) : null}
+          {order.sourcePurchaseRequestId ? (
+            <div>
+              <Overline>{t("sourcePurchaseRequest")}</Overline>
+              <Link
+                href={`/procurement/purchase-requests/${order.sourcePurchaseRequestId}`}
+                className="text-ui font-medium text-primary hover:underline"
+              >
+                {t("viewPurchaseRequest")}
+              </Link>
+            </div>
+          ) : null}
+          {order.sourceRfqId ? (
+            <div>
+              <Overline>{t("sourceRfq")}</Overline>
+              <Link
+                href={`/procurement/rfqs/${order.sourceRfqId}`}
+                className="text-ui font-medium text-primary hover:underline"
+              >
+                {t("viewRfq")}
+              </Link>
+            </div>
+          ) : null}
           <div>
             <Overline>{t("origin")}</Overline>
             <p className="text-ui text-foreground">{t(poOriginLabelKey(order.origin))}</p>
@@ -217,6 +263,44 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
         </div>
       </Card>
 
+      {(goodsReceiptsQuery.data?.items?.length ?? 0) > 0 ? (
+        <Card className="space-y-2 p-5">
+          <h2 className="text-h2 text-foreground">{t("relatedGoodsReceipts")}</h2>
+          <div className="space-y-2">
+            {goodsReceiptsQuery.data!.items.map((gr) => (
+              <div key={gr.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-ui font-medium text-foreground">{gr.grnNumber ?? gr.id.slice(0, 8)}</span>
+                  <StatusChip tone="neutral">{gr.status}</StatusChip>
+                </div>
+                <Link href={`/procurement/goods-receipts/${gr.id}`} className="text-ui font-medium text-primary hover:underline">
+                  {t("viewGoodsReceipt")}
+                </Link>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
+      {(supplierInvoicesQuery.data?.items?.length ?? 0) > 0 ? (
+        <Card className="space-y-2 p-5">
+          <h2 className="text-h2 text-foreground">{t("relatedSupplierInvoices")}</h2>
+          <div className="space-y-2">
+            {supplierInvoicesQuery.data!.items.map((inv) => (
+              <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-ui font-medium text-foreground">{inv.supplierInvoiceNumber}</span>
+                  <StatusChip tone="neutral">{inv.status}</StatusChip>
+                </div>
+                <Link href={`/procurement/supplier-invoices/${inv.id}`} className="text-ui font-medium text-primary hover:underline">
+                  {t("viewSupplierInvoice")}
+                </Link>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
       {ver ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Card className="p-4">
@@ -248,6 +332,25 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
           onError={(err) => setActionError(err)}
           onSaved={() => setActionError(null)}
         />
+      ) : null}
+
+      {(paymentBatchesQuery.data?.length ?? 0) > 0 ? (
+        <Card className="space-y-2 p-5">
+          <h2 className="text-h2 text-foreground">{t("relatedPaymentBatches")}</h2>
+          <div className="space-y-2">
+            {paymentBatchesQuery.data!.map((batch) => (
+              <div key={batch.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-ui font-medium text-foreground">{batch.batchNumber}</span>
+                  <StatusChip tone="neutral">{batch.status}</StatusChip>
+                </div>
+                <Link href={`/procurement/payment-batches/${batch.id}`} className="text-ui font-medium text-primary hover:underline">
+                  {t("viewPaymentBatch")}
+                </Link>
+              </div>
+            ))}
+          </div>
+        </Card>
       ) : null}
 
       {ver ? (

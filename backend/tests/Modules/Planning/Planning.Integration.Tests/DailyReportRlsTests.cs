@@ -94,7 +94,7 @@ public sealed class DailyReportRlsTests
         Assert.Equal(100m, stages.Sum(x => x.WeightPct));
 
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-            { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
+        { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
         var progress = new ProgressEntryService(db, tenant, new AllowProject(), new FakeNumbers(), workPackages,
             new InMemoryApprovedBudgetWeights(), new FixedClock(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero)), configuration);
         var created = await progress.CreateAsync(Guid.NewGuid(), new CreateProgressEntryInput(activityId,
@@ -177,7 +177,7 @@ public sealed class DailyReportRlsTests
         var workPackages = new InMemoryWorkPackageDirectory();
         workPackages.Add(new WorkPackageReference(wpId, projectId, "active", "quantity"));
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-            { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
+        { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
         var service = new ProgressEntryService(db, tenant, new AllowProject(), new FakeNumbers(), workPackages,
             new InMemoryApprovedBudgetWeights(), new FixedClock(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero)), configuration);
         var author = Guid.NewGuid();
@@ -247,7 +247,7 @@ public sealed class DailyReportRlsTests
         workPackages.Add(new WorkPackageReference(wpId, projectId, "active", "quantity"));
         var clock = new FixedClock(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero));
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-            { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
+        { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
         var service = new SiteRequestService(db, tenant, new AllowProject(allowPrice: false), new FakeNumbers(),
             workPackages, new AllowZone(), new AllowCostCode(), clock, configuration);
         var author = Guid.NewGuid();
@@ -311,7 +311,7 @@ public sealed class DailyReportRlsTests
         await db.Database.MigrateAsync();
         var clock = new FixedClock(new DateTimeOffset(2026, 12, 5, 15, 0, 0, TimeSpan.Zero));
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-            { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
+        { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
         var service = new DailyReportService(db, tenant, new AllowProject(), new FakeNumbers(), clock, configuration);
         var actor = Guid.NewGuid();
         var request = new CreateDailyReportRequest(Guid.NewGuid(), new DateOnly(2026, 12, 5));
@@ -452,5 +452,11 @@ public sealed class DailyReportRlsTests
         public Task<bool> IsPostableAsync(Guid costCodeId, CancellationToken ct = default) => Task.FromResult(true);
         public Task<Result<CostCodeInfo>> ValidatePostableAsync(Guid costCodeId, CancellationToken ct = default) =>
             Task.FromResult(Result.Success(new CostCodeInfo(costCodeId, "TEST", null, null)));
+        public Task<CostCodeInfo?> GetAsync(Guid costCodeId, CancellationToken ct = default) =>
+            Task.FromResult<CostCodeInfo?>(new CostCodeInfo(costCodeId, "TEST", null, null));
+        public Task<CostCodeInfo?> ResolveAsync(string code, CancellationToken ct = default) =>
+            Task.FromResult<CostCodeInfo?>(new CostCodeInfo(Guid.Empty, code, null, null));
+        public Task<bool> AllowedForWorkPackageAsync(Guid workPackageId, Guid costCodeId, CancellationToken ct = default) =>
+            Task.FromResult(true);
     }
 }

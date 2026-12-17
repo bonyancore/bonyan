@@ -119,6 +119,10 @@ internal sealed class DashboardQuery(
         var money = position.WorkPackages.ToDictionary(x => x.WorkPackageId);
         var trades = await db.Trades.AsNoTracking().Where(x => x.ProjectId == projectId).ToListAsync(ct).ConfigureAwait(false);
 
+        var source = await core.GetAsync(projectId, ct).ConfigureAwait(false);
+        var workPackagesById = source?.WorkPackages.ToDictionary(x => x.Id) ?? new Dictionary<Guid, WorkPackageReportInfo>();
+        var zonesById = source?.Zones.ToDictionary(x => x.Id) ?? new Dictionary<Guid, ZoneReportInfo>();
+
         var rows = new List<TradeScorecardRowDto>();
         var plannedByWorkPackage = await planned.GetWorkPackagePercentsAsync(projectId, asOf, ct).ConfigureAwait(false);
         var effectiveRules = await ruleLoader.LoadForProjectAsync(projectId, ct).ConfigureAwait(false);
@@ -134,8 +138,11 @@ internal sealed class DashboardQuery(
 
             var (status, reasons) = TradeStatusClassifier.Classify(cost?.Budget, trade?.ActualPct, cost?.Cpi, cost?.Spi, thresholds);
             decimal? plannedPct = plannedByWorkPackage.TryGetValue(id, out var percent) ? percent : null;
+            var wpInfo = workPackagesById.GetValueOrDefault(id);
+            var zone = wpInfo?.ZoneId is { } zid ? zonesById.GetValueOrDefault(zid) : null;
             rows.Add(new TradeScorecardRowDto(
                 id, trade?.Code, trade?.NameAr, status, reasons, plannedPct / 100m, trade?.ActualPct,
+                wpInfo?.ZoneId, zone?.Code, zone?.NameAr, wpInfo?.DefaultUnitCode,
                 new TradeCostDto(cost?.Budget, cost?.Committed, cost?.Accrued, cost?.Invoiced, cost?.Paid,
                     cost?.Pv, cost?.Ev, cost?.Cpi, cost?.Spi,
                     cost?.Eac, cost?.Eac - cost?.Budget)));

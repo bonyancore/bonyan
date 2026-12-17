@@ -130,4 +130,184 @@ public static class ContractsMapper
 
         return BuildChildren(null);
     }
+
+    public static MeasurementLineDto ToDto(
+        this MeasurementLine line,
+        BoqItem? boqItem = null) =>
+        new(
+            line.Id,
+            line.SheetId,
+            line.BoqItemId,
+            boqItem?.ItemNo ?? string.Empty,
+            boqItem?.DescriptionAr,
+            boqItem?.DescriptionEn,
+            line.UnitCode,
+            line.PreviousQty,
+            line.CurrentQty,
+            line.CumulativeQty,
+            line.SuggestedQty,
+            line.SourceFactIds,
+            line.IsCorrection,
+            line.CorrectionReason,
+            line.IsVerified,
+            line.OverBoq,
+            line.Notes,
+            line.RowVersion);
+
+    public static MeasurementSheetDto ToDto(
+        this MeasurementSheet sheet,
+        IReadOnlyDictionary<Guid, BoqItem>? boqLookup = null,
+        bool includeLines = false) =>
+        new(
+            sheet.Id,
+            sheet.TenantId.Value,
+            sheet.ContractId,
+            sheet.SheetNumber,
+            sheet.PeriodNo,
+            sheet.PeriodStart,
+            sheet.PeriodEnd,
+            sheet.Status.ToDbString(),
+            sheet.VerifiedBy,
+            sheet.VerifiedAt,
+            sheet.LockedByApplicationId,
+            sheet.RowVersion,
+            includeLines
+                ? sheet.Lines
+                    .Select(l => l.ToDto(boqLookup is not null && boqLookup.TryGetValue(l.BoqItemId, out var b) ? b : null))
+                    .ToArray()
+                : null);
+
+    public static PaymentApplicationLineDto ToDto(this PaymentApplicationLine line, bool includeAmounts) =>
+        new(
+            line.Id,
+            line.ApplicationId,
+            line.BoqItemId,
+            line.WorkPackageId,
+            line.UnitCode,
+            line.PreviousQty,
+            line.CurrentQty,
+            line.CumulativeQty,
+            includeAmounts ? line.Rate : null,
+            includeAmounts ? line.PreviousAmount : null,
+            includeAmounts ? line.CurrentAmount : null,
+            includeAmounts ? line.CumulativeAmount : null,
+            line.BoqQty,
+            line.OverBoq,
+            line.ProgressVerified);
+
+    public static PaymentApplicationDeductionDto ToDto(this PaymentApplicationDeduction deduction, bool includeAmounts) =>
+        new(
+            deduction.Id,
+            deduction.ApplicationId,
+            deduction.DeductionType.ToDbString(),
+            deduction.Description,
+            includeAmounts ? deduction.Amount : null,
+            deduction.ReferenceDocumentId,
+            deduction.TaxCodeId);
+
+    public static CertificateDifferenceDto ToDto(this CertificateDifference diff, bool includeAmounts) =>
+        new(
+            diff.Id,
+            diff.CertificateId,
+            diff.Scope.ToDbString(),
+            diff.ApplicationLineId,
+            includeAmounts ? diff.SubmittedAmount : null,
+            includeAmounts ? diff.CertifiedAmount : null,
+            includeAmounts ? diff.DifferenceAmount : null,
+            diff.ReasonCode.ToDbString(),
+            diff.Explanation,
+            diff.DisputeStatus.ToDbString(),
+            diff.ResolvedInApplicationId);
+
+    public static CertificateDto ToDto(this Certificate cert, bool includeAmounts, bool includeDifferences = true) =>
+        new(
+            cert.Id,
+            cert.ApplicationId,
+            cert.ContractId,
+            cert.ProjectId,
+            cert.CertificateNumber,
+            cert.ExternalRef,
+            cert.CertifiedDate,
+            cert.ReceivedDate,
+            cert.DueDate,
+            includeAmounts ? cert.CertifiedWorkTotal : null,
+            includeAmounts ? cert.CertifiedVariationTotal : null,
+            includeAmounts ? cert.CertifiedGross : null,
+            includeAmounts ? cert.CertifiedAdvanceRecovery : null,
+            includeAmounts ? cert.CertifiedRetention : null,
+            includeAmounts ? cert.CertifiedDeductions : null,
+            includeAmounts ? cert.CertifiedNet : null,
+            includeAmounts ? cert.CertifiedVat : null,
+            includeAmounts ? cert.CertifiedPayable : null,
+            includeAmounts ? cert.DifferenceGross : null,
+            includeAmounts ? cert.DifferencePayable : null,
+            cert.CertifiedPdfFileId,
+            cert.RecordedBy,
+            includeDifferences ? cert.Differences.Select(d => d.ToDto(includeAmounts)).ToArray() : null);
+
+    public static PaymentApplicationSummaryDto ToSummaryDto(this PaymentApplication app, bool includeAmounts) =>
+        new(
+            app.Id,
+            app.ContractId,
+            app.ProjectId,
+            app.ApplicationNumber,
+            app.RevisionNo,
+            app.PeriodNo,
+            app.PeriodStart,
+            app.PeriodEnd,
+            app.Status.ToDbString(),
+            app.Currency,
+            includeAmounts ? app.GrossAmount : null,
+            includeAmounts ? app.NetAmount : null,
+            includeAmounts ? app.PayableAmount : null,
+            app.SubmittedAt,
+            app.ExpectedCertificationDate,
+            app.RowVersion);
+
+    public static PaymentApplicationDetailDto ToDetailDto(
+        this PaymentApplication app,
+        bool includeAmounts,
+        bool includeDetails = true) =>
+        new(
+            app.Id,
+            app.ContractId,
+            app.ProjectId,
+            app.ApplicationNumber,
+            app.RevisionNo,
+            app.PeriodNo,
+            app.MeasurementSheetId,
+            app.PeriodStart,
+            app.PeriodEnd,
+            app.Status.ToDbString(),
+            app.Currency,
+            includeAmounts ? app.PeriodWorkTotal : null,
+            includeAmounts ? app.VariationTotal : null,
+            includeAmounts ? app.GrossAmount : null,
+            includeAmounts ? app.AdvanceRecoveryAmount : null,
+            includeAmounts ? app.RetentionAmount : null,
+            includeAmounts ? app.DeductionsTotal : null,
+            includeAmounts ? app.NetAmount : null,
+            includeAmounts ? app.VatRatePct : null,
+            includeAmounts ? app.VatAmount : null,
+            includeAmounts ? app.PayableAmount : null,
+            app.CumulativeWorkToDate,
+            includeAmounts ? app.PreviousCertifiedGross : null,
+            app.CalcFormulaVersion,
+            includeAmounts ? app.CalcInputsJson : null,
+            app.CalcAt,
+            app.PreparedBy,
+            app.ReviewedBy,
+            app.ReviewedAt,
+            app.SubmittedAt,
+            app.SubmittedBy,
+            app.SubmissionChannel,
+            app.ExpectedCertificationDate,
+            app.ReturnedReason,
+            app.ApprovalInstanceId,
+            app.IsOverBoqAcknowledged,
+            app.SupersedesId,
+            app.RowVersion,
+            includeDetails ? app.Lines.Select(l => l.ToDto(includeAmounts)).ToArray() : null,
+            includeDetails ? app.Deductions.Select(d => d.ToDto(includeAmounts)).ToArray() : null,
+            includeDetails && app.Certificate is not null ? app.Certificate.ToDto(includeAmounts) : null);
 }

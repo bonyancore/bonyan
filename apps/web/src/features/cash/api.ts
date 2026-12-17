@@ -56,6 +56,16 @@ export function markReceivableReceived(id: string, receivedDate: string, receive
   });
 }
 
+export interface ForecastInflowSource {
+  receivableId: string;
+  sourceType: string;
+  sourceId: string;
+  confidence: string;
+  probabilityPct: number;
+  amount: number;
+  expectedInflow: number;
+}
+
 export interface WeeklyCashPosition {
   weekNumber: number;
   weekStarting: string;
@@ -65,6 +75,10 @@ export interface WeeklyCashPosition {
   closingBalance: number;
   shortfallProbability: number;
   isShortfall: boolean;
+  conservativeClosingBalance: number;
+  isConservativeShortfall: boolean;
+  inflowSources: ForecastInflowSource[];
+  deficitReasons: string[];
 }
 
 export interface CashForecast {

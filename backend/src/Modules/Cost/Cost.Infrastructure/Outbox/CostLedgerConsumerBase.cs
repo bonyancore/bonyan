@@ -57,7 +57,7 @@ internal abstract class CostLedgerConsumerBase<TEvent>(
         ILedgerWriter writer,
         CancellationToken cancellationToken);
 
-    protected static async Task<(Guid ProjectId, string Currency, decimal FxRate)?> FindSourceDefaultsAsync(
+    protected static async Task<(Guid ProjectId, string Currency, decimal FxRate, Guid? WorkPackageId, Guid? CostCodeId)?> FindSourceDefaultsAsync(
         CostDbContext db,
         string sourceType,
         Guid sourceId,
@@ -66,10 +66,10 @@ internal abstract class CostLedgerConsumerBase<TEvent>(
         var entry = await db.Entries
             .AsNoTracking()
             .Where(e => e.SourceType == sourceType && e.SourceId == sourceId)
-            .Select(e => new { e.ProjectId, e.Currency, e.FxRate })
+            .Select(e => new { e.ProjectId, e.Currency, e.FxRate, e.WorkPackageId, e.CostCodeId })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return entry is null ? null : (entry.ProjectId, entry.Currency, entry.FxRate);
+        return entry is null ? null : (entry.ProjectId, entry.Currency, entry.FxRate, entry.WorkPackageId, entry.CostCodeId);
     }
 }

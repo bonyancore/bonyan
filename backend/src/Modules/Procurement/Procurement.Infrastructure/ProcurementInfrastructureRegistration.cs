@@ -26,6 +26,7 @@ public static class ProcurementInfrastructureRegistration
         services.AddHttpContextAccessor();
         services.AddHttpClient("procurement.core_party_api");
         services.AddScoped<ICorePartyApiClient, CorePartyApiClient>();
+        services.AddScoped<Contracts.IProcurementDocumentGateway, ProcurementDocumentGateway>();
 
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
@@ -55,21 +56,16 @@ public static class ProcurementInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IOutboxEventTypeRegistration, ProcurementOutboxEventTypeRegistration>());
 
-        services.AddDbContext<ProcurementDbContext>((serviceProvider, options) =>
-        {
-            var connectionString = config.GetConnectionString("Default")
-                ?? throw new InvalidOperationException(
-                    "Connection string 'Default' is not configured.");
-
-            options
-                .UseNpgsql(
-                    connectionString,
-                    postgres => postgres.MigrationsHistoryTable(
-                        "__ef_migrations_history",
-                        ProcurementDbContext.Schema))
-                .UseSnakeCaseNamingConvention()
-                .AddPersistenceInterceptors(serviceProvider);
-        });
+        services.AddDbContext<ProcurementDbContext>((serviceProvider, options) => options
+            .UseNpgsql(
+                serviceProvider.GetRequiredService<IConfiguration>().GetConnectionString("Default")
+                    ?? config.GetConnectionString("Default")
+                    ?? throw new InvalidOperationException("Connection string 'Default' is not configured."),
+                postgres => postgres.MigrationsHistoryTable(
+                    "__ef_migrations_history",
+                    ProcurementDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .AddPersistenceInterceptors(serviceProvider));
 
         return services;
     }

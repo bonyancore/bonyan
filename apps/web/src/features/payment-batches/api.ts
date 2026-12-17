@@ -43,7 +43,7 @@ export interface PaymentBatchListPage {
 }
 
 export async function listPaymentBatches(
-  params: { projectId: string; status?: string; page?: number; pageSize?: number },
+  params: { projectId: string; status?: string; purchaseOrderId?: string; page?: number; pageSize?: number },
   signal?: AbortSignal,
 ): Promise<PaymentBatchListPage> {
   const res = await openapiRequest("/api/v1/procurement/payment-batches", "get", {

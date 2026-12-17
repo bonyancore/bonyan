@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { PERMISSIONS, useCan } from "@/features/authorization";
@@ -15,7 +15,7 @@ import { useActiveProject } from "@/features/projects/active-project";
 import { useRouter } from "@/i18n/navigation";
 import { resolveErrorKey } from "@/lib/api/errors";
 import type { NotificationDto } from "./api";
-import { getSafeNotificationLink } from "./notification-link";
+import { sourceHrefForNotification } from "./notification-link";
 import { PreferencesMatrix } from "./preferences-matrix";
 import {
   useArchiveNotification,
@@ -54,6 +54,7 @@ export function NotificationsInbox() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [search, setSearch] = useState("");
+  const [moduleFilter, setModuleFilter] = useState("");
 
   const { data: unreadCount = 0 } = useUnreadNotificationCount(true);
   const {
@@ -77,15 +78,24 @@ export function NotificationsInbox() {
     [data],
   );
 
+  const notificationModule = (item: NotificationDto) =>
+    item.module ?? item.moduleCode ?? item.category ?? "";
+
+  const modules = useMemo(
+    () => Array.from(new Set(items.map(notificationModule).filter(Boolean))),
+    [items],
+  );
+
   const searchTerm = search.trim().toLowerCase();
   const visibleItems = useMemo(() => {
-    if (!searchTerm) return items;
-    return items.filter((item) =>
-      `${item.title ?? ""} ${item.body ?? ""} ${item.category ?? ""}`
+    return items.filter((item) => {
+      if (moduleFilter && notificationModule(item) !== moduleFilter) return false;
+      if (!searchTerm) return true;
+      return `${item.title ?? ""} ${item.body ?? ""} ${item.category ?? ""}`
         .toLowerCase()
-        .includes(searchTerm),
-    );
-  }, [items, searchTerm]);
+        .includes(searchTerm);
+    });
+  }, [items, moduleFilter, searchTerm]);
 
   const grouped = useMemo(() => {
     const map: Record<DayGroup, NotificationDto[]> = {
@@ -103,7 +113,7 @@ export function NotificationsInbox() {
     if (!item.isRead) {
       await markRead.mutateAsync(item.id);
     }
-    const safeLink = getSafeNotificationLink(item.link);
+    const safeLink = sourceHrefForNotification(item);
     if (safeLink) {
       router.push(safeLink);
     }
@@ -128,7 +138,7 @@ export function NotificationsInbox() {
         <h3 className="text-overline font-semibold text-ink-600">{groupTitle}</h3>
         <div className="divide-y divide-border rounded-lg border border-border bg-card">
           {list.map((item) => {
-            const safeLink = getSafeNotificationLink(item.link);
+            const safeLink = sourceHrefForNotification(item);
             return (
               <div
                 key={item.id}
@@ -254,6 +264,23 @@ export function NotificationsInbox() {
             <span>{t("showArchived")}</span>
           </label>
         </div>
+
+        {modules.length > 0 ? (
+          <Field id="notification-module" label={t("filterModule")}>
+            <Select
+              id="notification-module"
+              value={moduleFilter}
+              onChange={(e) => setModuleFilter(e.target.value)}
+            >
+              <option value="">{t("allModules")}</option>
+              {modules.map((module) => (
+                <option key={module} value={module}>
+                  {module}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
 
         <Field id="notification-search" label={t("searchLabel")}>
           <Input
