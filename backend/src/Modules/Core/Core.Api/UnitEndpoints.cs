@@ -230,8 +230,8 @@ public static class UnitEndpoints
         // PATCH /api/v1/core/unit-conversions/{id}
         conversionGroup.MapPatch("/{id:guid}", async (
                 HttpContext httpContext,
-                IIfMatchAccessor ifMatch,
                 IUnitService service,
+                IIfMatchAccessor ifMatch,
                 Guid id,
                 UpdateUnitConversionRequest request,
                 CancellationToken cancellationToken) =>
@@ -241,12 +241,13 @@ public static class UnitEndpoints
                     return Results.Forbid();
                 }
 
-                if (!CoreApiIfMatch.TryParseOptional(ifMatch, out var expectedVersion, out var parseError))
+                if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var ifMatchError))
                 {
-                    return parseError!;
+                    return ifMatchError!;
                 }
 
-                var result = await service.UpdateConversionAsync(id, actorId, request, expectedVersion, cancellationToken)
+                var result = await service.UpdateConversionAsync(
+                        id, actorId, request, expectedRowVersion, cancellationToken)
                     .ConfigureAwait(false);
 
                 return result.IsSuccess
@@ -254,9 +255,10 @@ public static class UnitEndpoints
                     : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.UnitManage)
+            .WithIfMatchRequired()
             .WithName("UpdateUnitConversion")
             .WithSummary("Update a unit conversion")
-            .WithDescription("Updates the factor or note of a unit conversion. Requires core.unit.manage.");
+            .WithDescription("Updates the conversion factor and note. Requires core.unit.manage and If-Match.");
 
         // DELETE /api/v1/core/unit-conversions/{id}
         conversionGroup.MapDelete("/{id:guid}", async (

@@ -31,4 +31,15 @@ internal sealed class WorkPackageDirectoryAdapter(CoreDbContext db) : IWorkPacka
             workPackage.Id, workPackage.ProjectId,
             workPackage.Status.ToDbValue(), workPackage.ProgressMethod.ToDbValue());
     }
+
+    public async Task<IReadOnlyList<Guid>> ListActiveIdsByProjectAsync(
+        Guid projectId,
+        CancellationToken cancellationToken = default) =>
+        await db.WorkPackages
+            .AsNoTracking()
+            .Where(wp => wp.ProjectId == projectId && wp.Status != WorkPackageStatus.Archived)
+            .OrderBy(wp => wp.Code)
+            .Select(wp => wp.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 }

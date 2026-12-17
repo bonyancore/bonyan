@@ -245,7 +245,7 @@ internal sealed class WorkPackageService(
                     ChangedFields: ["costCodes"],
                     Status: workPackage.Status.ToDbValue(),
                     PreviousStatus: null,
-                    CostCodeIds: ids),
+                    CostCodeIds: ids, NameAr: workPackage.NameAr),
                 projectId: workPackage.ProjectId,
                 actorId: actorId,
                 cancellationToken: ct)
@@ -403,7 +403,7 @@ internal sealed class WorkPackageService(
                         ChangedFields: [.. changed],
                         Status: wp.Status.ToDbValue(),
                         PreviousStatus: null,
-                        CostCodeIds: await CostCodeIds(wp.Id, token).ConfigureAwait(false)),
+                        CostCodeIds: await CostCodeIds(wp.Id, token).ConfigureAwait(false), NameAr: wp.NameAr),
                     projectId: wp.ProjectId,
                     actorId: actorId,
                     cancellationToken: token).ConfigureAwait(false),
@@ -572,7 +572,7 @@ internal sealed class WorkPackageService(
                 ChangedFields: ["status"],
                 Status: wp.Status.ToDbValue(),
                 PreviousStatus: previous.ToDbValue(),
-                CostCodeIds: await CostCodeIds(wp.Id, ct).ConfigureAwait(false)),
+                CostCodeIds: await CostCodeIds(wp.Id, ct).ConfigureAwait(false), NameAr: wp.NameAr),
             projectId: wp.ProjectId,
             cancellationToken: ct).ConfigureAwait(false);
 

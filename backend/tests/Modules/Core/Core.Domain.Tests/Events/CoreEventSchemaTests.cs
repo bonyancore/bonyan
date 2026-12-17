@@ -34,8 +34,12 @@ public sealed class CoreEventSchemaTests
         { "core.work_package.updated.v1 (status)", new WorkPackageUpdatedV1(Id, Project, ["status"], "on_hold", "active") },
         { "core.work_package.archived.v1", new WorkPackageArchivedV1(Id, Project, "PRJ-0001-WP-001") },
         { "core.party.created.v1", new PartyCreatedV1(Id, "SUP-0001", "مورد", null, "company", "active", ["supplier", "subcontractor"]) },
-        { "core.party.updated.v1", new PartyUpdatedV1(Id, "SUP-0001", "merged") },
-        { "core.party.blocked.v1", new PartyBlockedV1(Id, "new_orders", "fraud_suspected") },
+        { "core.party.updated.v1", new PartyUpdatedV1(
+            Id, "SUP-0001", "active", ["nameAr", "roles"], ["supplier", "subcontractor"], ["approved", "pending"]) },
+        { "core.party.updated.v1 (merged)", new PartyUpdatedV1(
+            Id, "SUP-0001", "merged", ["status"], ["supplier"], ["not_required"]) },
+        { "core.party.blocked.v1", new PartyBlockedV1(
+            Id, "new_orders", "fraud_suspected", DateTimeOffset.UtcNow) },
         { "core.party.bank_account_verified.v1", new PartyBankAccountVerifiedV1(Id, Project, "EGP", true) },
         { "core.party.unblocked.v1", new PartyUnblockedV1(Id, DateTimeOffset.UtcNow) },
         { "core.party.merged.v1", new PartyMergedV1(Id, Project, Id) },
@@ -94,6 +98,18 @@ public sealed class CoreEventSchemaTests
         Assert.True(JsonSchemaValidator.Validate(valid, schema).IsValid);
         Assert.False(JsonSchemaValidator.Validate(valid.Replace("residential", "building", StringComparison.Ordinal), schema).IsValid);
         Assert.False(JsonSchemaValidator.Validate(valid.Replace("manual", "spreadsheet", StringComparison.Ordinal), schema).IsValid);
+    }
+
+    [Fact]
+    public void PartySchemas_AcceptOlderPayloadsWithoutTheNewFields()
+    {
+        // Events written before the fields existed must keep validating.
+        Assert.True(JsonSchemaValidator.Validate(
+            $"{{\"partyId\":\"{Id}\",\"partyNo\":\"SUP-0001\",\"status\":\"active\"}}",
+            LoadSchema("core.party.updated.v1")).IsValid);
+        Assert.True(JsonSchemaValidator.Validate(
+            $"{{\"partyId\":\"{Id}\",\"scope\":\"new_orders\",\"reasonCode\":\"other\"}}",
+            LoadSchema("core.party.blocked.v1")).IsValid);
     }
 
     [Fact]

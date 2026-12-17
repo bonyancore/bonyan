@@ -1,6 +1,7 @@
+using Construction.Platform.Contracts;
 using Construction.Kernel;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Application.Imports;
-using Construction.Platform.Infrastructure.Jobs.Runner;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Construction.Platform.Infrastructure.Imports.Jobs;

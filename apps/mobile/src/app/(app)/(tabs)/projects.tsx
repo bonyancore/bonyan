@@ -18,8 +18,11 @@ import { usePreferences } from '@/core/preferences/store';
 import { useOnlineStatus } from '@/core/query/online';
 import { colors, layout } from '@/design/tokens';
 import { getStatusBadgeSpec, pickLocalizedName } from '@/features/context/model';
-import { useProjectsQuery } from '@/features/context/queries';
+import { useProjectsQuery, useValidatedFieldContext } from '@/features/context/queries';
 import { useFieldContextStore } from '@/features/context/store';
+import { canAnyPermission } from '@/features/navigation/shell-store';
+import { toNum } from '@/features/reporting/api';
+import { useApprovalBacklogQuery, useProjectDashboardQuery } from '@/features/reporting/queries';
 
 export default function ProjectsScreen() {
   const { t } = useTranslation();
@@ -30,6 +33,7 @@ export default function ProjectsScreen() {
 
   const selectedProjectId = useFieldContextStore((s) => s.selectedProjectId);
   const selectProject = useFieldContextStore((s) => s.selectProject);
+  const ctx = useValidatedFieldContext();
 
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -39,10 +43,24 @@ export default function ProjectsScreen() {
     status: statusFilter === 'all' ? undefined : statusFilter,
   });
 
+  const canViewDashboard = canAnyPermission(
+    ctx.effectivePermissions,
+    ['reporting.dashboard.view'],
+    false,
+  );
+  const canViewApprovals = canAnyPermission(
+    ctx.effectivePermissions,
+    ['reporting.approval_backlog.view', 'platform.approval.view_all'],
+    false,
+  );
+  const activeDashboard = useProjectDashboardQuery(selectedProjectId, canViewDashboard);
+  const backlogQuery = useApprovalBacklogQuery(null, canViewApprovals);
+
   const projects = projectsQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  const activeCount = projects.filter((p) => p.status.toLowerCase() === 'active').length;
 
   const filters = [
-    { key: 'all', label: t('context.allPackages') === 'All project packages' ? 'All' : 'الكل' },
+    { key: 'all', label: t('action.all') },
     { key: 'active', label: t('status.active') },
     { key: 'setup', label: t('status.setup') },
   ];
@@ -52,7 +70,11 @@ export default function ProjectsScreen() {
       <AppBar
         variant="compact"
         title={t('nav.projects')}
-        subtitle={t('context.selectProject')}
+        subtitle={
+          projects.length > 0
+            ? t('project.activeCount', { count: activeCount || projects.length })
+            : t('context.selectProject')
+        }
       />
 
       <ScrollView
@@ -109,6 +131,19 @@ export default function ProjectsScreen() {
           <View className="gap-3">
             {projects.map((project) => {
               const badge = getStatusBadgeSpec(project.status);
+              const isSelected = project.id === selectedProjectId;
+              const progress =
+                isSelected && activeDashboard.data
+                  ? Math.round(toNum(activeDashboard.data.actualPct) ?? 0)
+                  : undefined;
+              const plan =
+                isSelected && activeDashboard.data
+                  ? Math.round(toNum(activeDashboard.data.plannedPct) ?? 0)
+                  : undefined;
+              const projectApprovals = backlogQuery.data
+                ? backlogQuery.data.filter((a) => a.projectId === project.id).length
+                : undefined;
+
               const dateRange =
                 project.plannedStartDate || project.plannedEndDate
                   ? `${project.plannedStartDate ?? '—'} → ${project.plannedEndDate ?? '—'}`
@@ -121,12 +156,25 @@ export default function ProjectsScreen() {
                   typeSubtitle={`${project.code} · ${project.projectType}`}
                   status={badge.badge}
                   statusLabel={t(badge.labelKey)}
+                  progress={progress}
+                  plan={plan}
+                  approvalsCount={
+                    projectApprovals && projectApprovals > 0 ? projectApprovals : undefined
+                  }
                   footerLeft={dateRange ?? project.originType}
-                  footerRight={project.contractCurrency}
-                  selected={project.id === selectedProjectId}
+                  footerRight={
+                    projectApprovals && projectApprovals > 0
+                      ? undefined
+                      : project.contractCurrency
+                  }
+                  selected={isSelected}
                   onPress={() => {
                     selectProject(project.id);
                     router.push(`/(app)/projects/${project.id}`);
+                  }}
+                  onApprovalsPress={() => {
+                    selectProject(project.id);
+                    router.push('/(app)/(tabs)/approvals');
                   }}
                 />
               );

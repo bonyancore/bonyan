@@ -71,29 +71,37 @@ public static class ImportEndpoints
 
                 if (!httpContext.Request.HasFormContentType)
                 {
-                    return PlatformApiResults.FromError(Error.Validation(
-                        "platform.import_file_required", "A multipart form with a file is required."));
+                    return PlatformApiResults.Code(
+                        StatusCodes.Status415UnsupportedMediaType,
+                        "platform.import_file_required",
+                        "A multipart form with a file is required.");
                 }
 
                 var form = await httpContext.Request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
                 var file = form.Files.GetFile("file");
                 if (file is null || file.Length == 0)
                 {
-                    return PlatformApiResults.FromError(Error.Validation(
-                        "platform.import_file_required", "A file is required."));
+                    return PlatformApiResults.Code(
+                        StatusCodes.Status400BadRequest,
+                        "platform.import_file_required",
+                        "A file is required.");
                 }
 
                 if (file.Length > MaxBytes)
                 {
-                    return PlatformApiResults.FromError(Error.Validation(
-                        "platform.file_too_large", PlatformErrorCodes.English(PlatformErrorCodes.FileTooLarge)));
+                    return PlatformApiResults.Code(
+                        StatusCodes.Status413PayloadTooLarge,
+                        PlatformErrorCodes.FileTooLarge,
+                        PlatformErrorCodes.English(PlatformErrorCodes.FileTooLarge));
                 }
 
                 var typeCode = form["typeCode"].ToString();
                 if (string.IsNullOrWhiteSpace(typeCode))
                 {
-                    return PlatformApiResults.FromError(Error.Validation(
-                        "platform.import_type_unknown", "A typeCode is required."));
+                    return PlatformApiResults.Code(
+                        StatusCodes.Status400BadRequest,
+                        "platform.import_type_unknown",
+                        "A typeCode is required.");
                 }
 
                 using var scope = tenantSetter.BeginScope(new TenantId(tenantId));

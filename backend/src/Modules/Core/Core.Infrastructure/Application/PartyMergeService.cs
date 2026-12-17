@@ -32,7 +32,8 @@ internal sealed class PartyMergeService(
         if (actorId == Guid.Empty) return Fail(CoreErrorCodes.PartyRequired, "A valid actor is required.");
         if (!tenant.HasTenant)
             return Result.Failure<MergeLogSummary>(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));
-        if (request.KeepPartyId == fromPartyId) return Fail("core.party_merge_self", "A party cannot be merged into itself.");
+        if (request.KeepPartyId == fromPartyId)
+            return Fail(CoreErrorCodes.PartyMergeInvalid, "A party cannot be merged into itself.");
         if (string.IsNullOrWhiteSpace(request.Reason)) return Fail("core.party_block_reason_required", "A reason is required.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
@@ -44,14 +45,15 @@ internal sealed class PartyMergeService(
                 return Result.Failure<MergeLogSummary>(Error.NotFound(CoreErrorCodes.PartyNotFound, "Party not found."));
 
             // State machine: only active / inactive parties can be merged (BR-COR-28).
-            if (from.Status == PartyStatus.Merged) return Fail("core.party_already_merged", "The party is already merged.");
+            if (from.Status == PartyStatus.Merged)
+                return Fail(CoreErrorCodes.PartyMergeInvalid, "The party is already merged.");
             if (from.Status is not (PartyStatus.Active or PartyStatus.Inactive))
-                return Fail("core.party_invalid_transition", "Only an active or inactive party can be merged.");
+                return Fail(CoreErrorCodes.PartyMergeInvalid, "Only an active or inactive party can be merged.");
             if (to.Status is not (PartyStatus.Active or PartyStatus.Inactive))
-                return Fail("core.party_merge_target_invalid", "The party to keep must be active or inactive.");
+                return Fail(CoreErrorCodes.PartyMergeInvalid, "The party to keep must be active or inactive.");
 
             if (from.PartyKind != to.PartyKind)
-                return Fail("core.party_merge_kind_mismatch", "Only parties of the same kind can be merged.");
+                return Fail(CoreErrorCodes.PartyMergeInvalid, "Only parties of the same kind can be merged.");
 
             var fromStatus = from.Status.ToDbValue();
             from.MarkAsMerged(to.Id);
@@ -104,7 +106,12 @@ internal sealed class PartyMergeService(
         catch (DomainRuleViolation ex)
         {
             await tx.RollbackAsync(ct).ConfigureAwait(false);
-            return Fail(ex.Code, ex.Message);
+
+            // Spec 02 §12 has a single code for a refused merge; the domain codes stay internal.
+            var code = ex.Code is "core.party_merge_self" or "core.party_already_merged"
+                ? CoreErrorCodes.PartyMergeInvalid
+                : ex.Code;
+            return Fail(code, ex.Message);
         }
     }
 
@@ -304,7 +311,11 @@ internal sealed class PartyMergeService(
         foreach (var participant in _participants)
             await participant.UndoAsync(context, ct).ConfigureAwait(false);
 
-        await outbox.PublishAsync(new PartyUpdatedV1(from.Id, from.PartyNo, from.Status.ToDbValue()),
+        await outbox.PublishAsync(new PartyUpdatedV1(
+                from.Id, from.PartyNo, from.Status.ToDbValue(),
+                ChangedFields: ["status"],
+                Roles: [.. from.Roles.Select(r => r.Role.ToDbValue()).Distinct().Order(StringComparer.Ordinal)],
+                QualificationStatuses: [.. from.Roles.Select(r => r.QualificationStatus.ToDbValue()).Distinct().Order(StringComparer.Ordinal)]),
             actorId: actorId, cancellationToken: ct).ConfigureAwait(false);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         await tx.CommitAsync(ct).ConfigureAwait(false);

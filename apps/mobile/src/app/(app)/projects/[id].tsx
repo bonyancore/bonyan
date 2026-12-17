@@ -7,24 +7,35 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppBar,
   Button,
+  ElevatedCard,
   ErrorState,
   Icon,
   ListRow,
   LoadingState,
   OfflineState,
+  PressableScale,
+  ProgressBar,
   SectionContainer,
   StatusBadge,
   Text,
 } from '@/components/ui';
 import { usePreferences } from '@/core/preferences/store';
 import { useOnlineStatus } from '@/core/query/online';
-import { colors } from '@/design/tokens';
+import { colors, layout } from '@/design/tokens';
 import { CostCodesSheet, UnitsSheet } from '@/features/context/components/ReferenceCatalogSheets';
 import { WorkPackagePickerSheet } from '@/features/context/components/WorkPackagePickerSheet';
 import { ZonePickerSheet } from '@/features/context/components/ZonePickerSheet';
 import { getStatusBadgeSpec, pickLocalizedName } from '@/features/context/model';
 import { useValidatedFieldContext } from '@/features/context/queries';
 import { useFieldContextStore } from '@/features/context/store';
+import { canAnyPermission } from '@/features/navigation/shell-store';
+import { useProjectScheduleQuery } from '@/features/planning/queries';
+import { toNum } from '@/features/reporting/api';
+import {
+  useApprovalBacklogQuery,
+  useProjectDashboardQuery,
+  useTradeScorecardQuery,
+} from '@/features/reporting/queries';
 
 export default function ProjectDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,34 +60,105 @@ export default function ProjectDetailScreen() {
   const [unitsSheetOpen, setUnitsSheetOpen] = useState(false);
   const [costCodesSheetOpen, setCostCodesSheetOpen] = useState(false);
 
-  const ctx = useValidatedFieldContext(projectId ?? null);
+  const ctx = useValidatedFieldContext(projectId);
+  const perms = ctx.effectivePermissions;
   const detail = ctx.projectDetailQuery.data;
-  const isCurrentActiveProject = Boolean(projectId && storedProjectId === projectId);
+
+  const canViewDashboard = canAnyPermission(perms, ['reporting.dashboard.view'], false);
+  const canViewSchedule = canAnyPermission(perms, ['planning.schedule.view'], false);
+  const canViewApprovals = canAnyPermission(
+    perms,
+    ['reporting.approval_backlog.view', 'platform.approval.view_all'],
+    false,
+  );
+  const canViewFinance = canAnyPermission(
+    perms,
+    ['cash.forecast.view', 'cost.ledger.view', 'cash.payable.view'],
+    false,
+  );
+
+  const dashboardQuery = useProjectDashboardQuery(projectId, canViewDashboard);
+  const tradesQuery = useTradeScorecardQuery(projectId, canViewDashboard);
+  const scheduleQuery = useProjectScheduleQuery(projectId, canViewSchedule);
+  const approvalsQuery = useApprovalBacklogQuery(projectId, canViewApprovals);
+
+  const isActiveProject = Boolean(projectId && projectId === storedProjectId);
   const recentZoneIds = projectId ? recentZoneIdsByProject[projectId] ?? [] : [];
-
-  const title = detail
-    ? pickLocalizedName(detail.nameAr, detail.nameEn, language)
-    : ctx.selectedProject
-      ? pickLocalizedName(ctx.selectedProject.nameAr, ctx.selectedProject.nameEn, language)
-      : t('project.summary');
-
-  const statusSpec = detail ? getStatusBadgeSpec(detail.status) : null;
 
   const handleRefresh = () => {
     void ctx.projectDetailQuery.refetch();
-    void ctx.permissionsQuery.refetch();
     void ctx.zonesQuery.refetch();
     void ctx.workPackagesQuery.refetch();
-    void ctx.unitsQuery.refetch();
-    void ctx.costCodesQuery.refetch();
+    if (canViewDashboard) {
+      void dashboardQuery.refetch();
+      void tradesQuery.refetch();
+    }
+    if (canViewSchedule) void scheduleQuery.refetch();
+    if (canViewApprovals) void approvalsQuery.refetch();
   };
+
+  if (ctx.projectDetailQuery.isLoading) {
+    return (
+      <View className="flex-1" style={{ backgroundColor: colors.background }}>
+        <AppBar
+          variant="compact"
+          title={t('project.summary')}
+          onBackPress={() => router.back()}
+        />
+        <View className="px-5 pt-4">
+          <LoadingState count={4} />
+        </View>
+      </View>
+    );
+  }
+
+  if (ctx.projectDetailQuery.isError || !detail) {
+    return (
+      <View className="flex-1" style={{ backgroundColor: colors.background }}>
+        <AppBar
+          variant="compact"
+          title={t('project.summary')}
+          onBackPress={() => router.back()}
+        />
+        <View className="flex-1 justify-center px-5">
+          <ErrorState
+            title={t('context.projectDetailError')}
+            subtitle={ctx.projectDetailQuery.error?.message}
+            retryLabel={t('action.retry')}
+            onRetry={() => {
+              void ctx.projectDetailQuery.refetch();
+            }}
+          />
+        </View>
+      </View>
+    );
+  }
+
+  const badge = getStatusBadgeSpec(detail.status);
+  const projectName = pickLocalizedName(detail.nameAr, detail.nameEn, language);
+  const locationText = [detail.city, detail.governorate].filter(Boolean).join(' · ') || detail.code;
+
+  const actualPct = Math.round(toNum(dashboardQuery.data?.actualPct) ?? 0);
+  const plannedPct = Math.round(toNum(dashboardQuery.data?.plannedPct) ?? 0);
+  const behindPts = Math.max(0, plannedPct - actualPct);
+
+  const budgetAmt = toNum(dashboardQuery.data?.cost?.budget);
+  const committedAmt = toNum(dashboardQuery.data?.cost?.committed);
+  const budgetUsedPct =
+    budgetAmt && budgetAmt > 0 && committedAmt !== null
+      ? Math.min(999, Math.round((committedAmt / budgetAmt) * 100))
+      : null;
+
+  const activitiesCount = scheduleQuery.data?.activities?.length ?? ctx.workPackages.length;
+  const approvalsCount = approvalsQuery.data?.length ?? 0;
+  const tradeRows = tradesQuery.data ?? [];
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <AppBar
         variant="compact"
-        title={title}
-        subtitle={detail?.code ?? ctx.selectedProject?.code}
+        title={projectName}
+        subtitle={locationText}
         onBackPress={() => router.back()}
       />
 
@@ -84,12 +166,12 @@ export default function ProjectDetailScreen() {
         contentContainerClassName="gap-5 px-5"
         contentContainerStyle={{
           paddingTop: 4,
-          paddingBottom: insets.bottom + 36,
+          paddingBottom: insets.bottom + layout.listBottomPadding,
         }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={ctx.projectDetailQuery.isRefetching}
+            refreshing={ctx.projectDetailQuery.isRefetching || dashboardQuery.isRefetching}
             onRefresh={handleRefresh}
             tintColor={colors.action}
           />
@@ -102,196 +184,341 @@ export default function ProjectDetailScreen() {
           />
         ) : null}
 
-        {ctx.projectDetailQuery.isLoading ? (
-          <LoadingState count={3} />
-        ) : ctx.projectDetailQuery.isError ? (
-          <ErrorState
-            title={t('context.projectDetailError')}
-            subtitle={ctx.projectDetailQuery.error.message}
-            retryLabel={t('action.retry')}
-            onRetry={() => {
-              void ctx.projectDetailQuery.refetch();
+        {!isActiveProject && projectId ? (
+          <Button
+            label={t('context.selectProject')}
+            variant="primary"
+            onPress={() => selectProject(projectId)}
+          />
+        ) : null}
+
+        {/* Frame 11: Hero Summary Card */}
+        <ElevatedCard style={{ padding: 16 }}>
+          <View className="gap-3">
+            <View className="flex-row items-center justify-between">
+              <StatusBadge
+                status={badge.badge}
+                label={t(badge.labelKey)}
+                size="compact"
+              />
+              {detail.plannedEndDate ? (
+                <Text variant="caption" tone="muted">
+                  {t('project.handover', { date: detail.plannedEndDate })}
+                </Text>
+              ) : (
+                <Text variant="caption" tone="muted">
+                  {detail.contractCurrency}
+                </Text>
+              )}
+            </View>
+
+            <View className="flex-row items-baseline justify-between pt-1">
+              <Text variant="kpi">{`${actualPct}%`}</Text>
+              <Text
+                variant="footnote"
+                tone={behindPts > 0 ? 'warning' : 'success'}
+              >
+                {behindPts > 0
+                  ? t('dashboard.behindPlan', { pts: behindPts })
+                  : t('dashboard.onOrAheadPlan')}
+              </Text>
+            </View>
+
+            <ProgressBar
+              value={actualPct}
+              plan={plannedPct}
+              tone={behindPts > 0 ? 'warning' : actualPct >= 100 ? 'success' : 'info'}
+              label={projectName}
+            />
+
+            <View className="flex-row items-center justify-between border-t border-line pt-2.5">
+              <Text variant="caption" tone="muted">
+                {`${detail.code} · ${detail.projectType}`}
+              </Text>
+              <Text variant="caption" tone="soft">
+                {detail.contractValueAmount === null
+                  ? t('project.contractValueHidden')
+                  : `${detail.contractValueAmount.toLocaleString('en-US')} ${detail.contractCurrency}`}
+              </Text>
+            </View>
+          </View>
+        </ElevatedCard>
+
+        {/* Frame 11: 3-Stat Operational Strip (Budget used | Open tasks | Approvals) */}
+        <View className="flex-row gap-2.5">
+          {canViewFinance ? (
+            <PressableScale
+              onPress={() => {
+                if (projectId) selectProject(projectId);
+                router.push('/(app)/cash');
+              }}
+              className="flex-1"
+            >
+              <ElevatedCard style={{ padding: 12 }}>
+                <Text variant="caption" tone="muted" numberOfLines={1}>
+                  {t('project.budgetUsed')}
+                </Text>
+                <Text variant="figure" className="mt-1">
+                  {budgetUsedPct !== null ? `${budgetUsedPct}%` : '—'}
+                </Text>
+              </ElevatedCard>
+            </PressableScale>
+          ) : null}
+
+          <PressableScale
+            onPress={() => {
+              if (projectId) selectProject(projectId);
+              router.push('/(app)/(tabs)/tasks');
+            }}
+            className="flex-1"
+          >
+            <ElevatedCard style={{ padding: 12 }}>
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {t('project.openTasks')}
+              </Text>
+              <Text variant="figure" className="mt-1">
+                {String(activitiesCount)}
+              </Text>
+            </ElevatedCard>
+          </PressableScale>
+
+          <PressableScale
+            onPress={() => {
+              if (projectId) selectProject(projectId);
+              router.push('/(app)/(tabs)/approvals');
+            }}
+            className="flex-1"
+          >
+            <ElevatedCard style={{ padding: 12 }}>
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {t('project.approvals')}
+              </Text>
+              <Text
+                variant="figure"
+                tone={approvalsCount > 0 ? 'action' : 'default'}
+                className="mt-1"
+              >
+                {String(approvalsCount)}
+              </Text>
+            </ElevatedCard>
+          </PressableScale>
+        </View>
+
+        {/* Frame 11: Trades / Work Packages Scorecard List -> Drills into Frame 12 Trade Detail */}
+        <SectionContainer title={t('project.trades')} solidBody>
+          {tradeRows.length > 0 ? (
+            tradeRows.map((row, idx) => {
+              const rowActual = Math.round(toNum(row.actualPct) ?? 0);
+              const rowPlan = Math.round(toNum(row.plannedPct) ?? 0);
+              const rowSpec = getStatusBadgeSpec(row.status);
+              return (
+                <View key={row.workPackageId}>
+                  {idx > 0 ? <View className="h-px bg-line ms-4" /> : null}
+                  <PressableScale
+                    onPress={() =>
+                      router.push(
+                        `/(app)/projects/${detail.id}/trades/${row.workPackageId}` as never,
+                      )
+                    }
+                    className="gap-2 p-4"
+                  >
+                    <View className="flex-row items-center justify-between">
+                      <View className="flex-1 pe-2">
+                        <Text variant="bodyStrong" numberOfLines={1}>
+                          {row.nameAr || row.code || row.workPackageId.slice(0, 8)}
+                        </Text>
+                        <Text variant="caption" tone="muted">
+                          {t('trades.progressVsPlan', { actual: rowActual, planned: rowPlan })}
+                        </Text>
+                      </View>
+                      <StatusBadge
+                        status={rowSpec.badge}
+                        label={t(rowSpec.labelKey)}
+                        size="compact"
+                      />
+                    </View>
+                    <ProgressBar
+                      value={rowActual}
+                      plan={rowPlan}
+                      tone={rowActual < rowPlan ? 'warning' : 'info'}
+                      label={row.code ?? row.workPackageId}
+                    />
+                  </PressableScale>
+                </View>
+              );
+            })
+          ) : ctx.workPackages.length > 0 ? (
+            ctx.workPackages.slice(0, 6).map((wp, idx) => {
+              const wpSpec = getStatusBadgeSpec(wp.status);
+              return (
+                <View key={wp.id}>
+                  {idx > 0 ? <View className="h-px bg-line ms-14" /> : null}
+                  <ListRow
+                    leading={
+                      <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                        <Icon name="tasks" size={18} color={colors.info} />
+                      </View>
+                    }
+                    title={pickLocalizedName(wp.nameAr, wp.nameEn, language)}
+                    subtitle={wp.code}
+                    trailing={
+                      <StatusBadge
+                        status={wpSpec.badge}
+                        label={t(wpSpec.labelKey)}
+                        size="compact"
+                      />
+                    }
+                    onPress={() =>
+                      router.push(`/(app)/projects/${detail.id}/trades/${wp.id}` as never)
+                    }
+                  />
+                </View>
+              );
+            })
+          ) : (
+            <View className="p-4">
+              <Text variant="caption" tone="muted">
+                {t('project.noTrades')}
+              </Text>
+            </View>
+          )}
+        </SectionContainer>
+
+        {/* Field Operations Module Shortcuts */}
+        <SectionContainer title={t('project.operations')} solidBody>
+          <ListRow
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                <Icon name="procurement" size={18} color={colors.action} />
+              </View>
+            }
+            title={t('procurement.requestsListTitle')}
+            onPress={() => {
+              if (projectId) selectProject(projectId);
+              router.push('/(app)/requests');
             }}
           />
-        ) : detail ? (
-          <>
-            {!isCurrentActiveProject && projectId ? (
-              <Button
-                label={t('context.selectProject')}
-                variant="primary"
-                onPress={() => selectProject(projectId)}
-              />
-            ) : null}
-
-            <SectionContainer title={t('project.summary')} solidBody>
-              <View className="gap-3 p-4">
-                <View className="flex-row items-center justify-between gap-2">
-                  <Text variant="overline" tone="muted">
-                    {detail.code}
-                  </Text>
-                  {statusSpec ? (
-                    <StatusBadge
-                      status={statusSpec.badge}
-                      label={t(statusSpec.labelKey)}
-                      size="compact"
-                    />
-                  ) : null}
-                </View>
-
-                <View className="gap-1">
-                  <Text variant="title2">
-                    {pickLocalizedName(detail.nameAr, detail.nameEn, language)}
-                  </Text>
-                  {detail.nameEn && detail.nameAr ? (
-                    <Text variant="caption" tone="muted">
-                      {language === 'ar' ? detail.nameEn : detail.nameAr}
-                    </Text>
-                  ) : null}
-                </View>
-
-                <View className="h-px bg-line" />
-
-                <SummaryRow label={t('project.type')} value={detail.projectType} />
-                <SummaryRow label={t('project.currency')} value={detail.contractCurrency} />
-                <SummaryRow label={t('project.setupStep')} value={detail.currentSetupStep} />
-                <SummaryRow label={t('project.timezone')} value={detail.siteTimezone} />
-
-                {detail.city || detail.governorate || detail.address ? (
-                  <SummaryRow
-                    label={t('project.location')}
-                    value={[detail.address, detail.city, detail.governorate]
-                      .filter(Boolean)
-                      .join(', ')}
-                  />
-                ) : null}
-
-                {detail.plannedStartDate || detail.plannedEndDate ? (
-                  <SummaryRow
-                    label={t('project.dates')}
-                    value={`${detail.plannedStartDate ?? '—'} → ${detail.plannedEndDate ?? '—'}`}
-                  />
-                ) : null}
-
-                <SummaryRow
-                  label={t('project.contractValue')}
-                  value={
-                    detail.contractValueAmount !== null
-                      ? `${detail.contractCurrency} ${detail.contractValueAmount.toLocaleString('en-US')}`
-                      : t('project.contractValueHidden')
-                  }
-                />
+          <View className="h-px bg-line ms-14" />
+          <ListRow
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                <Icon name="truck" size={18} color={colors.info} />
               </View>
-            </SectionContainer>
+            }
+            title={t('nav.purchaseOrders')}
+            onPress={() => {
+              if (projectId) selectProject(projectId);
+              router.push('/(app)/purchase-orders');
+            }}
+          />
+          <View className="h-px bg-line ms-14" />
+          <ListRow
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                <Icon name="fileText" size={18} color={colors.success} />
+              </View>
+            }
+            title={t('nav.dailyReports')}
+            onPress={() => {
+              if (projectId) selectProject(projectId);
+              router.push('/(app)/site-reports');
+            }}
+          />
+          <View className="h-px bg-line ms-14" />
+          <ListRow
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                <Icon name="trendingUp" size={18} color={colors.warning} />
+              </View>
+            }
+            title={t('nav.progress')}
+            onPress={() => {
+              if (projectId) selectProject(projectId);
+              router.push('/(app)/progress');
+            }}
+          />
+        </SectionContainer>
 
-            <SectionContainer title={t('context.title')} solidBody>
-              <ListRow
-                leading={
-                  <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
-                    <Icon name="target" size={18} color={colors.info} />
-                  </View>
-                }
-                title={t('context.zone')}
-                subtitle={
-                  isCurrentActiveProject && ctx.selectedZone
-                    ? `${ctx.selectedZone.code} · ${pickLocalizedName(ctx.selectedZone.nameAr, ctx.selectedZone.nameEn, language)}`
-                    : ctx.canViewZones
-                      ? `${ctx.zones.length} · ${t('context.selectZone')}`
-                      : t('project.permissionRestricted')
-                }
-                onPress={
-                  ctx.canViewZones
-                    ? () => {
-                        if (projectId && !isCurrentActiveProject) {
-                          selectProject(projectId);
-                        }
-                        setZoneSheetOpen(true);
-                      }
-                    : undefined
-                }
-              />
-
-              <View className="h-px bg-line ms-14" />
-
-              <ListRow
-                leading={
-                  <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
-                    <Icon name="tasks" size={18} color={colors.success} />
-                  </View>
-                }
-                title={t('context.workPackage')}
-                subtitle={
-                  isCurrentActiveProject && ctx.selectedWorkPackage
-                    ? `${ctx.selectedWorkPackage.code} · ${pickLocalizedName(ctx.selectedWorkPackage.nameAr, ctx.selectedWorkPackage.nameEn, language)}`
-                    : ctx.canViewWorkPackages
-                      ? `${ctx.workPackages.length} · ${t('context.selectWorkPackage')}`
-                      : t('project.permissionRestricted')
-                }
-                onPress={
-                  ctx.canViewWorkPackages
-                    ? () => {
-                        if (projectId && !isCurrentActiveProject) {
-                          selectProject(projectId);
-                        }
-                        setWpSheetOpen(true);
-                      }
-                    : undefined
-                }
-              />
-            </SectionContainer>
-
-            <SectionContainer title={t('project.referenceData')} solidBody>
-              <ListRow
-                leading={
-                  <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
-                    <Icon name="cube" size={18} color={colors.action} />
-                  </View>
-                }
-                title={t('project.units')}
-                subtitle={
-                  !ctx.canViewUnits
-                    ? t('project.permissionRestricted')
-                    : ctx.unitsQuery.isLoading
-                      ? '...'
-                      : t('project.unitsCount', { count: ctx.unitsQuery.data?.length ?? 0 })
-                }
-                onPress={() => setUnitsSheetOpen(true)}
-              />
-
-              <View className="h-px bg-line ms-14" />
-
-              <ListRow
-                leading={
-                  <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
-                    <Icon name="fileText" size={18} color={colors.info} />
-                  </View>
-                }
-                title={t('project.costCodes')}
-                subtitle={
-                  !ctx.canViewCostCodes
-                    ? t('project.permissionRestricted')
-                    : ctx.costCodesQuery.isLoading
-                      ? '...'
-                      : t('project.costCodesCount', { count: ctx.costCodesQuery.data?.length ?? 0 })
-                }
-                onPress={() => setCostCodesSheetOpen(true)}
-              />
-            </SectionContainer>
-          </>
-        ) : null}
+        {/* Active Context Pickers */}
+        <SectionContainer title={t('context.title')} solidBody>
+          <ListRow
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                <Icon name="target" size={18} color={colors.info} />
+              </View>
+            }
+            title={t('context.zone')}
+            subtitle={
+              isActiveProject && ctx.selectedZone
+                ? `${ctx.selectedZone.code} · ${pickLocalizedName(ctx.selectedZone.nameAr, ctx.selectedZone.nameEn, language)}`
+                : ctx.canViewZones
+                  ? `${ctx.zones.length}`
+                  : t('project.permissionRestricted')
+            }
+            onPress={
+              ctx.canViewZones
+                ? () => {
+                    if (!isActiveProject && projectId) selectProject(projectId);
+                    setZoneSheetOpen(true);
+                  }
+                : undefined
+            }
+          />
+          <View className="h-px bg-line ms-14" />
+          <ListRow
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                <Icon name="tasks" size={18} color={colors.success} />
+              </View>
+            }
+            title={t('context.workPackage')}
+            subtitle={
+              isActiveProject && ctx.selectedWorkPackage
+                ? `${ctx.selectedWorkPackage.code} · ${pickLocalizedName(ctx.selectedWorkPackage.nameAr, ctx.selectedWorkPackage.nameEn, language)}`
+                : ctx.canViewWorkPackages
+                  ? `${ctx.workPackages.length}`
+                  : t('project.permissionRestricted')
+            }
+            onPress={
+              ctx.canViewWorkPackages
+                ? () => {
+                    if (!isActiveProject && projectId) selectProject(projectId);
+                    setWpSheetOpen(true);
+                  }
+                : undefined
+            }
+          />
+          <View className="h-px bg-line ms-14" />
+          <ListRow
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                <Icon name="cube" size={18} color={colors.action} />
+              </View>
+            }
+            title={t('project.units')}
+            onPress={ctx.canViewUnits ? () => setUnitsSheetOpen(true) : undefined}
+          />
+          <View className="h-px bg-line ms-14" />
+          <ListRow
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                <Icon name="finance" size={18} color={colors.chartMint} />
+              </View>
+            }
+            title={t('project.costCodes')}
+            onPress={ctx.canViewCostCodes ? () => setCostCodesSheetOpen(true) : undefined}
+          />
+        </SectionContainer>
       </ScrollView>
 
       <ZonePickerSheet
         visible={zoneSheetOpen}
         onClose={() => setZoneSheetOpen(false)}
         zones={ctx.zones}
-        selectedZoneId={isCurrentActiveProject ? selectedZoneId : null}
+        selectedZoneId={isActiveProject ? selectedZoneId : null}
         recentZoneIds={recentZoneIds}
-        onSelectZone={selectZone}
         isLoading={ctx.zonesQuery.isLoading}
-        error={ctx.zonesQuery.error ? ctx.zonesQuery.error.message : null}
-        onRetry={() => {
-          void ctx.zonesQuery.refetch();
-        }}
+        onSelectZone={selectZone}
       />
 
       <WorkPackagePickerSheet
@@ -299,57 +526,32 @@ export default function ProjectDetailScreen() {
         onClose={() => setWpSheetOpen(false)}
         workPackages={ctx.workPackages}
         zones={ctx.zones}
-        selectedZoneId={isCurrentActiveProject ? selectedZoneId : null}
-        selectedWorkPackageId={isCurrentActiveProject ? selectedWorkPackageId : null}
-        onSelectWorkPackage={selectWorkPackage}
+        selectedWorkPackageId={isActiveProject ? selectedWorkPackageId : null}
+        selectedZoneId={isActiveProject ? selectedZoneId : null}
         isLoading={ctx.workPackagesQuery.isLoading}
-        error={ctx.workPackagesQuery.error ? ctx.workPackagesQuery.error.message : null}
-        onRetry={() => {
-          void ctx.workPackagesQuery.refetch();
-        }}
         hasMore={Boolean(ctx.workPackagesQuery.hasNextPage)}
         isLoadingMore={ctx.workPackagesQuery.isFetchingNextPage}
         onLoadMore={() => {
           void ctx.workPackagesQuery.fetchNextPage();
         }}
+        onSelectWorkPackage={selectWorkPackage}
       />
 
       <UnitsSheet
         visible={unitsSheetOpen}
         onClose={() => setUnitsSheetOpen(false)}
         units={ctx.unitsQuery.data ?? []}
-        permitted={ctx.canViewUnits}
         isLoading={ctx.unitsQuery.isLoading}
-        error={ctx.unitsQuery.error ? ctx.unitsQuery.error.message : null}
-        onRetry={() => {
-          void ctx.unitsQuery.refetch();
-        }}
+        permitted={ctx.canViewUnits}
       />
 
       <CostCodesSheet
         visible={costCodesSheetOpen}
         onClose={() => setCostCodesSheetOpen(false)}
         costCodes={ctx.costCodesQuery.data ?? []}
-        permitted={ctx.canViewCostCodes}
         isLoading={ctx.costCodesQuery.isLoading}
-        error={ctx.costCodesQuery.error ? ctx.costCodesQuery.error.message : null}
-        onRetry={() => {
-          void ctx.costCodesQuery.refetch();
-        }}
+        permitted={ctx.canViewCostCodes}
       />
-    </View>
-  );
-}
-
-function SummaryRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View className="flex-row items-center justify-between gap-4">
-      <Text variant="footnote" tone="muted">
-        {label}
-      </Text>
-      <Text variant="footnote" tone="default" className="flex-1 text-end">
-        {value}
-      </Text>
     </View>
   );
 }

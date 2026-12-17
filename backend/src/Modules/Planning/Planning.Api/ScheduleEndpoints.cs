@@ -73,6 +73,22 @@ public static class ScheduleEndpoints
             .WithName("UpdateSchedule")
             .WithSummary("Update schedule details and status date");
 
+        group.MapPost("/schedules/{scheduleId:guid}/calculate", async (
+                HttpContext context, IScheduleService service, IIfMatchAccessor ifMatch,
+                Guid scheduleId, CancellationToken ct) =>
+            {
+                if (!PlanningApiIfMatch.TryRead(ifMatch, required: true, out var version, out var error))
+                    return error!;
+                var result = await service.CalculateAsync(scheduleId, version, ct).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? OkWithETag(context, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(PlanningPermissions.ScheduleManage)
+            .Produces<ScheduleDto>()
+            .WithName("CalculateSchedule")
+            .WithSummary("Calculate early and late dates over the project's working calendar");
+
         group.MapPost("/schedules/{scheduleId:guid}/activities", async (
                 HttpContext context, IScheduleService service, IIfMatchAccessor ifMatch, Guid scheduleId,
                 CreateActivityRequest request, CancellationToken ct) =>
@@ -161,7 +177,7 @@ public static class ScheduleEndpoints
         return Results.Created(uri, value);
     }
 
-    private static IResult FromError(Construction.Kernel.Error error)
+    internal static IResult FromError(Construction.Kernel.Error error)
     {
         var status = error.Type switch
         {

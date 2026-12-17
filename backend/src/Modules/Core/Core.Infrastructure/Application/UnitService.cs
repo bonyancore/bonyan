@@ -539,9 +539,8 @@ internal sealed class UnitService(
         {
             conversion.UpdateFactor(request.Factor, request.Note);
             conversion.UpdatedAt = clock.UtcNow.UtcDateTime;
-            conversion.UpdatedBy = actorId;
+            conversion.UpdatedBy = actorId == Guid.Empty ? null : actorId;
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            return Result.Success(ToSummary(conversion));
         }
         catch (DomainRuleViolation ex)
         {
@@ -549,9 +548,12 @@ internal sealed class UnitService(
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Result.Failure<UnitConversionSummary>(Error.Conflict(
-                "concurrency.conflict", "The conversion was modified concurrently. Refresh and try again."));
+            return Result.Failure<UnitConversionSummary>(Error.PreconditionFailed(
+                "concurrency.precondition_failed",
+                "The unit conversion was modified by another request. Reload and retry."));
         }
+
+        return Result.Success(ToSummary(conversion));
     }
 
     public async Task<Result<bool>> DeleteConversionAsync(Guid id, CancellationToken ct = default)

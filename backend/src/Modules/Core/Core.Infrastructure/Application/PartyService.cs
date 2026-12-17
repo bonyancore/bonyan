@@ -1,3 +1,4 @@
+using System.Globalization;
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Contracts.Events;
@@ -207,7 +208,7 @@ internal sealed class PartyService(
             _.PartyBlockHistory.Add(PartyBlockHistory.Create(
                 tenant.Current, p.Id, PartyBlockHistory.Block, actorId, now,
                 scope.ToDbValue(), reason.ToDbValue(), request.Reason));
-            return new PartyBlockedV1(p.Id, scope.ToDbValue(), reason.ToDbValue());
+            return new PartyBlockedV1(p.Id, scope.ToDbValue(), reason.ToDbValue(), now);
         }, ct);
 
     public Task<Result<PartyDetail>> UnblockAsync(
@@ -421,7 +422,12 @@ internal sealed class PartyService(
             if (party.Status == PartyStatus.Merged)
                 return Fail<PartyDetail>("core.party_already_merged", "A merged party is read-only.");
 
+            var before = Snapshot(party);
             var evt = action(party, db);
+            if (evt is PartyUpdatedV1 partyUpdated)
+            {
+                evt = partyUpdated with { ChangedFields = Diff(before, Snapshot(party)) };
+            }
             // The generic Publish reads the [EventType] attribute from the concrete type, so dispatch on it.
             switch (evt)
             {
@@ -460,7 +466,34 @@ internal sealed class PartyService(
     private IQueryable<Party> Query() =>
         db.Parties.Include(x => x.Roles).Include(x => x.Identifiers).Include(x => x.Contacts);
 
-    private static PartyUpdatedV1 Updated(Party p) => new(p.Id, p.PartyNo, p.Status.ToDbValue());
+    private static PartyUpdatedV1 Updated(Party p) => new(
+        p.Id, p.PartyNo, p.Status.ToDbValue(),
+        Roles: [.. p.Roles.Select(r => r.Role.ToDbValue()).Distinct().Order(StringComparer.Ordinal)],
+        QualificationStatuses: [.. p.Roles.Select(r => r.QualificationStatus.ToDbValue()).Distinct().Order(StringComparer.Ordinal)]);
+
+    /// <summary>What a party looked like before an edit, so the event can say what changed.</summary>
+    private static Dictionary<string, string?> Snapshot(Party p) => new(StringComparer.Ordinal)
+    {
+        ["nameAr"] = p.NameAr,
+        ["nameEn"] = p.NameEn,
+        ["legalName"] = p.LegalName,
+        ["city"] = p.City,
+        ["governorate"] = p.Governorate,
+        ["address"] = p.Address,
+        ["website"] = p.Website,
+        ["defaultCurrency"] = p.DefaultCurrency,
+        ["paymentTermsDays"] = p.PaymentTermsDays?.ToString(CultureInfo.InvariantCulture),
+        ["creditLimitAmount"] = p.CreditLimitAmount?.ToString(CultureInfo.InvariantCulture),
+        ["notes"] = p.Notes,
+        ["status"] = p.Status.ToDbValue(),
+        ["roles"] = string.Join('|', p.Roles.Select(r => r.Role.ToDbValue()).Order(StringComparer.Ordinal)),
+        ["qualificationStatuses"] = string.Join('|', p.Roles.Select(r => r.QualificationStatus.ToDbValue()).Order(StringComparer.Ordinal))
+    };
+
+    private static string[] Diff(Dictionary<string, string?> before, Dictionary<string, string?> after) =>
+        [.. after.Keys
+            .Where(key => !before.TryGetValue(key, out var old) || !string.Equals(old, after[key], StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)];
 
     private async Task<(string PartyNo, Guid PartyId)?> FindIdentifierHolderAsync(
         List<(IdentifierType Type, string Normalized)> wanted, CancellationToken ct)

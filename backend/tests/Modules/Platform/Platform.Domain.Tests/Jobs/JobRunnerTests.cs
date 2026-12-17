@@ -1,5 +1,6 @@
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Domain.Jobs;
 using Construction.Platform.Infrastructure.Jobs.Runner;
 using Xunit;

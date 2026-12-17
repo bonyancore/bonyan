@@ -1,3 +1,5 @@
+using Construction.Platform.Contracts.Jobs;
+
 namespace Construction.Platform.Infrastructure.Jobs.Runner;
 
 /// <summary>Sample Platform job for PLT-203 done-when: runs per tenant and writes job_runs.</summary>

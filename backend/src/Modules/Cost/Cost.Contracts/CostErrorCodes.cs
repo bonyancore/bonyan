@@ -8,6 +8,7 @@ public static class CostErrorCodes
 {
     // Budget lifecycle
     public const string BudgetNotFound = "cost.budget_not_found";
+    public const string BudgetProjectRequired = "cost.budget_project_required";
     public const string DraftExists = "cost.draft_exists";
     public const string BudgetNotEditable = "cost.budget_not_editable";
     public const string BudgetIncomplete = "cost.budget_incomplete";

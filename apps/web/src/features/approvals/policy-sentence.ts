@@ -18,6 +18,8 @@ export interface PolicyTitleInput {
 }
 
 const KNOWN_RECORD_TYPES = new Set([
+  "procurement.purchase_order",
+  "procurement.purchase_request",
   "purchase_order",
   "payment_certificate",
   "change_order",
@@ -51,7 +53,10 @@ export function getRecordTypeLabel(recordType: string, t: ApprovalsTranslator): 
   if (!KNOWN_RECORD_TYPES.has(recordType)) {
     return recordType;
   }
-  return t(`recordTypes.${recordType}` as never);
+  // The stored record type is module-qualified (for example "procurement.purchase_order"),
+  // while the message catalog keys stay short ("purchase_order").
+  const labelKey = recordType.replace(/^procurement\./, "");
+  return t(`recordTypes.${labelKey}` as never);
 }
 
 export function getRoleDisplayLabel(

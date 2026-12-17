@@ -8,6 +8,7 @@ using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 
 using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Application.Outbox;
 using Construction.Platform.Infrastructure.Application;
 using Construction.Platform.Infrastructure.Jobs.Outbox;
@@ -167,7 +168,7 @@ public static class PlatformInfrastructureRegistration
                 Construction.Platform.Infrastructure.Notifications.UnavailableEmailSender>();
         }
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver,
-            Construction.Platform.Infrastructure.Notifications.UnavailableNotificationRecipientResolver>();
+            Construction.Platform.Infrastructure.Notifications.PostgresNotificationRecipientResolver>();
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationAudienceResolver,
             Construction.Platform.Infrastructure.Notifications.PostgresNotificationAudienceResolver>();
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
@@ -181,6 +182,10 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<Approvals.PostgresApprovalService>();
         services.AddScoped<Construction.Platform.Core.Application.Approvals.IApprovalService>(
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
+        services.AddScoped<IPendingApprovalQuery>(
+            sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
+        services.AddScoped<IApprovalTrendQuery>(
+            sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
         services.AddScoped<IProcurementPlatformGateway, Approvals.ProcurementPlatformGateway>();
         services.AddScoped<ICorePlatformGateway, Core.CorePlatformGateway>();
         services.AddScoped<ICostBudgetPlatformGateway, Cost.CostPlatformGateway>();
@@ -193,6 +198,15 @@ public static class PlatformInfrastructureRegistration
             Construction.Platform.Infrastructure.Files.UnavailableFileScanner>();
         services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileAccessChecker,
             Construction.Platform.Infrastructure.Files.DenyAllFileAccessChecker>();
+        services.AddOptions<Files.FileAdapterReadiness>()
+            .Configure<IHostEnvironment,
+                Construction.Platform.Core.Application.Files.IObjectStorage,
+                Construction.Platform.Core.Application.Files.IFileScanner,
+                Construction.Platform.Core.Application.Files.IFileAccessChecker>((readiness, env, storage, scanner, access) =>
+                readiness.Ready = Files.FileAdapterReadinessRule.IsReady(env, storage, scanner, access))
+            .Validate(r => r.Ready,
+                "File object storage, malware scanner and file access checker must be configured with real adapters outside Development (PLT-207).")
+            .ValidateOnStart();
         services.AddScoped<Construction.Platform.Core.Application.Files.IFileService,
             Construction.Platform.Infrastructure.Files.PostgresFileService>();
         services.AddScoped<Construction.Platform.Contracts.IFileEvidenceGateway,
@@ -251,7 +265,8 @@ public static class PlatformInfrastructureRegistration
             new DbProcessedEventStore(
                 cancellationToken =>
                     Task.FromResult<DbConnection>(
-                        new NpgsqlConnection(connectionString))));
+                        new NpgsqlConnection(connectionString)),
+                transactionBegun: SingleContextTransactionGuardInterceptor.ForgetPreviousOwner));
 
         // PLT-210 import pipeline. The API host serves the import endpoints, so the reader and the
         // service belong to the shared infrastructure registration, not to the Worker-only block;
@@ -259,8 +274,12 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton(new Imports.Parsing.ImportLimits());
         services.AddSingleton<Construction.Platform.Core.Application.Imports.IImportFileReader,
             Imports.ImportFileReader>();
-        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportService,
+        services.AddScoped<Construction.Platform.Contracts.IImportService,
             Imports.ImportService>();
+        services.AddScoped<Construction.Platform.Contracts.IContractsNumberGateway,
+            Contracts.ContractsNumberGateway>();
+        services.AddScoped<Construction.Platform.Contracts.Identity.IProjectVisibilityService,
+            Identity.ProjectVisibilityService>();
 
         return services;
     }
@@ -281,6 +300,8 @@ public static class PlatformInfrastructureRegistration
             _ => new DictionaryTenantJobEnablement());
         services.AddSingleton<IJob, PlatformHeartbeatJob>();
         services.AddSingleton<IJob, IdempotencyPurgeJob>();
+        services.AddSingleton<IJob, DeadLetterPurgeJob>();
+        services.AddSingleton<IJob, ProcessedEventsPurgeJob>();
         services.AddSingleton<IJob, NotificationDispatchJob>();
         services.AddSingleton<IJob, NotificationDigestJob>();
         services.AddSingleton<IJob, Imports.Jobs.ImportParseJob>();
@@ -421,7 +442,8 @@ public static class PlatformInfrastructureRegistration
         {
             Platform = Flag(config, "Modules:Platform", true),
             Cost = Flag(config, "Modules:Cost", false),
-            Cash = Flag(config, "Modules:Cash", false)
+            Cash = Flag(config, "Modules:Cash", false),
+            Reporting = Flag(config, "Modules:Reporting", false)
         };
     }
 }

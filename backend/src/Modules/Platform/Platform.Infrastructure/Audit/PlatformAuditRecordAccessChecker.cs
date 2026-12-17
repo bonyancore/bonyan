@@ -13,11 +13,11 @@ public sealed class PlatformAuditRecordAccessChecker(IAuthorizationContext autho
     private static readonly Dictionary<string, string> EntityTypePermissions =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            ["user"] = "platform.users.view",
-            ["role"] = "platform.roles.view",
-            ["role_permission"] = "platform.roles.view",
-            ["file"] = "platform.files.view",
-            ["number_series"] = "platform.settings.view",
+            ["user"] = "platform.user.view",
+            ["role"] = "platform.role.view",
+            ["role_permission"] = "platform.role.view",
+            ["file"] = "platform.file.view",
+            ["number_series"] = "platform.number_series.view",
             ["project_member"] = "platform.project_member.manage"
         };
 

@@ -1,6 +1,7 @@
 using Construction.Kernel.Tenancy;
 using Construction.Persistence;
 using Construction.Planning.Core.Domain.Schedules;
+using Construction.Planning.Core.Domain.Baselines;
 using Construction.Planning.Core.Domain.DailyReports;
 using Construction.Planning.Core.Domain.Progress;
 using Construction.Planning.Core.Domain.SiteRequests;
@@ -14,6 +15,9 @@ public sealed class PlanningDbContext(DbContextOptions<PlanningDbContext> option
     public const string Schema = "planning";
 
     public DbSet<Schedule> Schedules => Set<Schedule>();
+    public DbSet<ScheduleBaseline> Baselines => Set<ScheduleBaseline>();
+    public DbSet<BaselineActivity> BaselineActivities => Set<BaselineActivity>();
+    public DbSet<BaselineCurvePoint> BaselineCurvePoints => Set<BaselineCurvePoint>();
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<ActivityDependency> ActivityDependencies => Set<ActivityDependency>();
     public DbSet<DailyReport> DailyReports => Set<DailyReport>();

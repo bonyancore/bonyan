@@ -52,6 +52,23 @@ public sealed record BudgetDto(
     int RowVersion,
     IReadOnlyList<BudgetLineDto> Lines);
 
+/// <summary>A budget version in the project list. Amounts are null when the caller may not see them.</summary>
+public sealed record BudgetSummaryDto(
+    Guid Id,
+    Guid ProjectId,
+    string? Number,
+    int Version,
+    Guid? SupersedesId,
+    string? ChangeReason,
+    string Status,
+    bool IsCurrent,
+    decimal? TotalAmount,
+    string Currency,
+    Guid? ApprovalInstanceId,
+    int RowVersion,
+    int LineCount,
+    DateTime CreatedAt);
+
 public sealed record CreateBudgetRequest(
     Guid ProjectId,
     Guid? SupersedesId = null,

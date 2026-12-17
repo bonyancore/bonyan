@@ -6,6 +6,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Construction.Platform.Contracts.Audit;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Application.Audit;
 using Construction.Platform.Core.Domain.Tenancy;
 using Construction.Platform.Infrastructure;

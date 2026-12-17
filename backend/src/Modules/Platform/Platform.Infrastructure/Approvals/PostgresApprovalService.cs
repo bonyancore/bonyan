@@ -17,7 +17,7 @@ namespace Construction.Platform.Infrastructure.Approvals;
 /// segregation of duties, row-version concurrency and append-only decisions. The owning module's
 /// business aggregate is never touched; the outcome leaves through the outbox.
 /// </summary>
-public sealed class PostgresApprovalService : IApprovalService
+public sealed class PostgresApprovalService : IApprovalService, IPendingApprovalQuery, IApprovalTrendQuery
 {
     private const int MaxCommentLength = 2000;
 
@@ -186,6 +186,90 @@ public sealed class PostgresApprovalService : IApprovalService
             .ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return dto;
+    }
+
+    public async Task<IReadOnlyList<PendingApprovalDto>> ListAsync(CancellationToken ct = default)
+    {
+        var tenantId = CurrentTenant();
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, ct).ConfigureAwait(false);
+
+        var items = new List<PendingApprovalDto>();
+        await using (var command = Command(connection, transaction, """
+            SELECT i.id, i.record_type, i.record_id, i.project_id, i.amount, i.currency,
+                   i.requester_id, i.requested_at, s.approver_ids
+            FROM platform.approval_instances i
+            LEFT JOIN LATERAL (
+                SELECT st.approver_ids
+                FROM platform.approval_steps st
+                WHERE st.instance_id = i.id AND st.status = 'pending'
+                ORDER BY st.step_order ASC
+                LIMIT 1
+            ) s ON true
+            WHERE i.tenant_id = @tenantId AND i.status = 'pending'
+            ORDER BY i.requested_at ASC, i.id ASC;
+            """))
+        {
+            Add(command, "tenantId", tenantId);
+            await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                items.Add(new PendingApprovalDto(
+                    reader.GetGuid(0),
+                    reader.GetString(1),
+                    reader.GetGuid(2),
+                    reader.IsDBNull(3) ? null : reader.GetGuid(3),
+                    reader.GetDecimal(4),
+                    reader.GetString(5).Trim(),
+                    reader.GetGuid(6),
+                    reader.GetFieldValue<DateTimeOffset>(7),
+                    reader.IsDBNull(8) ? [] : reader.GetFieldValue<Guid[]>(8)));
+            }
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        return items;
+    }
+
+    public async Task<IReadOnlyList<int>> GetOpenCountsAsync(
+        Guid projectId, IReadOnlyList<DateOnly> asOfDates, CancellationToken ct = default)
+    {
+        if (asOfDates.Count == 0)
+            return [];
+
+        var tenantId = CurrentTenant();
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, ct).ConfigureAwait(false);
+
+        var spans = new List<(DateTimeOffset RequestedAt, DateTimeOffset? DecidedAt)>();
+        await using (var command = Command(connection, transaction, """
+            SELECT requested_at, decided_at
+            FROM platform.approval_instances
+            WHERE tenant_id = @tenantId AND project_id = @projectId;
+            """))
+        {
+            Add(command, "tenantId", tenantId);
+            Add(command, "projectId", projectId);
+            await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                spans.Add((
+                    reader.GetFieldValue<DateTimeOffset>(0),
+                    reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1)));
+            }
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        if (spans.Count == 0)
+            return [];
+
+        return asOfDates.Select(date =>
+        {
+            var endOfDay = new DateTimeOffset(date.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            return spans.Count(x => x.RequestedAt < endOfDay && (x.DecidedAt is null || x.DecidedAt >= endOfDay));
+        }).ToArray();
     }
 
     public async Task<Result<ApprovalInstanceDto>> DecideAsync(

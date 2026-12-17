@@ -1,0 +1,7 @@
+# PLT-211 OpenAPI inventory allowlist (debt, not approval).
+# Format: <METHOD> <path>|<rule>|<reason>
+# rule = summary | x-permission
+#
+# Every entry below is an endpoint registered by another team's module (Core, Procurement) or a
+# pre-existing Platform route that PLT-211 must not rewrite. The owner of each route removes its
+# entry when the missing metadata is added; new routes get no exemption.

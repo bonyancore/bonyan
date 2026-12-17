@@ -1,5 +1,6 @@
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Platform.Contracts;
 
 namespace Construction.Platform.Core.Domain.Imports;
 
@@ -13,12 +14,6 @@ public enum ImportBatchStatus
     Committed,
     Failed,
     Cancelled
-}
-
-public enum ImportMode
-{
-    AllOrNothing,
-    SkipErrors
 }
 
 public enum ImportVerificationStatus
@@ -35,12 +30,6 @@ public enum ImportRowStatus
     Error,
     Skipped,
     Committed
-}
-
-public enum ImportSeverity
-{
-    Error,
-    Warning
 }
 
 /// <summary>

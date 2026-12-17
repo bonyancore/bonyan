@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react";
 import { useAuthStore } from "@/features/auth/store";
-import { hasAnyPermission, hasPermission } from "../application/permission-checker";
+import { canPermission, hasPermission } from "../application/permission-checker";
+
+export { TENANT_LEVEL_PERMISSIONS, canPermission } from "../application/permission-checker";
 
 export function useEffectivePermissions(): readonly string[] | undefined {
   const effective = useAuthStore((s) => s.effectivePermissions);
@@ -11,8 +13,9 @@ export function useEffectivePermissions(): readonly string[] | undefined {
 }
 
 export function useCan(permission: string): boolean {
-  const permissions = useEffectivePermissions();
-  return hasPermission(permissions, permission);
+  const userPermissions = useAuthStore((s) => s.user?.permissions);
+  const effectivePermissions = useAuthStore((s) => s.effectivePermissions);
+  return canPermission(permission, userPermissions, effectivePermissions);
 }
 
 /**
@@ -26,8 +29,11 @@ export function useCanTenant(permission: string): boolean {
 }
 
 export function useCanAny(required: readonly string[]): boolean {
-  const permissions = useEffectivePermissions();
-  return hasAnyPermission(permissions, required);
+  const userPermissions = useAuthStore((s) => s.user?.permissions);
+  const effectivePermissions = useAuthStore((s) => s.effectivePermissions);
+  return required.some((permission) =>
+    canPermission(permission, userPermissions, effectivePermissions),
+  );
 }
 
 export function Can({

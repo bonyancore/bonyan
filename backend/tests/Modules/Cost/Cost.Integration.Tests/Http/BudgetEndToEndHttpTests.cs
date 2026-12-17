@@ -289,6 +289,90 @@ public sealed class BudgetEndToEndHttpTests(CostPostgresFixture fixture)
     }
 
     [DockerFact]
+    public async Task List_ReturnsTheProjectBudget_WithAmountsAndLines_AndFiltersByProject()
+    {
+        await using var factory = CreateFactory();
+        var (_, _, token, projectId, workPackageId, costCodeId) = await SeedAsync(
+            factory.Services,
+            CostPermissions.BudgetView,
+            CostPermissions.BudgetCreate,
+            CostPermissions.BudgetUpdate,
+            CostPermissions.BudgetViewAmounts);
+        var client = Authorized(factory, token);
+
+        var created = await CreateDraftAsync(client, projectId);
+        var putRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/cost/budgets/{created.Id}/lines")
+        {
+            Content = JsonContent.Create(new BulkBudgetLinesRequest(
+                [new BudgetLineInput(workPackageId, costCodeId, 300m, 200m, 0m, 0m, 100m)]))
+        };
+        putRequest.Headers.TryAddWithoutValidation("If-Match", ETagHelper.ToETag((uint)created.RowVersion));
+        var put = await client.SendAsync(putRequest);
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+        var response = await client.GetAsync($"/api/v1/cost/budgets?projectId={projectId}");
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"list: {(int)response.StatusCode} {body}");
+
+        var items = JsonSerializer.Deserialize<List<BudgetSummaryDto>>(body, JsonOptions);
+        Assert.NotNull(items);
+        var item = Assert.Single(items);
+        Assert.Equal(created.Id, item.Id);
+        Assert.Equal(projectId, item.ProjectId);
+        Assert.Equal(1, item.Version);
+        Assert.Equal("draft", item.Status);
+        Assert.False(item.IsCurrent);
+        Assert.Null(item.Number);
+        Assert.Equal(1, item.LineCount);
+        Assert.Equal(600m, item.TotalAmount);
+        Assert.Equal("SAR", item.Currency);
+
+        var empty = await client.GetFromJsonAsync<List<BudgetSummaryDto>>(
+            $"/api/v1/cost/budgets?projectId={Guid.NewGuid()}", JsonOptions);
+        Assert.NotNull(empty);
+        Assert.Empty(empty);
+    }
+
+    [DockerFact]
+    public async Task List_HidesAmounts_ForACallerWithoutViewAmounts()
+    {
+        await using var factory = CreateFactory();
+        var (tenantId, _, adminToken, projectId, workPackageId, costCodeId) = await SeedAsync(
+            factory.Services,
+            CostPermissions.BudgetView,
+            CostPermissions.BudgetCreate,
+            CostPermissions.BudgetUpdate);
+        var admin = Authorized(factory, adminToken);
+
+        var created = await CreateDraftAsync(admin, projectId);
+        var putRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/cost/budgets/{created.Id}/lines")
+        {
+            Content = JsonContent.Create(new BulkBudgetLinesRequest(
+                [new BudgetLineInput(workPackageId, costCodeId, 987654.32m, 0m, 0m, 0m, 0m)]))
+        };
+        putRequest.Headers.TryAddWithoutValidation("If-Match", ETagHelper.ToETag((uint)created.RowVersion));
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(putRequest)).StatusCode);
+
+        // contracts_manager holds cost.budget.view but not cost.budget.view_amounts.
+        var readerToken = await AddUserWithRoleAsync(factory.Services, tenantId, "contracts_manager");
+        var reader = Authorized(factory, readerToken);
+
+        var response = await reader.GetAsync($"/api/v1/cost/budgets?projectId={projectId}");
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"list: {(int)response.StatusCode} {body}");
+
+        var items = JsonSerializer.Deserialize<List<BudgetSummaryDto>>(body, JsonOptions);
+        Assert.NotNull(items);
+        var item = Assert.Single(items);
+        Assert.Equal(created.Id, item.Id);
+        Assert.Equal(1, item.LineCount);
+        Assert.Null(item.TotalAmount);
+        Assert.DoesNotContain("987654", body, StringComparison.Ordinal);
+    }
+
+    [DockerFact]
     public async Task Create_WithTheSameIdempotencyKey_ReplaysInsteadOfCreatingASecondDraft()
     {
         await using var factory = CreateFactory();
@@ -393,6 +477,36 @@ public sealed class BudgetEndToEndHttpTests(CostPostgresFixture fixture)
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
+    }
+
+    private static async Task<string> AddUserWithRoleAsync(
+        IServiceProvider services, Guid tenantId, string roleCode)
+    {
+        var tenantIdVo = TenantId.From(tenantId);
+        var userId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        using (var scope = services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetTenant(tenantIdVo);
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+
+            var user = User.Create(userId, tenantIdVo, $"u-{userId:N}@acme.test", "مستخدم", "User");
+            user.SetPassword("hashed_pw", now);
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+
+            var role = await db.Roles.FirstAsync(
+                item => item.TenantId == tenantIdVo && item.Code == roleCode);
+            db.UserRoles.Add(UserRole.Create(
+                Guid.NewGuid(), tenantIdVo, userId, role.Id, null, null, now, null));
+            await db.SaveChangesAsync();
+        }
+
+        using var tokenScope = services.CreateScope();
+        return tokenScope.ServiceProvider.GetRequiredService<ITokenService>().GenerateAccessToken(
+            UserId.From(userId), tenantIdVo, $"u-{userId:N}@acme.test",
+            roles: Array.Empty<string>(), permissions: Array.Empty<string>());
     }
 
     private static async Task<BudgetDto> CreateDraftAsync(HttpClient client, Guid projectId)

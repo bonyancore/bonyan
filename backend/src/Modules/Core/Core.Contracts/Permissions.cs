@@ -23,8 +23,11 @@ public static class CorePermissions
     public const string CostVisibilityView = "core.cost_visibility.view";
 
     public const string TradeView = "core.trade.view";
+    public const string TradeManage = "core.trade.manage";
+    public const string TradeImport = "core.trade.import";
     public const string TemplateView = "core.template.view";
     public const string TemplateApply = "core.template.apply";
+    public const string TemplateManage = "core.template.manage";
     public const string SeedRun = "core.seed.run";
 
     public const string WorkPackageView   = "core.work_package.view";

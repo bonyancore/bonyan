@@ -125,6 +125,10 @@ public sealed class Project : ITenantScopedEntity, IAuditableEntity, IConcurrenc
         if (Status is ProjectStatus.Closed or ProjectStatus.Cancelled)
             throw new DomainRuleViolation("core.project_closed");
 
+        // Spec 02 §5.1: a held project takes no edits until it resumes.
+        if (Status == ProjectStatus.OnHold)
+            throw new DomainRuleViolation("core.project_on_hold");
+
         var nameAr = update.NameAr is null ? NameAr : update.NameAr.Trim();
         if (string.IsNullOrWhiteSpace(nameAr))
             throw new DomainRuleViolation("core.project_name_required");

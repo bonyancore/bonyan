@@ -1,3 +1,4 @@
+using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Imports;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
