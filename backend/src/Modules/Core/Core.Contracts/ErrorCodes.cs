@@ -17,10 +17,12 @@ public static class CoreErrorCodes
     // Project
     public const string ProjectNotFound = "core.project_not_found";
     public const string ReadinessBlockersOpen = "core.readiness_blockers_open";
+    public const string ReadinessProviderUnavailable = "core.readiness_provider_unavailable";
     public const string ProjectOverrideNotAllowed = "core.project_override_not_allowed";
     public const string ActivationOverrideReasonRequired = "core.activation_override_reason_required";
     public const string TemplateNotFound = "core.template_not_found";
     public const string TemplateInactive = "core.template_inactive";
+    public const string TemplateInUse = "core.template_in_use";
     public const string TemplateZoneInvalid = "core.template_zone_invalid";
     public const string TemplateEmpty = "core.template_empty";
     public const string TemplateItemNoZone = "core.template_item_no_zone";
@@ -32,6 +34,7 @@ public static class CoreErrorCodes
     public const string ProjectDatesInvalid       = "core.project_dates_invalid";
     public const string ProjectReasonRequired     = "core.project_reason_required";
     public const string CurrencyUnknown           = "core.currency_unknown";
+    public const string CurrencyNotEnabled        = "core.currency_not_enabled";
     public const string ProjectNotActive          = "core.project_not_active";
     public const string ProjectContractValueInvalid = "core.project_contract_value_invalid";
     public const string ProjectContractValueLocked  = "core.project_contract_value_locked";
@@ -78,6 +81,7 @@ public static class CoreErrorCodes
     public const string ZoneCycle             = "core.zone_cycle";
     public const string ZoneHasActiveChildren = "core.zone_has_active_children";
     public const string ZoneInUse             = "core.zone_in_use";
+    public const string ZoneInactive          = "core.zone_inactive";
     public const string ZoneParentInvalid     = "core.zone_parent_invalid";
     public const string ZoneFloorRangeInvalid = "core.zone_floor_range_invalid";
 

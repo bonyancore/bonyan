@@ -367,6 +367,13 @@ internal sealed class TradeService(
         }
 
         var result = await readiness.EvaluateAsync(projectId, ct).ConfigureAwait(false);
+        if (result.Checks.Any(c => c.Check.MessageCode == "core.checklist.provider_unavailable"))
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result.Failure<ReadinessSummary>(Error.Failure(
+                CoreErrorCodes.ReadinessProviderUnavailable,
+                "One or more readiness providers are unavailable."));
+        }
 
         try
         {
@@ -449,7 +456,7 @@ internal sealed class TradeService(
             return row;
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.UtcNow;
         var step = Row(stepKey);
         switch (action)
         {

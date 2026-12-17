@@ -164,6 +164,13 @@ public static class TradeEndpoints
                 }
 
                 var result = await service.EvaluateReadinessAsync(id, actorId, ct).ConfigureAwait(false);
+                if (result.IsFailure && result.Error.Code == CoreErrorCodes.ReadinessProviderUnavailable)
+                {
+                    return Results.Problem(
+                        title: result.Error.Code,
+                        detail: result.Error.Message,
+                        statusCode: StatusCodes.Status503ServiceUnavailable);
+                }
                 return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
             })
             .RequireAuthorization(CorePermissions.ProjectManage)

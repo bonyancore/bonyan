@@ -93,6 +93,7 @@ internal sealed class SeedService(CoreDbContext db, IClock clock, ITenantContext
             order++;
             if (existing.Contains(seed.Code))
             {
+                counts.Skipped++;
                 continue; // System units are immutable; a unit the tenant added itself is theirs.
             }
 
