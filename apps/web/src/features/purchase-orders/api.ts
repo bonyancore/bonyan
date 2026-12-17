@@ -98,6 +98,10 @@ export type CreatePurchaseOrderBody =
   RequestBodyFor<"/api/v1/procurement/purchase-orders", "post">;
 export type CancelPurchaseOrderBody =
   RequestBodyFor<"/api/v1/procurement/purchase-orders/{id}/cancel", "post">;
+export type CreatePurchaseOrderAmendmentBody =
+  RequestBodyFor<"/api/v1/procurement/purchase-orders/{id}/amendments", "post">;
+export type ReplacePurchaseOrderAmendmentBody =
+  RequestBodyFor<"/api/v1/procurement/purchase-orders/{id}/amendments/current", "put">;
 
 export function listPurchaseOrders(
   projectId: string,
@@ -137,6 +141,30 @@ export function issuePurchaseOrder(id: string, ifMatch: string) {
 
 export function cancelPurchaseOrder(id: string, body: CancelPurchaseOrderBody, ifMatch: string) {
   return openapiRequest("/api/v1/procurement/purchase-orders/{id}/cancel", "post", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+}
+
+export function createPurchaseOrderAmendment(
+  id: string,
+  body: CreatePurchaseOrderAmendmentBody,
+  ifMatch: string,
+) {
+  return openapiRequest("/api/v1/procurement/purchase-orders/{id}/amendments", "post", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+}
+
+export function replacePurchaseOrderAmendment(
+  id: string,
+  body: ReplacePurchaseOrderAmendmentBody,
+  ifMatch: string,
+) {
+  return openapiRequest("/api/v1/procurement/purchase-orders/{id}/amendments/current", "put", {
     pathParams: { id },
     body,
     ifMatch,

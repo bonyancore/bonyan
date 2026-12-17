@@ -3,10 +3,15 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { Calculator } from "lucide-react";
+import { Calculator, Plus, Send, Trash2, XCircle } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useActiveProject } from "@/features/projects/active-project";
@@ -14,7 +19,17 @@ import { useCan, useCanTenant } from "@/features/authorization/hooks/use-can";
 import { PERMISSIONS } from "@/features/authorization";
 import { useAllProjectWorkPackages } from "@/features/work-packages/queries";
 import { listCostCodes } from "@/features/cost-codes/api";
-import { useBudget, useBudgets } from "../queries";
+import {
+  useBudget,
+  useBudgets,
+  useCancelBudget,
+  useCreateBudget,
+  useCreateBudgetVersion,
+  useRemoveBudgetLine,
+  useReplaceBudgetLines,
+  useSubmitBudget,
+} from "../queries";
+import { CostNav } from "./cost-nav";
 import { formatCurrency } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
 
@@ -26,12 +41,34 @@ export function BudgetsView() {
   const numerals = user?.numerals ?? null;
   const { activeProjectId } = useActiveProject();
   const canView = useCan(PERMISSIONS.COST_BUDGET_VIEW);
+  const canCreate = useCan(PERMISSIONS.COST_BUDGET_CREATE);
+  const canUpdate = useCan(PERMISSIONS.COST_BUDGET_UPDATE);
+  const canSubmit = useCan(PERMISSIONS.COST_BUDGET_SUBMIT);
+  const canCancel = useCan(PERMISSIONS.COST_BUDGET_CANCEL);
   const canViewWorkPackages = useCan("core.work_package.view");
   const canViewCostCodes = useCanTenant("core.cost_code.view");
+  const { push } = useToast();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [costCodeFilter, setCostCodeFilter] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [reviseOpen, setReviseOpen] = useState(false);
+  const [changeReason, setChangeReason] = useState("");
+  const [newLineWp, setNewLineWp] = useState("");
+  const [newLineCc, setNewLineCc] = useState("");
+  const [newLineMat, setNewLineMat] = useState("0");
+  const [newLineLab, setNewLineLab] = useState("0");
+  const [newLineSub, setNewLineSub] = useState("0");
+  const [newLineEq, setNewLineEq] = useState("0");
+  const [newLineOther, setNewLineOther] = useState("0");
 
   const budgetsQuery = useBudgets(activeProjectId ?? undefined);
   const detailQuery = useBudget(selectedId ?? undefined);
+  const createMutation = useCreateBudget(activeProjectId ?? undefined);
+  const versionMutation = useCreateBudgetVersion(activeProjectId ?? undefined);
+  const replaceLinesMutation = useReplaceBudgetLines(activeProjectId ?? undefined);
+  const removeLineMutation = useRemoveBudgetLine(activeProjectId ?? undefined);
+  const submitMutation = useSubmitBudget(activeProjectId ?? undefined);
+  const cancelMutation = useCancelBudget(activeProjectId ?? undefined);
   const workPackagesQuery = useAllProjectWorkPackages(activeProjectId ?? undefined, canViewWorkPackages);
   const costCodesQuery = useQuery({
     queryKey: ["tenant", user?.tenantId ?? "anonymous", "core", "cost-codes", "picker"],
@@ -60,6 +97,7 @@ export function BudgetsView() {
   if (!canView) {
     return (
       <>
+        <CostNav />
         <PageHeader title={t("title")} subtitle={t("subtitle")} />
         <InfoBanner tone="danger">{t("permissionDenied")}</InfoBanner>
       </>
@@ -68,6 +106,7 @@ export function BudgetsView() {
   if (!activeProjectId) {
     return (
       <>
+        <CostNav />
         <PageHeader title={t("title")} subtitle={t("subtitle")} />
         <EmptyState
           icon={<Calculator className="h-6 w-6" />}
@@ -79,10 +118,44 @@ export function BudgetsView() {
   }
 
   const budgets = budgetsQuery.data ?? [];
+  const hasDraft = budgets.some((b) => b.status === "draft");
+  const detail = detailQuery.data;
+  const filteredLines = detail
+    ? costCodeFilter
+      ? detail.lines.filter((l) => l.costCodeId === costCodeFilter)
+      : detail.lines
+    : [];
 
   return (
     <>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <CostNav />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          canCreate && !hasDraft ? (
+            <Button
+              size="sm"
+              disabled={createMutation.isPending}
+              onClick={() => {
+                setActionError(null);
+                createMutation.mutate(undefined, {
+                  onSuccess: (created) => {
+                    setSelectedId(created.id);
+                    push(t("createdOk"), "ok");
+                  },
+                  onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                });
+              }}
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              {t("createBudget")}
+            </Button>
+          ) : null
+        }
+      />
+
+      {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
 
       {budgetsQuery.isLoading ? (
         <div className="space-y-2" role="status">
@@ -140,19 +213,136 @@ export function BudgetsView() {
               <Card className="h-32 animate-pulse" />
             ) : detailQuery.isError ? (
               <InfoBanner tone="danger">{tErrors(resolveErrorKey(detailQuery.error))}</InfoBanner>
-            ) : detailQuery.data ? (
+            ) : detail ? (
               <>
-                <Overline>{t("detail")}</Overline>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Overline>{t("detail")}</Overline>
+                  <div className="flex flex-wrap gap-2">
+                    {detail.approvalInstanceId ? (
+                      <Link
+                        href={`/system/approvals/instances/${detail.approvalInstanceId}`}
+                        className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-caption font-medium text-primary hover:bg-hover"
+                      >
+                        {t("viewApproval")}
+                      </Link>
+                    ) : null}
+                    {canSubmit && detail.status === "draft" ? (
+                      <Button
+                        size="sm"
+                        disabled={submitMutation.isPending || detail.lines.length === 0}
+                        onClick={() => {
+                          setActionError(null);
+                          submitMutation.mutate(
+                            { id: detail.id, ifMatch: `"${detail.rowVersion}"` },
+                            {
+                              onSuccess: () => push(t("submittedOk"), "ok"),
+                              onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                            },
+                          );
+                        }}
+                      >
+                        <Send className="h-3.5 w-3.5" aria-hidden />
+                        {t("submit")}
+                      </Button>
+                    ) : null}
+                    {canCreate && detail.status === "approved" && !hasDraft ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setReviseOpen((prev) => !prev)}
+                      >
+                        {t("createRevision")}
+                      </Button>
+                    ) : null}
+                    {canCancel && (detail.status === "draft" || detail.status === "pending_approval") ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={cancelMutation.isPending}
+                        onClick={() => {
+                          setActionError(null);
+                          cancelMutation.mutate(
+                            { id: detail.id, ifMatch: `"${detail.rowVersion}"` },
+                            {
+                              onSuccess: () => push(t("cancelledOk"), "ok"),
+                              onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                            },
+                          );
+                        }}
+                      >
+                        <XCircle className="h-3.5 w-3.5" aria-hidden />
+                        {t("cancelBudget")}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-2 text-ui">
                   <span className="text-muted-foreground">{t("version")}</span>
                   <span>
-                    {detailQuery.data.number ?? `v${detailQuery.data.version}`}
+                    {detail.number ?? `v${detail.version}`}
                   </span>
                   <span className="text-muted-foreground">{t("status")}</span>
-                  <span>{detailQuery.data.status}</span>
+                  <span>
+                    <StatusChip tone={detail.status === "approved" ? "ok" : detail.status === "cancelled" ? "neutral" : "info"}>
+                      {detail.status}
+                    </StatusChip>
+                  </span>
                   <span className="text-muted-foreground">{t("changeReason")}</span>
-                  <span>{detailQuery.data.changeReason ?? "—"}</span>
+                  <span>{detail.changeReason ?? "—"}</span>
                 </div>
+
+                {reviseOpen ? (
+                  <div className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3">
+                    <div className="min-w-[200px] flex-1">
+                      <Field id="budget-change-reason" label={t("changeReason")}>
+                        <Input
+                          id="budget-change-reason"
+                          value={changeReason}
+                          onChange={(e) => setChangeReason(e.target.value)}
+                        />
+                      </Field>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={!changeReason.trim() || versionMutation.isPending}
+                      onClick={() => {
+                        setActionError(null);
+                        versionMutation.mutate(
+                          { id: detail.id, changeReason: changeReason.trim() },
+                          {
+                            onSuccess: (created) => {
+                              setReviseOpen(false);
+                              setChangeReason("");
+                              setSelectedId(created.id);
+                              push(t("revisionCreatedOk"), "ok");
+                            },
+                            onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                          },
+                        );
+                      }}
+                    >
+                      {t("confirmRevision")}
+                    </Button>
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Select
+                    className="h-8 w-56"
+                    value={costCodeFilter}
+                    onChange={(e) => setCostCodeFilter(e.target.value)}
+                    aria-label={t("filterCostCode")}
+                  >
+                    <option value="">{t("allCostCodes")}</option>
+                    {Array.from(costCodeLabels.entries()).map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-ui">
                     <thead>
@@ -165,10 +355,13 @@ export function BudgetsView() {
                         <th className="px-3 py-2 text-start font-medium">{t("equipment")}</th>
                         <th className="px-3 py-2 text-start font-medium">{t("other")}</th>
                         <th className="px-3 py-2 text-start font-medium">{t("lineTotal")}</th>
+                        {canUpdate && detail.status === "draft" ? (
+                          <th className="px-2 py-2 text-end font-medium">{t("actions")}</th>
+                        ) : null}
                       </tr>
                     </thead>
                     <tbody>
-                      {detailQuery.data.lines.map((line) => (
+                      {filteredLines.map((line) => (
                         <tr key={line.id} className="border-b border-border last:border-0">
                           <td className="px-3 py-2 text-caption">
                             {workPackageLabels.get(line.workPackageId) ??
@@ -183,15 +376,134 @@ export function BudgetsView() {
                               <td key={idx} className="num px-3 py-2">
                                 {amount === null || amount === undefined
                                   ? "—"
-                                  : formatCurrency(amount, detailQuery.data.currency, { locale, numerals })}
+                                  : formatCurrency(amount, detail.currency, { locale, numerals })}
                               </td>
                             ),
                           )}
+                          {canUpdate && detail.status === "draft" ? (
+                            <td className="px-2 py-2 text-end">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={removeLineMutation.isPending}
+                                onClick={() => {
+                                  setActionError(null);
+                                  removeLineMutation.mutate(
+                                    {
+                                      id: detail.id,
+                                      lineId: line.id,
+                                      ifMatch: `"${detail.rowVersion}"`,
+                                    },
+                                    {
+                                      onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                                    },
+                                  );
+                                }}
+                                aria-label={t("removeLine")}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                              </Button>
+                            </td>
+                          ) : null}
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+
+                {canUpdate && detail.status === "draft" ? (
+                  <div className="space-y-2 border-t border-border pt-3">
+                    <Overline>{t("addLine")}</Overline>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <Select
+                        className="h-8"
+                        value={newLineWp}
+                        onChange={(e) => setNewLineWp(e.target.value)}
+                        aria-label={t("workPackage")}
+                      >
+                        <option value="">{t("selectWorkPackage")}</option>
+                        {Array.from(workPackageLabels.entries()).map(([id, label]) => (
+                          <option key={id} value={id}>
+                            {label}
+                          </option>
+                        ))}
+                      </Select>
+                      <Select
+                        className="h-8"
+                        value={newLineCc}
+                        onChange={(e) => setNewLineCc(e.target.value)}
+                        aria-label={t("costCode")}
+                      >
+                        <option value="">{t("selectCostCode")}</option>
+                        {Array.from(costCodeLabels.entries()).map(([id, label]) => (
+                          <option key={id} value={id}>
+                            {label}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                      <Input className="num h-8" type="number" min="0" step="any" value={newLineMat} onChange={(e) => setNewLineMat(e.target.value)} placeholder={t("material")} aria-label={t("material")} />
+                      <Input className="num h-8" type="number" min="0" step="any" value={newLineLab} onChange={(e) => setNewLineLab(e.target.value)} placeholder={t("labour")} aria-label={t("labour")} />
+                      <Input className="num h-8" type="number" min="0" step="any" value={newLineSub} onChange={(e) => setNewLineSub(e.target.value)} placeholder={t("subcontract")} aria-label={t("subcontract")} />
+                      <Input className="num h-8" type="number" min="0" step="any" value={newLineEq} onChange={(e) => setNewLineEq(e.target.value)} placeholder={t("equipment")} aria-label={t("equipment")} />
+                      <Input className="num h-8" type="number" min="0" step="any" value={newLineOther} onChange={(e) => setNewLineOther(e.target.value)} placeholder={t("other")} aria-label={t("other")} />
+                    </div>
+                    <div className="flex justify-end">
+                      <Button
+                        size="sm"
+                        disabled={!newLineWp || !newLineCc || replaceLinesMutation.isPending}
+                        onClick={() => {
+                          setActionError(null);
+                          const existing = detail.lines.map((l) => ({
+                            workPackageId: l.workPackageId,
+                            costCodeId: l.costCodeId,
+                            material: l.material ?? 0,
+                            labour: l.labour ?? 0,
+                            subcontract: l.subcontract ?? 0,
+                            equipment: l.equipment ?? 0,
+                            other: l.other ?? 0,
+                            budgetQty: l.budgetQty,
+                            budgetUnitRate: l.budgetUnitRate,
+                            unitCode: l.unitCode,
+                          }));
+                          replaceLinesMutation.mutate(
+                            {
+                              id: detail.id,
+                              ifMatch: `"${detail.rowVersion}"`,
+                              lines: [
+                                ...existing,
+                                {
+                                  workPackageId: newLineWp,
+                                  costCodeId: newLineCc,
+                                  material: Number(newLineMat) || 0,
+                                  labour: Number(newLineLab) || 0,
+                                  subcontract: Number(newLineSub) || 0,
+                                  equipment: Number(newLineEq) || 0,
+                                  other: Number(newLineOther) || 0,
+                                },
+                              ],
+                            },
+                            {
+                              onSuccess: () => {
+                                setNewLineMat("0");
+                                setNewLineLab("0");
+                                setNewLineSub("0");
+                                setNewLineEq("0");
+                                setNewLineOther("0");
+                                push(t("lineAddedOk"), "ok");
+                              },
+                              onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                            },
+                          );
+                        }}
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden />
+                        {t("addLine")}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
               </>
             ) : null}
           </Card>

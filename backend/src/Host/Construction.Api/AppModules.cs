@@ -7,6 +7,7 @@ using Construction.Platform;
 using Construction.Planning;
 using Construction.Reporting;
 using Construction.Docs;
+using Construction.Contracts.Module;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,7 @@ public static class AppModules
         services.AddModule<PlanningModule>(config);
         services.AddModule<ReportingModule>(config);
         services.AddModule<DocsModule>(config);
+        services.AddModule<ContractsModule>(config);
         return services;
     }
 

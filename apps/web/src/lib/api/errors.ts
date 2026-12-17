@@ -119,11 +119,66 @@ export const PLANNING_ERROR_KEYS = {
   "planning.needed_by_in_past": "planning.needed_by_in_past",
 } as const;
 
+export const PROCUREMENT_ERROR_KEYS = {
+  "procurement.amendment_exists": "procurement.amendment_exists",
+  "procurement.approver_separation_of_duties": "procurement.approver_separation_of_duties",
+  "procurement.award_override_reason_required": "procurement.award_override_reason_required",
+  "procurement.award_reason_required": "procurement.award_reason_required",
+  "procurement.comparison_already_frozen": "procurement.comparison_already_frozen",
+  "procurement.comparison_frozen": "procurement.comparison_frozen",
+  "procurement.comparison_required": "procurement.comparison_required",
+  "procurement.deadline_in_past": "procurement.deadline_in_past",
+  "procurement.file_evidence_unavailable": "procurement.file_evidence_unavailable",
+  "procurement.no_quotes": "procurement.no_quotes",
+  "procurement.payment_allocation_invalid": "procurement.payment_allocation_invalid",
+  "procurement.payment_bank_account_unverified": "procurement.payment_bank_account_unverified",
+  "procurement.payment_currency_mismatch": "procurement.payment_currency_mismatch",
+  "procurement.payment_exceeds_invoice_balance": "procurement.payment_exceeds_invoice_balance",
+  "procurement.payment_execution_period_closed": "procurement.payment_execution_period_closed",
+  "procurement.payment_invoice_not_approved": "procurement.payment_invoice_not_approved",
+  "procurement.payment_invoice_not_payable": "procurement.payment_invoice_not_payable",
+  "procurement.payment_supplier_blocked": "procurement.payment_supplier_blocked",
+  "procurement.period_closed": "procurement.period_closed",
+  "procurement.po_cancel_reason_required": "procurement.po_cancel_reason_required",
+  "procurement.po_change_reason_required": "procurement.po_change_reason_required",
+  "procurement.po_discount_invalid": "procurement.po_discount_invalid",
+  "procurement.po_has_invoices": "procurement.po_has_invoices",
+  "procurement.po_has_receipts": "procurement.po_has_receipts",
+  "procurement.po_not_amendable": "procurement.po_not_amendable",
+  "procurement.po_not_approved": "procurement.po_not_approved",
+  "procurement.po_not_cancellable": "procurement.po_not_cancellable",
+  "procurement.po_not_editable": "procurement.po_not_editable",
+  "procurement.po_over_budget": "procurement.po_over_budget",
+  "procurement.purchase_order_not_found": "procurement.purchase_order_not_found",
+  "procurement.purchase_request_budget_hard_block": "procurement.purchase_request_budget_hard_block",
+  "procurement.purchase_request_invalid_transition": "procurement.purchase_request_invalid_transition",
+  "procurement.purchase_request_not_found": "procurement.purchase_request_not_found",
+  "procurement.purchase_request_not_orderable": "procurement.purchase_request_not_orderable",
+  "procurement.quote_exists_use_revise": "procurement.quote_exists_use_revise",
+  "procurement.quote_expired": "procurement.quote_expired",
+  "procurement.receipt_attachment_unusable": "procurement.receipt_attachment_unusable",
+  "procurement.receipt_lines_required": "procurement.receipt_lines_required",
+  "procurement.rfq_cancel_reason_required": "procurement.rfq_cancel_reason_required",
+  "procurement.rfq_closed_late_capture_denied": "procurement.rfq_closed_late_capture_denied",
+  "procurement.rfq_not_editable": "procurement.rfq_not_editable",
+  "procurement.rfq_not_found": "procurement.rfq_not_found",
+  "procurement.rfq_not_open": "procurement.rfq_not_open",
+  "procurement.rfq_not_ready_to_close": "procurement.rfq_not_ready_to_close",
+  "procurement.rfq_supplier_already_invited": "procurement.rfq_supplier_already_invited",
+  "procurement.rfq_supplier_not_eligible": "procurement.rfq_supplier_not_eligible",
+  "procurement.rfq_supplier_not_invited": "procurement.rfq_supplier_not_invited",
+  "procurement.supplier_not_eligible": "procurement.supplier_not_eligible",
+  "procurement.supplier_not_found": "procurement.supplier_not_found",
+  "procurement.supplier_status_invalid_transition": "procurement.supplier_status_invalid_transition",
+} as const;
+
 export type PlatformErrorCode = keyof typeof PLATFORM_ERROR_KEYS;
 export type PlanningErrorCode = keyof typeof PLANNING_ERROR_KEYS;
+export type ProcurementErrorCode = keyof typeof PROCUREMENT_ERROR_KEYS;
 export type PlatformErrorTranslationKey =
   | (typeof PLATFORM_ERROR_KEYS)[PlatformErrorCode]
   | (typeof PLANNING_ERROR_KEYS)[PlanningErrorCode]
+  | (typeof PROCUREMENT_ERROR_KEYS)[ProcurementErrorCode]
   | "http.network"
   | "http.timeout"
   | "http.400"
@@ -162,6 +217,10 @@ export function isPlanningErrorCode(code: string | undefined): code is PlanningE
   return typeof code === "string" && code in PLANNING_ERROR_KEYS;
 }
 
+export function isProcurementErrorCode(code: string | undefined): code is ProcurementErrorCode {
+  return typeof code === "string" && code in PROCUREMENT_ERROR_KEYS;
+}
+
 export function resolveErrorKey(error: unknown): PlatformErrorTranslationKey {
   if (error instanceof ApiError) {
     const code = error.code ?? error.problem.code;
@@ -170,6 +229,9 @@ export function resolveErrorKey(error: unknown): PlatformErrorTranslationKey {
     }
     if (isPlanningErrorCode(code)) {
       return PLANNING_ERROR_KEYS[code];
+    }
+    if (isProcurementErrorCode(code)) {
+      return PROCUREMENT_ERROR_KEYS[code];
     }
     if (error.status in HTTP_STATUS_FALLBACKS) {
       return HTTP_STATUS_FALLBACKS[error.status];

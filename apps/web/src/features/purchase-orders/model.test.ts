@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { PurchaseOrder, PurchaseOrderVersion } from "./api";
 import {
+  canAmend,
   canCancel,
   canIssue,
+  canReplaceAmendment,
   canSubmit,
   committedTotal,
   currentVersion,
@@ -89,6 +91,20 @@ describe("purchase order model", () => {
     expect(canCancel({ status: "issued" })).toBe(true);
     expect(canCancel({ status: "cancelled" })).toBe(false);
     expect(canCancel({ status: "closed" })).toBe(false);
+  });
+
+  it("allows amending only issued orders without a pending version, and replacing draft amendments", () => {
+    expect(canAmend({ status: "issued", pendingVersionNo: null })).toBe(true);
+    expect(canAmend({ status: "issued", pendingVersionNo: 2 })).toBe(false);
+    expect(canAmend({ status: "draft", pendingVersionNo: null })).toBe(false);
+
+    const draftAmend = order({
+      currentVersionNo: 1,
+      pendingVersionNo: 2,
+      versions: [version({ id: "v1", versionNo: 1 }), version({ id: "v2", versionNo: 2, status: "draft" })],
+    });
+    expect(canReplaceAmendment(draftAmend)).toBe(true);
+    expect(canReplaceAmendment(order())).toBe(false);
   });
 
   it("counts every status, including zero", () => {

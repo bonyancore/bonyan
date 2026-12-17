@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
@@ -17,6 +18,7 @@ import {
 import { getApiBaseUrl } from '@/core/api/config';
 import { useAuthStore } from '@/core/auth/session-store';
 import { changeLanguage } from '@/core/i18n';
+import { scopeOutboxRecords, useOfflineOutboxStore } from '@/core/offline/outbox';
 import { usePreferences } from '@/core/preferences/store';
 import { useOnlineStatus } from '@/core/query/online';
 import { colors, layout } from '@/design/tokens';
@@ -27,17 +29,22 @@ import { useFieldContextStore } from '@/features/context/store';
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const language = usePreferences((s) => s.language);
   const isOnline = useOnlineStatus();
   const user = useAuthStore((s) => s.user);
   const selectedProjectId = useFieldContextStore((s) => s.selectedProjectId);
   const permissionsQuery = useMyPermissionsQuery(selectedProjectId);
+  const outboxRecords = useOfflineOutboxStore((s) => s.records);
 
   const [signOutDialogOpen, setSignOutDialogOpen] = useState(false);
 
   const roles = permissionsQuery.data?.roles ?? user?.roles ?? [];
   const permissions = permissionsQuery.data?.permissions ?? user?.permissions ?? [];
+  const queuedCount = scopeOutboxRecords(outboxRecords, user?.tenantId, user?.id).filter(
+    (r) => r.syncStatus !== 'synced',
+  ).length;
 
   let apiHost = '';
   try {
@@ -48,7 +55,11 @@ export default function SettingsScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      <AppBar variant="compact" title={t('settings.title')} />
+      <AppBar
+        variant="compact"
+        title={t('settings.title')}
+        onBackPress={() => router.back()}
+      />
 
       <ScrollView
         contentContainerClassName="gap-5 px-5"
@@ -60,9 +71,7 @@ export default function SettingsScreen() {
       >
         <SectionContainer title={t('settings.profile')} solidBody>
           <View className="gap-2 p-4">
-            <Text variant="headline">
-              {getUserDisplayName(user, language)}
-            </Text>
+            <Text variant="headline">{getUserDisplayName(user, language)}</Text>
             <Text variant="footnote" tone="soft">
               {user?.email ?? ''}
             </Text>
@@ -113,10 +122,41 @@ export default function SettingsScreen() {
               </View>
             }
             title={t('settings.language')}
-            subtitle={language === 'en' ? t('settings.switchToArabic') : t('settings.switchToEnglish')}
+            subtitle={
+              language === 'en' ? t('settings.switchToArabic') : t('settings.switchToEnglish')
+            }
             onPress={() => {
               void changeLanguage(language === 'en' ? 'ar' : 'en');
             }}
+          />
+
+          <View className="h-px bg-line ms-14" />
+
+          <ListRow
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                <Icon name="bell" size={18} color={colors.info} />
+              </View>
+            }
+            title={t('settings.notificationsCenter')}
+            onPress={() => router.push('/(app)/notifications')}
+          />
+
+          <View className="h-px bg-line ms-14" />
+
+          <ListRow
+            leading={
+              <View className="h-9 w-9 items-center justify-center rounded-control bg-raised">
+                <Icon name="refresh" size={18} color={colors.success} />
+              </View>
+            }
+            title={t('settings.syncDiagnostics')}
+            trailing={
+              queuedCount > 0 ? (
+                <StatusBadge status="warning" variant="count" count={queuedCount} />
+              ) : undefined
+            }
+            onPress={() => router.push('/(app)/sync')}
           />
         </SectionContainer>
 

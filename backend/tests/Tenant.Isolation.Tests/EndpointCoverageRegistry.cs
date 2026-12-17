@@ -206,5 +206,13 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/reporting/projects/{projectId:guid}/exception-rules", "GetProjectExceptionRules", "Reporting", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/reporting/approval-backlog", "GetApprovalBacklog", "Reporting", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/reporting/approval-backlog/summary", "GetApprovalBacklogSummary", "Reporting", EndpointClassification.TenantScopedAggregate),
+
+        // Contracts (6)
+        new("GET", "/api/v1/contracts", "ListContracts", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/contracts/{id:guid}", "GetContract", "Contracts", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/contracts/{id:guid}/versions", "ListContractVersions", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/contracts/{contractId:guid}/boq-items", "ListContractBoq", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/contracts/{contractId:guid}/boq-mapping-gaps", "GetContractBoqMappingGaps", "Contracts", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/contracts/{contractId:guid}/boq-imports/{batchId:guid}/preview", "PreviewBoqImport", "Contracts", EndpointClassification.TenantScopedSingleRead),
     ];
 }

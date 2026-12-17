@@ -5,7 +5,9 @@ import { ApiError } from "./client";
 import {
   getRetryAfterSeconds,
   isPlatformErrorCode,
+  isProcurementErrorCode,
   PLATFORM_ERROR_KEYS,
+  PROCUREMENT_ERROR_KEYS,
   resolveErrorKey,
 } from "./errors";
 import enMessages from "../../../messages/en.json";
@@ -57,6 +59,16 @@ describe("errors map", () => {
     for (const key of Object.keys(enHttp)) {
       expect(enHttp[key]).toBeTruthy();
       expect(arHttp[key]).toBeTruthy();
+    }
+
+    const enProcurement = enMessages.errors.procurement as Record<string, string>;
+    const arProcurement = arMessages.errors.procurement as Record<string, string>;
+    for (const [code, key] of Object.entries(PROCUREMENT_ERROR_KEYS)) {
+      const slug = code.replace(/^procurement\./, "");
+      expect(isProcurementErrorCode(code)).toBe(true);
+      expect(resolveErrorKey(new ApiError(400, { code, status: 400 }))).toBe(key);
+      expect(enProcurement[slug]).toBeTruthy();
+      expect(arProcurement[slug]).toBeTruthy();
     }
   });
 

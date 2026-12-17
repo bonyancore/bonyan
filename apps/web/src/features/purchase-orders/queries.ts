@@ -3,13 +3,17 @@ import { useAuth } from "@/features/auth/auth-provider";
 import {
   cancelPurchaseOrder,
   createPurchaseOrder,
+  createPurchaseOrderAmendment,
   getPurchaseOrder,
   issuePurchaseOrder,
   listPurchaseOrders,
   listSuppliers,
+  replacePurchaseOrderAmendment,
   submitPurchaseOrder,
   type CancelPurchaseOrderBody,
+  type CreatePurchaseOrderAmendmentBody,
   type CreatePurchaseOrderBody,
+  type ReplacePurchaseOrderAmendmentBody,
 } from "./api";
 import { purchaseOrderKeys, supplierKeys } from "./keys";
 
@@ -84,6 +88,38 @@ export function useCancelPurchaseOrder(projectId: string) {
   return useMutation({
     mutationFn: ({ id, body, ifMatch }: { id: string; body: CancelPurchaseOrderBody; ifMatch: string }) =>
       cancelPurchaseOrder(id, body, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreatePurchaseOrderAmendment(projectId: string) {
+  const invalidate = useInvalidatePurchaseOrders(projectId);
+  return useMutation({
+    mutationFn: ({
+      id,
+      body,
+      ifMatch,
+    }: {
+      id: string;
+      body: CreatePurchaseOrderAmendmentBody;
+      ifMatch: string;
+    }) => createPurchaseOrderAmendment(id, body, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useReplacePurchaseOrderAmendment(projectId: string) {
+  const invalidate = useInvalidatePurchaseOrders(projectId);
+  return useMutation({
+    mutationFn: ({
+      id,
+      body,
+      ifMatch,
+    }: {
+      id: string;
+      body: ReplacePurchaseOrderAmendmentBody;
+      ifMatch: string;
+    }) => replacePurchaseOrderAmendment(id, body, ifMatch),
     onSuccess: invalidate,
   });
 }

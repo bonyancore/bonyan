@@ -1,3 +1,4 @@
+using Construction.Platform.Contracts;
 using System.Text.Json;
 using Construction.Kernel;
 using Construction.Platform.Core.Application.Imports;

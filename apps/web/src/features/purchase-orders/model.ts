@@ -32,6 +32,15 @@ export function canCancel(po: Pick<PurchaseOrder, "status">): boolean {
   );
 }
 
+export function canAmend(po: Pick<PurchaseOrder, "status" | "pendingVersionNo">): boolean {
+  return po.status === "issued" && po.pendingVersionNo == null;
+}
+
+export function canReplaceAmendment(po: PurchaseOrder): boolean {
+  const pending = pendingVersion(po);
+  return Boolean(pending && pending.status === "draft");
+}
+
 /** Counts every status, including zero for statuses with no orders. */
 export function statusCounts(orders: readonly PurchaseOrder[]): Record<PoStatus, number> {
   const counts = Object.fromEntries(PO_STATUSES.map((status) => [status, 0])) as Record<PoStatus, number>;

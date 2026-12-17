@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -152,10 +153,16 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
                 </div>
               </div>
               {p.allocations && p.allocations.length > 0 ? (
-                <ul className="space-y-1 pl-2 text-caption text-muted-foreground">
+                <ul className="space-y-1 ps-2 text-caption text-muted-foreground">
                   {p.allocations.map((a, idx) => (
                     <li key={idx}>
-                      {a.invoiceId.slice(0, 8)} · {a.cashAmount}
+                      <Link
+                        href={`/procurement/supplier-invoices/${a.invoiceId}`}
+                        className="text-primary underline-offset-2 hover:underline"
+                      >
+                        {a.invoiceId.slice(0, 8)}
+                      </Link>{" "}
+                      · {a.cashAmount}
                     </li>
                   ))}
                 </ul>
