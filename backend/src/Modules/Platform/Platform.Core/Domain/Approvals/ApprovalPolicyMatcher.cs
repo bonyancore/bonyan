@@ -40,7 +40,7 @@ public sealed record ApprovalMatchInput(
 /// </summary>
 public static class ApprovalPolicyMatcher
 {
-    private static readonly string[] NeverSelfApprovable = ["payment", "payment_application"];
+    private static readonly string[] NeverSelfApprovable = ["payment", "payment_application", "contracts.payment_application"];
 
     public static Result<ApprovalPolicyCandidate> Match(
         IEnumerable<ApprovalPolicyCandidate> policies,

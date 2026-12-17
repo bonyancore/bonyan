@@ -54,7 +54,10 @@ public sealed record TenantSeedData(
     Guid ContractId,
     Guid ContractVersionId,
     Guid BoqItemId,
-    Guid BoqImportBatchId);
+    Guid BoqImportBatchId,
+    Guid MeasurementSheetId,
+    Guid PaymentApplicationId,
+    Guid CertificateId);
 
 public sealed record TenantSeedContext(
     TenantSeedData TenantA,
@@ -144,6 +147,9 @@ public sealed record TenantSeedContext(
             contracts.ContractId,
             contracts.ContractVersionId,
             contracts.BoqItemId,
-            contracts.BoqImportBatchId);
+            contracts.BoqImportBatchId,
+            contracts.MeasurementSheetId,
+            contracts.PaymentApplicationId,
+            contracts.CertificateId);
     }
 }

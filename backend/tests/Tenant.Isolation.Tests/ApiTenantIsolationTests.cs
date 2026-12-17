@@ -220,7 +220,7 @@ public sealed class ApiTenantIsolationTests(
             (a, _) => $"/api/v1/docs/documents/{a.DocumentId}",
             t => t.DocumentId),
 
-        // Contracts (6)
+        // Contracts (13)
         new("/api/v1/contracts", IsolationKind.ListOrAggregateOwn,
             t => $"/api/v1/contracts?projectId={t.ProjectId}",
             (a, _) => $"/api/v1/contracts?projectId={a.ProjectId}",
@@ -245,6 +245,33 @@ public sealed class ApiTenantIsolationTests(
             t => $"/api/v1/contracts/{t.ContractId}/boq-imports/{t.BoqImportBatchId}/preview",
             (a, _) => $"/api/v1/contracts/{a.ContractId}/boq-imports/{a.BoqImportBatchId}/preview",
             t => t.BoqImportBatchId),
+        new("/api/v1/contracts/{contractId:guid}/measurement-sheets", IsolationKind.ProjectScopedListOrAggregate,
+            t => $"/api/v1/contracts/{t.ContractId}/measurement-sheets",
+            (a, _) => $"/api/v1/contracts/{a.ContractId}/measurement-sheets",
+            t => t.MeasurementSheetId),
+        new("/api/v1/measurement-sheets/{sheetId:guid}/lines", IsolationKind.ProjectScopedListOrAggregate,
+            t => $"/api/v1/measurement-sheets/{t.MeasurementSheetId}/lines",
+            (a, _) => $"/api/v1/measurement-sheets/{a.MeasurementSheetId}/lines",
+            t => t.BoqItemId),
+        new("/api/v1/contracts/{contractId:guid}/payment-applications", IsolationKind.ProjectScopedListOrAggregate,
+            t => $"/api/v1/contracts/{t.ContractId}/payment-applications",
+            (a, _) => $"/api/v1/contracts/{a.ContractId}/payment-applications",
+            t => t.PaymentApplicationId),
+        new("/api/v1/payment-applications", IsolationKind.ListOrAggregateOwn,
+            t => $"/api/v1/payment-applications?projectId={t.ProjectId}",
+            (a, _) => $"/api/v1/payment-applications?projectId={a.ProjectId}",
+            t => t.PaymentApplicationId),
+        new("/api/v1/payment-applications/{applicationId:guid}", IsolationKind.SingleResource,
+            t => $"/api/v1/payment-applications/{t.PaymentApplicationId}",
+            (a, _) => $"/api/v1/payment-applications/{a.PaymentApplicationId}",
+            t => t.PaymentApplicationId),
+        new("/api/v1/payment-applications/{applicationId:guid}/readiness", IsolationKind.SingleResource,
+            t => $"/api/v1/payment-applications/{t.PaymentApplicationId}/readiness",
+            (a, _) => $"/api/v1/payment-applications/{a.PaymentApplicationId}/readiness"),
+        new("/api/v1/certificates/{certificateId:guid}", IsolationKind.SingleResource,
+            t => $"/api/v1/certificates/{t.CertificateId}",
+            (a, _) => $"/api/v1/certificates/{a.CertificateId}",
+            t => t.CertificateId),
 
         // Planning (14)
         new("/api/v1/planning/projects/{projectId:guid}/baselines", IsolationKind.ProjectScopedListOrAggregate,
@@ -797,7 +824,14 @@ public sealed class ApiTenantIsolationTests(
             t.PaymentBatchId.ToString(),
             t.ReceivableId.ToString(),
             t.PayableId.ToString(),
-            t.ExceptionId.ToString()
+            t.ExceptionId.ToString(),
+            t.ContractId.ToString(),
+            t.ContractVersionId.ToString(),
+            t.BoqItemId.ToString(),
+            t.BoqImportBatchId.ToString(),
+            t.MeasurementSheetId.ToString(),
+            t.PaymentApplicationId.ToString(),
+            t.CertificateId.ToString()
         }
         .Where(s => !string.IsNullOrWhiteSpace(s))
         .Distinct(StringComparer.OrdinalIgnoreCase)
