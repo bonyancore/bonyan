@@ -14,6 +14,7 @@ public static class CoreApiRegistration
         app.MapCostCodeEndpoints();
         app.MapTradeEndpoints();
         app.MapMaterialEndpoints();
+        app.MapCoreE1Endpoints();
         return app;
     }
 }

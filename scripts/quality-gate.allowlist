@@ -86,3 +86,4 @@ backend/tests/Shared/Construction.Web.Tests/Idempotency/InMemoryIdempotencyStore
 backend/tests/Shared/Construction.Web.Tests/Pagination/PageCursorTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
 backend/src/Modules/Cost/Cost.Infrastructure/Outbox/SupplierInvoiceAndPaymentCostConsumers.cs|no-sync-over-async|False positive on line.Result string property
 backend/tests/GoldenProject.Tests/Scenarios/PlumbingMoneyLoopTests.cs|no-system-clock|Pre-existing GoldenProject test clock usage
+backend/src/Modules/Core/Core.Infrastructure/Persistence/Migrations/20261217192245_AddCoreE1MasterData.Designer.cs|no-pragma-warning-disable|EF Core generated migration designer
