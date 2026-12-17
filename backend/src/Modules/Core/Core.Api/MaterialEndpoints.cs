@@ -315,10 +315,10 @@ public static class MaterialEndpoints
                     ? Results.Created($"/api/v1/core/materials/{id}/aliases/{result.Value.Id}", result.Value)
                     : FromError(result.Error);
             })
-            .RequireAuthorization(CorePermissions.MaterialCreate)
+            .RequireAuthorization(CorePermissions.MaterialManage)
             .WithName("AddMaterialAlias")
             .WithSummary("Add a material alias")
-            .WithDescription("Adds an alternative name; a normalised alias must be unique per supplier scope (BR-COR-35). Requires core.material.create.");
+            .WithDescription("Adds an alternative name; a normalised alias must be unique per supplier scope (BR-COR-35). Requires core.material.manage.");
 
         // DELETE /api/v1/core/materials/{id}/aliases/{aliasId}
         group.MapDelete("/{id:guid}/aliases/{aliasId:guid}", async (
