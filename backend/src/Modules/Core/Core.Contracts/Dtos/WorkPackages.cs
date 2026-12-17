@@ -15,7 +15,9 @@ public sealed record WorkPackageStateActionRequest(string? Reason = null);
 
 public sealed record UpdateWorkPackageRequest(
     string? NameAr = null, string? NameEn = null,
-    string? DefaultUnitCode = null, Guid? ResponsibleUserId = null);
+    string? DefaultUnitCode = null, Guid? ResponsibleUserId = null,
+    string? ProgressMethod = null, bool? IsTimeRelated = null,
+    int? SortOrder = null);
 
 public sealed record BulkCreateWorkPackagesRequest(IReadOnlyList<CreateWorkPackageRequest> Items);
 

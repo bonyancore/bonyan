@@ -76,7 +76,7 @@ internal sealed class WorkPackageService(
 
         var tenantId = tenantContext.Current;
         var workPackageId = Guid.CreateVersion7();
-        
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct)
             .ConfigureAwait(false);
 
@@ -346,15 +346,55 @@ internal sealed class WorkPackageService(
                 CoreErrorCodes.WorkPackageUnitUnknown, "The default unit does not exist or is inactive."));
         }
 
+        ProgressMethod? parsedMethod = null;
+        if (request.ProgressMethod is not null)
+        {
+            try
+            {
+                parsedMethod = WorkPackageEnumExtensions.ParseProgressMethod(request.ProgressMethod);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return Result.Failure<WorkPackageSummary>(Error.Validation(
+                    CoreErrorCodes.ProgressMethodInvalid, "Unknown progress method."));
+            }
+        }
+
+        if (parsedMethod is not null || request.IsTimeRelated is not null)
+        {
+            var usage = await _usage.CheckAsync(ReferenceEntityTypes.WorkPackage, id, ct).ConfigureAwait(false);
+            if (usage.IsFailure)
+            {
+                return Result.Failure<WorkPackageSummary>(usage.Error);
+            }
+
+            if (usage.Value.Any(u => u.UsageCount > 0 || u.OpenCount > 0))
+            {
+                return Result.Failure<WorkPackageSummary>(Error.Validation(
+                    CoreErrorCodes.ProgressMethodLocked,
+                    "Progress method and time-related flag are locked once progress or budget is recorded."));
+            }
+        }
+
         var changed = new List<string>();
         if (request.NameAr is not null) changed.Add("nameAr");
         if (request.NameEn is not null) changed.Add("nameEn");
         if (request.DefaultUnitCode is not null) changed.Add("defaultUnitCode");
         if (request.ResponsibleUserId is not null) changed.Add("responsibleUserId");
+        if (request.SortOrder is not null) changed.Add("sortOrder");
+        if (parsedMethod is not null) changed.Add("progressMethod");
+        if (request.IsTimeRelated is not null) changed.Add("isTimeRelated");
 
         return await ExecuteLifecycleAction(
                 id, expectedRowVersion,
-                wp => wp.UpdateDetails(request.NameAr, request.NameEn, request.DefaultUnitCode, request.ResponsibleUserId),
+                wp =>
+                {
+                    wp.UpdateDetails(request.NameAr, request.NameEn, request.DefaultUnitCode, request.ResponsibleUserId, request.SortOrder);
+                    if (parsedMethod is not null || request.IsTimeRelated is not null)
+                    {
+                        wp.UpdateProgressConfiguration(parsedMethod, request.IsTimeRelated);
+                    }
+                },
                 requireOpenProject: false,
                 publish: async (wp, previous, token) => await outbox.PublishAsync(
                     new WorkPackageUpdatedV1(
@@ -488,8 +528,14 @@ internal sealed class WorkPackageService(
                 .AnyAsync(wp => wp.Id == id && wp.Status == WorkPackageStatus.Completed, ct)
                 .ConfigureAwait(false)))
         {
+            var counts = string.Join(", ", usage.Value
+                .Where(u => u.UsageCount > 0 || u.OpenCount > 0)
+                .Select(u => $"{u.Module}:{u.UsageCount}({u.OpenCount} open)"));
             return Result.Failure<WorkPackageSummary>(Error.Conflict(
-                CoreErrorCodes.WorkPackageInUse, "The work package is in use and cannot be archived."));
+                CoreErrorCodes.WorkPackageInUse,
+                string.IsNullOrEmpty(counts)
+                    ? "The work package is in use and cannot be archived."
+                    : $"The work package is in use ({counts}) and cannot be archived."));
         }
 
         return await ExecuteLifecycleAction(
@@ -688,13 +734,16 @@ internal sealed class WorkPackageService(
 
         if (request.ParentId is { } parentId)
         {
-            var parentOk = await db.WorkPackages.AnyAsync(
-                    wp => wp.Id == parentId && wp.ProjectId == request.ProjectId && wp.Status != WorkPackageStatus.Archived, ct)
+            var parent = await db.WorkPackages
+                .Where(wp => wp.Id == parentId && wp.ProjectId == request.ProjectId && wp.Status != WorkPackageStatus.Archived)
+                .Select(wp => new { wp.ParentId })
+                .SingleOrDefaultAsync(ct)
                 .ConfigureAwait(false);
-            if (!parentOk)
+            if (parent is null || parent.ParentId is not null)
             {
                 return Error.Validation(
-                    CoreErrorCodes.WorkPackageParentInvalid, "The parent work package does not exist in this project or is archived.");
+                    CoreErrorCodes.WorkPackageParentInvalid,
+                    "The parent work package does not exist in this project, is archived, or is already a sub-package.");
             }
         }
 
@@ -740,33 +789,33 @@ internal sealed class WorkPackageService(
 
         if (string.IsNullOrWhiteSpace(request.NameAr))
         {
-            return Error.Validation(CoreErrorCodes.WorkPackageNameRequired, 
+            return Error.Validation(CoreErrorCodes.WorkPackageNameRequired,
                 "Arabic work package name is required.");
         }
 
         if (string.IsNullOrWhiteSpace(request.NameEn))
         {
-            return Error.Validation("core.work_package_name_en_required", 
+            return Error.Validation("core.work_package_name_en_required",
                 "English work package name is required.");
         }
 
         if (string.IsNullOrWhiteSpace(request.ProgressMethod))
         {
-            return Error.Validation("core.progress_method_required", 
+            return Error.Validation("core.progress_method_required",
                 "Progress method is required.");
         }
 
         // Validate parent-child relationship
         if (request.ParentId.HasValue && request.ParentId.Value == Guid.Empty)
         {
-            return Error.Validation("core.parent_id_invalid", 
+            return Error.Validation("core.parent_id_invalid",
                 "Parent ID cannot be empty if provided.");
         }
 
         // Validate responsible user
         if (request.ResponsibleUserId.HasValue && request.ResponsibleUserId.Value == Guid.Empty)
         {
-            return Error.Validation("core.responsible_user_id_invalid", 
+            return Error.Validation("core.responsible_user_id_invalid",
                 "Responsible user ID cannot be empty if provided.");
         }
 

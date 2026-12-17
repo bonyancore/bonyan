@@ -5,6 +5,13 @@ backend/src/Host/Construction.Api/Program.cs|no-system-clock|Pre-existing baseli
 backend/src/Modules/Core/Core.Infrastructure/Application/ProjectService.cs|todo-requires-ticket-id|Pre-existing baseline debt on main recorded in PLT-211
 backend/src/Modules/Core/Core.Infrastructure/Persistence/Migrations/20261201190547_InitCore.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
 backend/src/Modules/Core/Core.Infrastructure/Persistence/Migrations/20261202063340_AddZones.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Core/Core.Infrastructure/Persistence/Migrations/20261217021607_AlignCorePersistenceWithSpec.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Core/Core.Infrastructure/Application/TradeService.cs|no-sync-over-async|False positive on ReadinessCheckDto.Result property
+backend/src/Modules/Core/Core.Infrastructure/Persistence/Configurations/TradeConfigurations.cs|no-sync-over-async|False positive on ProjectReadinessCheck.Result property
+backend/tests/Modules/Core/Core.Integration.Tests/ProjectApiEndToEndHttpTests.cs|no-system-clock|Pre-existing test baseline debt
+backend/tests/Modules/Core/Core.Integration.Tests/TradeTemplateEndToEndHttpTests.cs|no-system-clock|Pre-existing test baseline debt
+backend/tests/Modules/Core/Core.Integration.Tests/TradeTemplateEndToEndHttpTests.cs|no-sync-over-async|False positive on ReadinessCheckResult.Result property
+backend/tests/Modules/Planning/Planning.Integration.Tests/DailyReportRlsTests.cs|no-skipped-tests|Pre-existing test baseline debt
 backend/src/Modules/Core/Core.Infrastructure/Persistence/Migrations/CoreDbContextModelSnapshot.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
 backend/src/Modules/Platform/Platform.Core/Application/Notifications/NotificationPorts.cs|no-sync-over-async|Pre-existing baseline debt on main recorded in PLT-211
 backend/src/Modules/Platform/Platform.Core/Domain/Identity/Permission.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211

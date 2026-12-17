@@ -59,6 +59,13 @@
         "type": "string",
         "format": "uuid"
       }
+    },
+    "defaultCostCodeId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
     }
   },
   "required": [

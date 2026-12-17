@@ -563,6 +563,20 @@ internal sealed partial class MaterialService(
         if (specs is not null && specs.RootElement.ValueKind != JsonValueKind.Object)
             return Error.Validation(CoreErrorCodes.MaterialSpecsInvalid, "Specs must be a JSON object.");
 
+        if (specs is not null)
+        {
+            var known = attributes.Select(a => a.AttrKey).ToHashSet(StringComparer.Ordinal);
+            var unknown = specs.RootElement.EnumerateObject()
+                .Select(p => p.Name)
+                .Where(name => !known.Contains(name))
+                .ToList();
+            if (unknown.Count > 0)
+            {
+                return Error.Validation(CoreErrorCodes.MaterialSpecsInvalid,
+                    $"Unknown spec key(s): {string.Join(", ", unknown)}.");
+            }
+        }
+
         foreach (var attribute in attributes)
         {
             JsonElement value = default;

@@ -72,7 +72,7 @@ public sealed class ProjectApiEndToEndHttpTests(CoreHttpPostgresFixture fixture)
     private static async Task<ProjectSummary> CreateProjectAsync(HttpClient client, string nameAr, string type = "commercial")
     {
         var party = await client.PostAsJsonAsync(
-            "/api/v1/core/parties", new CreatePartyRequest("company", "EG", NameEn: $"Client {Guid.NewGuid():N}"));
+            "/api/v1/core/parties", new CreatePartyRequest("company", "EG", NameEn: $"Client {Guid.NewGuid():N}", Roles: ["client"]));
         Assert.Equal(HttpStatusCode.Created, party.StatusCode);
         var clientParty = (await party.Content.ReadFromJsonAsync<PartySummary>())!;
 

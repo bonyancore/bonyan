@@ -405,6 +405,10 @@ internal sealed partial class MaterialService
             trigram[target] = Math.Max(score, trigram.GetValueOrDefault(target));
         }
 
+        var aliasTargetId = alias is null
+            ? (Guid?)null
+            : (found.FirstOrDefault(m => m.Id == alias.MaterialId)?.MergedIntoId ?? alias.MaterialId);
+
         var targetIds = trigram.Keys.ToList();
         var targets = await db.Materials.AsNoTracking()
             .Where(m => targetIds.Contains(m.Id) && m.Status == MaterialStatus.Active)
@@ -425,10 +429,10 @@ internal sealed partial class MaterialService
             var score = 0.50m * (decimal)trigram[material.Id];
             if (trigram[material.Id] > 0) reasons.Add("trigram");
 
-            if (alias?.MaterialId == material.Id)
+            if (aliasTargetId == material.Id)
             {
                 score += 0.30m;
-                reasons.Add(alias.SupplierPartyId is null ? "alias_global" : "alias_supplier");
+                reasons.Add(alias!.SupplierPartyId is null ? "alias_global" : "alias_supplier");
             }
 
             var category = categories[material.CategoryId];

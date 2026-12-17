@@ -205,4 +205,20 @@ public sealed class UnitConverterTests
 
         Assert.Equal("core.unit_conversion_kind_invalid", ex.Code);
     }
+
+    [Fact]
+    public void MaterialInverse_TakesPrecedenceOver_GeneralForward()
+    {
+        var materialId = Guid.NewGuid();
+        var generalForward = UnitConversion.Create(
+            Guid.NewGuid(), Tenant, "KG", "BAG", 0.04m, UnitConversionKinds.Pack); // general: 1 kg = 0.04 bag (25 kg/bag)
+        var materialInverse = UnitConversion.Create(
+            Guid.NewGuid(), Tenant, "BAG", "KG", 50m, UnitConversionKinds.Pack, materialId); // material: 1 bag = 50 kg
+
+        var converter = ConverterWith(generalForward, materialInverse);
+        var result = converter.Convert(100m, "kg", "bag", materialId);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2m, result.Value); // 100 / 50 = 2 bags (not 100 * 0.04 = 4)
+    }
 }

@@ -538,6 +538,7 @@ internal sealed class UnitService(
         try
         {
             conversion.UpdateFactor(request.Factor, request.Note);
+            conversion.UpdatedAt = clock.UtcNow.UtcDateTime;
             conversion.UpdatedBy = actorId == Guid.Empty ? null : actorId;
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
         }

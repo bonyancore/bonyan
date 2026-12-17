@@ -44,13 +44,13 @@ internal sealed class PartyMergeService(
             if (from is null || to is null)
                 return Result.Failure<MergeLogSummary>(Error.NotFound(CoreErrorCodes.PartyNotFound, "Party not found."));
 
-            // State machine: only active / inactive parties can be merged; the survivor must be active.
+            // State machine: only active / inactive parties can be merged (BR-COR-28).
             if (from.Status == PartyStatus.Merged)
                 return Fail(CoreErrorCodes.PartyMergeInvalid, "The party is already merged.");
             if (from.Status is not (PartyStatus.Active or PartyStatus.Inactive))
                 return Fail(CoreErrorCodes.PartyMergeInvalid, "Only an active or inactive party can be merged.");
-            if (to.Status != PartyStatus.Active)
-                return Fail(CoreErrorCodes.PartyMergeInvalid, "The party to keep must be active.");
+            if (to.Status is not (PartyStatus.Active or PartyStatus.Inactive))
+                return Fail(CoreErrorCodes.PartyMergeInvalid, "The party to keep must be active or inactive.");
 
             if (from.PartyKind != to.PartyKind)
                 return Fail(CoreErrorCodes.PartyMergeInvalid, "Only parties of the same kind can be merged.");

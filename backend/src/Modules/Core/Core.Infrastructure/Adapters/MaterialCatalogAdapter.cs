@@ -11,7 +11,15 @@ internal sealed class MaterialCatalogAdapter(CoreDbContext db) : IMaterialCatalo
 {
     public async Task<Result<MaterialInfo>> ValidateActiveAsync(Guid materialId, CancellationToken ct = default)
     {
-        var row = await LoadAsync(materialId, ct).ConfigureAwait(false);
+        var currentId = materialId;
+        MaterialRow? row = null;
+        for (var hop = 0; hop < 5; hop++)
+        {
+            row = await LoadAsync(currentId, ct).ConfigureAwait(false);
+            if (row is null || row.Material.Status != MaterialStatus.Merged || row.Material.MergedIntoId is not { } targetId)
+                break;
+            currentId = targetId;
+        }
 
         if (row is null)
         {

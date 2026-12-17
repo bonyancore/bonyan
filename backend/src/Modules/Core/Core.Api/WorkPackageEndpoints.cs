@@ -229,6 +229,69 @@ public static class WorkPackageEndpoints
             .WithSummary("List work packages")
             .WithDescription("Lists the work packages of the projects the caller can see, newest first, with keyset pagination (cursor, limit). Filters: projectId, status, tradeId. Requires core.work_package.view permission.");
 
+        // Spec 02 §7.3 project-scoped aliases: GET/POST /api/v1/core/projects/{projectId}/work-packages
+        endpoints.MapGet("/api/v1/core/projects/{projectId:guid}/work-packages", async (
+                IProjectContext projectContext,
+                IWorkPackageService service,
+                Guid projectId,
+                string? status,
+                Guid? tradeId,
+                string? cursor,
+                int? limit,
+                CancellationToken cancellationToken) =>
+            {
+                var access = await projectContext.EnsureAccessAsync(projectId, isWrite: false, CorePermissions.WorkPackageView, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.ListAsync(
+                        new WorkPackageListQuery(projectId, status, tradeId, null, cursor, limit ?? 50),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .WithTags("Core Work Packages")
+            .WithMetadata(new ModuleCodeEndpointMetadata("core"))
+            .RequireAuthorization(CorePermissions.WorkPackageView)
+            .WithName("ListProjectWorkPackages");
+
+        endpoints.MapPost("/api/v1/core/projects/{projectId:guid}/work-packages", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                IWorkPackageService service,
+                Guid projectId,
+                CreateWorkPackageRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var scopedRequest = request with { ProjectId = projectId };
+                var access = await projectContext.EnsureAccessAsync(projectId, isWrite: true, CorePermissions.WorkPackageManage, cancellationToken).ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var result = await service.CreateAsync(actorId, scopedRequest, cancellationToken).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? CoreApiIfMatch.CreatedWithETag(
+                        httpContext,
+                        $"/api/v1/core/work-packages/{result.Value.Id}",
+                        result.Value,
+                        result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .WithTags("Core Work Packages")
+            .WithMetadata(new ModuleCodeEndpointMetadata("core"))
+            .RequireAuthorization(CorePermissions.WorkPackageManage)
+            .WithName("CreateProjectWorkPackage");
+
         // PATCH /api/v1/core/work-packages/{id} - Edit Work Package
         group.MapPatch("/{id:guid}", async (
                 HttpContext httpContext,

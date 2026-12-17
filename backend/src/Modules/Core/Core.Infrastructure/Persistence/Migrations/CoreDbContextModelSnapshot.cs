@@ -1573,6 +1573,10 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("contract_value_includes_vat");
 
+                    b.Property<string>("ContractValueSource")
+                        .HasColumnType("text")
+                        .HasColumnName("contract_value_source");
+
                     b.Property<string>("CountryCode")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1713,25 +1717,31 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("ConsultantPartyId")
                         .HasDatabaseName("ix_projects_consultant_party_id");
 
-                    b.HasIndex("CreatedAt", "Id")
-                        .IsDescending()
-                        .HasDatabaseName("ix_projects_created_at_id");
-
-                    b.HasIndex("Status", "PlannedEndDate")
-                        .HasDatabaseName("ix_projects_status_planned_end_date");
+                    b.HasIndex("TenantId", "ClientPartyId")
+                        .HasDatabaseName("ix_projects_tenant_id_client_party_id");
 
                     b.HasIndex("TenantId", "Code")
                         .IsUnique()
                         .HasDatabaseName("ix_projects_tenant_id_code");
 
+                    b.HasIndex("TenantId", "ConsultantPartyId")
+                        .HasDatabaseName("ix_projects_tenant_id_consultant_party_id");
+
                     b.HasIndex("TenantId", "Id")
                         .IsUnique()
                         .HasDatabaseName("ix_projects_tenant_id_id");
+
+                    b.HasIndex("TenantId", "CreatedAt", "Id")
+                        .IsDescending()
+                        .HasDatabaseName("ix_projects_tenant_id_created_at_id");
 
                     b.HasIndex("TenantId", "OriginType", "OriginId")
                         .IsUnique()
                         .HasDatabaseName("ix_projects_tenant_id_origin_type_origin_id")
                         .HasFilter("origin_type <> 'manual'");
+
+                    b.HasIndex("TenantId", "Status", "PlannedEndDate")
+                        .HasDatabaseName("ix_projects_tenant_id_status_planned_end_date");
 
                     b.ToTable("projects", "core", t =>
                         {
@@ -2601,6 +2611,12 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("sort_order");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2639,28 +2655,28 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("ParentId")
                         .HasDatabaseName("ix_work_packages_parent_id");
 
-                    b.HasIndex("ResponsibleUserId")
-                        .HasDatabaseName("ix_work_packages_responsible_user_id");
-
                     b.HasIndex("TemplateItemId")
                         .HasDatabaseName("ix_work_packages_template_item_id");
 
                     b.HasIndex("ZoneId")
                         .HasDatabaseName("ix_work_packages_zone_id");
 
-                    b.HasIndex("ProjectId", "Status")
-                        .HasDatabaseName("ix_work_packages_project_id_status");
-
-                    b.HasIndex("ProjectId", "TradeId")
-                        .HasDatabaseName("ix_work_packages_project_id_trade_id");
-
                     b.HasIndex("TenantId", "Id")
                         .IsUnique()
                         .HasDatabaseName("ix_work_packages_tenant_id_id");
 
+                    b.HasIndex("TenantId", "ResponsibleUserId")
+                        .HasDatabaseName("ix_work_packages_tenant_id_responsible_user_id");
+
                     b.HasIndex("TenantId", "ProjectId", "Code")
                         .IsUnique()
                         .HasDatabaseName("ix_work_packages_tenant_id_project_id_code");
+
+                    b.HasIndex("TenantId", "ProjectId", "Status")
+                        .HasDatabaseName("ix_work_packages_tenant_id_project_id_status");
+
+                    b.HasIndex("TenantId", "ProjectId", "TradeId")
+                        .HasDatabaseName("ix_work_packages_tenant_id_project_id_trade_id");
 
                     b.HasIndex("TenantId", "ProjectId", "TemplateItemId", "ZoneId")
                         .IsUnique()
@@ -2711,6 +2727,11 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "CostCodeId")
                         .HasDatabaseName("ix_work_package_cost_codes_tenant_id_cost_code_id");
+
+                    b.HasIndex("TenantId", "WorkPackageId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_work_package_cost_codes_tenant_wp_default")
+                        .HasFilter("is_default = true");
 
                     b.HasIndex("TenantId", "WorkPackageId", "CostCodeId")
                         .IsUnique()
@@ -2811,21 +2832,21 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("ParentId")
                         .HasDatabaseName("ix_zones_parent_id");
 
-                    b.HasIndex("ProjectId", "Path")
-                        .HasDatabaseName("ix_zones_project_path");
-
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("ProjectId", "Path"), new[] { null, "text_pattern_ops" });
-
                     b.HasIndex("TenantId", "Id")
                         .IsUnique()
                         .HasDatabaseName("ix_zones_tenant_id_id");
 
-                    b.HasIndex("ProjectId", "ParentId", "SortOrder")
-                        .HasDatabaseName("ix_zones_project_parent_sort");
-
                     b.HasIndex("TenantId", "ProjectId", "Code")
                         .IsUnique()
                         .HasDatabaseName("ux_zones_tenant_project_code");
+
+                    b.HasIndex("TenantId", "ProjectId", "Path")
+                        .HasDatabaseName("ix_zones_project_path");
+
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("TenantId", "ProjectId", "Path"), new[] { null, null, "text_pattern_ops" });
+
+                    b.HasIndex("TenantId", "ProjectId", "ParentId", "SortOrder")
+                        .HasDatabaseName("ix_zones_project_parent_sort");
 
                     b.ToTable("zones", "core", t =>
                         {
