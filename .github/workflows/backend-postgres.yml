@@ -30,6 +30,9 @@ env:
   PGPASSWORD: postgres
   PGDATABASE: construction_ci
   ConnectionStrings__Default: 'Host=127.0.0.1;Port=5432;Database=construction_ci;Username=postgres;Password=postgres'
+  # Cost's design-time factory reads its own variable; without it `dotnet ef database update` tries
+  # the passwordless placeholder and fails with "No password has been provided".
+  COST_DESIGN_TIME_CONNECTION: 'Host=127.0.0.1;Port=5432;Database=construction_ci;Username=postgres;Password=postgres'
   # Server-level credentials: the fixtures create and drop their own isolated databases.
   COST_PG_ADMIN: 'Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=postgres'
   BONYAN_TEST_PG_ADMIN_CONN: 'Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=postgres'
