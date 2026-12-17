@@ -8,9 +8,14 @@ export interface NotificationDto {
   id: string;
   templateCode: string;
   category: string;
+  module?: string | null;
+  moduleCode?: string | null;
   title: string;
   body: string;
   link: string | null;
+  entityType?: string | null;
+  entityId?: string | null;
+  projectId?: string | null;
   priority: string;
   isRead: boolean;
   isArchived: boolean;

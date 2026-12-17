@@ -52,7 +52,8 @@ public sealed class UserInvitedNotificationHandler(
             Link: "/welcome",
             EntityType: "user_invitation",
             EntityId: payload.InvitationId,
-            Priority: "normal");
+            Priority: "normal",
+            ModuleCode: "platform");
 
         await NotificationEnqueueSupport.SendAsync(
             scopeFactory, tenantSetter, logger, envelope.TenantId, intent, cancellationToken)
@@ -155,7 +156,8 @@ public sealed class EntitlementChangedNotificationHandler(
             },
             Link: "/settings/subscription",
             EntityType: "tenant_entitlement",
-            Priority: "normal");
+            Priority: "normal",
+            ModuleCode: "platform");
 
         await NotificationEnqueueSupport.SendAsync(
             scopeFactory, tenantSetter, logger, envelope.TenantId, intent, cancellationToken)

@@ -10,6 +10,7 @@ import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { useAuthStore } from "@/features/auth/store";
+import { fetchMyPermissions } from "@/features/auth/api";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useModuleReadOnly } from "@/features/entitlements";
 import {
@@ -74,10 +75,16 @@ export function UserRolesAdmin() {
         roleCodes: input.roleCodes,
         canSeeCosts: input.canSeeCosts,
       }),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       void qc.invalidateQueries({
         queryKey: tenantQueryKey(tenantId, "project-members", activeProjectId ?? "none"),
       });
+      const currentUserId = useAuthStore.getState().user?.id ?? null;
+      if (variables.userId === currentUserId && activeProjectId) {
+        fetchMyPermissions(activeProjectId)
+          .then((perms) => useAuthStore.getState().setProjectPermissions(perms))
+          .catch(() => undefined);
+      }
     },
   });
 
@@ -91,19 +98,31 @@ export function UserRolesAdmin() {
           canSeeCosts: input.canSeeCosts,
         }),
       ),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       void qc.invalidateQueries({
         queryKey: tenantQueryKey(tenantId, "project-members", activeProjectId ?? "none"),
       });
+      const currentUserId = useAuthStore.getState().user?.id ?? null;
+      if (variables.userId === currentUserId && activeProjectId) {
+        fetchMyPermissions(activeProjectId)
+          .then((perms) => useAuthStore.getState().setProjectPermissions(perms))
+          .catch(() => undefined);
+      }
     },
   });
 
   const deleteMember = useMutation({
     mutationFn: (userId: string) => removeProjectMember(activeProjectId!, userId),
-    onSuccess: () => {
+    onSuccess: (_data, userId) => {
       void qc.invalidateQueries({
         queryKey: tenantQueryKey(tenantId, "project-members", activeProjectId ?? "none"),
       });
+      const currentUserId = useAuthStore.getState().user?.id ?? null;
+      if (userId === currentUserId && activeProjectId) {
+        fetchMyPermissions(activeProjectId)
+          .then((perms) => useAuthStore.getState().setProjectPermissions(perms))
+          .catch(() => undefined);
+      }
     },
   });
 

@@ -72,7 +72,8 @@ public sealed class NotificationDigestService
                 Link: "/notifications",
                 EntityType: "notification_digest",
                 Priority: "normal",
-                DedupeKey: NotificationRules.DigestKey(userId, localDate));
+                DedupeKey: NotificationRules.DigestKey(userId, localDate),
+                ModuleCode: "platform");
 
             await _sender.EnqueueAsync(intent, cancellationToken).ConfigureAwait(false);
             sent++;

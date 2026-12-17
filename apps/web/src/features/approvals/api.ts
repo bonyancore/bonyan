@@ -1,3 +1,4 @@
+import { apiRequest } from "@/lib/api/client";
 import { openapiRequest } from "@/lib/api/openapi";
 import type {
   ApprovalBacklogRowDto,
@@ -57,6 +58,32 @@ export async function listApprovalBacklog(
     signal,
   });
   return (res.data as unknown as ApprovalBacklogRowDto[]) ?? [];
+}
+
+export interface ApprovalInboxItem {
+  instanceId: string;
+  recordType: string;
+  recordId: string;
+  projectId: string | null;
+  amount: number;
+  currency: string;
+  requestedBy: string;
+  requestedAt: string;
+  approverIds: string[];
+}
+
+export async function listApprovalInbox(
+  signal?: AbortSignal,
+): Promise<ApprovalInboxItem[]> {
+  const res = await apiRequest<ApprovalInboxItem[] | { items?: ApprovalInboxItem[] }>(
+    "/api/v1/platform/approvals/inbox",
+    { signal },
+  );
+  const raw = res.data as unknown as ApprovalInboxItem[] | { items?: ApprovalInboxItem[] } | undefined;
+  if (Array.isArray(raw)) {
+    return raw;
+  }
+  return Array.isArray(raw?.items) ? raw.items : [];
 }
 
 export async function getApprovalInstance(

@@ -67,6 +67,9 @@ export interface PurchaseOrder {
   projectId: string;
   supplierId: string;
   origin: string;
+  sourcePurchaseRequestId?: string | null;
+  sourceRfqId?: string | null;
+  sourceQuoteId?: string | null;
   status: string;
   currentVersionNo: number;
   pendingVersionNo: number | null;

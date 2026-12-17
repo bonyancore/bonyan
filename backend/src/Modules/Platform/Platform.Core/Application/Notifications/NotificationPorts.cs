@@ -15,7 +15,8 @@ public sealed record NotificationIntent(
     Guid? EntityId = null,
     Guid? ProjectId = null,
     string Priority = "normal",
-    string? DedupeKey = null);
+    string? DedupeKey = null,
+    string? ModuleCode = null);
 
 /// <summary>
 /// PLT-209 §6.3 outcome of one enqueue call. <see cref="Accepted"/> means the intent was accepted

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/features/auth/auth-provider";
 import { CheckCircle2, Circle, RefreshCw, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { useEvaluateReadiness, useProjectLifecycle, useSetupStepActions } from "
 
 export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
   const t = useTranslations("projectSetup");
+  const tWorkPackages = useTranslations("workPackages");
   const { can } = useAuth();
   const canManage = can("core.project.manage");
 
@@ -28,6 +30,20 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
 
   const steps = stepsQuery.data?.data ?? [];
   const readiness = readinessQuery.data?.data;
+
+  const nextBlocker = readiness?.checks?.find(
+    (check) => check.isBlocker && check.result !== "Pass",
+  );
+
+  const nextStepByCheckKey: Record<string, { label: string; href: string }> = {
+    "core.work_packages_exist": { label: tWorkPackages("title"), href: `/projects/${projectId}/work-packages` },
+  };
+  const nextStepLink = nextBlocker
+    ? (nextStepByCheckKey[nextBlocker.checkKey] ?? {
+        label: t("stepDescriptions.details"),
+        href: `/projects/${projectId}`,
+      })
+    : null;
 
   return (
     <div className="space-y-6">
@@ -83,12 +99,28 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
                   key={check.checkKey ?? idx}
                   className={check.isBlocker ? "text-[var(--danger)]" : "text-[var(--ink-2)]"}
                 >
-                  {check.messageCode} ({check.stepKey}) — {check.result}
+                  {check.messageCode} ({check.stepKey}) — {check.severity}/{check.result}
                   {check.isBlocker ? " [BLOCKER]" : ""}
                 </li>
               ))}
             </ul>
           ) : null}
+        </Card>
+      ) : null}
+
+      {!readiness?.canActivate && nextStepLink ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-l-4 border-[var(--warn)] p-4">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--ink)]">
+              {t("nextStepTitle")}
+            </h3>
+            <p className="mt-1 text-xs text-[var(--ink-2)]">
+              {nextBlocker?.messageCode}
+            </p>
+          </div>
+          <Link href={nextStepLink.href}>
+            <Button size="sm">{nextStepLink.label}</Button>
+          </Link>
         </Card>
       ) : null}
 
@@ -101,7 +133,7 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
       ) : (
         <div className="space-y-3">
           {steps.map((step) => {
-            const isCompleted = step.status === "completed";
+            const isCompleted = step.status === "complete";
             const isSkipped = step.status === "skipped";
             return (
               <Card key={step.stepKey} className="flex flex-wrap items-center justify-between gap-4 p-4">
@@ -118,6 +150,11 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
                     <div className="text-xs text-[var(--ink-2)]">
                       {t.has(`stepDescriptions.${step.stepKey}` as never) ? t(`stepDescriptions.${step.stepKey}` as never) : step.status}
                     </div>
+                    {isSkipped && step.skipReason ? (
+                      <div className="text-xs text-[var(--ink-3)]">
+                        {t("skipReason")}: {step.skipReason}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
 

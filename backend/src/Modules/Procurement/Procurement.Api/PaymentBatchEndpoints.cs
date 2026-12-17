@@ -21,13 +21,13 @@ public static class PaymentBatchEndpoints
             .WithMetadata(new ModuleCodeEndpointMetadata("procurement"));
 
         group.MapGet("", async (IProjectContext projects, IPaymentBatchService service,
-            Guid projectId, string? status, Guid? supplierId, DateOnly? scheduledFrom,
+            Guid projectId, string? status, Guid? supplierId, Guid? purchaseOrderId, DateOnly? scheduledFrom,
             DateOnly? scheduledTo, int? page, int? pageSize, CancellationToken cancellationToken) =>
         {
             var access = await projects.EnsureAccessAsync(projectId, isWrite: false,
                 PaymentBatchPermissions.View, cancellationToken).ConfigureAwait(false);
             if (access.IsFailure) return FromError(access.Error);
-            var result = await service.ListAsync(projectId, status, supplierId, scheduledFrom, scheduledTo,
+            var result = await service.ListAsync(projectId, status, supplierId, purchaseOrderId, scheduledFrom, scheduledTo,
                 page ?? 1, pageSize ?? 50, cancellationToken).ConfigureAwait(false);
             return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
         })

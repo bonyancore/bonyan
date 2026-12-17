@@ -7012,6 +7012,11 @@ export interface components {
             workPackageId: string;
             code: null | string;
             nameAr: null | string;
+            /** Format: uuid */
+            zoneId: null | string;
+            zoneCode: null | string;
+            zoneName: null | string;
+            defaultUnitCode: null | string;
             status: string;
             statusReasons: string[];
             /** Format: double */

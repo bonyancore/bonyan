@@ -119,6 +119,10 @@ const sampleForecast: CashForecast = {
       closingBalance: -5000,
       shortfallProbability: 0.8,
       isShortfall: true,
+      conservativeClosingBalance: -5000,
+      isConservativeShortfall: true,
+      inflowSources: [],
+      deficitReasons: [],
     },
   ],
 };

@@ -19,6 +19,8 @@ internal sealed class CoreReadinessProvider(CoreDbContext db) : IReadinessProvid
     public const string WorkPackagesExist = "core.work_packages_exist";
     public const string WorkPackagesHaveCostCodes = "core.work_packages_have_cost_codes";
     public const string ZonesExist = "core.zones_exist";
+    public const string CostCodesExist = "core.cost_codes_exist";
+    public const string UnitsExist = "core.units_exist";
 
     private const string Passed = "core.checklist.passed";
 
@@ -51,6 +53,12 @@ internal sealed class CoreReadinessProvider(CoreDbContext db) : IReadinessProvid
         var hasZones = await db.Zones
             .AnyAsync(z => z.ProjectId == projectId && z.Status == ZoneStatus.Active, ct)
             .ConfigureAwait(false);
+        var hasCostCodes = await db.CostCodes
+            .AnyAsync(c => c.IsActive, ct)
+            .ConfigureAwait(false);
+        var hasUnits = await db.Units
+            .AnyAsync(ct)
+            .ConfigureAwait(false);
 
         return
         [
@@ -64,6 +72,8 @@ internal sealed class CoreReadinessProvider(CoreDbContext db) : IReadinessProvid
             Warning(WorkPackagesHaveCostCodes, withoutCostCodes == 0, "core.checklist.cost_codes_missing",
                 withoutCostCodes > 0 ? JsonSerializer.SerializeToDocument(new { count = withoutCostCodes }) : null),
             Warning(ZonesExist, hasZones, "core.checklist.zones_missing"),
+            Warning(CostCodesExist, hasCostCodes, "core.checklist.cost_codes_master_missing"),
+            Warning(UnitsExist, hasUnits, "core.checklist.units_master_missing"),
         ];
     }
 

@@ -275,7 +275,8 @@ public sealed class PostgresNotificationService :
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
 
         await using var command = Command(connection, transaction, """
-            SELECT id, template_code, category, title, body, link, priority, read_at, archived_at, created_at
+            SELECT id, template_code, category, title, body, link, priority, read_at, archived_at, created_at,
+                   entity_type, entity_id, project_id, module_code
             FROM platform.notifications
             WHERE recipient_id = @userId
               AND (@unreadOnly = false OR read_at IS NULL)
@@ -339,7 +340,8 @@ public sealed class PostgresNotificationService :
             SET read_at = COALESCE(read_at, now()),
                 archived_at = CASE WHEN @archive THEN now() ELSE archived_at END
             WHERE id = @id AND recipient_id = @userId
-            RETURNING id, template_code, category, title, body, link, priority, read_at, archived_at, created_at;
+            RETURNING id, template_code, category, title, body, link, priority, read_at, archived_at, created_at,
+                      entity_type, entity_id, project_id, module_code;
             """);
         Add(command, "id", notificationId);
         Add(command, "userId", userId);
@@ -536,10 +538,10 @@ public sealed class PostgresNotificationService :
         await using var command = Command(connection, transaction, """
             INSERT INTO platform.notifications
                 (id, tenant_id, intent_id, recipient_id, template_code, category, title, body, link,
-                 entity_type, entity_id, project_id, priority, dedupe_key, params)
+                 entity_type, entity_id, project_id, module_code, priority, dedupe_key, params)
             VALUES
                 (@id, @tenantId, @intentId, @recipientId, @templateCode, @category, @title, @body, @link,
-                 @entityType, @entityId, @projectId, @priority, @dedupeKey, @params::jsonb)
+                 @entityType, @entityId, @projectId, @moduleCode, @priority, @dedupeKey, @params::jsonb)
             ON CONFLICT (tenant_id, intent_id, recipient_id) DO NOTHING
             RETURNING id;
             """);
@@ -555,6 +557,7 @@ public sealed class PostgresNotificationService :
         Add(command, "entityType", (object?)intent.EntityType ?? DBNull.Value);
         Add(command, "entityId", (object?)intent.EntityId ?? DBNull.Value);
         Add(command, "projectId", (object?)intent.ProjectId ?? DBNull.Value);
+        Add(command, "moduleCode", (object?)intent.ModuleCode ?? DBNull.Value);
         Add(command, "priority", intent.Priority);
         Add(command, "dedupeKey", (object?)intent.DedupeKey ?? DBNull.Value);
         Add(command, "params", JsonSerializer.Serialize(parameters, Json));
@@ -753,7 +756,11 @@ public sealed class PostgresNotificationService :
         reader.GetString(6),
         !reader.IsDBNull(7),
         !reader.IsDBNull(8),
-        reader.GetFieldValue<DateTimeOffset>(9));
+        reader.GetFieldValue<DateTimeOffset>(9),
+        reader.IsDBNull(10) ? null : reader.GetString(10),
+        reader.IsDBNull(11) ? null : reader.GetGuid(11),
+        reader.IsDBNull(12) ? null : reader.GetGuid(12),
+        reader.IsDBNull(13) ? null : reader.GetString(13));
 
     private Guid CurrentTenant()
     {

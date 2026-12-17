@@ -158,12 +158,17 @@
       "contract": "Committed value",
       "progress": "Overall progress",
       "cash": "Paid to date",
-      "approvals": "Waiting for approval"
+      "approvals": "Waiting for approval",
+      "accrued": "Accrued",
+      "invoiced": "Invoiced",
+      "outstanding": "Outstanding",
+      "cashForecast": "Cash forecast"
     },
     "note": {
       "variations": "{percent} in approved variations",
       "ahead": "{points} points ahead of plan",
       "runway": "{weeks, plural, one {Covers # week} other {Covers # weeks}} of outflow",
+      "deficit": "{count, plural, one {# deficit week} other {# deficit weeks}}",
       "overdue": "{count} overdue"
     },
     "cashFlow": {
@@ -219,6 +224,8 @@
     "inboxAriaLabel": "Notifications ({count} unread)",
     "filterAll": "All",
     "filterUnread": "Unread",
+      "filterModule": "Filter by module",
+      "allModules": "All modules",
     "showArchived": "Show archived",
     "markAllRead": "Mark all as read",
     "loading": "Loading notifications...",
@@ -567,6 +574,7 @@
     "bannerText": "A requester cannot approve their own order. If an approver is away, they can delegate by name for a set period.",
     "simulateButton": "Test scenario",
     "queueTitle": "Pending approvals",
+      "inboxTitle": "Approval inbox",
     "queueEmpty": "No pending approvals.",
     "waitingHours": "{hours} h waiting",
     "viewApproval": "View approval",
@@ -914,6 +922,7 @@
     "filterAction": "Action",
     "filterFrom": "From",
     "filterTo": "To",
+  "filterResource": "Resource (id)",
     "applyFilters": "Filter",
     "resetFilters": "Reset",
     "colTime": "Time",
@@ -922,6 +931,7 @@
     "colEntity": "Entity",
     "colAction": "Action",
     "colReason": "Reason",
+  "colChain": "Chain",
     "emptyTitle": "No audit entries",
     "emptyDescription": "No records matched your filter.",
     "loadMore": "Load more",
@@ -1021,7 +1031,8 @@
     "active": "Active",
     "inactive": "Inactive"
   },
-  "projectSetup": {
+      "projectSetup": {
+    "nextStepTitle": "Next step",
     "title": "Project Setup & Readiness",
     "subtitle": "Complete setup steps and evaluate operational readiness",
     "evaluateReadiness": "Evaluate Readiness",
@@ -1658,7 +1669,9 @@
     "statusPartlyDelivered": "Partly delivered",
     "statusDelivered": "Delivered",
     "statusClosed": "Closed",
-    "createRfq": "Create RFQ"
+    "createRfq": "Create RFQ",
+    "relatedRfqs": "Related RFQs",
+    "viewRfq": "View RFQ"
   },
   "purchaseOrders": {
     "title": "Purchase Orders",
@@ -1684,6 +1697,16 @@
     "emptyFilteredBody": "Try a different status filter.",
     "detailTitle": "Purchase order",
     "detailSubtitle": "Detail and lifecycle actions.",
+    "sourcePurchaseRequest": "Source purchase request",
+    "sourceRfq": "Source RFQ",
+    "viewPurchaseRequest": "View purchase request",
+    "viewRfq": "View RFQ",
+    "relatedGoodsReceipts": "Goods receipts",
+    "relatedSupplierInvoices": "Supplier invoices",
+    "viewGoodsReceipt": "View receipt",
+    "viewSupplierInvoice": "View invoice",
+    "relatedPaymentBatches": "Payment batches",
+    "viewPaymentBatch": "View payment batch",
     "backToList": "Back to list",
     "issuedAt": "Issued at",
     "cancelReason": "Cancel reason",

@@ -2,6 +2,8 @@
 
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/store";
+import { fetchMyPermissions } from "@/features/auth/api";
+import { useActiveProject } from "@/features/projects/active-project";
 import { tenantQueryKey } from "@/features/tenancy";
 import {
   assignUserRoles,
@@ -87,6 +89,9 @@ export function useCreateRole() {
     mutationFn: (body: CreateRoleRequest) => createRole(body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.all });
+      void qc.invalidateQueries({
+        predicate: (q) => Array.isArray(q.queryKey) && q.queryKey.includes("project-members"),
+      });
     },
   });
 }
@@ -98,6 +103,9 @@ export function useDeleteRole() {
     mutationFn: (id: string) => deleteRole(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.all });
+      void qc.invalidateQueries({
+        predicate: (q) => Array.isArray(q.queryKey) && q.queryKey.includes("project-members"),
+      });
     },
   });
 }
@@ -105,10 +113,24 @@ export function useDeleteRole() {
 export function useSetRolePermissions(roleId: string) {
   const qc = useQueryClient();
   const keys = useRoleKeys();
+  const { activeProjectId } = useActiveProject();
+  const setProjectPermissions = useAuthStore((s) => s.setProjectPermissions);
+  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   return useMutation({
     mutationFn: (body: SetRolePermissionsRequest) => setRolePermissions(roleId, body),
-    onSuccess: () => {
+    onSuccess: async () => {
       void qc.invalidateQueries({ queryKey: keys.all });
+      void qc.invalidateQueries({
+        predicate: (q) => Array.isArray(q.queryKey) && q.queryKey.includes("project-members"),
+      });
+      if (activeProjectId) {
+        try {
+          const perms = await fetchMyPermissions(activeProjectId);
+          setProjectPermissions(perms);
+        } catch {
+          void 0;
+        }
+      }
     },
   });
 }
@@ -116,10 +138,23 @@ export function useSetRolePermissions(roleId: string) {
 export function useSetRoleLimits(roleId: string) {
   const qc = useQueryClient();
   const keys = useRoleKeys();
+  const { activeProjectId } = useActiveProject();
+  const setProjectPermissions = useAuthStore((s) => s.setProjectPermissions);
   return useMutation({
     mutationFn: (body: SetRoleLimitsRequest) => setRoleLimits(roleId, body),
-    onSuccess: () => {
+    onSuccess: async () => {
       void qc.invalidateQueries({ queryKey: keys.all });
+      void qc.invalidateQueries({
+        predicate: (q) => Array.isArray(q.queryKey) && q.queryKey.includes("project-members"),
+      });
+      if (activeProjectId) {
+        try {
+          const perms = await fetchMyPermissions(activeProjectId);
+          setProjectPermissions(perms);
+        } catch {
+          void 0;
+        }
+      }
     },
   });
 }
@@ -136,10 +171,25 @@ export function useUserRoles(userId: string | null) {
 export function useAssignUserRoles(userId: string) {
   const qc = useQueryClient();
   const keys = useRoleKeys();
+  const { activeProjectId } = useActiveProject();
+  const setProjectPermissions = useAuthStore((s) => s.setProjectPermissions);
+  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   return useMutation({
     mutationFn: (body: AssignUserRolesRequest) => assignUserRoles(userId, body),
-    onSuccess: () => {
+    onSuccess: async () => {
       void qc.invalidateQueries({ queryKey: keys.userRoles(userId) });
+      void qc.invalidateQueries({ queryKey: keys.all });
+      void qc.invalidateQueries({
+        predicate: (q) => Array.isArray(q.queryKey) && q.queryKey.includes("project-members"),
+      });
+      if (userId === currentUserId && activeProjectId) {
+        try {
+          const perms = await fetchMyPermissions(activeProjectId);
+          setProjectPermissions(perms);
+        } catch {
+          void 0;
+        }
+      }
     },
   });
 }
