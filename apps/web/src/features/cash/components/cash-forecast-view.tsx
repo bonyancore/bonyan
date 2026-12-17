@@ -1,0 +1,264 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { AlertTriangle, TrendingDown } from "lucide-react";
+import { Card, Overline } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input, Select } from "@/components/ui/field";
+import { InfoBanner } from "@/components/ui/info-banner";
+import { StatusChip } from "@/components/ui/status-chip";
+import { PageHeader } from "@/components/shell/page-header";
+import { PERMISSIONS } from "@/features/authorization";
+import { useCan } from "@/features/authorization/hooks/use-can";
+import { useAuth } from "@/features/auth/auth-provider";
+import { useActiveProject } from "@/features/projects/active-project";
+import { resolveErrorKey } from "@/lib/api/errors";
+import { formatCurrency, formatDateValue, formatNumber } from "@/lib/format";
+import { useCashForecast, usePayables, useReceivables } from "../queries";
+import { CashNav } from "./cash-nav";
+
+export function CashForecastView() {
+  const t = useTranslations("cashForecast");
+  const tErrors = useTranslations("errors");
+  const locale = useLocale();
+  const { user } = useAuth();
+  const numerals = user?.numerals ?? null;
+  const { activeProject, activeProjectId } = useActiveProject();
+
+  const canView = useCan(PERMISSIONS.CASH_FORECAST_VIEW);
+  const canViewPayables = useCan(PERMISSIONS.CASH_PAYABLE_VIEW);
+  const canViewReceivables = useCan(PERMISSIONS.CASH_RECEIVABLE_VIEW);
+
+  const [weeks, setWeeks] = useState<number>(13);
+  const [floorAmount, setFloorAmount] = useState<string>("0");
+
+  const parsedFloor = Number(floorAmount);
+  const forecastQuery = useCashForecast({
+    projectId: activeProjectId ?? undefined,
+    weeks,
+    floorAmount: Number.isFinite(parsedFloor) ? parsedFloor : 0,
+  });
+
+  const payablesQuery = usePayables({
+    projectId: canViewPayables ? (activeProjectId ?? undefined) : undefined,
+    paidOnly: false,
+    pageSize: 50,
+  });
+  const receivablesQuery = useReceivables({
+    projectId: canViewReceivables ? (activeProjectId ?? undefined) : undefined,
+    receivedOnly: false,
+    pageSize: 50,
+  });
+
+  const today = new Date().toISOString().slice(0, 10);
+  const overduePayables = useMemo(
+    () => (payablesQuery.data ?? []).filter((p) => !p.paid && p.dueDate < today),
+    [payablesQuery.data, today],
+  );
+  const overdueReceivables = useMemo(
+    () => (receivablesQuery.data ?? []).filter((r) => !r.received && r.expectedDate < today),
+    [receivablesQuery.data, today],
+  );
+
+  const currency = activeProject?.contractCurrency ?? "";
+
+  if (!canView) {
+    return (
+      <>
+        <CashNav />
+        <PageHeader title={t("title")} subtitle={t("subtitle")} />
+        <InfoBanner tone="danger">{t("permissionDenied")}</InfoBanner>
+      </>
+    );
+  }
+
+  if (!activeProjectId) {
+    return (
+      <>
+        <CashNav />
+        <PageHeader title={t("title")} subtitle={t("subtitle")} />
+        <EmptyState
+          icon={<TrendingDown className="h-6 w-6" />}
+          title={t("noProjectTitle")}
+          description={t("noProjectBody")}
+        />
+      </>
+    );
+  }
+
+  const forecast = forecastQuery.data;
+  const firstWeek = forecast?.positions[0];
+  const lastWeek = forecast?.positions[forecast.positions.length - 1];
+
+  return (
+    <>
+      <CashNav />
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+
+      <div className="space-y-4">
+        <Card className="flex flex-wrap items-end gap-3 p-4">
+          <div>
+            <label className="mb-1 block text-caption text-muted-foreground" htmlFor="forecast-weeks">
+              {t("horizon")}
+            </label>
+            <Select
+              id="forecast-weeks"
+              className="h-9 w-40"
+              value={String(weeks)}
+              onChange={(e) => setWeeks(Number(e.target.value))}
+            >
+              {[4, 8, 13, 26, 52].map((w) => (
+                <option key={w} value={String(w)}>
+                  {t("weeksCount", { count: w })}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <label className="mb-1 block text-caption text-muted-foreground" htmlFor="forecast-floor">
+              {t("floorAmount")}
+            </label>
+            <Input
+              id="forecast-floor"
+              type="number"
+              className="num h-9 w-40"
+              value={floorAmount}
+              onChange={(e) => setFloorAmount(e.target.value)}
+            />
+          </div>
+          {forecast?.generatedAt ? (
+            <div className="ms-auto text-caption text-muted-foreground">
+              {t("lastUpdated")}: {formatDateValue(forecast.generatedAt, { locale, numerals })}
+              {currency ? ` · ${currency}` : ""}
+            </div>
+          ) : null}
+        </Card>
+
+        {forecastQuery.isLoading ? (
+          <Card className="h-44 animate-pulse" />
+        ) : forecastQuery.isError ? (
+          <InfoBanner tone="danger">{tErrors(resolveErrorKey(forecastQuery.error))}</InfoBanner>
+        ) : forecast ? (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Card className="p-4">
+                <Overline>{t("openingBalance")}</Overline>
+                <p className="num text-h2 font-semibold text-foreground">
+                  {firstWeek
+                    ? formatCurrency(firstWeek.openingBalance, currency, { locale, numerals })
+                    : "—"}
+                </p>
+              </Card>
+              <Card className="p-4">
+                <Overline>{t("closingProjected")}</Overline>
+                <p className="num text-h2 font-semibold text-foreground">
+                  {lastWeek
+                    ? formatCurrency(lastWeek.closingBalance, currency, { locale, numerals })
+                    : "—"}
+                </p>
+              </Card>
+              <Card className="p-4">
+                <Overline>{t("lowestBalance")}</Overline>
+                <p className="num text-h2 font-semibold text-foreground">
+                  {formatCurrency(forecast.lowestBalance, currency, { locale, numerals })}
+                </p>
+              </Card>
+              <Card className="p-4">
+                <Overline>{t("deficitWeeks")}</Overline>
+                <p className="num text-h2 font-semibold text-foreground">
+                  {formatNumber(forecast.deficitWeeks, { locale, numerals })}
+                </p>
+              </Card>
+            </div>
+
+            {(forecast.deficitWeeks > 0 ||
+              overduePayables.length > 0 ||
+              overdueReceivables.length > 0) ? (
+              <Card className="space-y-2 border-s-4 border-warn-700 p-4">
+                <div className="flex items-center gap-2 text-ui font-medium text-foreground">
+                  <AlertTriangle className="h-4 w-4 text-warn-700" aria-hidden />
+                  <span>{t("alertsTitle")}</span>
+                </div>
+                <ul className="space-y-1 text-caption text-muted-foreground">
+                  {forecast.deficitWeeks > 0 ? (
+                    <li>{t("alertDeficitWeeks", { count: forecast.deficitWeeks })}</li>
+                  ) : null}
+                  {overduePayables.length > 0 ? (
+                    <li>
+                      {t("alertOverduePayables", { count: overduePayables.length })}{" "}
+                      <Link href="/cash/payables" className="font-medium text-primary hover:underline">
+                        {t("reviewPayables")}
+                      </Link>
+                    </li>
+                  ) : null}
+                  {overdueReceivables.length > 0 ? (
+                    <li>
+                      {t("alertOverdueReceivables", { count: overdueReceivables.length })}{" "}
+                      <Link href="/cash/receivables" className="font-medium text-primary hover:underline">
+                        {t("reviewReceivables")}
+                      </Link>
+                    </li>
+                  ) : null}
+                </ul>
+              </Card>
+            ) : null}
+
+            <Card className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-ui">
+                  <thead>
+                    <tr className="border-b border-border text-start text-caption text-muted-foreground">
+                      <th className="px-3 py-2 text-start font-medium">{t("week")}</th>
+                      <th className="px-3 py-2 text-start font-medium">{t("weekStarting")}</th>
+                      <th className="px-3 py-2 text-start font-medium">{t("openingBalance")}</th>
+                      <th className="px-3 py-2 text-start font-medium">{t("inflows")}</th>
+                      <th className="px-3 py-2 text-start font-medium">{t("outflows")}</th>
+                      <th className="px-3 py-2 text-start font-medium">{t("closingBalance")}</th>
+                      <th className="px-3 py-2 text-start font-medium">{t("status")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {forecast.positions.map((pos) => (
+                      <tr key={pos.weekNumber} className="border-b border-border/60 last:border-0">
+                        <td className="num px-3 py-2 font-medium text-foreground">
+                          W{pos.weekNumber}
+                        </td>
+                        <td className="num px-3 py-2 text-muted-foreground">
+                          {formatDateValue(pos.weekStarting, { locale, numerals })}
+                        </td>
+                        <td className="num px-3 py-2">
+                          {formatCurrency(pos.openingBalance, currency, { locale, numerals })}
+                        </td>
+                        <td className="num px-3 py-2">
+                          {formatCurrency(pos.expectedInflows, currency, { locale, numerals })}
+                        </td>
+                        <td className="num px-3 py-2">
+                          {formatCurrency(pos.expectedOutflows, currency, { locale, numerals })}
+                        </td>
+                        <td className="num px-3 py-2 font-medium">
+                          {formatCurrency(pos.closingBalance, currency, { locale, numerals })}
+                        </td>
+                        <td className="px-3 py-2">
+                          {pos.isShortfall ? (
+                            <StatusChip tone="danger">{t("shortfall")}</StatusChip>
+                          ) : (
+                            <Chip tone="ok" marker={false}>
+                              {t("healthy")}
+                            </Chip>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </>
+        ) : null}
+      </div>
+    </>
+  );
+}

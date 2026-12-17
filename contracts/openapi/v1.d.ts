@@ -297,6 +297,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/outbox/dead/replay-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay a batch of dead-lettered outbox events
+         * @description Atomically replays open dead letters in one transaction; already-resolved or missing ids are skipped idempotently. Requires platform.outbox.manage.
+         */
+        post: operations["ReplayBatchDeadOutboxMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/notifications/inbox": {
         parameters: {
             query?: never;
@@ -4509,6 +4529,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cost/ledger/unallocated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List unallocated cost entries
+         * @description Entries whose source line has no work package or no cost code (BR-CST-14). They are inside the project totals and must be reclassified before they count per work package. Requires cost.ledger.view.
+         */
+        get: operations["GetCostLedgerUnallocated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cost/earned-value": {
         parameters: {
             query?: never;
@@ -4757,6 +4797,23 @@ export interface paths {
         patch: operations["UpdateSchedule"];
         trace?: never;
     };
+    "/api/v1/planning/schedules/{scheduleId}/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Calculate early and late dates over the project's working calendar */
+        post: operations["CalculateSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planning/schedules/{scheduleId}/activities": {
         parameters: {
             query?: never;
@@ -4821,6 +4878,109 @@ export interface paths {
         post?: never;
         /** Remove an activity dependency */
         delete: operations["DeleteActivityDependency"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/projects/{projectId}/baselines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a project's baseline versions */
+        get: operations["ListBaselines"];
+        put?: never;
+        /** Create a draft baseline from the calculated schedule */
+        post: operations["CreateBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/baselines/{baselineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a baseline, optionally with its activities */
+        get: operations["GetBaseline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/baselines/{baselineId}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy the working schedule into the draft again */
+        post: operations["RefreshBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/baselines/{baselineId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Freeze the baseline and publish its planned curve */
+        post: operations["ApproveBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/baselines/{baselineId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft baseline */
+        post: operations["CancelBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/projects/{projectId}/planned-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Planned percent at a date from the current baseline */
+        get: operations["GetPlannedProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5130,190 +5290,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/docs/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListDocuments"];
-        put?: never;
-        post: operations["RegisterDocument"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/docs/documents/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetDocument"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/docs/documents/{id}/revisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["AddDocumentRevision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/docs/documents/{id}/revisions/{revisionId}/decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["RecordDocumentDecision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/planning/schedules/{scheduleId}/calculate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Calculate early and late dates over the project's working calendar */
-        post: operations["CalculateSchedule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/planning/projects/{projectId}/baselines": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List a project's baseline versions */
-        get: operations["ListBaselines"];
-        put?: never;
-        /** Create a draft baseline from the calculated schedule */
-        post: operations["CreateBaseline"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/planning/baselines/{baselineId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a baseline, optionally with its activities */
-        get: operations["GetBaseline"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/planning/baselines/{baselineId}/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Copy the working schedule into the draft again */
-        post: operations["RefreshBaseline"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/planning/baselines/{baselineId}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Freeze the baseline and publish its planned curve */
-        post: operations["ApproveBaseline"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/planning/baselines/{baselineId}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel a draft baseline */
-        post: operations["CancelBaseline"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/planning/projects/{projectId}/planned-progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Planned percent at a date from the current baseline */
-        get: operations["GetPlannedProgress"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/reporting/projects/{projectId}/dashboard": {
         parameters: {
             query?: never;
@@ -5519,6 +5495,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/docs/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListDocuments"];
+        put?: never;
+        post: operations["RegisterDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/docs/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/docs/documents/{id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AddDocumentRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/docs/documents/{id}/revisions/{revisionId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordDocumentDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5536,6 +5576,61 @@ export interface components {
             reason?: null | string;
             /** @default false */
             override: boolean;
+        };
+        ActivityDependencyDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            predecessorActivityId: string;
+            /** Format: uuid */
+            successorActivityId: string;
+            type: string;
+            /** Format: int32 */
+            lagDays: number | string;
+        };
+        ActivityDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scheduleId: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            /** Format: uuid */
+            zoneId: null | string;
+            /** Format: uuid */
+            parentActivityId: null | string;
+            wbsCode: string;
+            activityCode: string;
+            nameAr: null | string;
+            nameEn: null | string;
+            type: string;
+            /** Format: int32 */
+            durationDays: number | string;
+            /** Format: double */
+            plannedQuantity: null | number | string;
+            unitCode: null | string;
+            /** Format: date */
+            plannedStart: null | string;
+            /** Format: date */
+            plannedFinish: null | string;
+            /** Format: date */
+            earlyStart: null | string;
+            /** Format: date */
+            earlyFinish: null | string;
+            /** Format: date */
+            lateStart: null | string;
+            /** Format: date */
+            lateFinish: null | string;
+            /** Format: int32 */
+            totalFloatDays: null | number | string;
+            isCritical: boolean;
+            isPinned: boolean;
+            /** Format: uuid */
+            responsibleUserId: null | string;
+            /** Format: int32 */
+            rowVersion: number | string;
         };
         AddAliasRequest: {
             aliasText: string;
@@ -5583,6 +5678,26 @@ export interface components {
             templateId: string;
             options?: null | components["schemas"]["ApplyTemplateOptions"];
         };
+        ApprovalBacklogRowDto: {
+            /** Format: uuid */
+            instanceId: string;
+            recordType: string;
+            /** Format: uuid */
+            recordId: string;
+            /** Format: uuid */
+            projectId: null | string;
+            /** Format: double */
+            amount: null | number | string;
+            currency: null | string;
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            approverIds: string[];
+            /** Format: double */
+            waitingHours: number | string;
+            isOverdue: boolean;
+        };
         ApprovalDecisionRequest: {
             comment: null | string;
         };
@@ -5596,6 +5711,9 @@ export interface components {
             trade: null | string;
             /** Format: date */
             onDate: null | string;
+        };
+        ApproveBaselineRequest: {
+            changeReason?: null | string;
         };
         AssignUserRolesRequest: {
             roles: components["schemas"]["UserRoleAssignmentInput"][];
@@ -5611,6 +5729,55 @@ export interface components {
             quoteId: string;
             reason: string;
             overrideReason: null | string;
+        };
+        BacklogSummaryRowDto: {
+            key: string;
+            /** Format: int32 */
+            count: number | string;
+            /** Format: int32 */
+            overdueCount: number | string;
+            /** Format: double */
+            avgWaitHours: number | string;
+            /** Format: double */
+            oldestWaitHours: number | string;
+        };
+        BaselineActivityDto: {
+            /** Format: uuid */
+            activityId: string;
+            activityCode: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            type: string;
+            /** Format: date */
+            plannedStart: null | string;
+            /** Format: date */
+            plannedFinish: null | string;
+            /** Format: int32 */
+            durationDays: number | string;
+            /** Format: double */
+            weight: number | string;
+        };
+        BaselineDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            scheduleId: string;
+            baselineNo: string;
+            name: string;
+            /** Format: int32 */
+            version: number | string;
+            status: string;
+            isCurrent: boolean;
+            changeReason: null | string;
+            reasonCategory: null | string;
+            weightBasis: null | string;
+            /** Format: date-time */
+            approvedAt: null | string;
+            /** Format: int32 */
+            rowVersion: number | string;
+            activities: null | components["schemas"]["BaselineActivityDto"][];
         };
         BlockPartyRequest: {
             scope: string;
@@ -5806,6 +5973,11 @@ export interface components {
             isPrimary: boolean;
             /** Format: uuid */
             replacesId?: null | string;
+        };
+        CreateBaselineRequest: {
+            name: string;
+            changeReason?: null | string;
+            reasonCategory?: null | string;
         };
         CreateBudgetRequest: {
             /** Format: uuid */
@@ -6302,6 +6474,9 @@ export interface components {
         DiscardDeadOutboxRequest: {
             note: string;
         };
+        DismissExceptionRequest: {
+            reason: null | string;
+        };
         DisputeSupplierInvoiceRequest: {
             reason: string;
         };
@@ -6325,6 +6500,64 @@ export interface components {
             manpowerTotal: number | string;
             workStopped: boolean;
             summaryNote: null | string;
+        };
+        ExceptionDto: {
+            /** Format: uuid */
+            id: string;
+            ruleCode: string;
+            category: string;
+            severity: string;
+            state: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            refType: string;
+            /** Format: uuid */
+            refId: string;
+            titleAr: string;
+            titleEn: string;
+            /** Format: double */
+            measureAmount: null | number | string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date */
+            snoozedUntil: null | string;
+            /** Format: int32 */
+            rowVersion: number | string;
+            /** Format: date-time */
+            resolvedAt?: null | string;
+            resolvedReason?: null | string;
+        };
+        ExceptionRuleDto: {
+            ruleCode: string;
+            category: string;
+            nameAr: string;
+            nameEn: string;
+            isEnabled: boolean;
+            /** Format: double */
+            threshold1: number | string;
+            /** Format: double */
+            threshold2: null | number | string;
+            isOverridden: boolean;
+            overrideReason: null | string;
+        };
+        ExceptionRuleOverrideInput: {
+            ruleCode: string;
+            isEnabled: null | boolean;
+            /** Format: double */
+            threshold1: null | number | string;
+            /** Format: double */
+            threshold2: null | number | string;
+            reason: null | string;
+        };
+        ExceptionSummaryDto: {
+            severity: string;
+            category: string;
+            /** Format: int32 */
+            count: number | string;
         };
         ExtendRfqDeadlineRequest: {
             /** Format: date-time */
@@ -6447,8 +6680,57 @@ export interface components {
             moduleCode: string;
             included: boolean;
         };
+        PlannedProgressDto: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            /** Format: date */
+            asOf: string;
+            /** Format: double */
+            plannedPct: null | number | string;
+        };
         PostGoodsReceiptRequest: {
             acceptOverReason: null | string;
+        };
+        ProjectCostDto: {
+            currency: string;
+            /** Format: double */
+            budget: null | number | string;
+            /** Format: double */
+            committed: null | number | string;
+            /** Format: double */
+            accrued: null | number | string;
+            /** Format: double */
+            invoiced: null | number | string;
+            /** Format: double */
+            paid: null | number | string;
+            /** Format: double */
+            cpi: null | number | string;
+            /** Format: double */
+            spi: null | number | string;
+            /** Format: double */
+            eac: null | number | string;
+            /** Format: double */
+            overrun: null | number | string;
+        };
+        ProjectDashboardDto: {
+            /** Format: uuid */
+            projectId: string;
+            code: string;
+            nameAr: string;
+            status: string;
+            /** Format: date */
+            asOf: string;
+            /** Format: double */
+            plannedPct: null | number | string;
+            /** Format: double */
+            actualPct: null | number | string;
+            /** Format: int32 */
+            tradesLate: number | string;
+            /** Format: int32 */
+            tradesAtRisk: number | string;
+            cost: null | components["schemas"]["ProjectCostDto"];
         };
         ProjectMemberLimitDto: {
             /** Format: double */
@@ -6588,6 +6870,10 @@ export interface components {
         ReplayDeadOutboxRequest: {
             reason: string;
         };
+        ReplayBatchDeadOutboxRequest: {
+            ids: string[];
+            reason: string;
+        };
         RequestPartyBlockRequest: {
             reason: string;
             reasonCode?: null | string;
@@ -6617,6 +6903,25 @@ export interface components {
         };
         RunSeedRequest: {
             seedName?: null | string;
+        };
+        ScheduleDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            name: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            dataDate: string;
+            /** Format: date */
+            finishDate: null | string;
+            isDirty: boolean;
+            status: string;
+            /** Format: int32 */
+            rowVersion: number | string;
+            activities: components["schemas"]["ActivityDto"][];
+            dependencies: components["schemas"]["ActivityDependencyDto"][];
         };
         SetPartyTradeScopesRequest: {
             tradeIds: string[];
@@ -6653,6 +6958,11 @@ export interface components {
         SkipSetupStepRequest: {
             reason: string;
         };
+        SnoozeExceptionRequest: {
+            /** Format: date */
+            until: string;
+            reason: null | string;
+        };
         StageProgressInput: {
             /** Format: uuid */
             stageId: string;
@@ -6672,6 +6982,43 @@ export interface components {
             costCodeMode?: null | string;
             /** Format: int32 */
             sortOrder?: null | number | string;
+        };
+        TradeCostDto: {
+            /** Format: double */
+            budget: null | number | string;
+            /** Format: double */
+            committed: null | number | string;
+            /** Format: double */
+            accrued: null | number | string;
+            /** Format: double */
+            invoiced: null | number | string;
+            /** Format: double */
+            paid: null | number | string;
+            /** Format: double */
+            pv: null | number | string;
+            /** Format: double */
+            ev: null | number | string;
+            /** Format: double */
+            cpi: null | number | string;
+            /** Format: double */
+            spi: null | number | string;
+            /** Format: double */
+            eac: null | number | string;
+            /** Format: double */
+            overrun: null | number | string;
+        };
+        TradeScorecardRowDto: {
+            /** Format: uuid */
+            workPackageId: string;
+            code: null | string;
+            nameAr: null | string;
+            status: string;
+            statusReasons: string[];
+            /** Format: double */
+            plannedPct: null | number | string;
+            /** Format: double */
+            actualPct: null | number | string;
+            cost: null | components["schemas"]["TradeCostDto"];
         };
         UnblockPartyRequest: {
             reason: string;
@@ -6813,6 +7160,9 @@ export interface components {
             isAvailableForNewSubscriptions: boolean;
             modules: components["schemas"]["PlanModuleInput"][];
         };
+        UpdateProjectExceptionRulesRequest: {
+            rules: components["schemas"]["ExceptionRuleOverrideInput"][];
+        };
         UpdateProjectMemberRequest: unknown;
         UpdateProjectRequest: {
             nameAr?: null | string;
@@ -6944,312 +7294,6 @@ export interface components {
         };
         WorkPackageStateActionRequest: {
             reason?: null | string;
-        };
-        ApproveBaselineRequest: {
-            changeReason?: null | string;
-        };
-        BaselineDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            projectId: string;
-            /** Format: uuid */
-            scheduleId: string;
-            baselineNo: string;
-            name: string;
-            /** Format: int32 */
-            version: number | string;
-            status: string;
-            isCurrent: boolean;
-            changeReason: null | string;
-            reasonCategory: null | string;
-            weightBasis: null | string;
-            /** Format: date-time */
-            approvedAt: null | string;
-            /** Format: int32 */
-            rowVersion: number | string;
-            activities: null | components["schemas"]["BaselineActivityDto"][];
-        };
-        ScheduleDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            projectId: string;
-            name: string;
-            /** Format: date */
-            startDate: string;
-            /** Format: date */
-            dataDate: string;
-            /** Format: date */
-            finishDate: null | string;
-            isDirty: boolean;
-            status: string;
-            /** Format: int32 */
-            rowVersion: number | string;
-            activities: components["schemas"]["ActivityDto"][];
-            dependencies: components["schemas"]["ActivityDependencyDto"][];
-        };
-        ProjectDashboardDto: {
-            /** Format: uuid */
-            projectId: string;
-            code: string;
-            nameAr: string;
-            status: string;
-            /** Format: date */
-            asOf: string;
-            /** Format: double */
-            plannedPct: null | number | string;
-            /** Format: double */
-            actualPct: null | number | string;
-            /** Format: int32 */
-            tradesLate: number | string;
-            /** Format: int32 */
-            tradesAtRisk: number | string;
-            cost: null | components["schemas"]["ProjectCostDto"];
-        };
-        ActivityDependencyDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            predecessorActivityId: string;
-            /** Format: uuid */
-            successorActivityId: string;
-            type: string;
-            /** Format: int32 */
-            lagDays: number | string;
-        };
-        ProjectCostDto: {
-            currency: string;
-            /** Format: double */
-            budget: null | number | string;
-            /** Format: double */
-            committed: null | number | string;
-            /** Format: double */
-            accrued: null | number | string;
-            /** Format: double */
-            invoiced: null | number | string;
-            /** Format: double */
-            paid: null | number | string;
-            /** Format: double */
-            cpi: null | number | string;
-            /** Format: double */
-            spi: null | number | string;
-            /** Format: double */
-            eac: null | number | string;
-            /** Format: double */
-            overrun: null | number | string;
-        };
-        TradeScorecardRowDto: {
-            /** Format: uuid */
-            workPackageId: string;
-            code: null | string;
-            nameAr: null | string;
-            status: string;
-            statusReasons: string[];
-            /** Format: double */
-            plannedPct: null | number | string;
-            /** Format: double */
-            actualPct: null | number | string;
-            cost: null | components["schemas"]["TradeCostDto"];
-        };
-        CreateBaselineRequest: {
-            name: string;
-            changeReason?: null | string;
-            reasonCategory?: null | string;
-        };
-        ActivityDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            scheduleId: string;
-            /** Format: uuid */
-            projectId: string;
-            /** Format: uuid */
-            workPackageId: null | string;
-            /** Format: uuid */
-            zoneId: null | string;
-            /** Format: uuid */
-            parentActivityId: null | string;
-            wbsCode: string;
-            activityCode: string;
-            nameAr: null | string;
-            nameEn: null | string;
-            type: string;
-            /** Format: int32 */
-            durationDays: number | string;
-            /** Format: double */
-            plannedQuantity: null | number | string;
-            unitCode: null | string;
-            /** Format: date */
-            plannedStart: null | string;
-            /** Format: date */
-            plannedFinish: null | string;
-            /** Format: date */
-            earlyStart: null | string;
-            /** Format: date */
-            earlyFinish: null | string;
-            /** Format: date */
-            lateStart: null | string;
-            /** Format: date */
-            lateFinish: null | string;
-            /** Format: int32 */
-            totalFloatDays: null | number | string;
-            isCritical: boolean;
-            isPinned: boolean;
-            /** Format: uuid */
-            responsibleUserId: null | string;
-            /** Format: int32 */
-            rowVersion: number | string;
-        };
-        BaselineActivityDto: {
-            /** Format: uuid */
-            activityId: string;
-            activityCode: string;
-            /** Format: uuid */
-            workPackageId: null | string;
-            type: string;
-            /** Format: date */
-            plannedStart: null | string;
-            /** Format: date */
-            plannedFinish: null | string;
-            /** Format: int32 */
-            durationDays: number | string;
-            /** Format: double */
-            weight: number | string;
-        };
-        PlannedProgressDto: {
-            /** Format: uuid */
-            projectId: string;
-            /** Format: uuid */
-            workPackageId: null | string;
-            /** Format: date */
-            asOf: string;
-            /** Format: double */
-            plannedPct: null | number | string;
-        };
-        TradeCostDto: {
-            /** Format: double */
-            budget: null | number | string;
-            /** Format: double */
-            committed: null | number | string;
-            /** Format: double */
-            accrued: null | number | string;
-            /** Format: double */
-            invoiced: null | number | string;
-            /** Format: double */
-            paid: null | number | string;
-            /** Format: double */
-            pv: null | number | string;
-            /** Format: double */
-            ev: null | number | string;
-            /** Format: double */
-            cpi: null | number | string;
-            /** Format: double */
-            spi: null | number | string;
-            /** Format: double */
-            eac: null | number | string;
-            /** Format: double */
-            overrun: null | number | string;
-        };
-        ApprovalBacklogRowDto: {
-            /** Format: uuid */
-            instanceId: string;
-            recordType: string;
-            /** Format: uuid */
-            recordId: string;
-            /** Format: uuid */
-            projectId: null | string;
-            /** Format: double */
-            amount: null | number | string;
-            currency: null | string;
-            /** Format: uuid */
-            requestedBy: string;
-            /** Format: date-time */
-            requestedAt: string;
-            approverIds: string[];
-            /** Format: double */
-            waitingHours: number | string;
-            isOverdue: boolean;
-        };
-        BacklogSummaryRowDto: {
-            key: string;
-            /** Format: int32 */
-            count: number | string;
-            /** Format: int32 */
-            overdueCount: number | string;
-            /** Format: double */
-            avgWaitHours: number | string;
-            /** Format: double */
-            oldestWaitHours: number | string;
-        };
-        DismissExceptionRequest: {
-            reason: null | string;
-        };
-        ExceptionDto: {
-            /** Format: uuid */
-            id: string;
-            ruleCode: string;
-            category: string;
-            severity: string;
-            state: string;
-            /** Format: uuid */
-            projectId: string;
-            /** Format: uuid */
-            workPackageId: null | string;
-            refType: string;
-            /** Format: uuid */
-            refId: string;
-            titleAr: string;
-            titleEn: string;
-            /** Format: double */
-            measureAmount: null | number | string;
-            /** Format: date-time */
-            firstSeenAt: string;
-            /** Format: date-time */
-            lastSeenAt: string;
-            /** Format: date */
-            snoozedUntil: null | string;
-            /** Format: int32 */
-            rowVersion: number | string;
-            /** Format: date-time */
-            resolvedAt?: null | string;
-            resolvedReason?: null | string;
-        };
-        ExceptionRuleDto: {
-            ruleCode: string;
-            category: string;
-            nameAr: string;
-            nameEn: string;
-            isEnabled: boolean;
-            /** Format: double */
-            threshold1: number | string;
-            /** Format: double */
-            threshold2: null | number | string;
-            isOverridden: boolean;
-            overrideReason: null | string;
-        };
-        ExceptionRuleOverrideInput: {
-            ruleCode: string;
-            isEnabled: null | boolean;
-            /** Format: double */
-            threshold1: null | number | string;
-            /** Format: double */
-            threshold2: null | number | string;
-            reason: null | string;
-        };
-        ExceptionSummaryDto: {
-            severity: string;
-            category: string;
-            /** Format: int32 */
-            count: number | string;
-        };
-        SnoozeExceptionRequest: {
-            /** Format: date */
-            until: string;
-            reason: null | string;
-        };
-        UpdateProjectExceptionRulesRequest: {
-            rules: components["schemas"]["ExceptionRuleOverrideInput"][];
         };
     };
     responses: never;
@@ -7584,6 +7628,28 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DiscardDeadOutboxRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReplayBatchDeadOutboxMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplayBatchDeadOutboxRequest"];
             };
         };
         responses: {
@@ -13468,6 +13534,27 @@ export interface operations {
             };
         };
     };
+    GetCostLedgerUnallocated: {
+        parameters: {
+            query: {
+                projectId: string;
+                periodId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetEarnedValue: {
         parameters: {
             query: {
@@ -13864,6 +13951,28 @@ export interface operations {
             };
         };
     };
+    CalculateSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleDto"];
+                };
+            };
+        };
+    };
     CreateScheduleActivity: {
         parameters: {
             query?: never;
@@ -13974,6 +14083,173 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListBaselines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"][];
+                };
+            };
+        };
+    };
+    CreateBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBaselineRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    GetBaseline: {
+        parameters: {
+            query?: {
+                include?: string;
+            };
+            header?: never;
+            path: {
+                baselineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    RefreshBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                baselineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    ApproveBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                baselineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveBaselineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    CancelBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                baselineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    GetPlannedProgress: {
+        parameters: {
+            query: {
+                asOf: string;
+                workPackageId?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannedProgressDto"];
+                };
             };
         };
     };
@@ -14507,307 +14783,6 @@ export interface operations {
             };
         };
     };
-    ListDocuments: {
-        parameters: {
-            query?: {
-                projectId?: string;
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RegisterDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterDocumentRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    GetDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AddDocumentRevision: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddDocumentRevisionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RecordDocumentDecision: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                revisionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecordDocumentDecisionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    CalculateSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scheduleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScheduleDto"];
-                };
-            };
-        };
-    };
-    ListBaselines: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BaselineDto"][];
-                };
-            };
-        };
-    };
-    CreateBaseline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateBaselineRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BaselineDto"];
-                };
-            };
-        };
-    };
-    GetBaseline: {
-        parameters: {
-            query?: {
-                include?: string;
-            };
-            header?: never;
-            path: {
-                baselineId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BaselineDto"];
-                };
-            };
-        };
-    };
-    RefreshBaseline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                baselineId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BaselineDto"];
-                };
-            };
-        };
-    };
-    ApproveBaseline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                baselineId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApproveBaselineRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BaselineDto"];
-                };
-            };
-        };
-    };
-    CancelBaseline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                baselineId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BaselineDto"];
-                };
-            };
-        };
-    };
-    GetPlannedProgress: {
-        parameters: {
-            query: {
-                asOf: string;
-                workPackageId?: string;
-            };
-            header?: never;
-            path: {
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlannedProgressDto"];
-                };
-            };
-        };
-    };
     GetProjectDashboard: {
         parameters: {
             query?: never;
@@ -15113,6 +15088,118 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BacklogSummaryRowDto"][];
                 };
+            };
+        };
+    };
+    ListDocuments: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RegisterDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AddDocumentRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDocumentRevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RecordDocumentDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordDocumentDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

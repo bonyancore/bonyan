@@ -5,11 +5,13 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 export interface SitePurchaseRequestDraft {
   projectId: string;
+  requestMode?: 'site_request' | 'purchase_request';
   zoneId: string | null;
   workPackageId: string | null;
   costCodeId: string | null;
   itemDescription: string;
   quantity: string;
+  estimatedUnitPrice?: string;
   unitCode: string | null;
   neededByDate: string; // YYYY-MM-DD
   priority: 'normal' | 'urgent';

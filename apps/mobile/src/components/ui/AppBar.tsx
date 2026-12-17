@@ -45,6 +45,7 @@ export type AppBarProps = {
   companyAvatar?: string;
   projectName?: string;
   onCompanyPress?: () => void;
+  onMenuPress?: () => void;
   onSearchPress?: () => void;
   onNotificationPress?: () => void;
   hasUnreadNotifications?: boolean | number;
@@ -61,6 +62,7 @@ export function AppBar({
   companyAvatar = 'DB',
   projectName,
   onCompanyPress,
+  onMenuPress,
   onSearchPress,
   onNotificationPress,
   hasUnreadNotifications = true,
@@ -95,13 +97,22 @@ export function AppBar({
             </View>
           </View>
 
-          {onOptionsPress ? (
-            <GlassIconButton
-              icon="dots"
-              label="More options"
-              onPress={onOptionsPress}
-            />
-          ) : null}
+          <View className="flex-row items-center gap-2">
+            {onSearchPress ? (
+              <GlassIconButton
+                icon="search"
+                label="Search"
+                onPress={onSearchPress}
+              />
+            ) : null}
+            {onOptionsPress ? (
+              <GlassIconButton
+                icon="dots"
+                label="More options"
+                onPress={onOptionsPress}
+              />
+            ) : null}
+          </View>
         </View>
       </View>
     );
@@ -113,13 +124,17 @@ export function AppBar({
 
   return (
     <View style={[styles.largeContainer, { paddingTop: insets.top + 8 }]}>
-      <View className="flex-row items-center justify-between">
-        <GlassSurface
-          material="navigation"
-          radius={layout.appBarControl / 2}
-          noHighlight
-          style={styles.companyPill}
-        >
+      <View className="flex-row items-center justify-between gap-2">
+        <View className="flex-row items-center gap-2 flex-1">
+          {onMenuPress ? (
+            <GlassIconButton icon="menu" label="Menu" onPress={onMenuPress} />
+          ) : null}
+          <GlassSurface
+            material="navigation"
+            radius={layout.appBarControl / 2}
+            noHighlight
+            style={styles.companyPill}
+          >
           <PressableScale
             onPress={onCompanyPress}
             accessibilityRole="button"
@@ -144,7 +159,8 @@ export function AppBar({
             </Text>
             <Icon name="chevronDown" size={14} color={colors.foregroundSoft} />
           </PressableScale>
-        </GlassSurface>
+          </GlassSurface>
+        </View>
 
         <View className="flex-row items-center gap-2">
           {onSearchPress ? (

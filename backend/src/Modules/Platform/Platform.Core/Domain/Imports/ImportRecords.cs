@@ -1,4 +1,5 @@
 using Construction.Kernel.Tenancy;
+using Construction.Platform.Contracts;
 
 namespace Construction.Platform.Core.Domain.Imports;
 

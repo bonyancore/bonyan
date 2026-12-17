@@ -57,11 +57,12 @@ public static class NotificationEndpoints
                 }
 
                 using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
-                var items = await reader.InboxAsync(
+                var fetched = await reader.InboxAsync(
                     userId, unreadOnly ?? false, includeArchived ?? false,
                     cursorCreatedAt, cursorId, size, cancellationToken);
 
-                var hasMore = items.Count >= size;
+                var hasMore = fetched.Count > size;
+                var items = hasMore ? fetched.Take(size).ToArray() : fetched;
                 return Results.Ok(new
                 {
                     items,

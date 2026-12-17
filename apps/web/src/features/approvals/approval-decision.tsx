@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import { ApiError } from "@/lib/api/client";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatCurrency } from "@/lib/format";
 import { useDecideApproval } from "./mutations";
+import { sourceHrefForApproval } from "./approvals-queue";
 import { getApprovalStatusMeta, getRecordTypeLabel } from "./policy-sentence";
 import { useApprovalInstance } from "./queries";
 
@@ -124,15 +125,27 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
     }
   };
 
+  const sourceHref = sourceHrefForApproval(instance.recordType, instance.recordId);
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={t("decisionTitle")}
         subtitle={`${getRecordTypeLabel(instance.recordType, t)} · ${instance.policyCode} v${instance.policyVersion}`}
         action={
-          <Button variant="outline" size="sm" onClick={() => router.back()}>
-            {t("backToApprovals")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {sourceHref ? (
+              <Link
+                href={sourceHref}
+                className="inline-flex h-8 items-center rounded-md border border-border px-3 text-ui font-medium text-primary hover:bg-hover"
+              >
+                {t("viewSource")}
+              </Link>
+            ) : null}
+            <Button variant="outline" size="sm" onClick={() => router.back()}>
+              {t("backToApprovals")}
+            </Button>
+          </div>
         }
       />
 

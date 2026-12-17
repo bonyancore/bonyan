@@ -18,6 +18,7 @@ import {
   Text,
   TextField,
 } from '@/components/ui';
+import { generateClientUuid } from '@/core/offline/outbox';
 import { usePreferences } from '@/core/preferences/store';
 import { colors, layout } from '@/design/tokens';
 import { pickLocalizedName } from '@/features/context/model';
@@ -25,6 +26,7 @@ import { useValidatedFieldContext } from '@/features/context/queries';
 import { useFieldContextStore } from '@/features/context/store';
 import { PhotoEvidencePicker } from '@/features/files/components/PhotoEvidencePicker';
 import type { PhotoAttachment } from '@/features/files/upload-manager';
+import { useCreateSiteRequestMutation } from '@/features/planning/queries';
 import { defaultNeededByDate, usePrDraftStore } from '@/features/procurement/draft-store';
 import { useCreateAndSubmitPurchaseRequestMutation } from '@/features/procurement/queries';
 
@@ -44,8 +46,14 @@ export default function NewPurchaseRequestScreen() {
   const clearDraft = usePrDraftStore((s) => s.clearDraft);
   const savedDraft = activeProjectId ? draftsByProject[activeProjectId] : undefined;
 
+  const [requestMode, setRequestMode] = useState<'site_request' | 'purchase_request'>(
+    savedDraft?.requestMode ?? 'site_request',
+  );
   const [itemDescription, setItemDescription] = useState(savedDraft?.itemDescription ?? '');
   const [quantity, setQuantity] = useState(savedDraft?.quantity ?? '');
+  const [estimatedUnitPrice, setEstimatedUnitPrice] = useState(
+    savedDraft?.estimatedUnitPrice ?? '',
+  );
   const [unitCode, setUnitCode] = useState(savedDraft?.unitCode ?? '');
   const [workPackageId, setWorkPackageId] = useState(
     savedDraft?.workPackageId ?? selectedWorkPackageId ?? '',
@@ -62,18 +70,21 @@ export default function NewPurchaseRequestScreen() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const submitMutation = useCreateAndSubmitPurchaseRequestMutation();
+  const prMutation = useCreateAndSubmitPurchaseRequestMutation();
+  const siteRequestMutation = useCreateSiteRequestMutation();
+  const isSubmitting = prMutation.isPending || siteRequestMutation.isPending;
 
-  // Persist local draft as user edits
   useEffect(() => {
     if (!activeProjectId) return;
     if (!itemDescription && !quantity && !notes) return;
     saveDraft(activeProjectId, {
+      requestMode,
       zoneId: selectedZoneId,
       workPackageId: workPackageId || null,
       costCodeId: costCodeId || null,
       itemDescription,
       quantity,
+      estimatedUnitPrice,
       unitCode: unitCode || null,
       neededByDate,
       priority,
@@ -81,11 +92,13 @@ export default function NewPurchaseRequestScreen() {
     });
   }, [
     activeProjectId,
+    requestMode,
     selectedZoneId,
     workPackageId,
     costCodeId,
     itemDescription,
     quantity,
+    estimatedUnitPrice,
     unitCode,
     neededByDate,
     priority,
@@ -135,12 +148,17 @@ export default function NewPurchaseRequestScreen() {
 
   const validateForm = (): boolean => {
     const qty = Number(quantity);
+    const price = Number(estimatedUnitPrice);
     if (!itemDescription.trim()) {
       setFormError(t('procurement.validationItem'));
       return false;
     }
     if (!Number.isFinite(qty) || qty <= 0) {
       setFormError(t('procurement.validationQuantity'));
+      return false;
+    }
+    if (requestMode === 'purchase_request' && (!Number.isFinite(price) || price <= 0)) {
+      setFormError(t('procurement.validationUnitPrice'));
       return false;
     }
     if (!workPackageId) {
@@ -165,31 +183,66 @@ export default function NewPurchaseRequestScreen() {
 
   const handleConfirmSubmit = async () => {
     if (!activeProjectId || !ctx.selectedProject) return;
+    setConfirmOpen(false);
     try {
-      const result = await submitMutation.mutateAsync({
-        existingPrId: savedDraft?.createdPrId ?? null,
-        attachments,
-        request: {
-          projectId: activeProjectId,
-          currency: ctx.selectedProject.contractCurrency,
-          priority,
-          notes: notes.trim() ? notes.trim() : null,
-          lines: [
-            {
-              workPackageId,
-              costCodeId,
-              materialId: null,
-              itemDescription: itemDescription.trim(),
-              quantity: Number(quantity),
-              unitCode,
-              neededByDate,
-              estimatedUnitPrice: 0,
-              zoneId: selectedZoneId ?? null,
-            },
-          ],
-        },
-      });
-      router.replace(`/(app)/requests/${result.id}`);
+      if (requestMode === 'site_request') {
+        const parsedPrice = Number(estimatedUnitPrice);
+        await siteRequestMutation.mutateAsync({
+          title: itemDescription.trim(),
+          attachments,
+          input: {
+            projectId: activeProjectId,
+            workPackageId,
+            activityId: null,
+            zoneId: selectedZoneId ?? null,
+            clientRequestId: generateClientUuid(),
+            neededByDate,
+            requestType: 'material',
+            priority,
+            currency: ctx.selectedProject.contractCurrency,
+            notes: notes.trim() || null,
+            lines: [
+              {
+                costCodeId,
+                materialId: null,
+                itemDescription: itemDescription.trim(),
+                quantity: Number(quantity),
+                unitCode,
+                neededByDate,
+                estimatedUnitPrice:
+                  Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : 0,
+              },
+            ],
+          },
+        });
+        clearDraft(activeProjectId);
+        router.replace('/(app)/requests');
+      } else {
+        const result = await prMutation.mutateAsync({
+          existingPrId: savedDraft?.createdPrId ?? null,
+          attachments,
+          request: {
+            projectId: activeProjectId,
+            currency: ctx.selectedProject.contractCurrency,
+            priority,
+            notes: notes.trim() ? notes.trim() : null,
+            lines: [
+              {
+                workPackageId,
+                costCodeId,
+                materialId: null,
+                itemDescription: itemDescription.trim(),
+                quantity: Number(quantity),
+                unitCode,
+                neededByDate,
+                estimatedUnitPrice: Number(estimatedUnitPrice),
+                zoneId: selectedZoneId ?? null,
+              },
+            ],
+          },
+        });
+        router.replace(`/(app)/requests/${result.id}`);
+      }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : t('auth.networkError'));
     }
@@ -235,6 +288,7 @@ export default function NewPurchaseRequestScreen() {
                   clearDraft(activeProjectId);
                   setItemDescription('');
                   setQuantity('');
+                  setEstimatedUnitPrice('');
                   setNotes('');
                 }}
               />
@@ -260,6 +314,37 @@ export default function NewPurchaseRequestScreen() {
         ) : null}
 
         <FormSection title={t('procurement.newRequest')}>
+          <View className="gap-1.5">
+            <Text variant="footnote" tone="soft">
+              {t('procurement.requestModeLabel')}
+            </Text>
+            <View className="flex-row gap-2.5">
+              {(['site_request', 'purchase_request'] as const).map((mode) => {
+                const active = requestMode === mode;
+                return (
+                  <PressableScale
+                    key={mode}
+                    onPress={() => setRequestMode(mode)}
+                    className={`flex-1 items-center rounded-control border px-2 py-3 ${
+                      active ? 'border-action bg-action-tint' : 'border-line bg-surface'
+                    }`}
+                  >
+                    <Text
+                      variant="caption"
+                      tone={active ? 'action' : 'soft'}
+                      numberOfLines={1}
+                      style={{ fontWeight: active ? '600' : '500' }}
+                    >
+                      {mode === 'site_request'
+                        ? t('procurement.modeSiteRequest')
+                        : t('procurement.modePurchaseRequest')}
+                    </Text>
+                  </PressableScale>
+                );
+              })}
+            </View>
+          </View>
+
           <TextField
             label={t('procurement.itemLabel')}
             value={itemDescription}
@@ -287,6 +372,16 @@ export default function NewPurchaseRequestScreen() {
             </View>
           </View>
 
+          {requestMode === 'purchase_request' ? (
+            <TextField
+              label={`${t('procurement.unitPriceLabel')} (${ctx.selectedProject.contractCurrency})`}
+              value={estimatedUnitPrice}
+              onChangeText={setEstimatedUnitPrice}
+              placeholder={t('procurement.unitPricePlaceholder')}
+              keyboardType="decimal-pad"
+            />
+          ) : null}
+
           <SelectField
             label={t('context.workPackage')}
             value={workPackageId}
@@ -308,7 +403,7 @@ export default function NewPurchaseRequestScreen() {
             presets={[
               {
                 key: 'tomorrow',
-                label: t('procurement.priorityNormal'),
+                label: defaultNeededByDate(),
                 dateStr: defaultNeededByDate(),
               },
             ]}
@@ -360,12 +455,10 @@ export default function NewPurchaseRequestScreen() {
 
         <Button
           label={
-            submitMutation.isPending
-              ? t('procurement.submitting')
-              : t('procurement.reviewAndSubmit')
+            isSubmitting ? t('procurement.submitting') : t('procurement.reviewAndSubmit')
           }
           variant="primary"
-          loading={submitMutation.isPending}
+          loading={isSubmitting}
           onPress={() => {
             if (validateForm()) {
               setConfirmOpen(true);
@@ -381,7 +474,7 @@ export default function NewPurchaseRequestScreen() {
         description={`${itemDescription.trim()} · ${quantity} ${unitCode}`}
         confirmLabel={t('procurement.submitNow')}
         cancelLabel={t('action.cancel')}
-        loading={submitMutation.isPending}
+        loading={isSubmitting}
         onConfirm={() => {
           void handleConfirmSubmit();
         }}

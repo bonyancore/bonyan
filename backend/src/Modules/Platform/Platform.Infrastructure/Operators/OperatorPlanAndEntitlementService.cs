@@ -93,8 +93,11 @@ public sealed class OperatorPlanAndEntitlementService(
                     now,
                     now.Add(DowngradeReviewTtl));
 
-                db.PlanDowngradeReviews.Add(review);
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                using (tenantSetter.BeginScope(TenantId.From(tenantId)))
+                {
+                    db.PlanDowngradeReviews.Add(review);
+                    await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                }
 
                 await WriteTenantOperatorAuditAsync(
                     tenantId,
@@ -129,8 +132,11 @@ public sealed class OperatorPlanAndEntitlementService(
                     now,
                     now.Add(DowngradeReviewTtl));
 
-                db.PlanDowngradeReviews.Add(review);
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                using (tenantSetter.BeginScope(TenantId.From(tenantId)))
+                {
+                    db.PlanDowngradeReviews.Add(review);
+                    await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                }
 
                 await WriteTenantOperatorAuditAsync(
                     tenantId,
@@ -161,8 +167,11 @@ public sealed class OperatorPlanAndEntitlementService(
                 now,
                 now.Add(DowngradeReviewTtl));
 
-            db.PlanDowngradeReviews.Add(pendingReview);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            using (tenantSetter.BeginScope(TenantId.From(tenantId)))
+            {
+                db.PlanDowngradeReviews.Add(pendingReview);
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
 
             await WriteTenantOperatorAuditAsync(
                 tenantId,
@@ -208,9 +217,14 @@ public sealed class OperatorPlanAndEntitlementService(
                 Error.Validation(PlatformErrorCodes.SensitiveReasonRequired, PlatformErrorCodes.English(PlatformErrorCodes.SensitiveReasonRequired)));
         }
 
-        var review = await db.PlanDowngradeReviews
-            .FirstOrDefaultAsync(r => r.Id == request.ReviewId && r.TenantId == tenantId, cancellationToken)
-            .ConfigureAwait(false);
+        var tenantIdVo = TenantId.From(tenantId);
+        PlanDowngradeReview? review;
+        using (tenantSetter.BeginScope(tenantIdVo))
+        {
+            review = await db.PlanDowngradeReviews
+                .FirstOrDefaultAsync(r => r.Id == request.ReviewId && r.TenantId == tenantId, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         if (review is null)
         {
@@ -223,8 +237,11 @@ public sealed class OperatorPlanAndEntitlementService(
         {
             if (review.Status == DowngradeReviewStatus.PendingConfirmation && review.ExpiresAt <= now)
             {
-                review.MarkExpired();
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                using (tenantSetter.BeginScope(tenantIdVo))
+                {
+                    review.MarkExpired();
+                    await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                }
             }
 
             return Result.Failure<ChangeTenantPlanResponse>(
@@ -243,8 +260,11 @@ public sealed class OperatorPlanAndEntitlementService(
 
         if (!string.Equals(tenant.PlanCode, review.CurrentPlanCode, StringComparison.OrdinalIgnoreCase))
         {
-            review.MarkExpired();
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            using (tenantSetter.BeginScope(tenantIdVo))
+            {
+                review.MarkExpired();
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
 
             return Result.Failure<ChangeTenantPlanResponse>(
                 Error.Conflict(

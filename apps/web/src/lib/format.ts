@@ -46,12 +46,23 @@ export function formatDateValue(
     dateStyle?: "short" | "medium" | "long";
   },
 ): string {
-  const date = typeof value === "string" ? new Date(value) : value;
+  // Date-only values arrive as "YYYY-MM-DD". Parse them as local dates so the
+  // shown day does not shift in time zones west of UTC.
+  const date =
+    typeof value === "string"
+      ? /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? new Date(`${value}T00:00:00`)
+        : new Date(value)
+      : value;
   if (Number.isNaN(date.getTime())) {
     return typeof value === "string" ? value : "";
   }
   const fmtLocale = getFormattingLocale(options?.locale ?? "ar", options?.numerals);
+  // Arabic locales inject direction marks around date parts. They render in the
+  // wrong order inside LTR number spans, so drop them.
   return new Intl.DateTimeFormat(fmtLocale, {
     dateStyle: options?.dateStyle ?? "medium",
-  }).format(date);
+  })
+    .format(date)
+    .replace(/[\u200e\u200f\u202a-\u202e]/g, "");
 }
