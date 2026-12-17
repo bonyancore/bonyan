@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Construction.Contracts.Core.Domain;
 
 public enum ContractType
@@ -11,9 +13,8 @@ public enum ContractType
 public enum ContractStatus
 {
     Draft = 1,
-#pragma warning disable CA1720 // Identifier matches domain terminology from Spec 09
+    [SuppressMessage("Naming", "CA1720:Identifier contains type name", Justification = "Matches domain terminology from Spec 09.")]
     Signed = 2,
-#pragma warning restore CA1720
     Active = 3,
     Suspended = 4,
     Completed = 5,

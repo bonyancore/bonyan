@@ -16,6 +16,7 @@ namespace Construction.Contracts.Infrastructure.Consumers;
 public sealed class ContractsApprovalOutcomeConsumer(
     IProcessedEventStore eventStore,
     ITenantSetter tenantSetter,
+    TimeProvider timeProvider,
     ILogger<ContractsApprovalOutcomeConsumer> logger) : IdempotentConsumer<ApprovalOutcomeEvent>(eventStore, tenantSetter)
 {
     public override string ModuleCode => "contracts";
@@ -85,7 +86,7 @@ public sealed class ContractsApprovalOutcomeConsumer(
             return;
         }
 
-        var now = envelope.OccurredAt == default ? DateTimeOffset.UtcNow : envelope.OccurredAt;
+        var now = envelope.OccurredAt == default ? timeProvider.GetUtcNow() : envelope.OccurredAt;
 
         if (string.Equals(payload.Status, "approved", StringComparison.OrdinalIgnoreCase))
         {

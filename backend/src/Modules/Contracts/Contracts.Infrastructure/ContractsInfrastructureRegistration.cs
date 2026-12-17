@@ -25,6 +25,7 @@ public static class ContractsInfrastructureRegistration
         ArgumentNullException.ThrowIfNull(config);
 
         services.AddPersistenceInfrastructure();
+        services.TryAddSingleton(TimeProvider.System);
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IOutboxEventTypeRegistration, ContractsOutboxEventTypeRegistration>());

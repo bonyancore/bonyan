@@ -15,7 +15,6 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
-#pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("contracts")
                 .HasAnnotation("ProductVersion", "10.0.14")

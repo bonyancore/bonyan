@@ -17,7 +17,8 @@ public sealed class PaymentApplicationService(
     ContractsDbContext db,
     ITenantContext tenantContext,
     IProjectVisibilityService projectVisibility,
-    IContractsPlatformGateway platformGateway) : IPaymentApplicationService
+    IContractsPlatformGateway platformGateway,
+    TimeProvider timeProvider) : IPaymentApplicationService
 {
     public async Task<Result<IReadOnlyList<PaymentApplicationSummaryDto>>> ListAsync(
         Guid actorId,
@@ -225,7 +226,7 @@ public sealed class PaymentApplicationService(
         }
 
         var appId = Guid.CreateVersion7();
-        var now = DateTimeOffset.UtcNow;
+        var now = timeProvider.GetUtcNow();
 
         var isRelational = db.Database.IsRelational();
         await using var tx = isRelational
@@ -314,7 +315,7 @@ public sealed class PaymentApplicationService(
             request.SubmissionChannel,
             request.AcknowledgeOverBoq,
             actorId,
-            DateTimeOffset.UtcNow);
+            timeProvider.GetUtcNow());
 
         if (res.IsFailure)
         {
@@ -358,7 +359,7 @@ public sealed class PaymentApplicationService(
         var oldDeductions = app.Deductions.ToList();
         var (terms, advOut, retHeld, _) = ctxResult.Value;
         var res = app.ReplaceDeductions(
-            request.Deductions, terms, advOut, retHeld, actorId, DateTimeOffset.UtcNow);
+            request.Deductions, terms, advOut, retHeld, actorId, timeProvider.GetUtcNow());
 
         if (res.IsFailure)
         {
@@ -402,7 +403,7 @@ public sealed class PaymentApplicationService(
 
         var oldLines = app.Lines.ToList();
         var (terms, advOut, retHeld, pairs) = ctxResult.Value;
-        var res = app.Recalculate(terms, advOut, retHeld, pairs, actorId, DateTimeOffset.UtcNow);
+        var res = app.Recalculate(terms, advOut, retHeld, pairs, actorId, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
             return Result.Failure<PaymentApplicationDetailDto>(res.Error);
@@ -463,7 +464,7 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(ProjectAccessDeniedError());
         }
 
-        var res = app.RequestReview(actorId, DateTimeOffset.UtcNow);
+        var res = app.RequestReview(actorId, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
             return Result.Failure<PaymentApplicationDetailDto>(res.Error);
@@ -554,7 +555,7 @@ public sealed class PaymentApplicationService(
             }
         }
 
-        var res = app.ApproveReview(actorId, DateTimeOffset.UtcNow);
+        var res = app.ApproveReview(actorId, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
             return Result.Failure<PaymentApplicationDetailDto>(res.Error);
@@ -608,7 +609,7 @@ public sealed class PaymentApplicationService(
             }
         }
 
-        var res = app.RejectReview(actorId, request?.Comment, DateTimeOffset.UtcNow);
+        var res = app.RejectReview(actorId, request?.Comment, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
             return Result.Failure<PaymentApplicationDetailDto>(res.Error);
@@ -635,7 +636,7 @@ public sealed class PaymentApplicationService(
             return Result.Failure(AppNotFoundError());
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = timeProvider.GetUtcNow();
         var res = approved
             ? app.ApproveReview(actorId, now)
             : app.RejectReview(actorId, comment, now);
@@ -673,7 +674,7 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(ProjectAccessDeniedError());
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = timeProvider.GetUtcNow();
         var res = app.Submit(request.SubmissionChannel, request.ExpectedCertificationDate, actorId, now);
         if (res.IsFailure)
         {
@@ -714,7 +715,7 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(ProjectAccessDeniedError());
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = timeProvider.GetUtcNow();
         var res = app.ReturnFromClient(request.Reason, actorId, now);
         if (res.IsFailure)
         {
@@ -814,7 +815,7 @@ public sealed class PaymentApplicationService(
         }
 
         var (terms, advOut, retHeld, pairs) = ctxResult.Value;
-        var now = DateTimeOffset.UtcNow;
+        var now = timeProvider.GetUtcNow();
         var revRes = app.CreateRevision(terms, advOut, retHeld, pairs, actorId, now);
         if (revRes.IsFailure)
         {
@@ -856,7 +857,7 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(ProjectAccessDeniedError());
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = timeProvider.GetUtcNow();
         var res = app.Cancel(actorId, now);
         if (res.IsFailure)
         {
@@ -910,7 +911,7 @@ public sealed class PaymentApplicationService(
             ?? contract?.Versions.OrderByDescending(v => v.Version).FirstOrDefault();
 
         var paymentTermsDays = terms?.PaymentTermsDays ?? 30;
-        var now = DateTimeOffset.UtcNow;
+        var now = timeProvider.GetUtcNow();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var dbConn = db.Database.GetDbConnection();

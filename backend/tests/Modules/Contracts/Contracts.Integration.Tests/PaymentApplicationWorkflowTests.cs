@@ -119,7 +119,7 @@ public sealed class PaymentApplicationWorkflowTests : IAsyncLifetime
         var preparerId = Guid.NewGuid();
         var approverId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
-        var now = DateTimeOffset.UtcNow;
+        var now = new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
         // Seed Tenant & Users in platform for FK/approval policy matching
         await SeedPlatformTenantAndApprovalPolicyAsync(tenantA, projectId, preparerId, approverId);
@@ -192,8 +192,8 @@ public sealed class PaymentApplicationWorkflowTests : IAsyncLifetime
 
         var gateway = CreatePlatformGateway(tenantA, approverId);
         var visibility = new AllowAllProjectVisibility();
-        var msService = new MeasurementService(dbA, new FixedTenantContext(tenantA), visibility, gateway);
-        var paService = new PaymentApplicationService(dbA, new FixedTenantContext(tenantA), visibility, gateway);
+        var msService = new MeasurementService(dbA, new FixedTenantContext(tenantA), visibility, gateway, TimeProvider.System);
+        var paService = new PaymentApplicationService(dbA, new FixedTenantContext(tenantA), visibility, gateway, TimeProvider.System);
 
         // 3. Create & verify Measurement Sheet (period 1) - verifies SuggestedQty == 40 from ExecutedQuantityFacts
         var sheetRes = await msService.CreateAsync(contract.Id, preparerId, new CreateMeasurementSheetRequest(new DateOnly(2026, 12, 31)));

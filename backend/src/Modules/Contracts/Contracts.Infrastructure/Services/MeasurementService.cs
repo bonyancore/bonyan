@@ -17,7 +17,8 @@ public sealed class MeasurementService(
     ContractsDbContext db,
     ITenantContext tenantContext,
     IProjectVisibilityService projectVisibility,
-    IContractsPlatformGateway platformGateway) : IMeasurementService
+    IContractsPlatformGateway platformGateway,
+    TimeProvider timeProvider) : IMeasurementService
 {
     public async Task<Result<IReadOnlyList<MeasurementSheetDto>>> ListByContractAsync(
         Guid actorId,
@@ -164,7 +165,7 @@ public sealed class MeasurementService(
             ?? new Dictionary<Guid, decimal>();
 
         var sheetId = Guid.CreateVersion7();
-        var now = DateTimeOffset.UtcNow;
+        var now = timeProvider.GetUtcNow();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         var dbConn = db.Database.GetDbConnection();
@@ -329,7 +330,7 @@ public sealed class MeasurementService(
             request.Notes,
             boqQty,
             actorId,
-            DateTimeOffset.UtcNow);
+            timeProvider.GetUtcNow());
 
         if (res.IsFailure)
         {
@@ -381,7 +382,7 @@ public sealed class MeasurementService(
         var boqLookup = contract.BoqItems.ToDictionary(b => b.Id);
         var boqQtyLookup = contract.BoqItems.ToDictionary(b => b.Id, b => b.CurrentQty);
 
-        var res = sheet.ApplySuggestions(request?.LineIds, boqQtyLookup, actorId, DateTimeOffset.UtcNow);
+        var res = sheet.ApplySuggestions(request?.LineIds, boqQtyLookup, actorId, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
             return Result.Failure<IReadOnlyList<MeasurementLineDto>>(res.Error);
@@ -434,7 +435,7 @@ public sealed class MeasurementService(
             return Result.Failure<MeasurementLineDto>(ProjectAccessDeniedError());
         }
 
-        var res = sheet.VerifyLine(lineId, actorId, DateTimeOffset.UtcNow);
+        var res = sheet.VerifyLine(lineId, actorId, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
             return Result.Failure<MeasurementLineDto>(res.Error);
@@ -487,7 +488,7 @@ public sealed class MeasurementService(
             ? request.VerifiedLineIds
             : sheet.Lines.Where(l => l.CurrentQty > 0m).Select(l => l.Id).ToArray();
 
-        var res = sheet.Verify(verifiedIds, actorId, DateTimeOffset.UtcNow);
+        var res = sheet.Verify(verifiedIds, actorId, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
             return Result.Failure<MeasurementSheetDto>(res.Error);
@@ -546,7 +547,7 @@ public sealed class MeasurementService(
                 ct)
             .ConfigureAwait(false);
 
-        var res = sheet.Reopen(isReferenced, actorId, DateTimeOffset.UtcNow);
+        var res = sheet.Reopen(isReferenced, actorId, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
             return Result.Failure<MeasurementSheetDto>(res.Error);

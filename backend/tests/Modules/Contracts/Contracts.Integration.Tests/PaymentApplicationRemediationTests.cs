@@ -177,6 +177,7 @@ public sealed class PaymentApplicationRemediationTests
         var consumer = new ContractsApprovalOutcomeConsumer(
             new ThrowingOrDummyEventStore(),
             new DummyTenantSetter(),
+            TimeProvider.System,
             NullLogger<ContractsApprovalOutcomeConsumer>.Instance);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => consumer.HandleAsync(envelope, CancellationToken.None));
@@ -500,7 +501,7 @@ public sealed class PaymentApplicationRemediationTests
             Task.FromResult(true);
 
         public Task<EntitlementSnapshotDto> GetSnapshotAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new EntitlementSnapshotDto(tenantId, "enterprise", 1, DateOnly.FromDateTime(DateTime.UtcNow), [], []));
+            Task.FromResult(new EntitlementSnapshotDto(tenantId, "enterprise", 1, new DateOnly(2026, 12, 17), [], []));
 
         public Task<LimitCheckResultDto> CheckLimitAsync(Guid tenantId, string metric, decimal currentUsage, CancellationToken cancellationToken = default) =>
             Task.FromResult(new LimitCheckResultDto(metric, currentUsage, null, LimitCheckStatus.Allowed, 0m));
