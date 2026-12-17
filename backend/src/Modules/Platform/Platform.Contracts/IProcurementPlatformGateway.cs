@@ -13,12 +13,16 @@ public static class ProcurementApprovalRecordTypes
     public const string PurchaseRequest = "procurement.purchase_request";
     public const string PurchaseOrder = "procurement.purchase_order";
     public const string PaymentBatch = "procurement.payment_batch";
+    public const string GoodsReceipt = "procurement.goods_receipt";
+    public const string SupplierInvoice = "procurement.supplier_invoice";
+    public const string Rfq = "procurement.rfq";
+    public const string Quotation = "procurement.quotation";
 
     public const string PurchaseOrderSeries = "PO";
     public const string PaymentBatchSeries = "PAY";
 
     public static IReadOnlyCollection<string> All { get; } =
-        [PurchaseRequest, PurchaseOrder, PaymentBatch];
+        [PurchaseRequest, PurchaseOrder, PaymentBatch, GoodsReceipt, SupplierInvoice, Rfq, Quotation];
 
     public static bool IsKnown(string? recordType) =>
         recordType is not null && All.Contains(recordType, StringComparer.Ordinal);

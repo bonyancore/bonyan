@@ -54,8 +54,8 @@ internal sealed class GoodsReceiptPostedCostConsumer(
         {
             drafts.Add(new LedgerEntryDraft(
                 p.ProjectId,
-                WorkPackageId: null,
-                CostCodeId: null,
+                poInfo?.WorkPackageId,
+                poInfo?.CostCodeId,
                 CostCategory: null,
                 CostMeasure.Accrued,
                 EntryKind.Accrual,
@@ -73,8 +73,8 @@ internal sealed class GoodsReceiptPostedCostConsumer(
 
             drafts.Add(new LedgerEntryDraft(
                 p.ProjectId,
-                WorkPackageId: null,
-                CostCodeId: null,
+                poInfo?.WorkPackageId,
+                poInfo?.CostCodeId,
                 CostCategory: null,
                 CostMeasure.Committed,
                 EntryKind.CommitmentConsumed,

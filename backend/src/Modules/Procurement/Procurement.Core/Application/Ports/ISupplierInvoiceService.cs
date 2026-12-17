@@ -17,5 +17,7 @@ public interface ISupplierInvoiceService
     Task<Result<SupplierInvoiceDetails>> RejectAsync(Guid id, Guid actorId, SupplierInvoiceReasonRequest request, CancellationToken ct = default);
     Task<Result<SupplierInvoiceDetails>> CancelAsync(Guid id, Guid actorId, SupplierInvoiceReasonRequest request, CancellationToken ct = default);
     Task<Result<SupplierInvoiceDetails>> SubmitAsync(Guid id, Guid actorId, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceDetails>> ApplyApprovalOutcomeAsync(Guid id, Guid approvalInstanceId, bool approved,
+        Guid actorId, string? reason, CancellationToken ct = default);
     Task<Result<SupplierInvoiceDetails>> PostAsync(Guid id, Guid actorId, CancellationToken ct = default);
 }

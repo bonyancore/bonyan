@@ -45,8 +45,8 @@ internal sealed class SupplierInvoiceMatchedCostConsumer(
 
             drafts.Add(new LedgerEntryDraft(
                 p.ProjectId,
-                WorkPackageId: null,
-                CostCodeId: null,
+                withoutReceipt ? null : poInfo?.WorkPackageId,
+                withoutReceipt ? null : poInfo?.CostCodeId,
                 CostCategory: null,
                 CostMeasure.Invoiced,
                 EntryKind.Invoice,
