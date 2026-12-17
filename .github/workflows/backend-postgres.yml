@@ -2,7 +2,7 @@ name: backend-postgres
 
 # Backend PostgreSQL CI
 
-Proves that migrations apply to an empty database and SQL composed at runtime is valid on the real engine.
+# Proves that migrations apply to an empty database and SQL composed at runtime is valid on the real engine.
 on:
   pull_request:
     paths:
