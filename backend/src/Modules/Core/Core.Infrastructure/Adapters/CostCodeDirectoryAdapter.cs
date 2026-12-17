@@ -69,4 +69,61 @@ internal sealed class CostCodeDirectoryAdapter(CoreDbContext db) : ICostCodeDire
             .AnyAsync(c => c.Id == costCodeId && c.IsActive && c.IsPostable, ct)
             .ConfigureAwait(false);
     }
+
+    public async Task<CostCodeInfo?> GetAsync(Guid costCodeId, CancellationToken ct = default)
+    {
+        if (costCodeId == Guid.Empty) return null;
+        return await db.CostCodes
+            .AsNoTracking()
+            .Where(c => c.Id == costCodeId)
+            .Select(c => new CostCodeInfo(c.Id, c.Code, c.Category, c.DefaultUnitCode))
+            .SingleOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<CostCodeInfo?> ResolveAsync(string code, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return null;
+        var normalized = code.Trim().ToUpperInvariant();
+        return await db.CostCodes
+            .AsNoTracking()
+            .Where(c => c.Code == normalized)
+            .Select(c => new CostCodeInfo(c.Id, c.Code, c.Category, c.DefaultUnitCode))
+            .SingleOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<bool> AllowedForWorkPackageAsync(Guid workPackageId, Guid costCodeId, CancellationToken ct = default)
+    {
+        if (workPackageId == Guid.Empty || costCodeId == Guid.Empty) return false;
+
+        var wp = await db.WorkPackages
+            .AsNoTracking()
+            .Where(w => w.Id == workPackageId)
+            .Select(w => new { w.TradeId })
+            .SingleOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+        if (wp is null) return false;
+
+        var costCode = await db.CostCodes
+            .AsNoTracking()
+            .Where(c => c.Id == costCodeId && c.IsActive && c.IsPostable)
+            .Select(c => new { c.TradeId })
+            .SingleOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+        if (costCode is null) return false;
+
+        var hasLinks = await db.WorkPackageCostCodes
+            .AnyAsync(l => l.WorkPackageId == workPackageId, ct)
+            .ConfigureAwait(false);
+
+        if (hasLinks)
+        {
+            return await db.WorkPackageCostCodes
+                .AnyAsync(l => l.WorkPackageId == workPackageId && l.CostCodeId == costCodeId, ct)
+                .ConfigureAwait(false);
+        }
+
+        return costCode.TradeId is null || costCode.TradeId == wp.TradeId;
+    }
 }

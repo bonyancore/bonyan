@@ -16,6 +16,15 @@ public interface ICostCodeDirectory
 
     /// <summary>True when the code exists, is active and is postable for the current tenant.</summary>
     Task<bool> IsPostableAsync(Guid costCodeId, CancellationToken ct = default);
+
+    /// <summary>Gets a cost code by id, or null if not found.</summary>
+    Task<CostCodeInfo?> GetAsync(Guid costCodeId, CancellationToken ct = default);
+
+    /// <summary>Resolves a cost code by its normalized code string, or null if not found.</summary>
+    Task<CostCodeInfo?> ResolveAsync(string code, CancellationToken ct = default);
+
+    /// <summary>True when the cost code is active, postable, and allowed for the given work package (BR-COR-21).</summary>
+    Task<bool> AllowedForWorkPackageAsync(Guid workPackageId, Guid costCodeId, CancellationToken ct = default);
 }
 
 /// <summary>The cost code facts other modules need when they post against it.</summary>
