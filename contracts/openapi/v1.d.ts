@@ -197,6 +197,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/core/projects/{projectId}/work-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListProjectWorkPackages"];
+        put?: never;
+        post: operations["CreateProjectWorkPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/core/materials:import": {
         parameters: {
             query?: never;
@@ -277,26 +293,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/platform/outbox/dead/{id}/discard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Discard a dead-lettered outbox event
-         * @description Resolves the dead letter without redelivery. The note is mandatory. Requires platform.outbox.manage.
-         */
-        post: operations["DiscardDeadOutboxMessage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/platform/outbox/dead/replay-batch": {
         parameters: {
             query?: never;
@@ -311,6 +307,26 @@ export interface paths {
          * @description Atomically replays open dead letters in one transaction; already-resolved or missing ids are skipped idempotently. Requires platform.outbox.manage.
          */
         post: operations["ReplayBatchDeadOutboxMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/outbox/dead/{id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a dead-lettered outbox event
+         * @description Resolves the dead letter without redelivery. The note is mandatory. Requires platform.outbox.manage.
+         */
+        post: operations["DiscardDeadOutboxMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -461,6 +477,26 @@ export interface paths {
          * @description Requires platform.approval.view_all.
          */
         get: operations["GetApprovalInstance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/approvals/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pending approval instances assigned to the current user
+         * @description Requires platform.approval.decide.
+         */
+        get: operations["ListApprovalInbox"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1420,7 +1456,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List purchase requests for a project
+         * @description Supports status, priority, date, search and pagination filters. Estimated prices returned only with procurement.price.view.
+         */
+        get: operations["ListPurchaseRequests"];
         put?: never;
         /**
          * Create a manual purchase request draft
@@ -1450,7 +1490,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update a draft purchase request
+         * @description Replaces header fields and lines of a draft request. Requires procurement.purchase_request.create.
+         */
+        patch: operations["UpdatePurchaseRequest"];
         trace?: never;
     };
     "/api/v1/procurement/purchase-requests/{id}/submit": {
@@ -4216,7 +4260,7 @@ export interface paths {
         put?: never;
         /**
          * Add a material alias
-         * @description Adds an alternative name; a normalised alias must be unique per supplier scope (BR-COR-35). Requires core.material.create.
+         * @description Adds an alternative name; a normalised alias must be unique per supplier scope (BR-COR-35). Requires core.material.manage.
          */
         post: operations["AddMaterialAlias"];
         delete?: never;
@@ -4245,6 +4289,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cost/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a project's budget versions
+         * @description Returns every budget version of one project, newest version first. Requires cost.budget.view. Amount fields are omitted unless the caller also holds cost.budget.view_amounts.
+         */
+        get: operations["ListBudgets"];
+        put?: never;
+        /**
+         * Create a budget draft
+         * @description Starts version 1 of a project budget. One draft per project is enforced by a partial unique index. Requires cost.budget.create.
+         */
+        post: operations["CreateBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cost/budgets/{id}": {
         parameters: {
             query?: never;
@@ -4259,26 +4327,6 @@ export interface paths {
         get: operations["GetBudget"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cost/budgets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create a budget draft
-         * @description Starts version 1 of a project budget. One draft per project is enforced by a partial unique index. Requires cost.budget.create.
-         */
-        post: operations["CreateBudget"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4549,6 +4597,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cost/ledger/manual-accruals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a manual accrual entry
+         * @description Posts a manual accrual into the cost ledger with mandatory reason. Requires cost.period.prepare.
+         */
+        post: operations["CreateManualAccrual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost/ledger/{id}/reclassify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reclassify a cost ledger entry (BR-CST-15)
+         * @description Reverses the existing cost entry and posts a new reclass entry with updated work package / cost code in one transaction, preserving append-only ledger integrity. Requires cost.period.prepare.
+         */
+        post: operations["ReclassifyCostEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost/posting-suspense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List parked posting suspense entries
+         * @description Returns closed-period postings parked in cost.posting_suspense for review. Requires cost.ledger.view.
+         */
+        get: operations["ListPostingSuspense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost/posting-suspense/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay a parked posting suspense entry
+         * @description Posts a parked suspense entry either into the next open period (roll_forward) or into its reopened original period (reopened_period) and removes it from suspense. Requires cost.period.prepare.
+         */
+        post: operations["ReplayPostingSuspense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cost/earned-value": {
         parameters: {
             query?: never;
@@ -4729,6 +4857,54 @@ export interface paths {
         patch: operations["MarkPayablePaid"];
         trace?: never;
     };
+    "/api/v1/cash/payables/{id}/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ProposePayablePlan"];
+        trace?: never;
+    };
+    "/api/v1/cash/payables/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PlanPayable"];
+        trace?: never;
+    };
+    "/api/v1/cash/payables/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPayablePlanHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cash/forecast": {
         parameters: {
             query?: never;
@@ -4754,6 +4930,22 @@ export interface paths {
         };
         get: operations["GetConsolidatedCashForecast"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/forecast/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetForecastSettings"];
+        put: operations["UpdateForecastSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5307,6 +5499,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reporting/projects/{projectId}/kpi-trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weekly KPI history for the dashboard sparklines */
+        get: operations["GetProjectKpiTrends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reporting/projects/{projectId}/trade-scorecard": {
         parameters: {
             query?: never;
@@ -5559,6 +5768,694 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List client contracts visible to the caller */
+        get: operations["ListContracts"];
+        put?: never;
+        /** Create a draft client contract */
+        post: operations["CreateContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a client contract with versions */
+        get: operations["GetContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update draft client contract header */
+        patch: operations["UpdateContractHeader"];
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List versions of a client contract */
+        get: operations["ListContractVersions"];
+        put?: never;
+        /** Create a draft amendment version on a signed/active contract */
+        post: operations["StartContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update draft commercial terms version */
+        put: operations["UpdateContractVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign a draft client contract */
+        post: operations["SignContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/versions/{versionId}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign a draft contract amendment version and promote it to current */
+        post: operations["SignContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a signed contract (signed -> active) */
+        post: operations["StartContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume a suspended contract (suspended -> active) */
+        post: operations["ResumeContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend an active contract */
+        post: operations["SuspendContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an active contract completed */
+        post: operations["CompleteContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/terminate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Terminate a contract */
+        post: operations["TerminateContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a completed or terminated contract */
+        post: operations["CloseContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/boq-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List BOQ items for a contract (flat or tree) */
+        get: operations["ListContractBoq"];
+        put?: never;
+        /** Create a BOQ group or leaf item on a draft contract */
+        post: operations["CreateBoqItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/boq-mapping-gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List BOQ items missing work-package mappings and project work packages without BOQ */
+        get: operations["GetContractBoqMappingGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/boq-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete a BOQ item on a draft contract */
+        delete: operations["DeleteBoqItem"];
+        options?: never;
+        head?: never;
+        /** Update a BOQ item on a draft contract */
+        patch: operations["UpdateBoqItem"];
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/boq-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload an Excel/CSV BOQ file for 3-step import */
+        post: operations["UploadBoqImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/boq-imports/{batchId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview parsed BOQ import rows, hierarchy, and validation issues */
+        get: operations["PreviewBoqImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/boq-imports/{batchId}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commit a validated BOQ import batch into the draft contract */
+        post: operations["CommitBoqImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/measurement-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List measurement sheets for a contract */
+        get: operations["ListMeasurementSheets"];
+        put?: never;
+        /** Create a measurement sheet for a contract period */
+        post: operations["CreateMeasurementSheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/measurement-sheets/{sheetId}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List measurement lines for a measurement sheet */
+        get: operations["ListMeasurementSheetLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/measurement-sheets/{sheetId}/lines/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update current quantity or negative correction on a measurement sheet line */
+        patch: operations["UpdateMeasurementSheetLine"];
+        trace?: never;
+    };
+    "/api/v1/measurement-sheets/{sheetId}/apply-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy suggested verified quantities into unedited measurement lines */
+        post: operations["ApplyMeasurementSuggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/measurement-sheets/{sheetId}/lines/{lineId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Site-verify a single measurement sheet line against verified executed-quantity facts */
+        post: operations["VerifyMeasurementSheetLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/measurement-sheets/{sheetId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a draft measurement sheet */
+        post: operations["VerifyMeasurementSheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/measurement-sheets/{sheetId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen a verified measurement sheet back to draft */
+        post: operations["ReopenMeasurementSheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/payment-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List payment applications for a contract */
+        get: operations["ListContractPaymentApplications"];
+        put?: never;
+        /** Create a draft payment application from a verified measurement sheet */
+        post: operations["CreatePaymentApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List payment applications across accessible projects */
+        get: operations["ListPaymentApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get payment application detail */
+        get: operations["GetPaymentApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update draft payment application header fields */
+        patch: operations["UpdatePaymentApplicationHeader"];
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/deductions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace deductions and recalculate a draft payment application */
+        put: operations["ReplacePaymentApplicationDeductions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/recalculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recalculate a draft payment application from current sheet & terms */
+        post: operations["RecalculatePaymentApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check whether a payment application is ready for review/submission */
+        get: operations["CheckPaymentApplicationReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/request-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a draft payment application for internal approval review */
+        post: operations["RequestPaymentApplicationReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/approve-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve internal review of a pending_review payment application */
+        post: operations["ApprovePaymentApplicationReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/reject-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject internal review of a pending_review payment application back to draft */
+        post: operations["RejectPaymentApplicationReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a reviewed payment application to the client */
+        post: operations["SubmitPaymentApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record client return of a submitted payment application */
+        post: operations["ReturnPaymentApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a new draft revision of a returned payment application */
+        post: operations["RevisePaymentApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft, pending_review, or reviewed payment application */
+        post: operations["CancelPaymentApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-applications/{applicationId}/record-certification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record client certification and variances for a submitted payment application */
+        post: operations["RecordPaymentCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificates/{certificateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a recorded payment certificate and its itemized differences */
+        get: operations["GetPaymentCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5665,6 +6562,9 @@ export interface components {
         };
         AddRoleRequest: {
             role: string;
+        };
+        ApplySuggestionsRequest: {
+            lineIds?: null | string[];
         };
         ApplyTemplateOptions: {
             /** @default false */
@@ -5784,6 +6684,12 @@ export interface components {
             reasonCode: string;
             reason?: null | string;
         };
+        BoqImportMappingOverride: {
+            /** Format: uuid */
+            boqItemId: string;
+            /** Format: uuid */
+            workPackageId: string;
+        };
         BudgetLineInput: {
             /** Format: uuid */
             workPackageId: string;
@@ -5811,6 +6717,9 @@ export interface components {
         };
         BulkCreateWorkPackagesRequest: {
             items: components["schemas"]["CreateWorkPackageRequest"][];
+        };
+        CancelPaymentApplicationRequest: {
+            reason?: null | string;
         };
         CancelPaymentBatchRequest: {
             reason: string;
@@ -5864,6 +6773,19 @@ export interface components {
             fileId: null | string;
             lines: components["schemas"]["CaptureQuoteLineRequest"][];
         };
+        CertificateDifferenceInput: {
+            scope: string;
+            /** Format: uuid */
+            applicationLineId: null | string;
+            /** Format: double */
+            submittedAmount: number | string;
+            /** Format: double */
+            certifiedAmount: number | string;
+            reasonCode: string;
+            explanation?: null | string;
+            /** @default disputed */
+            disputeStatus: string;
+        };
         ChangeSupplierStatus: {
             status: string;
             reason?: null | string;
@@ -5879,6 +6801,11 @@ export interface components {
             reason?: null | string;
             /** @default false */
             override: boolean;
+        };
+        CommitBoqImportRequest: {
+            /** @default false */
+            skipErrors: boolean;
+            mappings?: null | components["schemas"]["BoqImportMappingOverride"][];
         };
         ConfigureWorkPackageStagesInput: {
             stages: components["schemas"]["WorkPackageStageInput"][];
@@ -5899,6 +6826,9 @@ export interface components {
             quantity: number | string;
             /** Format: date */
             neededByDate: string;
+        };
+        ContractActionRequest: {
+            reason?: null | string;
         };
         ConvertRequest: {
             /** Format: double */
@@ -5979,6 +6909,28 @@ export interface components {
             changeReason?: null | string;
             reasonCategory?: null | string;
         };
+        CreateBoqItemRequest: {
+            itemNo: string;
+            kind: string;
+            descriptionAr: null | string;
+            descriptionEn: null | string;
+            unitCode: null | string;
+            /** Format: double */
+            originalQty: number | string;
+            /** Format: double */
+            originalRate: number | string;
+            /** Format: uuid */
+            parentId?: null | string;
+            /** Format: uuid */
+            workPackageId?: null | string;
+            /** Format: uuid */
+            costCodeId?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            sortOrder: number | string;
+        };
         CreateBudgetRequest: {
             /** Format: uuid */
             projectId: string;
@@ -6013,6 +6965,76 @@ export interface components {
             /** @default ar */
             language: string;
         };
+        CreateContractRequest: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            clientPartyId: string;
+            title: string;
+            contractType: string;
+            currency: string;
+            version: components["schemas"]["CreateContractVersionTermsRequest"];
+            externalRef?: null | string;
+        };
+        CreateContractVersionTermsRequest: {
+            /** Format: double */
+            contractValue: number | string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            completionDate: string;
+            /**
+             * Format: int32
+             * @default 12
+             */
+            defectsLiabilityMonths: number | string;
+            /**
+             * Format: int32
+             * @default 30
+             */
+            paymentTermsDays: number | string;
+            /** Format: int32 */
+            applicationCycleDay?: null | number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            advancePct: number | string;
+            /**
+             * Format: double
+             * @default 10
+             */
+            advanceRecoveryPct: number | string;
+            /**
+             * Format: double
+             * @default 5
+             */
+            retentionPct: number | string;
+            /** Format: double */
+            retentionCapPct?: null | number | string;
+            /** Format: uuid */
+            vatTaxCodeId?: string;
+            /**
+             * Format: double
+             * @default 14
+             */
+            vatRatePct: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            certificateRoundingScale: number | string;
+            /** Format: double */
+            latePenaltyPctPerWeek?: null | number | string;
+            /** Format: double */
+            latePenaltyCapPct?: null | number | string;
+            /**
+             * Format: double
+             * @default 10
+             */
+            voCumulativeAlertPct: number | string;
+            termsJson?: null | string;
+        };
         CreateCostCodeRequest: {
             code: string;
             nameAr: string;
@@ -6032,6 +7054,16 @@ export interface components {
             projectId: string;
             /** Format: date */
             reportDate: string;
+        };
+        CreateDeductionItemRequest: {
+            deductionType: string;
+            description: string;
+            /** Format: double */
+            amount: number | string;
+            /** Format: uuid */
+            referenceDocumentId?: null | string;
+            /** Format: uuid */
+            taxCodeId?: null | string;
         };
         CreateDependencyRequest: {
             /** Format: uuid */
@@ -6130,6 +7162,10 @@ export interface components {
             /** Format: int32 */
             validityDaysOverride?: null | number | string;
         };
+        CreateMeasurementSheetRequest: {
+            /** Format: date */
+            periodEnd: string;
+        };
         CreatePartyRequest: {
             partyKind: string;
             countryCode: string;
@@ -6147,6 +7183,14 @@ export interface components {
             /** Format: int32 */
             paymentTermsDays?: null | number | string;
             notes?: null | string;
+        };
+        CreatePaymentApplicationRequest: {
+            /** Format: uuid */
+            measurementSheetId: string;
+            /** @default false */
+            skipSequence: boolean;
+            skipSequenceReason?: null | string;
+            deductions?: null | components["schemas"]["CreateDeductionItemRequest"][];
         };
         CreatePaymentBatchRequest: {
             /** Format: uuid */
@@ -6584,6 +7628,8 @@ export interface components {
             takenAt?: null | string;
             gpsJson?: null | string;
         };
+        /** Format: binary */
+        IFormFile: string;
         InviteProjectAssignmentInput: {
             /** Format: uuid */
             projectId: string;
@@ -6606,10 +7652,38 @@ export interface components {
             roleCodes?: null | string[];
             projects?: null | components["schemas"]["InviteProjectAssignmentInput"][];
         };
+        KpiTrendsDto: {
+            /** Format: uuid */
+            projectId: string;
+            asOfDates: string[];
+            series: components["schemas"]["KpiTrendSeriesDto"];
+        };
+        KpiTrendSeriesDto: {
+            committed: (number | string)[];
+            paid: (number | string)[];
+            approvals: (number | string)[];
+        };
         LoginRequest: {
             email: string;
             password: string;
             mfaCode?: null | string;
+        };
+        ManualAccrualRequest: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            /** Format: uuid */
+            costCodeId: null | string;
+            /** Format: double */
+            amount: number | string;
+            currency: string;
+            /** Format: double */
+            fxRate: null | number | string;
+            /** Format: date */
+            postingDate: string;
+            reason: string;
+            postingKey?: null | string;
         };
         MarkPaidRequest: {
             /** Format: date */
@@ -6689,6 +7763,19 @@ export interface components {
             asOf: string;
             /** Format: double */
             plannedPct: null | number | string;
+        };
+        PlanPayableRequest: {
+            /** Format: int32 */
+            priority?: null | number | string;
+            /** Format: date */
+            plannedPayDate?: null | string;
+            plannedPayReason?: null | string;
+            /** Format: date */
+            proposedPayDate?: null | string;
+            /** @default false */
+            confirm: boolean;
+            /** @default false */
+            reject: boolean;
         };
         PostGoodsReceiptRequest: {
             acceptOverReason: null | string;
@@ -6803,6 +7890,41 @@ export interface components {
              */
             otherChargesAmount: number | string;
         };
+        ReclassifyEntryRequest: {
+            /** Format: uuid */
+            targetWorkPackageId: null | string;
+            /** Format: uuid */
+            targetCostCodeId: null | string;
+            reason: string;
+        };
+        RecordCertificationRequest: {
+            /** Format: date */
+            certifiedDate: string;
+            /** Format: date */
+            receivedDate: string;
+            /** Format: double */
+            certifiedWorkTotal: number | string;
+            /** Format: double */
+            certifiedVariationTotal: number | string;
+            /** Format: double */
+            certifiedGross: number | string;
+            /** Format: double */
+            certifiedAdvanceRecovery: number | string;
+            /** Format: double */
+            certifiedRetention: number | string;
+            /** Format: double */
+            certifiedDeductions: number | string;
+            /** Format: double */
+            certifiedNet: number | string;
+            /** Format: double */
+            certifiedVat: number | string;
+            /** Format: double */
+            certifiedPayable: number | string;
+            externalRef?: null | string;
+            /** Format: uuid */
+            certifiedPdfFileId?: null | string;
+            differences?: null | components["schemas"]["CertificateDifferenceInput"][];
+        };
         RecordDocumentDecisionRequest: {
             decisionCode: string;
             note: null | string;
@@ -6864,20 +7986,35 @@ export interface components {
             /** Format: date-time */
             deadlineAt: string;
         };
+        ReplaceDeductionsRequest: {
+            deductions: components["schemas"]["CreateDeductionItemRequest"][];
+        };
         ReplaceTemplateItemsRequest: {
             items: components["schemas"]["TemplateItemInput"][];
-        };
-        ReplayDeadOutboxRequest: {
-            reason: string;
         };
         ReplayBatchDeadOutboxRequest: {
             ids: string[];
             reason: string;
         };
+        ReplayDeadOutboxRequest: {
+            reason: string;
+        };
+        ReplaySuspenseRequest: {
+            /** @default roll_forward */
+            mode: string;
+            /** Format: uuid */
+            targetPeriodId?: null | string;
+        };
         RequestPartyBlockRequest: {
             reason: string;
             reasonCode?: null | string;
             scope?: null | string;
+        };
+        RequestReviewRequest: {
+            note?: null | string;
+        };
+        ReturnPaymentApplicationRequest: {
+            reason: string;
         };
         ReverseGoodsReceiptRequest: {
             reason: string;
@@ -6887,6 +8024,12 @@ export interface components {
         };
         ReviewDailyReportRequest: {
             note: null | string;
+        };
+        ReviewDecisionRequest: {
+            comment?: null | string;
+        };
+        RevisePaymentApplicationRequest: {
+            reason?: null | string;
         };
         RoleLimitInput: {
             recordType: string;
@@ -6938,6 +8081,13 @@ export interface components {
             /** Format: uuid */
             defaultCostCodeId?: null | string;
         };
+        SignContractRequest: {
+            /** Format: date */
+            signedDate: string;
+            /** @default false */
+            boqMismatchAcknowledged: boolean;
+            boqMismatchReason?: null | string;
+        };
         SiteRequestDecisionInput: {
             reason: string;
         };
@@ -6968,6 +8118,16 @@ export interface components {
             stageId: string;
             /** Format: double */
             pctDone: number | string;
+        };
+        StartAmendmentRequest: {
+            changeReason: string;
+            /** Format: uuid */
+            fromVersionId?: null | string;
+        };
+        SubmitPaymentApplicationRequest: {
+            submissionChannel: string;
+            /** Format: date */
+            expectedCertificationDate?: null | string;
         };
         SupplierInvoiceReasonRequest: {
             reason: string;
@@ -7012,18 +8172,18 @@ export interface components {
             workPackageId: string;
             code: null | string;
             nameAr: null | string;
-            /** Format: uuid */
-            zoneId: null | string;
-            zoneCode: null | string;
-            zoneName: null | string;
-            defaultUnitCode: null | string;
             status: string;
             statusReasons: string[];
             /** Format: double */
             plannedPct: null | number | string;
             /** Format: double */
             actualPct: null | number | string;
-            cost: null | components["schemas"]["TradeCostDto"];
+            /** Format: uuid */
+            zoneId?: null | string;
+            zoneCode?: null | string;
+            zoneName?: null | string;
+            defaultUnitCode?: null | string;
+            cost?: null | components["schemas"]["TradeCostDto"];
         };
         UnblockPartyRequest: {
             reason: string;
@@ -7050,6 +8210,26 @@ export interface components {
             /** Format: uuid */
             responsibleUserId: null | string;
         };
+        UpdateBoqItemRequest: {
+            descriptionAr: null | string;
+            descriptionEn: null | string;
+            unitCode: null | string;
+            /** Format: double */
+            originalQty: number | string;
+            /** Format: double */
+            originalRate: number | string;
+            /** Format: uuid */
+            parentId?: null | string;
+            /** Format: uuid */
+            workPackageId?: null | string;
+            /** Format: uuid */
+            costCodeId?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            sortOrder: number | string;
+        };
         UpdateCategoryAttributeRequest: {
             nameAr: string;
             nameEn: string;
@@ -7074,6 +8254,45 @@ export interface components {
             whatsappPhone?: null | string;
             language?: null | string;
         };
+        UpdateContractHeaderRequest: {
+            title: string;
+            externalRef?: null | string;
+        };
+        UpdateContractVersionRequest: {
+            /** Format: double */
+            contractValue: number | string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            completionDate: string;
+            /** Format: int32 */
+            defectsLiabilityMonths: number | string;
+            /** Format: int32 */
+            paymentTermsDays: number | string;
+            /** Format: int32 */
+            applicationCycleDay: null | number | string;
+            /** Format: double */
+            advancePct: number | string;
+            /** Format: double */
+            advanceRecoveryPct: number | string;
+            /** Format: double */
+            retentionPct: number | string;
+            /** Format: double */
+            retentionCapPct: null | number | string;
+            /** Format: uuid */
+            vatTaxCodeId: string;
+            /** Format: double */
+            vatRatePct: number | string;
+            /** Format: int32 */
+            certificateRoundingScale: number | string;
+            /** Format: double */
+            latePenaltyPctPerWeek: null | number | string;
+            /** Format: double */
+            latePenaltyCapPct: null | number | string;
+            /** Format: double */
+            voCumulativeAlertPct: number | string;
+            termsJson?: null | string;
+        };
         UpdateCostCodeRequest: {
             nameAr: string;
             nameEn: string;
@@ -7081,6 +8300,13 @@ export interface components {
             sortOrder: number | string;
             category?: null | string;
             defaultUnitCode?: null | string;
+        };
+        UpdateForecastSettingsRequest: {
+            /** Format: double */
+            openingBalanceAmount: number | string;
+            currency?: null | string;
+            /** Format: date */
+            openingBalanceDate?: null | string;
         };
         UpdateGoodsReceiptRequest: {
             /** Format: date */
@@ -7124,6 +8350,14 @@ export interface components {
             /** Format: int32 */
             validityDaysOverride?: null | number | string;
         };
+        UpdateMeasurementLineRequest: {
+            /** Format: double */
+            currentQty: number | string;
+            /** @default false */
+            isCorrection: boolean;
+            correctionReason?: null | string;
+            notes?: null | string;
+        };
         UpdateNotificationPreferenceRequest: {
             category: string;
             channel: string;
@@ -7156,6 +8390,12 @@ export interface components {
             /** Format: double */
             creditLimitAmount?: null | number | string;
             notes?: null | string;
+        };
+        UpdatePaymentApplicationHeaderRequest: {
+            /** Format: date */
+            expectedCertificationDate?: null | string;
+            submissionChannel?: null | string;
+            acknowledgeOverBoq?: null | boolean;
         };
         UpdatePlanRequest: {
             nameAr: string;
@@ -7197,6 +8437,12 @@ export interface components {
             /** Format: double */
             longitude?: null | number | string;
             siteRolesSeeCosts?: null | boolean;
+        };
+        UpdatePurchaseRequest: {
+            currency: string;
+            lines: components["schemas"]["CreatePurchaseRequestLine"][];
+            priority?: null | string;
+            notes?: null | string;
         };
         UpdateRoleRequest: {
             nameAr?: null | string;
@@ -7275,6 +8521,10 @@ export interface components {
             defaultUnitCode?: null | string;
             /** Format: uuid */
             responsibleUserId?: null | string;
+            progressMethod?: null | string;
+            isTimeRelated?: null | boolean;
+            /** Format: int32 */
+            sortOrder?: null | number | string;
         };
         UserRoleAssignmentInput: {
             roleCode: string;
@@ -7287,6 +8537,9 @@ export interface components {
             verificationMethod: string;
             /** Format: uuid */
             evidenceFileId?: null | string;
+        };
+        VerifyMeasurementSheetRequest: {
+            verifiedLineIds?: null | string[];
         };
         VerifyProgressEntryInput: {
             /** Format: double */
@@ -7535,6 +8788,55 @@ export interface operations {
             };
         };
     };
+    ListProjectWorkPackages: {
+        parameters: {
+            query?: {
+                status?: string;
+                tradeId?: string;
+                cursor?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateProjectWorkPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkPackageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ImportMaterials: {
         parameters: {
             query?: never;
@@ -7621,18 +8923,16 @@ export interface operations {
             };
         };
     };
-    DiscardDeadOutboxMessage: {
+    ReplayBatchDeadOutboxMessages: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DiscardDeadOutboxRequest"];
+                "application/json": components["schemas"]["ReplayBatchDeadOutboxRequest"];
             };
         };
         responses: {
@@ -7645,16 +8945,18 @@ export interface operations {
             };
         };
     };
-    ReplayBatchDeadOutboxMessages: {
+    DiscardDeadOutboxMessage: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReplayBatchDeadOutboxRequest"];
+                "application/json": components["schemas"]["DiscardDeadOutboxRequest"];
             };
         };
         responses: {
@@ -7832,6 +9134,24 @@ export interface operations {
             path: {
                 id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListApprovalInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -9260,6 +10580,33 @@ export interface operations {
             };
         };
     };
+    ListPurchaseRequests: {
+        parameters: {
+            query: {
+                projectId: string;
+                status?: string;
+                priority?: string;
+                fromDate?: string;
+                toDate?: string;
+                search?: string;
+                page?: number | string;
+                pageSize?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CreatePurchaseRequest: {
         parameters: {
             query?: never;
@@ -9292,6 +10639,30 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdatePurchaseRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePurchaseRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -9845,6 +11216,7 @@ export interface operations {
                 projectId: string;
                 status?: string;
                 supplierId?: string;
+                purchaseOrderId?: string;
                 scheduledFrom?: string;
                 scheduledTo?: string;
                 page?: number | string;
@@ -11235,7 +12607,11 @@ export interface operations {
     };
     GetZoneTree: {
         parameters: {
-            query?: never;
+            query?: {
+                zoneType?: string;
+                parentId?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -12176,6 +13552,10 @@ export interface operations {
             query?: {
                 parentId?: string;
                 isActive?: boolean;
+                category?: string;
+                tradeId?: string;
+                isPostable?: boolean;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -13212,13 +14592,13 @@ export interface operations {
             };
         };
     };
-    GetBudget: {
+    ListBudgets: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
+            query: {
+                projectId: string;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -13244,6 +14624,26 @@ export interface operations {
                 "application/json": components["schemas"]["CreateBudgetRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -13560,6 +14960,97 @@ export interface operations {
             };
         };
     };
+    CreateManualAccrual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualAccrualRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReclassifyCostEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReclassifyEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListPostingSuspense: {
+        parameters: {
+            query: {
+                projectId: string;
+                periodId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReplayPostingSuspense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ReplaySuspenseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetEarnedValue: {
         parameters: {
             query: {
@@ -13822,6 +15313,74 @@ export interface operations {
             };
         };
     };
+    ProposePayablePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPayableRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlanPayable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPayableRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetPayablePlanHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetCashForecast: {
         parameters: {
             query: {
@@ -13858,6 +15417,50 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetForecastSettings: {
+        parameters: {
+            query: {
+                projectId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateForecastSettings: {
+        parameters: {
+            query: {
+                projectId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateForecastSettingsRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -14810,6 +16413,30 @@ export interface operations {
             };
         };
     };
+    GetProjectKpiTrends: {
+        parameters: {
+            query?: {
+                weeks?: number | string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpiTrendsDto"];
+                };
+            };
+        };
+    };
     GetTradeScorecard: {
         parameters: {
             query?: never;
@@ -15198,6 +16825,1093 @@ export interface operations {
                 "application/json": components["schemas"]["RecordDocumentDecisionRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListContracts: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateContractRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateContractHeader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateContractHeaderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListContractVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StartContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["StartAmendmentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateContractVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateContractVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["SignContractRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SignContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["SignContractRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StartContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResumeContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SuspendContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ContractActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CompleteContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TerminateContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CloseContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListContractBoq: {
+        parameters: {
+            query?: {
+                view?: string;
+            };
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateBoqItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBoqItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetContractBoqMappingGaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeleteBoqItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateBoqItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBoqItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UploadBoqImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: components["schemas"]["IFormFile"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PreviewBoqImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CommitBoqImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["CommitBoqImportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListMeasurementSheets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateMeasurementSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMeasurementSheetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListMeasurementSheetLines: {
+        parameters: {
+            query?: {
+                overBoqOnly?: boolean;
+            };
+            header?: never;
+            path: {
+                sheetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateMeasurementSheetLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheetId: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeasurementLineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ApplyMeasurementSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ApplySuggestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VerifyMeasurementSheetLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheetId: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VerifyMeasurementSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["VerifyMeasurementSheetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReopenMeasurementSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListContractPaymentApplications: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreatePaymentApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePaymentApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListPaymentApplications: {
+        parameters: {
+            query?: {
+                contractId?: string;
+                projectId?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetPaymentApplication: {
+        parameters: {
+            query?: {
+                expand?: string;
+            };
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdatePaymentApplicationHeader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePaymentApplicationHeaderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReplacePaymentApplicationDeductions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceDeductionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RecalculatePaymentApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CheckPaymentApplicationReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RequestPaymentApplicationReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["RequestReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ApprovePaymentApplicationReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RejectPaymentApplicationReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubmitPaymentApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitPaymentApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReturnPaymentApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnPaymentApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RevisePaymentApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["RevisePaymentApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelPaymentApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["CancelPaymentApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RecordPaymentCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCertificationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetPaymentCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                certificateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

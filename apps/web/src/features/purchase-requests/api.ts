@@ -8,8 +8,8 @@ import { openapiRequest, type RequestBodyFor } from "@/lib/api/openapi";
  * `Procurement.Contracts/Dtos/PurchaseRequests.cs`. Request bodies stay typed
  * off the generated contract.
  *
- * The backend currently exposes create, read-by-id and submit only. There is no
- * list endpoint, so there is no purchase-request register in the UI.
+ * The backend exposes create, read-by-id, submit and (since 2026-12-17) a list
+ * endpoint with project/status/priority/date/search/pagination filters.
  */
 
 export interface PurchaseRequestLineDetails {
@@ -30,6 +30,7 @@ export interface PurchaseRequestDetails {
   id: string;
   prNumber: string | null;
   projectId: string;
+  siteRequestId: string | null;
   status: string;
   requestedBy: string | null;
   priority: string | null;
@@ -43,10 +44,54 @@ export interface PurchaseRequestDetails {
   lines: PurchaseRequestLineDetails[];
 }
 
+export interface PurchaseRequestSummary {
+  id: string;
+  prNumber: string | null;
+  projectId: string;
+  status: string;
+  priority: string | null;
+  currency: string | null;
+  estimatedAmount: number | null;
+  approvalInstanceId: string | null;
+  rowVersion: number;
+}
+
+export interface PurchaseRequestListPage {
+  items: PurchaseRequestSummary[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
 export type CreatePurchaseRequestBody = RequestBodyFor<
   "/api/v1/procurement/purchase-requests",
   "post"
 >;
+
+export type UpdatePurchaseRequestBody = RequestBodyFor<
+  "/api/v1/procurement/purchase-requests/{id}",
+  "patch"
+>;
+
+export async function listPurchaseRequests(
+  projectId: string,
+  params?: {
+    status?: string;
+    priority?: string;
+    fromDate?: string;
+    toDate?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  },
+  signal?: AbortSignal,
+): Promise<PurchaseRequestListPage> {
+  const res = await openapiRequest("/api/v1/procurement/purchase-requests", "get", {
+    query: { projectId, ...params },
+    signal,
+  });
+  return res.data as unknown as PurchaseRequestListPage;
+}
 
 export async function createPurchaseRequest(
   body: CreatePurchaseRequestBody,
@@ -75,6 +120,18 @@ export async function submitPurchaseRequest(
     "/api/v1/procurement/purchase-requests/{id}/submit",
     "post",
     { pathParams: { id } },
+  );
+  return res.data as unknown as PurchaseRequestDetails;
+}
+
+export async function updatePurchaseRequest(
+  id: string,
+  body: UpdatePurchaseRequestBody,
+): Promise<PurchaseRequestDetails> {
+  const res = await openapiRequest(
+    "/api/v1/procurement/purchase-requests/{id}",
+    "patch",
+    { pathParams: { id }, body },
   );
   return res.data as unknown as PurchaseRequestDetails;
 }

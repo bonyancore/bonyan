@@ -157,6 +157,22 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
               {t("viewApproval")}
             </Link>
           ) : null}
+          {request.siteRequestId ? (
+            <Link
+              href={`/site/requests/${request.siteRequestId}`}
+              className="inline-flex h-9 items-center rounded-md border border-border px-3 text-ui font-medium text-primary hover:bg-hover"
+            >
+              {t("sourceSiteRequest")}
+            </Link>
+          ) : null}
+          {canCreate && request.status === "draft" ? (
+            <Link
+              href={`/procurement/purchase-requests/${request.id}/edit`}
+              className="inline-flex h-9 items-center rounded-md border border-border px-3 text-ui font-medium text-primary hover:bg-hover"
+            >
+              {t("editDraft")}
+            </Link>
+          ) : null}
           {canCreate && canSubmitPurchaseRequest(request.status) ? (
             <Button size="sm" disabled={submitMutation.isPending} onClick={handleSubmit}>
               {submitMutation.isPending ? t("submitting") : t("submit")}

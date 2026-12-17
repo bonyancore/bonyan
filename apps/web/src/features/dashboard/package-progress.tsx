@@ -1,6 +1,13 @@
 import { Progress } from "@/components/ui/kanban-card";
 
-type Item = { name: string; actual: number; planned: number };
+type Item = {
+  name: string;
+  actual: number;
+  planned: number;
+  cpi?: number | null;
+  spi?: number | null;
+  status?: string;
+};
 
 export function PackageProgress({ items, plannedLabel }: { items: Item[]; plannedLabel: string }) {
   return (
@@ -20,6 +27,13 @@ export function PackageProgress({ items, plannedLabel }: { items: Item[]; planne
               style={{ insetInlineStart: `${item.planned}%` }}
             />
           </div>
+          {item.cpi != null || item.spi != null || item.status ? (
+            <div className="flex flex-wrap gap-2 text-caption text-muted-foreground">
+              {item.cpi != null ? <span>CPI {item.cpi.toFixed(2)}</span> : null}
+              {item.spi != null ? <span>SPI {item.spi.toFixed(2)}</span> : null}
+              {item.status ? <span>{item.status}</span> : null}
+            </div>
+          ) : null}
         </li>
       ))}
     </ul>

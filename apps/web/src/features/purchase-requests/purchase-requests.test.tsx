@@ -66,6 +66,7 @@ const request = (overrides: Partial<PurchaseRequestDetails> = {}): PurchaseReque
   id: "purchase-request-1",
   prNumber: "PR-0087",
   projectId: "proj-1",
+  siteRequestId: null,
   status: "draft",
   requestedBy: "u1",
   priority: "urgent",

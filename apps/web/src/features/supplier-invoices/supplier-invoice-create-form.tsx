@@ -12,9 +12,10 @@ import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { listPurchaseOrders, getPurchaseOrder } from "@/features/purchase-orders/api";
-import { createSupplierInvoice } from "./api";
+import { createSupplierInvoice, getSupplierInvoice, updateSupplierInvoice, type UpdateSupplierInvoiceRequestBody } from "./api";
 
-export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
+export function SupplierInvoiceCreateForm({ onDone, invoiceId }: { onDone: () => void; invoiceId?: string }) {
+  const isEdit = Boolean(invoiceId);
   const t = useTranslations("procurementHome");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
@@ -22,12 +23,46 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
   const { activeProjectId } = useActiveProject();
   const qc = useQueryClient();
 
+  const { data: existingInvoice } = useQuery({
+    queryKey: tenantQueryKey(tenantId, "supplier-invoice", invoiceId ?? ""),
+    queryFn: ({ signal }) => getSupplierInvoice(invoiceId!, signal),
+    enabled: Boolean(tenantId && invoiceId),
+    staleTime: 30 * 1000,
+  });
+
   const [poId, setPoId] = useState("");
   const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState("");
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
   const [deductionAmount, setDeductionAmount] = useState(0);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [initialized, setInitialized] = useState(false);
+  const [lines, setLines] = useState<
+    { purchaseOrderLineId: string; purchaseOrderLineNo: number; description: string; quantity: number; unitCode: string; unitPrice: number; taxRatePct: number }[]
+  >([]);
+
+  useEffect(() => {
+    if (!isEdit || initialized || !existingInvoice) return;
+    const inv = existingInvoice;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPoId(inv.purchaseOrderId);
+    setSupplierInvoiceNumber(inv.supplierInvoiceNumber);
+    setInvoiceDate(inv.invoiceDate);
+    setDeductionAmount(inv.deductionAmount);
+    setComment("");
+    setLines(
+      inv.lines.map((l) => ({
+        purchaseOrderLineId: l.purchaseOrderLineId,
+        purchaseOrderLineNo: l.purchaseOrderLineNo,
+        description: l.description,
+        quantity: l.quantity,
+        unitCode: l.unitCode,
+        unitPrice: l.unitPrice,
+        taxRatePct: l.taxRatePct,
+      })),
+    );
+    setInitialized(true);
+  }, [isEdit, initialized, existingInvoice]);
 
   const { data: poList } = useQuery({
     queryKey: tenantQueryKey(tenantId, "purchase-orders", activeProjectId),
@@ -46,12 +81,9 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
   const issuedPos = (poList?.data?.items ?? []).filter((p) => p.status === "Issued" || p.status === "Approved");
   const currentVersion = poDetail?.data?.versions?.find((v) => v.versionNo === poDetail.data?.currentVersionNo);
 
-  const [lines, setLines] = useState<
-    { purchaseOrderLineId: string; purchaseOrderLineNo: number; description: string; quantity: number; unitCode: string; unitPrice: number; taxRatePct: number }[]
-  >([]);
-
   const filledForPo = useRef<string | null>(null);
   useEffect(() => {
+    if (isEdit) return;
     if (!currentVersion || !poId) return;
     if (filledForPo.current === poId) return;
     filledForPo.current = poId;
@@ -66,11 +98,28 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
         taxRatePct: l.vatRatePct,
       })),
     );
-  }, [currentVersion, poId]);
+  }, [isEdit, currentVersion, poId]);
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      createSupplierInvoice({
+    mutationFn: () => {
+      const body = {
+        deductionAmount,
+        comment: comment || null,
+        printedGrossAmount: null,
+        lines: lines.map((l) => ({
+          purchaseOrderLineId: l.purchaseOrderLineId,
+          purchaseOrderLineNo: l.purchaseOrderLineNo,
+          description: l.description,
+          quantity: l.quantity,
+          unitCode: l.unitCode,
+          unitPrice: l.unitPrice,
+          taxRatePct: l.taxRatePct,
+        })),
+      };
+      if (isEdit && invoiceId) {
+        return updateSupplierInvoice(invoiceId, body as unknown as UpdateSupplierInvoiceRequestBody);
+      }
+      return createSupplierInvoice({
         projectId: activeProjectId!,
         purchaseOrderId: poId,
         supplierInvoiceNumber,
@@ -79,9 +128,11 @@ export function SupplierInvoiceCreateForm({ onDone }: { onDone: () => void }) {
         deductionAmount,
         comment: comment || undefined,
         lines,
-      }),
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "supplier-invoices", activeProjectId) });
+      if (invoiceId) qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "supplier-invoice", invoiceId) });
       onDone();
     },
     onError: (err) => setError(tErrors(resolveErrorKey(err))),

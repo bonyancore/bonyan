@@ -71,12 +71,20 @@ export default function HomePage() {
     staleTime: 60 * 1000,
   });
   const backlogQuery = useQuery({
-    queryKey: tenantQueryKey(tenantId, "approval-backlog", activeProjectId ?? ""),
+    queryKey: tenantQueryKey(tenantId, "approval-backlog", activeProjectId ?? "portfolio"),
     queryFn: ({ signal }) => listApprovalBacklog(activeProjectId ? { projectId: activeProjectId } : undefined, signal),
-    enabled: Boolean(tenantId && activeProjectId),
+    enabled: Boolean(tenantId),
     staleTime: 30 * 1000,
   });
 
+
+  const exceptionRows = exceptionSummaryQuery.data ?? [];
+  const totalExceptions = exceptionRows.reduce((s, e) => s + e.count, 0);
+  const backlogRows = backlogQuery.data ?? [];
+  const approvalsOpen = backlogQuery.isSuccess ? backlogRows.length : 0;
+  const approvalsOverdue = backlogQuery.isSuccess
+    ? backlogRows.filter((r) => r.isOverdue).length
+    : 0;
 
   if (!activeProjectId) {
     return (
@@ -87,6 +95,32 @@ export default function HomePage() {
           description={t("noProjectBody")}
           nextStep={{ label: nav("projects"), href: "/projects" }}
         />
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          <KpiTile
+            order={0}
+            label={t("kpi.approvals")}
+            value={<span className="num">{approvalsOpen}</span>}
+            note={
+              <Chip tone="danger">
+                {t("note.overdue", { count: approvalsOverdue })}
+              </Chip>
+            }
+            trend={[]}
+            href="/system/approvals"
+          />
+          <KpiTile
+            order={1}
+            label={t("kpi.exceptions")}
+            value={<span className="num">{totalExceptions}</span>}
+            note={
+              <Chip tone="neutral" marker={false}>
+                {t("note.exceptions", { count: totalExceptions })}
+              </Chip>
+            }
+            trend={[]}
+            href="/reporting/exceptions"
+          />
+        </div>
       </>
     );
   }
@@ -121,9 +155,6 @@ export default function HomePage() {
   const progressActual = data.actualPct ?? 0;
   const progressPlanned = data.plannedPct ?? 0;
   const cashValue = data.cost?.paid ?? 0;
-  const backlogRows = backlogQuery.data ?? [];
-  const approvalsOpen = backlogQuery.isSuccess ? backlogRows.length : 0;
-  const approvalsOverdue = backlogQuery.isSuccess ? backlogRows.filter((r) => r.isOverdue).length : 0;
 
   const packages = (scorecardQuery.data ?? []).map((row) => ({
     name: [row.nameAr ?? row.code ?? row.workPackageId, row.zoneName ?? row.zoneCode]
@@ -131,9 +162,10 @@ export default function HomePage() {
       .join(" — "),
     actual: (row.actualPct ?? 0) * 100,
     planned: (row.plannedPct ?? 0) * 100,
+    cpi: row.cost?.cpi ?? null,
+    spi: row.cost?.spi ?? null,
+    status: row.status,
   }));
-  const exceptionRows = exceptionSummaryQuery.data ?? [];
-  const totalExceptions = exceptionRows.reduce((s, e) => s + e.count, 0);
   const pendingApprovals = backlogRows.length;
   const overdueApprovals = backlogRows.filter((r) => r.isOverdue).length;
 
@@ -188,10 +220,12 @@ export default function HomePage() {
             </Chip>
           }
           trend={trends?.committed ?? []}
+          href="/procurement/purchase-orders"
         />
         <KpiTile
           order={1}
           label={t("kpi.progress")}
+          href={activeProjectId ? `/projects/${activeProjectId}/work-packages` : undefined}
           value={
             <span className="num">{format.number(progressActual, "percent")}</span>
           }
@@ -208,6 +242,7 @@ export default function HomePage() {
             </Chip>
           }
           trend={trends?.paid ?? []}
+          href="/cash/payables"
         />
         <KpiTile
           order={3}
@@ -219,6 +254,7 @@ export default function HomePage() {
             </Chip>
           }
           trend={trends?.approvals ?? []}
+          href="/system/approvals"
         />
       </div>
 
@@ -229,6 +265,7 @@ export default function HomePage() {
           value={<Money value={data.cost?.accrued ?? 0} currency={currency} compact />}
           note={<Chip tone="neutral" marker={false}><Money value={(data.cost?.committed ?? 0) - (data.cost?.accrued ?? 0)} currency={currency} compact /></Chip>}
           trend={[]}
+          href="/procurement/goods-receipts"
         />
         <KpiTile
           order={5}
@@ -236,6 +273,7 @@ export default function HomePage() {
           value={<Money value={data.cost?.invoiced ?? 0} currency={currency} compact />}
           note={<Chip tone="neutral" marker={false}><Money value={(data.cost?.accrued ?? 0) - (data.cost?.invoiced ?? 0)} currency={currency} compact /></Chip>}
           trend={[]}
+          href="/procurement/supplier-invoices"
         />
         <KpiTile
           order={6}
@@ -243,6 +281,7 @@ export default function HomePage() {
           value={<Money value={(data.cost?.invoiced ?? 0) - (data.cost?.paid ?? 0)} currency={currency} compact />}
           note={<Chip tone="neutral" marker={false}><Money value={data.cost?.paid ?? 0} currency={currency} compact /></Chip>}
           trend={[]}
+          href="/cash/forecast"
         />
         <KpiTile
           order={7}
