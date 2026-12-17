@@ -198,6 +198,15 @@ public static class PlatformInfrastructureRegistration
             Construction.Platform.Infrastructure.Files.UnavailableFileScanner>();
         services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileAccessChecker,
             Construction.Platform.Infrastructure.Files.DenyAllFileAccessChecker>();
+        services.AddOptions<Files.FileAdapterReadiness>()
+            .Configure<IHostEnvironment,
+                Construction.Platform.Core.Application.Files.IObjectStorage,
+                Construction.Platform.Core.Application.Files.IFileScanner,
+                Construction.Platform.Core.Application.Files.IFileAccessChecker>((readiness, env, storage, scanner, access) =>
+                readiness.Ready = Files.FileAdapterReadinessRule.IsReady(env, storage, scanner, access))
+            .Validate(r => r.Ready,
+                "File object storage, malware scanner and file access checker must be configured with real adapters outside Development (PLT-207).")
+            .ValidateOnStart();
         services.AddScoped<Construction.Platform.Core.Application.Files.IFileService,
             Construction.Platform.Infrastructure.Files.PostgresFileService>();
         services.AddScoped<Construction.Platform.Contracts.IFileEvidenceGateway,
