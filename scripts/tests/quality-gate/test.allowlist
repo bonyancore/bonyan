@@ -1,0 +1,1 @@
+scripts/tests/quality-gate/allowlisted.cs|no-system-clock|Fixture verifying allowlist suppression

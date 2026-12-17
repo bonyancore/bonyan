@@ -1,0 +1,134 @@
+name: Quality Gates
+
+# Extracted from PR #41 (PLT-211) without touching ci.yml, web-contracts.yml, or scripts/gen-contracts.sh.
+# Runs only gates that pass cleanly on current origin/main (35c5c23):
+# - Build (-warnaserror) & non-DB unit tests
+# - Changed-file formatting check (dotnet format --include)
+# - Vulnerable NuGet package check
+# - Clean-code quality gate on changed files + negative gate fixture tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  CONFIGURATION: Release
+  SOLUTION: backend/Construction.sln
+
+jobs:
+  build-and-unit:
+    name: build-and-unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@3e891b0cb619bf60e2c25674b222b8940e2c1c25 # v4.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Cache NuGet packages
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/Directory.Packages.props', 'backend/**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+      - name: Build with warnings as errors
+        run: dotnet build "$SOLUTION" -c "$CONFIGURATION" --no-restore -warnaserror
+
+  quality-gate:
+    name: quality-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout (full history for base diff)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Gate fixtures (each rule fires, clean passes, allowlist works)
+        run: bash scripts/tests/run-quality-gate-tests.sh
+      - name: Clean-code gate on changed files
+        env:
+          QUALITY_GATE_BASE: origin/${{ github.base_ref || 'main' }}
+        run: |
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+          bash scripts/quality-gate.sh
+
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up .NET
+        uses: actions/setup-dotnet@3e891b0cb619bf60e2c25674b222b8940e2c1c25 # v4.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+      - name: Formatting of changed C# files
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ -z "${BASE_SHA//0/}" ]; then
+            echo "::error::cannot determine base revision (BASE_SHA='$BASE_SHA')"
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "$BASE_SHA^{commit}" > /dev/null; then
+            echo "::error::base revision '$BASE_SHA' is not in this checkout"
+            exit 1
+          fi
+          changed="$(git diff --name-only --diff-filter=ACMRT "$BASE_SHA"...HEAD -- '*.cs')"
+          files="$(printf '%s\n' "$changed" | sed '/^$/d' | grep -v '^scripts/tests/quality-gate/' || true)"
+          if [ -z "$files" ]; then
+            echo "No C# files changed; nothing to format-check."
+            exit 0
+          fi
+          dotnet format "$SOLUTION" --verify-no-changes --no-restore --include $files
+
+  vulnerable-packages:
+    name: vulnerable-packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@3e891b0cb619bf60e2c25674b222b8940e2c1c25 # v4.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+      - name: No known vulnerable package (direct or transitive)
+        run: |
+          output="$(dotnet list "$SOLUTION" package --vulnerable --include-transitive)"
+          printf '%s\n' "$output"
+          if printf '%s\n' "$output" | grep -qE '^\s+> '; then
+            echo "::error::A vulnerable NuGet package is referenced. Fix or replace it before merging."
+            exit 1
+          fi
