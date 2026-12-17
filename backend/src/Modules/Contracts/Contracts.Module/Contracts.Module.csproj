@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\Construction.Modules\Construction.Modules.csproj" />
+    <ProjectReference Include="..\Contracts.Contracts\Contracts.Contracts.csproj" />
+    <ProjectReference Include="..\Contracts.Core\Contracts.Core.csproj" />
+    <ProjectReference Include="..\Contracts.Infrastructure\Contracts.Infrastructure.csproj" />
+    <ProjectReference Include="..\Contracts.Api\Contracts.Api.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -168,7 +168,7 @@ public static class PlatformInfrastructureRegistration
                 Construction.Platform.Infrastructure.Notifications.UnavailableEmailSender>();
         }
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver,
-            Construction.Platform.Infrastructure.Notifications.UnavailableNotificationRecipientResolver>();
+            Construction.Platform.Infrastructure.Notifications.PostgresNotificationRecipientResolver>();
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationAudienceResolver,
             Construction.Platform.Infrastructure.Notifications.PostgresNotificationAudienceResolver>();
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
@@ -198,6 +198,15 @@ public static class PlatformInfrastructureRegistration
             Construction.Platform.Infrastructure.Files.UnavailableFileScanner>();
         services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileAccessChecker,
             Construction.Platform.Infrastructure.Files.DenyAllFileAccessChecker>();
+        services.AddOptions<Files.FileAdapterReadiness>()
+            .Configure<IHostEnvironment,
+                Construction.Platform.Core.Application.Files.IObjectStorage,
+                Construction.Platform.Core.Application.Files.IFileScanner,
+                Construction.Platform.Core.Application.Files.IFileAccessChecker>((readiness, env, storage, scanner, access) =>
+                readiness.Ready = Files.FileAdapterReadinessRule.IsReady(env, storage, scanner, access))
+            .Validate(r => r.Ready,
+                "File object storage, malware scanner and file access checker must be configured with real adapters outside Development (PLT-207).")
+            .ValidateOnStart();
         services.AddScoped<Construction.Platform.Core.Application.Files.IFileService,
             Construction.Platform.Infrastructure.Files.PostgresFileService>();
         services.AddScoped<Construction.Platform.Contracts.IFileEvidenceGateway,
@@ -265,8 +274,12 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton(new Imports.Parsing.ImportLimits());
         services.AddSingleton<Construction.Platform.Core.Application.Imports.IImportFileReader,
             Imports.ImportFileReader>();
-        services.AddScoped<Construction.Platform.Core.Application.Imports.IImportService,
+        services.AddScoped<Construction.Platform.Contracts.IImportService,
             Imports.ImportService>();
+        services.AddScoped<Construction.Platform.Contracts.IContractsNumberGateway,
+            Contracts.ContractsNumberGateway>();
+        services.AddScoped<Construction.Platform.Contracts.Identity.IProjectVisibilityService,
+            Identity.ProjectVisibilityService>();
 
         return services;
     }
@@ -287,6 +300,8 @@ public static class PlatformInfrastructureRegistration
             _ => new DictionaryTenantJobEnablement());
         services.AddSingleton<IJob, PlatformHeartbeatJob>();
         services.AddSingleton<IJob, IdempotencyPurgeJob>();
+        services.AddSingleton<IJob, DeadLetterPurgeJob>();
+        services.AddSingleton<IJob, ProcessedEventsPurgeJob>();
         services.AddSingleton<IJob, NotificationDispatchJob>();
         services.AddSingleton<IJob, NotificationDigestJob>();
         services.AddSingleton<IJob, Imports.Jobs.ImportParseJob>();

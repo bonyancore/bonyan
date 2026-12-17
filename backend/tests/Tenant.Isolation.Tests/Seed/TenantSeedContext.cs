@@ -50,7 +50,11 @@ public sealed record TenantSeedData(
     Guid PaymentBatchId,
     Guid ReceivableId,
     Guid PayableId,
-    Guid ExceptionId);
+    Guid ExceptionId,
+    Guid ContractId,
+    Guid ContractVersionId,
+    Guid BoqItemId,
+    Guid BoqImportBatchId);
 
 public sealed record TenantSeedContext(
     TenantSeedData TenantA,
@@ -82,6 +86,9 @@ public sealed record TenantSeedContext(
         var pcc = await ProcurementCostCashSeeder.SeedAsync(
             fixture, platform.TenantId, platform.AdminUserId, core.ProjectId, core.WorkPackageId,
             core.CostCodeId, core.MaterialId, core.PartyId, platform.FileId, marker, ct);
+        var contracts = await ContractsTenantSeeder.SeedAsync(
+            fixture, platform.TenantId, platform.AdminUserId, core.ProjectId, core.PartyId,
+            platform.FileId, marker, ct);
 
         return new TenantSeedData(
             platform.TenantId,
@@ -133,6 +140,10 @@ public sealed record TenantSeedContext(
             pcc.PaymentBatchId,
             pcc.ReceivableId,
             pcc.PayableId,
-            pdr.ExceptionId);
+            pdr.ExceptionId,
+            contracts.ContractId,
+            contracts.ContractVersionId,
+            contracts.BoqItemId,
+            contracts.BoqImportBatchId);
     }
 }

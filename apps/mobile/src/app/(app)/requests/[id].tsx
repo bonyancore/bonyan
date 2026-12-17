@@ -5,12 +5,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AppBar,
+  Button,
+  ElevatedCard,
   ErrorState,
   LoadingState,
   SectionContainer,
   SolidSurface,
   StatusBadge,
   Text,
+  TimelineItem,
 } from '@/components/ui';
 import { colors } from '@/design/tokens';
 import { getStatusBadgeSpec } from '@/features/context/model';
@@ -26,6 +29,7 @@ export default function PurchaseRequestDetailScreen() {
   const query = usePurchaseRequestDetailQuery(prId);
   const pr = query.data;
   const badge = pr ? getStatusBadgeSpec(pr.status) : null;
+  const st = pr?.status?.toLowerCase() ?? 'draft';
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
@@ -66,7 +70,7 @@ export default function PurchaseRequestDetailScreen() {
           />
         ) : pr ? (
           <>
-            <SolidSurface style={{ padding: 16 }}>
+            <ElevatedCard style={{ padding: 16 }}>
               <View className="gap-3">
                 <View className="flex-row items-center justify-between gap-2">
                   <Text variant="overline" tone="muted">
@@ -81,6 +85,12 @@ export default function PurchaseRequestDetailScreen() {
                   ) : null}
                 </View>
 
+                {pr.estimatedAmount !== null && pr.currency ? (
+                  <Text variant="kpi">
+                    {`${pr.estimatedAmount.toLocaleString('en-US')} ${pr.currency}`}
+                  </Text>
+                ) : null}
+
                 {pr.priority ? (
                   <Text variant="footnote" tone="soft">
                     {`${t('procurement.priorityLabel')}: ${pr.priority}`}
@@ -90,12 +100,6 @@ export default function PurchaseRequestDetailScreen() {
                 {pr.budgetStatus ? (
                   <Text variant="footnote" tone="soft">
                     {`${t('procurement.budgetStatus')}: ${pr.budgetStatus}`}
-                  </Text>
-                ) : null}
-
-                {pr.estimatedAmount !== null && pr.currency ? (
-                  <Text variant="bodyStrong">
-                    {`${pr.currency} ${pr.estimatedAmount.toLocaleString('en-US')}`}
                   </Text>
                 ) : null}
 
@@ -110,8 +114,20 @@ export default function PurchaseRequestDetailScreen() {
                     {pr.notes}
                   </Text>
                 ) : null}
+
+                {pr.approvalInstanceId ? (
+                  <View className="pt-1">
+                    <Button
+                      label={t('procurement.openApproval')}
+                      variant="primary"
+                      onPress={() =>
+                        router.push(`/(app)/approvals/${pr.approvalInstanceId}`)
+                      }
+                    />
+                  </View>
+                ) : null}
               </View>
-            </SolidSurface>
+            </ElevatedCard>
 
             <SectionContainer title={t('procurement.lines')} solidBody>
               <View className="gap-3 p-4">
@@ -121,13 +137,41 @@ export default function PurchaseRequestDetailScreen() {
                     className={index > 0 ? 'border-t border-line pt-3 gap-1' : 'gap-1'}
                   >
                     <Text variant="bodyStrong">{line.itemDescription}</Text>
-                    <Text variant="footnote" tone="soft">
-                      {`${line.quantity} ${line.unitCode}${line.neededByDate ? ` · ${line.neededByDate}` : ''}`}
-                    </Text>
+                    <View className="flex-row items-center justify-between">
+                      <Text variant="caption" tone="muted">
+                        {line.neededByDate ?? '—'}
+                      </Text>
+                      <Text variant="figure" tone="action">
+                        {`${line.quantity} ${line.unitCode}`}
+                      </Text>
+                    </View>
                   </View>
                 ))}
               </View>
             </SectionContainer>
+
+            <SolidSurface style={{ padding: 16 }}>
+              <TimelineItem
+                title={t('status.draft')}
+                state="completed"
+              />
+              <TimelineItem
+                title={t('status.submitted')}
+                state={st === 'draft' ? 'active' : 'completed'}
+              />
+              <TimelineItem
+                title={t('status.approved')}
+                subtitle={pr.rejectionReason ?? undefined}
+                state={
+                  st === 'approved'
+                    ? 'completed'
+                    : st === 'submitted' || st === 'pending_approval'
+                      ? 'active'
+                      : 'pending'
+                }
+                isLast
+              />
+            </SolidSurface>
           </>
         ) : null}
       </ScrollView>

@@ -289,7 +289,7 @@ public sealed class PostgresNotificationService :
         Add(command, "includeArchived", includeArchived);
         Add(command, "cursorAt", (object?)cursorCreatedAt ?? DBNull.Value);
         Add(command, "cursorId", (object?)cursorId ?? DBNull.Value);
-        Add(command, "limit", pageSize);
+        Add(command, "limit", pageSize + 1);
 
         var items = new List<NotificationDto>();
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))

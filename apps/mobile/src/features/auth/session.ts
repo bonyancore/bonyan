@@ -2,6 +2,7 @@ import { createSessionController } from '@/core/auth/session-store';
 import { tokenStorage } from '@/core/auth/token-storage';
 import { queryClient } from '@/core/query/client';
 import { useFieldContextStore } from '@/features/context/store';
+import { usePrDraftStore } from '@/features/procurement/draft-store';
 
 import {
   fetchCurrentUser,
@@ -22,4 +23,5 @@ export const authSession = createSessionController(tokenStorage, {
 
 authSession.subscribe((user) => {
   useFieldContextStore.getState().reconcileWithSession(user);
+  usePrDraftStore.getState().reconcileWithSession(user?.tenantId ?? null, user?.id ?? null);
 });

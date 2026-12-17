@@ -115,14 +115,13 @@ in the same migration.
 
 ## 6. Open items — not done in this branch
 
-1. **PostgreSQL integration suite I01–I10 for the pipeline itself** (migration on an empty DB, RLS as `app`, `IMP-0007`
-   numbering and its release on rollback, happy path upload→preview→commit with `source='import'`,
-   `all_or_nothing` block, `skip_errors` + error file, commit resumed after a crash, remap, purge job,
-   20,000-row performance). No `Platform.Integration.Tests` project exists in the solution (the folder is
-   empty), so it has to be created and added to `Construction.sln`.
-2. **Endpoint matrix E01–E14** (401/403 per permission, 404 foreign tenant, 415/413/400, 20,001 rows,
-   replay, mass assignment) and **concurrency C01–C03** (20 parallel commits, two importers, cancel vs
-   commit). The handlers exist; the tests do not.
+1. ~~**PostgreSQL integration suite I01–I10**~~ done (`ImportPipelinePostgresTests`, tested as the `app`
+   role with RLS), together with **C01–C03** (20 parallel commits, two importers on different batches,
+   cancel during commit). Writing C01–C03 found two races, fixed in `ImportService`: commit now takes a
+   per-batch PostgreSQL session advisory lock (released on disconnect, so resume still works) and
+   cancel uses the same conditional update guard as commit.
+2. ~~**Endpoint matrix E01–E14**~~ done (`ImportEndpointsHttpTests`). `POST /imports` now answers 415 for
+   non-multipart, 413 above 25 MiB, and 400 for a missing file or `typeCode`.
 3. **Audit pack**: the three unique-index rows are declared in `audit/db/expectations.yaml`
    (`import_types.code`, `import_batches[tenant_id, number]`, `import_rows[batch_id, row_no]`), but the
    API scenarios are not written: `POST /imports` is `multipart/form-data`, and the scenario schema in

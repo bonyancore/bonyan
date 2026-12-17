@@ -46,6 +46,7 @@ export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   query?: QueryParams;
   ifMatch?: string;
+  idempotencyKey?: string;
   skipAuth?: boolean;
   timeoutMs?: number;
   requestId?: string;
@@ -197,6 +198,7 @@ export async function apiRequest<T>(
     body,
     query,
     ifMatch,
+    idempotencyKey,
     skipAuth = false,
     timeoutMs = 15_000,
     requestId,
@@ -217,6 +219,9 @@ export async function apiRequest<T>(
     }
     if (ifMatch) {
       headers.set('If-Match', ifMatch);
+    }
+    if (idempotencyKey) {
+      headers.set('Idempotency-Key', idempotencyKey);
     }
     if (!skipAuth) {
       const token = overrideToken !== undefined ? overrideToken : await getAccessToken();

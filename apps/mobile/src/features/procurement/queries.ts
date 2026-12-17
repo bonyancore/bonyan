@@ -2,13 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { CreatePurchaseRequest, PurchaseRequestDetails } from '@/core/api/contracts';
 import { useAuthStore } from '@/core/auth/session-store';
+import { generateClientUuid } from '@/core/offline/outbox';
 import { queryKeys } from '@/core/query/keys';
 import { linkFileToEntity } from '@/features/files/api';
 import type { PhotoAttachment } from '@/features/files/upload-manager';
 
 import {
   createPurchaseRequest,
+  fetchProjectRfqs,
   fetchPurchaseRequestDetail,
+  fetchRfqComparison,
   submitPurchaseRequest,
 } from './api';
 import { usePrDraftStore } from './draft-store';
@@ -22,6 +25,30 @@ export function usePurchaseRequestDetailQuery(id: string | null | undefined, ena
     queryFn: ({ signal }) => fetchPurchaseRequestDetail(id!, signal),
     enabled: enabled && status === 'authenticated' && Boolean(user?.tenantId && user?.id && id),
     staleTime: 30 * 1000,
+  });
+}
+
+export function useProjectRfqsQuery(projectId: string | null | undefined, enabled = true) {
+  const status = useAuthStore((s) => s.status);
+  const user = useAuthStore((s) => s.user);
+
+  return useQuery({
+    queryKey: queryKeys.rfqs.list(user?.tenantId, user?.id, projectId),
+    queryFn: ({ signal }) => fetchProjectRfqs(projectId!, signal),
+    enabled: enabled && status === 'authenticated' && Boolean(user?.tenantId && projectId),
+    staleTime: 45_000,
+  });
+}
+
+export function useRfqComparisonQuery(rfqId: string | null | undefined, enabled = true) {
+  const status = useAuthStore((s) => s.status);
+  const user = useAuthStore((s) => s.user);
+
+  return useQuery({
+    queryKey: queryKeys.rfqs.comparison(user?.tenantId, user?.id, rfqId),
+    queryFn: ({ signal }) => fetchRfqComparison(rfqId!, signal),
+    enabled: enabled && status === 'authenticated' && Boolean(user?.tenantId && rfqId),
+    staleTime: 45_000,
   });
 }
 
@@ -40,9 +67,10 @@ export function useCreateAndSubmitPurchaseRequestMutation() {
   return useMutation({
     mutationFn: async (input: SubmitSiteRequestInput): Promise<PurchaseRequestDetails> => {
       let prId = input.existingPrId;
+      const opKey = generateClientUuid();
 
       if (!prId) {
-        const draft = await createPurchaseRequest(input.request);
+        const draft = await createPurchaseRequest(input.request, undefined, opKey);
         prId = draft.id;
         // Persist createdPrId so a retry after link/submit failure does not create a duplicate PR
         saveDraft(input.request.projectId, { createdPrId: prId });
@@ -62,7 +90,7 @@ export function useCreateAndSubmitPurchaseRequestMutation() {
         }
       }
 
-      const submitted = await submitPurchaseRequest(prId);
+      const submitted = await submitPurchaseRequest(prId, undefined, `${opKey}-submit`);
       clearDraft(input.request.projectId);
       return submitted;
     },

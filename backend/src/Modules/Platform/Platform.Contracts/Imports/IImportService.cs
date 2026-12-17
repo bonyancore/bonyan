@@ -1,7 +1,6 @@
 using Construction.Kernel;
-using Construction.Platform.Contracts;
 
-namespace Construction.Platform.Core.Application.Imports;
+namespace Construction.Platform.Contracts;
 
 /// <summary>
 /// The import pipeline of PLT-210: upload → parse → preview → commit, with the state machine of spec 01

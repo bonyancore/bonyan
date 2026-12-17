@@ -31,6 +31,7 @@
     <ProjectReference Include="..\..\src\Modules\Cash\Cash.Infrastructure\Cash.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Docs\Docs.Infrastructure\Docs.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Reporting\Reporting.Infrastructure\Reporting.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Contracts\Contracts.Infrastructure\Contracts.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

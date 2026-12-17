@@ -1,0 +1,79 @@
+# PLT-211 Quality Gate Allowlist
+# Format: <repo-relative-path>|<rule>|<reason>
+backend/src/Host/Construction.Api/Program.cs|no-console-write|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Host/Construction.Api/Program.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Core/Core.Infrastructure/Application/ProjectService.cs|todo-requires-ticket-id|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Core/Core.Infrastructure/Persistence/Migrations/20261201190547_InitCore.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Core/Core.Infrastructure/Persistence/Migrations/20261202063340_AddZones.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Core/Core.Infrastructure/Persistence/Migrations/CoreDbContextModelSnapshot.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Platform/Platform.Core/Application/Notifications/NotificationPorts.cs|no-sync-over-async|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Core/Domain/Identity/Permission.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Core/Domain/Messaging/ProcessedEvent.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Infrastructure/Application/DeadLetterService.cs|no-interpolated-sql|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Infrastructure/Files/PostgresFileService.cs|no-interpolated-sql|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Infrastructure/Identity/IdentityService.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Infrastructure/Identity/JwtTokenService.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Infrastructure/Jobs/Outbox/InMemoryOutboxRepository.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Infrastructure/Jobs/Outbox/OutboxRetentionCleaner.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Infrastructure/NumberSeries/PostgresNumberAllocator.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Infrastructure/NumberSeries/PostgresNumberSeriesStore.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Platform/Platform.Infrastructure/Persistence/Migrations/20261029004723_InitPlatform.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Platform/Platform.Infrastructure/Persistence/Migrations/20261030195103_AddProcessedEvents.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Platform/Platform.Infrastructure/Persistence/Migrations/20261030201127_AddOutbox.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Platform/Platform.Infrastructure/Persistence/Migrations/20261114191317_AddOutboxEnvelopeMetadata.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Platform/Platform.Infrastructure/Persistence/Migrations/20261122180000_AddUsersAndRefreshTokens.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Platform/Platform.Infrastructure/Persistence/Migrations/20261125160000_AddRolesAndPermissions.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Platform/Platform.Infrastructure/Persistence/Migrations/PlatformDbContextModelSnapshot.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Platform/Platform.Infrastructure/PlatformInfrastructureRegistration.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Modules/Procurement/Procurement.Infrastructure/Persistence/Migrations/20261129235414_InitialPurchaseRequestPersistence.Designer.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Modules/Procurement/Procurement.Infrastructure/Persistence/Migrations/ProcurementDbContextModelSnapshot.cs|no-pragma-warning-disable|EF Core generated migration/snapshot file
+backend/src/Shared/Construction.Messaging/EventEnvelope.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Shared/Construction.Messaging/InMemoryProcessedEventStore.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Shared/Construction.Persistence/GlobalQueryFilterExtensions.cs|no-pragma-warning-disable|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Shared/Construction.Persistence/OutboxMessage.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/src/Shared/Construction.Web/Idempotency/IdempotencyMiddleware.cs|no-system-clock|Pre-existing baseline debt on main recorded in PLT-211
+backend/tests/Host/Construction.Api.Tests/RbacHttpAuthorizationTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Domain.Tests/Core.Domain.Tests.csproj|no-cpm-bypass|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Domain.Tests/ProjectServiceAdditionalTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Domain.Tests/ProjectServiceTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Domain.Tests/WorkPackageServiceAdditionalTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Domain.Tests/WorkPackageServiceTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Integration.Tests/Core.Integration.Tests.csproj|no-cpm-bypass|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Integration.Tests/CoreEndToEndHttpTests.cs|no-interpolated-sql|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Integration.Tests/CoreEndToEndHttpTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Integration.Tests/DockerFactAttribute.cs|no-skipped-tests|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Integration.Tests/Persistence/CorePersistenceIntegrationTests.cs|no-interpolated-sql|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Integration.Tests/Persistence/ZonePersistenceTests.cs|no-interpolated-sql|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Integration.Tests/Persistence/ZonePersistenceTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Integration.Tests/ProjectIntegrationTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Core/Core.Integration.Tests/WorkPackageIntegrationTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Identity/RefreshTokenDomainTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Identity/SensitiveGrantNotificationHandlerTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Identity/UserDomainTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Infrastructure/Identity/IdentityPersistenceTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Infrastructure/Identity/LivePostgreSqlIdentityRlsTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Infrastructure/Identity/LivePostgreSqlRbacTests.cs|no-interpolated-sql|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Infrastructure/Identity/LivePostgreSqlRbacTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Jobs/JobRunnerPostgresTests.cs|no-skipped-tests|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Jobs/JobRunnerPostgresTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Messaging/EventEnvelopeTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Messaging/IdempotentConsumerTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Notifications/NotificationRulesTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/NumberSeries/NumberSeriesRulesTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Outbox/DeadLetterRetryTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Outbox/OutboxDispatcherTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Modules/Platform/Platform.Domain.Tests/Platform.Domain.Tests.csproj|no-cpm-bypass|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Kernel.Tests/IClockTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/AuditInterceptorTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/LivePostgreSqlTenantIsolationTests.cs|no-interpolated-sql|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/LivePostgreSqlTenantIsolationTests.cs|no-pragma-warning-disable|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/LivePostgreSqlTenantIsolationTests.cs|no-skipped-tests|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/PostgreSqlConcurrencyRecoveryTests.cs|no-pragma-warning-disable|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/PostgreSqlIntegrationTests.cs|no-pragma-warning-disable|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/PostgreSqlIntegrationTests.cs|no-skipped-tests|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/PostgreSqlKeysetPaginationTests.cs|no-interpolated-sql|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/PostgreSqlKeysetPaginationTests.cs|no-pragma-warning-disable|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/PostgreSqlKeysetPaginationTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Persistence.Tests/PostgreSqlTenantIsolationTests.cs|no-pragma-warning-disable|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Web.Tests/Idempotency/InMemoryIdempotencyStoreTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211
+backend/tests/Shared/Construction.Web.Tests/Pagination/PageCursorTests.cs|no-system-clock|Pre-existing test baseline debt recorded in PLT-211

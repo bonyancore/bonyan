@@ -181,4 +181,46 @@ public sealed class DeadLetterStoreContractTests
         Assert.Equal(42.5, lag.LagSeconds);
         Assert.Equal(3, lag.PendingCount);
     }
+
+    [Fact]
+    public async Task ReplayBatch_IsIdempotent_AndSkipsAlreadyResolved()
+    {
+        var (store, tenant, actor) = CreateSut();
+        var open1 = store.Seed(tenant);
+        var open2 = store.Seed(tenant);
+        var discarded = store.Seed(tenant);
+        await store.DiscardAsync(tenant, actor, discarded.Id, "already handled");
+
+        var first = await store.ReplayBatchAsync(tenant, actor, [open1.Id, open2.Id, discarded.Id], "batch replay");
+        Assert.Equal(2, first.ReplayedCount);
+        Assert.Equal(2, first.ReplayedEventIds.Count);
+        Assert.Equal([discarded.Id], first.SkippedIds);
+
+        var second = await store.ReplayBatchAsync(tenant, actor, [open1.Id, open2.Id], "duplicate click");
+        Assert.Equal(0, second.ReplayedCount);
+        Assert.Equal([open1.Id, open2.Id], second.SkippedIds);
+    }
+
+    [Fact]
+    public async Task PurgeResolved_RemovesOnlyResolvedRowsOlderThanCutoff()
+    {
+        var clock = new FixedClock { UtcNow = Now.AddDays(-400) };
+        var store = new InMemoryDeadLetterStore(clock);
+        var tenant = Guid.CreateVersion7();
+        var actor = Guid.CreateVersion7();
+
+        var oldDiscarded = store.Seed(tenant);
+        await store.DiscardAsync(tenant, actor, oldDiscarded.Id, "old");
+
+        clock.UtcNow = Now;
+        var recentDiscarded = store.Seed(tenant);
+        await store.DiscardAsync(tenant, actor, recentDiscarded.Id, "recent");
+        var openRow = store.Seed(tenant);
+
+        var purged = await store.PurgeResolvedAsync(tenant, Now.AddDays(-365), 100);
+        Assert.Equal(1, purged);
+        Assert.Null(await store.GetAsync(tenant, oldDiscarded.Id));
+        Assert.NotNull(await store.GetAsync(tenant, recentDiscarded.Id));
+        Assert.NotNull(await store.GetAsync(tenant, openRow.Id));
+    }
 }
