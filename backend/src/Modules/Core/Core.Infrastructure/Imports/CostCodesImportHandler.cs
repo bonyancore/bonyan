@@ -31,7 +31,7 @@ internal sealed class CostCodesImportHandler(CoreDbContext db, ITenantContext te
         new("sortOrder", "الترتيب", "Sort order", ImportColumnType.WholeNumber)
     ];
 
-    private sealed record Node(Guid Id, int Level, bool IsPostable, bool IsActive);
+    private sealed record Node(Guid Id, int Level, bool IsPostable, bool IsActive, string? Category);
 
     public override string Code => "core.cost_codes";
 
@@ -58,7 +58,7 @@ internal sealed class CostCodesImportHandler(CoreDbContext db, ITenantContext te
         CancellationToken ct)
     {
         var known = await context.CostCodes.AsNoTracking()
-            .ToDictionaryAsync(c => c.Code, c => new Node(c.Id, c.Level, c.IsPostable, c.IsActive),
+            .ToDictionaryAsync(c => c.Code, c => new Node(c.Id, c.Level, c.IsPostable, c.IsActive, c.Category),
                 StringComparer.Ordinal, ct)
             .ConfigureAwait(false);
         var taken = known.Keys.ToHashSet(StringComparer.Ordinal);
@@ -104,6 +104,9 @@ internal sealed class CostCodesImportHandler(CoreDbContext db, ITenantContext te
                 Error("category", CoreErrorCodes.CostCodeCategoryInvalid);
             else if (category is null && postable)
                 Error("category", CoreErrorCodes.CostCodeCategoryRequired);
+            else if (postable && parent?.Category is not null &&
+                     !string.Equals(parent.Category, CostCodeCategories.Normalize(category!), StringComparison.OrdinalIgnoreCase))
+                Error("category", CoreErrorCodes.CostCodeCategoryInvalid);
 
             if (Text(row, "tradeCode") is { } trade)
             {
@@ -116,7 +119,8 @@ internal sealed class CostCodesImportHandler(CoreDbContext db, ITenantContext te
 
             // A rejected row is not a usable parent, so its children are reported too.
             if (issues.Count == before && !HasUnreadableCell(row))
-                known[code!] = new Node(Guid.Empty, level, postable, true);
+                known[code!] = new Node(Guid.Empty, level, postable, true,
+                    category is null ? parent?.Category : CostCodeCategories.Normalize(category));
         }
     }
 
@@ -130,7 +134,7 @@ internal sealed class CostCodesImportHandler(CoreDbContext db, ITenantContext te
         CancellationToken ct)
     {
         var known = await context.CostCodes.AsNoTracking()
-            .ToDictionaryAsync(c => c.Code, c => new Node(c.Id, c.Level, c.IsPostable, c.IsActive),
+            .ToDictionaryAsync(c => c.Code, c => new Node(c.Id, c.Level, c.IsPostable, c.IsActive, c.Category),
                 StringComparer.Ordinal, ct)
             .ConfigureAwait(false);
         var trades = await context.Trades.AsNoTracking()
@@ -164,7 +168,7 @@ internal sealed class CostCodesImportHandler(CoreDbContext db, ITenantContext te
                 parent?.Id, Text(row, "category"), tradeId, Text(row, "defaultUnitCode"));
             costCode.MarkImported();
             context.CostCodes.Add(costCode);
-            known[code] = new Node(costCode.Id, level, costCode.IsPostable, true);
+            known[code] = new Node(costCode.Id, level, costCode.IsPostable, true, costCode.Category);
             outbox.Publish(new CostCodeCreatedV1(
                 costCode.Id, costCode.Code, costCode.NameAr, costCode.Category,
                 costCode.TradeId, costCode.ParentId, costCode.IsPostable, costCode.Path),
