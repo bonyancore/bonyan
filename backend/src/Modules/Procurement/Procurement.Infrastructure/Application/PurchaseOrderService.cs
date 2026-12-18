@@ -314,6 +314,7 @@ internal sealed class PurchaseOrderService(
 
                 order.Issue(actorId, supplierEligible, periodOpen, clock.UtcNow);
                 await RecordPurchaseRequestOrdersAsync(order, cancellationToken).ConfigureAwait(false);
+                await new PurchaseOrderBalanceUpdater(db).SyncOrderedAsync(order, clock.UtcNow, cancellationToken).ConfigureAwait(false);
             },
             cancellationToken).ConfigureAwait(false);
     }
@@ -410,7 +411,10 @@ internal sealed class PurchaseOrderService(
 
         order.ApplyApprovalOutcome(approvalInstanceId, approved, actorId, comment, clock.UtcNow);
         if (approved)
+        {
             await RecordPurchaseRequestOrdersAsync(order, cancellationToken).ConfigureAwait(false);
+            await new PurchaseOrderBalanceUpdater(db).SyncOrderedAsync(order, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        }
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await PublishEventsAsync(order, actorId, cancellationToken).ConfigureAwait(false);
     }

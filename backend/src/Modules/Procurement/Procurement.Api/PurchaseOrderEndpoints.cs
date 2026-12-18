@@ -269,6 +269,37 @@ public static class PurchaseOrderEndpoints
             .WithSummary("Short-close a purchase order with a reason")
             .WithDescription("Closes the order without further receipts; requires a non-empty reason.");
 
+        group.MapGet("/{id:guid}/pdf", async (
+                IProjectContext projects,
+                IPurchaseOrderService service,
+                IPurchaseOrderPdfRenderer renderer,
+                Guid id,
+                string? lang,
+                string? language,
+                CancellationToken cancellationToken) =>
+            {
+                var existing = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projects
+                    .EnsureAccessAsync(existing.Value.ProjectId, isWrite: false, PurchaseOrderPermissions.View, cancellationToken)
+                    .ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var pdf = renderer.Render(existing.Value, language ?? lang);
+                return Results.File(pdf.Content, "application/pdf", pdf.FileName);
+            })
+            .RequireAuthorization(PurchaseOrderPermissions.View)
+            .WithName("PurchaseOrderPdf")
+            .WithSummary("Download a bilingual purchase-order PDF (ar/en)")
+            .WithDescription("Renders the current PO version as a PDF. Use lang=ar for Arabic or lang=en for English.");
+
         return endpoints;
     }
 

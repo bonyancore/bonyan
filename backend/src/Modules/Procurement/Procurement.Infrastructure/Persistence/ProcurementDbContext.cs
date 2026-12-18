@@ -34,6 +34,7 @@ public sealed class ProcurementDbContext(
     public DbSet<PurchaseOrderVersion> PurchaseOrderVersions => Set<PurchaseOrderVersion>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
     public DbSet<PurchaseOrderDeliverySlot> PurchaseOrderDeliverySlots => Set<PurchaseOrderDeliverySlot>();
+    public DbSet<PurchaseOrderLineBalance> PurchaseOrderLineBalances => Set<PurchaseOrderLineBalance>();
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
     public DbSet<GoodsReceiptAttachment> GoodsReceiptAttachments => Set<GoodsReceiptAttachment>();

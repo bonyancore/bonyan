@@ -39,7 +39,8 @@ internal sealed class SupplierInvoiceService(
             .AsNoTracking().SingleOrDefaultAsync(item => item.Id == request.PurchaseOrderId, ct).ConfigureAwait(false);
         if (order is null) return NotFound<SupplierInvoiceDetails>("purchase_order_not_found", "The purchase order was not found.");
         var version = order.Versions.SingleOrDefault(item => item.VersionNo == order.CurrentVersionNo);
-        if (order.Status is not (PurchaseOrderStatus.Issued or PurchaseOrderStatus.Acknowledged) || version?.Status != PurchaseOrderVersionStatus.Issued)
+        if (order.Status is not (PurchaseOrderStatus.Issued or PurchaseOrderStatus.Acknowledged or
+                PurchaseOrderStatus.PartlyReceived or PurchaseOrderStatus.Received or PurchaseOrderStatus.Invoiced) || version?.Status != PurchaseOrderVersionStatus.Issued)
             return Conflict<SupplierInvoiceDetails>("purchase_order_not_issued", "An invoice can only be registered against an issued purchase order.");
         if (request.ProjectId != order.ProjectId)
             return Fail<SupplierInvoiceDetails>("purchase_order_project_mismatch", "The purchase order belongs to a different project.");
@@ -384,6 +385,14 @@ internal sealed class SupplierInvoiceService(
             var outbox = new EfOutboxWriter(db, tenantContext, clock);
             foreach (var evt in events)
                 if (evt is SupplierInvoicePostedV1 posted) outbox.Publish(posted, invoice.ProjectId, actorId);
+            var order = await db.PurchaseOrders.Include(item => item.Versions).ThenInclude(item => item.Lines)
+                .SingleOrDefaultAsync(item => item.Id == invoice.PurchaseOrderId, ct).ConfigureAwait(false);
+            if (order is not null)
+            {
+                var now = clock.UtcNow;
+                order.MarkInvoiced(actorId, now);
+                await new PurchaseOrderBalanceUpdater(db).ApplyInvoiceAsync(order, invoice, 1m, now, ct).ConfigureAwait(false);
+            }
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(invoice));

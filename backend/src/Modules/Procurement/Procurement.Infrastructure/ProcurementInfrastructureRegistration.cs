@@ -7,6 +7,7 @@ using Construction.Platform.Contracts;
 using Construction.Planning.Contracts.Events;
 using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Infrastructure.Application;
+using Construction.Procurement.Infrastructure.Documents;
 using Construction.Procurement.Infrastructure.Outbox;
 using Construction.Procurement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,7 @@ public static class ProcurementInfrastructureRegistration
 
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        services.AddSingleton<IPurchaseOrderPdfRenderer, PurchaseOrderPdfRenderer>();
         services.AddScoped<IRfqService, RfqService>();
         services.AddScoped<IPaymentBatchService, PaymentBatchService>();
         services.AddScoped<ISupplierProfileService, SupplierProfileService>();

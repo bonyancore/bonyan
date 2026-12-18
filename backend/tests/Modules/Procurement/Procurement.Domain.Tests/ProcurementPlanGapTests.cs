@@ -1,7 +1,9 @@
 using Construction.Core.Contracts.Events;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Procurement.Contracts;
 using Construction.Procurement.Core.Domain.PurchaseOrders;
+using Construction.Procurement.Infrastructure.Documents;
 using Construction.Procurement.Infrastructure.ReadModels;
 using Xunit;
 
@@ -88,5 +90,107 @@ public sealed class ProcurementPlanGapTests
         model.Apply(new WorkPackageArchivedV1(workPackageId, projectId, "WP-01-ARCH"));
         Assert.Equal("archived", model.Status);
         Assert.Equal("WP-01-ARCH", model.Code);
+    }
+
+    [Fact]
+    public void StatusProgress_FollowsReceiptsInvoicePaymentAndReversal()
+    {
+        var order = CreateIssuedOrder();
+        var actor = Guid.NewGuid();
+
+        order.RecordReceiptProgress(allLinesFullyReceived: false, actor, Now.AddHours(1));
+        Assert.Equal(PurchaseOrderStatus.PartlyReceived, order.Status);
+
+        order.RecordReceiptProgress(allLinesFullyReceived: true, actor, Now.AddHours(2));
+        Assert.Equal(PurchaseOrderStatus.Received, order.Status);
+
+        order.MarkInvoiced(actor, Now.AddHours(3));
+        Assert.Equal(PurchaseOrderStatus.Invoiced, order.Status);
+
+        order.MarkPaid(actor, Now.AddHours(4));
+        Assert.Equal(PurchaseOrderStatus.Paid, order.Status);
+
+        order.RecordReceiptProgress(allLinesFullyReceived: false, actor, Now.AddHours(5));
+        Assert.Equal(PurchaseOrderStatus.Paid, order.Status);
+
+        order.RevokePayment(actor, Now.AddHours(6));
+        Assert.Equal(PurchaseOrderStatus.Invoiced, order.Status);
+    }
+
+    [Fact]
+    public void ClosedOrder_IgnoresReceiptProgressAndInvoice()
+    {
+        var order = CreateIssuedOrder();
+        var actor = Guid.NewGuid();
+        order.ShortClose("balance no longer needed", actor, Now.AddHours(1));
+
+        order.RecordReceiptProgress(allLinesFullyReceived: true, actor, Now.AddHours(2));
+        order.MarkInvoiced(actor, Now.AddHours(3));
+        order.MarkPaid(actor, Now.AddHours(4));
+
+        Assert.Equal(PurchaseOrderStatus.Closed, order.Status);
+    }
+
+    [Fact]
+    public void LineBalance_TracksReceiptInvoiceAndPaymentWithNonNegativeGuard()
+    {
+        var balance = PurchaseOrderLineBalance.Create(TenantId.New(), Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, "EGP", 10m, 1000m, Now);
+
+        balance.ApplyReceipt(4m, 400m, Now.AddHours(1));
+        Assert.Equal(4m, balance.ReceivedQty);
+        Assert.Equal(400m, balance.ReceivedAmount);
+        Assert.Equal(6m, balance.RemainingQty);
+
+        balance.ApplyInvoice(10m, 1000m, Now.AddHours(2));
+        balance.ApplyPayment(600m, Now.AddHours(3));
+        Assert.Equal(10m, balance.InvoicedQty);
+        Assert.Equal(1000m, balance.InvoicedAmount);
+        Assert.Equal(600m, balance.PaidAmount);
+        Assert.Equal(400m, balance.UnpaidAmount);
+
+        balance.ApplyPayment(-600m, Now.AddHours(4));
+        Assert.Equal(0m, balance.PaidAmount);
+
+        var error = Assert.Throws<DomainRuleViolation>(() => balance.ApplyReceipt(-99m, -9900m, Now.AddHours(5)));
+        Assert.Equal("procurement.po_balance_negative", error.Code);
+    }
+
+    [Fact]
+    public void PdfRenderer_RendersArabicAndEnglishPurchaseOrders()
+    {
+        var order = CreateIssuedOrder();
+        var details = ToDetails(order);
+        var renderer = new PurchaseOrderPdfRenderer();
+
+        var arabic = renderer.Render(details, "ar");
+        var english = renderer.Render(details, "en");
+
+        Assert.EndsWith("-ar.pdf", arabic.FileName);
+        Assert.EndsWith("-en.pdf", english.FileName);
+        Assert.True(arabic.Content.Length > 1000);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(arabic.Content, 0, 4));
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(english.Content, 0, 4));
+    }
+
+    private static PurchaseOrderDetails ToDetails(PurchaseOrder order)
+    {
+        var version = order.CurrentVersion;
+        var versionDetails = new PurchaseOrderVersionDetails(version.Id, version.VersionNo,
+            version.Status.ToString().ToLowerInvariant(), version.OrderDate, version.Currency,
+            version.PaymentTermsCode, version.CreditDays, version.FxRate, version.HeaderDiscountAmount,
+            version.TransportAmount, version.TransportVatRatePct, version.SubtotalAmount, version.VatAmount,
+            version.TotalAmount, version.BaseTotalAmount, version.OtherChargesAmount,
+            version.BudgetDecision.ToString().ToLowerInvariant(), version.ChangeReason,
+            version.ApprovedBy, version.ApprovedAt,
+            version.Lines.Select(line => new PurchaseOrderLineDetails(line.Id, line.LineNo,
+                line.PurchaseRequestLineId, line.QuoteLineId, line.MaterialId, line.Description,
+                line.Quantity, line.UnitCode, line.UnitPrice, line.DiscountPct, line.VatRatePct,
+                line.LineAmount, line.LineVatAmount, line.WorkPackageId, line.CostCodeId,
+                line.NeededByDate, line.ReceiptRequired, line.LeadTimeDays,
+                line.Schedule.Select(slot => new PurchaseOrderDeliverySlotDetails(slot.PlannedDate, slot.PlannedQuantity)).ToArray())).ToArray());
+        return new PurchaseOrderDetails(order.Id, order.PoNumber, order.ProjectId, order.SupplierId,
+            "manual", null, null, null, order.Status.ToString().ToLowerInvariant(), order.CurrentVersionNo,
+            null, null, order.IssuedAt, order.IssuedBy, order.CancelReason, order.RowVersion, [versionDetails]);
     }
 }

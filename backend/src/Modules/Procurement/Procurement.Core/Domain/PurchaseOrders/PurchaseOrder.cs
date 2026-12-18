@@ -251,6 +251,53 @@ public sealed class PurchaseOrder : ITenantScopedEntity, IAuditableEntity, IConc
         Touch(actorId, now);
     }
 
+    /// <summary>Updates the fulfilment status from posted goods receipts (PRC-407).</summary>
+    public void RecordReceiptProgress(bool allLinesFullyReceived, Guid actorId, DateTimeOffset now)
+    {
+        EnsureActor(actorId);
+        if (Status is PurchaseOrderStatus.Closed or PurchaseOrderStatus.Cancelled or PurchaseOrderStatus.Draft or
+            PurchaseOrderStatus.PendingApproval or PurchaseOrderStatus.Approved or PurchaseOrderStatus.Invoiced or
+            PurchaseOrderStatus.Paid)
+            return;
+
+        var next = allLinesFullyReceived ? PurchaseOrderStatus.Received : PurchaseOrderStatus.PartlyReceived;
+        if (Status == next)
+            return;
+        Status = next;
+        Touch(actorId, now);
+    }
+
+    /// <summary>Moves an issued or received order to Invoiced when an invoice is posted (PRC-407).</summary>
+    public void MarkInvoiced(Guid actorId, DateTimeOffset now)
+    {
+        EnsureActor(actorId);
+        if (Status is not (PurchaseOrderStatus.Issued or PurchaseOrderStatus.Acknowledged or
+            PurchaseOrderStatus.PartlyReceived or PurchaseOrderStatus.Received))
+            return;
+        Status = PurchaseOrderStatus.Invoiced;
+        Touch(actorId, now);
+    }
+
+    /// <summary>Moves an invoiced order to Paid when its invoices are fully settled (PRC-407).</summary>
+    public void MarkPaid(Guid actorId, DateTimeOffset now)
+    {
+        EnsureActor(actorId);
+        if (Status != PurchaseOrderStatus.Invoiced)
+            return;
+        Status = PurchaseOrderStatus.Paid;
+        Touch(actorId, now);
+    }
+
+    /// <summary>Reverts Paid to Invoiced when a payment execution is reversed (PRC-407).</summary>
+    public void RevokePayment(Guid actorId, DateTimeOffset now)
+    {
+        EnsureActor(actorId);
+        if (Status != PurchaseOrderStatus.Paid)
+            return;
+        Status = PurchaseOrderStatus.Invoiced;
+        Touch(actorId, now);
+    }
+
     public void Cancel(string reason, bool hasReceipts, bool hasInvoices, Guid actorId, DateTimeOffset now)
     {
         EnsureActor(actorId);
