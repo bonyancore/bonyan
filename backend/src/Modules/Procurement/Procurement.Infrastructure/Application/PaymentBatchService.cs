@@ -7,6 +7,7 @@ using Construction.Procurement.Contracts;
 using Construction.Procurement.Contracts.Events;
 using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Core.Domain.Payments;
+using Construction.Procurement.Core.Domain.PurchaseOrders;
 using Construction.Procurement.Core.Domain.SupplierInvoices;
 using Construction.Cost.Contracts.Periods;
 using Construction.Procurement.Infrastructure.Persistence;
@@ -392,6 +393,16 @@ internal sealed class PaymentBatchService(
                 {
                     var invoice = invoices[allocation.InvoiceId];
                     PaymentAllocator.Apply(invoice, allocation.CashAmount, actorId, clock.UtcNow);
+                    var order = await db.PurchaseOrders.Include(item => item.Versions).ThenInclude(item => item.Lines)
+                        .SingleOrDefaultAsync(item => item.Id == invoice.PurchaseOrderId, cancellationToken).ConfigureAwait(false);
+                    if (order is not null)
+                    {
+                        var now = clock.UtcNow;
+                        await new PurchaseOrderBalanceUpdater(db)
+                            .ApplyPaymentAsync(order, invoice, allocation.CashAmount, now, cancellationToken).ConfigureAwait(false);
+                        var allSettled = await AllPayableInvoicesSettledAsync(order.Id, invoice, cancellationToken).ConfigureAwait(false);
+                        order.ApplyInvoiceSettlement(allSettled, actorId, now);
+                    }
                 }
 
                 batch.RecordExecution(
@@ -422,8 +433,18 @@ internal sealed class PaymentBatchService(
 
                 foreach (var allocation in payment.Allocations)
                 {
-                    PaymentAllocator.Reverse(
-                        invoices[allocation.InvoiceId], allocation.CashAmount, actorId, clock.UtcNow);
+                    var invoice = invoices[allocation.InvoiceId];
+                    PaymentAllocator.Reverse(invoice, allocation.CashAmount, actorId, clock.UtcNow);
+                    var order = await db.PurchaseOrders.Include(item => item.Versions).ThenInclude(item => item.Lines)
+                        .SingleOrDefaultAsync(item => item.Id == invoice.PurchaseOrderId, cancellationToken).ConfigureAwait(false);
+                    if (order is not null)
+                    {
+                        var now = clock.UtcNow;
+                        await new PurchaseOrderBalanceUpdater(db)
+                            .ApplyPaymentAsync(order, invoice, -allocation.CashAmount, now, cancellationToken).ConfigureAwait(false);
+                        var allSettled = await AllPayableInvoicesSettledAsync(order.Id, invoice, cancellationToken).ConfigureAwait(false);
+                        order.ApplyInvoiceSettlement(allSettled, actorId, now);
+                    }
                 }
 
                 batch.ReverseExecution(paymentId, request?.Reason ?? string.Empty, actorId, clock.UtcNow);
@@ -653,6 +674,36 @@ internal sealed class PaymentBatchService(
         }
 
         return result;
+    }
+
+    private async Task<bool> AllPayableInvoicesSettledAsync(Guid purchaseOrderId, SupplierInvoice changedInvoice, CancellationToken cancellationToken)
+    {
+        var rows = await db.SupplierInvoices
+            .Where(invoice => invoice.PurchaseOrderId == purchaseOrderId &&
+                (invoice.Status == SupplierInvoiceStatus.Approved || invoice.Status == SupplierInvoiceStatus.Posted))
+            .Select(invoice => new { invoice.Id, invoice.TotalAmount, invoice.AmountPaid })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var balances = rows.ToDictionary(
+            invoice => invoice.Id,
+            invoice => (invoice.TotalAmount, invoice.AmountPaid));
+
+        // Overlay tracked invoices: earlier allocations in this same transaction are not saved yet.
+        foreach (var local in db.SupplierInvoices.Local)
+        {
+            if (local.PurchaseOrderId != purchaseOrderId)
+                continue;
+            if (local.Status is SupplierInvoiceStatus.Approved or SupplierInvoiceStatus.Posted)
+                balances[local.Id] = (local.TotalAmount, local.AmountPaid);
+            else
+                balances.Remove(local.Id);
+        }
+
+        if (changedInvoice.Status is SupplierInvoiceStatus.Approved or SupplierInvoiceStatus.Posted)
+            balances[changedInvoice.Id] = (changedInvoice.TotalAmount, changedInvoice.AmountPaid);
+        else
+            balances.Remove(changedInvoice.Id);
+
+        return PurchaseOrder.AreAllInvoicesSettled(balances.Values);
     }
 
     private async Task LockInvoicesAsync(Payment payment, CancellationToken cancellationToken)

@@ -174,7 +174,9 @@ public static class ModulePermissionCatalog
             ["contracts.payment_application.skip_sequence"] = ["project_manager"],
             ["contracts.retention.view"] = ["contracts_manager", "finance_controller", "project_manager", "owner_executive"],
             ["contracts.retention.request_release"] = ["contracts_manager"],
-            ["contracts.retention.approve_release"] = ["finance_controller", "contracts_manager", "owner_executive"]
+            ["contracts.retention.approve_release"] = ["finance_controller", "contracts_manager", "owner_executive"],
+            ["contracts.guarantee.view"] = ["contracts_manager", "finance_controller", "project_manager", "owner_executive"],
+            ["contracts.guarantee.manage"] = ["contracts_manager", "finance_controller"]
         };
 
     public static readonly IReadOnlyList<PermissionCatalogSeed> Catalog =
@@ -444,7 +446,9 @@ public static class ModulePermissionCatalog
         new("contracts.payment_application.skip_sequence", "contracts", "payment_application", "skip_sequence", "تجاوز تسلسل المستخلصات", "Skip Payment Application Sequence", "Override sequential period lock on payment applications", IsProjectScoped: true, IsSensitive: true),
         new("contracts.retention.view", "contracts", "retention", "view", "عرض جدول المحتجزات", "View Retention Schedule", "View contract retention balances, release rules, and gate status", IsProjectScoped: true),
         new("contracts.retention.request_release", "contracts", "retention", "request_release", "طلب إفراج عن محتجز", "Request Retention Release", "Request a staged retention release when closeout gates are satisfied", IsProjectScoped: true),
-        new("contracts.retention.approve_release", "contracts", "retention", "approve_release", "اعتماد إفراج عن محتجز", "Approve Retention Release", "Approve, reject, or cancel a retention release request", IsAmountLimited: true, IsProjectScoped: true, IsSensitive: true)
+        new("contracts.retention.approve_release", "contracts", "retention", "approve_release", "اعتماد إفراج عن محتجز", "Approve Retention Release", "Approve, reject, or cancel a retention release request", IsAmountLimited: true, IsProjectScoped: true, IsSensitive: true),
+        new("contracts.guarantee.view", "contracts", "guarantee", "view", "عرض خطابات الضمان", "View Guarantees", "View contract guarantee letters and renewal history", IsProjectScoped: true),
+        new("contracts.guarantee.manage", "contracts", "guarantee", "manage", "إدارة خطابات الضمان", "Manage Guarantees", "Create, update, renew, release, and call contract guarantees", IsProjectScoped: true, IsSensitive: true)
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

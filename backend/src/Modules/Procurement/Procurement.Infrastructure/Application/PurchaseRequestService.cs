@@ -454,6 +454,95 @@ internal sealed class PurchaseRequestService(
         }
     }
 
+    public async Task<Result<PurchaseRequestDetails>> CancelAsync(
+        Guid requestId,
+        Guid actorId,
+        CancelPurchaseRequest request,
+        bool includePrices,
+        CancellationToken cancellationToken = default)
+    {
+        if (requestId == Guid.Empty || actorId == Guid.Empty)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                "procurement.purchase_request_identity_invalid", "The purchase request or actor id is invalid."));
+        }
+
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var aggregate = await db.PurchaseRequests
+            .Include(purchaseRequest => purchaseRequest.Items)
+            .SingleOrDefaultAsync(purchaseRequest => purchaseRequest.Id == requestId, cancellationToken)
+            .ConfigureAwait(false);
+        if (aggregate is null)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.NotFound(
+                "procurement.purchase_request_not_found", "The purchase request was not found."));
+        }
+
+        try
+        {
+            aggregate.Cancel(request?.Reason ?? string.Empty);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Success(ToDetails(aggregate, includePrices));
+        }
+        catch (DomainRuleViolation exception)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.Validation(exception.Code, exception.Message));
+        }
+    }
+
+    public async Task<Result<PurchaseRequestDetails>> ClearDuplicateAsync(
+        Guid requestId,
+        Guid itemId,
+        Guid actorId,
+        ClearPurchaseRequestDuplicate request,
+        bool includePrices,
+        CancellationToken cancellationToken = default)
+    {
+        if (requestId == Guid.Empty || itemId == Guid.Empty || actorId == Guid.Empty)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                "procurement.purchase_request_identity_invalid", "The purchase request, line or actor id is invalid."));
+        }
+
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        var aggregate = await db.PurchaseRequests
+            .Include(purchaseRequest => purchaseRequest.Items)
+            .SingleOrDefaultAsync(purchaseRequest => purchaseRequest.Id == requestId, cancellationToken)
+            .ConfigureAwait(false);
+        if (aggregate is null)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.NotFound(
+                "procurement.purchase_request_not_found", "The purchase request was not found."));
+        }
+
+        if (aggregate.Items.All(item => item.Id != itemId))
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.NotFound(
+                "procurement.purchase_request_line_not_found", "The purchase request line was not found."));
+        }
+
+        try
+        {
+            aggregate.ClearItemDuplicateFlag(itemId, request?.ReviewNote ?? string.Empty);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Success(ToDetails(aggregate, includePrices));
+        }
+        catch (DomainRuleViolation exception)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.Validation(exception.Code, exception.Message));
+        }
+    }
+
     private static Error? ValidateCreate(Guid actorId, CreatePurchaseRequest? request)
     {
         if (actorId == Guid.Empty || request is null || request.ProjectId == Guid.Empty)

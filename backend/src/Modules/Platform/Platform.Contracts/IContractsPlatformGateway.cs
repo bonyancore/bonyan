@@ -16,6 +16,7 @@ public static class ContractsNumberSeriesCodes
     public const string PaymentApplication = "PA";
     public const string Certificate = "CRT";
     public const string RetentionRelease = "RRL";
+    public const string Guarantee = "GL";
 }
 
 /// <summary>
@@ -54,5 +55,25 @@ public interface IContractsPlatformGateway
         string? comment,
         int expectedRowVersion,
         Guid actorId,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed record ContractsNotificationRequest(
+    Guid TenantId,
+    string TemplateCode,
+    string Discriminator,
+    string PermissionCode,
+    IReadOnlyDictionary<string, object?> Parameters,
+    string Link,
+    string EntityType,
+    Guid EntityId,
+    Guid? ProjectId,
+    string Priority = "normal",
+    string? DedupeKey = null);
+
+public interface IContractsNotificationGateway
+{
+    Task EnqueueByPermissionAsync(
+        ContractsNotificationRequest request,
         CancellationToken cancellationToken = default);
 }

@@ -21,8 +21,12 @@ public enum RfqInvitationStatus
 public enum QuoteStatus
 {
     Received,
+    Revised,
+    Shortlisted,
     Rejected,
     Selected,
+    Expired,
+    Withdrawn,
     Superseded
 }
 
@@ -31,7 +35,9 @@ public enum QuoteChannel
     Paper,
     Phone,
     Email,
-    Portal
+    Portal,
+    Whatsapp,
+    Upload
 }
 
 public enum QuoteSpecMatch

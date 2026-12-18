@@ -84,6 +84,8 @@ internal sealed class RfqService(
             var rfq = Rfq.Create(rfqId, tenantContext.Current, rfqNumber, request.ProjectId,
                 request.Title, request.DeadlineAt, request.NeedByDate, request.Instructions,
                 actorId, clock.UtcNow, rfqLines, request.PurchaseRequestId);
+                actorId, clock.UtcNow, rfqLines);
+            await MarkPurchaseRequestItemsAsync(rfq, awaitingReview: false, ct).ConfigureAwait(false);
             foreach (var invitation in request.Invitations)
                 rfq.AddInvitation(invitation.SupplierId, invitation.Channel);
             db.Rfqs.Add(rfq);
@@ -237,6 +239,7 @@ internal sealed class RfqService(
         {
             var comparison = await BuildComparisonAsync(rfq, ct).ConfigureAwait(false);
             rfq.FreezeComparison(comparison, clock.UtcNow);
+            await MarkPurchaseRequestItemsAsync(rfq, awaitingReview: true, ct).ConfigureAwait(false);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(rfq));
@@ -269,6 +272,7 @@ internal sealed class RfqService(
                 return NotFound<RfqDetails>("quote_not_found", "The current quote was not found.");
 
             rfq.Award(actorId, request.QuoteId, request.Reason, request.OverrideReason, clock.UtcNow);
+            await MarkPurchaseRequestItemsAsync(rfq, awaitingReview: false, ct).ConfigureAwait(false);
 
             var orderDate = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
             var rfqLines = rfq.Lines.ToDictionary(line => line.Id);
@@ -446,6 +450,28 @@ internal sealed class RfqService(
         return QuoteComparisonCalculator.Compute(rfq, rfq.Quotes, facts, FinancingRateMonthlyPct,
             new QuoteComparisonWeights(), DateOnly.FromDateTime(clock.UtcNow.UtcDateTime),
             recentUnitPriceByRfqLineId: recentPrices);
+    }
+
+    private async Task MarkPurchaseRequestItemsAsync(Rfq rfq, bool awaitingReview, CancellationToken ct)
+    {
+        var lineIds = rfq.Lines.Select(line => line.PurchaseRequestLineId).Distinct().ToArray();
+        if (lineIds.Length == 0)
+            return;
+
+        var requests = await db.PurchaseRequests
+            .Include(request => request.Items)
+            .Where(request => request.Items.Any(item => lineIds.Contains(item.Id)))
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var request in requests)
+        {
+            foreach (var item in request.Items.Where(item => lineIds.Contains(item.Id)).ToArray())
+            {
+                if (awaitingReview && item.Status == PurchaseRequestItemStatus.InSourcing)
+                    request.MarkItemAwaitingReview(item.Id);
+                else if (!awaitingReview && item.Status == PurchaseRequestItemStatus.AwaitingReview)
+                    request.CreateItemPurchaseOrderDraft(item.Id);
+            }
+        }
     }
 
     private IQueryable<Rfq> Query() => db.Rfqs

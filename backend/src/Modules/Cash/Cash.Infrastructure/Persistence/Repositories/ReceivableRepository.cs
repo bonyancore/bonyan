@@ -24,4 +24,10 @@ internal sealed class ReceivableRepository(CashDbContext db) : IReceivableReposi
         db.Receivables.Update(receivable);
         await db.SaveChangesAsync(ct);
     }
+
+    public async Task RemoveAsync(Receivable receivable, CancellationToken ct = default)
+    {
+        db.Receivables.Remove(receivable);
+        await db.SaveChangesAsync(ct);
+    }
 }

@@ -13,6 +13,7 @@ using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Core.Domain;
 using Construction.Procurement.Core.Domain.GoodsReceipts;
 using Construction.Procurement.Core.Domain.PurchaseOrders;
+using Construction.Procurement.Core.Domain.PurchaseRequests;
 using Construction.Procurement.Core.Domain.SupplierInvoices;
 using Construction.Procurement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -42,7 +43,8 @@ internal sealed class GoodsReceiptService(
         var order = await LoadOrderAsync(request.PurchaseOrderId, tracked: false, ct).ConfigureAwait(false);
         if (order is null) return NotFound<GoodsReceiptDetails>("purchase_order_not_found", "The purchase order was not found.");
         var version = order.Versions.SingleOrDefault(item => item.VersionNo == order.CurrentVersionNo);
-        if (order.Status != PurchaseOrderStatus.Issued || version?.Status != PurchaseOrderVersionStatus.Issued)
+        if (order.Status is not (PurchaseOrderStatus.Issued or PurchaseOrderStatus.Acknowledged or
+                PurchaseOrderStatus.PartlyReceived or PurchaseOrderStatus.Received) || version?.Status != PurchaseOrderVersionStatus.Issued)
             return Conflict<GoodsReceiptDetails>("purchase_order_not_issued", "Goods can only be received against an issued purchase order.");
         if (request.ProjectId != order.ProjectId)
             return Fail<GoodsReceiptDetails>("purchase_order_project_mismatch", "The purchase order belongs to a different project.");
@@ -180,6 +182,8 @@ internal sealed class GoodsReceiptService(
                 mayAcceptOver, acceptOverReason, poLines, accepted);
             var events = receipt.DrainIntegrationEvents();
             Publish(events, receipt.ProjectId, actorId);
+            await RecordPurchaseRequestReceiptsAsync(receipt, ct).ConfigureAwait(false);
+            await ApplyReceiptToPurchaseOrderAsync(receipt, publishSign: 1, actorId, ct).ConfigureAwait(false);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             await transaction.DisposeAsync().ConfigureAwait(false);
@@ -233,6 +237,7 @@ internal sealed class GoodsReceiptService(
             receipt.Reverse(request?.Reason ?? string.Empty, actorId, clock.UtcNow, periodOpen, accepted, invoiced);
             var events = receipt.DrainIntegrationEvents();
             Publish(events, receipt.ProjectId, actorId);
+            await ApplyReceiptToPurchaseOrderAsync(receipt, publishSign: -1, actorId, ct).ConfigureAwait(false);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(receipt));
@@ -336,6 +341,67 @@ internal sealed class GoodsReceiptService(
                 return Error.Validation("procurement.receipt_attachment_unusable", "An attachment is missing, quarantined or has not passed the file scan.");
         }
         return null;
+    }
+
+    private async Task ApplyReceiptToPurchaseOrderAsync(GoodsReceipt receipt, int publishSign, Guid actorId, CancellationToken ct)
+    {
+        var order = await LoadOrderAsync(receipt.PurchaseOrderId, tracked: true, ct).ConfigureAwait(false);
+        if (order is null)
+            return;
+
+        var now = clock.UtcNow;
+        var deltas = receipt.Lines
+            .Where(line => line.AcceptedQty > 0m)
+            .GroupBy(line => line.PurchaseOrderLineId)
+            .ToDictionary(group => group.Key, group => publishSign * group.Sum(line => line.AcceptedQty));
+        await new PurchaseOrderBalanceUpdater(db).ApplyReceiptAsync(order, deltas, now, ct).ConfigureAwait(false);
+
+        var version = order.CurrentVersion;
+        var lineIds = version.Lines.Select(line => line.Id).ToArray();
+        var acceptedElsewhere = await db.GoodsReceipts
+            .Where(item => item.Id != receipt.Id && item.PurchaseOrderId == order.Id && item.Status == GoodsReceiptStatus.Posted)
+            .SelectMany(item => item.Lines)
+            .Where(line => lineIds.Contains(line.PurchaseOrderLineId))
+            .GroupBy(line => line.PurchaseOrderLineId)
+            .Select(group => new { Id = group.Key, Qty = group.Sum(line => line.AcceptedQty) })
+            .ToDictionaryAsync(group => group.Id, group => group.Qty, ct).ConfigureAwait(false);
+        if (publishSign > 0)
+        {
+            foreach (var (lineId, qty) in deltas)
+                acceptedElsewhere[lineId] = acceptedElsewhere.GetValueOrDefault(lineId) + qty;
+        }
+
+        var allReceived = version.Lines.All(line =>
+            acceptedElsewhere.GetValueOrDefault(line.Id) >= line.Quantity - 0.00005m);
+        var anyAccepted = version.Lines.Any(line => acceptedElsewhere.GetValueOrDefault(line.Id) > 0.00005m);
+        order.RecordReceiptProgress(allReceived, anyAccepted, actorId, now);
+    }
+
+    private async Task RecordPurchaseRequestReceiptsAsync(GoodsReceipt receipt, CancellationToken ct)
+    {
+        var order = await db.PurchaseOrders.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == receipt.PurchaseOrderId, ct).ConfigureAwait(false);
+        if (order?.SourcePurchaseRequestId is not { } requestId)
+            return;
+
+        var request = await db.PurchaseRequests.Include(item => item.Items)
+            .SingleOrDefaultAsync(item => item.Id == requestId, ct).ConfigureAwait(false);
+        if (request is null)
+            return;
+
+        foreach (var line in receipt.Lines.Where(item => item.AcceptedQty > 0m))
+        {
+            var poLine = await db.PurchaseOrderLines.AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Id == line.PurchaseOrderLineId, ct).ConfigureAwait(false);
+            if (poLine?.PurchaseRequestLineId is not { } itemId)
+                continue;
+
+            var requestItem = request.Items.FirstOrDefault(item => item.Id == itemId);
+            if (requestItem is null || requestItem.Status is not (PurchaseRequestItemStatus.Ordered or PurchaseRequestItemStatus.PartlyDelivered))
+                continue;
+
+            request.RecordItemReceipt(itemId, new Quantity(line.AcceptedQty, requestItem.RequestedQuantity.Unit));
+        }
     }
 
     private void Publish(IReadOnlyList<object> events, Guid projectId, Guid actorId)

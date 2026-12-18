@@ -123,6 +123,24 @@ public enum CloseoutHandoverType
     Final = 2
 }
 
+public enum GuaranteeType
+{
+    Performance = 1,
+    AdvancePayment = 2,
+    RetentionBond = 3,
+    Other = 4
+}
+
+public enum GuaranteeStatus
+{
+    Active = 1,
+    Expiring = 2,
+    Renewed = 3,
+    Expired = 4,
+    Released = 5,
+    Called = 6
+}
+
 public static class ContractEnumExtensions
 {
     public static string ToDbString(this ContractType value) => value switch
@@ -524,4 +542,60 @@ public static class ContractEnumExtensions
         TryParseCloseoutHandoverType(raw, out var parsed)
             ? parsed
             : throw new InvalidOperationException($"Unsupported closeout handover type '{raw}'.");
+
+    public static string ToDbString(this GuaranteeType value) => value switch
+    {
+        GuaranteeType.Performance => "performance",
+        GuaranteeType.AdvancePayment => "advance_payment",
+        GuaranteeType.RetentionBond => "retention_bond",
+        GuaranteeType.Other => "other",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseGuaranteeType(string? raw, out GuaranteeType value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "performance": value = GuaranteeType.Performance; return true;
+            case "advance_payment": value = GuaranteeType.AdvancePayment; return true;
+            case "retention_bond": value = GuaranteeType.RetentionBond; return true;
+            case "other": value = GuaranteeType.Other; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static GuaranteeType ParseGuaranteeType(string? raw) =>
+        TryParseGuaranteeType(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported guarantee type '{raw}'.");
+
+    public static string ToDbString(this GuaranteeStatus value) => value switch
+    {
+        GuaranteeStatus.Active => "active",
+        GuaranteeStatus.Expiring => "expiring",
+        GuaranteeStatus.Renewed => "renewed",
+        GuaranteeStatus.Expired => "expired",
+        GuaranteeStatus.Released => "released",
+        GuaranteeStatus.Called => "called",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static bool TryParseGuaranteeStatus(string? raw, out GuaranteeStatus value)
+    {
+        switch (raw?.Trim().ToLowerInvariant())
+        {
+            case "active": value = GuaranteeStatus.Active; return true;
+            case "expiring": value = GuaranteeStatus.Expiring; return true;
+            case "renewed": value = GuaranteeStatus.Renewed; return true;
+            case "expired": value = GuaranteeStatus.Expired; return true;
+            case "released": value = GuaranteeStatus.Released; return true;
+            case "called": value = GuaranteeStatus.Called; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public static GuaranteeStatus ParseGuaranteeStatus(string? raw) =>
+        TryParseGuaranteeStatus(raw, out var parsed)
+            ? parsed
+            : throw new InvalidOperationException($"Unsupported guarantee status '{raw}'.");
 }
