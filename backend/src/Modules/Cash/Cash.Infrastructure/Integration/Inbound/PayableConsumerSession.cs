@@ -24,17 +24,20 @@ internal sealed class PayableConsumerSession : IAsyncDisposable
         IDisposable tenantScope,
         CashDbContext db,
         IPayableRepository payables,
+        IReceivableRepository receivables,
         IForecastDirtyTracker dirty)
     {
         _scope = scope;
         _tenantScope = tenantScope;
         Db = db;
         Payables = payables;
+        Receivables = receivables;
         Dirty = dirty;
     }
 
     public CashDbContext Db { get; }
     public IPayableRepository Payables { get; }
+    public IReceivableRepository Receivables { get; }
     public IForecastDirtyTracker Dirty { get; }
 
     public static async Task<PayableConsumerSession> OpenAsync(
@@ -70,8 +73,9 @@ internal sealed class PayableConsumerSession : IAsyncDisposable
         await db.Database.UseTransactionAsync(context.DbTransaction, cancellationToken).ConfigureAwait(false);
 
         var payables = scope.ServiceProvider.GetRequiredService<IPayableRepository>();
+        var receivables = scope.ServiceProvider.GetRequiredService<IReceivableRepository>();
         var dirty = scope.ServiceProvider.GetRequiredService<IForecastDirtyTracker>();
-        return new PayableConsumerSession(scope, tenantScope, db, payables, dirty);
+        return new PayableConsumerSession(scope, tenantScope, db, payables, receivables, dirty);
     }
 
     public async Task AddPayableWithSavepointAsync(

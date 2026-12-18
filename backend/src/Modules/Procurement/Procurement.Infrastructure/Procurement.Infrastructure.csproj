@@ -17,6 +17,12 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="QuestPDF" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\Amiri-Regular.ttf" LogicalName="Construction.Procurement.Infrastructure.Resources.Amiri-Regular.ttf" />
+    <EmbeddedResource Include="Resources\Amiri-Bold.ttf" LogicalName="Construction.Procurement.Infrastructure.Resources.Amiri-Bold.ttf" />
   </ItemGroup>
 
   <ItemGroup>

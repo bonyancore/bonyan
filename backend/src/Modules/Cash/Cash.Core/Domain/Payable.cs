@@ -265,6 +265,59 @@ public sealed class Payable
         return true;
     }
 
+    /// <summary>
+    /// PRC-411 / BR-CSH-21: a procurement payment schedule moves the payable to scheduled and
+    /// stores the bank schedule date as the planned pay date.
+    /// </summary>
+    public bool ApplyPaymentScheduled(DateOnly scheduledDate, Guid updatedBy, IClock clock)
+    {
+        if (Paid || Status == PayableStatuses.Disputed || Status == PayableStatuses.Cancelled)
+        {
+            return false;
+        }
+
+        PlannedPayDate = scheduledDate;
+        Status = PayableStatuses.Scheduled;
+        Touch(updatedBy, clock);
+        return true;
+    }
+
+    /// <summary>PRC-411: an executed payment settles the payable in Cash.</summary>
+    public bool ApplyPaymentExecuted(DateOnly executedDate, decimal amountBase, Guid updatedBy, IClock clock)
+    {
+        if (Paid || Status == PayableStatuses.Disputed || Status == PayableStatuses.Cancelled)
+        {
+            return false;
+        }
+
+        if (amountBase <= 0m)
+            throw new DomainRuleViolation("cash.invalid_amount", "Amount must be positive.");
+
+        Paid = true;
+        PaidDate = executedDate;
+        PaidAmountBase = amountBase;
+        Status = PayableStatuses.Paid;
+        DisputedReason = null;
+        Touch(updatedBy, clock);
+        return true;
+    }
+
+    /// <summary>PRC-411: a reversed payment reopens the payable for scheduling.</summary>
+    public bool ReversePaymentExecution(Guid updatedBy, IClock clock)
+    {
+        if (!Paid)
+        {
+            return false;
+        }
+
+        Paid = false;
+        PaidDate = null;
+        PaidAmountBase = null;
+        Status = PayableStatuses.Matched;
+        Touch(updatedBy, clock);
+        return true;
+    }
+
     public void MarkPaid(DateOnly paidDate, decimal paidAmountBase, Guid updatedBy, IClock clock)
     {
         if (Paid)

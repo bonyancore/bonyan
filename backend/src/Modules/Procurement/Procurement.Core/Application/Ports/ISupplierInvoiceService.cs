@@ -20,4 +20,12 @@ public interface ISupplierInvoiceService
     Task<Result<SupplierInvoiceDetails>> ApplyApprovalOutcomeAsync(Guid id, Guid approvalInstanceId, bool approved,
         Guid actorId, string? reason, CancellationToken ct = default);
     Task<Result<SupplierInvoiceDetails>> PostAsync(Guid id, Guid actorId, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceDetails>> AcceptVarianceAsync(Guid id, Guid actorId,
+        AcceptSupplierInvoiceVarianceRequest request, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceDetails>> ResolveDisputeAsync(Guid id, Guid actorId,
+        ResolveSupplierInvoiceDisputeRequest request, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceDetails>> CreateCreditNoteAsync(Guid actorId, Guid originalInvoiceId,
+        CreateSupplierInvoiceAdjustmentRequest request, CancellationToken ct = default);
+    Task<Result<SupplierInvoiceDetails>> CreateDebitNoteAsync(Guid actorId, Guid originalInvoiceId,
+        CreateSupplierInvoiceAdjustmentRequest request, CancellationToken ct = default);
 }

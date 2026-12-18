@@ -167,7 +167,54 @@ public static class SupplierInvoiceEndpoints
         .WithName("PostSupplierInvoice")
         .WithSummary("Post an approved invoice to the Procurement ledger");
 
+        group.MapPost("/{id:guid}/accept-variance", async (HttpContext context, IProjectContext projects,
+            ISupplierInvoiceService service, Guid id, AcceptSupplierInvoiceVarianceRequest request, CancellationToken ct) =>
+            await MutateAsync(context, projects, service, id, SupplierInvoicePermissions.AcceptVariance,
+                actor => service.AcceptVarianceAsync(id, actor, request, ct), ct).ConfigureAwait(false))
+            .RequireAuthorization(SupplierInvoicePermissions.AcceptVariance)
+            .WithName("AcceptSupplierInvoiceVariance")
+            .WithSummary("Accept three-way match variances with a review note");
+
+        group.MapPost("/{id:guid}/resolve-dispute", async (HttpContext context, IProjectContext projects,
+            ISupplierInvoiceService service, Guid id, ResolveSupplierInvoiceDisputeRequest request, CancellationToken ct) =>
+            await MutateAsync(context, projects, service, id, SupplierInvoicePermissions.ResolveDispute,
+                actor => service.ResolveDisputeAsync(id, actor, request, ct), ct).ConfigureAwait(false))
+            .RequireAuthorization(SupplierInvoicePermissions.ResolveDispute)
+            .WithName("ResolveSupplierInvoiceDispute")
+            .WithSummary("Resolve a disputed supplier invoice with a resolution note");
+
+        group.MapPost("/{id:guid}/credit-notes", async (HttpContext context, IProjectContext projects,
+            ISupplierInvoiceService service, Guid id, CreateSupplierInvoiceAdjustmentRequest request, CancellationToken ct) =>
+            await CreateAdjustmentAsync(context, projects, service, id, SupplierInvoicePermissions.Create,
+                actor => service.CreateCreditNoteAsync(actor, id, request, ct), ct).ConfigureAwait(false))
+            .RequireAuthorization(SupplierInvoicePermissions.Create)
+            .WithName("CreateSupplierInvoiceCreditNote")
+            .WithSummary("Create a credit note against an original supplier invoice");
+
+        group.MapPost("/{id:guid}/debit-notes", async (HttpContext context, IProjectContext projects,
+            ISupplierInvoiceService service, Guid id, CreateSupplierInvoiceAdjustmentRequest request, CancellationToken ct) =>
+            await CreateAdjustmentAsync(context, projects, service, id, SupplierInvoicePermissions.Create,
+                actor => service.CreateDebitNoteAsync(actor, id, request, ct), ct).ConfigureAwait(false))
+            .RequireAuthorization(SupplierInvoicePermissions.Create)
+            .WithName("CreateSupplierInvoiceDebitNote")
+            .WithSummary("Create a debit note against an original supplier invoice");
+
         return endpoints;
+    }
+
+    private static async Task<IResult> CreateAdjustmentAsync(HttpContext context, IProjectContext projects,
+        ISupplierInvoiceService service, Guid id, string permission,
+        Func<Guid, Task<Construction.Kernel.Result<SupplierInvoiceDetails>>> command, CancellationToken ct)
+    {
+        if (!TryGetActor(context.User, out var actor)) return Results.Forbid();
+        var existing = await service.GetAsync(id, ct).ConfigureAwait(false);
+        if (existing.IsFailure) return FromError(existing.Error);
+        var access = await projects.EnsureAccessAsync(existing.Value.ProjectId, true, permission, ct).ConfigureAwait(false);
+        if (access.IsFailure) return FromError(access.Error);
+        var result = await command(actor).ConfigureAwait(false);
+        return result.IsSuccess
+            ? Results.Created($"/api/v1/procurement/supplier-invoices/{result.Value.Id}", result.Value)
+            : FromError(result.Error);
     }
 
     private static IResult FromError(Construction.Kernel.Error error)
