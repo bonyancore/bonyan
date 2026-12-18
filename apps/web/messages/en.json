@@ -72,6 +72,8 @@
   "common": {
     "loading": "Loading…",
     "save": "Save",
+    "edit": "Edit",
+    "all": "All",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "retry": "Try again",
@@ -162,14 +164,16 @@
       "accrued": "Accrued",
       "invoiced": "Invoiced",
       "outstanding": "Outstanding",
-      "cashForecast": "Cash forecast"
+      "cashForecast": "Cash forecast",
+      "exceptions": "Open exceptions"
     },
     "note": {
       "variations": "{percent} in approved variations",
       "ahead": "{points} points ahead of plan",
       "runway": "{weeks, plural, one {Covers # week} other {Covers # weeks}} of outflow",
       "deficit": "{count, plural, one {# deficit week} other {# deficit weeks}}",
-      "overdue": "{count} overdue"
+      "overdue": "{count} overdue",
+      "exceptions": "{count} open"
     },
     "cashFlow": {
       "title": "Cash flow",
@@ -1522,6 +1526,7 @@
     "tabsLabel": "Procurement sections",
     "tabOverview": "Overview",
     "tabPurchaseOrders": "Purchase orders",
+    "tabPurchaseRequests": "Purchase requests",
     "tabGoodsReceipts": "Goods receipts",
     "tabSupplierInvoices": "Supplier invoices",
     "tabPaymentBatches": "Payment batches",
@@ -1529,6 +1534,9 @@
     "purchaseRequestsTitle": "Purchase requests",
     "purchaseRequestsBody": "Create a purchase request and submit it for approval.",
     "viewPurchaseOrder": "View purchase order",
+    "variance": "Variance",
+    "qtyVariance": "Qty variance",
+    "matchable": "Matchable qty",
     "goodsReceiptsTitle": "Goods Receipts",
     "goodsReceiptsBody": "Record and post goods receipts against purchase orders.",
     "supplierInvoicesTitle": "Supplier Invoices",
@@ -1606,6 +1614,10 @@
     "subtitle": "Create a purchase request and submit it for approval",
     "createTitle": "New purchase request",
     "createSubtitle": "Enter the requested items and submit for approval",
+    "editTitle": "Edit purchase request",
+    "editSubtitle": "Update a draft purchase request",
+    "saving": "Saving…",
+    "save": "Save changes",
     "detailTitle": "Purchase request",
     "detailSubtitle": "Request details and approval state",
     "noProjectTitle": "No active project",
@@ -1658,6 +1670,7 @@
     "validationCurrency": "Use a 3-letter currency code",
     "validationLines": "Add at least one line",
     "createdOk": "Purchase request draft created",
+    "updatedOk": "Purchase request draft updated",
     "submittedOk": "Purchase request submitted for approval",
     "statusDraft": "Draft",
     "statusSubmitted": "Submitted",
@@ -1671,7 +1684,15 @@
     "statusClosed": "Closed",
     "createRfq": "Create RFQ",
     "relatedRfqs": "Related RFQs",
-    "viewRfq": "View RFQ"
+    "viewRfq": "View RFQ",
+    "sourceSiteRequest": "Source site request",
+    "editDraft": "Edit draft",
+    "allStatuses": "All statuses",
+    "allPriorities": "All priorities",
+    "emptyFilteredTitle": "No matching purchase requests",
+    "emptyFilteredBody": "Try a different status or priority filter.",
+    "clearFilter": "Clear filter",
+    "retry": "Try again"
   },
   "purchaseOrders": {
     "title": "Purchase Orders",
@@ -1813,7 +1834,20 @@
     "emptyTitle": "No exceptions found",
     "subtitle": "Reporting exceptions across accessible projects",
     "acknowledge": "Acknowledge",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "snooze": "Snooze",
+    "history": "History",
+    "severityFilter": "Severity",
+    "source": "Source",
+    "firstSeen": "First seen",
+    "lastSeen": "Last seen",
+    "snoozedUntil": "Snoozed until",
+    "viewSource": "View source",
+    "dismissReason": "Reason",
+    "snoozeUntil": "Snooze until",
+    "snoozeReason": "Reason (optional)",
+    "resolvedAt": "Resolved at",
+    "resolvedReason": "Resolved reason"
   },
   "rfqs": {
     "title": "Requests for Quotation",
@@ -2163,6 +2197,7 @@
     "baselineCancelledOk": "Baseline cancelled."
   },
   "masterDataMaterials": {
+    "unsupportedNote": "Merge and full audit history are not available in this release.",
     "title": "Materials Catalog",
     "subtitle": "Standard and tenant-specific construction materials.",
     "permissionDenied": "You do not have permission to view materials.",
@@ -2185,6 +2220,7 @@
     "reactivatedOk": "Material reactivated."
   },
   "masterDataParties": {
+    "unsupportedNote": "Merge and full audit history are not available in this release.",
     "title": "Parties & Customers",
     "subtitle": "Customers, suppliers, subcontractors, and consultants.",
     "permissionDenied": "You do not have permission to view parties.",

@@ -255,6 +255,96 @@
         }
       }
     },
+    "/api/v1/core/projects/{projectId}/work-packages": {
+      "get": {
+        "tags": [
+          "Core Work Packages"
+        ],
+        "operationId": "ListProjectWorkPackages",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tradeId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Work Packages"
+        ],
+        "operationId": "CreateProjectWorkPackage",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkPackageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/core/materials:import": {
       "post": {
         "tags": [
@@ -391,6 +481,31 @@
         }
       }
     },
+    "/api/v1/platform/outbox/dead/replay-batch": {
+      "post": {
+        "tags": [
+          "Platform Outbox Dead Letters"
+        ],
+        "summary": "Replay a batch of dead-lettered outbox events",
+        "description": "Atomically replays open dead letters in one transaction; already-resolved or missing ids are skipped idempotently. Requires platform.outbox.manage.",
+        "operationId": "ReplayBatchDeadOutboxMessages",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayBatchDeadOutboxRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/platform/outbox/dead/{id}/discard": {
       "post": {
         "tags": [
@@ -415,31 +530,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DiscardDeadOutboxRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/platform/outbox/dead/replay-batch": {
-      "post": {
-        "tags": [
-          "Platform Outbox Dead Letters"
-        ],
-        "summary": "Replay a batch of dead-lettered outbox events",
-        "description": "Atomically replays open dead letters in one transaction; already-resolved or missing ids are skipped idempotently. Requires platform.outbox.manage.",
-        "operationId": "ReplayBatchDeadOutboxMessages",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReplayBatchDeadOutboxRequest"
               }
             }
           },
@@ -661,6 +751,21 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/platform/approvals/inbox": {
+      "get": {
+        "tags": [
+          "Platform Approvals"
+        ],
+        "summary": "List pending approval instances assigned to the current user",
+        "description": "Requires platform.approval.decide.",
+        "operationId": "ListApprovalInbox",
         "responses": {
           "200": {
             "description": "OK"
@@ -2541,6 +2646,91 @@
       }
     },
     "/api/v1/procurement/purchase-requests": {
+      "get": {
+        "tags": [
+          "Procurement Purchase Requests"
+        ],
+        "summary": "List purchase requests for a project",
+        "description": "Supports status, priority, date, search and pagination filters. Estimated prices returned only with procurement.price.view.",
+        "operationId": "ListPurchaseRequests",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
       "post": {
         "tags": [
           "Procurement Purchase Requests"
@@ -2584,6 +2774,40 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Procurement Purchase Requests"
+        ],
+        "summary": "Update a draft purchase request",
+        "description": "Replaces header fields and lines of a draft request. Requires procurement.purchase_request.create.",
+        "operationId": "UpdatePurchaseRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePurchaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -3417,6 +3641,14 @@
           },
           {
             "name": "supplierId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "purchaseOrderId",
             "in": "query",
             "schema": {
               "type": "string",
@@ -5468,6 +5700,28 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "zoneType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6812,6 +7066,35 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tradeId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "isPostable",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8149,7 +8432,7 @@
           "Core Materials"
         ],
         "summary": "Add a material alias",
-        "description": "Adds an alternative name; a normalised alias must be unique per supplier scope (BR-COR-35). Requires core.material.create.",
+        "description": "Adds an alternative name; a normalised alias must be unique per supplier scope (BR-COR-35). Requires core.material.manage.",
         "operationId": "AddMaterialAlias",
         "parameters": [
           {
@@ -8214,6 +8497,55 @@
         }
       }
     },
+    "/api/v1/cost/budgets": {
+      "get": {
+        "tags": [
+          "Cost Budgets"
+        ],
+        "summary": "List a project's budget versions",
+        "description": "Returns every budget version of one project, newest version first. Requires cost.budget.view. Amount fields are omitted unless the caller also holds cost.budget.view_amounts.",
+        "operationId": "ListBudgets",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Cost Budgets"
+        ],
+        "summary": "Create a budget draft",
+        "description": "Starts version 1 of a project budget. One draft per project is enforced by a partial unique index. Requires cost.budget.create.",
+        "operationId": "CreateBudget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBudgetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/cost/budgets/{id}": {
       "get": {
         "tags": [
@@ -8233,31 +8565,6 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/cost/budgets": {
-      "post": {
-        "tags": [
-          "Cost Budgets"
-        ],
-        "summary": "Create a budget draft",
-        "description": "Starts version 1 of a project budget. One draft per project is enforced by a partial unique index. Requires cost.budget.create.",
-        "operationId": "CreateBudget",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateBudgetRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "description": "OK"
@@ -8758,6 +9065,143 @@
         }
       }
     },
+    "/api/v1/cost/ledger/manual-accruals": {
+      "post": {
+        "tags": [
+          "Cost Ledger"
+        ],
+        "summary": "Post a manual accrual entry",
+        "description": "Posts a manual accrual into the cost ledger with mandatory reason. Requires cost.period.prepare.",
+        "operationId": "CreateManualAccrual",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualAccrualRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/ledger/{id}/reclassify": {
+      "post": {
+        "tags": [
+          "Cost Ledger"
+        ],
+        "summary": "Reclassify a cost ledger entry (BR-CST-15)",
+        "description": "Reverses the existing cost entry and posts a new reclass entry with updated work package / cost code in one transaction, preserving append-only ledger integrity. Requires cost.period.prepare.",
+        "operationId": "ReclassifyCostEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReclassifyEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/posting-suspense": {
+      "get": {
+        "tags": [
+          "Cost Posting Suspense"
+        ],
+        "summary": "List parked posting suspense entries",
+        "description": "Returns closed-period postings parked in cost.posting_suspense for review. Requires cost.ledger.view.",
+        "operationId": "ListPostingSuspense",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "periodId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cost/posting-suspense/{id}/replay": {
+      "post": {
+        "tags": [
+          "Cost Posting Suspense"
+        ],
+        "summary": "Replay a parked posting suspense entry",
+        "description": "Posts a parked suspense entry either into the next open period (roll_forward) or into its reopened original period (reopened_period) and removes it from suspense. Requires cost.period.prepare.",
+        "operationId": "ReplayPostingSuspense",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplaySuspenseRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/cost/earned-value": {
       "get": {
         "tags": [
@@ -9156,6 +9600,98 @@
         }
       }
     },
+    "/api/v1/cash/payables/{id}/propose": {
+      "patch": {
+        "tags": [
+          "Cash Payables"
+        ],
+        "operationId": "ProposePayablePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanPayableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/payables/{id}/plan": {
+      "patch": {
+        "tags": [
+          "Cash Payables"
+        ],
+        "operationId": "PlanPayable",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanPayableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/payables/{id}/history": {
+      "get": {
+        "tags": [
+          "Cash Payables"
+        ],
+        "operationId": "GetPayablePlanHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/cash/forecast": {
       "get": {
         "tags": [
@@ -9268,6 +9804,62 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/forecast/settings": {
+      "get": {
+        "tags": [
+          "Cash Forecast"
+        ],
+        "operationId": "GetForecastSettings",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Cash Forecast"
+        ],
+        "operationId": "UpdateForecastSettings",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateForecastSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -10567,6 +11159,50 @@
         }
       }
     },
+    "/api/v1/reporting/projects/{projectId}/kpi-trends": {
+      "get": {
+        "tags": [
+          "Reporting"
+        ],
+        "summary": "Weekly KPI history for the dashboard sparklines",
+        "operationId": "GetProjectKpiTrends",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "weeks",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpiTrendsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reporting/projects/{projectId}/trade-scorecard": {
       "get": {
         "tags": [
@@ -11238,6 +11874,1649 @@
           }
         }
       }
+    },
+    "/api/v1/contracts": {
+      "get": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "List client contracts visible to the caller",
+        "operationId": "ListContracts",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Create a draft client contract",
+        "operationId": "CreateContract",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}": {
+      "get": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Get a client contract with versions",
+        "operationId": "GetContract",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Update draft client contract header",
+        "operationId": "UpdateContractHeader",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateContractHeaderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/versions": {
+      "get": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "List versions of a client contract",
+        "operationId": "ListContractVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Create a draft amendment version on a signed/active contract",
+        "operationId": "StartContractAmendment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StartAmendmentRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/versions/{versionId}": {
+      "put": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Update draft commercial terms version",
+        "operationId": "UpdateContractVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateContractVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/sign": {
+      "post": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Sign a draft client contract",
+        "operationId": "SignContract",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SignContractRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/versions/{versionId}/sign": {
+      "post": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Sign a draft contract amendment version and promote it to current",
+        "operationId": "SignContractAmendment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SignContractRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/start": {
+      "post": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Start a signed contract (signed -> active)",
+        "operationId": "StartContract",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/resume": {
+      "post": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Resume a suspended contract (suspended -> active)",
+        "operationId": "ResumeContract",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/suspend": {
+      "post": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Suspend an active contract",
+        "operationId": "SuspendContract",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ContractActionRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/complete": {
+      "post": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Mark an active contract completed",
+        "operationId": "CompleteContract",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/terminate": {
+      "post": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Terminate a contract",
+        "operationId": "TerminateContract",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/close": {
+      "post": {
+        "tags": [
+          "Client Contracts"
+        ],
+        "summary": "Close a completed or terminated contract",
+        "operationId": "CloseContract",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{contractId}/boq-items": {
+      "get": {
+        "tags": [
+          "Contract BOQ"
+        ],
+        "summary": "List BOQ items for a contract (flat or tree)",
+        "operationId": "ListContractBoq",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Contract BOQ"
+        ],
+        "summary": "Create a BOQ group or leaf item on a draft contract",
+        "operationId": "CreateBoqItem",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBoqItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{contractId}/boq-mapping-gaps": {
+      "get": {
+        "tags": [
+          "Contract BOQ"
+        ],
+        "summary": "List BOQ items missing work-package mappings and project work packages without BOQ",
+        "operationId": "GetContractBoqMappingGaps",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{contractId}/boq-items/{itemId}": {
+      "patch": {
+        "tags": [
+          "Contract BOQ"
+        ],
+        "summary": "Update a BOQ item on a draft contract",
+        "operationId": "UpdateBoqItem",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBoqItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Contract BOQ"
+        ],
+        "summary": "Soft-delete a BOQ item on a draft contract",
+        "operationId": "DeleteBoqItem",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{contractId}/boq-imports": {
+      "post": {
+        "tags": [
+          "Contract BOQ"
+        ],
+        "summary": "Upload an Excel/CSV BOQ file for 3-step import",
+        "operationId": "UploadBoqImport",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{contractId}/boq-imports/{batchId}/preview": {
+      "get": {
+        "tags": [
+          "Contract BOQ"
+        ],
+        "summary": "Preview parsed BOQ import rows, hierarchy, and validation issues",
+        "operationId": "PreviewBoqImport",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{contractId}/boq-imports/{batchId}/commit": {
+      "post": {
+        "tags": [
+          "Contract BOQ"
+        ],
+        "summary": "Commit a validated BOQ import batch into the draft contract",
+        "operationId": "CommitBoqImport",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CommitBoqImportRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{contractId}/measurement-sheets": {
+      "get": {
+        "tags": [
+          "Measurement Sheets"
+        ],
+        "summary": "List measurement sheets for a contract",
+        "operationId": "ListMeasurementSheets",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Measurement Sheets"
+        ],
+        "summary": "Create a measurement sheet for a contract period",
+        "operationId": "CreateMeasurementSheet",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMeasurementSheetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/measurement-sheets/{sheetId}/lines": {
+      "get": {
+        "tags": [
+          "Measurement Sheets"
+        ],
+        "summary": "List measurement lines for a measurement sheet",
+        "operationId": "ListMeasurementSheetLines",
+        "parameters": [
+          {
+            "name": "sheetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "overBoqOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/measurement-sheets/{sheetId}/lines/{lineId}": {
+      "patch": {
+        "tags": [
+          "Measurement Sheets"
+        ],
+        "summary": "Update current quantity or negative correction on a measurement sheet line",
+        "operationId": "UpdateMeasurementSheetLine",
+        "parameters": [
+          {
+            "name": "sheetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeasurementLineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/measurement-sheets/{sheetId}/apply-suggestions": {
+      "post": {
+        "tags": [
+          "Measurement Sheets"
+        ],
+        "summary": "Copy suggested verified quantities into unedited measurement lines",
+        "operationId": "ApplyMeasurementSuggestions",
+        "parameters": [
+          {
+            "name": "sheetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ApplySuggestionsRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/measurement-sheets/{sheetId}/lines/{lineId}/verify": {
+      "post": {
+        "tags": [
+          "Measurement Sheets"
+        ],
+        "summary": "Site-verify a single measurement sheet line against verified executed-quantity facts",
+        "operationId": "VerifyMeasurementSheetLine",
+        "parameters": [
+          {
+            "name": "sheetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/measurement-sheets/{sheetId}/verify": {
+      "post": {
+        "tags": [
+          "Measurement Sheets"
+        ],
+        "summary": "Verify a draft measurement sheet",
+        "operationId": "VerifyMeasurementSheet",
+        "parameters": [
+          {
+            "name": "sheetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/VerifyMeasurementSheetRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/measurement-sheets/{sheetId}/reopen": {
+      "post": {
+        "tags": [
+          "Measurement Sheets"
+        ],
+        "summary": "Reopen a verified measurement sheet back to draft",
+        "operationId": "ReopenMeasurementSheet",
+        "parameters": [
+          {
+            "name": "sheetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{contractId}/payment-applications": {
+      "get": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "List payment applications for a contract",
+        "operationId": "ListContractPaymentApplications",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Create a draft payment application from a verified measurement sheet",
+        "operationId": "CreatePaymentApplication",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications": {
+      "get": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "List payment applications across accessible projects",
+        "operationId": "ListPaymentApplications",
+        "parameters": [
+          {
+            "name": "contractId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}": {
+      "get": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Get payment application detail",
+        "operationId": "GetPaymentApplication",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "expand",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Update draft payment application header fields",
+        "operationId": "UpdatePaymentApplicationHeader",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePaymentApplicationHeaderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/deductions": {
+      "put": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Replace deductions and recalculate a draft payment application",
+        "operationId": "ReplacePaymentApplicationDeductions",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceDeductionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/recalculate": {
+      "post": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Recalculate a draft payment application from current sheet & terms",
+        "operationId": "RecalculatePaymentApplication",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/readiness": {
+      "get": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Check whether a payment application is ready for review/submission",
+        "operationId": "CheckPaymentApplicationReadiness",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/request-review": {
+      "post": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Submit a draft payment application for internal approval review",
+        "operationId": "RequestPaymentApplicationReview",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RequestReviewRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/approve-review": {
+      "post": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Approve internal review of a pending_review payment application",
+        "operationId": "ApprovePaymentApplicationReview",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReviewDecisionRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/reject-review": {
+      "post": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Reject internal review of a pending_review payment application back to draft",
+        "operationId": "RejectPaymentApplicationReview",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReviewDecisionRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/submit": {
+      "post": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Submit a reviewed payment application to the client",
+        "operationId": "SubmitPaymentApplication",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitPaymentApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/return": {
+      "post": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Record client return of a submitted payment application",
+        "operationId": "ReturnPaymentApplication",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnPaymentApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/revise": {
+      "post": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Create a new draft revision of a returned payment application",
+        "operationId": "RevisePaymentApplication",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RevisePaymentApplicationRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/cancel": {
+      "post": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Cancel a draft, pending_review, or reviewed payment application",
+        "operationId": "CancelPaymentApplication",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CancelPaymentApplicationRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payment-applications/{applicationId}/record-certification": {
+      "post": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Record client certification and variances for a submitted payment application",
+        "operationId": "RecordPaymentCertificate",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCertificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/certificates/{certificateId}": {
+      "get": {
+        "tags": [
+          "Payment Applications"
+        ],
+        "summary": "Get a recorded payment certificate and its itemized differences",
+        "operationId": "GetPaymentCertificate",
+        "parameters": [
+          {
+            "name": "certificateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11643,6 +13922,21 @@
         "properties": {
           "role": {
             "type": "string"
+          }
+        }
+      },
+      "ApplySuggestionsRequest": {
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -12136,6 +14430,23 @@
           }
         }
       },
+      "BoqImportMappingOverride": {
+        "required": [
+          "boqItemId",
+          "workPackageId"
+        ],
+        "type": "object",
+        "properties": {
+          "boqItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workPackageId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "BudgetLineInput": {
         "required": [
           "workPackageId",
@@ -12253,6 +14564,17 @@
             "items": {
               "$ref": "#/components/schemas/CreateWorkPackageRequest"
             }
+          }
+        }
+      },
+      "CancelPaymentApplicationRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12474,6 +14796,57 @@
           }
         }
       },
+      "CertificateDifferenceInput": {
+        "required": [
+          "scope",
+          "applicationLineId",
+          "submittedAmount",
+          "certifiedAmount",
+          "reasonCode"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "applicationLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "submittedAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "certifiedAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "disputeStatus": {
+            "type": "string",
+            "default": "disputed"
+          }
+        }
+      },
       "ChangeSupplierStatus": {
         "required": [
           "status"
@@ -12531,6 +14904,24 @@
           "override": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "CommitBoqImportRequest": {
+        "type": "object",
+        "properties": {
+          "skipErrors": {
+            "type": "boolean",
+            "default": false
+          },
+          "mappings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BoqImportMappingOverride"
+            }
           }
         }
       },
@@ -12608,6 +14999,17 @@
           "neededByDate": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "ContractActionRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12940,6 +15342,90 @@
           }
         }
       },
+      "CreateBoqItemRequest": {
+        "required": [
+          "itemNo",
+          "kind",
+          "descriptionAr",
+          "descriptionEn",
+          "unitCode",
+          "originalQty",
+          "originalRate"
+        ],
+        "type": "object",
+        "properties": {
+          "itemNo": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "descriptionAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originalQty": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "originalRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "costCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
       "CreateBudgetRequest": {
         "required": [
           "projectId"
@@ -13053,6 +15539,189 @@
           }
         }
       },
+      "CreateContractRequest": {
+        "required": [
+          "projectId",
+          "clientPartyId",
+          "title",
+          "contractType",
+          "currency",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientPartyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "contractType": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/CreateContractVersionTermsRequest"
+          },
+          "externalRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreateContractVersionTermsRequest": {
+        "required": [
+          "contractValue",
+          "startDate",
+          "completionDate"
+        ],
+        "type": "object",
+        "properties": {
+          "contractValue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "completionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "defectsLiabilityMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 12
+          },
+          "paymentTermsDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 30
+          },
+          "applicationCycleDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "advancePct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          },
+          "advanceRecoveryPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 10
+          },
+          "retentionPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 5
+          },
+          "retentionCapPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "vatTaxCodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vatRatePct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 14
+          },
+          "certificateRoundingScale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "latePenaltyPctPerWeek": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "latePenaltyCapPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "voCumulativeAlertPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 10
+          },
+          "termsJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CreateCostCodeRequest": {
         "required": [
           "code",
@@ -13125,6 +15794,44 @@
           "reportDate": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "CreateDeductionItemRequest": {
+        "required": [
+          "deductionType",
+          "description",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "deductionType": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "referenceDocumentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "taxCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -13510,6 +16217,18 @@
           }
         }
       },
+      "CreateMeasurementSheetRequest": {
+        "required": [
+          "periodEnd"
+        ],
+        "type": "object",
+        "properties": {
+          "periodEnd": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
       "CreatePartyRequest": {
         "required": [
           "partyKind",
@@ -13612,6 +16331,37 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreatePaymentApplicationRequest": {
+        "required": [
+          "measurementSheetId"
+        ],
+        "type": "object",
+        "properties": {
+          "measurementSheetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "skipSequence": {
+            "type": "boolean",
+            "default": false
+          },
+          "skipSequenceReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deductions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateDeductionItemRequest"
+            }
           }
         }
       },
@@ -15316,6 +18066,10 @@
           }
         }
       },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
       "InviteProjectAssignmentInput": {
         "required": [
           "projectId"
@@ -15416,6 +18170,73 @@
           }
         }
       },
+      "KpiTrendsDto": {
+        "required": [
+          "projectId",
+          "asOfDates",
+          "series"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asOfDates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "series": {
+            "$ref": "#/components/schemas/KpiTrendSeriesDto"
+          }
+        }
+      },
+      "KpiTrendSeriesDto": {
+        "required": [
+          "committed",
+          "paid",
+          "approvals"
+        ],
+        "type": "object",
+        "properties": {
+          "committed": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          "paid": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        }
+      },
       "LoginRequest": {
         "required": [
           "email",
@@ -15430,6 +18251,72 @@
             "type": "string"
           },
           "mfaCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ManualAccrualRequest": {
+        "required": [
+          "projectId",
+          "workPackageId",
+          "costCodeId",
+          "amount",
+          "currency",
+          "fxRate",
+          "postingDate",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "costCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fxRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "postingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "postingKey": {
             "type": [
               "null",
               "string"
@@ -15716,6 +18603,48 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "PlanPayableRequest": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "plannedPayDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "plannedPayReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proposedPayDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false
+          },
+          "reject": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -16157,6 +19086,153 @@
           }
         }
       },
+      "ReclassifyEntryRequest": {
+        "required": [
+          "targetWorkPackageId",
+          "targetCostCodeId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "targetWorkPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "targetCostCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RecordCertificationRequest": {
+        "required": [
+          "certifiedDate",
+          "receivedDate",
+          "certifiedWorkTotal",
+          "certifiedVariationTotal",
+          "certifiedGross",
+          "certifiedAdvanceRecovery",
+          "certifiedRetention",
+          "certifiedDeductions",
+          "certifiedNet",
+          "certifiedVat",
+          "certifiedPayable"
+        ],
+        "type": "object",
+        "properties": {
+          "certifiedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "receivedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "certifiedWorkTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "certifiedVariationTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "certifiedGross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "certifiedAdvanceRecovery": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "certifiedRetention": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "certifiedDeductions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "certifiedNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "certifiedVat": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "certifiedPayable": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "externalRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certifiedPdfFileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "differences": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CertificateDifferenceInput"
+            }
+          }
+        }
+      },
       "RecordDocumentDecisionRequest": {
         "required": [
           "decisionCode",
@@ -16393,6 +19469,20 @@
           }
         }
       },
+      "ReplaceDeductionsRequest": {
+        "required": [
+          "deductions"
+        ],
+        "type": "object",
+        "properties": {
+          "deductions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateDeductionItemRequest"
+            }
+          }
+        }
+      },
       "ReplaceTemplateItemsRequest": {
         "required": [
           "items"
@@ -16404,17 +19494,6 @@
             "items": {
               "$ref": "#/components/schemas/TemplateItemInput"
             }
-          }
-        }
-      },
-      "ReplayDeadOutboxRequest": {
-        "required": [
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string"
           }
         }
       },
@@ -16434,6 +19513,33 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "ReplayDeadOutboxRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ReplaySuspenseRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "default": "roll_forward"
+          },
+          "targetPeriodId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -16457,6 +19563,28 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RequestReviewRequest": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ReturnPaymentApplicationRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -16489,6 +19617,28 @@
         "type": "object",
         "properties": {
           "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ReviewDecisionRequest": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RevisePaymentApplicationRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
             "type": [
               "null",
               "string"
@@ -16691,6 +19841,28 @@
           }
         }
       },
+      "SignContractRequest": {
+        "required": [
+          "signedDate"
+        ],
+        "type": "object",
+        "properties": {
+          "signedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "boqMismatchAcknowledged": {
+            "type": "boolean",
+            "default": false
+          },
+          "boqMismatchReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SiteRequestDecisionInput": {
         "required": [
           "reason"
@@ -16804,6 +19976,42 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "StartAmendmentRequest": {
+        "required": [
+          "changeReason"
+        ],
+        "type": "object",
+        "properties": {
+          "changeReason": {
+            "type": "string"
+          },
+          "fromVersionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "SubmitPaymentApplicationRequest": {
+        "required": [
+          "submissionChannel"
+        ],
+        "type": "object",
+        "properties": {
+          "submissionChannel": {
+            "type": "string"
+          },
+          "expectedCertificationDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -16984,8 +20192,7 @@
           "status",
           "statusReasons",
           "plannedPct",
-          "actualPct",
-          "cost"
+          "actualPct"
         ],
         "type": "object",
         "properties": {
@@ -17000,31 +20207,6 @@
             ]
           },
           "nameAr": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "zoneId": {
-            "format": "uuid",
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "zoneCode": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "zoneName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "defaultUnitCode": {
             "type": [
               "null",
               "string"
@@ -17056,6 +20238,31 @@
               "string"
             ],
             "format": "double"
+          },
+          "zoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "zoneCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "zoneName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultUnitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "cost": {
             "oneOf": [
@@ -17177,6 +20384,82 @@
           }
         }
       },
+      "UpdateBoqItemRequest": {
+        "required": [
+          "descriptionAr",
+          "descriptionEn",
+          "unitCode",
+          "originalQty",
+          "originalRate"
+        ],
+        "type": "object",
+        "properties": {
+          "descriptionAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originalQty": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "originalRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "costCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
       "UpdateCategoryAttributeRequest": {
         "required": [
           "nameAr",
@@ -17263,6 +20546,172 @@
           }
         }
       },
+      "UpdateContractHeaderRequest": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "externalRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdateContractVersionRequest": {
+        "required": [
+          "contractValue",
+          "startDate",
+          "completionDate",
+          "defectsLiabilityMonths",
+          "paymentTermsDays",
+          "applicationCycleDay",
+          "advancePct",
+          "advanceRecoveryPct",
+          "retentionPct",
+          "retentionCapPct",
+          "vatTaxCodeId",
+          "vatRatePct",
+          "certificateRoundingScale",
+          "latePenaltyPctPerWeek",
+          "latePenaltyCapPct",
+          "voCumulativeAlertPct"
+        ],
+        "type": "object",
+        "properties": {
+          "contractValue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "completionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "defectsLiabilityMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "paymentTermsDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "applicationCycleDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "advancePct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "advanceRecoveryPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "retentionPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "retentionCapPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "vatTaxCodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vatRatePct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "certificateRoundingScale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "latePenaltyPctPerWeek": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "latePenaltyCapPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "voCumulativeAlertPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "termsJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UpdateCostCodeRequest": {
         "required": [
           "nameAr",
@@ -17296,6 +20745,35 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "UpdateForecastSettingsRequest": {
+        "required": [
+          "openingBalanceAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "openingBalanceAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openingBalanceDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -17485,6 +20963,38 @@
           }
         }
       },
+      "UpdateMeasurementLineRequest": {
+        "required": [
+          "currentQty"
+        ],
+        "type": "object",
+        "properties": {
+          "currentQty": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "isCorrection": {
+            "type": "boolean",
+            "default": false
+          },
+          "correctionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UpdateNotificationPreferenceRequest": {
         "required": [
           "category",
@@ -17638,6 +21148,30 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "UpdatePaymentApplicationHeaderRequest": {
+        "type": "object",
+        "properties": {
+          "expectedCertificationDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "submissionChannel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "acknowledgeOverBoq": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
@@ -17818,6 +21352,36 @@
             "type": [
               "null",
               "boolean"
+            ]
+          }
+        }
+      },
+      "UpdatePurchaseRequest": {
+        "required": [
+          "currency",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatePurchaseRequestLine"
+            }
+          },
+          "priority": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
@@ -18157,6 +21721,27 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "progressMethod": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isTimeRelated": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -18200,6 +21785,21 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "VerifyMeasurementSheetRequest": {
+        "type": "object",
+        "properties": {
+          "verifiedLineIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -18371,6 +21971,9 @@
       "name": "Cost Ledger"
     },
     {
+      "name": "Cost Posting Suspense"
+    },
+    {
       "name": "Cost Earned Value"
     },
     {
@@ -18402,6 +22005,18 @@
     },
     {
       "name": "Docs Documents"
+    },
+    {
+      "name": "Client Contracts"
+    },
+    {
+      "name": "Contract BOQ"
+    },
+    {
+      "name": "Measurement Sheets"
+    },
+    {
+      "name": "Payment Applications"
     }
   ]
 }

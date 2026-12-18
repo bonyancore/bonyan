@@ -139,6 +139,102 @@ internal sealed class PurchaseRequestService(
             : Result.Success(ToDetails(aggregate, includePrices));
     }
 
+    public async Task<Result<PurchaseRequestListPage>> ListAsync(
+        Guid projectId,
+        string? status,
+        string? priority,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        string? search,
+        int page,
+        int pageSize,
+        bool includePrices,
+        CancellationToken cancellationToken = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<PurchaseRequestListPage>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        if (projectId == Guid.Empty || page < 1 || pageSize is < 1 or > 200)
+        {
+            return Result.Failure<PurchaseRequestListPage>(Error.Validation(
+                "procurement.purchase_request_list_filter_invalid",
+                "Project and pagination values are invalid."));
+        }
+
+        PurchaseRequestStatus? parsedStatus = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = ToPascalCase(status);
+            if (!Enum.TryParse<PurchaseRequestStatus>(normalized, out var parsed) || !Enum.IsDefined(parsed))
+            {
+                return Result.Failure<PurchaseRequestListPage>(Error.Validation(
+                    "procurement.purchase_request_status_invalid",
+                    "The purchase request status filter is invalid."));
+            }
+
+            parsedStatus = parsed;
+        }
+
+        string? normalizedPriority = null;
+        if (!string.IsNullOrWhiteSpace(priority))
+        {
+            normalizedPriority = priority.Trim().ToLowerInvariant();
+            if (normalizedPriority is not ("normal" or "urgent"))
+            {
+                return Result.Failure<PurchaseRequestListPage>(Error.Validation(
+                    "procurement.purchase_request_priority_invalid",
+                    "The purchase request priority filter is invalid."));
+            }
+        }
+
+        var query = db.PurchaseRequests.AsNoTracking().Where(request => request.ProjectId == projectId);
+        if (parsedStatus.HasValue)
+        {
+            query = query.Where(request => request.Status == parsedStatus.Value);
+        }
+
+        if (normalizedPriority is not null)
+        {
+            query = query.Where(request => request.Priority == normalizedPriority);
+        }
+
+        if (fromDate.HasValue)
+        {
+            var from = fromDate.Value.ToDateTime(TimeOnly.MinValue);
+            query = query.Where(request => request.CreatedAt >= from);
+        }
+
+        if (toDate.HasValue)
+        {
+            var to = toDate.Value.ToDateTime(TimeOnly.MaxValue);
+            query = query.Where(request => request.CreatedAt <= to);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(request =>
+                (request.PrNumber != null && request.PrNumber.Contains(term)) ||
+                (request.Notes != null && request.Notes.Contains(term)));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken).ConfigureAwait(false);
+        var aggregates = await query
+            .OrderByDescending(request => request.CreatedAt)
+            .ThenByDescending(request => request.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Include(request => request.Items)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var items = aggregates.Select(request => ToSummary(request, includePrices)).ToArray();
+        return Result.Success(new PurchaseRequestListPage(items, page, pageSize, totalCount));
+    }
+
     public async Task<Result<PurchaseRequestDetails>> SubmitAsync(
         Guid requestId,
         Guid actorId,
@@ -218,6 +314,131 @@ internal sealed class PurchaseRequestService(
         }
     }
 
+    public async Task<Result<PurchaseRequestDetails>> UpdateAsync(
+        Guid requestId,
+        Guid actorId,
+        UpdatePurchaseRequest request,
+        bool includePrices,
+        CancellationToken cancellationToken = default)
+    {
+        if (requestId == Guid.Empty || actorId == Guid.Empty || request is null)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                "procurement.purchase_request_input_invalid", "A valid request id, actor, and body are required."));
+        }
+
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.Forbidden(
+                "platform.tenant_context_required", "An active tenant is required."));
+        }
+
+        if (request.Currency is not { Length: 3 } || !request.Currency.All(char.IsAsciiLetter))
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                "procurement.purchase_request_currency_invalid", "Currency must be a three-letter ISO code."));
+        }
+
+        if (request.Lines is null || request.Lines.Count is < 1 or > MaximumLines)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                "procurement.purchase_request_lines_invalid", $"A request must contain between 1 and {MaximumLines} lines."));
+        }
+
+        foreach (var line in request.Lines)
+        {
+            if (line is null || line.WorkPackageId == Guid.Empty || line.CostCodeId == Guid.Empty ||
+                line.MaterialId == Guid.Empty || line.ZoneId == Guid.Empty ||
+                string.IsNullOrWhiteSpace(line.ItemDescription) ||
+                string.IsNullOrWhiteSpace(line.UnitCode) || line.UnitCode.Length > 32 ||
+                line.NeededByDate == default || line.Quantity <= 0m ||
+                line.EstimatedUnitPrice is < 0m or > PurchaseRequestItem.MaximumAmount)
+            {
+                return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                    "procurement.purchase_request_line_invalid", "Each line must include valid item, quantity, unit, work package, cost code, needed-by date, and estimate values."));
+            }
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        try
+        {
+            var aggregate = await db.PurchaseRequests
+                .Include(purchaseRequest => purchaseRequest.Items)
+                .SingleOrDefaultAsync(purchaseRequest => purchaseRequest.Id == requestId, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (aggregate is null)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Failure<PurchaseRequestDetails>(Error.NotFound(
+                    "procurement.purchase_request_not_found", "The purchase request was not found."));
+            }
+
+            if (aggregate.Status != PurchaseRequestStatus.Draft)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Failure<PurchaseRequestDetails>(Error.Conflict(
+                    "procurement.purchase_request_invalid_transition", "Only a draft purchase request can be updated."));
+            }
+
+            var workPackageIds = request.Lines.Select(line => line.WorkPackageId).Distinct().ToArray();
+            var workPackages = await db.WorkPackages
+                .AsNoTracking()
+                .Where(workPackage => workPackageIds.Contains(workPackage.WorkPackageId))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (workPackages.Count != workPackageIds.Length ||
+                workPackages.Any(workPackage => workPackage.ProjectId != aggregate.ProjectId))
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                    ProcurementErrorCodes.WorkPackageProjectMismatch,
+                    "Every work package must exist for the active tenant and belong to the request project."));
+            }
+
+            aggregate.UpdateDraftContent(request.Currency, request.Priority, request.Notes);
+            aggregate.ClearItems();
+            foreach (var line in request.Lines)
+            {
+                var item = PurchaseRequestItem.CreateManual(
+                    Guid.CreateVersion7(),
+                    line.MaterialId,
+                    line.ItemDescription,
+                    new Quantity(line.Quantity, line.UnitCode),
+                    line.WorkPackageId,
+                    line.CostCodeId,
+                    line.NeededByDate,
+                    line.EstimatedUnitPrice,
+                    line.ZoneId);
+                aggregate.AddItem(item);
+            }
+
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            var details = ToDetails(aggregate, includePrices);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Success(details);
+        }
+        catch (DomainRuleViolation exception)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<PurchaseRequestDetails>(Error.Validation(exception.Code, exception.Message));
+        }
+        catch (ArgumentException exception)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                "procurement.purchase_request_input_invalid", exception.Message));
+        }
+        catch (OverflowException)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                "procurement.purchase_request_estimate_invalid", "The estimated request amount is too large."));
+        }
+    }
+
     private static Error? ValidateCreate(Guid actorId, CreatePurchaseRequest? request)
     {
         if (actorId == Guid.Empty || request is null || request.ProjectId == Guid.Empty)
@@ -273,6 +494,7 @@ internal sealed class PurchaseRequestService(
             request.Id,
             request.PrNumber,
             request.ProjectId,
+            request.SiteRequestId,
             ToSnakeCase(request.Status.ToString()),
             request.RequestedBy,
             request.Priority,
@@ -284,6 +506,29 @@ internal sealed class PurchaseRequestService(
             request.RejectionReason,
             request.RowVersion,
             lines);
+    }
+
+    private static PurchaseRequestSummary ToSummary(PurchaseRequest request, bool includePrices) => new(
+        request.Id,
+        request.PrNumber,
+        request.ProjectId,
+        ToSnakeCase(request.Status.ToString()),
+        request.Priority,
+        request.Currency,
+        includePrices ? request.EstimatedAmount : null,
+        request.ApprovalInstanceId,
+        request.RowVersion);
+
+    private static string ToPascalCase(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var parts = value.Trim().Split('_', StringSplitOptions.RemoveEmptyEntries);
+        return string.Concat(parts.Select(part =>
+            char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant()));
     }
 
     private static string ToSnakeCase(string value)

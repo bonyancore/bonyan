@@ -10,10 +10,24 @@ public sealed record CreatePurchaseRequestLine(
     Guid? ZoneId = null);
 
 public sealed record PurchaseRequestDetails(
-    Guid Id, string? PrNumber, Guid ProjectId, string Status, Guid? RequestedBy,
+    Guid Id, string? PrNumber, Guid ProjectId, Guid? SiteRequestId, string Status, Guid? RequestedBy,
     string? Priority, string? Notes, string? Currency, decimal? EstimatedAmount,
     Guid? ApprovalInstanceId, string? BudgetStatus, string? RejectionReason,
     uint RowVersion, IReadOnlyList<PurchaseRequestLineDetails> Lines);
+
+public sealed record UpdatePurchaseRequest(
+    string Currency, IReadOnlyList<CreatePurchaseRequestLine> Lines,
+    string? Priority = null, string? Notes = null);
+
+public sealed record PurchaseRequestSummary(
+    Guid Id, string? PrNumber, Guid ProjectId, string Status, string? Priority,
+    string? Currency, decimal? EstimatedAmount, Guid? ApprovalInstanceId, uint RowVersion);
+
+public sealed record PurchaseRequestListPage(
+    IReadOnlyList<PurchaseRequestSummary> Items,
+    int Page,
+    int PageSize,
+    int TotalCount);
 
 public sealed record PurchaseRequestLineDetails(
     Guid Id, Guid? WorkPackageId, Guid? CostCodeId, Guid? MaterialId, string ItemDescription,

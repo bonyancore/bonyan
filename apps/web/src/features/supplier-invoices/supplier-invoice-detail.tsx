@@ -11,7 +11,9 @@ import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { useState } from "react";
 import { getSupplierInvoice, type SupplierInvoiceDetail } from "./api";
+import { SupplierInvoiceCreateForm } from "./supplier-invoice-create-form";
 
 export function SupplierInvoiceDetail({ id }: { id: string }) {
   const t = useTranslations("procurementHome");
@@ -19,6 +21,8 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
   const tErrors = useTranslations("errors");
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
   const canView = useCan(PERMISSIONS.SUPPLIER_INVOICE_VIEW);
+  const canEdit = useCan(PERMISSIONS.SUPPLIER_INVOICE_CREATE);
+  const [editing, setEditing] = useState(false);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: tenantQueryKey(tenantId, "supplier-invoice", id),
@@ -31,6 +35,18 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
   if (isLoading) return <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Card key={i} className="h-16 animate-pulse bg-card p-4" />)}</div>;
   if (isError) return <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(error))}</InfoBanner>;
   if (!data) return <EmptyState title={t("noData")} />;
+
+  if (editing) {
+    return (
+      <SupplierInvoiceCreateForm
+        invoiceId={id}
+        onDone={() => {
+          setEditing(false);
+          refetch();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -50,21 +66,48 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
         </Link>
         {data.disputeReason ? <p className="text-caption text-danger">{data.disputeReason}</p> : null}
         {data.holdReason ? <p className="text-caption text-danger">{data.holdReason}</p> : null}
+        {canEdit && (data.status === "draft" || data.status === "match_exception") ? (
+          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+            {tCommon("edit")}
+          </Button>
+        ) : null}
       </Card>
       <Card className="p-4">
         <p className="mb-2 text-ui font-medium">{t("lines")}</p>
         {data.lines.length === 0 ? (
           <EmptyState title={t("noData")} />
         ) : (
-          <div className="space-y-1">
-            {data.lines.map((l) => (
-              <div key={l.id} className="grid grid-cols-4 gap-2 text-caption">
-                <span>#{l.lineNo}</span>
-                <span>{l.quantity} × {l.unitPrice}</span>
-                <span>{l.matchResult}</span>
-                <span>{l.amountVariance}</span>
-              </div>
-            ))}
+          <div className="space-y-2">
+            {data.lines.map((l) => {
+              const matched = l.matchResult === "matched" || l.matchResult === "auto_matched";
+              const varianceTone =
+                l.amountVariance === 0
+                  ? "text-ok-800"
+                  : Math.abs(l.amountVariance) > 0.01
+                    ? "text-danger-900"
+                    : "text-muted-foreground";
+              return (
+                <div
+                  key={l.id}
+                  className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-md border border-border p-2 text-caption sm:grid-cols-4"
+                >
+                  <span className="font-medium text-foreground">#{l.lineNo}</span>
+                  <span className="text-muted-foreground">
+                    {l.quantity} × {l.unitPrice}
+                  </span>
+                  <span className={matched ? "text-ok-800" : "text-warn-900"}>{l.matchResult}</span>
+                  <span className={varianceTone}>
+                    {t("variance")}: {l.amountVariance}
+                    {l.priceVariancePct !== null ? ` (${l.priceVariancePct}%)` : ""}
+                  </span>
+                  {l.quantityVariance !== 0 ? (
+                    <span className="col-span-2 text-muted-foreground sm:col-span-4">
+                      {t("qtyVariance")}: {l.quantityVariance} · {t("matchable")}: {l.matchableQuantity}
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         )}
       </Card>

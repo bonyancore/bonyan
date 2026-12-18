@@ -115,13 +115,14 @@
   --shadow-hair: 0 0 0 1px #cfcdc6;
   --shadow-hover: 0 0 0 1.5px #1f4e79;
   --shadow-selected: 0 0 0 2px #1f4e79, 0 8px 20px rgb(15 30 45 / 0.12);
+
 }
 
 /* --------------------------------------------------------------------------
    2. SEMANTIC TOKENS (shadcn/ui contract)
    -------------------------------------------------------------------------- */
 :root {
-  --background: var(--color-sand-100);
+  --background: #F4F4F4;
   --foreground: var(--color-ink-900);
 
   --card: var(--color-white);
@@ -153,9 +154,9 @@
   --chart-5: var(--color-ok-600);
 
   /* Navigation rail (dark) */
-  --sidebar: var(--color-ink-950);
+  --sidebar: #0B192C;
   --sidebar-foreground: var(--color-ink-300);
-  --sidebar-primary: var(--color-amber-500);
+  --sidebar-primary: #E6CA6A;
   --sidebar-primary-foreground: var(--color-ink-950);
   --sidebar-accent: rgb(255 255 255 / 0.09);
   --sidebar-accent-foreground: var(--color-white);

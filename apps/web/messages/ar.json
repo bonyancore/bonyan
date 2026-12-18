@@ -72,6 +72,8 @@
   "common": {
     "loading": "جارٍ التحميل…",
     "save": "حفظ",
+    "edit": "تعديل",
+    "all": "الكل",
     "cancel": "إلغاء",
     "confirm": "تأكيد",
     "retry": "حاول مرة أخرى",
@@ -162,14 +164,16 @@
       "accrued": "المستحق",
       "invoiced": "المفوتر",
       "outstanding": "المتبقي",
-      "cashForecast": "توقعات التدفق النقدي"
+      "cashForecast": "توقعات التدفق النقدي",
+      "exceptions": "استثناءات مفتوحة"
     },
     "note": {
       "variations": "{percent} أوامر تغيير معتمدة",
       "ahead": "متقدم عن الخطة بـ {points} نقاط",
       "runway": "{weeks, plural, zero {لا أسابيع} one {يغطي أسبوعًا} two {يغطي أسبوعين} few {يغطي # أسابيع} many {يغطي # أسبوعًا} other {يغطي # أسبوع}} من المصروفات",
       "deficit": "{count, plural, zero {لا أسابيع} one {أسبوع واحد} other {# أسابيع}} نقص",
-      "overdue": "{count} متأخرة"
+      "overdue": "{count} متأخرة",
+      "exceptions": "{count} مفتوحة"
     },
     "cashFlow": {
       "title": "التدفق النقدي",
@@ -1522,6 +1526,7 @@
     "tabsLabel": "أقسام المشتريات",
     "tabOverview": "نظرة عامة",
     "tabPurchaseOrders": "أوامر الشراء",
+    "tabPurchaseRequests": "طلبات الشراء",
     "tabGoodsReceipts": "إشعارات الاستلام",
     "tabSupplierInvoices": "فواتير الموردين",
     "tabPaymentBatches": "دفعات السداد",
@@ -1529,6 +1534,9 @@
     "purchaseRequestsTitle": "طلبات الشراء",
     "purchaseRequestsBody": "أنشئ طلب شراء وأرسله للاعتماد.",
     "viewPurchaseOrder": "عرض أمر الشراء",
+    "variance": "الفرق",
+    "qtyVariance": "فرق الكمية",
+    "matchable": "الكمية القابلة للمطابقة",
     "goodsReceiptsTitle": "استلامات البضائع",
     "goodsReceiptsBody": "تسجيل وترحيل استلامات البضائع مقابل أوامر الشراء.",
     "supplierInvoicesTitle": "فواتير الموردين",
@@ -1606,6 +1614,10 @@
     "subtitle": "أنشئ طلب شراء وأرسله للاعتماد",
     "createTitle": "طلب شراء جديد",
     "createSubtitle": "أدخل الأصناف المطلوبة وأرسلها للاعتماد",
+    "editTitle": "تعديل طلب الشراء",
+    "editSubtitle": "تحديث مسودة طلب شراء",
+    "saving": "جاري الحفظ…",
+    "save": "حفظ التغييرات",
     "detailTitle": "طلب الشراء",
     "detailSubtitle": "تفاصيل الطلب وحالة الاعتماد",
     "noProjectTitle": "لا يوجد مشروع نشط",
@@ -1658,6 +1670,7 @@
     "validationCurrency": "استخدم رمز عملة من 3 أحرف",
     "validationLines": "أضف بنداً واحداً على الأقل",
     "createdOk": "تم إنشاء مسودة طلب الشراء",
+    "updatedOk": "تم تحديث مسودة طلب الشراء",
     "submittedOk": "تم إرسال طلب الشراء للاعتماد",
     "statusDraft": "مسودة",
     "statusSubmitted": "مُرسل",
@@ -1671,7 +1684,15 @@
     "statusClosed": "مغلق",
     "createRfq": "إنشاء طلب عرض سعر",
     "relatedRfqs": "طلبات عروض الأسعار ذات الصلة",
-    "viewRfq": "عرض طلب عرض السعر"
+    "viewRfq": "عرض طلب عرض السعر",
+    "sourceSiteRequest": "طلب الموقع المصدري",
+    "editDraft": "تعديل المسودة",
+    "allStatuses": "كل الحالات",
+    "allPriorities": "جميع الأولويات",
+    "emptyFilteredTitle": "لا توجد طلبات شراء مطابقة",
+    "emptyFilteredBody": "جرّب مرشحاً مختلفاً للحالة أو الأولوية.",
+    "clearFilter": "مسح التصفية",
+    "retry": "حاول مرة أخرى"
   },
   "purchaseOrders": {
     "title": "أوامر الشراء",
@@ -1813,7 +1834,20 @@
     "emptyTitle": "لا توجد استثناءات",
     "subtitle": "استثناءات التقارير عبر المشاريع المتاحة",
     "acknowledge": "إقرار",
-    "dismiss": "استبعاد"
+    "dismiss": "استبعاد",
+    "snooze": "تأجيل",
+    "history": "السجل",
+    "severityFilter": "الخطورة",
+    "source": "المصدر",
+    "firstSeen": "أول ظهور",
+    "lastSeen": "آخر ظهور",
+    "snoozedUntil": "مؤجل حتى",
+    "viewSource": "عرض المصدر",
+    "dismissReason": "السبب",
+    "snoozeUntil": "تأجيل حتى",
+    "snoozeReason": "السبب (اختياري)",
+    "resolvedAt": "تاريخ الحل",
+    "resolvedReason": "سبب الحل"
   },
   "rfqs": {
     "title": "طلبات عروض الأسعار",
@@ -2163,6 +2197,7 @@
     "baselineCancelledOk": "تم إلغاء الخط الأساسي."
   },
   "masterDataMaterials": {
+    "unsupportedNote": "الدمج والسجل التدقيقي الكامل غير متوفرين في هذا الإصدار.",
     "title": "دليل المواد",
     "subtitle": "مواد البناء القياسية والخاصة بالمستأجر.",
     "permissionDenied": "ليست لديك صلاحية عرض المواد.",
@@ -2185,6 +2220,7 @@
     "reactivatedOk": "تمت إعادة تفعيل المادة."
   },
   "masterDataParties": {
+    "unsupportedNote": "الدمج والسجل التدقيقي الكامل غير متوفرين في هذا الإصدار.",
     "title": "الأطراف والعملاء",
     "subtitle": "العملاء والموردون والمقاولون من الباطن والاستشاريون.",
     "permissionDenied": "ليست لديك صلاحية عرض الأطراف.",

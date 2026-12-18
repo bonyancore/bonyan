@@ -109,7 +109,7 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
       ) : null}
 
       {!readiness?.canActivate && nextStepLink ? (
-        <Card className="flex flex-wrap items-center justify-between gap-3 border-l-4 border-[var(--warn)] p-4">
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-s-4 border-[var(--warn)] p-4">
           <div>
             <h3 className="text-sm font-semibold text-[var(--ink)]">
               {t("nextStepTitle")}
