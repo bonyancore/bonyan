@@ -373,7 +373,8 @@ internal sealed class GoodsReceiptService(
 
         var allReceived = version.Lines.All(line =>
             acceptedElsewhere.GetValueOrDefault(line.Id) >= line.Quantity - 0.00005m);
-        order.RecordReceiptProgress(allReceived, actorId, now);
+        var anyAccepted = version.Lines.Any(line => acceptedElsewhere.GetValueOrDefault(line.Id) > 0.00005m);
+        order.RecordReceiptProgress(allReceived, anyAccepted, actorId, now);
     }
 
     private async Task RecordPurchaseRequestReceiptsAsync(GoodsReceipt receipt, CancellationToken ct)

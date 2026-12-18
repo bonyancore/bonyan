@@ -68,10 +68,11 @@ public sealed class PurchaseOrderLineBalance : ITenantScopedEntity
         };
     }
 
-    public void Reorder(Guid purchaseOrderVersionId, int lineNo, string currency, decimal orderedQty, decimal orderedAmount, DateTimeOffset now)
+    public void Reorder(Guid purchaseOrderLineId, Guid purchaseOrderVersionId, int lineNo, string currency, decimal orderedQty, decimal orderedAmount, DateTimeOffset now)
     {
-        if (purchaseOrderVersionId == Guid.Empty || lineNo <= 0 || orderedQty <= 0m || orderedAmount < 0m || string.IsNullOrWhiteSpace(currency))
+        if (purchaseOrderLineId == Guid.Empty || purchaseOrderVersionId == Guid.Empty || lineNo <= 0 || orderedQty <= 0m || orderedAmount < 0m || string.IsNullOrWhiteSpace(currency))
             throw new DomainRuleViolation("procurement.po_balance_values_invalid", "A balance needs a positive line, quantity, currency and a non-negative amount.");
+        PurchaseOrderLineId = purchaseOrderLineId;
         PurchaseOrderVersionId = purchaseOrderVersionId;
         LineNo = lineNo;
         Currency = currency.Trim();
@@ -101,6 +102,9 @@ public sealed class PurchaseOrderLineBalance : ITenantScopedEntity
         InvoicedAmount = Round(Math.Max(0m, nextAmount));
         UpdatedAt = now;
     }
+
+    public bool HasActivity => ReceivedQty > 0m || InvoicedQty > 0m || ReceivedAmount > 0m ||
+        InvoicedAmount > 0m || PaidAmount > 0m;
 
     public void ApplyPayment(decimal paidAmountDelta, DateTimeOffset now)
     {

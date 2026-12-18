@@ -13,10 +13,10 @@ public sealed class PurchaseOrderLineBalanceConfiguration : IEntityTypeConfigura
             table.HasCheckConstraint("ck_purchase_order_line_balances_amounts",
                 "ordered_qty > 0 AND ordered_amount >= 0 AND received_qty >= 0 AND invoiced_qty >= 0 AND received_amount >= 0 AND invoiced_amount >= 0 AND paid_amount >= 0");
         });
-        builder.HasKey(balance => new { balance.TenantId, balance.PurchaseOrderLineId }).HasName("pk_purchase_order_line_balances");
+        builder.HasKey(balance => new { balance.TenantId, balance.PurchaseOrderId, balance.LineNo }).HasName("pk_purchase_order_line_balances");
         builder.Property(balance => balance.TenantId).IsRequired();
-        builder.Property(balance => balance.PurchaseOrderLineId).ValueGeneratedNever();
         builder.Property(balance => balance.PurchaseOrderId).IsRequired();
+        builder.Property(balance => balance.PurchaseOrderLineId).IsRequired();
         builder.Property(balance => balance.ProjectId).IsRequired();
         builder.Property(balance => balance.SupplierId).IsRequired();
         builder.Property(balance => balance.PurchaseOrderVersionId).IsRequired();
@@ -33,12 +33,11 @@ public sealed class PurchaseOrderLineBalanceConfiguration : IEntityTypeConfigura
         builder.Ignore(balance => balance.RemainingQty);
         builder.Ignore(balance => balance.UninvoicedQty);
         builder.Ignore(balance => balance.UnpaidAmount);
+        builder.Ignore(balance => balance.HasActivity);
         builder.HasOne<PurchaseOrder>().WithMany()
             .HasForeignKey(balance => new { balance.TenantId, balance.PurchaseOrderId })
             .HasPrincipalKey(order => new { order.TenantId, order.Id })
             .OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(balance => new { balance.TenantId, balance.PurchaseOrderId })
-            .HasDatabaseName("ix_procurement_po_line_balances_tenant_po");
         builder.HasIndex(balance => new { balance.TenantId, balance.ProjectId, balance.SupplierId })
             .HasDatabaseName("ix_procurement_po_line_balances_tenant_project_supplier");
     }

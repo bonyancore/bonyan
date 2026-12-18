@@ -252,7 +252,7 @@ public sealed class PurchaseOrder : ITenantScopedEntity, IAuditableEntity, IConc
     }
 
     /// <summary>Updates the fulfilment status from posted goods receipts (PRC-407).</summary>
-    public void RecordReceiptProgress(bool allLinesFullyReceived, Guid actorId, DateTimeOffset now)
+    public void RecordReceiptProgress(bool allLinesFullyReceived, bool anyAccepted, Guid actorId, DateTimeOffset now)
     {
         EnsureActor(actorId);
         if (Status is PurchaseOrderStatus.Closed or PurchaseOrderStatus.Cancelled or PurchaseOrderStatus.Draft or
@@ -260,11 +260,30 @@ public sealed class PurchaseOrder : ITenantScopedEntity, IAuditableEntity, IConc
             PurchaseOrderStatus.Paid)
             return;
 
-        var next = allLinesFullyReceived ? PurchaseOrderStatus.Received : PurchaseOrderStatus.PartlyReceived;
+        var next = !anyAccepted
+            ? (AcknowledgedAt.HasValue ? PurchaseOrderStatus.Acknowledged : PurchaseOrderStatus.Issued)
+            : (allLinesFullyReceived ? PurchaseOrderStatus.Received : PurchaseOrderStatus.PartlyReceived);
         if (Status == next)
             return;
         Status = next;
         Touch(actorId, now);
+    }
+
+    /// <summary>True when every payable invoice of the order is fully settled.</summary>
+    public static bool AreAllInvoicesSettled(IEnumerable<(decimal TotalAmount, decimal AmountPaid)> invoices)
+    {
+        var list = invoices.ToArray();
+        return list.Length > 0 && list.All(invoice =>
+            invoice.TotalAmount > 0m && invoice.AmountPaid >= invoice.TotalAmount - 0.00005m);
+    }
+
+    /// <summary>Moves the order to Paid only when all payable invoices are settled, otherwise reverts Paid.</summary>
+    public void ApplyInvoiceSettlement(bool allPayableInvoicesSettled, Guid actorId, DateTimeOffset now)
+    {
+        if (allPayableInvoicesSettled)
+            MarkPaid(actorId, now);
+        else
+            RevokePayment(actorId, now);
     }
 
     /// <summary>Moves an issued or received order to Invoiced when an invoice is posted (PRC-407).</summary>

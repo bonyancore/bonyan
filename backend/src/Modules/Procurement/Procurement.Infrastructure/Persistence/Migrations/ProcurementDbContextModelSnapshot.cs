@@ -1024,9 +1024,13 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
-                    b.Property<Guid>("PurchaseOrderLineId")
+                    b.Property<Guid>("PurchaseOrderId")
                         .HasColumnType("uuid")
-                        .HasColumnName("purchase_order_line_id");
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -1043,10 +1047,6 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("invoiced_qty");
-
-                    b.Property<int>("LineNo")
-                        .HasColumnType("integer")
-                        .HasColumnName("line_no");
 
                     b.Property<decimal>("OrderedAmount")
                         .HasPrecision(18, 4)
@@ -1067,9 +1067,9 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
 
-                    b.Property<Guid>("PurchaseOrderId")
+                    b.Property<Guid>("PurchaseOrderLineId")
                         .HasColumnType("uuid")
-                        .HasColumnName("purchase_order_id");
+                        .HasColumnName("purchase_order_line_id");
 
                     b.Property<Guid>("PurchaseOrderVersionId")
                         .HasColumnType("uuid")
@@ -1093,11 +1093,8 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.HasKey("TenantId", "PurchaseOrderLineId")
+                    b.HasKey("TenantId", "PurchaseOrderId", "LineNo")
                         .HasName("pk_purchase_order_line_balances");
-
-                    b.HasIndex("TenantId", "PurchaseOrderId")
-                        .HasDatabaseName("ix_procurement_po_line_balances_tenant_po");
 
                     b.HasIndex("TenantId", "ProjectId", "SupplierId")
                         .HasDatabaseName("ix_procurement_po_line_balances_tenant_project_supplier");
