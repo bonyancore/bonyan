@@ -341,7 +341,8 @@ public sealed class PostgresNumberSeriesStore : INumberSeriesStore
                 ('CT',     'عقد عميل',             'Client Contract',             'CT',  4, 'tenant',  '{prefix}-{seq}'),
                 ('MS',     'حصر أعمال',            'Measurement Sheet',           'MS',  4, 'project', '{prefix}-{seq}'),
                 ('CRT',    'شهادة دفع',            'Payment Certificate',         'CRT', 4, 'project', '{prefix}-{seq}'),
-                ('RRL',    'إفراج محتجز',          'Retention Release',           'RRL', 4, 'project', '{prefix}-{seq}')
+                ('RRL',    'إفراج محتجز',          'Retention Release',           'RRL', 4, 'project', '{prefix}-{seq}'),
+                ('GL',     'خطاب ضمان',            'Guarantee Letter',            'GL',  4, 'project', '{prefix}-{seq}')
             ) AS v(code, name_ar, name_en, prefix, padding, scope, format)
             ON CONFLICT (tenant_id, code) DO NOTHING;
             """;

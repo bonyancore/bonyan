@@ -280,6 +280,8 @@ public static class PlatformInfrastructureRegistration
             Contracts.ContractsNumberGateway>();
         services.AddScoped<Construction.Platform.Contracts.IContractsPlatformGateway,
             Contracts.ContractsPlatformGateway>();
+        services.AddSingleton<Construction.Platform.Contracts.IContractsNotificationGateway,
+            Contracts.ContractsNotificationGateway>();
         services.AddScoped<Construction.Platform.Contracts.Identity.IProjectVisibilityService,
             Identity.ProjectVisibilityService>();
 
