@@ -10,6 +10,11 @@ public enum SupplierInvoiceStatus
     Draft, Matched, RequiresReview, Disputed, PendingApproval, Approved, Posted, OnHold, Rejected, Cancelled, Reversed
 }
 
+public enum SupplierInvoiceType
+{
+    Invoice, CreditNote, DebitNote
+}
+
 public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, IConcurrencyVersioned
 {
     private SupplierInvoice() { }
@@ -24,6 +29,9 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
     public Guid SupplierId { get; private set; }
     public Guid PurchaseOrderId { get; private set; }
     public Guid? PurchaseOrderVersionId { get; private set; }
+    public SupplierInvoiceType DocumentType { get; private set; }
+    public Guid? OriginalInvoiceId { get; private set; }
+    public string? TaxCode { get; private set; }
     public DateOnly InvoiceDate { get; private set; }
     public DateOnly DueDate { get; private set; }
     public string Currency { get; private set; } = string.Empty;
@@ -31,6 +39,9 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
     public decimal TaxAmount { get; private set; }
     public decimal PrintedGrossAmount { get; private set; }
     public decimal DeductionAmount { get; private set; }
+    public decimal WithholdingRatePct { get; private set; }
+    public decimal WithholdingAmount { get; private set; }
+    public decimal StampAmount { get; private set; }
     public decimal TotalAmount { get; private set; }
     public decimal AmountPaid { get; private set; }
     public SupplierInvoiceStatus Status { get; private set; }
@@ -40,6 +51,13 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
     public DateTimeOffset? RegisteredAt { get; private set; }
     public DateTimeOffset? PostedAt { get; private set; }
     public string? DisputeReason { get; private set; }
+    public string? DisputeResolutionNote { get; private set; }
+    public Guid? DisputeResolvedBy { get; private set; }
+    public DateTimeOffset? DisputeResolvedAt { get; private set; }
+    public string? DisputeFromStatus { get; private set; }
+    public Guid? VarianceAcceptedBy { get; private set; }
+    public DateTimeOffset? VarianceAcceptedAt { get; private set; }
+    public string? VarianceAcceptanceNote { get; private set; }
     public string? HoldReason { get; private set; }
     public string? Comment { get; private set; }
     public DateTime CreatedAt { get; set; }
@@ -54,11 +72,25 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
         Guid purchaseOrderId, Guid? purchaseOrderVersionId, string supplierInvoiceNumber,
         DateOnly invoiceDate, DateOnly dueDate, string currency, decimal deductionAmount,
         string? comment, Guid actorId, DateTimeOffset now, IEnumerable<SupplierInvoiceLineInput> lines,
-        decimal? printedGrossAmount = null)
+        decimal? printedGrossAmount = null,
+        SupplierInvoiceType documentType = SupplierInvoiceType.Invoice,
+        Guid? originalInvoiceId = null,
+        decimal withholdingRatePct = 0m,
+        decimal stampAmount = 0m,
+        string? taxCode = null)
     {
         if (id == Guid.Empty || tenantId.Value == Guid.Empty || projectId == Guid.Empty || supplierId == Guid.Empty ||
             purchaseOrderId == Guid.Empty || actorId == Guid.Empty)
             throw Error("invoice_identity_invalid", "Invoice, tenant, project, supplier, PO and actor are required.");
+        if (!Enum.IsDefined(documentType))
+            throw Error("invoice_type_invalid", "The invoice document type is invalid.");
+        if (documentType is SupplierInvoiceType.CreditNote or SupplierInvoiceType.DebitNote &&
+            (originalInvoiceId is null || originalInvoiceId == Guid.Empty))
+            throw Error("invoice_original_required", "A credit or debit note must reference its original invoice.");
+        if (documentType == SupplierInvoiceType.Invoice && originalInvoiceId.HasValue)
+            throw Error("invoice_original_unexpected", "Only a credit or debit note can reference an original invoice.");
+        if (withholdingRatePct is < 0m or > 100m || stampAmount < 0m || taxCode is { Length: > 64 })
+            throw Error("invoice_tax_values_invalid", "Withholding rate, stamp amount or tax code are invalid.");
         if (string.IsNullOrWhiteSpace(supplierInvoiceNumber) || supplierInvoiceNumber.Trim().Length > 128)
             throw Error("supplier_invoice_number_invalid", "The supplier invoice number is required and must be at most 128 characters.");
         if (invoiceDate == default || dueDate < invoiceDate || invoiceDate > DateOnly.FromDateTime(now.UtcDateTime))
@@ -73,6 +105,7 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
             SupplierInvoiceNumber = supplierInvoiceNumber.Trim(),
             SupplierInvoiceNumberNormalized = supplierInvoiceNumber.Trim().Normalize().ToUpperInvariant(),
             InvoiceDate = invoiceDate, DueDate = dueDate, Currency = currency.ToUpperInvariant(),
+            DocumentType = documentType, OriginalInvoiceId = originalInvoiceId, TaxCode = Clean(taxCode),
             DeductionAmount = deductionAmount, Comment = Clean(comment), Status = SupplierInvoiceStatus.Draft,
             RegisteredAt = now,
             CreatedAt = now.UtcDateTime, CreatedBy = actorId, UpdatedAt = now.UtcDateTime, UpdatedBy = actorId
@@ -80,14 +113,8 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
         foreach (var line in lines ?? throw Error("invoice_lines_required", "An invoice must have at least one line."))
             invoice.AddLine(line);
         if (invoice.Lines.Count == 0) throw Error("invoice_lines_required", "An invoice must have at least one line.");
-        invoice.RecalculateAmounts();
-        if (deductionAmount > invoice.SubtotalAmount + invoice.TaxAmount)
-            throw Error("invoice_deduction_invalid", "Deductions cannot exceed the invoice subtotal and tax.");
-        if (printedGrossAmount.HasValue &&
-            (printedGrossAmount.Value < 0m || Math.Abs(printedGrossAmount.Value - (invoice.SubtotalAmount + invoice.TaxAmount)) > 1m))
-            throw Error("invoice_printed_total_mismatch", "The printed invoice gross total must match the calculated amount within one currency unit.");
-        invoice.PrintedGrossAmount = printedGrossAmount ?? invoice.SubtotalAmount + invoice.TaxAmount;
-        invoice.TotalAmount = Round(invoice.SubtotalAmount + invoice.TaxAmount - deductionAmount);
+        invoice.RecalculateAmounts(withholdingRatePct, stampAmount);
+        invoice.ApplyTotals(deductionAmount, printedGrossAmount);
         return invoice;
     }
 
@@ -136,7 +163,8 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
 
     public void ReplaceForRematch(decimal deductionAmount, string? comment,
         IEnumerable<SupplierInvoiceLineInput> lines, Guid actorId, DateTimeOffset now,
-        decimal? printedGrossAmount = null)
+        decimal? printedGrossAmount = null, decimal withholdingRatePct = 0m, decimal stampAmount = 0m,
+        string? taxCode = null)
     {
         if (Status is not (SupplierInvoiceStatus.Draft or SupplierInvoiceStatus.RequiresReview))
             throw Error("invoice_not_editable", "Only a draft or invoice with match exceptions can be edited.");
@@ -147,15 +175,11 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
             AddLine(line);
         if (Lines.Count == 0)
             throw Error("invoice_lines_required", "An invoice needs at least one line.");
-        RecalculateAmounts();
-        if (deductionAmount > SubtotalAmount + TaxAmount)
-            throw Error("invoice_deduction_invalid", "Deductions cannot exceed the invoice subtotal and tax.");
-        if (printedGrossAmount.HasValue &&
-            (printedGrossAmount.Value < 0m || Math.Abs(printedGrossAmount.Value - (SubtotalAmount + TaxAmount)) > 1m))
-            throw Error("invoice_printed_total_mismatch", "The printed invoice gross total must match the calculated amount within one currency unit.");
-        PrintedGrossAmount = printedGrossAmount ?? SubtotalAmount + TaxAmount;
-        DeductionAmount = deductionAmount;
-        TotalAmount = Round(SubtotalAmount + TaxAmount - deductionAmount);
+        if (withholdingRatePct is < 0m or > 100m || stampAmount < 0m || taxCode is { Length: > 64 })
+            throw Error("invoice_tax_values_invalid", "Withholding rate, stamp amount or tax code are invalid.");
+        RecalculateAmounts(withholdingRatePct, stampAmount);
+        ApplyTotals(deductionAmount, printedGrossAmount);
+        TaxCode = Clean(taxCode);
         Comment = Clean(comment);
         Status = SupplierInvoiceStatus.RequiresReview;
         DisputeReason = null;
@@ -169,9 +193,55 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
             throw Error("invoice_not_disputable", "Only a matched invoice can be disputed.");
         if (string.IsNullOrWhiteSpace(reason) || actorId == Guid.Empty)
             throw Error("invoice_dispute_reason_required", "A dispute reason and actor are required.");
+        DisputeFromStatus = Status.ToString();
         Status = SupplierInvoiceStatus.Disputed; DisputeReason = reason.Trim(); Touch(actorId, now);
         _pendingIntegrationEvents.Add(new SupplierInvoiceDisputedV1(Id, InvoiceNumber, SupplierInvoiceNumber,
             ProjectId, SupplierId, PurchaseOrderId, TotalAmount, Currency, DisputeReason));
+    }
+
+    /// <summary>Accepts the three-way match variances with a review note and moves the invoice to Matched.</summary>
+    public void AcceptVariance(string note, Guid actorId, DateTimeOffset now)
+    {
+        if (Status != SupplierInvoiceStatus.RequiresReview)
+            throw Error("invoice_variance_not_acceptable", "Only an invoice with match variances can accept its variance.");
+        if (string.IsNullOrWhiteSpace(note) || actorId == Guid.Empty)
+            throw Error("invoice_variance_note_required", "A variance acceptance note and actor are required.");
+        foreach (var line in Lines)
+            line.AcceptVariance();
+        Status = SupplierInvoiceStatus.Matched;
+        VarianceAcceptedBy = actorId;
+        VarianceAcceptedAt = now;
+        VarianceAcceptanceNote = note.Trim();
+        DisputeReason = null;
+        Touch(actorId, now);
+        PublishMatchedEvent("matched");
+    }
+
+    /// <summary>Resolves a dispute with a resolution note and restores the invoice status.</summary>
+    public void ResolveDispute(string resolution, Guid actorId, DateTimeOffset now)
+    {
+        if (Status != SupplierInvoiceStatus.Disputed)
+            throw Error("invoice_not_disputed", "Only a disputed invoice can resolve its dispute.");
+        if (string.IsNullOrWhiteSpace(resolution) || actorId == Guid.Empty)
+            throw Error("invoice_dispute_resolution_required", "A dispute resolution note and actor are required.");
+
+        SupplierInvoiceStatus next;
+        if (Enum.TryParse<SupplierInvoiceStatus>(DisputeFromStatus, ignoreCase: true, out var previous) &&
+            previous is SupplierInvoiceStatus.Approved or SupplierInvoiceStatus.Posted)
+            next = previous;
+        else
+            next = Lines.Any(line => IsMatchException(line.MatchResult))
+                ? SupplierInvoiceStatus.RequiresReview
+                : SupplierInvoiceStatus.Matched;
+
+        DisputeResolutionNote = resolution.Trim();
+        DisputeResolvedBy = actorId;
+        DisputeResolvedAt = now;
+        DisputeReason = null;
+        DisputeFromStatus = null;
+        Status = next;
+        Touch(actorId, now);
+        PublishMatchedEvent(Snake(next.ToString()));
     }
 
     public void PlaceOnHold(string reason, Guid actorId, DateTimeOffset now)
@@ -292,10 +362,40 @@ public sealed class SupplierInvoice : ITenantScopedEntity, IAuditableEntity, ICo
         Lines.Add(new SupplierInvoiceLine(Guid.CreateVersion7(), Id, TenantId, Lines.Count + 1, input));
     }
 
-    private void RecalculateAmounts()
+    private void RecalculateAmounts(decimal withholdingRatePct = 0m, decimal stampAmount = 0m)
     {
         SubtotalAmount = Round(Lines.Sum(line => line.Quantity * line.UnitPrice));
         TaxAmount = Round(Lines.Sum(line => line.Quantity * line.UnitPrice * line.TaxRatePct / 100m));
+        WithholdingRatePct = withholdingRatePct;
+        WithholdingAmount = Round(SubtotalAmount * withholdingRatePct / 100m);
+        StampAmount = Round(stampAmount);
+    }
+
+    private void ApplyTotals(decimal deductionAmount, decimal? printedGrossAmount)
+    {
+        var gross = SubtotalAmount + TaxAmount + StampAmount;
+        if (deductionAmount < 0m || deductionAmount + WithholdingAmount > gross)
+            throw Error("invoice_deduction_invalid", "Deductions and withholding cannot exceed the invoice subtotal, tax and stamp.");
+        if (printedGrossAmount.HasValue &&
+            (printedGrossAmount.Value < 0m || Math.Abs(printedGrossAmount.Value - gross) > 1m))
+            throw Error("invoice_printed_total_mismatch", "The printed invoice gross total must match the calculated amount within one currency unit.");
+        PrintedGrossAmount = printedGrossAmount ?? gross;
+        DeductionAmount = deductionAmount;
+        TotalAmount = Round(gross - deductionAmount - WithholdingAmount);
+        if (TotalAmount < 0m)
+            throw Error("invoice_total_invalid", "The invoice net total cannot be negative.");
+    }
+
+    private void PublishMatchedEvent(string status)
+    {
+        if (string.IsNullOrWhiteSpace(InvoiceNumber))
+            return;
+        _pendingIntegrationEvents.Add(new SupplierInvoiceMatchedV1(Id, InvoiceNumber,
+            SupplierInvoiceNumber, ProjectId, SupplierId, PurchaseOrderId, TotalAmount, Currency,
+            status, Lines.OrderBy(line => line.LineNo).Select(line =>
+                new SupplierInvoiceMatchedLineV1(line.PurchaseOrderLineId, line.Quantity,
+                    line.MatchableQuantity, Snake(line.MatchResult.ToString()), line.AmountVariance,
+                    line.AccruedAmountMatched)).ToArray()));
     }
 
     private void PublishMatchReversalIfNeeded(string terminalStatus)
@@ -364,6 +464,12 @@ public sealed class SupplierInvoiceLine : ITenantScopedEntity
         MatchResult = match.Result; MatchableQuantity = match.MatchableQty; QuantityVariance = match.QtyVariance;
         PriceVariancePct = match.PriceVariancePct; AmountVariance = match.AmountVariance;
         AccruedAmountMatched = match.AccruedAmountMatched;
+    }
+
+    internal void AcceptVariance()
+    {
+        if (MatchResult is not (InvoiceMatchLineResult.Matched or InvoiceMatchLineResult.WithinTolerance))
+            MatchResult = InvoiceMatchLineResult.Matched;
     }
 }
 

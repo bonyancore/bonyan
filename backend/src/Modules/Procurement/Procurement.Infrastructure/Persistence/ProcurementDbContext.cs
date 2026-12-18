@@ -38,6 +38,8 @@ public sealed class ProcurementDbContext(
     public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
     public DbSet<GoodsReceiptAttachment> GoodsReceiptAttachments => Set<GoodsReceiptAttachment>();
+    public DbSet<ReturnNote> ReturnNotes => Set<ReturnNote>();
+    public DbSet<ReturnNoteLine> ReturnNoteLines => Set<ReturnNoteLine>();
     public DbSet<SupplierInvoice> SupplierInvoices => Set<SupplierInvoice>();
     public DbSet<SupplierInvoiceLine> SupplierInvoiceLines => Set<SupplierInvoiceLine>();
     public DbSet<PaymentBatch> PaymentBatches => Set<PaymentBatch>();

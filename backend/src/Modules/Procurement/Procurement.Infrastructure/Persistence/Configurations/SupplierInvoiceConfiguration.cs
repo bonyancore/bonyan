@@ -11,7 +11,8 @@ public sealed class SupplierInvoiceConfiguration : IEntityTypeConfiguration<Supp
         builder.ToTable("supplier_invoices", ProcurementDbContext.Schema, table =>
         {
             table.HasCheckConstraint("ck_supplier_invoices_status", "status IN ('draft', 'matched', 'requires_review', 'disputed', 'pending_approval', 'approved', 'posted', 'on_hold', 'rejected', 'cancelled', 'reversed')");
-            table.HasCheckConstraint("ck_supplier_invoices_amounts", "subtotal_amount >= 0 AND tax_amount >= 0 AND printed_gross_amount >= 0 AND deduction_amount >= 0 AND total_amount >= 0 AND amount_paid >= 0 AND amount_paid <= total_amount");
+            table.HasCheckConstraint("ck_supplier_invoices_amounts", "subtotal_amount >= 0 AND tax_amount >= 0 AND printed_gross_amount >= 0 AND deduction_amount >= 0 AND withholding_rate_pct BETWEEN 0 AND 100 AND withholding_amount >= 0 AND stamp_amount >= 0 AND total_amount >= 0 AND amount_paid >= 0 AND amount_paid <= total_amount");
+            table.HasCheckConstraint("ck_supplier_invoices_document_type", "document_type IN ('invoice', 'credit_note', 'debit_note')");
             table.HasCheckConstraint("ck_supplier_invoices_dates", "due_date >= invoice_date");
         });
         builder.HasKey(item => item.Id);
@@ -25,6 +26,9 @@ public sealed class SupplierInvoiceConfiguration : IEntityTypeConfiguration<Supp
         builder.Property(item => item.SupplierId).IsRequired();
         builder.Property(item => item.PurchaseOrderId).IsRequired();
         builder.Property(item => item.PurchaseOrderVersionId);
+        builder.Property(item => item.DocumentType).HasConversion(new EnumToSnakeCaseConverter<SupplierInvoiceType>()).HasMaxLength(16).IsRequired();
+        builder.Property(item => item.OriginalInvoiceId);
+        builder.Property(item => item.TaxCode).HasMaxLength(64);
         builder.Property(item => item.InvoiceDate).IsRequired();
         builder.Property(item => item.DueDate).IsRequired();
         builder.Property(item => item.Currency).HasMaxLength(3).IsRequired();
@@ -32,6 +36,9 @@ public sealed class SupplierInvoiceConfiguration : IEntityTypeConfiguration<Supp
         builder.Property(item => item.TaxAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(item => item.PrintedGrossAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(item => item.DeductionAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(item => item.WithholdingRatePct).HasPrecision(7, 4).IsRequired();
+        builder.Property(item => item.WithholdingAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(item => item.StampAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(item => item.TotalAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(item => item.AmountPaid).HasPrecision(18, 4).IsRequired();
         builder.Property(item => item.Status).HasConversion(new EnumToSnakeCaseConverter<SupplierInvoiceStatus>()).HasMaxLength(24).IsRequired();
@@ -41,6 +48,13 @@ public sealed class SupplierInvoiceConfiguration : IEntityTypeConfiguration<Supp
         builder.Property(item => item.RegisteredAt);
         builder.Property(item => item.PostedAt);
         builder.Property(item => item.DisputeReason).HasMaxLength(2000);
+        builder.Property(item => item.DisputeResolutionNote).HasMaxLength(2000);
+        builder.Property(item => item.DisputeResolvedBy);
+        builder.Property(item => item.DisputeResolvedAt);
+        builder.Property(item => item.DisputeFromStatus).HasMaxLength(32);
+        builder.Property(item => item.VarianceAcceptedBy);
+        builder.Property(item => item.VarianceAcceptedAt);
+        builder.Property(item => item.VarianceAcceptanceNote).HasMaxLength(2000);
         builder.Property(item => item.HoldReason).HasMaxLength(2000);
         builder.Property(item => item.Comment).HasMaxLength(2000);
         builder.Property(item => item.CreatedAt).IsRequired();
@@ -56,6 +70,8 @@ public sealed class SupplierInvoiceConfiguration : IEntityTypeConfiguration<Supp
             .HasFilter("invoice_number IS NOT NULL").HasDatabaseName("ux_supplier_invoices_tenant_number");
         builder.HasIndex(item => new { item.TenantId, item.ProjectId, item.Status, item.InvoiceDate })
             .HasDatabaseName("ix_supplier_invoices_tenant_project_status_date");
+        builder.HasIndex(item => new { item.TenantId, item.OriginalInvoiceId })
+            .HasDatabaseName("ix_supplier_invoices_tenant_original");
         builder.HasOne<Construction.Procurement.Core.Domain.PurchaseOrders.PurchaseOrder>().WithMany()
             .HasForeignKey(item => new { item.TenantId, item.PurchaseOrderId })
             .HasPrincipalKey(item => new { item.TenantId, item.Id }).OnDelete(DeleteBehavior.Restrict);

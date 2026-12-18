@@ -22,6 +22,7 @@ internal sealed class ProcurementDocumentGateway(
         var (mappedSeries, recordType) = seriesCode switch
         {
             "PRC_GRN" => ("GRN", ProcurementApprovalRecordTypes.GoodsReceipt),
+            "PRC_RN" => ("RTN", ProcurementApprovalRecordTypes.GoodsReceipt),
             "PRC_RFQ" => ("RFQ", ProcurementApprovalRecordTypes.Rfq),
             "PRC_QT" => ("QT", ProcurementApprovalRecordTypes.Quotation),
             "PRC_SI" => ("INV", ProcurementApprovalRecordTypes.SupplierInvoice),

@@ -36,6 +36,7 @@ public static class ProcurementInfrastructureRegistration
         services.AddScoped<IPaymentBatchService, PaymentBatchService>();
         services.AddScoped<ISupplierProfileService, SupplierProfileService>();
         services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
+        services.AddScoped<IReturnNoteService, ReturnNoteService>();
         services.AddScoped<ISupplierInvoiceService, SupplierInvoiceService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, ApprovalOutcomeConsumer>());

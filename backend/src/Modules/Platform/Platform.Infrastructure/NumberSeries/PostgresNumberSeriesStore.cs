@@ -320,6 +320,7 @@ public sealed class PostgresNumberSeriesStore : INumberSeriesStore
                 ('RFQ', 'طلب عرض سعر',           'Request for Quotation',       'RFQ', 4, 'tenant',  '{prefix}-{seq}'),
                 ('QT',  'عرض سعر',               'Quotation',                   'QT',  4, 'tenant',  '{prefix}-{seq}'),
                 ('GRN', 'إذن استلام',            'Goods Receipt Note',          'GRN', 4, 'tenant',  '{prefix}-{seq}'),
+                ('RTN', 'إذن مرتجع',             'Return Note',                 'RTN', 4, 'tenant',  '{prefix}-{seq}'),
                 ('INV', 'فاتورة',                'Invoice',                     'INV', 4, 'tenant',  '{prefix}-{seq}'),
                 ('NCR', 'تقرير عدم مطابقة',      'Non-Conformance Report',      'NCR', 4, 'tenant',  '{prefix}-{seq}'),
                 ('RFI', 'طلب معلومات',           'Request for Information',     'RFI', 4, 'tenant',  '{prefix}-{seq}'),
