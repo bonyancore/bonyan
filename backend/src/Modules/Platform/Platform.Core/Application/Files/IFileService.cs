@@ -39,6 +39,11 @@ public interface IFileService
         Guid fileId,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<FileMetadataDto>> ListByEntityAsync(
+        string entityType,
+        Guid entityId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Runs the scan state machine. An unavailable scanner leaves the file in scanning until the
     /// 30-minute policy expires, then quarantines it with <c>scan_unavailable</c>.

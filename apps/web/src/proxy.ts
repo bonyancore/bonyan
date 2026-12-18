@@ -12,7 +12,7 @@ const PROTECTED_PREFIXES = [
   "/procurement",
   "/site",
   "/money",
-  "/quality",
+  "/documents",
   "/projects",
 ];
 

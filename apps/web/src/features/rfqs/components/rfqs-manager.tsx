@@ -28,6 +28,7 @@ import { useRfqs } from "../queries";
 export function RfqsManager() {
   const t = useTranslations("rfqs");
   const tCommon = useTranslations("common");
+  const nav = useTranslations("nav");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
   const router = useRouter();
@@ -74,7 +75,15 @@ export function RfqsManager() {
     return (
       <>
         <ProcurementNav />
-        <PageHeader title={t("title")} subtitle={t("subtitle")} />
+        <PageHeader
+          title={t("title")}
+          subtitle={t("subtitle")}
+          breadcrumbs={[
+            { label: nav("home"), href: "/dashboard" },
+            { label: nav("procurement"), href: "/procurement" },
+            { label: t("title") },
+          ]}
+        />
         <EmptyState
           icon={<FileSpreadsheet className="h-6 w-6" />}
           title={t("noProjectTitle")}
@@ -90,6 +99,11 @@ export function RfqsManager() {
       <PageHeader
         title={t("title")}
         subtitle={t("subtitle")}
+        breadcrumbs={[
+          { label: nav("home"), href: "/dashboard" },
+          { label: nav("procurement"), href: "/procurement" },
+          { label: t("title") },
+        ]}
         actions={
           canCreate ? (
             <Link href="/procurement/rfqs/new">

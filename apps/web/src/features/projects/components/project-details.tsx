@@ -18,6 +18,7 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
   const locale = useLocale();
   const isAr = locale === "ar";
   const t = useTranslations("projectDetails");
+  const nav = useTranslations("nav");
   const tStatus = useTranslations("projectStatus");
   const { can } = useAuth();
   const canManage = can("core.project.manage");
@@ -88,6 +89,11 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
       <PageHeader
         title={isAr ? project.nameAr : project.nameEn || project.nameAr}
         subtitle={`${project.code} · ${project.projectType} · ${project.contractCurrency}`}
+        breadcrumbs={[
+          { label: nav("home"), href: "/dashboard" },
+          { label: nav("projects"), href: "/projects" },
+          { label: isAr ? project.nameAr : project.nameEn || project.nameAr },
+        ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip tone={projectStatusTone(project.status)}>{statusLabel}</StatusChip>

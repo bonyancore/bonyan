@@ -115,7 +115,6 @@ export function useSetRolePermissions(roleId: string) {
   const keys = useRoleKeys();
   const { activeProjectId } = useActiveProject();
   const setProjectPermissions = useAuthStore((s) => s.setProjectPermissions);
-  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   return useMutation({
     mutationFn: (body: SetRolePermissionsRequest) => setRolePermissions(roleId, body),
     onSuccess: async () => {
@@ -173,7 +172,6 @@ export function useAssignUserRoles(userId: string) {
   const keys = useRoleKeys();
   const { activeProjectId } = useActiveProject();
   const setProjectPermissions = useAuthStore((s) => s.setProjectPermissions);
-  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   return useMutation({
     mutationFn: (body: AssignUserRolesRequest) => assignUserRoles(userId, body),
     onSuccess: async () => {

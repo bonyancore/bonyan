@@ -18,6 +18,8 @@ export const formats = {
     integer: { ...latn, maximumFractionDigits: 0 },
     decimal: { ...latn, minimumFractionDigits: 1, maximumFractionDigits: 1 },
     quantity: { ...latn, maximumFractionDigits: 2 },
+    money: { ...latn, minimumFractionDigits: 2, maximumFractionDigits: 4 },
+    ratio: { ...latn, minimumFractionDigits: 4, maximumFractionDigits: 8 },
     percent: { ...latn, style: "percent", maximumFractionDigits: 0 },
   },
   dateTime: {

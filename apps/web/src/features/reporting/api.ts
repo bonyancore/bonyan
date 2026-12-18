@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/api/client";
 import { openapiRequest } from "@/lib/api/openapi";
+import type { ResponseFor } from "@/lib/api/openapi";
 
 export interface KpiTrends {
   projectId: string;
@@ -164,6 +165,29 @@ export interface ReportingExceptionSummary {
   severity: string;
   category: string;
   count: number;
+}
+
+export type CompanyPortfolio = ResponseFor<"/api/v1/company/portfolio", "get">;
+
+export async function getCompanyPortfolio(
+  params?: {
+    period?: string;
+    from?: string;
+    to?: string;
+    projectStatus?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+    sortBy?: string;
+    sortDirection?: string;
+  },
+  signal?: AbortSignal,
+): Promise<CompanyPortfolio> {
+  const res = await openapiRequest("/api/v1/company/portfolio", "get", {
+    query: params,
+    signal,
+  });
+  return res.data as unknown as CompanyPortfolio;
 }
 
 export async function getReportingExceptionSummary(

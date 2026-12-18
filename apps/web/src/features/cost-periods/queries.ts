@@ -37,7 +37,7 @@ export function useCostPeriod(id: string | undefined) {
   });
 }
 
-function useApplyPeriodUpdate(projectId: string | undefined) {
+function useApplyPeriodUpdate() {
   const qc = useQueryClient();
   const { user } = useAuth();
   const tenantId = user?.tenantId;
@@ -52,7 +52,7 @@ function useApplyPeriodUpdate(projectId: string | undefined) {
 }
 
 export function useGetOrCreateCostPeriod(projectId: string | undefined) {
-  const apply = useApplyPeriodUpdate(projectId);
+  const apply = useApplyPeriodUpdate();
   return useMutation({
     mutationFn: ({ year, month }: { year: number; month: number }) =>
       getOrCreateCostPeriod(projectId!, year, month),
@@ -60,8 +60,8 @@ export function useGetOrCreateCostPeriod(projectId: string | undefined) {
   });
 }
 
-export function usePrepareCostPeriod(projectId: string | undefined) {
-  const apply = useApplyPeriodUpdate(projectId);
+export function usePrepareCostPeriod() {
+  const apply = useApplyPeriodUpdate();
   return useMutation({
     mutationFn: ({ id, ifMatch }: { id: string; ifMatch?: string }) =>
       prepareCostPeriod(id, ifMatch),
@@ -69,8 +69,8 @@ export function usePrepareCostPeriod(projectId: string | undefined) {
   });
 }
 
-export function useCloseCostPeriod(projectId: string | undefined) {
-  const apply = useApplyPeriodUpdate(projectId);
+export function useCloseCostPeriod() {
+  const apply = useApplyPeriodUpdate();
   return useMutation({
     mutationFn: ({ id, ifMatch }: { id: string; ifMatch: string }) =>
       closeCostPeriod(id, ifMatch),
@@ -78,8 +78,8 @@ export function useCloseCostPeriod(projectId: string | undefined) {
   });
 }
 
-export function useReopenCostPeriod(projectId: string | undefined) {
-  const apply = useApplyPeriodUpdate(projectId);
+export function useReopenCostPeriod() {
+  const apply = useApplyPeriodUpdate();
   return useMutation({
     mutationFn: ({ id, reason, ifMatch }: { id: string; reason: string; ifMatch: string }) =>
       reopenCostPeriod(id, reason, ifMatch),

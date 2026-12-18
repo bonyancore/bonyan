@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -14,11 +14,14 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { Chip } from "@/components/ui/chip";
 import { PERMISSIONS } from "@/features/authorization";
 import { useAuth } from "@/features/auth/auth-provider";
+import { useUserDirectory } from "@/features/users/use-user-directory";
+import { useProjectDetails } from "@/features/projects/queries";
+import { useSuppliers } from "../queries";
 import { formatCurrency, formatDateValue } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { ApiError } from "@/lib/api/client";
 import type { PurchaseOrder } from "../api";
-import { listGoodsReceipts } from "@/features/goods-receipts/api";
+import { listGoodsReceipts, getGoodsReceipt } from "@/features/goods-receipts/api";
 import { listSupplierInvoices } from "@/features/supplier-invoices/api";
 import { listPaymentBatches } from "@/features/payment-batches/api";
 
@@ -33,17 +36,24 @@ import {
   poStatusTone,
 } from "../status";
 import { ProcurementNav } from "./procurement-nav";
+import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
 
 export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const t = useTranslations("purchaseOrders");
   const tErrors = useTranslations("errors");
+  const nav = useTranslations("nav");
   const locale = useLocale();
   const { can, user } = useAuth();
+  const { resolveUserName } = useUserDirectory();
   const router = useRouter();
   const numerals = user?.numerals ?? null;
 
   const query = usePurchaseOrder(orderId);
   const order = query.data?.data as PurchaseOrder | undefined;
+  const projectQuery = useProjectDetails(order?.projectId);
+  const suppliersQuery = useSuppliers();
+  const supplier = suppliersQuery.data?.data?.find((s) => s.partyId === order?.supplierId);
+  const supplierName = supplier?.nameEn ?? supplier?.nameAr ?? null;
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -70,6 +80,30 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
     queryFn: ({ signal }) => listGoodsReceipts({ projectId, purchaseOrderId: orderId, pageSize: 100 }, signal),
     enabled: Boolean(projectId && orderId),
   });
+
+  const grRows = useMemo(() => goodsReceiptsQuery.data?.items ?? [], [goodsReceiptsQuery.data]);
+  const grDetailQuery = useQuery({
+    queryKey: ["purchase-orders", "goods-receipt-details", orderId, grRows.map((g) => g.id).join(",")],
+    queryFn: ({ signal }) => Promise.all(grRows.map((g) => getGoodsReceipt(g.id, signal))),
+    enabled: Boolean(projectId && orderId && grRows.length > 0),
+  });
+  const grDetailRows = useMemo(() => grDetailQuery.data ?? [], [grDetailQuery.data]);
+
+  const receivedByLine = useMemo(() => {
+    const map = new Map<string, { delivered: number; accepted: number; rejected: number }>();
+    for (const d of grDetailRows) {
+      for (const line of d.lines ?? []) {
+        const key = line.purchaseOrderLineId;
+        const prev = map.get(key) ?? { delivered: 0, accepted: 0, rejected: 0 };
+        map.set(key, {
+          delivered: prev.delivered + (line.deliveredQty ?? 0),
+          accepted: prev.accepted + (line.acceptedQty ?? 0),
+          rejected: prev.rejected + (line.rejectedQty ?? 0),
+        });
+      }
+    }
+    return map;
+  }, [grDetailRows]);
   const supplierInvoicesQuery = useQuery({
     queryKey: ["purchase-orders", "supplier-invoices", projectId, orderId],
     queryFn: ({ signal }) => listSupplierInvoices({ projectId, purchaseOrderId: orderId, pageSize: 100 }, signal),
@@ -134,6 +168,12 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
       <PageHeader
         title={`${t("detailTitle")} · ${order.poNumber}`}
         subtitle={t("detailSubtitle")}
+        breadcrumbs={[
+          { label: nav("home"), href: "/dashboard" },
+          { label: nav("procurement"), href: "/procurement" },
+          { label: t("title"), href: "/procurement/purchase-orders" },
+          { label: order.poNumber },
+        ]}
         actions={
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={() => router.push(`/procurement/purchase-orders/${orderId}/reconciliation`)}>
@@ -145,6 +185,68 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
             </Button>
           </div>
         }
+      />
+
+      <ProcurementJourney
+        stages={[
+          {
+            key: "purchase-request",
+            label: "Purchase request",
+            href: order.sourcePurchaseRequestId ? `/procurement/purchase-requests/${order.sourcePurchaseRequestId}` : null,
+            recordLabel: order.sourcePurchaseRequestId?.slice(0, 8) ?? null,
+            status: order.sourcePurchaseRequestId ? "completed" : "not_created",
+          },
+          {
+            key: "rfq",
+            label: "RFQ",
+            href: order.sourceRfqId ? `/procurement/rfqs/${order.sourceRfqId}` : null,
+            recordLabel: order.sourceRfqId?.slice(0, 8) ?? null,
+            status: order.sourceRfqId ? "completed" : "not_created",
+          },
+          {
+            key: "purchase-order",
+            label: "Purchase order",
+            href: `/procurement/purchase-orders/${orderId}`,
+            recordLabel: order.poNumber ?? orderId.slice(0, 8),
+            status:
+              order.status === "issued" || order.status === "closed"
+                ? "completed"
+                : order.status === "cancelled"
+                  ? "blocked"
+                  : "in_progress",
+          },
+          {
+            key: "goods-receipt",
+            label: "Goods receipt",
+            href: goodsReceiptsQuery.data?.items?.[0] ? `/procurement/goods-receipts/${goodsReceiptsQuery.data.items[0].id}` : null,
+            recordLabel: goodsReceiptsQuery.data?.items?.length
+              ? `${goodsReceiptsQuery.data.items.length} GRs`
+              : null,
+            status: (goodsReceiptsQuery.data?.items?.length ?? 0) > 0
+              ? order.status === "closed"
+                ? "completed"
+                : "in_progress"
+              : "not_created",
+          },
+          {
+            key: "supplier-invoice",
+            label: "Supplier invoice",
+            href: supplierInvoicesQuery.data?.items?.[0] ? `/procurement/supplier-invoices/${supplierInvoicesQuery.data.items[0].id}` : null,
+            recordLabel: supplierInvoicesQuery.data?.items?.length
+              ? `${supplierInvoicesQuery.data.items.length} invoices`
+              : null,
+            status: (supplierInvoicesQuery.data?.items?.length ?? 0) > 0 ? "in_progress" : "not_created",
+          },
+          {
+            key: "payment",
+            label: "Payment",
+            href: paymentBatchesQuery.data?.[0] ? `/procurement/payment-batches/${paymentBatchesQuery.data[0].id}` : null,
+            recordLabel: paymentBatchesQuery.data?.length
+              ? `${paymentBatchesQuery.data.length} batches`
+              : null,
+            status: (paymentBatchesQuery.data?.length ?? 0) > 0 ? "in_progress" : "not_created",
+          },
+        ]}
       />
 
       {actionErrorText ? (
@@ -182,6 +284,35 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
               <Button variant="ghost" size="sm" onClick={() => router.push(`/system/approvals/instances/${order.approvalInstanceId}`)}>
                 {t("viewApproval")}
               </Button>
+            </div>
+          ) : null}
+          <div>
+            <Overline>{t("supplier")}</Overline>
+            <p className="text-ui text-foreground">{supplierName ?? order.supplierId.slice(0, 8)}</p>
+          </div>
+          {projectQuery.data?.data ? (
+            <div>
+              <Overline>{t("project")}</Overline>
+              <p className="text-ui text-foreground">
+                {projectQuery.data.data.nameEn ?? projectQuery.data.data.nameAr}
+              </p>
+            </div>
+          ) : null}
+          {order.issuedBy ? (
+            <div>
+              <Overline>{t("issuedBy")}</Overline>
+              <p className="text-ui text-foreground">{resolveUserName(order.issuedBy)}</p>
+            </div>
+          ) : null}
+          {order.sourceQuoteId ? (
+            <div>
+              <Overline>{t("sourceQuote")}</Overline>
+              <p className="text-ui text-foreground">{order.sourceQuoteId.slice(0, 8)}</p>
+              {order.sourceRfqId ? (
+                <Link href={`/procurement/rfqs/${order.sourceRfqId}`} className="text-ui font-medium text-primary hover:underline">
+                  {t("viewRfq")}
+                </Link>
+              ) : null}
             </div>
           ) : null}
           {order.sourcePurchaseRequestId ? (
@@ -362,6 +493,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
             <span>{t("orderDate")}: {formatDateValue(ver.orderDate, { locale, numerals })}</span>
             <span>{t("currency")}: {ver.currency}</span>
             <span>{t("transport")}: {formatCurrency(ver.transportAmount, ver.currency, { locale, numerals })}</span>
+            <span>{t("paymentTerms")}: {ver.paymentTermsCode ?? "—"} ({ver.creditDays}d)</span>
           </div>
 
           <div className="hidden overflow-x-auto sm:block">
@@ -373,6 +505,8 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   <th className="px-3 py-2 text-start font-medium">{t("quantity")}</th>
                   <th className="px-3 py-2 text-start font-medium">{t("unitPrice")}</th>
                   <th className="px-3 py-2 text-start font-medium">{t("lineAmount")}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t("received")}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t("remaining")}</th>
                   <th className="px-3 py-2 text-start font-medium">{t("neededBy")}</th>
                 </tr>
               </thead>
@@ -384,6 +518,20 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                     <td className="num px-3 py-2">{line.quantity} {line.unitCode}</td>
                     <td className="num px-3 py-2">{formatCurrency(line.unitPrice, ver.currency, { locale, numerals })}</td>
                     <td className="num px-3 py-2">{formatCurrency(line.lineAmount, ver.currency, { locale, numerals })}</td>
+                    <td className="num px-3 py-2">
+                      {(() => {
+                        const r = receivedByLine.get(line.id);
+                        if (!r) return "—";
+                        return `${r.accepted}/${r.rejected}`;
+                      })()}
+                    </td>
+                    <td className="num px-3 py-2">
+                      {(() => {
+                        const r = receivedByLine.get(line.id);
+                        const remaining = Math.max(0, line.quantity - (r?.accepted ?? 0));
+                        return remaining;
+                      })()}
+                    </td>
                     <td className="px-3 py-2">{formatDateValue(line.neededByDate, { locale, numerals })}</td>
                   </tr>
                 ))}
@@ -418,6 +566,25 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                     <dt className="text-muted-foreground">{t("neededBy")}</dt>
                     <dd className="num">{formatDateValue(line.neededByDate, { locale, numerals })}</dd>
                   </div>
+                  <div className="col-span-2 flex justify-between gap-2">
+                    <dt className="text-muted-foreground">{t("received")}</dt>
+                    <dd className="num">
+                      {(() => {
+                        const r = receivedByLine.get(line.id);
+                        if (!r) return "—";
+                        return `${r.accepted}/${r.rejected}`;
+                      })()}
+                    </dd>
+                  </div>
+                  <div className="col-span-2 flex justify-between gap-2">
+                    <dt className="text-muted-foreground">{t("remaining")}</dt>
+                    <dd className="num">
+                      {(() => {
+                        const r = receivedByLine.get(line.id);
+                        return Math.max(0, line.quantity - (r?.accepted ?? 0));
+                      })()}
+                    </dd>
+                  </div>
                 </dl>
               </li>
             ))}
@@ -444,6 +611,11 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
             <li key={version.id} className="flex flex-wrap items-center gap-2 text-ui">
               <span className="num font-medium text-foreground">v{version.versionNo}</span>
               <StatusChip tone={poStatusTone(version.status)}>{t(poStatusLabelKey(version.status))}</StatusChip>
+              {version.changeReason ? (
+                <span className="text-caption text-muted-foreground">
+                  {t("changeReason")}: {version.changeReason}
+                </span>
+              ) : null}
               <span className="ms-auto text-caption text-muted-foreground">
                 {formatDateValue(version.orderDate, { locale, numerals })}
               </span>

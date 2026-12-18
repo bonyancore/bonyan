@@ -26,6 +26,22 @@ export interface PurchaseRequestLineDetails {
   zoneId: string | null;
 }
 
+export interface PurchaseRequestAttachment {
+  id: string;
+  fileName: string;
+  url: string | null;
+  uploadedAt: string;
+  uploadedBy: string | null;
+}
+
+export interface PurchaseRequestActivity {
+  id: string;
+  action: string;
+  at: string;
+  actorId: string | null;
+  note: string | null;
+}
+
 export interface PurchaseRequestDetails {
   id: string;
   prNumber: string | null;
@@ -42,6 +58,8 @@ export interface PurchaseRequestDetails {
   rejectionReason: string | null;
   rowVersion: number;
   lines: PurchaseRequestLineDetails[];
+  attachments?: PurchaseRequestAttachment[] | null;
+  activity?: PurchaseRequestActivity[] | null;
 }
 
 export interface PurchaseRequestSummary {
@@ -54,6 +72,11 @@ export interface PurchaseRequestSummary {
   estimatedAmount: number | null;
   approvalInstanceId: string | null;
   rowVersion: number;
+  requestedBy: string | null;
+  siteRequestId: string | null;
+  neededByDate: string | null;
+  workPackageId: string | null;
+  costCodeId: string | null;
 }
 
 export interface PurchaseRequestListPage {

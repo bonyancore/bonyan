@@ -1,8 +1,9 @@
 /* ==========================================================================
    Bonyan — design tokens + UI setup (Tailwind CSS v4, CSS-first)
 
-   Source of truth: the "Bonyan Design System" canvas (Calm-* boards).
-   Every hex below is copied from those boards so code matches the design 1:1.
+   Source of truth: the Site Ledger design system
+   (apps/web/docs/Construction Connect Design System.html). Every hex below is
+   copied from those boards so code matches the design 1:1.
 
    How this file is organised
      1. Primitives   @theme            raw palette, type scale, radii, shadows

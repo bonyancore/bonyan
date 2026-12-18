@@ -2201,6 +2201,10 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("sent_by");
 
+                    b.Property<Guid?>("SourcePurchaseRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_purchase_request_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -2401,6 +2405,11 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("dispute_reason");
 
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("HoldReason")
                     b.Property<string>("DisputeResolutionNote")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")

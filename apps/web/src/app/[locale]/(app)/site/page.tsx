@@ -11,11 +11,16 @@ export const metadata: Metadata = { title: "Site" };
 
 export default async function SitePage() {
   const t = await getTranslations("siteHome");
+  const nav = await getTranslations("nav");
 
   return (
     <>
       <SiteNav />
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        breadcrumbs={[{ label: nav("home"), href: "/dashboard" }, { label: t("title") }]}
+      />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link href="/site/requests" className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <Card className="flex h-full flex-col gap-2 p-5 transition-colors hover:bg-hover">
