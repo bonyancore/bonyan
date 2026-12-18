@@ -112,6 +112,7 @@ internal sealed class PurchaseOrderService(
                 clock.UtcNow);
 
             db.PurchaseOrders.Add(order);
+            await LinkPurchaseRequestDraftAsync(order, cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             var details = ToDetails(order);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -312,6 +313,7 @@ internal sealed class PurchaseOrderService(
                     .ConfigureAwait(false);
 
                 order.Issue(actorId, supplierEligible, periodOpen, clock.UtcNow);
+                await RecordPurchaseRequestOrdersAsync(order, cancellationToken).ConfigureAwait(false);
             },
             cancellationToken).ConfigureAwait(false);
     }
@@ -407,6 +409,8 @@ internal sealed class PurchaseOrderService(
         }
 
         order.ApplyApprovalOutcome(approvalInstanceId, approved, actorId, comment, clock.UtcNow);
+        if (approved)
+            await RecordPurchaseRequestOrdersAsync(order, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await PublishEventsAsync(order, actorId, cancellationToken).ConfigureAwait(false);
     }
@@ -501,6 +505,57 @@ internal sealed class PurchaseOrderService(
                 return Task.CompletedTask;
             },
             cancellationToken);
+
+    private async Task LinkPurchaseRequestDraftAsync(PurchaseOrder order, CancellationToken cancellationToken)
+    {
+        if (order.SourcePurchaseRequestId is not { } requestId)
+            return;
+
+        var request = await db.PurchaseRequests
+            .Include(item => item.Items)
+            .SingleOrDefaultAsync(candidate => candidate.Id == requestId, cancellationToken)
+            .ConfigureAwait(false);
+        if (request is null)
+            return;
+
+        var lineIds = order.CurrentVersion.Lines
+            .Where(line => line.PurchaseRequestLineId.HasValue)
+            .Select(line => line.PurchaseRequestLineId!.Value)
+            .Distinct()
+            .ToArray();
+        foreach (var itemId in lineIds)
+        {
+            var item = request.Items.FirstOrDefault(candidate => candidate.Id == itemId);
+            if (item is null)
+                continue;
+            if (item.Status is PurchaseRequestItemStatus.InSourcing or PurchaseRequestItemStatus.AwaitingReview
+                or PurchaseRequestItemStatus.Ordered or PurchaseRequestItemStatus.PartlyDelivered)
+                request.CreateItemPurchaseOrderDraft(itemId);
+        }
+    }
+
+    private async Task RecordPurchaseRequestOrdersAsync(PurchaseOrder order, CancellationToken cancellationToken)
+    {
+        if (order.SourcePurchaseRequestId is not { } requestId)
+            return;
+
+        var request = await db.PurchaseRequests
+            .Include(item => item.Items)
+            .SingleOrDefaultAsync(candidate => candidate.Id == requestId, cancellationToken)
+            .ConfigureAwait(false);
+        if (request is null)
+            return;
+
+        foreach (var item in request.Items)
+        {
+            var orderedQuantity = order.CurrentVersion.Lines
+                .Where(line => line.PurchaseRequestLineId == item.Id)
+                .Sum(line => line.Quantity);
+            var delta = orderedQuantity - item.OrderedQuantity.Amount;
+            if (delta > 0m && item.Status == PurchaseRequestItemStatus.PoDraft)
+                request.RecordItemOrder(item.Id, new Quantity(delta, item.RequestedQuantity.Unit));
+        }
+    }
 
     private async Task PublishEventsAsync(PurchaseOrder order, Guid actorId, CancellationToken cancellationToken)
     {
