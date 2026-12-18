@@ -61,6 +61,13 @@ public static class CashInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<SupplierInvoiceDisputedV1>,
             SupplierInvoiceDisputedConsumer>());
+        // PRC-411: payment scheduling and execution events update the supplier-invoice payable.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PaymentScheduledV1>,
+            PaymentScheduledConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PaymentExecutedV1>,
+            PaymentExecutedConsumer>());
 
         // CSH-202: outbound — register cash event types with the shared outbox dispatcher
         services.TryAddEnumerable(ServiceDescriptor.Singleton<

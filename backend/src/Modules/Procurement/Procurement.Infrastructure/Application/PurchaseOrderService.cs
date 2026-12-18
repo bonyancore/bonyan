@@ -470,6 +470,38 @@ internal sealed class PurchaseOrderService(
         }
     }
 
+    public Task<Result<PurchaseOrderDetails>> AcknowledgeAsync(
+        Guid actorId,
+        Guid purchaseOrderId,
+        CancellationToken cancellationToken = default) =>
+        MutateAsync(
+            actorId,
+            purchaseOrderId,
+            expectedVersion: null,
+            order =>
+            {
+                order.Acknowledge(actorId, clock.UtcNow);
+                return Task.CompletedTask;
+            },
+            cancellationToken);
+
+    public Task<Result<PurchaseOrderDetails>> ShortCloseAsync(
+        Guid actorId,
+        Guid purchaseOrderId,
+        uint? expectedVersion,
+        ShortClosePurchaseOrderRequest request,
+        CancellationToken cancellationToken = default) =>
+        MutateAsync(
+            actorId,
+            purchaseOrderId,
+            expectedVersion,
+            order =>
+            {
+                order.ShortClose(request?.Reason ?? string.Empty, actorId, clock.UtcNow);
+                return Task.CompletedTask;
+            },
+            cancellationToken);
+
     private async Task PublishEventsAsync(PurchaseOrder order, Guid actorId, CancellationToken cancellationToken)
     {
         var outbox = new EfOutboxWriter(db, tenantContext, clock);

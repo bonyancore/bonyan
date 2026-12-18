@@ -42,6 +42,10 @@ public static class ProcurementInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<WorkPackageCreatedV1>, WorkPackageCreatedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<WorkPackageUpdatedV1>, WorkPackageUpdatedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<WorkPackageArchivedV1>, WorkPackageArchivedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<PartyCreatedV1>, SupplierPartyCreatedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<PartyUpdatedV1>, SupplierPartyUpdatedConsumer>());

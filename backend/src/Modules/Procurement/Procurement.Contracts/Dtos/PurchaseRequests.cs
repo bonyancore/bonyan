@@ -19,6 +19,10 @@ public sealed record UpdatePurchaseRequest(
     string Currency, IReadOnlyList<CreatePurchaseRequestLine> Lines,
     string? Priority = null, string? Notes = null);
 
+public sealed record CancelPurchaseRequest(string Reason);
+
+public sealed record ClearPurchaseRequestDuplicate(string ReviewNote);
+
 public sealed record PurchaseRequestSummary(
     Guid Id, string? PrNumber, Guid ProjectId, string Status, string? Priority,
     string? Currency, decimal? EstimatedAmount, Guid? ApprovalInstanceId, uint RowVersion);

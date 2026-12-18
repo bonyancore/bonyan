@@ -225,6 +225,50 @@ public static class PurchaseOrderEndpoints
             .WithSummary("Cancel a purchase order and release its commitment")
             .WithDescription("An issued order publishes procurement.purchase_order.cancelled.v1 through the outbox.");
 
+        group.MapPost("/{id:guid}/acknowledge", async (
+                HttpContext httpContext,
+                IProjectContext projects,
+                IPurchaseOrderService service,
+                Guid id,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                return await RunAsync(
+                    httpContext, projects, service, id, PurchaseOrderPermissions.Issue,
+                    _ => service.AcknowledgeAsync(actorId, id, cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
+            })
+            .RequireAuthorization(PurchaseOrderPermissions.Issue)
+            .WithName("AcknowledgePurchaseOrder")
+            .WithSummary("Record the supplier's confirmation of an issued purchase order");
+
+        group.MapPost("/{id:guid}/short-close", async (
+                HttpContext httpContext,
+                IProjectContext projects,
+                IPurchaseOrderService service,
+                Guid id,
+                ShortClosePurchaseOrderRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                return await RunAsync(
+                    httpContext, projects, service, id, PurchaseOrderPermissions.Amend,
+                    _ => service.ShortCloseAsync(actorId, id, ExpectedVersion(httpContext), request, cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
+            })
+            .RequireAuthorization(PurchaseOrderPermissions.Amend)
+            .WithName("ShortClosePurchaseOrder")
+            .WithSummary("Short-close a purchase order with a reason")
+            .WithDescription("Closes the order without further receipts; requires a non-empty reason.");
+
         return endpoints;
     }
 

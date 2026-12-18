@@ -218,6 +218,87 @@ public static class PurchaseRequestEndpoints
             .WithSummary("Update a draft purchase request")
             .WithDescription("Replaces header fields and lines of a draft request. Requires procurement.purchase_request.create.");
 
+        group.MapPost("/{id:guid}/cancel", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                IAuthorizationService authorization,
+                IPurchaseRequestService service,
+                Guid id,
+                CancelPurchaseRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var existing = await service.GetAsync(id, includePrices: false, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext
+                    .EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, PurchaseRequestPermissions.Create, cancellationToken)
+                    .ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var includePrices = (await projectContext
+                    .EnsureAccessAsync(existing.Value.ProjectId, isWrite: false, PurchaseRequestPermissions.ViewPrice, cancellationToken)
+                    .ConfigureAwait(false)).IsSuccess
+                    && (await authorization.AuthorizeAsync(httpContext.User, PurchaseRequestPermissions.ViewPrice).ConfigureAwait(false)).Succeeded;
+                var result = await service.CancelAsync(id, actorId, request, includePrices, cancellationToken).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(PurchaseRequestPermissions.Create)
+            .WithName("CancelPurchaseRequest")
+            .WithSummary("Cancel a draft, submitted or approved purchase request with a reason")
+            .WithDescription("Refuses cancellation when any line has an ordered quantity. Stores the required cancellation reason.");
+
+        group.MapPost("/{id:guid}/lines/{lineId:guid}/clear-duplicate", async (
+                HttpContext httpContext,
+                IProjectContext projectContext,
+                IAuthorizationService authorization,
+                IPurchaseRequestService service,
+                Guid id,
+                Guid lineId,
+                ClearPurchaseRequestDuplicate request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var existing = await service.GetAsync(id, includePrices: false, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projectContext
+                    .EnsureAccessAsync(existing.Value.ProjectId, isWrite: true, PurchaseRequestPermissions.Create, cancellationToken)
+                    .ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var includePrices = (await projectContext
+                    .EnsureAccessAsync(existing.Value.ProjectId, isWrite: false, PurchaseRequestPermissions.ViewPrice, cancellationToken)
+                    .ConfigureAwait(false)).IsSuccess
+                    && (await authorization.AuthorizeAsync(httpContext.User, PurchaseRequestPermissions.ViewPrice).ConfigureAwait(false)).Succeeded;
+                var result = await service.ClearDuplicateAsync(id, lineId, actorId, request, includePrices, cancellationToken).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : FromError(result.Error);
+            })
+            .RequireAuthorization(PurchaseRequestPermissions.Create)
+            .WithName("ClearPurchaseRequestDuplicateFlag")
+            .WithSummary("Clear a duplicate flag on a purchase request line with a review note")
+            .WithDescription("Requires a non-empty review note.");
+
         return endpoints;
     }
 

@@ -6,6 +6,11 @@ public enum PurchaseOrderStatus
     PendingApproval,
     Approved,
     Issued,
+    Acknowledged,
+    PartlyReceived,
+    Received,
+    Invoiced,
+    Paid,
     Cancelled,
     Closed
 }

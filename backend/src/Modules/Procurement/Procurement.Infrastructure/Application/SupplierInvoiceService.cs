@@ -39,7 +39,7 @@ internal sealed class SupplierInvoiceService(
             .AsNoTracking().SingleOrDefaultAsync(item => item.Id == request.PurchaseOrderId, ct).ConfigureAwait(false);
         if (order is null) return NotFound<SupplierInvoiceDetails>("purchase_order_not_found", "The purchase order was not found.");
         var version = order.Versions.SingleOrDefault(item => item.VersionNo == order.CurrentVersionNo);
-        if (order.Status != PurchaseOrderStatus.Issued || version?.Status != PurchaseOrderVersionStatus.Issued)
+        if (order.Status is not (PurchaseOrderStatus.Issued or PurchaseOrderStatus.Acknowledged) || version?.Status != PurchaseOrderVersionStatus.Issued)
             return Conflict<SupplierInvoiceDetails>("purchase_order_not_issued", "An invoice can only be registered against an issued purchase order.");
         if (request.ProjectId != order.ProjectId)
             return Fail<SupplierInvoiceDetails>("purchase_order_project_mismatch", "The purchase order belongs to a different project.");

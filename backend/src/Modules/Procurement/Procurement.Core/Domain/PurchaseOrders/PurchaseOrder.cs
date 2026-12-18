@@ -30,6 +30,8 @@ public sealed class PurchaseOrder : ITenantScopedEntity, IAuditableEntity, IConc
     public DateTimeOffset? IssuedAt { get; private set; }
     public Guid? IssuedBy { get; private set; }
     public string? CancelReason { get; private set; }
+    public string? ShortCloseReason { get; private set; }
+    public DateTimeOffset? AcknowledgedAt { get; private set; }
     public DateTime CreatedAt { get; set; }
     public Guid? CreatedBy { get; set; }
     public DateTime UpdatedAt { get; set; }
@@ -219,6 +221,33 @@ public sealed class PurchaseOrder : ITenantScopedEntity, IAuditableEntity, IConc
         if (version.Status != PurchaseOrderVersionStatus.Draft)
             throw new DomainRuleViolation("procurement.po_version_frozen", "Only a draft amendment can be edited.");
         version.Replace(input);
+        Touch(actorId, now);
+    }
+
+    /// <summary>Records the supplier's confirmation of an issued purchase order.</summary>
+    public void Acknowledge(Guid actorId, DateTimeOffset now)
+    {
+        EnsureActor(actorId);
+        if (Status != PurchaseOrderStatus.Issued)
+            throw new DomainRuleViolation("procurement.po_not_acknowledgeable", "Only an issued purchase order can be acknowledged.");
+
+        Status = PurchaseOrderStatus.Acknowledged;
+        AcknowledgedAt = now;
+        Touch(actorId, now);
+    }
+
+    /// <summary>Short-closes an issued/acknowledged/received purchase order with a reason.</summary>
+    public void ShortClose(string reason, Guid actorId, DateTimeOffset now)
+    {
+        EnsureActor(actorId);
+        if (Status is not (PurchaseOrderStatus.Issued or PurchaseOrderStatus.Acknowledged or
+            PurchaseOrderStatus.PartlyReceived or PurchaseOrderStatus.Received or PurchaseOrderStatus.Invoiced))
+            throw new DomainRuleViolation("procurement.po_not_closable", "Only an issued, acknowledged, received or invoiced purchase order can be short-closed.");
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new DomainRuleViolation("procurement.po_short_close_reason_required", "A reason is required to short-close a purchase order.");
+
+        Status = PurchaseOrderStatus.Closed;
+        ShortCloseReason = reason.Trim();
         Touch(actorId, now);
     }
 

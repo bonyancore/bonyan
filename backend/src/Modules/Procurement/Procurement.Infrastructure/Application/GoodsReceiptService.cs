@@ -42,7 +42,7 @@ internal sealed class GoodsReceiptService(
         var order = await LoadOrderAsync(request.PurchaseOrderId, tracked: false, ct).ConfigureAwait(false);
         if (order is null) return NotFound<GoodsReceiptDetails>("purchase_order_not_found", "The purchase order was not found.");
         var version = order.Versions.SingleOrDefault(item => item.VersionNo == order.CurrentVersionNo);
-        if (order.Status != PurchaseOrderStatus.Issued || version?.Status != PurchaseOrderVersionStatus.Issued)
+        if (order.Status is not (PurchaseOrderStatus.Issued or PurchaseOrderStatus.Acknowledged) || version?.Status != PurchaseOrderVersionStatus.Issued)
             return Conflict<GoodsReceiptDetails>("purchase_order_not_issued", "Goods can only be received against an issued purchase order.");
         if (request.ProjectId != order.ProjectId)
             return Fail<GoodsReceiptDetails>("purchase_order_project_mismatch", "The purchase order belongs to a different project.");
