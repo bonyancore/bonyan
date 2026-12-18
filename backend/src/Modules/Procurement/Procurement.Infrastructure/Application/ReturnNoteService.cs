@@ -146,7 +146,8 @@ internal sealed class ReturnNoteService(
             var number = await documents.AllocateDocumentNumberAsync(
                 db.Database.GetDbConnection(), transaction.GetDbTransaction(), "PRC_RN", note.Id, ct).ConfigureAwait(false);
             var now = clock.UtcNow;
-            note.Post(number, actorId, now, accepted, alreadyReturned);
+            var currency = await ResolveOrderCurrencyAsync(note.PurchaseOrderId, ct).ConfigureAwait(false);
+            note.Post(number, actorId, now, accepted, alreadyReturned, currency);
             Publish(note.DrainIntegrationEvents(), note.ProjectId, actorId);
             await ApplyBalancesAsync(note, -1m, actorId, now, ct).ConfigureAwait(false);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -171,7 +172,8 @@ internal sealed class ReturnNoteService(
         {
             var wasPosted = note.Status == ReturnNoteStatus.Posted;
             var now = clock.UtcNow;
-            note.Cancel(request?.Reason ?? string.Empty, actorId, now);
+            var currency = await ResolveOrderCurrencyAsync(note.PurchaseOrderId, ct).ConfigureAwait(false);
+            note.Cancel(request?.Reason ?? string.Empty, actorId, now, currency);
             Publish(note.DrainIntegrationEvents(), note.ProjectId, actorId);
             if (wasPosted)
                 await ApplyBalancesAsync(note, 1m, actorId, now, ct).ConfigureAwait(false);
@@ -182,6 +184,13 @@ internal sealed class ReturnNoteService(
         {
             return Result.Failure<ReturnNoteDetails>(Error.Validation(ex.Code, ex.Message));
         }
+    }
+
+    private async Task<string> ResolveOrderCurrencyAsync(Guid purchaseOrderId, CancellationToken ct)
+    {
+        var order = await db.PurchaseOrders.AsNoTracking().Include(item => item.Versions)
+            .SingleOrDefaultAsync(item => item.Id == purchaseOrderId, ct).ConfigureAwait(false);
+        return order?.CurrentVersion.Currency ?? "EGP";
     }
 
     private void Publish(IReadOnlyList<object> events, Guid projectId, Guid actorId)

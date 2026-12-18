@@ -97,9 +97,9 @@ public sealed class ReturnNote : ITenantScopedEntity, IAuditableEntity, IConcurr
         Touch(actorId, now);
     }
 
-    public void Post(string returnNumber, Guid actorId, DateTimeOffset now,
-        IReadOnlyDictionary<Guid, decimal> acceptedByReceiptLine,
-        IReadOnlyDictionary<Guid, decimal> alreadyReturnedByReceiptLine)
+        public void Post(string returnNumber, Guid actorId, DateTimeOffset now,
+        IReadOnlyDictionary<Guid, decimal> acceptedByReceiptLine, IReadOnlyDictionary<Guid, decimal> alreadyReturnedByReceiptLine,
+        string currency = "EGP")
     {
         EnsureDraft();
         if (actorId == Guid.Empty || string.IsNullOrWhiteSpace(returnNumber))
@@ -118,7 +118,8 @@ public sealed class ReturnNote : ITenantScopedEntity, IAuditableEntity, IConcurr
         PostedAt = now;
         PostedBy = actorId;
         _pendingIntegrationEvents.Add(new ReturnNotePostedV1(Id, ReturnNumber, GoodsReceiptId,
-            PurchaseOrderId, ProjectId, SupplierId, ReturnDate, Reason, TotalAmount, ToEventLines()));
+            PurchaseOrderId, ProjectId, SupplierId, ReturnDate, Reason, TotalAmount,
+            string.IsNullOrWhiteSpace(currency) ? "EGP" : currency.Trim().ToUpperInvariant(), ToEventLines()));
         Touch(actorId, now);
     }
 
@@ -129,7 +130,7 @@ public sealed class ReturnNote : ITenantScopedEntity, IAuditableEntity, IConcurr
         return events;
     }
 
-    public void Cancel(string reason, Guid actorId, DateTimeOffset now)
+    public void Cancel(string reason, Guid actorId, DateTimeOffset now, string currency = "EGP")
     {
         if (Status is not (ReturnNoteStatus.Draft or ReturnNoteStatus.Posted))
             throw Error("return_note_not_cancellable", "The return note is already cancelled.");
@@ -142,7 +143,8 @@ public sealed class ReturnNote : ITenantScopedEntity, IAuditableEntity, IConcurr
         CancelledBy = actorId;
         if (wasPosted && !string.IsNullOrWhiteSpace(ReturnNumber))
             _pendingIntegrationEvents.Add(new ReturnNoteCancelledV1(Id, ReturnNumber, GoodsReceiptId,
-                PurchaseOrderId, ProjectId, SupplierId, CancelReason, TotalAmount, ToEventLines()));
+                PurchaseOrderId, ProjectId, SupplierId, CancelReason, TotalAmount,
+                string.IsNullOrWhiteSpace(currency) ? "EGP" : currency.Trim().ToUpperInvariant(), ToEventLines()));
         Touch(actorId, now);
     }
 

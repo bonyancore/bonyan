@@ -8,6 +8,7 @@ public interface IReceivableRepository
     Task<Receivable?> FindBySourceAsync(Guid tenantId, Guid sourceId, string sourceType, CancellationToken ct = default);
     Task AddAsync(Receivable receivable, CancellationToken ct = default);
     Task UpdateAsync(Receivable receivable, CancellationToken ct = default);
+    Task RemoveAsync(Receivable receivable, CancellationToken ct = default);
 }
 
 public interface IPayableRepository

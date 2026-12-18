@@ -302,6 +302,55 @@ public sealed class ProcurementCostConsumersPostgresTests(CostPostgresFixture fi
         Assert.Equal(3_750.0002m, entry.AmountBase);
     }
 
+    [DockerFact]
+    public async Task ReturnNotePosted_ReducesAccruedAndRestoresCommitted_AndCancelReverses()
+    {
+        var tenant = TenantId.New();
+        await SeedTenantRowAsync(tenant.Value, "SAR");
+        var refs = await fixture.SeedCoreReferencesAsync(tenant);
+        var projectId = refs.ProjectId;
+        var supplierId = Guid.CreateVersion7();
+        var poId = Guid.CreateVersion7();
+        var poLineId = Guid.CreateVersion7();
+        var grnId = Guid.CreateVersion7();
+        var grnLineId = Guid.CreateVersion7();
+        var returnNoteId = Guid.CreateVersion7();
+
+        await using var provider = BuildProvider();
+
+        await DispatchAsync(provider, tenant.Value, projectId, PurchaseOrderIssuedV1.EventTypeName,
+            new PurchaseOrderIssuedV1(poId, "PO-RTN", 1, projectId, supplierId, DateTimeOffset.UtcNow, new DateOnly(2026, 12, 20),
+                null, 0, 100_000m, 100_000m, "SAR", 1m,
+                [new PurchaseOrderIssuedLineV1(1, null, null, refs.WorkPackageId, refs.CostCodeId, 4m, "EA", 25_000m, 0m, 100_000m, 100_000m, 25_000m, 1, new DateOnly(2026, 12, 22))]));
+
+        await DispatchAsync(provider, tenant.Value, projectId, GoodsReceiptPostedV1.EventTypeName,
+            new GoodsReceiptPostedV1(grnId, "GRN-RTN", poId, projectId, supplierId, new DateOnly(2026, 12, 18), 50_000m,
+                [new GoodsReceiptPostedLineV1(1, poLineId, 2m, 2m, 0m, "EA", 25_000m, 50_000m)]));
+
+        // Return 1 unit (25,000): accrued 50,000 -> 25,000 and committed 50,000 -> 75,000.
+        var posted = new ReturnNotePostedV1(returnNoteId, "RTN-0001", grnId, poId, projectId, supplierId,
+            new DateOnly(2026, 12, 19), "damaged", 25_000m, "SAR",
+            [new ReturnNotePostedLineV1(1, grnLineId, poLineId, 1m, 25_000m, 25_000m)]);
+        await DispatchAsync(provider, tenant.Value, projectId, ReturnNotePostedV1.EventTypeName, posted);
+        // Redelivery with a new EventId must not double-post (same posting key).
+        await DispatchAsync(provider, tenant.Value, projectId, ReturnNotePostedV1.EventTypeName, posted);
+
+        var afterReturn = await ReadSummaryAsync(provider, tenant, projectId);
+        Assert.Equal(75_000m, afterReturn.ByMeasure.Single(m => m.Measure == "committed").AmountBase);
+        Assert.Equal(25_000m, afterReturn.ByMeasure.Single(m => m.Measure == "accrued").AmountBase);
+
+        // Cancelling the return reverses both return entries: back to 50,000 / 50,000.
+        var cancelled = new ReturnNoteCancelledV1(returnNoteId, "RTN-0001", grnId, poId, projectId, supplierId,
+            "entered by mistake", 25_000m, "SAR",
+            [new ReturnNotePostedLineV1(1, grnLineId, poLineId, 1m, 25_000m, 25_000m)]);
+        await DispatchAsync(provider, tenant.Value, projectId, ReturnNoteCancelledV1.EventTypeName, cancelled);
+        await DispatchAsync(provider, tenant.Value, projectId, ReturnNoteCancelledV1.EventTypeName, cancelled);
+
+        var afterCancel = await ReadSummaryAsync(provider, tenant, projectId);
+        Assert.Equal(50_000m, afterCancel.ByMeasure.Single(m => m.Measure == "committed").AmountBase);
+        Assert.Equal(50_000m, afterCancel.ByMeasure.Single(m => m.Measure == "accrued").AmountBase);
+    }
+
     private ServiceProvider BuildProvider()
     {
         var config = new ConfigurationBuilder()
