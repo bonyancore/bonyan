@@ -14,10 +14,12 @@ public sealed class ReturnNoteConfiguration : IEntityTypeConfiguration<ReturnNot
             table.HasCheckConstraint("ck_return_notes_amount", "total_amount >= 0");
         });
         builder.HasKey(note => new { note.TenantId, note.Id }).HasName("pk_return_notes");
-        builder.HasAlternateKey(note => new { note.TenantId, note.ReturnNumber }).HasName("ak_return_notes_tenant_number");
+        builder.HasIndex(note => new { note.TenantId, note.ReturnNumber }).IsUnique()
+            .HasFilter("return_number IS NOT NULL")
+            .HasDatabaseName("ix_return_notes_tenant_number");
         builder.Property(note => note.Id).ValueGeneratedNever();
         builder.Property(note => note.TenantId).IsRequired();
-        builder.Property(note => note.ReturnNumber).HasMaxLength(64);
+        builder.Property(note => note.ReturnNumber).HasMaxLength(64).IsRequired(false);
         builder.Property(note => note.ProjectId).IsRequired();
         builder.Property(note => note.PurchaseOrderId).IsRequired();
         builder.Property(note => note.GoodsReceiptId).IsRequired();

@@ -26,6 +26,25 @@ public sealed record GoodsReceiptReversedV1(Guid GoodsReceiptId, string GrnNumbe
 public sealed record GoodsReceiptReversedLineV1(Guid PurchaseOrderLineId, decimal AcceptedQuantity, decimal AcceptedAmount);
 
 [EventType(EventTypeName)]
+public sealed record ReturnNotePostedV1(Guid ReturnNoteId, string ReturnNumber, Guid GoodsReceiptId,
+    Guid PurchaseOrderId, Guid ProjectId, Guid SupplierId, DateOnly ReturnDate, string Reason,
+    decimal TotalAmount, IReadOnlyList<ReturnNotePostedLineV1> Lines)
+{
+    public const string EventTypeName = "procurement.return_note.posted.v1";
+}
+
+public sealed record ReturnNotePostedLineV1(int LineNo, Guid GoodsReceiptLineId, Guid PurchaseOrderLineId,
+    decimal Quantity, decimal UnitPrice, decimal Amount);
+
+[EventType(EventTypeName)]
+public sealed record ReturnNoteCancelledV1(Guid ReturnNoteId, string ReturnNumber, Guid GoodsReceiptId,
+    Guid PurchaseOrderId, Guid ProjectId, Guid SupplierId, string Reason, decimal TotalAmount,
+    IReadOnlyList<ReturnNotePostedLineV1> Lines)
+{
+    public const string EventTypeName = "procurement.return_note.cancelled.v1";
+}
+
+[EventType(EventTypeName)]
 public sealed record SupplierInvoiceRegisteredV1(Guid SupplierInvoiceId, string InvoiceNumber,
     string SupplierInvoiceNumber, Guid ProjectId, Guid SupplierId, Guid PurchaseOrderId,
     decimal TotalAmount, string Currency, string Status)

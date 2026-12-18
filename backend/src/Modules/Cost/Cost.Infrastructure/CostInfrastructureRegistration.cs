@@ -47,6 +47,12 @@ public static class CostInfrastructureRegistration
             IEventHandler<Construction.Procurement.Contracts.Events.GoodsReceiptReversedV1>,
             Outbox.GoodsReceiptReversedCostConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.ReturnNotePostedV1>,
+            Outbox.ReturnNotePostedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.ReturnNoteCancelledV1>,
+            Outbox.ReturnNoteCancelledCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Procurement.Contracts.Events.SupplierInvoiceMatchedV1>,
             Outbox.SupplierInvoiceMatchedCostConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<

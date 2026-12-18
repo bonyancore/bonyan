@@ -511,7 +511,6 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnName("return_date");
 
                     b.Property<string>("ReturnNumber")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("return_number");
@@ -548,11 +547,13 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_return_notes");
 
-                    b.HasAlternateKey("TenantId", "ReturnNumber")
-                        .HasName("ak_return_notes_tenant_number");
-
                     b.HasIndex("TenantId", "GoodsReceiptId")
                         .HasDatabaseName("ix_return_notes_tenant_receipt");
+
+                    b.HasIndex("TenantId", "ReturnNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_return_notes_tenant_number")
+                        .HasFilter("return_number IS NOT NULL");
 
                     b.HasIndex("TenantId", "ProjectId", "Status", "ReturnDate")
                         .HasDatabaseName("ix_return_notes_tenant_project_status_date");

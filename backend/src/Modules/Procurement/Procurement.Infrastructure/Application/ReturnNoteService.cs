@@ -3,9 +3,11 @@ using Construction.Kernel.Tenancy;
 using Construction.Persistence;
 using Construction.Procurement.Contracts;
 using Construction.Procurement.Contracts.Dtos;
+using Construction.Procurement.Contracts.Events;
 using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Core.Domain;
 using Construction.Procurement.Core.Domain.GoodsReceipts;
+using Construction.Procurement.Core.Domain.PurchaseOrders;
 using Construction.Procurement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -143,7 +145,10 @@ internal sealed class ReturnNoteService(
 
             var number = await documents.AllocateDocumentNumberAsync(
                 db.Database.GetDbConnection(), transaction.GetDbTransaction(), "PRC_RN", note.Id, ct).ConfigureAwait(false);
-            note.Post(number, actorId, clock.UtcNow, accepted, alreadyReturned);
+            var now = clock.UtcNow;
+            note.Post(number, actorId, now, accepted, alreadyReturned);
+            Publish(note.DrainIntegrationEvents(), note.ProjectId, actorId);
+            await ApplyBalancesAsync(note, -1m, actorId, now, ct).ConfigureAwait(false);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(note));
@@ -164,7 +169,12 @@ internal sealed class ReturnNoteService(
         if (note is null) return NotFound<ReturnNoteDetails>("return_note_not_found", "The return note was not found.");
         try
         {
-            note.Cancel(request?.Reason ?? string.Empty, actorId, clock.UtcNow);
+            var wasPosted = note.Status == ReturnNoteStatus.Posted;
+            var now = clock.UtcNow;
+            note.Cancel(request?.Reason ?? string.Empty, actorId, now);
+            Publish(note.DrainIntegrationEvents(), note.ProjectId, actorId);
+            if (wasPosted)
+                await ApplyBalancesAsync(note, 1m, actorId, now, ct).ConfigureAwait(false);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(note));
         }
@@ -172,6 +182,52 @@ internal sealed class ReturnNoteService(
         {
             return Result.Failure<ReturnNoteDetails>(Error.Validation(ex.Code, ex.Message));
         }
+    }
+
+    private void Publish(IReadOnlyList<object> events, Guid projectId, Guid actorId)
+    {
+        if (events.Count == 0)
+            return;
+        var outbox = new EfOutboxWriter(db, tenantContext, clock);
+        foreach (var item in events)
+        {
+            switch (item)
+            {
+                case ReturnNotePostedV1 posted: outbox.Publish(posted, projectId, actorId); break;
+                case ReturnNoteCancelledV1 cancelled: outbox.Publish(cancelled, projectId, actorId); break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Applies a return (-1) or a cancelled return (+1) to the PO line balances and recomputes the
+    /// receipt status of the order so returned quantities free up the remaining balance (PRC-409).
+    /// </summary>
+    private async Task ApplyBalancesAsync(ReturnNote note, decimal sign, Guid actorId, DateTimeOffset now, CancellationToken ct)
+    {
+        var order = await db.PurchaseOrders.Include(item => item.Versions).ThenInclude(item => item.Lines)
+            .SingleOrDefaultAsync(item => item.Id == note.PurchaseOrderId, ct).ConfigureAwait(false);
+        if (order is null)
+            return;
+
+        var updater = new PurchaseOrderBalanceUpdater(db);
+        await updater.SyncOrderedAsync(order, now, ct).ConfigureAwait(false);
+        var deltas = note.Lines
+            .GroupBy(line => line.PurchaseOrderLineId)
+            .ToDictionary(group => group.Key, group => sign * group.Sum(line => line.Quantity));
+        await updater.ApplyReceiptAsync(order, deltas, now, ct).ConfigureAwait(false);
+
+        var balances = await db.PurchaseOrderLineBalances.Where(item => item.PurchaseOrderId == order.Id)
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var local in db.PurchaseOrderLineBalances.Local)
+        {
+            if (local.PurchaseOrderId == order.Id && balances.All(item => item.LineNo != local.LineNo))
+                balances.Add(local);
+        }
+
+        var anyAccepted = balances.Any(item => item.ReceivedQty > 0.00005m);
+        var allReceived = balances.Count > 0 && balances.All(item => item.ReceivedQty >= item.OrderedQty - 0.00005m);
+        order.RecordReceiptProgress(allReceived, anyAccepted, actorId, now);
     }
 
     private static Result<IReadOnlyList<ReturnNoteLineInput>> MapLines(

@@ -1,6 +1,7 @@
 using Construction.Kernel;
 using Construction.Kernel.Persistence;
 using Construction.Kernel.Tenancy;
+using Construction.Procurement.Contracts.Events;
 
 namespace Construction.Procurement.Core.Domain.GoodsReceipts;
 
@@ -10,6 +11,7 @@ public enum ReturnNoteStatus { Draft, Posted, Cancelled }
 public sealed class ReturnNote : ITenantScopedEntity, IAuditableEntity, IConcurrencyVersioned
 {
     private ReturnNote() { }
+    private readonly List<object> _pendingIntegrationEvents = [];
 
     public Guid Id { get; private set; }
     public TenantId TenantId { get; set; }
@@ -34,6 +36,7 @@ public sealed class ReturnNote : ITenantScopedEntity, IAuditableEntity, IConcurr
     public Guid? UpdatedBy { get; set; }
     public uint RowVersion { get; set; }
     public List<ReturnNoteLine> Lines { get; private set; } = [];
+    public IReadOnlyList<object> PendingIntegrationEvents => _pendingIntegrationEvents;
 
     public static ReturnNote CreateDraft(Guid id, TenantId tenantId, Guid projectId, Guid purchaseOrderId,
         Guid supplierId, Guid goodsReceiptId, DateOnly returnDate, string reason, string? comment,
@@ -114,7 +117,16 @@ public sealed class ReturnNote : ITenantScopedEntity, IAuditableEntity, IConcurr
         Status = ReturnNoteStatus.Posted;
         PostedAt = now;
         PostedBy = actorId;
+        _pendingIntegrationEvents.Add(new ReturnNotePostedV1(Id, ReturnNumber, GoodsReceiptId,
+            PurchaseOrderId, ProjectId, SupplierId, ReturnDate, Reason, TotalAmount, ToEventLines()));
         Touch(actorId, now);
+    }
+
+    public IReadOnlyList<object> DrainIntegrationEvents()
+    {
+        var events = _pendingIntegrationEvents.ToArray();
+        _pendingIntegrationEvents.Clear();
+        return events;
     }
 
     public void Cancel(string reason, Guid actorId, DateTimeOffset now)
@@ -123,12 +135,20 @@ public sealed class ReturnNote : ITenantScopedEntity, IAuditableEntity, IConcurr
             throw Error("return_note_not_cancellable", "The return note is already cancelled.");
         if (string.IsNullOrWhiteSpace(reason) || actorId == Guid.Empty)
             throw Error("return_note_cancel_reason_required", "A cancellation reason and actor are required.");
+        var wasPosted = Status == ReturnNoteStatus.Posted;
         Status = ReturnNoteStatus.Cancelled;
         CancelReason = reason.Trim();
         CancelledAt = now;
         CancelledBy = actorId;
+        if (wasPosted && !string.IsNullOrWhiteSpace(ReturnNumber))
+            _pendingIntegrationEvents.Add(new ReturnNoteCancelledV1(Id, ReturnNumber, GoodsReceiptId,
+                PurchaseOrderId, ProjectId, SupplierId, CancelReason, TotalAmount, ToEventLines()));
         Touch(actorId, now);
     }
+
+    private ReturnNotePostedLineV1[] ToEventLines() => Lines.OrderBy(line => line.LineNo).Select(line =>
+        new ReturnNotePostedLineV1(line.LineNo, line.GoodsReceiptLineId, line.PurchaseOrderLineId,
+            line.Quantity, line.UnitPrice, line.LineAmount)).ToArray();
 
     private void AddLine(ReturnNoteLineInput input)
     {
