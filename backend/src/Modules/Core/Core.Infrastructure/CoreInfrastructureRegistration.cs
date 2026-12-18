@@ -174,6 +174,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
         services.AddScoped<Construction.Core.Contracts.Queries.IProjectReportSource, Adapters.ProjectReportSource>();
+        services.AddScoped<Construction.Core.Contracts.Queries.ICompanyProjectSource, Adapters.CompanyProjectSource>();
         services.AddScoped<IUnitService, UnitService>();
         services.AddScoped<IBudgetReferenceReader, References.BudgetReferenceReader>();
         services.AddScoped<IUnitConverter, UnitConverterAdapter>();

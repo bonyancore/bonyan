@@ -35,6 +35,7 @@ public static class ProcurementInfrastructureRegistration
         services.AddScoped<ISupplierProfileService, SupplierProfileService>();
         services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
         services.AddScoped<ISupplierInvoiceService, SupplierInvoiceService>();
+        services.AddScoped<Construction.Procurement.Contracts.IProcurementPortfolioQuery, Portfolio.ProcurementPortfolioQuery>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, ApprovalOutcomeConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
@@ -58,8 +59,7 @@ public static class ProcurementInfrastructureRegistration
 
         services.AddDbContext<ProcurementDbContext>((serviceProvider, options) => options
             .UseNpgsql(
-                serviceProvider.GetRequiredService<IConfiguration>().GetConnectionString("Default")
-                    ?? config.GetConnectionString("Default")
+                config.GetConnectionString("Default")
                     ?? throw new InvalidOperationException("Connection string 'Default' is not configured."),
                 postgres => postgres.MigrationsHistoryTable(
                     "__ef_migrations_history",

@@ -49,6 +49,7 @@ public static class CashInfrastructureRegistration
         services.AddScoped<ICashForecastProjectDirectory, CashForecastProjectDirectory>();
         services.AddScoped<IForecastSettingsRepository, ForecastSettingsRepository>();
         services.AddScoped<ICashForecastService, CashForecastService>();
+        services.AddScoped<Construction.Cash.Contracts.ICashPortfolioQuery, Portfolio.CashPortfolioQuery>();
 
         // CSH-201: inbound — PRC-410 posted invoice carries the real DueDate (BR-CSH-18);
         // matched handles reversal/restore and disputed freezes the payable (BR-CSH-21).

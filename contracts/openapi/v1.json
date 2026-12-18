@@ -8497,6 +8497,610 @@
         }
       }
     },
+    "/api/v1/core/company-settings": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanySettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/currencies": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertCurrencyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/currencies/{code}": {
+      "patch": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleCurrencyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/tax-codes": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "taxType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "isActive",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTaxCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/tax-codes/{id}": {
+      "patch": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTaxCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/tax-codes/{id}/rates": {
+      "post": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTaxCodeRateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/tax-codes/resolve": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/fiscal-years": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFiscalYearRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/fiscal-years/{id}/generate-periods": {
+      "post": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GenerateFiscalPeriodsRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/fiscal-periods": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "yearLabel",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/exchange-rates": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "fromCurrency",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "toCurrency",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rateType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rateDateFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "rateDateTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExchangeRateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/exchange-rates:bulk": {
+      "post": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CreateExchangeRateRequest"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/exchange-rates/resolve": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/holidays": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHolidayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/core/holidays/{id}": {
+      "patch": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHolidayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/cost/budgets": {
       "get": {
         "tags": [
@@ -11723,6 +12327,104 @@
         }
       }
     },
+    "/api/v1/company/portfolio": {
+      "get": {
+        "tags": [
+          "Portfolio"
+        ],
+        "summary": "Company portfolio overview",
+        "operationId": "GetCompanyPortfolio",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "projectStatus",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyPortfolioDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/docs/documents": {
       "post": {
         "tags": [
@@ -13517,6 +14219,177 @@
           }
         }
       }
+    },
+    "/api/v1/contracts/{id}/retention": {
+      "get": {
+        "tags": [
+          "Retention"
+        ],
+        "summary": "Get contract retention schedule, ledger balances, and release gate states",
+        "operationId": "GetContractRetention",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/retention-releases": {
+      "post": {
+        "tags": [
+          "Retention"
+        ],
+        "summary": "Request a staged retention release",
+        "operationId": "RequestRetentionRelease",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestRetentionReleaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/retention-releases/{id}/approve": {
+      "post": {
+        "tags": [
+          "Retention"
+        ],
+        "summary": "Approve a retention release request",
+        "operationId": "ApproveRetentionRelease",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ApproveRetentionReleaseRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/retention-releases/{id}/reject": {
+      "post": {
+        "tags": [
+          "Retention"
+        ],
+        "summary": "Reject a retention release request",
+        "operationId": "RejectRetentionRelease",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetentionDecisionReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/retention-releases/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Retention"
+        ],
+        "summary": "Cancel a retention release request",
+        "operationId": "CancelRetentionRelease",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetentionDecisionReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -13925,6 +14798,27 @@
           }
         }
       },
+      "AddTaxCodeRateRequest": {
+        "required": [
+          "ratePercent",
+          "effectiveFrom"
+        ],
+        "type": "object",
+        "properties": {
+          "ratePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
       "ApplySuggestionsRequest": {
         "type": "object",
         "properties": {
@@ -14142,6 +15036,26 @@
         "type": "object",
         "properties": {
           "changeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ApproveRetentionReleaseRequest": {
+        "type": "object",
+        "properties": {
+          "approvedAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
             "type": [
               "null",
               "string"
@@ -14925,6 +15839,60 @@
           }
         }
       },
+      "CompanyPortfolioDto": {
+        "required": [
+          "schemaVersion",
+          "period",
+          "summary",
+          "projectHealth",
+          "financialOverview",
+          "workQueue",
+          "projects",
+          "recentActivity",
+          "generatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PortfolioPeriodDto"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/PortfolioSummaryDto"
+          },
+          "projectHealth": {
+            "$ref": "#/components/schemas/PortfolioProjectHealthDto"
+          },
+          "financialOverview": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioFinancialOverviewDto"
+              }
+            ]
+          },
+          "workQueue": {
+            "$ref": "#/components/schemas/PortfolioWorkQueueDto"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/PortfolioProjectPageDto"
+          },
+          "recentActivity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortfolioActivityDto"
+            }
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ConfigureWorkPackageStagesInput": {
         "required": [
           "stages"
@@ -15579,11 +16547,6 @@
         }
       },
       "CreateContractVersionTermsRequest": {
-        "required": [
-          "contractValue",
-          "startDate",
-          "completionDate"
-        ],
         "type": "object",
         "properties": {
           "contractValue": {
@@ -15608,8 +16571,7 @@
               "integer",
               "string"
             ],
-            "format": "int32",
-            "default": 12
+            "format": "int32"
           },
           "paymentTermsDays": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -15617,8 +16579,7 @@
               "integer",
               "string"
             ],
-            "format": "int32",
-            "default": 30
+            "format": "int32"
           },
           "applicationCycleDay": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -15635,8 +16596,7 @@
               "number",
               "string"
             ],
-            "format": "double",
-            "default": 0
+            "format": "double"
           },
           "advanceRecoveryPct": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -15644,8 +16604,7 @@
               "number",
               "string"
             ],
-            "format": "double",
-            "default": 10
+            "format": "double"
           },
           "retentionPct": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -15653,8 +16612,7 @@
               "number",
               "string"
             ],
-            "format": "double",
-            "default": 5
+            "format": "double"
           },
           "retentionCapPct": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -15675,8 +16633,7 @@
               "number",
               "string"
             ],
-            "format": "double",
-            "default": 14
+            "format": "double"
           },
           "certificateRoundingScale": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -15684,8 +16641,7 @@
               "integer",
               "string"
             ],
-            "format": "int32",
-            "default": 0
+            "format": "int32"
           },
           "latePenaltyPctPerWeek": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -15711,14 +16667,22 @@
               "number",
               "string"
             ],
-            "format": "double",
-            "default": 10
+            "format": "double"
           },
           "termsJson": {
             "type": [
               "null",
               "string"
             ]
+          },
+          "retentionReleaseRules": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RetentionReleaseRuleInput"
+            }
           }
         }
       },
@@ -15860,6 +16824,63 @@
           }
         }
       },
+      "CreateExchangeRateRequest": {
+        "required": [
+          "fromCurrency",
+          "toCurrency",
+          "rateType",
+          "rate",
+          "rateDate"
+        ],
+        "type": "object",
+        "properties": {
+          "fromCurrency": {
+            "type": "string"
+          },
+          "toCurrency": {
+            "type": "string"
+          },
+          "rateType": {
+            "type": "string"
+          },
+          "rate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "rateDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "validToDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "sourceKind": {
+            "type": "string",
+            "default": "manual"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "CreateFileLinkRequest": {
         "required": [
           "entityType",
@@ -15887,6 +16908,40 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateFiscalYearRequest": {
+        "required": [
+          "yearLabel",
+          "startDate",
+          "endDate"
+        ],
+        "type": "object",
+        "properties": {
+          "yearLabel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "generatePeriods": {
+            "type": "boolean",
+            "default": true
+          },
+          "includeAdjustmentPeriod": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -16053,6 +17108,41 @@
             "items": {
               "$ref": "#/components/schemas/GoodsReceiptAttachmentRequest"
             }
+          }
+        }
+      },
+      "CreateHolidayRequest": {
+        "required": [
+          "scope",
+          "holidayDate",
+          "kind",
+          "nameAr",
+          "nameEn"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "holidayDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -17146,6 +18236,57 @@
           }
         }
       },
+      "CreateTaxCodeRequest": {
+        "required": [
+          "code",
+          "nameAr",
+          "nameEn",
+          "taxType",
+          "appliesTo"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "taxType": {
+            "type": "string"
+          },
+          "appliesTo": {
+            "type": "string"
+          },
+          "isRecoverable": {
+            "type": "boolean",
+            "default": true
+          },
+          "isDefault": {
+            "type": "boolean",
+            "default": false
+          },
+          "initialRatePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "effectiveFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "CreateTenantRequest": {
         "required": [
           "code",
@@ -17987,6 +19128,15 @@
           }
         }
       },
+      "GenerateFiscalPeriodsRequest": {
+        "type": "object",
+        "properties": {
+          "includeAdjustmentPeriod": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "GenerateFloorsRequest": {
         "required": [
           "buildingZoneId",
@@ -18645,6 +19795,669 @@
           "reject": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "PortfolioActivityDto": {
+        "required": [
+          "id",
+          "at",
+          "moduleCode",
+          "entityType",
+          "entityId",
+          "projectId",
+          "projectCode",
+          "action",
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "moduleCode": {
+            "type": "string"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "projectCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "PortfolioFinancialOverviewDto": {
+        "required": [
+          "currency",
+          "contractValueByCurrency",
+          "budget",
+          "committed",
+          "accrued",
+          "invoiced",
+          "paid",
+          "collected",
+          "outstandingReceivables",
+          "retentionHeld",
+          "remainingBudget"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "contractValueByCurrency": {
+            "type": "object",
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          "budget": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "committed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "accrued": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "invoiced": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "paid": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "collected": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "outstandingReceivables": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "retentionHeld": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "remainingBudget": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "PortfolioPeriodDto": {
+        "required": [
+          "from",
+          "to",
+          "period"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "period": {
+            "type": "string"
+          }
+        }
+      },
+      "PortfolioProjectFinanceDto": {
+        "required": [
+          "approvedBudget",
+          "committedCost",
+          "actualCost",
+          "financialUtilization"
+        ],
+        "type": "object",
+        "properties": {
+          "approvedBudget": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "committedCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "actualCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "financialUtilization": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "PortfolioProjectHealthDto": {
+        "required": [
+          "healthy",
+          "attention",
+          "critical",
+          "notAssessed"
+        ],
+        "type": "object",
+        "properties": {
+          "healthy": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "attention": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "critical": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notAssessed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PortfolioProjectPageDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortfolioProjectRowDto"
+            }
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PortfolioProjectRowDto": {
+        "required": [
+          "projectId",
+          "code",
+          "nameAr",
+          "nameEn",
+          "status",
+          "projectType",
+          "clientNameAr",
+          "clientNameEn",
+          "location",
+          "projectManagerNameAr",
+          "projectManagerNameEn",
+          "contractCurrency",
+          "contractValue",
+          "finance",
+          "actualPct",
+          "plannedPct",
+          "plannedCompletionDate",
+          "forecastCompletionDate",
+          "scheduleVarianceDays",
+          "health",
+          "openApprovals",
+          "outstandingCertificates",
+          "openExceptions",
+          "lastActivityAt"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "projectType": {
+            "type": "string"
+          },
+          "clientNameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectManagerNameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectManagerNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractCurrency": {
+            "type": "string"
+          },
+          "contractValue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "finance": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioProjectFinanceDto"
+              }
+            ]
+          },
+          "actualPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "plannedPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "plannedCompletionDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "forecastCompletionDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "scheduleVarianceDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "health": {
+            "type": "string"
+          },
+          "openApprovals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "outstandingCertificates": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "openExceptions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastActivityAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "PortfolioSummaryDto": {
+        "required": [
+          "totalProjects",
+          "activeProjects",
+          "completedProjects",
+          "delayedProjects",
+          "attentionProjects",
+          "pendingApprovals",
+          "openExceptions",
+          "criticalExceptions"
+        ],
+        "type": "object",
+        "properties": {
+          "totalProjects": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "activeProjects": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "completedProjects": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "delayedProjects": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "attentionProjects": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pendingApprovals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "openExceptions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "criticalExceptions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PortfolioWorkQueueDto": {
+        "required": [
+          "pendingApprovals",
+          "pendingPurchaseRequests",
+          "pendingPurchaseOrders",
+          "pendingGoodsReceipts",
+          "overdueDeliveries",
+          "supplierInvoiceExceptions",
+          "pendingPaymentBatches",
+          "pendingCertificates"
+        ],
+        "type": "object",
+        "properties": {
+          "pendingApprovals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pendingPurchaseRequests": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pendingPurchaseOrders": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pendingGoodsReceipts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "overdueDeliveries": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "supplierInvoiceExceptions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pendingPaymentBatches": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pendingCertificates": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -19566,6 +21379,32 @@
           }
         }
       },
+      "RequestRetentionReleaseRequest": {
+        "required": [
+          "stage",
+          "requestedAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "requestedAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RequestReviewRequest": {
         "type": "object",
         "properties": {
@@ -19574,6 +21413,50 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RetentionDecisionReasonRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RetentionReleaseRuleInput": {
+        "required": [
+          "stage",
+          "releasePctOfHeld"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "releasePctOfHeld": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "requiresNoOpenCriticalPunch": {
+            "type": "boolean",
+            "default": true
+          },
+          "dlpMonthsAfter": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -20067,6 +21950,17 @@
           }
         }
       },
+      "ToggleCurrencyRequest": {
+        "required": [
+          "isEnabled"
+        ],
+        "type": "object",
+        "properties": {
+          "isEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "TradeCostDto": {
         "required": [
           "budget",
@@ -20499,6 +22393,205 @@
           "enumValues": { }
         }
       },
+      "UpdateCompanySettingsRequest": {
+        "type": "object",
+        "properties": {
+          "legalNameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "legalNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tradeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "commercialRegisterNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxRegistrationNo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxOffice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "addressAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "addressEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "governorate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "countryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "website": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logoFileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "baseCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultTimezone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultLanguage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numeralSystem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "calendarDisplay": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fiscalYearStartMonth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "weekendDays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "defaultVatTaxCodeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "defaultPaymentTermsDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "partyReviewRequired": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "materialReviewRequired": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "fxMaxAgeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "scheduleRequiredForGoLive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "onboardingCompletedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "UpdateContactRequest": {
         "type": "object",
         "properties": {
@@ -20709,6 +22802,15 @@
               "null",
               "string"
             ]
+          },
+          "retentionReleaseRules": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RetentionReleaseRuleInput"
+            }
           }
         }
       },
@@ -20828,6 +22930,29 @@
             "items": {
               "$ref": "#/components/schemas/GoodsReceiptAttachmentRequest"
             }
+          }
+        }
+      },
+      "UpdateHolidayRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -21532,6 +23657,41 @@
           }
         }
       },
+      "UpdateTaxCodeRequest": {
+        "type": "object",
+        "properties": {
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isRecoverable": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "isDefault": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "UpdateTradeRequest": {
         "required": [
           "nameAr",
@@ -21742,6 +23902,44 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "UpsertCurrencyRequest": {
+        "required": [
+          "code",
+          "nameAr",
+          "nameEn"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decimals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 2
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -21962,6 +24160,9 @@
       "name": "Core Materials"
     },
     {
+      "name": "Core Settings & Finance"
+    },
+    {
       "name": "Cost Budgets"
     },
     {
@@ -22004,6 +24205,9 @@
       "name": "Reporting"
     },
     {
+      "name": "Portfolio"
+    },
+    {
       "name": "Docs Documents"
     },
     {
@@ -22017,6 +24221,9 @@
     },
     {
       "name": "Payment Applications"
+    },
+    {
+      "name": "Retention"
     }
   ]
 }

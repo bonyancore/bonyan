@@ -63,6 +63,7 @@ export interface SupplierInvoiceDetail {
   status: string;
   disputeReason: string | null;
   holdReason: string | null;
+  approvalInstanceId: string | null;
   rowVersion: number;
   lines: SupplierInvoiceLineDetail[];
 }

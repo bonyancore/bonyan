@@ -74,6 +74,7 @@ public static class DashboardEndpoints
             .WithSummary("The scorecard row of one work package");
 
         app.MapExceptionEndpoints();
+        app.MapPortfolioEndpoints();
         return app;
     }
 

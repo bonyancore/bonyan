@@ -250,3 +250,36 @@ export function getRetryAfterSeconds(error: unknown): number | undefined {
   }
   return undefined;
 }
+
+/**
+ * Extract field-level validation messages from a server Problem Details response.
+ * Returns an empty object when no field errors are present.
+ */
+export function extractServerValidationErrors(
+  error: unknown,
+): Record<string, string[]> {
+  if (error instanceof ApiError) {
+    if (error.problem.errors && typeof error.problem.errors === "object") {
+      return error.problem.errors;
+    }
+    if (error.problem.detail) {
+      return { _form: [error.problem.detail] };
+    }
+  }
+  return {};
+}
+
+/**
+ * Flatten extracted validation errors into a single message per field.
+ */
+export function flattenServerValidationErrors(
+  errors: Record<string, string[]>,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [field, messages] of Object.entries(errors)) {
+    if (Array.isArray(messages) && messages.length > 0) {
+      result[field] = messages.join(" ");
+    }
+  }
+  return result;
+}

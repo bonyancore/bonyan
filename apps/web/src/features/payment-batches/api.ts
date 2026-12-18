@@ -7,24 +7,37 @@ export interface PaymentBatchSummary {
   currency: string;
   status: string;
   totalAmount: number;
+  approvalInstanceId: string | null;
+  submittedAt: string | null;
+  approvedAt: string | null;
+  releasedAt: string | null;
+  cancelReason: string | null;
 }
 
 export interface PaymentAllocationSummary {
   invoiceId: string;
+  purchaseOrderId: string | null;
   cashAmount: number;
   paidExVatAmount: number;
   settledFraction: number;
+  workPackageId: string | null;
 }
 
 export interface PaymentSummary {
   id: string;
   paymentNumber: string | null;
   supplierId: string;
+  projectId: string;
   scheduledDate: string;
   amount: number;
   currency: string;
   method: string;
   status: string;
+  bankAccountId: string | null;
+  bankName: string | null;
+  accountName: string | null;
+  maskedIban: string | null;
+  bankReference: string | null;
   executedDate: string | null;
   failureReason: string | null;
   reversalReason: string | null;
@@ -43,7 +56,7 @@ export interface PaymentBatchListPage {
 }
 
 export async function listPaymentBatches(
-  params: { projectId: string; status?: string; purchaseOrderId?: string; page?: number; pageSize?: number },
+  params: { projectId: string; status?: string; supplierId?: string; purchaseOrderId?: string; scheduledFrom?: string; scheduledTo?: string; page?: number; pageSize?: number },
   signal?: AbortSignal,
 ): Promise<PaymentBatchListPage> {
   const res = await openapiRequest("/api/v1/procurement/payment-batches", "get", {

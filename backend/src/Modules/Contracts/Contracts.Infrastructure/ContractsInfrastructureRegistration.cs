@@ -48,6 +48,7 @@ public static class ContractsInfrastructureRegistration
         services.AddScoped<IMeasurementService, MeasurementService>();
         services.AddScoped<IPaymentApplicationService, PaymentApplicationService>();
         services.AddScoped<IRetentionService, RetentionService>();
+        services.AddScoped<Construction.Contracts.Contracts.IContractsPortfolioQuery, Portfolio.ContractsPortfolioQuery>();
         services.AddScoped<IImportTypeHandler, BoqImportHandler>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IImportErrorMessageProvider, ContractsImportErrorMessageProvider>());

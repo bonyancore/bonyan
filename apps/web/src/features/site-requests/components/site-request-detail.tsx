@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { AlertTriangle, ArrowLeft, Check, RotateCcw, X } from "lucide-react";
@@ -17,6 +18,8 @@ import { PERMISSIONS } from "@/features/authorization";
 import { useAuth } from "@/features/auth/auth-provider";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatCurrency, formatDateValue } from "@/lib/format";
+import { listPurchaseRequests } from "@/features/purchase-requests/api";
+import { Link } from "@/i18n/navigation";
 import {
   canCancel,
   canDecide,
@@ -40,6 +43,7 @@ type DecisionKind = "submit" | "confirm" | "return" | "reject" | "cancel";
 export function SiteRequestDetail({ requestId }: { requestId: string }) {
   const t = useTranslations("siteRequests");
   const tErrors = useTranslations("errors");
+  const nav = useTranslations("nav");
   const locale = useLocale();
   const { can, user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -61,6 +65,12 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const request = query.data?.data;
+  const relatedPrsQuery = useQuery({
+    queryKey: ["site-requests", "related-prs", user?.tenantId, request?.projectId, requestId],
+    queryFn: ({ signal }) => listPurchaseRequests(request!.projectId, { pageSize: 100 }, signal),
+    enabled: Boolean(user?.tenantId && request?.projectId),
+  });
+  const relatedPrs = (relatedPrsQuery.data?.items ?? []).filter((pr) => pr.siteRequestId === requestId);
   const canCreate = can(PERMISSIONS.SITE_REQUEST_CREATE);
   const canConfirm = can(PERMISSIONS.SITE_REQUEST_CONFIRM);
 
@@ -198,6 +208,12 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
         <PageHeader
           title={request.requestNo}
           subtitle={t("detailTitle")}
+          breadcrumbs={[
+            { label: nav("home"), href: "/dashboard" },
+            { label: nav("site"), href: "/site" },
+            { label: t("title"), href: "/site/requests" },
+            { label: request.requestNo },
+          ]}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               {canCreate && canSubmit(request) ? (
@@ -294,6 +310,24 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
           <Card className="space-y-1 p-4">
             <div className="text-caption text-muted-foreground">{t("notes")}</div>
             <p className="text-ui text-foreground">{request.notes}</p>
+          </Card>
+        ) : null}
+
+        {relatedPrs.length > 0 ? (
+          <Card className="space-y-2 p-4">
+            <p className="text-ui font-medium text-foreground">Purchase requests</p>
+            <ul className="space-y-1">
+              {relatedPrs.map((pr) => (
+                <li key={pr.id}>
+                  <Link
+                    href={`/procurement/purchase-requests/${pr.id}`}
+                    className="text-primary underline-offset-2 hover:underline"
+                  >
+                    {pr.prNumber ?? pr.id.slice(0, 8)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </Card>
         ) : null}
 

@@ -1,6 +1,7 @@
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
+using Construction.Platform.Core.Application.Files;
 using Construction.Procurement.Contracts;
 using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Core.Domain.PurchaseRequests;
@@ -13,6 +14,7 @@ namespace Construction.Procurement.Infrastructure.Application;
 internal sealed class PurchaseRequestService(
     ProcurementDbContext db,
     IProcurementPlatformGateway platform,
+    IFileService files,
     ITenantContext tenantContext) : IPurchaseRequestService
 {
     private const int MaximumLines = 100;
@@ -133,10 +135,23 @@ internal sealed class PurchaseRequestService(
             .SingleOrDefaultAsync(purchaseRequest => purchaseRequest.Id == requestId, cancellationToken)
             .ConfigureAwait(false);
 
-        return aggregate is null
-            ? Result.Failure<PurchaseRequestDetails>(Error.NotFound(
-                "procurement.purchase_request_not_found", "The purchase request was not found."))
-            : Result.Success(ToDetails(aggregate, includePrices));
+        if (aggregate is null)
+        {
+            return Result.Failure<PurchaseRequestDetails>(Error.NotFound(
+                "procurement.purchase_request_not_found", "The purchase request was not found."));
+        }
+
+        var details = ToDetails(aggregate, includePrices);
+        var fileMetadata = await files.ListByEntityAsync(
+            "procurement.purchase_request", requestId, cancellationToken).ConfigureAwait(false);
+        var attachments = fileMetadata.Select(file => new PurchaseRequestAttachment(
+            file.Id,
+            file.OriginalName,
+            null,
+            file.CreatedAt,
+            null)).ToArray();
+
+        return Result.Success(details with { Attachments = attachments });
     }
 
     public async Task<Result<PurchaseRequestListPage>> ListAsync(
@@ -505,7 +520,9 @@ internal sealed class PurchaseRequestService(
             request.BudgetResult is { } budgetResult ? ToSnakeCase(budgetResult.ToString()) : null,
             request.RejectionReason,
             request.RowVersion,
-            lines);
+            lines,
+            Array.Empty<PurchaseRequestAttachment>(),
+            Array.Empty<PurchaseRequestActivity>());
     }
 
     private static PurchaseRequestSummary ToSummary(PurchaseRequest request, bool includePrices) => new(
@@ -517,7 +534,12 @@ internal sealed class PurchaseRequestService(
         request.Currency,
         includePrices ? request.EstimatedAmount : null,
         request.ApprovalInstanceId,
-        request.RowVersion);
+        request.RowVersion,
+        request.RequestedBy,
+        request.SiteRequestId,
+        request.Items.Count == 0 ? null : request.Items.Min(item => item.NeededByDate),
+        request.Items.FirstOrDefault()?.WorkPackageId,
+        request.Items.FirstOrDefault()?.CostCodeId);
 
     private static string ToPascalCase(string? value)
     {

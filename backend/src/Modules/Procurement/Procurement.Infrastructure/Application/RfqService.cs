@@ -83,7 +83,7 @@ internal sealed class RfqService(
                 db.Database.GetDbConnection(), transaction.GetDbTransaction(), RfqNumberSeries, rfqId, ct).ConfigureAwait(false);
             var rfq = Rfq.Create(rfqId, tenantContext.Current, rfqNumber, request.ProjectId,
                 request.Title, request.DeadlineAt, request.NeedByDate, request.Instructions,
-                actorId, clock.UtcNow, rfqLines);
+                actorId, clock.UtcNow, rfqLines, request.PurchaseRequestId);
             foreach (var invitation in request.Invitations)
                 rfq.AddInvitation(invitation.SupplierId, invitation.Channel);
             db.Rfqs.Add(rfq);
@@ -465,14 +465,39 @@ internal sealed class RfqService(
         rfq.Quotes.OrderBy(quote => quote.SupplierId).ThenBy(quote => quote.RevisionNo).Select(quote => new QuoteDetails(
             quote.Id, quote.SupplierId, quote.QuoteNumber, quote.SupplierQuoteReference, quote.RevisionNo,
             quote.SupersedesId, quote.IsCurrent, Snake(quote.Status.ToString()), Snake(quote.Channel.ToString()),
-            quote.Currency, quote.FxRate, quote.ReceivedOn, quote.ValidUntil, quote.IsLate,
+            quote.Currency, quote.FxRate, quote.ReceivedOn, quote.ValidUntil, quote.CreditDays, quote.AdvancePct, quote.IsLate,
             quote.Lines.OrderBy(line => line.RfqLineId).Select(line => new QuoteLineDetails(line.Id, line.RfqLineId,
                 line.Quantity, line.UnitPrice, line.DiscountPct, line.VatRatePct, Snake(line.SpecMatch.ToString()), line.LeadTimeDays)).ToArray())).ToArray(),
         rfq.ComparisonSnapshot?.Lines.OrderBy(line => line.RowNo).Select(line => new QuoteComparisonSnapshotLineDetails(
             line.QuoteId, line.RowNo, line.LandedAmount, line.CreditValueAmount, line.AdvanceCostAmount,
             line.EffectiveAmount, line.LeadTimeDays, line.ReliabilityScore, line.CostScore, line.LeadTimeScore,
             line.TotalScore, line.Rank, line.ExclusionReason, line.PriceAboveRecent)).ToArray() ?? [],
-        purchaseOrderId);
+        purchaseOrderId,
+        rfq.SourcePurchaseRequestId,
+        BuildActivity(rfq));
+
+    private static RfqActivity[] BuildActivity(Rfq rfq)
+    {
+        var entries = new List<RfqActivity>();
+        entries.Add(new RfqActivity(Guid.CreateVersion7(), "created", new DateTimeOffset(rfq.CreatedAt, TimeSpan.Zero), rfq.CreatedBy, null));
+        if (rfq.SentAt.HasValue)
+            entries.Add(new RfqActivity(Guid.CreateVersion7(), "sent", rfq.SentAt.Value, rfq.SentBy, null));
+        if (rfq.ClosedAt.HasValue)
+        {
+            if (rfq.Status == RfqStatus.Cancelled)
+                entries.Add(new RfqActivity(Guid.CreateVersion7(), "cancelled", rfq.ClosedAt.Value, null, rfq.CancelReason));
+            else
+                entries.Add(new RfqActivity(Guid.CreateVersion7(), "closed", rfq.ClosedAt.Value, null, null));
+        }
+        if (rfq.AwardedAt.HasValue)
+        {
+            var note = rfq.AwardReason;
+            if (!string.IsNullOrWhiteSpace(rfq.AwardOverrideReason))
+                note = string.IsNullOrWhiteSpace(note) ? rfq.AwardOverrideReason : note + " (override: " + rfq.AwardOverrideReason + ")";
+            entries.Add(new RfqActivity(Guid.CreateVersion7(), "awarded", rfq.AwardedAt.Value, rfq.AwardedBy, note));
+        }
+        return entries.OrderBy(entry => entry.At).ToArray();
+    }
 
     private static string Snake(string value) => string.Concat(value.Select((ch, index) =>
         char.IsUpper(ch) && index > 0 ? "_" + char.ToLowerInvariant(ch) : char.ToLowerInvariant(ch).ToString()));

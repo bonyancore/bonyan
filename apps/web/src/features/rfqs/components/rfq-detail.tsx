@@ -14,7 +14,10 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { PERMISSIONS } from "@/features/authorization";
 import { useAuth } from "@/features/auth/auth-provider";
+import { useUserDirectory } from "@/features/users/use-user-directory";
 import { listSuppliers, type SupplierSummary } from "@/features/suppliers/api";
+import { getPurchaseOrder } from "@/features/purchase-orders/api";
+import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
 import { tenantQueryKey } from "@/features/tenancy";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatCurrency, formatDateValue, formatNumber } from "@/lib/format";
@@ -61,12 +64,18 @@ export function RfqDetail({ rfqId }: { rfqId: string }) {
   const tErrors = useTranslations("errors");
   const locale = useLocale();
   const { can, user } = useAuth();
+  const { resolveUserName } = useUserDirectory();
   const tenantId = user?.tenantId;
   const numerals = user?.numerals ?? null;
   const { push } = useToast();
 
   const rfqQuery = useRfq(rfqId);
   const rfq = rfqQuery.data;
+  const poQuery = useQuery({
+    queryKey: ["rfqs", "po", rfq?.purchaseOrderId],
+    queryFn: ({ signal }) => getPurchaseOrder(rfq!.purchaseOrderId!, signal),
+    enabled: Boolean(rfq?.purchaseOrderId),
+  });
 
   const suppliersQuery = useQuery({
     queryKey: tenantQueryKey(tenantId, "suppliers", "all", ""),
@@ -171,6 +180,47 @@ export function RfqDetail({ rfqId }: { rfqId: string }) {
 
   return (
     <div className="space-y-4">
+      <ProcurementJourney
+        stages={[
+          {
+            key: "purchase-request",
+            label: "Purchase request",
+            href: rfq?.sourcePurchaseRequestId
+              ? `/procurement/purchase-requests/${rfq.sourcePurchaseRequestId}`
+              : null,
+            recordLabel: rfq?.sourcePurchaseRequestId?.slice(0, 8) ?? null,
+            status: rfq?.sourcePurchaseRequestId ? "completed" : "not_created",
+          },
+          {
+            key: "rfq",
+            label: "RFQ",
+            href: `/procurement/rfqs/${rfqId}`,
+            recordLabel: rfq?.rfqNumber ?? rfqId.slice(0, 8),
+            status:
+              rfq?.status === "awarded"
+                ? "completed"
+                : rfq?.status === "cancelled"
+                  ? "blocked"
+                  : "in_progress",
+          },
+          {
+            key: "purchase-order",
+            label: "Purchase order",
+            href: rfq?.purchaseOrderId ? `/procurement/purchase-orders/${rfq.purchaseOrderId}` : null,
+            recordLabel: rfq?.purchaseOrderId?.slice(0, 8) ?? null,
+            status: rfq?.purchaseOrderId
+              ? (poQuery.data?.data?.status === "issued" || poQuery.data?.data?.status === "closed")
+                ? "completed"
+                : poQuery.data?.data?.status === "cancelled"
+                  ? "blocked"
+                  : "in_progress"
+              : "not_created",
+          },
+          { key: "goods-receipt", label: "Goods receipt", status: "not_created" },
+          { key: "supplier-invoice", label: "Supplier invoice", status: "not_created" },
+          { key: "payment", label: "Payment", status: "not_created" },
+        ]}
+      />
       {actionError ? (
         <Card className="flex items-start gap-2 border-s-4 border-danger-700 p-4 text-ui text-danger-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -217,6 +267,17 @@ export function RfqDetail({ rfqId }: { rfqId: string }) {
                   className="text-ui font-medium text-primary hover:underline"
                 >
                   {t("viewPo")}
+                </Link>
+              </div>
+            ) : null}
+            {rfq.sourcePurchaseRequestId ? (
+              <div>
+                <Overline>{t("sourcePurchaseRequest")}</Overline>
+                <Link
+                  href={`/procurement/purchase-requests/${rfq.sourcePurchaseRequestId}`}
+                  className="text-ui font-medium text-primary hover:underline"
+                >
+                  {t("viewPurchaseRequest")}
                 </Link>
               </div>
             ) : null}
@@ -610,6 +671,11 @@ export function RfqDetail({ rfqId }: { rfqId: string }) {
                   <p className="num text-caption text-muted-foreground">
                     {t("revisionLabel", { rev: quote.revisionNo })} · {quote.currency} ·{" "}
                     {formatDateValue(quote.receivedOn, { locale, numerals })}
+                    {quote.validUntil
+                      ? ` · ${t("validUntil")}: ${formatDateValue(quote.validUntil, { locale, numerals })}`
+                      : ""}
+                    {` · ${t("creditDays")}: ${quote.creditDays}`}
+                    {` · ${t("advancePct")}: ${quote.advancePct}%`}
                   </p>
                 </div>
 
@@ -789,6 +855,43 @@ export function RfqDetail({ rfqId }: { rfqId: string }) {
             </div>
           </div>
         ) : null}
+      </Card>
+
+      <Card className="space-y-2 p-5">
+        <h2 className="text-h2 text-foreground">{t("activityHistory")}</h2>
+        {(rfq.activity?.length ?? 0) === 0 ? (
+          <p className="text-caption text-muted-foreground">{t("noActivity")}</p>
+        ) : (
+          <ol className="space-y-2">
+            {rfq.activity?.map((entry) => {
+              const actionKey = `activity${entry.action.charAt(0).toUpperCase()}${entry.action.slice(1)}`;
+              let label = entry.action;
+              try {
+                label = (t as (key: string) => string)(actionKey);
+              } catch {
+                label = entry.action;
+              }
+              return (
+                <li key={entry.id} className="rounded-md border border-border px-3 py-2 text-ui">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-foreground">{label}</span>
+                    <span className="text-caption text-muted-foreground">
+                      {formatDateValue(entry.at, { locale, numerals })}
+                    </span>
+                  </div>
+                  {entry.actorId ? (
+                    <p className="text-caption text-muted-foreground">
+                      {resolveUserName(entry.actorId)}
+                    </p>
+                  ) : null}
+                  {entry.note ? (
+                    <p className="mt-1 text-caption text-muted-foreground">{entry.note}</p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </Card>
     </div>
   );

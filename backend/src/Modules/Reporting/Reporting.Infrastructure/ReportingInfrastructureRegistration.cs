@@ -30,6 +30,7 @@ public static class ReportingInfrastructureRegistration
                 provider.GetRequiredService<TenantSessionInterceptor>(),
                 provider.GetRequiredService<TenantTransactionInterceptor>()));
         services.AddScoped<IDashboardQuery, DashboardQuery>();
+        services.AddScoped<ICompanyPortfolioQuery, CompanyPortfolioQuery>();
         services.AddScoped<ProjectionBackfill>();
         services.AddScoped<ExceptionRuleLoader>();
         services.AddScoped<IExceptionEngine, ExceptionEngine>();

@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, LogOut, User } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
 import { NotificationBell } from "@/features/notifications/notification-bell";
@@ -10,6 +11,8 @@ import type { Locale } from "@/i18n/locales";
 import { cn } from "@/lib/utils";
 import { OnlineStatus } from "./online-status";
 import { SearchBox } from "./search-box";
+import { useAuth } from "@/features/auth/auth-provider";
+import { getUserDisplayName } from "@/features/auth/store";
 
 const segment = "flex flex-col justify-center border-e px-3 py-1.5 sm:px-5";
 const label = "text-micro font-medium text-ink-600";
@@ -19,6 +22,31 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
   const t = useTranslations("topbar");
   const locale = useLocale() as Locale;
   const { projects, activeProject, setActiveProjectId } = useActiveProject();
+  const { user, logout } = useAuth();
+  const displayName = getUserDisplayName(user, locale);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!profileOpen) {
+      return;
+    }
+    const clickHandler = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    const keyHandler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", clickHandler);
+    document.addEventListener("keydown", keyHandler);
+    return () => {
+      document.removeEventListener("mousedown", clickHandler);
+      document.removeEventListener("keydown", keyHandler);
+    };
+  }, [profileOpen]);
 
   const activeName = activeProject
     ? locale === "ar"
@@ -72,6 +100,38 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
       </div>
       <div className="flex items-center gap-2 px-3">
         <NotificationBell />
+      </div>
+      <div ref={profileRef} className="relative flex items-center px-3">
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={profileOpen}
+          onClick={() => setProfileOpen((v) => !v)}
+          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-hover"
+        >
+          <User size={16} aria-hidden />
+          <span className="hidden sm:inline">{displayName || user?.email}</span>
+          <ChevronDown size={14} aria-hidden />
+        </button>
+        {profileOpen ? (
+          <div
+            role="menu"
+            className="absolute end-0 top-full z-50 mt-1 min-w-40 rounded-md border bg-card p-1 shadow-hair"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setProfileOpen(false);
+                void logout();
+              }}
+              className="flex w-full items-center gap-2 rounded px-3 py-2 text-sm hover:bg-hover"
+            >
+              <LogOut size={14} aria-hidden />
+              {t("signOut")}
+            </button>
+          </div>
+        ) : null}
       </div>
       <div className="flex items-center px-3 sm:px-5">
         <LocaleSwitcher />

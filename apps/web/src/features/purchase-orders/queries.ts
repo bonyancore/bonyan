@@ -22,11 +22,18 @@ function useTenantId() {
   return user?.tenantId;
 }
 
-export function usePurchaseOrders(projectId: string | undefined, status?: string) {
+export function usePurchaseOrders(
+  projectId: string | undefined,
+  params?: { status?: string; page?: number; pageSize?: number },
+) {
   const tenantId = useTenantId();
+  const status = params?.status;
+  const page = params?.page ?? 1;
+  const pageSize = params?.pageSize ?? 25;
   return useQuery({
-    queryKey: purchaseOrderKeys.list(tenantId, projectId ?? "", status),
-    queryFn: ({ signal }) => listPurchaseOrders(projectId!, { status }, signal),
+    queryKey: purchaseOrderKeys.list(tenantId, projectId ?? "", status, page, pageSize),
+    queryFn: ({ signal }) =>
+      listPurchaseOrders(projectId!, { status, page, pageSize }, signal),
     enabled: Boolean(tenantId && projectId),
   });
 }

@@ -454,15 +454,15 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AccountNameSnapshot")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("account_name_snapshot");
+
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("amount");
-
-                    b.Property<string>("BankReference")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("bank_reference");
 
                     b.Property<Guid?>("BankAccountId")
                         .HasColumnType("uuid")
@@ -473,15 +473,10 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("bank_name_snapshot");
 
-                    b.Property<string>("AccountNameSnapshot")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("account_name_snapshot");
-
-                    b.Property<string>("MaskedIbanSnapshot")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("masked_iban_snapshot");
+                    b.Property<string>("BankReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("bank_reference");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -513,6 +508,11 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("failure_reason");
+
+                    b.Property<string>("MaskedIbanSnapshot")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("masked_iban_snapshot");
 
                     b.Property<string>("Method")
                         .IsRequired()
@@ -1075,11 +1075,6 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("header_discount_amount");
 
-                    b.Property<decimal>("OtherChargesAmount")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)")
-                        .HasColumnName("other_charges_amount");
-
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
@@ -1087,6 +1082,11 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("OrderDate")
                         .HasColumnType("date")
                         .HasColumnName("order_date");
+
+                    b.Property<decimal>("OtherChargesAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("other_charges_amount");
 
                     b.Property<string>("PaymentTermsCode")
                         .HasMaxLength(64)
@@ -1912,6 +1912,10 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("sent_by");
 
+                    b.Property<Guid?>("SourcePurchaseRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_purchase_request_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -2107,14 +2111,14 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("dispute_reason");
 
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
                     b.Property<string>("HoldReason")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("hold_reason");
-
-                    b.Property<DateOnly>("DueDate")
-                        .HasColumnType("date")
-                        .HasColumnName("due_date");
 
                     b.Property<DateOnly>("InvoiceDate")
                         .HasColumnType("date")
@@ -2125,18 +2129,14 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("invoice_number");
 
-                    b.Property<decimal>("PrintedGrossAmount")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)")
-                        .HasColumnName("printed_gross_amount");
-
                     b.Property<DateTimeOffset?>("PostedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("posted_at");
 
-                    b.Property<DateTimeOffset?>("RegisteredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("registered_at");
+                    b.Property<decimal>("PrintedGrossAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("printed_gross_amount");
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
@@ -2149,6 +2149,10 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PurchaseOrderVersionId")
                         .HasColumnType("uuid")
                         .HasColumnName("purchase_order_version_id");
+
+                    b.Property<DateTimeOffset?>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at");
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()

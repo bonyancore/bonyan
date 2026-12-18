@@ -10,10 +10,20 @@ export const metadata: Metadata = { title: "Supplier Invoice" };
 export default async function SupplierInvoiceDetailPage({ params }: PageProps<"/[locale]/procurement/supplier-invoices/[id]">) {
   const { id } = await params;
   const t = await getTranslations("procurementHome");
+  const nav = await getTranslations("nav");
   return (
     <>
       <ProcurementNav />
-      <PageHeader title={t("supplierInvoicesTitle")} subtitle={id} />
+      <PageHeader
+        title={t("supplierInvoicesTitle")}
+        subtitle={id}
+        breadcrumbs={[
+          { label: nav("home"), href: "/dashboard" },
+          { label: nav("procurement"), href: "/procurement" },
+          { label: t("supplierInvoicesTitle"), href: "/procurement/supplier-invoices" },
+          { label: id },
+        ]}
+      />
       <SupplierInvoiceDetail id={id} />
     </>
   );

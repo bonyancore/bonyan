@@ -11,4 +11,5 @@ public static class ReportingPermissions
     public const string ExceptionRuleView = "reporting.exception_rule.view";
     public const string ExceptionRuleManage = "reporting.exception_rule.manage";
     public const string ApprovalBacklogView = "reporting.approval_backlog.view";
+    public const string PortfolioView = "reporting.portfolio.view";
 }

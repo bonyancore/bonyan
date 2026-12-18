@@ -1,8 +1,11 @@
 using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Infrastructure.Persistence;
+using Construction.Cash.Infrastructure.Persistence;
+using Construction.Contracts.Infrastructure.Persistence;
 using Construction.Cost.Infrastructure.Persistence;
 using Construction.Kernel.Identity;
+using Construction.Procurement.Infrastructure.Persistence;
 using Construction.Kernel.Tenancy;
 using Construction.Persistence.Tenancy;
 using Construction.Platform.Contracts;
@@ -37,7 +40,7 @@ public sealed class ReportingPostgresFixture : IAsyncLifetime
         DO $$
         DECLARE s text;
         BEGIN
-          FOREACH s IN ARRAY ARRAY['platform','core','cost','reporting']
+          FOREACH s IN ARRAY ARRAY['platform','core','cost','cash','contracts','procurement','reporting']
           LOOP
             EXECUTE format('CREATE SCHEMA IF NOT EXISTS %I', s);
             EXECUTE format('GRANT USAGE ON SCHEMA %I TO app', s);
@@ -95,6 +98,9 @@ public sealed class ReportingPostgresFixture : IAsyncLifetime
         await MigrateAsync<PlatformDbContext>(PlatformDbContext.Schema, tenantContext);
         await MigrateAsync<CoreDbContext>(CoreDbContext.Schema, tenantContext);
         await MigrateAsync<CostDbContext>(CostDbContext.Schema, tenantContext);
+        await MigrateAsync<CashDbContext>(CashDbContext.Schema, tenantContext);
+        await MigrateAsync<ContractsDbContext>(ContractsDbContext.Schema, tenantContext);
+        await MigrateAsync<ProcurementDbContext>(ProcurementDbContext.Schema, tenantContext);
         await MigrateAsync<ReportingDbContext>(ReportingDbContext.Schema, tenantContext);
 
         // The extensions were created on an already-open connection, whose type catalogue was loaded

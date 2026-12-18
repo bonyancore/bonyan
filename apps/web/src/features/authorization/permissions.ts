@@ -23,6 +23,7 @@ export const PERMISSIONS = {
   // Reporting
   REPORTING_APPROVAL_BACKLOG_VIEW: "reporting.approval_backlog.view",
   REPORTING_EXCEPTION_VIEW: "reporting.exception.view",
+  REPORTING_PORTFOLIO_VIEW: "reporting.portfolio.view",
   REPORTING_EXCEPTION_ACKNOWLEDGE: "reporting.exception.acknowledge",
   REPORTING_EXCEPTION_DISMISS: "reporting.exception.dismiss",
   GOODS_RECEIPT_VIEW: "procurement.goods_receipt.view",

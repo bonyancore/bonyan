@@ -4289,6 +4289,704 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/core/company-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateCompanySettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/core/currencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertCurrencyRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/currencies/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ToggleCurrencyRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/core/tax-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    taxType?: string;
+                    isActive?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateTaxCodeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/tax-codes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTaxCodeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/core/tax-codes/{id}/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddTaxCodeRateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/tax-codes/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    code: string;
+                    date: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/fiscal-years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateFiscalYearRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/fiscal-years/{id}/generate-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["GenerateFiscalPeriodsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/fiscal-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    yearLabel?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/exchange-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    fromCurrency?: string;
+                    toCurrency?: string;
+                    rateType?: string;
+                    projectId?: string;
+                    rateDateFrom?: string;
+                    rateDateTo?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateExchangeRateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/exchange-rates:bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateExchangeRateRequest"][];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/exchange-rates/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                    date: string;
+                    type?: string;
+                    projectId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    projectId?: string;
+                    year?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateHolidayRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/core/holidays/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateHolidayRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/cost/budgets": {
         parameters: {
             query?: never;
@@ -5704,6 +6402,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/company/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Company portfolio overview */
+        get: operations["GetCompanyPortfolio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/docs/documents": {
         parameters: {
             query?: never;
@@ -6456,6 +7171,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contracts/{id}/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get contract retention schedule, ledger balances, and release gate states */
+        get: operations["GetContractRetention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{id}/retention-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a staged retention release */
+        post: operations["RequestRetentionRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retention-releases/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a retention release request */
+        post: operations["ApproveRetentionRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retention-releases/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a retention release request */
+        post: operations["RejectRetentionRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retention-releases/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a retention release request */
+        post: operations["CancelRetentionRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6563,6 +7363,12 @@ export interface components {
         AddRoleRequest: {
             role: string;
         };
+        AddTaxCodeRateRequest: {
+            /** Format: double */
+            ratePercent: number | string;
+            /** Format: date */
+            effectiveFrom: string;
+        };
         ApplySuggestionsRequest: {
             lineIds?: null | string[];
         };
@@ -6614,6 +7420,11 @@ export interface components {
         };
         ApproveBaselineRequest: {
             changeReason?: null | string;
+        };
+        ApproveRetentionReleaseRequest: {
+            /** Format: double */
+            approvedAmount?: null | number | string;
+            reason?: null | string;
         };
         AssignUserRolesRequest: {
             roles: components["schemas"]["UserRoleAssignmentInput"][];
@@ -6807,6 +7618,18 @@ export interface components {
             skipErrors: boolean;
             mappings?: null | components["schemas"]["BoqImportMappingOverride"][];
         };
+        CompanyPortfolioDto: {
+            schemaVersion: string;
+            period: components["schemas"]["PortfolioPeriodDto"];
+            summary: components["schemas"]["PortfolioSummaryDto"];
+            projectHealth: components["schemas"]["PortfolioProjectHealthDto"];
+            financialOverview: null | components["schemas"]["PortfolioFinancialOverviewDto"];
+            workQueue: components["schemas"]["PortfolioWorkQueueDto"];
+            projects: components["schemas"]["PortfolioProjectPageDto"];
+            recentActivity: components["schemas"]["PortfolioActivityDto"][];
+            /** Format: date-time */
+            generatedAt: string;
+        };
         ConfigureWorkPackageStagesInput: {
             stages: components["schemas"]["WorkPackageStageInput"][];
         };
@@ -6978,62 +7801,39 @@ export interface components {
         };
         CreateContractVersionTermsRequest: {
             /** Format: double */
-            contractValue: number | string;
+            contractValue?: number | string;
             /** Format: date */
-            startDate: string;
+            startDate?: string;
             /** Format: date */
-            completionDate: string;
-            /**
-             * Format: int32
-             * @default 12
-             */
-            defectsLiabilityMonths: number | string;
-            /**
-             * Format: int32
-             * @default 30
-             */
-            paymentTermsDays: number | string;
+            completionDate?: string;
+            /** Format: int32 */
+            defectsLiabilityMonths?: number | string;
+            /** Format: int32 */
+            paymentTermsDays?: number | string;
             /** Format: int32 */
             applicationCycleDay?: null | number | string;
-            /**
-             * Format: double
-             * @default 0
-             */
-            advancePct: number | string;
-            /**
-             * Format: double
-             * @default 10
-             */
-            advanceRecoveryPct: number | string;
-            /**
-             * Format: double
-             * @default 5
-             */
-            retentionPct: number | string;
+            /** Format: double */
+            advancePct?: number | string;
+            /** Format: double */
+            advanceRecoveryPct?: number | string;
+            /** Format: double */
+            retentionPct?: number | string;
             /** Format: double */
             retentionCapPct?: null | number | string;
             /** Format: uuid */
             vatTaxCodeId?: string;
-            /**
-             * Format: double
-             * @default 14
-             */
-            vatRatePct: number | string;
-            /**
-             * Format: int32
-             * @default 0
-             */
-            certificateRoundingScale: number | string;
+            /** Format: double */
+            vatRatePct?: number | string;
+            /** Format: int32 */
+            certificateRoundingScale?: number | string;
             /** Format: double */
             latePenaltyPctPerWeek?: null | number | string;
             /** Format: double */
             latePenaltyCapPct?: null | number | string;
-            /**
-             * Format: double
-             * @default 10
-             */
-            voCumulativeAlertPct: number | string;
+            /** Format: double */
+            voCumulativeAlertPct?: number | string;
             termsJson?: null | string;
+            retentionReleaseRules?: null | components["schemas"]["RetentionReleaseRuleInput"][];
         };
         CreateCostCodeRequest: {
             code: string;
@@ -7075,12 +7875,40 @@ export interface components {
              */
             lagDays: number | string;
         };
+        CreateExchangeRateRequest: {
+            fromCurrency: string;
+            toCurrency: string;
+            rateType: string;
+            /** Format: double */
+            rate: number | string;
+            /** Format: date */
+            rateDate: string;
+            /** Format: date */
+            validToDate?: null | string;
+            /** @default manual */
+            sourceKind: string;
+            reference?: null | string;
+            /** Format: uuid */
+            projectId?: null | string;
+        };
         CreateFileLinkRequest: {
             entityType: string;
             /** Format: uuid */
             entityId: string;
             linkRole: null | string;
             caption: null | string;
+        };
+        CreateFiscalYearRequest: {
+            /** Format: int32 */
+            yearLabel: number | string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            /** @default true */
+            generatePeriods: boolean;
+            /** @default false */
+            includeAdjustmentPeriod: boolean;
         };
         CreateGoodsReceiptLine: {
             /** Format: uuid */
@@ -7121,6 +7949,16 @@ export interface components {
             comment: null | string;
             lines: components["schemas"]["CreateGoodsReceiptLine"][];
             attachments?: null | components["schemas"]["GoodsReceiptAttachmentRequest"][];
+        };
+        CreateHolidayRequest: {
+            scope: string;
+            /** Format: date */
+            holidayDate: string;
+            kind: string;
+            nameAr: string;
+            nameEn: string;
+            /** Format: uuid */
+            projectId?: null | string;
         };
         CreateIdentifierRequest: {
             idType: string;
@@ -7396,6 +8234,21 @@ export interface components {
             /** Format: double */
             printedGrossAmount?: null | number | string;
         };
+        CreateTaxCodeRequest: {
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            taxType: string;
+            appliesTo: string;
+            /** @default true */
+            isRecoverable: boolean;
+            /** @default false */
+            isDefault: boolean;
+            /** Format: double */
+            initialRatePercent?: null | number | string;
+            /** Format: date */
+            effectiveFrom?: null | string;
+        };
         CreateTenantRequest: {
             code: string;
             nameAr: null | string;
@@ -7607,6 +8460,10 @@ export interface components {
             /** Format: date-time */
             deadlineAt: string;
         };
+        GenerateFiscalPeriodsRequest: {
+            /** @default false */
+            includeAdjustmentPeriod: boolean;
+        };
         GenerateFloorsRequest: {
             /** Format: uuid */
             buildingZoneId: string;
@@ -7776,6 +8633,155 @@ export interface components {
             confirm: boolean;
             /** @default false */
             reject: boolean;
+        };
+        PortfolioActivityDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            moduleCode: string;
+            entityType: string;
+            /** Format: uuid */
+            entityId: null | string;
+            /** Format: uuid */
+            projectId: null | string;
+            projectCode: null | string;
+            action: string;
+            /** Format: uuid */
+            userId: null | string;
+        };
+        PortfolioFinancialOverviewDto: {
+            currency: string;
+            contractValueByCurrency: {
+                [key: string]: number | string;
+            };
+            /** Format: double */
+            budget: null | number | string;
+            /** Format: double */
+            committed: null | number | string;
+            /** Format: double */
+            accrued: null | number | string;
+            /** Format: double */
+            invoiced: null | number | string;
+            /** Format: double */
+            paid: null | number | string;
+            /** Format: double */
+            collected: null | number | string;
+            /** Format: double */
+            outstandingReceivables: null | number | string;
+            /** Format: double */
+            retentionHeld: null | number | string;
+            /** Format: double */
+            remainingBudget: null | number | string;
+        };
+        PortfolioPeriodDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            period: string;
+        };
+        PortfolioProjectFinanceDto: {
+            /** Format: double */
+            approvedBudget: null | number | string;
+            /** Format: double */
+            committedCost: null | number | string;
+            /** Format: double */
+            actualCost: null | number | string;
+            /** Format: double */
+            financialUtilization: null | number | string;
+        };
+        PortfolioProjectHealthDto: {
+            /** Format: int32 */
+            healthy: number | string;
+            /** Format: int32 */
+            attention: number | string;
+            /** Format: int32 */
+            critical: number | string;
+            /** Format: int32 */
+            notAssessed: number | string;
+        };
+        PortfolioProjectPageDto: {
+            items: components["schemas"]["PortfolioProjectRowDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+        };
+        PortfolioProjectRowDto: {
+            /** Format: uuid */
+            projectId: string;
+            code: string;
+            nameAr: string;
+            nameEn: null | string;
+            status: string;
+            projectType: string;
+            clientNameAr: null | string;
+            clientNameEn: null | string;
+            location: null | string;
+            projectManagerNameAr: null | string;
+            projectManagerNameEn: null | string;
+            contractCurrency: string;
+            /** Format: double */
+            contractValue: null | number | string;
+            finance: null | components["schemas"]["PortfolioProjectFinanceDto"];
+            /** Format: double */
+            actualPct: null | number | string;
+            /** Format: double */
+            plannedPct: null | number | string;
+            /** Format: date */
+            plannedCompletionDate: null | string;
+            /** Format: date */
+            forecastCompletionDate: null | string;
+            /** Format: double */
+            scheduleVarianceDays: null | number | string;
+            health: string;
+            /** Format: int32 */
+            openApprovals: number | string;
+            /** Format: int32 */
+            outstandingCertificates: number | string;
+            /** Format: int32 */
+            openExceptions: number | string;
+            /** Format: date-time */
+            lastActivityAt: null | string;
+        };
+        PortfolioSummaryDto: {
+            /** Format: int32 */
+            totalProjects: number | string;
+            /** Format: int32 */
+            activeProjects: number | string;
+            /** Format: int32 */
+            completedProjects: number | string;
+            /** Format: int32 */
+            delayedProjects: number | string;
+            /** Format: int32 */
+            attentionProjects: number | string;
+            /** Format: int32 */
+            pendingApprovals: number | string;
+            /** Format: int32 */
+            openExceptions: number | string;
+            /** Format: int32 */
+            criticalExceptions: number | string;
+        };
+        PortfolioWorkQueueDto: {
+            /** Format: int32 */
+            pendingApprovals: number | string;
+            /** Format: int32 */
+            pendingPurchaseRequests: number | string;
+            /** Format: int32 */
+            pendingPurchaseOrders: number | string;
+            /** Format: int32 */
+            pendingGoodsReceipts: number | string;
+            /** Format: int32 */
+            overdueDeliveries: number | string;
+            /** Format: int32 */
+            supplierInvoiceExceptions: number | string;
+            /** Format: int32 */
+            pendingPaymentBatches: number | string;
+            /** Format: int32 */
+            pendingCertificates: number | string;
         };
         PostGoodsReceiptRequest: {
             acceptOverReason: null | string;
@@ -8010,8 +9016,26 @@ export interface components {
             reasonCode?: null | string;
             scope?: null | string;
         };
+        RequestRetentionReleaseRequest: {
+            stage: string;
+            /** Format: double */
+            requestedAmount: number | string;
+            note?: null | string;
+        };
         RequestReviewRequest: {
             note?: null | string;
+        };
+        RetentionDecisionReasonRequest: {
+            reason: string;
+        };
+        RetentionReleaseRuleInput: {
+            stage: string;
+            /** Format: double */
+            releasePctOfHeld: number | string;
+            /** @default true */
+            requiresNoOpenCriticalPunch: boolean;
+            /** Format: int32 */
+            dlpMonthsAfter?: null | number | string;
         };
         ReturnPaymentApplicationRequest: {
             reason: string;
@@ -8143,6 +9167,9 @@ export interface components {
             /** Format: int32 */
             sortOrder?: null | number | string;
         };
+        ToggleCurrencyRequest: {
+            isEnabled: boolean;
+        };
         TradeCostDto: {
             /** Format: double */
             budget: null | number | string;
@@ -8245,6 +9272,43 @@ export interface components {
             unitCode?: null | string;
             enumValues?: unknown;
         };
+        UpdateCompanySettingsRequest: {
+            legalNameAr?: null | string;
+            legalNameEn?: null | string;
+            tradeName?: null | string;
+            commercialRegisterNo?: null | string;
+            taxRegistrationNo?: null | string;
+            taxOffice?: null | string;
+            addressAr?: null | string;
+            addressEn?: null | string;
+            city?: null | string;
+            governorate?: null | string;
+            countryCode?: null | string;
+            phone?: null | string;
+            email?: null | string;
+            website?: null | string;
+            /** Format: uuid */
+            logoFileId?: null | string;
+            baseCurrency?: null | string;
+            defaultTimezone?: null | string;
+            defaultLanguage?: null | string;
+            numeralSystem?: null | string;
+            calendarDisplay?: null | string;
+            /** Format: int32 */
+            fiscalYearStartMonth?: null | number | string;
+            weekendDays?: null | (number | string)[];
+            /** Format: uuid */
+            defaultVatTaxCodeId?: null | string;
+            /** Format: int32 */
+            defaultPaymentTermsDays?: null | number | string;
+            partyReviewRequired?: null | boolean;
+            materialReviewRequired?: null | boolean;
+            /** Format: int32 */
+            fxMaxAgeDays?: null | number | string;
+            scheduleRequiredForGoLive?: null | boolean;
+            /** Format: date-time */
+            onboardingCompletedAt?: null | string;
+        };
         UpdateContactRequest: {
             fullName?: null | string;
             contactType?: null | string;
@@ -8292,6 +9356,7 @@ export interface components {
             /** Format: double */
             voCumulativeAlertPct: number | string;
             termsJson?: null | string;
+            retentionReleaseRules?: null | components["schemas"]["RetentionReleaseRuleInput"][];
         };
         UpdateCostCodeRequest: {
             nameAr: string;
@@ -8318,6 +9383,11 @@ export interface components {
             comment: null | string;
             lines: components["schemas"]["CreateGoodsReceiptLine"][];
             attachments?: null | components["schemas"]["GoodsReceiptAttachmentRequest"][];
+        };
+        UpdateHolidayRequest: {
+            kind?: null | string;
+            nameAr?: null | string;
+            nameEn?: null | string;
         };
         UpdateIdentifierRequest: {
             idType?: null | string;
@@ -8477,6 +9547,13 @@ export interface components {
             taxRegistrationCheckedOn?: null | string;
             notes?: null | string;
         };
+        UpdateTaxCodeRequest: {
+            nameAr?: null | string;
+            nameEn?: null | string;
+            isRecoverable?: null | boolean;
+            isDefault?: null | boolean;
+            isActive?: null | boolean;
+        };
         UpdateTradeRequest: {
             nameAr: string;
             nameEn: string;
@@ -8525,6 +9602,19 @@ export interface components {
             isTimeRelated?: null | boolean;
             /** Format: int32 */
             sortOrder?: null | number | string;
+        };
+        UpsertCurrencyRequest: {
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            symbol?: null | string;
+            /**
+             * Format: int32
+             * @default 2
+             */
+            decimals: number | string;
+            /** @default true */
+            isEnabled: boolean;
         };
         UserRoleAssignmentInput: {
             roleCode: string;
@@ -16723,6 +17813,36 @@ export interface operations {
             };
         };
     };
+    GetCompanyPortfolio: {
+        parameters: {
+            query?: {
+                period?: string;
+                from?: string;
+                to?: string;
+                projectStatus?: string;
+                search?: string;
+                page?: number | string;
+                pageSize?: number | string;
+                sortBy?: string;
+                sortDirection?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyPortfolioDto"];
+                };
+            };
+        };
+    };
     ListDocuments: {
         parameters: {
             query?: {
@@ -17912,6 +19032,122 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetContractRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RequestRetentionRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestRetentionReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ApproveRetentionRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ApproveRetentionReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RejectRetentionRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetentionDecisionReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelRetentionRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetentionDecisionReasonRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

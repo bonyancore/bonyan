@@ -54,6 +54,8 @@ export interface RfqQuote {
   fxRate: number;
   receivedOn: string;
   validUntil: string | null;
+  creditDays: number;
+  advancePct: number;
   isLate: boolean;
   lines: RfqQuoteLine[];
 }
@@ -73,6 +75,14 @@ export interface RfqComparisonRow {
   rank: number | null;
   exclusionReason: string | null;
   priceAboveRecent: boolean;
+}
+
+export interface RfqActivity {
+  id: string;
+  action: string;
+  at: string;
+  actorId: string | null;
+  note: string | null;
 }
 
 export interface RfqDetails {
@@ -96,6 +106,8 @@ export interface RfqDetails {
   quotes: RfqQuote[];
   comparison: RfqComparisonRow[];
   purchaseOrderId: string | null;
+  sourcePurchaseRequestId?: string | null;
+  activity?: RfqActivity[];
 }
 
 export interface RfqListPage {

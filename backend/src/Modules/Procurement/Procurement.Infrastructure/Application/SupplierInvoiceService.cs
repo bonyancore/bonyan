@@ -460,6 +460,7 @@ internal sealed class SupplierInvoiceService(
         item.InvoiceDate, item.DueDate, item.Currency, item.SubtotalAmount, item.TaxAmount,
         item.PrintedGrossAmount, item.DeductionAmount, item.TotalAmount, item.AmountPaid,
         Snake(item.Status.ToString()), item.DisputeReason, item.HoldReason,
+        item.ApprovalInstanceId,
         item.RowVersion, item.Lines.OrderBy(line => line.LineNo).Select(line => new SupplierInvoiceLineDetails(
             line.Id, line.LineNo, line.PurchaseOrderLineId, line.PurchaseOrderLineNo, line.Description,
             line.Quantity, line.UnitCode, line.UnitPrice, line.OriginalUnitCode, line.ConversionFactor,
