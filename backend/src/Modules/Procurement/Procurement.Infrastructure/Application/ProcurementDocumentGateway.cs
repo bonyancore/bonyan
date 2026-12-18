@@ -23,7 +23,7 @@ internal sealed class ProcurementDocumentGateway(
         {
             "PRC_GRN" => ("GRN", ProcurementApprovalRecordTypes.GoodsReceipt),
             "PRC_RFQ" => ("RFQ", ProcurementApprovalRecordTypes.Rfq),
-            "PRC_QT" => ("RFQ", ProcurementApprovalRecordTypes.Quotation),
+            "PRC_QT" => ("QT", ProcurementApprovalRecordTypes.Quotation),
             "PRC_SI" => ("INV", ProcurementApprovalRecordTypes.SupplierInvoice),
             "PRC_PB" => ("PAY", ProcurementApprovalRecordTypes.PaymentBatch),
             _ => throw new ArgumentException($"Unknown procurement document series '{seriesCode}'.", nameof(seriesCode))
