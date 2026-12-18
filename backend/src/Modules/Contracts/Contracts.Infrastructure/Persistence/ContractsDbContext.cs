@@ -27,6 +27,7 @@ public sealed class ContractsDbContext(
     public DbSet<RetentionLedgerEntry> RetentionLedgerEntries => Set<RetentionLedgerEntry>();
     public DbSet<RetentionRelease> RetentionReleases => Set<RetentionRelease>();
     public DbSet<CloseoutGateFact> CloseoutGateFacts => Set<CloseoutGateFact>();
+    public DbSet<Guarantee> Guarantees => Set<Guarantee>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

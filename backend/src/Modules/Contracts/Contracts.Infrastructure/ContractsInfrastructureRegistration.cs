@@ -7,6 +7,7 @@ using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Planning.Contracts.Events;
 using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -48,6 +49,7 @@ public static class ContractsInfrastructureRegistration
         services.AddScoped<IMeasurementService, MeasurementService>();
         services.AddScoped<IPaymentApplicationService, PaymentApplicationService>();
         services.AddScoped<IRetentionService, RetentionService>();
+        services.AddScoped<IGuaranteeService, GuaranteeService>();
         services.AddScoped<IImportTypeHandler, BoqImportHandler>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IImportErrorMessageProvider, ContractsImportErrorMessageProvider>());
@@ -61,6 +63,7 @@ public static class ContractsInfrastructureRegistration
             IEventHandler<Consumers.CloseoutPunchItemRaisedV1>, Consumers.CloseoutPunchItemRaisedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Consumers.CloseoutPunchItemClosedV1>, Consumers.CloseoutPunchItemClosedConsumer>());
+        services.AddSingleton<IJob, Jobs.GuaranteeExpiryScanJob>();
 
         return services;
     }

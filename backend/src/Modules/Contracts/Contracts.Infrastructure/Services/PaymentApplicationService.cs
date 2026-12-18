@@ -968,6 +968,27 @@ public sealed class PaymentApplicationService(
             db.RetentionLedgerEntries.Add(heldRes.Value);
         }
 
+        if (contract is not null)
+        {
+            var (advanceOutstanding, advanceReceived) =
+                await GuaranteeService.ComputeRelease1AdvanceTotalsAsync(db, contract, ct).ConfigureAwait(false);
+            var adjustedOutstanding = Math.Max(
+                0m,
+                Math.Round(
+                    advanceOutstanding - app.Certificate!.CertifiedAdvanceRecovery,
+                    4,
+                    MidpointRounding.AwayFromZero));
+
+            await GuaranteeService.UpdateReducingGuaranteesOnCertificationAsync(
+                db,
+                app.ContractId,
+                adjustedOutstanding,
+                advanceReceived,
+                actorId,
+                now,
+                ct).ConfigureAwait(false);
+        }
+
         var outbox = new EfOutboxWriter(db, tenantContext);
         outbox.Publish(
             res.Value,

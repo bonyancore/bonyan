@@ -342,4 +342,29 @@ public static class ContractsMapper
             release.DecisionReason,
             release.Note,
             release.RowVersion);
+
+    public static GuaranteeDto ToDto(this Guarantee guarantee, bool includeAmounts) =>
+        new(
+            guarantee.Id,
+            guarantee.GuaranteeNumber,
+            guarantee.ContractId,
+            guarantee.ProjectId,
+            guarantee.GuaranteeType.ToDbString(),
+            guarantee.BankPartyId,
+            guarantee.BankRef,
+            includeAmounts ? guarantee.Amount : null,
+            guarantee.Currency,
+            guarantee.IssueDate,
+            guarantee.ExpiryDate,
+            guarantee.Status.ToDbString(),
+            guarantee.ReducesWithAdvance,
+            includeAmounts ? guarantee.CurrentAmount : null,
+            guarantee.RenewedFromId,
+            guarantee.ReleaseDate,
+            guarantee.AlertSent30,
+            guarantee.AlertSent7,
+            guarantee.FileId,
+            guarantee.CreatedBy,
+            guarantee.CreatedAt,
+            guarantee.RowVersion);
 }

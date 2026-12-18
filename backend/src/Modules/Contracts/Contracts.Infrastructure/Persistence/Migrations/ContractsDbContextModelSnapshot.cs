@@ -925,6 +925,166 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Contracts.Core.Domain.Guarantee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("action_reason");
+
+                    b.Property<bool>("AlertSent30")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("alert_sent_30");
+
+                    b.Property<bool>("AlertSent7")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("alert_sent_7");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BankPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_party_id");
+
+                    b.Property<string>("BankRef")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("bank_ref");
+
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("CurrentAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("current_amount");
+
+                    b.Property<DateOnly>("ExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expiry_date");
+
+                    b.Property<Guid?>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<string>("GuaranteeNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("guarantee_number");
+
+                    b.Property<string>("GuaranteeType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("guarantee_type");
+
+                    b.Property<DateOnly>("IssueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("issue_date");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<bool>("ReducesWithAdvance")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("reduces_with_advance");
+
+                    b.Property<DateOnly?>("ReleaseDate")
+                        .HasColumnType("date")
+                        .HasColumnName("release_date");
+
+                    b.Property<Guid?>("RenewedFromId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("renewed_from_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_guarantees");
+
+                    b.HasIndex("ContractId")
+                        .HasDatabaseName("ix_guarantees_contract_id1");
+
+                    b.HasIndex("RenewedFromId")
+                        .HasDatabaseName("ix_guarantees_renewed_from_id");
+
+                    b.HasIndex("TenantId", "ContractId")
+                        .HasDatabaseName("ix_guarantees_contract_id");
+
+                    b.HasIndex("TenantId", "ExpiryDate")
+                        .HasDatabaseName("ix_guarantees_active_expiry")
+                        .HasFilter("status IN ('active','expiring')");
+
+                    b.HasIndex("TenantId", "GuaranteeNumber")
+                        .IsUnique()
+                        .HasDatabaseName("uq_guarantees_guarantee_number");
+
+                    b.ToTable("guarantees", "contracts", t =>
+                        {
+                            t.HasCheckConstraint("ck_guarantees_amounts", "amount > 0 AND current_amount >= 0 AND current_amount <= amount");
+
+                            t.HasCheckConstraint("ck_guarantees_dates", "expiry_date > issue_date");
+
+                            t.HasCheckConstraint("ck_guarantees_status", "status IN ('active','expiring','renewed','expired','released','called')");
+
+                            t.HasCheckConstraint("ck_guarantees_type", "guarantee_type IN ('performance','advance_payment','retention_bond','other')");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Contracts.Core.Domain.MeasurementLine", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1868,6 +2028,22 @@ namespace Construction.Contracts.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SupersedesId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_contract_versions_contract_versions_supersedes_id");
+                });
+
+            modelBuilder.Entity("Construction.Contracts.Core.Domain.Guarantee", b =>
+                {
+                    b.HasOne("Construction.Contracts.Core.Domain.ClientContract", null)
+                        .WithMany()
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_guarantees_contracts_contract_id");
+
+                    b.HasOne("Construction.Contracts.Core.Domain.Guarantee", null)
+                        .WithMany()
+                        .HasForeignKey("RenewedFromId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_guarantees_guarantees_renewed_from_id");
                 });
 
             modelBuilder.Entity("Construction.Contracts.Core.Domain.MeasurementLine", b =>
