@@ -87,6 +87,7 @@ vi.mock("@/features/auth/auth-provider", () => ({
 
 import { CashForecastView } from "./components/cash-forecast-view";
 import { PayablesView } from "./components/payables-view";
+import { ReceivablesView } from "./components/receivables-view";
 
 function renderApp(node: React.ReactNode, locale: "ar" | "en" = "en") {
   const qc = new QueryClient();
@@ -178,5 +179,97 @@ describe("Cash Management views", () => {
     const html = renderApp(<PayablesView />);
     expect(html).toContain("Overdue");
     expect(html).not.toContain("Mark paid");
+  });
+
+  it("renders receivables with expected, collected, overdue, and retention summaries", () => {
+    mockState.permissions = [
+      PERMISSIONS.CASH_RECEIVABLE_VIEW,
+      PERMISSIONS.CASH_RECEIVABLE_MANAGE,
+    ];
+    mockState.receivables = [
+      {
+        id: "recv-1",
+        projectId: "proj-1",
+        sourceType: "supplier_return",
+        sourceId: "ret-1",
+        sourceVersion: 1,
+        expectedDate: "2099-01-01",
+        amountBase: 1000,
+        currency: "SAR",
+        probabilityPct: 80,
+        confidence: "high",
+        received: false,
+        receivedDate: null,
+        receivedAmountBase: null,
+        notes: null,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        rowVersion: 1,
+      },
+      {
+        id: "recv-2",
+        projectId: "proj-1",
+        sourceType: "manual",
+        sourceId: "manual-1",
+        sourceVersion: 1,
+        expectedDate: "2020-01-01",
+        amountBase: 500,
+        currency: "SAR",
+        probabilityPct: 40,
+        confidence: "low",
+        received: false,
+        receivedDate: null,
+        receivedAmountBase: null,
+        notes: "Overdue item",
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        rowVersion: 1,
+      },
+      {
+        id: "recv-3",
+        projectId: "proj-1",
+        sourceType: "payment_certificate",
+        sourceId: "cert-1",
+        sourceVersion: 1,
+        expectedDate: "2026-01-01",
+        amountBase: 2000,
+        currency: "SAR",
+        probabilityPct: 100,
+        confidence: "high",
+        received: true,
+        receivedDate: "2026-01-15",
+        receivedAmountBase: 1500,
+        notes: null,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-15T00:00:00Z",
+        rowVersion: 2,
+      },
+    ];
+
+    const html = renderApp(<ReceivablesView />);
+    expect(html).toContain("Expected and collected cash receipts");
+    expect(html).toContain("Expected total");
+    expect(html).toContain("Collected total");
+    expect(html).toContain("Outstanding total");
+    expect(html).toContain("Overdue outstanding");
+    expect(html).toContain("Retention receivables");
+    expect(html).toContain("The backend does not link retention releases to receivables.");
+    expect(html).toContain("Expected amount, date, probability, and confidence come from the backend forecast data.");
+    expect(html).toContain("The backend does not link receivables to payment applications, certificates, or retention releases.");
+    expect(html).toContain("Supplier return");
+    expect(html).toContain("Manual entry");
+    expect(html).toContain("Payment certificate");
+    expect(html).toContain("ret-1");
+    expect(html).toContain("manual-1");
+    expect(html).toContain("cert-1");
+    expect(html).toContain("Overdue");
+    expect(html).toContain("Mark received");
+  });
+
+  it("hides Mark received without receivable manage permission", () => {
+    mockState.permissions = [PERMISSIONS.CASH_RECEIVABLE_VIEW];
+    const html = renderApp(<ReceivablesView />);
+    expect(html).toContain("Cash receivables");
+    expect(html).not.toContain("Mark received");
   });
 });

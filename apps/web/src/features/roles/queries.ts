@@ -168,6 +168,7 @@ export function useUserRoles(userId: string | null) {
 }
 
 export function useAssignUserRoles(userId: string) {
+  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const qc = useQueryClient();
   const keys = useRoleKeys();
   const { activeProjectId } = useActiveProject();
