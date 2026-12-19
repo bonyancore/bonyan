@@ -8,6 +8,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  FileText,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionCode } from "@/features/authorization";
 
@@ -28,7 +29,7 @@ export type NavGroup =
   | "admin";
 
 export interface NavItemConfig {
-  key: "home" | "tasks" | "procurement" | "site" | "money" | "documents" | "projects" | "reporting" | "portfolio" | "system";
+  key: "home" | "tasks" | "procurement" | "site" | "money" | "documents" | "contracts" | "projects" | "reporting" | "portfolio" | "system";
   href: string;
   icon: typeof House;
   moduleCode?: string;
@@ -47,6 +48,7 @@ export const navItems: readonly NavItemConfig[] = [
   { key: "site", href: "/site", icon: HardHat, moduleCode: "planning", group: "site" },
   { key: "money", href: "/money", icon: Banknote, moduleCode: "cost", group: "commercial" },
   { key: "documents", href: "/documents", icon: ShieldCheck, moduleCode: "docs", group: "commercial" },
+  { key: "contracts", href: "/contracts", icon: FileText, moduleCode: "contracts", group: "commercial", permission: PERMISSIONS.CONTRACTS_CONTRACT_VIEW },
   { key: "reporting", href: "/reporting/exceptions", icon: BarChart3, moduleCode: "reporting", group: "control" },
   { key: "projects", href: "/projects", icon: LayoutGrid, group: "projects" },
   {
