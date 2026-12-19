@@ -117,6 +117,9 @@ export const PLANNING_ERROR_KEYS = {
   "planning.site_request_all_lines_rejected": "planning.site_request_all_lines_rejected",
   "planning.site_request_duplicate": "planning.site_request_duplicate",
   "planning.needed_by_in_past": "planning.needed_by_in_past",
+  "planning.settings_invalid": "planning.settings_invalid",
+  "planning.settings_time_zone_invalid": "planning.settings_time_zone_invalid",
+  "planning.settings_lock_hour_invalid": "planning.settings_lock_hour_invalid",
 } as const;
 
 export const PROCUREMENT_ERROR_KEYS = {
