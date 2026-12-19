@@ -94,6 +94,7 @@ public static class CostInfrastructureRegistration
         services.AddScoped<Construction.Cost.Contracts.Queries.ICostPortfolioQuery, Portfolio.CostPortfolioQuery>();
         services.AddScoped<Construction.Cost.Contracts.Queries.ICostTrendQuery, EarnedValue.CostTrendQuery>();
         services.AddScoped<Construction.Cost.Contracts.Queries.IApprovedBudgetWeights, Budgets.ApprovedBudgetWeights>();
+        services.AddScoped<Construction.Cost.Contracts.Queries.IBudgetStatusQuery, Budgets.BudgetStatusQuery>();
 
         // PLT-210: the first real import type. Platform owns the pipeline; this handler owns the rules.
         services.AddScoped<Construction.Platform.Contracts.IImportTypeHandler,

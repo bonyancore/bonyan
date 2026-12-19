@@ -5687,6 +5687,40 @@ export interface paths {
         patch: operations["UpdateSchedule"];
         trace?: never;
     };
+    "/api/v1/planning/schedules/{scheduleId}/freeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Freeze the schedule so activities and dates cannot change */
+        post: operations["FreezeSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/schedules/{scheduleId}/unfreeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen a frozen schedule for editing */
+        post: operations["UnfreezeSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planning/schedules/{scheduleId}/calculate": {
         parameters: {
             query?: never;
@@ -5698,6 +5732,23 @@ export interface paths {
         put?: never;
         /** Calculate early and late dates over the project's working calendar */
         post: operations["CalculateSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/schedules/{scheduleId}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import activities into the schedule from CSV */
+        post: operations["ImportSchedule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5876,6 +5927,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/planning/projects/{projectId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPlanningSettings"];
+        put: operations["UpdatePlanningSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planning/daily-reports": {
         parameters: {
             query?: never;
@@ -5950,6 +6017,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ReturnDailyReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/daily-reports/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen a reviewed or locked daily report for correction */
+        post: operations["ReopenDailyReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6100,6 +6184,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/planning/progress-entries/bulk-verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify multiple entered progress entries */
+        post: operations["BulkVerifyProgressEntries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planning/progress-entries/{id}": {
         parameters: {
             query?: never;
@@ -6126,6 +6227,23 @@ export interface paths {
         get: operations["ProgressVerificationQueue"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/progress-entries/{id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a correction that supersedes a progress entry */
+        post: operations["CorrectProgressEntry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7849,6 +7967,154 @@ export interface components {
             tradeId?: null | string;
             defaultUnitCode?: null | string;
         };
+        DailyReportEquipmentInput: {
+            name: string;
+            /** Format: int32 */
+            quantity: number | string;
+            /** Format: double */
+            hours?: null | number | string;
+        };
+        DailyReportDeliveryInput: {
+            /** Format: uuid */
+            materialId?: null | string;
+            description: string;
+            /** Format: double */
+            quantity: number | string;
+            unitCode: string;
+            /** Format: uuid */
+            goodsReceiptId?: null | string;
+        };
+        DailyReportVisitorInput: {
+            name: string;
+            organization?: null | string;
+            purpose?: null | string;
+            /** Format: int32 */
+            count?: number | string;
+        };
+        DailyReportBlockerInput: {
+            description: string;
+            severity?: null | string;
+        };
+        DailyReportQuantityLineInput: {
+            /** Format: uuid */
+            activityId: string;
+            /** Format: double */
+            quantityDone: number | string;
+            unitCode?: null | string;
+        };
+        DailyReportDto: {
+            /** Format: uuid */
+            id: string;
+            reportNo: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: date */
+            reportDate: string;
+            /** Format: uuid */
+            authorId: string;
+            weather: null | string;
+            /** Format: int32 */
+            manpowerTotal: number | string;
+            workStopped: boolean;
+            summaryNote: null | string;
+            reviewNote: null | string;
+            /**
+             * @description One of draft, submitted, reviewed, returned, locked.
+             * @type string
+             */
+            status: string;
+            isLate: boolean;
+            /** Format: date-time */
+            submittedAt: null | string;
+            /** Format: uuid */
+            reviewedBy: null | string;
+            /** Format: date-time */
+            lockedAt: null | string;
+            equipment?: components["schemas"]["DailyReportEquipmentInput"][];
+            deliveries?: components["schemas"]["DailyReportDeliveryInput"][];
+            visitors?: components["schemas"]["DailyReportVisitorInput"][];
+            blockers?: components["schemas"]["DailyReportBlockerInput"][];
+            quantityLines?: components["schemas"]["DailyReportQuantityLineInput"][];
+            /** Format: int32 */
+            rowVersion: number | string;
+        };
+        StageProgressDto: {
+            /** Format: uuid */
+            stageId: string;
+            /** Format: double */
+            weightPct: number | string;
+            /** Format: double */
+            pctDone: number | string;
+        };
+        ProgressEntryDto: {
+            /** Format: uuid */
+            id: string;
+            entryNo: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: string;
+            /** Format: uuid */
+            activityId: string;
+            /** Format: uuid */
+            zoneId: null | string;
+            /** Format: date */
+            entryDate: string;
+            method: string;
+            /** Format: double */
+            quantityDone: null | number | string;
+            /** Format: double */
+            cumulativeQuantity: null | number | string;
+            unitCode: null | string;
+            /** Format: double */
+            reportedPct: number | string;
+            /** Format: double */
+            verifiedQty: null | number | string;
+            /** Format: double */
+            verifiedPct: null | number | string;
+            status: string;
+            /** Format: uuid */
+            enteredBy: string;
+            /** Format: uuid */
+            verifiedBy: null | string;
+            reason: null | string;
+            /** Format: int32 */
+            version: number | string;
+            /** Format: int32 */
+            rowVersion: number | string;
+            stages?: null | components["schemas"]["StageProgressDto"][];
+            /** Format: uuid */
+            supersedesProgressRecordId?: null | string;
+        };
+        CorrectProgressEntryInput: {
+            /** Format: date */
+            entryDate?: null | string;
+            /** Format: double */
+            quantityDone?: null | number | string;
+            unitCode?: null | string;
+            milestoneDone?: null | boolean;
+            stages?: null | components["schemas"]["StageProgressInput"][];
+            reason: string;
+        };
+        BulkVerifyProgressInput: {
+            ids: string[];
+        };
+        PlanningSettingsDto: {
+            /** Format: uuid */
+            projectId: string;
+            timeZone: string;
+            /** Format: int32 */
+            dailyReportLockHour: number | string;
+            /** Format: int32 */
+            rowVersion: number | string;
+            progressAllowOver100?: boolean;
+        };
+        UpdatePlanningSettingsRequest: {
+            timeZone: string;
+            /** Format: int32 */
+            dailyReportLockHour: number | string;
+            progressAllowOver100?: boolean;
+        };
         CreateDailyReportRequest: {
             /** Format: uuid */
             projectId: string;
@@ -8178,6 +8444,9 @@ export interface components {
             cloneFrom?: null | string;
             reason?: null | string;
         };
+        ImportScheduleRequest: {
+            csv: string;
+        };
         CreateScheduleRequest: {
             name: string;
             /** Format: date */
@@ -8397,6 +8666,11 @@ export interface components {
             manpowerTotal: number | string;
             workStopped: boolean;
             summaryNote: null | string;
+            equipment?: null | components["schemas"]["DailyReportEquipmentInput"][];
+            deliveries?: null | components["schemas"]["DailyReportDeliveryInput"][];
+            visitors?: null | components["schemas"]["DailyReportVisitorInput"][];
+            blockers?: null | components["schemas"]["DailyReportBlockerInput"][];
+            quantityLines?: null | components["schemas"]["DailyReportQuantityLineInput"][];
         };
         ExceptionDto: {
             /** Format: uuid */
@@ -16967,7 +17241,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                                content: {
+                    "application/json": components["schemas"]["DailyReportDto"][];
+                };
             };
         };
     };
@@ -16989,7 +17265,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                                content: {
+                    "application/json": components["schemas"]["DailyReportDto"];
+                };
             };
         };
     };
@@ -17009,7 +17287,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                                content: {
+                    "application/json": components["schemas"]["DailyReportDto"];
+                };
             };
         };
     };
@@ -17033,7 +17313,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                                content: {
+                    "application/json": components["schemas"]["DailyReportDto"];
+                };
             };
         };
     };
@@ -17053,7 +17335,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                                content: {
+                    "application/json": components["schemas"]["DailyReportDto"];
+                };
             };
         };
     };
@@ -17077,7 +17361,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                                content: {
+                    "application/json": components["schemas"]["DailyReportDto"];
+                };
             };
         };
     };
@@ -17101,7 +17387,203 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                                content: {
+                    "application/json": components["schemas"]["DailyReportDto"];
+                };
+            };
+        };
+    };
+    ReopenDailyReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDailyReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyReportDto"];
+                };
+            };
+        };
+    };
+    FreezeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleDto"];
+                };
+            };
+        };
+    };
+    UnfreezeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleDto"];
+                };
+            };
+        };
+    };
+    ImportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleDto"];
+                };
+            };
+        };
+    };
+    CorrectProgressEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectProgressEntryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressEntryDto"];
+                };
+            };
+        };
+    };
+    BulkVerifyProgressEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkVerifyProgressInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressEntryDto"][];
+                };
+            };
+        };
+    };
+    GetPlanningSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningSettingsDto"];
+                };
+            };
+        };
+    };
+    UpdatePlanningSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanningSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningSettingsDto"];
+                };
             };
         };
     };
@@ -17319,7 +17801,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProgressEntryDto"][];
+                };
             };
         };
     };
@@ -17341,7 +17825,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProgressEntryDto"];
+                };
             };
         };
     };
@@ -17361,7 +17847,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProgressEntryDto"];
+                };
             };
         };
     };
@@ -17381,7 +17869,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProgressEntryDto"][];
+                };
             };
         };
     };
@@ -17405,7 +17895,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProgressEntryDto"];
+                };
             };
         };
     };
@@ -17429,7 +17921,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProgressEntryDto"];
+                };
             };
         };
     };

@@ -18,6 +18,15 @@ public sealed class PlanningEventContractTests
     }
 
     [Fact]
+    public void Recorded_progress_payload_matches_schema_property_names()
+    {
+        var id = Guid.NewGuid();
+        AssertPayloadNames("planning.progress.recorded.v1.schema.json",
+            new ProgressRecordedV1(id, 1, id, id, null, new DateOnly(2026, 12, 5), "quantity", 5m, 5m, "m2",
+                50m, id, null, null));
+    }
+
+    [Fact]
     public void Confirmed_request_payload_matches_schema_property_names()
     {
         var id = Guid.NewGuid();

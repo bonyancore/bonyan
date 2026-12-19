@@ -95,8 +95,11 @@ public sealed class DailyReportRlsTests
 
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
+        var settings = new Construction.Planning.Infrastructure.Settings.PlanningSettingsService(db, tenant,
+            new AllowProject(), configuration);
         var progress = new ProgressEntryService(db, tenant, new AllowProject(), new FakeNumbers(), workPackages,
-            new InMemoryApprovedBudgetWeights(), new FixedClock(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero)), configuration);
+            new InMemoryApprovedBudgetWeights(), new FixedClock(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero)), configuration,
+            settings);
         var created = await progress.CreateAsync(Guid.NewGuid(), new CreateProgressEntryInput(activityId,
             new DateOnly(2026, 12, 5), null, null, null,
             [new(stages[0].Id, 100m), new(stages[1].Id, 50m)]));
@@ -178,8 +181,11 @@ public sealed class DailyReportRlsTests
         workPackages.Add(new WorkPackageReference(wpId, projectId, "active", "quantity"));
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
+        var settings = new Construction.Planning.Infrastructure.Settings.PlanningSettingsService(db, tenant,
+            new AllowProject(), configuration);
         var service = new ProgressEntryService(db, tenant, new AllowProject(), new FakeNumbers(), workPackages,
-            new InMemoryApprovedBudgetWeights(), new FixedClock(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero)), configuration);
+            new InMemoryApprovedBudgetWeights(), new FixedClock(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero)), configuration,
+            settings);
         var author = Guid.NewGuid();
         var created = await service.CreateAsync(author, new CreateProgressEntryInput(activityId, new DateOnly(2026, 12, 5), 40m, "m2", null));
         Assert.True(created.IsSuccess);
@@ -248,8 +254,10 @@ public sealed class DailyReportRlsTests
         var clock = new FixedClock(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero));
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
+        var settings = new Construction.Planning.Infrastructure.Settings.PlanningSettingsService(db, tenant, new AllowProject(allowPrice: false), configuration);
+        var budgetStatus = new InMemoryBudgetStatusQuery();
         var service = new SiteRequestService(db, tenant, new AllowProject(allowPrice: false), new FakeNumbers(),
-            workPackages, new AllowZone(), new AllowCostCode(), clock, configuration);
+            workPackages, new AllowZone(), new AllowCostCode(), clock, settings, budgetStatus);
         var author = Guid.NewGuid();
         var costCode = Guid.NewGuid();
         var date = new DateOnly(2026, 12, 6);
@@ -312,7 +320,11 @@ public sealed class DailyReportRlsTests
         var clock = new FixedClock(new DateTimeOffset(2026, 12, 5, 15, 0, 0, TimeSpan.Zero));
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
-        var service = new DailyReportService(db, tenant, new AllowProject(), new FakeNumbers(), clock, configuration);
+        var settings = new Construction.Planning.Infrastructure.Settings.PlanningSettingsService(db, tenant, new AllowProject(), configuration);
+        var progress = new Construction.Planning.Infrastructure.Progress.ProgressEntryService(db, tenant,
+            new AllowProject(), new FakeNumbers(), new InMemoryWorkPackageDirectory(),
+            new InMemoryApprovedBudgetWeights(), clock, configuration, settings);
+        var service = new DailyReportService(db, tenant, new AllowProject(), new FakeNumbers(), clock, settings, progress);
         var actor = Guid.NewGuid();
         var request = new CreateDailyReportRequest(Guid.NewGuid(), new DateOnly(2026, 12, 5));
         await using (var seed = connection.CreateCommand())
