@@ -105,6 +105,52 @@ internal sealed class PlanningScheduleService(
         }
     }
 
+    public async Task<Result<ScheduleDto>> FreezeAsync(Guid scheduleId, uint? expectedRowVersion,
+        CancellationToken cancellationToken = default)
+    {
+        var schedule = await LoadAsync(scheduleId, cancellationToken).ConfigureAwait(false);
+        if (schedule is null)
+            return Result.Failure<ScheduleDto>(NotFound());
+        var access = await EnsureProjectAccessAsync(schedule.ProjectId, PlanningPermissions.ScheduleManage, isWrite: true, cancellationToken).ConfigureAwait(false);
+        if (access.IsFailure)
+            return Result.Failure<ScheduleDto>(access.Error);
+        if (!Matches(schedule.RowVersion, expectedRowVersion))
+            return Result.Failure<ScheduleDto>(PreconditionFailed());
+        try
+        {
+            schedule.Freeze();
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Success(ScheduleMapper.ToDto(schedule));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure<ScheduleDto>(PreconditionFailed());
+        }
+    }
+
+    public async Task<Result<ScheduleDto>> UnfreezeAsync(Guid scheduleId, uint? expectedRowVersion,
+        CancellationToken cancellationToken = default)
+    {
+        var schedule = await LoadAsync(scheduleId, cancellationToken).ConfigureAwait(false);
+        if (schedule is null)
+            return Result.Failure<ScheduleDto>(NotFound());
+        var access = await EnsureProjectAccessAsync(schedule.ProjectId, PlanningPermissions.ScheduleManage, isWrite: true, cancellationToken).ConfigureAwait(false);
+        if (access.IsFailure)
+            return Result.Failure<ScheduleDto>(access.Error);
+        if (!Matches(schedule.RowVersion, expectedRowVersion))
+            return Result.Failure<ScheduleDto>(PreconditionFailed());
+        try
+        {
+            schedule.Unfreeze();
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Success(ScheduleMapper.ToDto(schedule));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure<ScheduleDto>(PreconditionFailed());
+        }
+    }
+
     public async Task<Result<ScheduleDto>> CalculateAsync(
         Guid scheduleId,
         uint? expectedRowVersion,
@@ -145,6 +191,93 @@ internal sealed class PlanningScheduleService(
         {
             return Result.Failure<ScheduleDto>(PreconditionFailed());
         }
+    }
+
+    public async Task<Result<ScheduleDto>> ImportAsync(Guid scheduleId, uint? expectedRowVersion,
+        ImportScheduleRequest request, CancellationToken cancellationToken = default)
+    {
+        var schedule = await LoadAsync(scheduleId, cancellationToken).ConfigureAwait(false);
+        if (schedule is null)
+            return Result.Failure<ScheduleDto>(NotFound());
+        var access = await EnsureProjectAccessAsync(schedule.ProjectId, PlanningPermissions.ActivityManage, isWrite: true, cancellationToken).ConfigureAwait(false);
+        if (access.IsFailure)
+            return Result.Failure<ScheduleDto>(access.Error);
+        if (!Matches(schedule.RowVersion, expectedRowVersion))
+            return Result.Failure<ScheduleDto>(PreconditionFailed());
+        if (schedule.Status == ScheduleStatus.Frozen)
+            return Result.Failure<ScheduleDto>(DomainError("planning.schedule_frozen"));
+        try
+        {
+            var rows = ScheduleCsvParser.Parse(request.Csv);
+            var existing = schedule.Activities.Where(x => !x.IsDeleted)
+                .ToDictionary(x => x.WbsCode, StringComparer.OrdinalIgnoreCase);
+            var rowByWbs = new Dictionary<string, ScheduleCsvRow>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in rows)
+            {
+                if (existing.ContainsKey(row.WbsCode) || !rowByWbs.TryAdd(row.WbsCode, row))
+                    return Result.Failure<ScheduleDto>(DomainError("planning.activity_duplicate"));
+            }
+            var orderedRows = OrderImportRows(rows, rowByWbs, existing);
+            foreach (var row in orderedRows)
+            {
+                var referenceCheck = await references.ValidateActivityReferencesAsync(
+                    schedule.ProjectId, row.WorkPackageId, row.ZoneId, cancellationToken).ConfigureAwait(false);
+                if (referenceCheck.IsFailure)
+                    return Result.Failure<ScheduleDto>(referenceCheck.Error);
+            }
+            var idByWbs = existing.ToDictionary(x => x.Key, x => x.Value.Id, StringComparer.OrdinalIgnoreCase);
+            foreach (var row in orderedRows)
+                idByWbs[row.WbsCode] = Guid.CreateVersion7();
+            foreach (var row in orderedRows)
+            {
+                Guid? parentId = row.ParentWbs is null ? null : idByWbs[row.ParentWbs];
+                var activity = Activity.Create(idByWbs[row.WbsCode], schedule.TenantId, schedule.Id,
+                    schedule.ProjectId, row.WbsCode, row.ActivityCode, null, row.Name,
+                    ActivityTypeNames.Parse(row.Type), row.DurationDays, row.WorkPackageId, row.ZoneId,
+                    parentId, row.PlannedQuantity, row.UnitCode, row.PlannedStart, row.PlannedFinish);
+                schedule.AddActivity(activity);
+            }
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Success(ScheduleMapper.ToDto(schedule));
+        }
+        catch (DomainRuleViolation violation)
+        {
+            db.ChangeTracker.Clear();
+            return Result.Failure<ScheduleDto>(DomainError(violation.Code));
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            db.ChangeTracker.Clear();
+            return Result.Failure<ScheduleDto>(Error.Conflict(
+                PlanningErrorCodes.ActivityDuplicate,
+                PlanningErrorCodes.English(PlanningErrorCodes.ActivityDuplicate)));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            return Result.Failure<ScheduleDto>(PreconditionFailed());
+        }
+    }
+
+    private static List<ScheduleCsvRow> OrderImportRows(IReadOnlyList<ScheduleCsvRow> rows,
+        Dictionary<string, ScheduleCsvRow> rowByWbs, Dictionary<string, Activity> existing)
+    {
+        var ordered = new List<(ScheduleCsvRow Row, int Depth)>();
+        foreach (var row in rows)
+            ordered.Add((row, ImportDepth(row, rowByWbs, existing, [])));
+        return ordered.OrderBy(x => x.Depth).Select(x => x.Row).ToList();
+    }
+
+    private static int ImportDepth(ScheduleCsvRow row, Dictionary<string, ScheduleCsvRow> rowByWbs,
+        Dictionary<string, Activity> existing, HashSet<string> path)
+    {
+        if (row.ParentWbs is null) return 0;
+        if (existing.ContainsKey(row.ParentWbs)) return 1;
+        if (!rowByWbs.TryGetValue(row.ParentWbs, out var parent) || !path.Add(row.WbsCode))
+            throw new DomainRuleViolation("planning.schedule_import_invalid");
+        var depth = 1 + ImportDepth(parent, rowByWbs, existing, path);
+        path.Remove(row.WbsCode);
+        return depth;
     }
 
     public async Task<Result<ActivityDto>> CreateActivityAsync(

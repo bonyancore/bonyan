@@ -9983,6 +9983,70 @@
         }
       }
     },
+    "/api/v1/planning/schedules/{scheduleId}/freeze": {
+      "post": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Freeze the schedule so activities and dates cannot change",
+        "operationId": "FreezeSchedule",
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/schedules/{scheduleId}/unfreeze": {
+      "post": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Reopen a frozen schedule for editing",
+        "operationId": "UnfreezeSchedule",
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/planning/schedules/{scheduleId}/calculate": {
       "post": {
         "tags": [
@@ -10001,6 +10065,48 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/schedules/{scheduleId}/import": {
+      "post": {
+        "tags": [
+          "Planning Schedules"
+        ],
+        "summary": "Import activities into the schedule from CSV",
+        "operationId": "ImportSchedule",
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -10464,7 +10570,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReportDto"
+                }
+              }
+            }
           }
         }
       },
@@ -10486,7 +10599,17 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DailyReportDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -10510,7 +10633,14 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReportDto"
+                }
+              }
+            }
           }
         }
       },
@@ -10542,7 +10672,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReportDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10566,7 +10703,14 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReportDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10600,7 +10744,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReportDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10634,7 +10785,130 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/projects/{projectId}/settings": {
+      "get": {
+        "tags": [
+          "Planning Settings"
+        ],
+        "summary": "Get effective planning settings for a project",
+        "description": "Returns the project's configured time zone and daily report lock hour, or defaults when no row exists.",
+        "operationId": "GetPlanningSettings",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Planning Settings"
+        ],
+        "summary": "Update planning settings with If-Match",
+        "description": "Updates the project time zone and daily report lock hour. Send If-Match with the current row version.",
+        "operationId": "UpdatePlanningSettings",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlanningSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/daily-reports/{id}/reopen": {
+      "post": {
+        "tags": [
+          "Planning Daily Reports"
+        ],
+        "summary": "Reopen a reviewed or locked daily report for correction",
+        "operationId": "ReopenDailyReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDailyReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReportDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10910,7 +11184,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressEntryDto"
+                }
+              }
+            }
           }
         }
       },
@@ -10932,7 +11213,51 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProgressEntryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/progress-entries/bulk-verify": {
+      "post": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "summary": "Verify multiple entered progress entries",
+        "operationId": "BulkVerifyProgressEntries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkVerifyProgressInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProgressEntryDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -10956,7 +11281,14 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressEntryDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10980,7 +11312,59 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProgressEntryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/progress-entries/{id}/correct": {
+      "post": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "summary": "Create a correction that supersedes a progress entry",
+        "operationId": "CorrectProgressEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectProgressEntryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressEntryDto"
+                }
+              }
+            }
           }
         }
       }
@@ -11014,7 +11398,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressEntryDto"
+                }
+              }
+            }
           }
         }
       }
@@ -11048,7 +11439,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressEntryDto"
+                }
+              }
+            }
           }
         }
       }
@@ -15780,6 +16178,456 @@
           }
         }
       },
+      "DailyReportEquipmentInput": {
+        "required": [
+          "name",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "DailyReportDeliveryInput": {
+        "required": [
+          "description",
+          "quantity",
+          "unitCode"
+        ],
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCode": {
+            "type": "string"
+          },
+          "goodsReceiptId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "DailyReportVisitorInput": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "organization": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purpose": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DailyReportBlockerInput": {
+        "required": [
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "severity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DailyReportQuantityLineInput": {
+        "required": [
+          "activityId",
+          "quantityDone"
+        ],
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantityDone": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DailyReportDto": {
+        "required": [
+          "id",
+          "reportNo",
+          "projectId",
+          "reportDate",
+          "authorId",
+          "weather",
+          "manpowerTotal",
+          "workStopped",
+          "summaryNote",
+          "reviewNote",
+          "status",
+          "isLate",
+          "submittedAt",
+          "reviewedBy",
+          "lockedAt",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reportNo": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reportDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "authorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "weather": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "manpowerTotal": {
+            "pattern": "^-?(?:0|[1-9]\\\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "workStopped": {
+            "type": "boolean"
+          },
+          "summaryNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "description": "One of draft, submitted, reviewed, returned, locked.",
+            "type": "string"
+          },
+          "isLate": {
+            "type": "boolean"
+          },
+          "submittedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "reviewedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lockedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "equipment": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyReportEquipmentInput"
+            }
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyReportDeliveryInput"
+            }
+          },
+          "visitors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyReportVisitorInput"
+            }
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyReportBlockerInput"
+            }
+          },
+          "quantityLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyReportQuantityLineInput"
+            }
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "StageProgressDto": {
+        "required": [
+          "stageId",
+          "weightPct",
+          "pctDone"
+        ],
+        "type": "object",
+        "properties": {
+          "stageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "weightPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "pctDone": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ProgressEntryDto": {
+        "required": [
+          "id",
+          "entryNo",
+          "projectId",
+          "workPackageId",
+          "activityId",
+          "zoneId",
+          "entryDate",
+          "method",
+          "quantityDone",
+          "cumulativeQuantity",
+          "unitCode",
+          "reportedPct",
+          "verifiedQty",
+          "verifiedPct",
+          "status",
+          "enteredBy",
+          "verifiedBy",
+          "reason",
+          "version",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "entryNo": { "type": "string" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "workPackageId": { "type": "string", "format": "uuid" },
+          "activityId": { "type": "string", "format": "uuid" },
+          "zoneId": { "type": ["null", "string"], "format": "uuid" },
+          "entryDate": { "type": "string", "format": "date" },
+          "method": { "type": "string" },
+          "quantityDone": { "type": ["null", "number", "string"], "format": "double" },
+          "cumulativeQuantity": { "type": ["null", "number", "string"], "format": "double" },
+          "unitCode": { "type": ["null", "string"] },
+          "reportedPct": { "type": ["number", "string"], "format": "double" },
+          "verifiedQty": { "type": ["null", "number", "string"], "format": "double" },
+          "verifiedPct": { "type": ["null", "number", "string"], "format": "double" },
+          "status": { "description": "One of entered, verified, rejected, superseded.", "type": "string" },
+          "enteredBy": { "type": "string", "format": "uuid" },
+          "verifiedBy": { "type": ["null", "string"], "format": "uuid" },
+          "reason": { "type": ["null", "string"] },
+          "version": { "pattern": "^-?(?:0|[1-9]\\\\d*)$", "type": ["integer", "string"], "format": "int32" },
+          "rowVersion": { "pattern": "^-?(?:0|[1-9]\\\\d*)$", "type": ["integer", "string"], "format": "int32" },
+          "stages": {
+            "type": ["null", "array"],
+            "items": { "$ref": "#/components/schemas/StageProgressDto" }
+          },
+          "supersedesProgressRecordId": { "type": ["null", "string"], "format": "uuid" }
+        }
+      },
+      "CorrectProgressEntryInput": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "entryDate": { "type": ["null", "string"], "format": "date" },
+          "quantityDone": { "type": ["null", "number", "string"], "format": "double" },
+          "unitCode": { "type": ["null", "string"] },
+          "milestoneDone": { "type": ["null", "boolean"] },
+          "stages": {
+            "type": ["null", "array"],
+            "items": { "$ref": "#/components/schemas/StageProgressInput" }
+          },
+          "reason": { "type": "string" }
+        }
+      },
+      "BulkVerifyProgressInput": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          }
+        }
+      },
+      "PlanningSettingsDto": {
+        "required": [
+          "projectId",
+          "timeZone",
+          "dailyReportLockHour",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "dailyReportLockHour": {
+            "pattern": "^-?(?:0|[1-9]\\\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "progressAllowOver100": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "UpdatePlanningSettingsRequest": {
+        "required": [
+          "timeZone",
+          "dailyReportLockHour"
+        ],
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string"
+          },
+          "dailyReportLockHour": {
+            "pattern": "^-?(?:0|[1-9]\\\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "progressAllowOver100": {
+            "type": "boolean"
+          }
+        }
+      },
       "CreateDailyReportRequest": {
         "required": [
           "projectId",
@@ -16936,6 +17784,17 @@
           }
         }
       },
+      "ImportScheduleRequest": {
+        "required": [
+          "csv"
+        ],
+        "type": "object",
+        "properties": {
+          "csv": {
+            "type": "string"
+          }
+        }
+      },
       "CreateScheduleRequest": {
         "required": [
           "name",
@@ -17738,6 +18597,51 @@
               "null",
               "string"
             ]
+          },
+          "equipment": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DailyReportEquipmentInput"
+            }
+          },
+          "deliveries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DailyReportDeliveryInput"
+            }
+          },
+          "visitors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DailyReportVisitorInput"
+            }
+          },
+          "blockers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DailyReportBlockerInput"
+            }
+          },
+          "quantityLines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DailyReportQuantityLineInput"
+            }
           }
         }
       },

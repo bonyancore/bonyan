@@ -4,6 +4,8 @@ public sealed record CreateScheduleRequest(string Name, DateOnly StartDate, Date
 
 public sealed record UpdateScheduleRequest(string Name, DateOnly? StartDate, DateOnly? DataDate);
 
+public sealed record ImportScheduleRequest(string Csv);
+
 public sealed record CreateActivityRequest(
     string WbsCode,
     string ActivityCode,

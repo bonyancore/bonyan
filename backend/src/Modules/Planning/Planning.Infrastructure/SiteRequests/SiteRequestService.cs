@@ -1,4 +1,5 @@
 using Construction.Core.Contracts.Queries;
+using Construction.Cost.Contracts.Queries;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Persistence;
@@ -6,19 +7,20 @@ using Construction.Platform.Contracts;
 using Construction.Platform.Contracts.Identity;
 using Construction.Planning.Contracts;
 using Construction.Planning.Contracts.Dtos;
+using Construction.Planning.Core.Application.Settings;
 using Construction.Planning.Core.Application.SiteRequests;
 using Construction.Planning.Core.Domain.SiteRequests;
 using Construction.Planning.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.Configuration;
 using Npgsql;
 
 namespace Construction.Planning.Infrastructure.SiteRequests;
 
 public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tenant, IProjectContext projects,
     IPlanningNumberGateway numbers, IWorkPackageDirectory workPackages, IZoneDirectory zones,
-    ICostCodeDirectory costCodes, IClock clock, IConfiguration configuration) : ISiteRequestService
+    ICostCodeDirectory costCodes, IClock clock, IPlanningSettingsService settings,
+    IBudgetStatusQuery budgetStatus) : ISiteRequestService
 {
     public async Task<Result<SiteRequestDto>> CreateAsync(Guid actor, CreateSiteRequestInput input, CancellationToken ct = default)
     {
@@ -39,7 +41,8 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
             var valid = await costCodes.ValidatePostableAsync(code, ct).ConfigureAwait(false);
             if (valid.IsFailure) return Result.Failure<SiteRequestDto>(valid.Error);
         }
-        var zoneInfo = TimeZoneInfo.FindSystemTimeZoneById(configuration["Planning:TimeZone"] ?? "Africa/Cairo");
+        var effective = await settings.GetEffectiveAsync(input.ProjectId, ct).ConfigureAwait(false);
+        var zoneInfo = ResolveTimeZone(effective.TimeZone);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.UtcNow, zoneInfo).DateTime);
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         try
@@ -94,23 +97,55 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
     }
 
     public Task<Result<SiteRequestDto>> SubmitAsync(Guid actor, Guid id, uint? version, CancellationToken ct = default) =>
-        ChangeAsync(actor, id, version, PlanningPermissions.SiteRequestCreate, request => request.Submit(actor), false, ct);
+        ChangeAsync(actor, id, version, PlanningPermissions.SiteRequestCreate, request => request.Submit(actor), ct);
 
-    public Task<Result<SiteRequestDto>> ConfirmAsync(Guid actor, Guid id, uint? version,
-        ConfirmSiteRequestInput input, CancellationToken ct = default) =>
-        ChangeAsync(actor, id, version, PlanningPermissions.SiteRequestConfirm,
-            request => request.Confirm(actor, input.Lines?.Select(x => new SiteRequestLineDecision(x.LineId, x.Quantity, x.NeededByDate)).ToArray()),
-            true, ct, input.OverBudgetAcknowledged);
+    public async Task<Result<SiteRequestDto>> ConfirmAsync(Guid actor, Guid id, uint? version,
+        ConfirmSiteRequestInput input, CancellationToken ct = default)
+    {
+        var request = await LoadAsync(id, ct).ConfigureAwait(false);
+        if (request is null) return Result.Failure<SiteRequestDto>(NotFound());
+        var access = await projects.EnsureAccessAsync(request.ProjectId, true, PlanningPermissions.SiteRequestConfirm, ct).ConfigureAwait(false);
+        if (access.IsFailure) return Result.Failure<SiteRequestDto>(access.Error);
+        if (version is not null && version != request.RowVersion)
+            return Result.Failure<SiteRequestDto>(Error.PreconditionFailed("concurrency.precondition_failed", "The site request has changed."));
+        var wp = await workPackages.FindAsync(request.ProjectId, request.WorkPackageId, ct).ConfigureAwait(false);
+        if (wp is null || wp.Status is not ("planned" or "active"))
+            return Result.Failure<SiteRequestDto>(Invalid("planning.activity_reference_invalid"));
+        try
+        {
+            request.Confirm(actor, input.Lines?.Select(x => new SiteRequestLineDecision(x.LineId, x.Quantity, x.NeededByDate)).ToArray());
+            var requestedAmount = request.Lines.Where(line => line.Quantity > 0m)
+                .Sum(line => line.Quantity * line.EstimatedUnitPrice);
+            var snapshot = await budgetStatus.GetAsync(request.ProjectId, request.WorkPackageId,
+                requestedAmount, request.Currency, ct).ConfigureAwait(false);
+            if (snapshot.Status == "over" && !input.OverBudgetAcknowledged)
+            {
+                db.ChangeTracker.Clear();
+                return Result.Failure<SiteRequestDto>(Invalid("planning.site_request_over_budget_ack_required"));
+            }
+            new EfOutboxWriter(db, tenant, clock).Publish(
+                SiteRequestEventMapper.ToConfirmedEvent(request, snapshot.Status, input.OverBudgetAcknowledged),
+                request.ProjectId, actor);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Result.Success(await ToDtoAsync(request, ct).ConfigureAwait(false));
+        }
+        catch (DomainRuleViolation ex) { db.ChangeTracker.Clear(); return Result.Failure<SiteRequestDto>(Invalid(ex.Code)); }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            return Result.Failure<SiteRequestDto>(Error.PreconditionFailed("concurrency.precondition_failed", "The site request has changed."));
+        }
+    }
 
     public Task<Result<SiteRequestDto>> DecideAsync(Guid actor, Guid id, uint? version,
         string action, string reason, CancellationToken ct = default) =>
         ChangeAsync(actor, id, version, action == "cancel" ? PlanningPermissions.SiteRequestCreate : PlanningPermissions.SiteRequestConfirm,
             request => { if (action == "cancel") request.Cancel(actor, reason); else if (action == "return") request.Decide(actor, true, reason);
                 else if (action == "reject") request.Decide(actor, false, reason); else throw new DomainRuleViolation("planning.site_request_invalid"); },
-            false, ct);
+            ct);
 
     private async Task<Result<SiteRequestDto>> ChangeAsync(Guid actor, Guid id, uint? version, string permission,
-        Action<SiteRequest> change, bool publish, CancellationToken ct, bool overBudgetAcknowledged = false)
+        Action<SiteRequest> change, CancellationToken ct)
     {
         var request = await LoadAsync(id, ct).ConfigureAwait(false);
         if (request is null) return Result.Failure<SiteRequestDto>(NotFound());
@@ -118,23 +153,18 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
         if (access.IsFailure) return Result.Failure<SiteRequestDto>(access.Error);
         if (version is not null && version != request.RowVersion)
             return Result.Failure<SiteRequestDto>(Error.PreconditionFailed("concurrency.precondition_failed", "The site request has changed."));
-        if (publish)
-        {
-            var wp = await workPackages.FindAsync(request.ProjectId, request.WorkPackageId, ct).ConfigureAwait(false);
-            if (wp is null || wp.Status is not ("planned" or "active"))
-                return Result.Failure<SiteRequestDto>(Invalid("planning.activity_reference_invalid"));
-        }
         try
         {
             change(request);
-            if (publish)
-                new EfOutboxWriter(db, tenant, clock).Publish(
-                    SiteRequestEventMapper.ToConfirmedEvent(request, "unknown", overBudgetAcknowledged), request.ProjectId, actor);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Result.Success(await ToDtoAsync(request, ct).ConfigureAwait(false));
         }
-        catch (DomainRuleViolation ex) { return Result.Failure<SiteRequestDto>(Invalid(ex.Code)); }
-        catch (DbUpdateConcurrencyException) { return Result.Failure<SiteRequestDto>(Error.PreconditionFailed("concurrency.precondition_failed", "The site request has changed.")); }
+        catch (DomainRuleViolation ex) { db.ChangeTracker.Clear(); return Result.Failure<SiteRequestDto>(Invalid(ex.Code)); }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            return Result.Failure<SiteRequestDto>(Error.PreconditionFailed("concurrency.precondition_failed", "The site request has changed."));
+        }
     }
 
     private Task<SiteRequest?> LoadAsync(Guid id, CancellationToken ct) => db.SiteRequests
@@ -149,6 +179,23 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
                 line.Id, line.LineNo, line.CostCodeId, line.MaterialId, line.ItemDescription, line.Quantity,
                 line.UnitCode, line.NeededByDate, price.IsSuccess ? line.EstimatedUnitPrice : null)).ToArray(), x.RowVersion);
     }
+
+    private static TimeZoneInfo ResolveTimeZone(string? id)
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(string.IsNullOrWhiteSpace(id) ? "Africa/Cairo" : id);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        }
+    }
+
     private static Error Invalid(string code) => Error.Validation(code, PlanningErrorCodes.English(code));
-    private static Error NotFound() => Error.NotFound("planning.site_request_not_found", "The site request was not found.");
+    private static Error NotFound() => Error.NotFound("planning.site_request_not_found", PlanningErrorCodes.English("planning.site_request_not_found"));
 }
