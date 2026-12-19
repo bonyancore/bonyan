@@ -94,12 +94,12 @@ public sealed class DailyReportRlsTests
         Assert.Equal(100m, stages.Sum(x => x.WeightPct));
 
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
+        { ["Planning:TimeZone"] = "Africa/Cairo", ["Planning:PhotoRequiredForProgress"] = "false" }).Build();
         var settings = new Construction.Planning.Infrastructure.Settings.PlanningSettingsService(db, tenant,
             new AllowProject(), configuration);
         var progress = new ProgressEntryService(db, tenant, new AllowProject(), new FakeNumbers(), workPackages,
             new InMemoryApprovedBudgetWeights(), new FixedClock(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero)), configuration,
-            settings);
+            settings, new AllowAllFiles());
         var created = await progress.CreateAsync(Guid.NewGuid(), new CreateProgressEntryInput(activityId,
             new DateOnly(2026, 12, 5), null, null, null,
             [new(stages[0].Id, 100m), new(stages[1].Id, 50m)]));
@@ -180,12 +180,12 @@ public sealed class DailyReportRlsTests
         var workPackages = new InMemoryWorkPackageDirectory();
         workPackages.Add(new WorkPackageReference(wpId, projectId, "active", "quantity"));
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
+        { ["Planning:TimeZone"] = "Africa/Cairo", ["Planning:PhotoRequiredForProgress"] = "false" }).Build();
         var settings = new Construction.Planning.Infrastructure.Settings.PlanningSettingsService(db, tenant,
             new AllowProject(), configuration);
         var service = new ProgressEntryService(db, tenant, new AllowProject(), new FakeNumbers(), workPackages,
             new InMemoryApprovedBudgetWeights(), new FixedClock(new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero)), configuration,
-            settings);
+            settings, new AllowAllFiles());
         var author = Guid.NewGuid();
         var created = await service.CreateAsync(author, new CreateProgressEntryInput(activityId, new DateOnly(2026, 12, 5), 40m, "m2", null));
         Assert.True(created.IsSuccess);
@@ -319,11 +319,11 @@ public sealed class DailyReportRlsTests
         await db.Database.MigrateAsync();
         var clock = new FixedClock(new DateTimeOffset(2026, 12, 5, 15, 0, 0, TimeSpan.Zero));
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        { ["Planning:TimeZone"] = "Africa/Cairo" }).Build();
+        { ["Planning:TimeZone"] = "Africa/Cairo", ["Planning:PhotoRequiredForProgress"] = "false" }).Build();
         var settings = new Construction.Planning.Infrastructure.Settings.PlanningSettingsService(db, tenant, new AllowProject(), configuration);
         var progress = new Construction.Planning.Infrastructure.Progress.ProgressEntryService(db, tenant,
             new AllowProject(), new FakeNumbers(), new InMemoryWorkPackageDirectory(),
-            new InMemoryApprovedBudgetWeights(), clock, configuration, settings);
+            new InMemoryApprovedBudgetWeights(), clock, configuration, settings, new AllowAllFiles());
         var service = new DailyReportService(db, tenant, new AllowProject(), new FakeNumbers(), clock, settings, progress);
         var actor = Guid.NewGuid();
         var request = new CreateDailyReportRequest(Guid.NewGuid(), new DateOnly(2026, 12, 5));
@@ -443,6 +443,12 @@ public sealed class DailyReportRlsTests
         private int _next;
         public Task<string> AllocateAsync(DbConnection connection, DbTransaction transaction, string seriesCode,
             Guid recordId, CancellationToken cancellationToken = default) => Task.FromResult($"DR-{++_next:0000}");
+    }
+    private sealed class AllowAllFiles : IFileEvidenceGateway
+    {
+        public Task<FileEvidenceState?> GetStateAsync(DbConnection connection, DbTransaction transaction,
+            Guid fileId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<FileEvidenceState?>(new FileEvidenceState(fileId, "available", "clean"));
     }
     private sealed class AllowProject(bool allowPrice = true) : IProjectContext
     {

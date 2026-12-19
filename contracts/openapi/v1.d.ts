@@ -6282,6 +6282,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/planning/projects/{projectId}/progress-curve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily planned, reported and verified progress curve */
+        get: operations["GetProgressCurve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planning/work-packages/{workPackageId}/stages": {
         parameters: {
             query?: never;
@@ -8046,6 +8063,16 @@ export interface components {
             /** Format: double */
             pctDone: number | string;
         };
+        ProgressCurvePointDto: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            plannedPct: null | number | string;
+            /** Format: double */
+            reportedPct: number | string;
+            /** Format: double */
+            verifiedPct: number | string;
+        };
         ProgressEntryDto: {
             /** Format: uuid */
             id: string;
@@ -8085,6 +8112,8 @@ export interface components {
             stages?: null | components["schemas"]["StageProgressDto"][];
             /** Format: uuid */
             supersedesProgressRecordId?: null | string;
+            autoVerified?: boolean;
+            photoFileIds?: null | string[];
         };
         CorrectProgressEntryInput: {
             /** Format: date */
@@ -8108,12 +8137,20 @@ export interface components {
             /** Format: int32 */
             rowVersion: number | string;
             progressAllowOver100?: boolean;
+            verificationRequired?: boolean;
+            photoRequiredForProgress?: boolean;
+            /** Format: double */
+            photoRequiredMinDeltaPct?: number | string;
         };
         UpdatePlanningSettingsRequest: {
             timeZone: string;
             /** Format: int32 */
             dailyReportLockHour: number | string;
             progressAllowOver100?: boolean;
+            verificationRequired?: boolean;
+            photoRequiredForProgress?: boolean;
+            /** Format: double */
+            photoRequiredMinDeltaPct?: number | string;
         };
         CreateDailyReportRequest: {
             /** Format: uuid */
@@ -8337,6 +8374,8 @@ export interface components {
             unitCode: null | string;
             milestoneDone: null | boolean;
             stages?: null | components["schemas"]["StageProgressInput"][];
+            photoFileIds?: null | string[];
+            reason?: null | string;
         };
         CreateProjectRequest: {
             nameAr: string;
@@ -17196,6 +17235,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BaselineDto"];
+                };
+            };
+        };
+    };
+    GetProgressCurve: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressCurvePointDto"][];
                 };
             };
         };

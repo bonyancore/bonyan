@@ -2410,6 +2410,10 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnName("due_date");
 
                     b.Property<string>("HoldReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("hold_reason");
+
                     b.Property<string>("DisputeResolutionNote")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")

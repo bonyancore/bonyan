@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Construction.Core.Contracts.Queries;
 using Construction.Cost.Contracts.Queries;
 using Construction.Kernel;
@@ -21,7 +22,7 @@ namespace Construction.Planning.Infrastructure.Progress;
 
 public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext tenant, IProjectContext projects,
     IPlanningNumberGateway numbers, IWorkPackageDirectory workPackages, IApprovedBudgetWeights budgets,
-    IClock clock, IConfiguration configuration, IPlanningSettingsService settings)
+    IClock clock, IConfiguration configuration, IPlanningSettingsService settings, IFileEvidenceGateway files)
     : IProgressEntryService, IVerifiedProgressQuery
 {
     async Task<VerifiedProgressDto?> IVerifiedProgressQuery.GetAsync(Guid projectId, CancellationToken ct)
@@ -29,7 +30,8 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
         var verified = await db.ProgressEntries.AsNoTracking().Where(x => x.ProjectId == projectId && x.Status == "verified")
             .ToListAsync(ct).ConfigureAwait(false);
         if (verified.Count == 0) return null;
-        var rollup = (await RollupAsync(projectId, verified, ct).ConfigureAwait(false)).Result;
+        var rollup = (await new ProgressRollupLoader(db, workPackages, budgets)
+            .RollupAsync(projectId, verified, verifiedOnly: true, ct).ConfigureAwait(false)).Result;
         return new VerifiedProgressDto(rollup.ProjectPercentage, rollup.WorkPackagePercentages);
     }
 
@@ -97,14 +99,15 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
                 entry = ProgressEntry.CreateQuantity(id, tenant.Current, activity.ProjectId, wpId, activity.Id, activity.ZoneId,
                     input.EntryDate, today, actor, input.QuantityDone.Value, input.UnitCode ?? string.Empty,
                     activity.UnitCode, activity.PlannedQuantity.Value, previous, number,
-                    effective.ProgressAllowOver100);
+                    effective.ProgressAllowOver100, photoFileIds: input.PhotoFileIds);
             }
             else if (wp.ProgressMethod == "milestone")
             {
                 if (activity.Type != ActivityType.Milestone || input.MilestoneDone is null)
                     return Result.Failure<ProgressEntry>(Invalid("planning.progress_entry_invalid"));
                 entry = ProgressEntry.CreateMilestone(id, tenant.Current, activity.ProjectId, wpId, activity.Id, activity.ZoneId,
-                    input.EntryDate, today, actor, input.MilestoneDone.Value, number);
+                    input.EntryDate, today, actor, input.MilestoneDone.Value, number,
+                    photoFileIds: input.PhotoFileIds);
             }
             else
             {
@@ -118,10 +121,26 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
                     return Result.Failure<ProgressEntry>(Invalid("planning.stage_weights_invalid"));
                 var stageValues = input.Stages.ToDictionary(x => x.StageId, x => x.PctDone);
                 entry = ProgressEntry.CreateStage(id, tenant.Current, activity.ProjectId, wpId, activity.Id, activity.ZoneId,
-                    input.EntryDate, today, actor, configured.Select(x => new StageProgress(x.Id, x.WeightPct, stageValues[x.Id])).ToArray(), number);
+                    input.EntryDate, today, actor, configured.Select(x => new StageProgress(x.Id, x.WeightPct, stageValues[x.Id])).ToArray(), number,
+                    photoFileIds: input.PhotoFileIds);
             }
+            var photos = input.PhotoFileIds ?? [];
+            await ValidatePhotosAsync(photos, tx.GetDbTransaction(), ct).ConfigureAwait(false);
+            var previousPct = await PreviousReportedPctAsync(activity.Id, excludeId: null, ct).ConfigureAwait(false);
+            var delta = entry.ReportedPct - previousPct;
+            if (delta < 0m)
+            {
+                if (string.IsNullOrWhiteSpace(input.Reason))
+                    return Result.Failure<ProgressEntry>(Invalid("planning.backward_reason_required"));
+                entry.AnnotateBackwardReason(input.Reason);
+            }
+            if (effective.PhotoRequiredForProgress && delta >= effective.PhotoRequiredMinDeltaPct && photos.Count == 0)
+                return Result.Failure<ProgressEntry>(Invalid("planning.progress_photo_required"));
             db.ProgressEntries.Add(entry);
-            new EfOutboxWriter(db, tenant, clock).Publish(BuildRecordedEvent(entry), entry.ProjectId, actor);
+            var outbox = new EfOutboxWriter(db, tenant, clock);
+            outbox.Publish(BuildRecordedEvent(entry), entry.ProjectId, actor);
+            if (!effective.VerificationRequired)
+                await AutoVerifyAsync(activity.PlannedQuantity, entry, actor, outbox, ct).ConfigureAwait(false);
             return Result.Success(entry);
         }
         catch (DomainRuleViolation ex) { return Result.Failure<ProgressEntry>(Invalid(ex.Code)); }
@@ -174,7 +193,7 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
                     old.ActivityId, old.ZoneId, entryDate, today, actor, input.QuantityDone.Value,
                     input.UnitCode ?? old.UnitCode ?? string.Empty, activity.UnitCode, activity.PlannedQuantity.Value,
                     previous, number, effective.ProgressAllowOver100, supersedesProgressRecordId: old.Id,
-                    reason: input.Reason);
+                    reason: input.Reason, photoFileIds: old.PhotoFileIds);
             }
             else if (wp.ProgressMethod == "milestone")
             {
@@ -182,7 +201,7 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
                     return Result.Failure<ProgressEntryDto>(Invalid("planning.progress_entry_invalid"));
                 replacement = ProgressEntry.CreateMilestone(replacementId, tenant.Current, old.ProjectId,
                     old.WorkPackageId, old.ActivityId, old.ZoneId, entryDate, today, actor, input.MilestoneDone.Value,
-                    number, supersedesProgressRecordId: old.Id, reason: input.Reason);
+                    number, supersedesProgressRecordId: old.Id, reason: input.Reason, photoFileIds: old.PhotoFileIds);
             }
             else
             {
@@ -198,7 +217,7 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
                 replacement = ProgressEntry.CreateStage(replacementId, tenant.Current, old.ProjectId,
                     old.WorkPackageId, old.ActivityId, old.ZoneId, entryDate, today, actor,
                     configured.Select(x => new StageProgress(x.Id, x.WeightPct, stageValues[x.Id])).ToArray(),
-                    number, supersedesProgressRecordId: old.Id, reason: input.Reason);
+                    number, supersedesProgressRecordId: old.Id, reason: input.Reason, photoFileIds: old.PhotoFileIds);
             }
             old.Supersede(replacementId);
             db.ProgressEntries.Add(replacement);
@@ -328,6 +347,54 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
         catch (DbUpdateConcurrencyException) { return Result.Failure<ProgressEntryDto>(Precondition()); }
     }
 
+    private async Task AutoVerifyAsync(decimal? plannedQuantity, ProgressEntry entry, Guid actor,
+        EfOutboxWriter outbox, CancellationToken ct)
+    {
+        decimal? verifiedQty = null;
+        decimal? cumulative = null;
+        decimal percentage;
+        if (entry.Method == "quantity")
+        {
+            verifiedQty = entry.QuantityDone;
+            var previousVerified = await db.ProgressEntries
+                .Where(x => x.ActivityId == entry.ActivityId && x.Status == "verified")
+                .SumAsync(x => x.VerifiedQty ?? 0m, ct).ConfigureAwait(false);
+            var cumulativeValue = previousVerified + verifiedQty!.Value;
+            cumulative = cumulativeValue;
+            percentage = decimal.Round(Math.Min(100m, cumulativeValue / plannedQuantity!.Value * 100m),
+                4, MidpointRounding.AwayFromZero);
+        }
+        else percentage = entry.ReportedPct;
+        entry.AutoVerify(verifiedQty, percentage);
+        var rollup = await CalculateRollupAsync(entry, ct).ConfigureAwait(false);
+        var evt = new ProgressVerifiedV1(entry.Id, entry.Version, entry.WorkPackageId, entry.ActivityId,
+            entry.ZoneId, entry.EntryDate, verifiedQty, cumulative, entry.UnitCode, rollup.ActivityPct,
+            rollup.Rollup.WorkPackagePercentages[entry.WorkPackageId], rollup.Rollup.ProjectPercentage,
+            rollup.Rollup.WeightBasis, Today(), actor, false, true, entry.SupersedesProgressRecordId);
+        outbox.Publish(evt, entry.ProjectId, actor);
+    }
+
+    private async Task ValidatePhotosAsync(IReadOnlyList<Guid> photoIds, DbTransaction transaction, CancellationToken ct)
+    {
+        if (photoIds.Count == 0) return;
+        var connection = db.Database.GetDbConnection();
+        foreach (var fileId in photoIds)
+        {
+            var state = await files.GetStateAsync(connection, transaction, fileId, ct).ConfigureAwait(false);
+            if (state is null || !state.IsUsableAsEvidence)
+                throw new DomainRuleViolation("planning.progress_photo_invalid");
+        }
+    }
+
+    private async Task<decimal> PreviousReportedPctAsync(Guid activityId, Guid? excludeId, CancellationToken ct)
+    {
+        var query = db.ProgressEntries.AsNoTracking()
+            .Where(x => x.ActivityId == activityId && x.Status != "rejected" && x.Status != "superseded" &&
+                        (excludeId == null || x.Id != excludeId));
+        return await query.OrderByDescending(x => x.EntryDate).ThenByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id).Select(x => x.ReportedPct).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+    }
+
     private Task<decimal> PreviousQuantityAsync(Guid activityId, Guid? excludeId, CancellationToken ct) =>
         db.ProgressEntries
             .Where(x => x.ActivityId == activityId && x.Method == "quantity" &&
@@ -341,37 +408,9 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
             .ToListAsync(ct).ConfigureAwait(false);
         verified.RemoveAll(x => x.Id == current.Id);
         verified.Add(current);
-        var (rows, rollup) = await RollupAsync(current.ProjectId, verified, ct).ConfigureAwait(false);
+        var (rows, rollup) = await new ProgressRollupLoader(db, workPackages, budgets)
+            .RollupAsync(current.ProjectId, verified, verifiedOnly: true, ct).ConfigureAwait(false);
         return new CalculatedProgressRollup(rollup, rows.Single(x => x.ActivityId == current.ActivityId).VerifiedPct);
-    }
-
-    private async Task<(ProgressRollupActivity[] Rows, ProgressRollupResult Result)> RollupAsync(
-        Guid projectId, List<ProgressEntry> verified, CancellationToken ct)
-    {
-        var activities = await db.Activities.AsNoTracking().Where(x => x.ProjectId == projectId && !x.IsDeleted &&
-            x.WorkPackageId != null && x.Type != ActivityType.Summary).ToListAsync(ct).ConfigureAwait(false);
-        var methods = new Dictionary<Guid, string>();
-        foreach (var wpId in activities.Select(x => x.WorkPackageId!.Value).Distinct())
-        {
-            var wp = await workPackages.FindAsync(projectId, wpId, ct).ConfigureAwait(false);
-            if (wp is null) throw new DomainRuleViolation("planning.progress_rollup_invalid");
-            methods[wpId] = wp.ProgressMethod;
-        }
-        var rows = activities.Select(activity =>
-        {
-            var method = methods[activity.WorkPackageId!.Value];
-            var entries = verified.Where(x => x.ActivityId == activity.Id).ToArray();
-            decimal pct;
-            if (method == "quantity")
-                pct = activity.PlannedQuantity is > 0
-                    ? Math.Min(100m, entries.Sum(x => x.VerifiedQty ?? 0m) / activity.PlannedQuantity.Value * 100m) : 0m;
-            else pct = entries.OrderByDescending(x => x.EntryDate).ThenByDescending(x => x.CreatedAt)
-                .ThenByDescending(x => x.Id).Select(x => x.VerifiedPct ?? 0m).FirstOrDefault();
-            return new ProgressRollupActivity(activity.Id, activity.WorkPackageId.Value, method, activity.UnitCode,
-                activity.PlannedQuantity, activity.DurationDays, pct);
-        }).ToArray();
-        var weights = await budgets.GetAsync(projectId, ct).ConfigureAwait(false);
-        return (rows, ProgressRollupCalculator.Calculate(rows, weights));
     }
 
     private static ProgressRecordedV1 BuildRecordedEvent(ProgressEntry entry) =>
@@ -397,7 +436,7 @@ public sealed class ProgressEntryService(PlanningDbContext db, ITenantContext te
         x.ActivityId, x.ZoneId, x.EntryDate, x.Method, x.QuantityDone, x.CumulativeQuantity, x.UnitCode,
         x.ReportedPct, x.VerifiedQty, x.VerifiedPct, x.Status, x.EnteredBy, x.VerifiedBy, x.Reason, x.Version, x.RowVersion,
         x.Method == "stage" ? x.StageLines.Select(line => new StageProgressDto(line.StageId, line.WeightPct, line.PctDone)).ToArray() : null,
-        x.SupersedesProgressRecordId);
+        x.SupersedesProgressRecordId, x.AutoVerified, x.PhotoFileIds);
 
     private sealed record CalculatedProgressRollup(ProgressRollupResult Rollup, decimal ActivityPct);
 }

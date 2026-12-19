@@ -1,7 +1,8 @@
 namespace Construction.Planning.Contracts.Dtos;
 
 public sealed record CreateProgressEntryInput(Guid ActivityId, DateOnly EntryDate, decimal? QuantityDone,
-    string? UnitCode, bool? MilestoneDone, IReadOnlyList<StageProgressInput>? Stages = null);
+    string? UnitCode, bool? MilestoneDone, IReadOnlyList<StageProgressInput>? Stages = null,
+    IReadOnlyList<Guid>? PhotoFileIds = null, string? Reason = null);
 public sealed record CorrectProgressEntryInput(DateOnly? EntryDate, decimal? QuantityDone, string? UnitCode,
     bool? MilestoneDone, IReadOnlyList<StageProgressInput>? Stages, string Reason);
 public sealed record BulkVerifyProgressInput(IReadOnlyList<Guid> Ids);
@@ -14,4 +15,5 @@ public sealed record ProgressEntryDto(Guid Id, string EntryNo, Guid ProjectId, G
     decimal? CumulativeQuantity, string? UnitCode, decimal ReportedPct, decimal? VerifiedQty,
     decimal? VerifiedPct, string Status, Guid EnteredBy, Guid? VerifiedBy, string? Reason,
     int Version, uint RowVersion, IReadOnlyList<StageProgressDto>? Stages = null,
-    Guid? SupersedesProgressRecordId = null);
+    Guid? SupersedesProgressRecordId = null, bool AutoVerified = false,
+    IReadOnlyList<Guid>? PhotoFileIds = null);

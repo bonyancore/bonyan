@@ -11401,6 +11401,59 @@
         }
       }
     },
+    "/api/v1/planning/projects/{projectId}/progress-curve": {
+      "get": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "summary": "Daily planned, reported and verified progress curve",
+        "operationId": "GetProgressCurve",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProgressCurvePointDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/planning/projects/{projectId}/settings": {
       "get": {
         "tags": [
@@ -17451,6 +17504,21 @@
           }
         }
       },
+      "ProgressCurvePointDto": {
+        "required": [
+          "date",
+          "plannedPct",
+          "reportedPct",
+          "verifiedPct"
+        ],
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "plannedPct": { "type": ["null", "number", "string"], "format": "double" },
+          "reportedPct": { "type": ["number", "string"], "format": "double" },
+          "verifiedPct": { "type": ["number", "string"], "format": "double" }
+        }
+      },
       "ProgressEntryDto": {
         "required": [
           "id",
@@ -17500,7 +17568,12 @@
             "type": ["null", "array"],
             "items": { "$ref": "#/components/schemas/StageProgressDto" }
           },
-          "supersedesProgressRecordId": { "type": ["null", "string"], "format": "uuid" }
+          "supersedesProgressRecordId": { "type": ["null", "string"], "format": "uuid" },
+          "autoVerified": { "type": "boolean" },
+          "photoFileIds": {
+            "type": ["null", "array"],
+            "items": { "type": "string", "format": "uuid" }
+          }
         }
       },
       "CorrectProgressEntryInput": {
@@ -17559,6 +17632,19 @@
           "progressAllowOver100": {
             "type": "boolean"
           },
+          "verificationRequired": {
+            "type": "boolean"
+          },
+          "photoRequiredForProgress": {
+            "type": "boolean"
+          },
+          "photoRequiredMinDeltaPct": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
           "rowVersion": {
             "pattern": "^-?(?:0|[1-9]\\\\d*)$",
             "type": [
@@ -17589,6 +17675,19 @@
           },
           "progressAllowOver100": {
             "type": "boolean"
+          },
+          "verificationRequired": {
+            "type": "boolean"
+          },
+          "photoRequiredForProgress": {
+            "type": "boolean"
+          },
+          "photoRequiredMinDeltaPct": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -18470,6 +18569,22 @@
             "items": {
               "$ref": "#/components/schemas/StageProgressInput"
             }
+          },
+          "photoFileIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

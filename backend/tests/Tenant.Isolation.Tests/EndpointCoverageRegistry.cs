@@ -127,8 +127,9 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/docs/documents", "ListDocuments", "Docs", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/docs/documents/{id:guid}", "GetDocument", "Docs", EndpointClassification.TenantScopedSingleRead),
 
-        // Planning (14)
+        // Planning (15)
         new("GET", "/api/v1/planning/projects/{projectId:guid}/baselines", "ListBaselines", "Planning", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/planning/projects/{projectId:guid}/progress-curve", "GetProgressCurve", "Planning", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/planning/baselines/{baselineId:guid}", "GetBaseline", "Planning", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/planning/projects/{projectId:guid}/planned-progress", "GetPlannedProgress", "Planning", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/planning/daily-reports/{id:guid}", "GetDailyReport", "Planning", EndpointClassification.TenantScopedSingleRead),
