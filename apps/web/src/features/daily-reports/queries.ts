@@ -4,6 +4,7 @@ import {
   createDailyReport,
   editDailyReport,
   listDailyReports,
+  reopenDailyReport,
   returnDailyReport,
   reviewDailyReport,
   submitDailyReport,
@@ -66,6 +67,15 @@ export function useReviewDailyReport(projectId: string | undefined) {
   return useMutation({
     mutationFn: ({ id, note, ifMatch }: { id: string; note: string | null; ifMatch: string }) =>
       reviewDailyReport(id, note, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useReopenDailyReport(projectId: string | undefined) {
+  const invalidate = useInvalidateDailyReports(projectId);
+  return useMutation({
+    mutationFn: ({ id, note, ifMatch }: { id: string; note: string | null; ifMatch: string }) =>
+      reopenDailyReport(id, note, ifMatch),
     onSuccess: invalidate,
   });
 }
