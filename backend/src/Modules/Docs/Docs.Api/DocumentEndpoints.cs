@@ -61,6 +61,14 @@ public static class DocumentEndpoints
             return result.IsSuccess ? Results.Ok(result.Value) : FromError(context, result.Error);
         }).RequireAuthorization(DocsPermissions.RecordDecision).WithName("RecordDocumentDecision");
 
+        group.MapPost("/{id:guid}/void", async (HttpContext context, IDocumentService service,
+            Guid id, CancellationToken ct) =>
+        {
+            if (!TryActor(context.User, out var actorId)) return Results.Forbid();
+            var result = await service.VoidAsync(actorId, id, ct).ConfigureAwait(false);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(context, result.Error);
+        }).RequireAuthorization(DocsPermissions.Update).WithName("VoidDocument");
+
         return endpoints;
     }
 

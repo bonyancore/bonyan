@@ -1,5 +1,6 @@
 using Construction.Docs.Contracts;
 using Construction.Docs.Contracts.Dtos;
+using Construction.Docs.Contracts.Events;
 using Construction.Docs.Core.Application;
 using Construction.Docs.Core.Domain.Documents;
 using Construction.Docs.Infrastructure.Persistence;
@@ -8,6 +9,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Application.Files;
+using Construction.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
@@ -238,8 +240,25 @@ internal sealed class DocumentService(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            document.RecordDecision(revisionId, request.DecisionCode?.Trim().ToUpperInvariant() ?? "",
-                request.Note, actorId, DateTime.UtcNow);
+            var decisionCode = request.DecisionCode?.Trim().ToUpperInvariant() ?? "";
+            document.RecordDecision(revisionId, decisionCode, request.Note, actorId, DateTime.UtcNow);
+            var revision = document.Revisions.Single(x => x.Id == revisionId);
+            if (decisionCode is "A" or "B")
+            {
+                var outbox = new EfOutboxWriter(db, tenantContext);
+                outbox.Publish(new DocumentRevisionApprovedV1(
+                    document.Id,
+                    document.ProjectId,
+                    revision.Id,
+                    revision.RevisionNo,
+                    revision.RevisionLabel,
+                    revision.FileId,
+                    document.DocumentTypeCode,
+                    decisionCode,
+                    revision.Status,
+                    actorId,
+                    revision.DecidedAt ?? DateTime.UtcNow), document.ProjectId, actorId);
+            }
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result.Success(ToDetail(document));
@@ -255,6 +274,35 @@ internal sealed class DocumentService(
         catch (DbUpdateConcurrencyException)
         {
             await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Failure<DocumentDetail>(ConcurrencyConflict());
+        }
+    }
+
+    public async Task<Result<DocumentDetail>> VoidAsync(
+        Guid actorId,
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        if (actorId == Guid.Empty || documentId == Guid.Empty) return Failure<DocumentDetail>(InputInvalid());
+        if (!tenantContext.HasTenant) return Failure<DocumentDetail>(TenantRequired());
+        var document = await LoadDocumentAsync(documentId, cancellationToken).ConfigureAwait(false);
+        if (document is null) return Failure<DocumentDetail>(NotFound());
+        var access = await projects.EnsureAccessAsync(
+            document.ProjectId, true, DocsPermissions.Update, cancellationToken).ConfigureAwait(false);
+        if (access.IsFailure) return Failure<DocumentDetail>(access.Error);
+
+        try
+        {
+            document.Void();
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Success(ToDetail(document));
+        }
+        catch (DomainRuleViolation exception)
+        {
+            return Failure<DocumentDetail>(Error.Conflict(exception.Code, DocsErrorCodes.English(exception.Code)));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
             return Failure<DocumentDetail>(ConcurrencyConflict());
         }
     }
