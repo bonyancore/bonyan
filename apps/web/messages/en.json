@@ -504,6 +504,9 @@
       "site_request_all_lines_rejected": "Every line was rejected, so the request cannot be confirmed.",
       "site_request_duplicate": "This request was already submitted.",
       "needed_by_in_past": "The needed-by date cannot be in the past.",
+      "settings_invalid": "The planning settings are invalid.",
+      "settings_time_zone_invalid": "The time zone is not recognized.",
+      "settings_lock_hour_invalid": "The lock hour must be between 0 and 23.",
       "forbidden": "You do not have permission to perform this action."
     },
     "procurement": {
@@ -2084,7 +2087,8 @@
     "tabRequests": "Site requests",
     "tabDailyReports": "Daily reports",
     "tabProgress": "Progress",
-    "tabSchedule": "Schedule & baselines"
+    "tabSchedule": "Schedule & baselines",
+    "tabSettings": "Planning settings"
   },
   "dailyReports": {
     "title": "Daily Site Reports",
@@ -2114,7 +2118,30 @@
     "returnReport": "Return",
     "returnedOk": "Daily report returned for revision.",
     "approveReview": "Approve review",
-    "reviewedOk": "Daily report reviewed."
+    "reviewedOk": "Daily report reviewed.",
+    "locked": "Locked",
+    "lockedAt": "Locked at",
+    "lockedNote": "This daily report is locked and can no longer be edited.",
+    "reopen": "Reopen",
+    "reopenNote": "Reopen note",
+    "reopenedOk": "Daily report reopened for correction."
+  },
+  "planningSettings": {
+    "title": "Planning Settings",
+    "subtitle": "Control the daily report lock hour and the time zone used for project dates.",
+    "permissionDenied": "You do not have permission to view planning settings.",
+    "noProjectTitle": "Select a project",
+    "noProjectBody": "Choose an active project from the header to view planning settings.",
+    "hint": "These settings apply to this project only. The daily report lock job runs every hour and locks each day's reports at the configured hour.",
+    "timeZone": "Time zone",
+    "lockHour": "Daily report lock hour",
+    "lockHourHint": "Enter a whole hour from 0 to 23 in the project time zone. Reports lock on the next day at this hour.",
+    "allowOver100": "Allow progress over 100%",
+    "allowOver100Hint": "Let progress entries go above the planned quantity on this project.",
+    "save": "Save settings",
+    "savedOk": "Planning settings saved.",
+    "timeZoneInvalid": "Enter a valid IANA time zone, for example Africa/Cairo.",
+    "lockHourInvalid": "The lock hour must be a whole number from 0 to 23."
   },
   "progressEntries": {
     "title": "Progress & Verification",

@@ -15,6 +15,7 @@ export function SiteNav() {
         { href: "/site/daily-reports", label: t("tabDailyReports") },
         { href: "/site/progress", label: t("tabProgress") },
         { href: "/site/schedule", label: t("tabSchedule") },
+        { href: "/site/settings", label: t("tabSettings") },
       ]}
     />
   );
