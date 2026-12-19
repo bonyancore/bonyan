@@ -11,7 +11,7 @@ internal sealed class ProgressEntryConfiguration : IEntityTypeConfiguration<Prog
         b.ToTable("progress_entries", PlanningDbContext.Schema, table =>
         {
             table.HasCheckConstraint("ck_progress_entry_method", "method IN ('quantity','stage','milestone')");
-            table.HasCheckConstraint("ck_progress_entry_status", "status IN ('entered','verified','rejected')");
+            table.HasCheckConstraint("ck_progress_entry_status", "status IN ('entered','verified','rejected','superseded')");
             table.HasCheckConstraint("ck_progress_entry_percentage", "reported_pct BETWEEN 0 AND 100 AND (verified_pct IS NULL OR verified_pct BETWEEN 0 AND 100)");
         });
         b.HasKey(x => x.Id);
