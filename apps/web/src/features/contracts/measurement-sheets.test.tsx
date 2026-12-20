@@ -56,6 +56,7 @@ vi.mock("./queries", () => ({
   useReopenMeasurementSheet: () => ({ mutate: vi.fn(), isPending: false }),
   useApplyMeasurementSuggestions: () => ({ mutate: vi.fn(), isPending: false }),
   useVerifyMeasurementLine: () => ({ mutate: vi.fn(), isPending: false }),
+  useMeasurementSheetRevisions: () => ({ data: [], isLoading: false, isError: false, error: null, refetch: vi.fn() }),
 }));
 
 vi.mock("@/features/projects/active-project", () => ({
