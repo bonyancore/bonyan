@@ -73,6 +73,38 @@ public static class ScheduleEndpoints
             .WithName("UpdateSchedule")
             .WithSummary("Update schedule details and status date");
 
+        group.MapPost("/schedules/{scheduleId:guid}/freeze", async (
+                HttpContext context, IScheduleService service, IIfMatchAccessor ifMatch,
+                Guid scheduleId, CancellationToken ct) =>
+            {
+                if (!PlanningApiIfMatch.TryRead(ifMatch, required: true, out var version, out var error))
+                    return error!;
+                var result = await service.FreezeAsync(scheduleId, version, ct).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? OkWithETag(context, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(PlanningPermissions.ScheduleManage)
+            .Produces<ScheduleDto>()
+            .WithName("FreezeSchedule")
+            .WithSummary("Freeze the schedule so activities and dates cannot change");
+
+        group.MapPost("/schedules/{scheduleId:guid}/unfreeze", async (
+                HttpContext context, IScheduleService service, IIfMatchAccessor ifMatch,
+                Guid scheduleId, CancellationToken ct) =>
+            {
+                if (!PlanningApiIfMatch.TryRead(ifMatch, required: true, out var version, out var error))
+                    return error!;
+                var result = await service.UnfreezeAsync(scheduleId, version, ct).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? OkWithETag(context, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(PlanningPermissions.ScheduleManage)
+            .Produces<ScheduleDto>()
+            .WithName("UnfreezeSchedule")
+            .WithSummary("Reopen a frozen schedule for editing");
+
         group.MapPost("/schedules/{scheduleId:guid}/calculate", async (
                 HttpContext context, IScheduleService service, IIfMatchAccessor ifMatch,
                 Guid scheduleId, CancellationToken ct) =>
@@ -88,6 +120,22 @@ public static class ScheduleEndpoints
             .Produces<ScheduleDto>()
             .WithName("CalculateSchedule")
             .WithSummary("Calculate early and late dates over the project's working calendar");
+
+        group.MapPost("/schedules/{scheduleId:guid}/import", async (
+                HttpContext context, IScheduleService service, IIfMatchAccessor ifMatch,
+                Guid scheduleId, ImportScheduleRequest request, CancellationToken ct) =>
+            {
+                if (!PlanningApiIfMatch.TryRead(ifMatch, required: true, out var version, out var error))
+                    return error!;
+                var result = await service.ImportAsync(scheduleId, version, request, ct).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? OkWithETag(context, result.Value, result.Value.RowVersion)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(PlanningPermissions.ActivityManage)
+            .Produces<ScheduleDto>()
+            .WithName("ImportSchedule")
+            .WithSummary("Import activities into the schedule from CSV");
 
         group.MapPost("/schedules/{scheduleId:guid}/activities", async (
                 HttpContext context, IScheduleService service, IIfMatchAccessor ifMatch, Guid scheduleId,

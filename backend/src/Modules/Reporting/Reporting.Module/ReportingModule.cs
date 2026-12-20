@@ -22,7 +22,8 @@ public sealed class ReportingModule : IModule
         new(ReportingPermissions.ExceptionAcknowledge, "Acknowledge and snooze reporting exceptions"),
         new(ReportingPermissions.ExceptionDismiss, "Dismiss reporting exceptions"),
         new(ReportingPermissions.ExceptionRuleManage, "Manage exception rule thresholds and overrides"),
-        new(ReportingPermissions.ApprovalBacklogView, "View the pending approval backlog")
+        new(ReportingPermissions.ApprovalBacklogView, "View the pending approval backlog"),
+        new(ReportingPermissions.PortfolioView, "View the company portfolio")
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>

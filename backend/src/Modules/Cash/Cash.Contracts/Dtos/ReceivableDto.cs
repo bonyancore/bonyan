@@ -7,6 +7,7 @@ public sealed record ReceivableDto(
     string SourceType,
     Guid SourceId,
     int SourceVersion,
+    Guid? SourceParentId,
     DateOnly ExpectedDate,
     decimal AmountBase,
     string Currency,
@@ -30,9 +31,21 @@ public sealed record CreateReceivableRequest(
     decimal AmountBase,
     string Currency,
     int ProbabilityPct,
-    string? Notes);
+    string? Notes,
+    Guid? SourceParentId = null);
 
-/// <summary>Request to mark a receivable as received.</summary>
+/// <summary>Request to record a full or partial receipt against a receivable.</summary>
 public sealed record MarkReceivedRequest(
     DateOnly ReceivedDate,
-    decimal ReceivedAmountBase);
+    decimal ReceivedAmountBase,
+    string? Notes = null);
+
+/// <summary>G16: one collection entry recorded against a receivable.</summary>
+public sealed record ReceivableReceiptDto(
+    Guid Id,
+    Guid ReceivableId,
+    DateOnly ReceivedDate,
+    decimal AmountBase,
+    Guid ActorId,
+    string? Notes,
+    DateTimeOffset OccurredAt);

@@ -76,6 +76,15 @@ public static class DailyReportEndpoints
             var result = await service.ReviewAsync(actor, id, version, true, request.Note, ct).ConfigureAwait(false);
             return result.IsSuccess ? Ok(context, result.Value) : Error(result.Error);
         }).RequireAuthorization(PlanningPermissions.DailyReportReview).WithIfMatchRequired().WithName("ReturnDailyReport");
+
+        group.MapPost("/{id:guid}/reopen", async (HttpContext context, IDailyReportService service,
+            IIfMatchAccessor ifMatch, Guid id, ReviewDailyReportRequest request, CancellationToken ct) =>
+        {
+            if (!TryActor(context.User, out var actor)) return Results.Forbid();
+            if (!PlanningApiIfMatch.TryRead(ifMatch, true, out var version, out var error)) return error!;
+            var result = await service.ReopenAsync(actor, id, version, request.Note, ct).ConfigureAwait(false);
+            return result.IsSuccess ? Ok(context, result.Value) : Error(result.Error);
+        }).RequireAuthorization(PlanningPermissions.DailyReportReview).WithIfMatchRequired().WithName("ReopenDailyReport");
         return app;
     }
 

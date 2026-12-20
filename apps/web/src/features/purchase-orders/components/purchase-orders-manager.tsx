@@ -34,7 +34,9 @@ import { PurchaseOrderCreateForm } from "./purchase-order-create-form";
 
 export function PurchaseOrdersManager() {
   const t = useTranslations("purchaseOrders");
+  const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
+  const nav = useTranslations("nav");
   const locale = useLocale();
   const { can, user } = useAuth();
   const router = useRouter();
@@ -46,10 +48,17 @@ export function PurchaseOrdersManager() {
   const canCreate = can(PERMISSIONS.PROCUREMENT_PO_CREATE);
 
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
 
-  const query = usePurchaseOrders(activeProjectId ?? undefined, statusFilter || undefined);
+  const query = usePurchaseOrders(activeProjectId ?? undefined, {
+    status: statusFilter || undefined,
+    page,
+    pageSize: 25,
+  });
   const orders = useMemo(() => query.data?.data?.items ?? [], [query.data]);
+  const totalCount = query.data?.data?.totalCount ?? orders.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / 25));
   const counts = useMemo(() => statusCounts(orders), [orders]);
   const committed = useMemo(() => committedTotal(orders), [orders]);
 
@@ -63,7 +72,15 @@ export function PurchaseOrdersManager() {
     return (
       <>
         <ProcurementNav />
-        <PageHeader title={t("title")} subtitle={t("subtitle")} />
+        <PageHeader
+          title={t("title")}
+          subtitle={t("subtitle")}
+          breadcrumbs={[
+            { label: nav("home"), href: "/dashboard" },
+            { label: nav("procurement"), href: "/procurement" },
+            { label: t("title") },
+          ]}
+        />
         <EmptyState
           icon={<ShoppingBag className="h-6 w-6" />}
           title={t("noProjectTitle")}
@@ -95,6 +112,11 @@ export function PurchaseOrdersManager() {
       <PageHeader
         title={t("title")}
         subtitle={t("subtitle")}
+        breadcrumbs={[
+          { label: nav("home"), href: "/dashboard" },
+          { label: nav("procurement"), href: "/procurement" },
+          { label: t("title") },
+        ]}
         actions={
           canCreate ? (
             <Button onClick={() => setCreating(true)}>
@@ -136,7 +158,10 @@ export function PurchaseOrdersManager() {
               id="po-status-filter"
               className="h-9 w-44"
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
+                setPage(1);
+              }}
             >
               <option value="">{t("allStatuses")}</option>
               {PO_STATUSES.map((status) => (
@@ -183,6 +208,7 @@ export function PurchaseOrdersManager() {
             }
           />
         ) : (
+          <>
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] border-collapse text-ui">
@@ -242,6 +268,28 @@ export function PurchaseOrdersManager() {
               </table>
             </div>
           </Card>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1 || query.isLoading}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              {tCommon("previous")}
+            </Button>
+            <span className="text-caption text-muted-foreground">
+              {page} / {totalPages} · {totalCount}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages || query.isLoading}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              {tCommon("next")}
+            </Button>
+          </div>
+          </>
         )}
       </div>
     </>

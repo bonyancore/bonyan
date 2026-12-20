@@ -7,13 +7,14 @@ import arMessages from "../../../messages/ar.json";
 import enMessages from "../../../messages/en.json";
 import { ToastProvider } from "@/components/ui/toast";
 import { PERMISSIONS } from "@/features/authorization";
-import type { CashForecast, Payable, Receivable } from "./api";
+import type { CashForecast, Payable, Receivable, ReceivableReceipt } from "./api";
 
 const mockState = vi.hoisted(() => ({
   permissions: [] as string[],
   forecast: undefined as CashForecast | undefined,
   payables: [] as Payable[],
   receivables: [] as Receivable[],
+  receipts: [] as ReceivableReceipt[],
 }));
 
 vi.mock("./queries", () => ({
@@ -37,6 +38,10 @@ vi.mock("./queries", () => ({
   }),
   usePayableHistory: () => ({
     data: [],
+    isLoading: false,
+  }),
+  useReceivableHistory: () => ({
+    data: mockState.receipts,
     isLoading: false,
   }),
   useMarkPayablePaid: () => ({ mutate: vi.fn(), isPending: false }),
@@ -87,6 +92,7 @@ vi.mock("@/features/auth/auth-provider", () => ({
 
 import { CashForecastView } from "./components/cash-forecast-view";
 import { PayablesView } from "./components/payables-view";
+import { ReceivablesView } from "./components/receivables-view";
 
 function renderApp(node: React.ReactNode, locale: "ar" | "en" = "en") {
   const qc = new QueryClient();
@@ -178,5 +184,131 @@ describe("Cash Management views", () => {
     const html = renderApp(<PayablesView />);
     expect(html).toContain("Overdue");
     expect(html).not.toContain("Mark paid");
+  });
+
+  it("renders receivables with expected, collected, overdue, and retention summaries", () => {
+    mockState.permissions = [
+      PERMISSIONS.CASH_RECEIVABLE_VIEW,
+      PERMISSIONS.CASH_RECEIVABLE_MANAGE,
+    ];
+    mockState.receivables = [
+      {
+        id: "recv-1",
+        projectId: "proj-1",
+        sourceType: "supplier_return",
+        sourceId: "ret-1",
+        sourceVersion: 1,
+        expectedDate: "2099-01-01",
+        amountBase: 1000,
+        currency: "SAR",
+        probabilityPct: 80,
+        confidence: "high",
+        received: false,
+        receivedDate: null,
+        receivedAmountBase: null,
+        notes: null,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        rowVersion: 1,
+      },
+      {
+        id: "recv-2",
+        projectId: "proj-1",
+        sourceType: "manual",
+        sourceId: "manual-1",
+        sourceVersion: 1,
+        expectedDate: "2020-01-01",
+        amountBase: 500,
+        currency: "SAR",
+        probabilityPct: 40,
+        confidence: "low",
+        received: false,
+        receivedDate: null,
+        receivedAmountBase: null,
+        notes: "Overdue item",
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        rowVersion: 1,
+      },
+      {
+        id: "recv-3",
+        projectId: "proj-1",
+        sourceType: "payment_application",
+        sourceId: "app-1",
+        sourceVersion: 1,
+        sourceParentId: "contract-1",
+        expectedDate: "2026-01-01",
+        amountBase: 2000,
+        currency: "SAR",
+        probabilityPct: 100,
+        confidence: "high",
+        received: true,
+        receivedDate: "2026-01-15",
+        receivedAmountBase: 1500,
+        notes: null,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-15T00:00:00Z",
+        rowVersion: 2,
+      },
+      {
+        id: "recv-4",
+        projectId: "proj-1",
+        sourceType: "retention_release",
+        sourceId: "rel-1",
+        sourceVersion: 1,
+        sourceParentId: "contract-1",
+        expectedDate: "2026-02-01",
+        amountBase: 800,
+        currency: "SAR",
+        probabilityPct: 100,
+        confidence: "high",
+        received: false,
+        receivedDate: null,
+        receivedAmountBase: null,
+        notes: null,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        rowVersion: 1,
+      },
+    ];
+    mockState.receipts = [
+      {
+        id: "rcpt-1",
+        receivableId: "recv-3",
+        receivedDate: "2026-01-10",
+        amountBase: 1500,
+        actorId: "u1",
+        notes: "First receipt",
+        occurredAt: "2026-01-10T00:00:00Z",
+      },
+    ];
+
+    const html = renderApp(<ReceivablesView />);
+    expect(html).toContain("Expected and collected cash receipts");
+    expect(html).toContain("Expected total");
+    expect(html).toContain("Collected total");
+    expect(html).toContain("Outstanding total");
+    expect(html).toContain("Overdue outstanding");
+    expect(html).toContain("Retention receivables");
+    expect(html).not.toContain("The backend does not link retention releases to receivables.");
+    expect(html).toContain("Expected amount, date, probability, and confidence come from the backend forecast data.");
+    expect(html).not.toContain("The backend does not link receivables to payment applications, certificates, or retention releases.");
+    expect(html).toContain("Supplier return");
+    expect(html).toContain("Manual entry");
+    expect(html).toContain("Payment application");
+    expect(html).toContain("Retention release");
+    expect(html).toContain("ret-1");
+    expect(html).toContain("manual-1");
+    expect(html).toContain("/contracts/payment-applications/app-1");
+    expect(html).toContain("/contracts/contract-1/retention");
+    expect(html).toContain("Overdue");
+    expect(html).toContain("Mark received");
+  });
+
+  it("hides Mark received without receivable manage permission", () => {
+    mockState.permissions = [PERMISSIONS.CASH_RECEIVABLE_VIEW];
+    const html = renderApp(<ReceivablesView />);
+    expect(html).toContain("Cash receivables");
+    expect(html).not.toContain("Mark received");
   });
 });

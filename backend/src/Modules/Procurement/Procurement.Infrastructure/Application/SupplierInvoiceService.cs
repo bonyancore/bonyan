@@ -39,7 +39,8 @@ internal sealed class SupplierInvoiceService(
             .AsNoTracking().SingleOrDefaultAsync(item => item.Id == request.PurchaseOrderId, ct).ConfigureAwait(false);
         if (order is null) return NotFound<SupplierInvoiceDetails>("purchase_order_not_found", "The purchase order was not found.");
         var version = order.Versions.SingleOrDefault(item => item.VersionNo == order.CurrentVersionNo);
-        if (order.Status != PurchaseOrderStatus.Issued || version?.Status != PurchaseOrderVersionStatus.Issued)
+        if (order.Status is not (PurchaseOrderStatus.Issued or PurchaseOrderStatus.Acknowledged or
+                PurchaseOrderStatus.PartlyReceived or PurchaseOrderStatus.Received or PurchaseOrderStatus.Invoiced) || version?.Status != PurchaseOrderVersionStatus.Issued)
             return Conflict<SupplierInvoiceDetails>("purchase_order_not_issued", "An invoice can only be registered against an issued purchase order.");
         if (request.ProjectId != order.ProjectId)
             return Fail<SupplierInvoiceDetails>("purchase_order_project_mismatch", "The purchase order belongs to a different project.");
@@ -99,7 +100,8 @@ internal sealed class SupplierInvoiceService(
             var invoice = SupplierInvoice.CreateDraft(Guid.CreateVersion7(), tenantContext.Current, order.ProjectId,
                 order.SupplierId, order.Id, version.Id, request.SupplierInvoiceNumber, request.InvoiceDate,
                 dueDate, request.Currency, request.DeductionAmount, request.Comment, actorId,
-                clock.UtcNow, normalizedLines, request.PrintedGrossAmount);
+                clock.UtcNow, normalizedLines, request.PrintedGrossAmount, SupplierInvoiceType.Invoice, null,
+                request.WithholdingRatePct, request.StampAmount, request.TaxCode);
             db.SupplierInvoices.Add(invoice);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(invoice));
@@ -268,7 +270,7 @@ internal sealed class SupplierInvoiceService(
         try
         {
             invoice.ReplaceForRematch(request.DeductionAmount, request.Comment, normalizedLines, actorId,
-                clock.UtcNow, request.PrintedGrossAmount);
+                clock.UtcNow, request.PrintedGrossAmount, request.WithholdingRatePct, request.StampAmount, request.TaxCode);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(invoice));
@@ -325,6 +327,94 @@ internal sealed class SupplierInvoiceService(
         SupplierInvoiceReasonRequest request, CancellationToken ct = default) =>
         MutateInvoiceAsync(id, actorId, invoice => invoice.Cancel(request?.Reason ?? string.Empty, actorId, clock.UtcNow),
             preventActivePayments: true, ct);
+
+    public Task<Result<SupplierInvoiceDetails>> AcceptVarianceAsync(Guid id, Guid actorId,
+        AcceptSupplierInvoiceVarianceRequest request, CancellationToken ct = default) =>
+        MutateInvoiceAsync(id, actorId,
+            invoice => invoice.AcceptVariance(request?.Note ?? string.Empty, actorId, clock.UtcNow),
+            preventActivePayments: false, ct);
+
+    public Task<Result<SupplierInvoiceDetails>> ResolveDisputeAsync(Guid id, Guid actorId,
+        ResolveSupplierInvoiceDisputeRequest request, CancellationToken ct = default) =>
+        MutateInvoiceAsync(id, actorId,
+            invoice => invoice.ResolveDispute(request?.Resolution ?? string.Empty, actorId, clock.UtcNow),
+            preventActivePayments: false, ct);
+
+    public Task<Result<SupplierInvoiceDetails>> CreateCreditNoteAsync(Guid actorId, Guid originalInvoiceId,
+        CreateSupplierInvoiceAdjustmentRequest request, CancellationToken ct = default) =>
+        CreateAdjustmentAsync(actorId, originalInvoiceId, request, SupplierInvoiceType.CreditNote, ct);
+
+    public Task<Result<SupplierInvoiceDetails>> CreateDebitNoteAsync(Guid actorId, Guid originalInvoiceId,
+        CreateSupplierInvoiceAdjustmentRequest request, CancellationToken ct = default) =>
+        CreateAdjustmentAsync(actorId, originalInvoiceId, request, SupplierInvoiceType.DebitNote, ct);
+
+    private async Task<Result<SupplierInvoiceDetails>> CreateAdjustmentAsync(Guid actorId, Guid originalInvoiceId,
+        CreateSupplierInvoiceAdjustmentRequest request, SupplierInvoiceType documentType, CancellationToken ct)
+    {
+        if (!tenantContext.HasTenant) return TenantRequired<SupplierInvoiceDetails>();
+        if (actorId == Guid.Empty || originalInvoiceId == Guid.Empty || request is null ||
+            request.Lines is not { Count: > 0 } || string.IsNullOrWhiteSpace(request.SupplierInvoiceNumber))
+            return Fail<SupplierInvoiceDetails>("supplier_invoice_adjustment_invalid", "Actor, original invoice, number and lines are required.");
+
+        var original = await db.SupplierInvoices.AsNoTracking().Include(item => item.Lines)
+            .SingleOrDefaultAsync(item => item.Id == originalInvoiceId, ct).ConfigureAwait(false);
+        if (original is null) return NotFound<SupplierInvoiceDetails>("supplier_invoice_not_found", "The original supplier invoice was not found.");
+        if (original.DocumentType != SupplierInvoiceType.Invoice)
+            return Conflict<SupplierInvoiceDetails>("supplier_invoice_adjustment_original_invalid", "A credit or debit note must reference a supplier invoice.");
+        if (original.Status is SupplierInvoiceStatus.Draft or SupplierInvoiceStatus.Cancelled or
+            SupplierInvoiceStatus.Rejected or SupplierInvoiceStatus.Reversed)
+            return Conflict<SupplierInvoiceDetails>("supplier_invoice_adjustment_original_status", "The original invoice status does not allow a credit or debit note.");
+
+        var version = original.PurchaseOrderVersionId.HasValue
+            ? await db.PurchaseOrderVersions.Include(item => item.Lines)
+                .SingleOrDefaultAsync(item => item.Id == original.PurchaseOrderVersionId.Value, ct).ConfigureAwait(false)
+            : null;
+        if (version is null)
+            return Conflict<SupplierInvoiceDetails>("purchase_order_version_missing", "The original invoice's PO version is unavailable.");
+        if (request.Lines.Any(line => line is null ||
+                !version.Lines.Any(poLine => poLine.Id == line.PurchaseOrderLineId && poLine.LineNo == line.PurchaseOrderLineNo)))
+            return Fail<SupplierInvoiceDetails>("invoice_po_lines_invalid", "Every adjustment line must reference a line in the original invoice's PO version.");
+
+        var normalizedLines = new List<SupplierInvoiceLineInput>(request.Lines.Count);
+        foreach (var line in request.Lines)
+        {
+            var poLine = version.Lines.Single(item => item.Id == line.PurchaseOrderLineId);
+            var originalUnit = line.UnitCode?.Trim().ToUpperInvariant() ?? string.Empty;
+            var targetUnit = poLine.UnitCode.Trim().ToUpperInvariant();
+            var conversionFactor = 1m;
+            if (!string.Equals(originalUnit, targetUnit, StringComparison.Ordinal))
+            {
+                if (units is null)
+                    return Result.Failure<SupplierInvoiceDetails>(Error.Failure("procurement.unit_converter_unavailable", "Invoice units cannot be converted safely without the Core unit converter."));
+                var converted = await units.ConvertAsync(1m, originalUnit, targetUnit, poLine.MaterialId, ct).ConfigureAwait(false);
+                if (converted.IsFailure) return Result.Failure<SupplierInvoiceDetails>(converted.Error);
+                conversionFactor = converted.Value;
+                if (conversionFactor <= 0m)
+                    return Fail<SupplierInvoiceDetails>("invoice_unit_conversion_invalid", "The invoice unit conversion factor must be positive.");
+            }
+            normalizedLines.Add(new SupplierInvoiceLineInput(line.PurchaseOrderLineId, line.PurchaseOrderLineNo,
+                line.Description, Math.Round(line.Quantity * conversionFactor, 4, MidpointRounding.AwayFromZero),
+                targetUnit, Math.Round(line.UnitPrice / conversionFactor, 4, MidpointRounding.AwayFromZero),
+                line.TaxRatePct, string.Equals(originalUnit, targetUnit, StringComparison.Ordinal) ? null : originalUnit,
+                conversionFactor));
+        }
+
+        var dueDate = request.InvoiceDate > original.DueDate ? request.InvoiceDate : original.DueDate;
+        try
+        {
+            var note = SupplierInvoice.CreateDraft(Guid.CreateVersion7(), tenantContext.Current, original.ProjectId,
+                original.SupplierId, original.PurchaseOrderId, version.Id, request.SupplierInvoiceNumber,
+                request.InvoiceDate, dueDate, original.Currency, 0m, request.Comment, actorId,
+                clock.UtcNow, normalizedLines, request.PrintedGrossAmount, documentType, original.Id,
+                request.WithholdingRatePct, request.StampAmount, request.TaxCode);
+            db.SupplierInvoices.Add(note);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Result.Success(ToDetails(note));
+        }
+        catch (DomainRuleViolation ex) { return Result.Failure<SupplierInvoiceDetails>(Error.Validation(ex.Code, ex.Message)); }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" })
+        { return Conflict<SupplierInvoiceDetails>("supplier_invoice_duplicate", "This supplier invoice number has already been registered."); }
+    }
 
     public async Task<Result<SupplierInvoiceDetails>> SubmitAsync(Guid id, Guid actorId, CancellationToken ct = default)
     {
@@ -384,6 +474,14 @@ internal sealed class SupplierInvoiceService(
             var outbox = new EfOutboxWriter(db, tenantContext, clock);
             foreach (var evt in events)
                 if (evt is SupplierInvoicePostedV1 posted) outbox.Publish(posted, invoice.ProjectId, actorId);
+            var order = await db.PurchaseOrders.Include(item => item.Versions).ThenInclude(item => item.Lines)
+                .SingleOrDefaultAsync(item => item.Id == invoice.PurchaseOrderId, ct).ConfigureAwait(false);
+            if (order is not null)
+            {
+                var now = clock.UtcNow;
+                order.MarkInvoiced(actorId, now);
+                await new PurchaseOrderBalanceUpdater(db).ApplyInvoiceAsync(order, invoice, 1m, now, ct).ConfigureAwait(false);
+            }
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
             return Result.Success(ToDetails(invoice));
@@ -460,12 +558,17 @@ internal sealed class SupplierInvoiceService(
         item.InvoiceDate, item.DueDate, item.Currency, item.SubtotalAmount, item.TaxAmount,
         item.PrintedGrossAmount, item.DeductionAmount, item.TotalAmount, item.AmountPaid,
         Snake(item.Status.ToString()), item.DisputeReason, item.HoldReason,
+        item.ApprovalInstanceId,
         item.RowVersion, item.Lines.OrderBy(line => line.LineNo).Select(line => new SupplierInvoiceLineDetails(
             line.Id, line.LineNo, line.PurchaseOrderLineId, line.PurchaseOrderLineNo, line.Description,
             line.Quantity, line.UnitCode, line.UnitPrice, line.OriginalUnitCode, line.ConversionFactor,
             line.TaxRatePct, line.LineAmount, line.TaxAmount,
             Snake(line.MatchResult.ToString()), line.MatchableQuantity, line.QuantityVariance,
-            line.PriceVariancePct, line.AmountVariance, line.AccruedAmountMatched)).ToArray());
+            line.PriceVariancePct, line.AmountVariance, line.AccruedAmountMatched)).ToArray(),
+        Snake(item.DocumentType.ToString()), item.OriginalInvoiceId, item.TaxCode,
+        item.WithholdingRatePct, item.WithholdingAmount, item.StampAmount,
+        item.VarianceAcceptedBy, item.VarianceAcceptedAt, item.VarianceAcceptanceNote,
+        item.DisputeResolutionNote, item.DisputeResolvedBy, item.DisputeResolvedAt);
 
     private static string Snake(string value) => string.Concat(value.Select((ch, i) => char.IsUpper(ch) && i > 0 ? "_" + char.ToLowerInvariant(ch) : char.ToLowerInvariant(ch).ToString()));
     private static Result<T> TenantRequired<T>() => Result.Failure<T>(Error.Forbidden("platform.tenant_context_required", "An active tenant is required."));

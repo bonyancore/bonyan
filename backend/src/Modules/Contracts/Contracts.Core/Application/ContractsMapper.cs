@@ -53,7 +53,18 @@ public static class ContractsMapper
             version.SignedAt,
             version.SignedBy,
             version.TermsJson,
-            version.RowVersion);
+            version.RowVersion,
+            version.RetentionReleaseRules.Count > 0
+                ? version.RetentionReleaseRules
+                    .OrderBy(r => r.Stage)
+                    .Select(r => new ContractRetentionReleaseRuleDto(
+                        r.Id,
+                        r.Stage.ToDbString(),
+                        includeAmounts ? r.ReleasePctOfHeld : 0m,
+                        r.RequiresNoOpenCriticalPunch,
+                        r.DlpMonthsAfter))
+                    .ToArray()
+                : null);
 
     public static ContractDetailDto ToDetailDto(this ClientContract contract, bool includeAmounts)
     {
@@ -177,6 +188,17 @@ public static class ContractsMapper
                     .ToArray()
                 : null);
 
+    public static MeasurementSheetRevisionDto ToDto(this MeasurementSheetRevision revision) =>
+        new(
+            revision.Id,
+            revision.SheetId,
+            revision.Action,
+            revision.ActorId,
+            revision.OccurredAt,
+            revision.PreviousStatus,
+            revision.NewStatus,
+            revision.Details);
+
     public static PaymentApplicationLineDto ToDto(this PaymentApplicationLine line, bool includeAmounts) =>
         new(
             line.Id,
@@ -245,6 +267,17 @@ public static class ContractsMapper
             cert.RecordedBy,
             includeDifferences ? cert.Differences.Select(d => d.ToDto(includeAmounts)).ToArray() : null);
 
+    public static PaymentApplicationHistoryDto ToDto(this PaymentApplicationHistory history) =>
+        new(
+            history.Id,
+            history.ApplicationId,
+            history.Action,
+            history.ActorId,
+            history.OccurredAt,
+            history.PreviousStatus,
+            history.NewStatus,
+            history.Details);
+
     public static PaymentApplicationSummaryDto ToSummaryDto(this PaymentApplication app, bool includeAmounts) =>
         new(
             app.Id,
@@ -260,8 +293,14 @@ public static class ContractsMapper
             includeAmounts ? app.GrossAmount : null,
             includeAmounts ? app.NetAmount : null,
             includeAmounts ? app.PayableAmount : null,
+            includeAmounts ? app.DeductionsTotal : null,
             app.SubmittedAt,
             app.ExpectedCertificationDate,
+            app.Certificate?.CertificateNumber,
+            app.Certificate?.CertifiedDate,
+            includeAmounts ? app.Certificate?.CertifiedPayable : null,
+            includeAmounts ? app.Certificate?.DifferenceGross : null,
+            includeAmounts ? app.Certificate?.DifferencePayable : null,
             app.RowVersion);
 
     public static PaymentApplicationDetailDto ToDetailDto(
@@ -310,4 +349,72 @@ public static class ContractsMapper
             includeDetails ? app.Lines.Select(l => l.ToDto(includeAmounts)).ToArray() : null,
             includeDetails ? app.Deductions.Select(d => d.ToDto(includeAmounts)).ToArray() : null,
             includeDetails && app.Certificate is not null ? app.Certificate.ToDto(includeAmounts) : null);
+
+    public static RetentionReleaseDto ToDto(
+        this RetentionRelease release,
+        bool includeAmounts,
+        Construction.Contracts.Contracts.RetentionReleaseReceivableInfo? receivable = null) =>
+        new(
+            release.Id,
+            release.ContractId,
+            release.ProjectId,
+            release.ReleaseNumber,
+            release.Stage.ToDbString(),
+            includeAmounts ? release.RequestedAmount : null,
+            includeAmounts ? release.ApprovedAmount : null,
+            release.Status.ToDbString(),
+            release.GateSnapshotJson,
+            release.ExpectedReceiptDate,
+            release.ApprovalInstanceId,
+            release.RequestedBy,
+            release.RequestedAt,
+            release.DecidedBy,
+            release.DecidedAt,
+            release.DecisionReason,
+            release.Note,
+            release.RowVersion,
+            receivable?.ReceivableId,
+            receivable is null ? null : receivable.Received,
+            receivable?.ReceivedDate,
+            includeAmounts ? receivable?.ReceivedAmountBase : null,
+            receivable is null ? null : receivable.Received ? "collected" : "outstanding");
+
+    public static RetentionLedgerEntryDto ToDto(this RetentionLedgerEntry entry, bool includeAmounts) =>
+        new(
+            entry.Id,
+            entry.ContractId,
+            entry.EntryType.ToDbString(),
+            includeAmounts ? entry.Amount : null,
+            includeAmounts ? entry.BalanceAfter : null,
+            entry.ApplicationId,
+            entry.ReleaseId,
+            entry.EntryDate,
+            entry.ReversesEntryId,
+            new DateTimeOffset(DateTime.SpecifyKind(entry.CreatedAt, DateTimeKind.Utc)),
+            entry.CreatedBy);
+
+    public static GuaranteeDto ToDto(this Guarantee guarantee, bool includeAmounts) =>
+        new(
+            guarantee.Id,
+            guarantee.GuaranteeNumber,
+            guarantee.ContractId,
+            guarantee.ProjectId,
+            guarantee.GuaranteeType.ToDbString(),
+            guarantee.BankPartyId,
+            guarantee.BankRef,
+            includeAmounts ? guarantee.Amount : null,
+            guarantee.Currency,
+            guarantee.IssueDate,
+            guarantee.ExpiryDate,
+            guarantee.Status.ToDbString(),
+            guarantee.ReducesWithAdvance,
+            includeAmounts ? guarantee.CurrentAmount : null,
+            guarantee.RenewedFromId,
+            guarantee.ReleaseDate,
+            guarantee.AlertSent30,
+            guarantee.AlertSent7,
+            guarantee.FileId,
+            guarantee.CreatedBy,
+            guarantee.CreatedAt,
+            guarantee.RowVersion);
 }

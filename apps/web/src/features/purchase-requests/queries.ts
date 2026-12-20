@@ -5,14 +5,30 @@ import { useAuth } from "@/features/auth/auth-provider";
 import {
   createPurchaseRequest,
   getPurchaseRequest,
+  listPurchaseRequests,
   submitPurchaseRequest,
+  updatePurchaseRequest,
   type CreatePurchaseRequestBody,
+  type UpdatePurchaseRequestBody,
 } from "./api";
 import { purchaseRequestKeys } from "./keys";
 
 function useTenantId() {
   const { user } = useAuth();
   return user?.tenantId;
+}
+
+export function usePurchaseRequests(
+  projectId: string | undefined,
+  filters?: { status?: string; priority?: string; search?: string },
+) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: purchaseRequestKeys.list(tenantId, projectId ?? "", filters),
+    queryFn: ({ signal }) =>
+      listPurchaseRequests(projectId!, { ...filters, pageSize: 50 }, signal),
+    enabled: Boolean(tenantId && projectId),
+  });
 }
 
 export function usePurchaseRequest(id: string | undefined) {
@@ -32,6 +48,20 @@ export function useCreatePurchaseRequest() {
     onSuccess: (created) => {
       qc.setQueryData(purchaseRequestKeys.detail(tenantId, created.id), created);
       qc.invalidateQueries({ queryKey: purchaseRequestKeys.details(tenantId) });
+    },
+  });
+}
+
+export function useUpdatePurchaseRequest() {
+  const qc = useQueryClient();
+  const tenantId = useTenantId();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdatePurchaseRequestBody }) =>
+      updatePurchaseRequest(id, body),
+    onSuccess: (updated, { id }) => {
+      qc.setQueryData(purchaseRequestKeys.detail(tenantId, id), updated);
+      qc.invalidateQueries({ queryKey: purchaseRequestKeys.details(tenantId) });
+      qc.invalidateQueries({ queryKey: purchaseRequestKeys.lists(tenantId) });
     },
   });
 }

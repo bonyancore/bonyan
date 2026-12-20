@@ -17,6 +17,8 @@ internal sealed class ProcurementOutboxEventTypeRegistration : IOutboxEventTypeR
         registry.RegisterEventType(PurchaseOrderCancelledV1.EventTypeName, typeof(PurchaseOrderCancelledV1));
         registry.RegisterEventType(GoodsReceiptPostedV1.EventTypeName, typeof(GoodsReceiptPostedV1));
         registry.RegisterEventType(GoodsReceiptReversedV1.EventTypeName, typeof(GoodsReceiptReversedV1));
+        registry.RegisterEventType(ReturnNotePostedV1.EventTypeName, typeof(ReturnNotePostedV1));
+        registry.RegisterEventType(ReturnNoteCancelledV1.EventTypeName, typeof(ReturnNoteCancelledV1));
         registry.RegisterEventType(SupplierInvoiceRegisteredV1.EventTypeName, typeof(SupplierInvoiceRegisteredV1));
         registry.RegisterEventType("procurement.supplier_invoice.registered.v1", typeof(SupplierInvoiceRegisteredV1));
         registry.RegisterEventType(SupplierInvoicePostedV1.EventTypeName, typeof(SupplierInvoicePostedV1));

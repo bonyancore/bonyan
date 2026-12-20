@@ -146,6 +146,7 @@ builder.Services.AddOpenApi(options =>
     });
 
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddOperationTransformer<PermissionOperationTransformer>();
 });
 
 var app = builder.Build();

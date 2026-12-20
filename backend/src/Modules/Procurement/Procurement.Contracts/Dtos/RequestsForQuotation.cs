@@ -66,7 +66,9 @@ public sealed record RfqDetails(
     IReadOnlyList<RfqInvitationDetails> Invitations,
     IReadOnlyList<QuoteDetails> Quotes,
     IReadOnlyList<QuoteComparisonSnapshotLineDetails> Comparison,
-    Guid? PurchaseOrderId = null);
+    Guid? PurchaseOrderId = null,
+    Guid? SourcePurchaseRequestId = null,
+    IReadOnlyList<RfqActivity> Activity = null!);
 
 public sealed record RfqLineDetails(
     Guid Id,
@@ -80,6 +82,13 @@ public sealed record RfqLineDetails(
 
 public sealed record RfqInvitationDetails(Guid SupplierId, string Channel, string Status, DateTimeOffset? ViewedAt,
     DateTimeOffset? RespondedAt);
+
+public sealed record RfqActivity(
+    Guid Id,
+    string Action,
+    DateTimeOffset At,
+    Guid? ActorId,
+    string? Note);
 
 public sealed record QuoteDetails(
     Guid Id,
@@ -95,6 +104,8 @@ public sealed record QuoteDetails(
     decimal FxRate,
     DateOnly ReceivedOn,
     DateOnly? ValidUntil,
+    int CreditDays,
+    decimal AdvancePct,
     bool IsLate,
     IReadOnlyList<QuoteLineDetails> Lines);
 

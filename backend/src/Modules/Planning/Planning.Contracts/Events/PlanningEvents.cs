@@ -16,6 +16,17 @@ public sealed record ProgressVerifiedV1(
     [JsonIgnore] public Guid AggregateId => ProgressRecordId;
 }
 
+/// <summary>A reported progress entry before verification. Corrections link back to the superseded record.</summary>
+[EventType(EventTypeName)]
+public sealed record ProgressRecordedV1(
+    Guid ProgressRecordId, int Version, Guid WorkPackageId, Guid ActivityId, Guid? ZoneId,
+    DateOnly EntryDate, string Method, decimal? QuantityDone, decimal? CumulativeQuantity, string? UnitCode,
+    decimal ReportedPct, Guid EnteredBy, Guid? SupersedesProgressRecordId, string? CorrectionReason) : IIntegrationEvent
+{
+    public const string EventTypeName = "planning.progress.recorded.v1";
+    [JsonIgnore] public Guid AggregateId => ProgressRecordId;
+}
+
 public sealed record ConfirmedSiteRequestLineV1(
     Guid LineId, int LineNo, Guid CostCodeId, Guid? MaterialId, string? ItemDescription, string? Specification,
     decimal Quantity, string UnitCode, DateOnly NeededByDate, decimal EstimatedUnitPrice,

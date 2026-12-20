@@ -14,11 +14,21 @@ export default async function RfqDetailPage({
 }: PageProps<"/[locale]/procurement/rfqs/[id]">) {
   const { id } = await params;
   const t = await getTranslations("rfqs");
+  const nav = await getTranslations("nav");
 
   return (
     <>
       <ProcurementNav />
-      <PageHeader title={t("detailTitle")} subtitle={id} />
+      <PageHeader
+        title={t("detailTitle")}
+        subtitle={id}
+        breadcrumbs={[
+          { label: nav("home"), href: "/dashboard" },
+          { label: nav("procurement"), href: "/procurement" },
+          { label: t("title"), href: "/procurement/rfqs" },
+          { label: id },
+        ]}
+      />
       <Suspense fallback={null}>
         <RequirePermission permission="procurement.rfq.view">
           <RfqDetail rfqId={id} />

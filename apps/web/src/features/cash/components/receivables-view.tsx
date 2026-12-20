@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -18,8 +19,21 @@ import { useActiveProject } from "@/features/projects/active-project";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatCurrency, formatDateValue, formatNumber } from "@/lib/format";
 import type { Receivable } from "../api";
-import { useMarkReceivableReceived, useReceivables } from "../queries";
+import { useMarkReceivableReceived, useReceivableHistory, useReceivables } from "../queries";
 import { CashNav } from "./cash-nav";
+
+function receivableSourceHref(r: Receivable): string | null {
+  if (r.sourceType === "supplier_invoice") {
+    return `/procurement/supplier-invoices/${r.sourceId}`;
+  }
+  if (r.sourceType === "payment_application" || r.sourceType === "payment_certificate") {
+    return `/contracts/payment-applications/${r.sourceId}`;
+  }
+  if (r.sourceType === "retention_release" && r.sourceParentId) {
+    return `/contracts/${r.sourceParentId}/retention`;
+  }
+  return null;
+}
 
 export function ReceivablesView() {
   const t = useTranslations("cashReceivables");
@@ -37,29 +51,87 @@ export function ReceivablesView() {
   const [receivedFilter, setReceivedFilter] = useState<string>("");
   const [fromDate, setFromDate] = useState<string>("");
   const [toDate, setToDate] = useState<string>("");
-  const [selected, setSelected] = useState<Receivable | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [markTarget, setMarkTarget] = useState<Receivable | null>(null);
   const [markDate, setMarkDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [markAmount, setMarkAmount] = useState<string>("");
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const receivedOnly =
-    receivedFilter === "received" ? true : receivedFilter === "open" ? false : undefined;
   const query = useReceivables({
     projectId: activeProjectId ?? undefined,
-    receivedOnly,
+    receivedOnly: receivedFilter === "open" ? false : undefined,
     pageSize: 50,
   });
+  const historyQuery = useReceivableHistory(selectedId ?? undefined);
   const currency = activeProject?.contractCurrency ?? "";
   const today = new Date().toISOString().slice(0, 10);
 
   const rows = useMemo(() => {
     return (query.data ?? []).filter((r) => {
+      const overdue = !r.received && r.expectedDate < today;
+      if (receivedFilter === "received" && !r.received) return false;
+      if (receivedFilter === "open" && r.received) return false;
+      if (receivedFilter === "overdue" && !overdue) return false;
       if (fromDate && r.expectedDate < fromDate) return false;
       if (toDate && r.expectedDate > toDate) return false;
       return true;
     });
-  }, [query.data, fromDate, toDate]);
+  }, [query.data, receivedFilter, fromDate, toDate, today]);
+
+  const summary = useMemo(() => {
+    let expectedTotal = 0;
+    let collectedTotal = 0;
+    let outstandingTotal = 0;
+    let overdueOutstanding = 0;
+    let retentionOutstanding = 0;
+    let retentionCount = 0;
+    for (const r of rows) {
+      const collected = r.receivedAmountBase ?? 0;
+      const outstanding = Math.max(0, r.amountBase - collected);
+      expectedTotal += r.amountBase;
+      collectedTotal += collected;
+      outstandingTotal += outstanding;
+      if (!r.received && r.expectedDate < today) {
+        overdueOutstanding += outstanding;
+      }
+      if (r.sourceType === "retention_release") {
+        retentionCount += 1;
+        retentionOutstanding += outstanding;
+      }
+    }
+    return {
+      expectedTotal,
+      collectedTotal,
+      outstandingTotal,
+      overdueOutstanding,
+      retentionOutstanding,
+      retentionCount,
+    };
+  }, [rows, today]);
+
+  const summaryCurrency = currency || rows[0]?.currency || "";
+  const selected = rows.find((r) => r.id === selectedId) ?? null;
+
+  const sourceLabel = (value: string) => {
+    switch (value) {
+      case "supplier_return":
+        return t("sourceTypes.supplier_return");
+      case "supplier_invoice":
+        return t("sourceTypes.supplier_invoice");
+      case "payment_application":
+        return t("sourceTypes.payment_application");
+      case "payment_certificate":
+        return t("sourceTypes.payment_certificate");
+      case "retention_release":
+        return t("sourceTypes.retention_release");
+      case "variation_order":
+        return t("sourceTypes.variation_order");
+      case "manual":
+        return t("sourceTypes.manual");
+      default:
+        return value;
+    }
+  };
 
   if (!canView) {
     return (
@@ -88,6 +160,9 @@ export function ReceivablesView() {
     setActionError(null);
   };
 
+  const markAmountNumber = Number(markAmount);
+  const markAmountValid = markDate !== "" && Number.isFinite(markAmountNumber) && markAmountNumber > 0;
+
   return (
     <>
       <CashNav />
@@ -95,6 +170,47 @@ export function ReceivablesView() {
 
       <div className="space-y-4">
         {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
+        <InfoBanner tone="info">{t("expectedVsCollectedNote")}</InfoBanner>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <Card className="p-4">
+            <Overline>{t("expectedTotal")}</Overline>
+            <div className="num mt-1 text-ui font-medium">
+              {formatCurrency(summary.expectedTotal, summaryCurrency, { locale, numerals })}
+            </div>
+          </Card>
+          <Card className="p-4">
+            <Overline>{t("collectedTotal")}</Overline>
+            <div className="num mt-1 text-ui font-medium">
+              {formatCurrency(summary.collectedTotal, summaryCurrency, { locale, numerals })}
+            </div>
+          </Card>
+          <Card className="p-4">
+            <Overline>{t("outstandingTotal")}</Overline>
+            <div className="num mt-1 text-ui font-medium">
+              {formatCurrency(summary.outstandingTotal, summaryCurrency, { locale, numerals })}
+            </div>
+          </Card>
+          <Card className="p-4">
+            <Overline>{t("overdueOutstanding")}</Overline>
+            <div className="num mt-1 text-ui font-medium text-danger-900">
+              {formatCurrency(summary.overdueOutstanding, summaryCurrency, { locale, numerals })}
+            </div>
+          </Card>
+          <Card className="p-4">
+            <Overline>{t("retentionTitle")}</Overline>
+            <div className="num mt-1 text-ui font-medium">
+              {summary.retentionCount > 0
+                ? formatCurrency(summary.retentionOutstanding, summaryCurrency, { locale, numerals })
+                : "—"}
+            </div>
+            {summary.retentionCount === 0 ? (
+              <div className="text-caption text-muted-foreground">{t("retentionUnavailable")}</div>
+            ) : null}
+          </Card>
+        </div>
+
+        <InfoBanner tone="info">{t("receivableLimitsNote")}</InfoBanner>
 
         <div className="flex flex-wrap items-end gap-3">
           <div>
@@ -109,6 +225,7 @@ export function ReceivablesView() {
             >
               <option value="">{t("all")}</option>
               <option value="open">{t("open")}</option>
+              <option value="overdue">{t("overdue")}</option>
               <option value="received">{t("received")}</option>
             </Select>
           </div>
@@ -141,6 +258,7 @@ export function ReceivablesView() {
         {markTarget ? (
           <Card className="space-y-3 border-s-4 border-primary p-4">
             <Overline>{t("recordReceipt")}</Overline>
+            <div className="text-caption text-muted-foreground">{t("recordReceiptHint")}</div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field id="recv-mark-date" label={t("receivedDate")}>
                 <Input
@@ -167,14 +285,14 @@ export function ReceivablesView() {
               </Button>
               <Button
                 size="sm"
-                disabled={!markDate || !(Number(markAmount) > 0) || markMutation.isPending}
+                disabled={!markAmountValid || markMutation.isPending}
                 onClick={() => {
                   setActionError(null);
                   markMutation.mutate(
                     {
                       id: markTarget.id,
                       receivedDate: markDate,
-                      receivedAmountBase: Number(markAmount),
+                      receivedAmountBase: markAmountNumber,
                     },
                     {
                       onSuccess: () => {
@@ -205,12 +323,14 @@ export function ReceivablesView() {
         ) : (
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-ui">
+              <table className="w-full min-w-[1100px] border-collapse text-ui">
                 <thead>
                   <tr className="border-b border-border text-start text-caption text-muted-foreground">
-                    <th className="px-3 py-2 text-start font-medium">{t("expectedDate")}</th>
+                    <th className="px-3 py-2 text-start font-medium">{t("expectedCollectionDate")}</th>
                     <th className="px-3 py-2 text-start font-medium">{t("source")}</th>
-                    <th className="px-3 py-2 text-start font-medium">{t("amount")}</th>
+                    <th className="px-3 py-2 text-start font-medium">{t("expectedAmount")}</th>
+                    <th className="px-3 py-2 text-start font-medium">{t("probability")}</th>
+                    <th className="px-3 py-2 text-start font-medium">{t("collectedAmount")}</th>
                     <th className="px-3 py-2 text-start font-medium">{t("outstanding")}</th>
                     <th className="px-3 py-2 text-start font-medium">{t("status")}</th>
                     <th className="px-3 py-2 text-start font-medium">{t("actions")}</th>
@@ -222,11 +342,12 @@ export function ReceivablesView() {
                     const outstanding = Math.max(0, r.amountBase - receivedAmt);
                     const isOverdue = !r.received && r.expectedDate < today;
                     const rowCurrency = r.currency || currency;
+                    const sourceHref = receivableSourceHref(r);
                     return (
                       <tr
                         key={r.id}
-                        onClick={() => setSelected(r)}
-                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${selected?.id === r.id ? "bg-hover" : ""}`}
+                        onClick={() => setSelectedId(r.id)}
+                        className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${selectedId === r.id ? "bg-hover" : ""}`}
                       >
                         <td className="px-3 py-2 text-muted-foreground">
                           <span>{formatDateValue(r.expectedDate, { locale, numerals })}</span>
@@ -236,9 +357,35 @@ export function ReceivablesView() {
                             </Chip>
                           ) : null}
                         </td>
-                        <td className="px-3 py-2">{r.sourceType}</td>
+                        <td className="px-3 py-2">
+                          {sourceHref ? (
+                            <Link
+                              href={sourceHref}
+                              className="text-primary hover:underline"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {sourceLabel(r.sourceType)}
+                            </Link>
+                          ) : (
+                            <span>{sourceLabel(r.sourceType)}</span>
+                          )}
+                          <div className="text-caption text-muted-foreground">{r.sourceId}</div>
+                        </td>
                         <td className="num px-3 py-2">
                           {formatCurrency(r.amountBase, rowCurrency, { locale, numerals })}
+                        </td>
+                        <td className="px-3 py-2 text-muted-foreground">
+                          {formatNumber(r.probabilityPct, { locale, numerals })}% ({r.confidence})
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="num">
+                            {formatCurrency(receivedAmt, rowCurrency, { locale, numerals })}
+                          </div>
+                          {r.receivedDate ? (
+                            <div className="text-caption text-muted-foreground">
+                              {formatDateValue(r.receivedDate, { locale, numerals })}
+                            </div>
+                          ) : null}
                         </td>
                         <td className="num px-3 py-2">
                           {formatCurrency(outstanding, rowCurrency, { locale, numerals })}
@@ -272,17 +419,35 @@ export function ReceivablesView() {
         {selected ? (
           <Card className="space-y-3 border-s-4 border-primary p-4">
             <Overline>{t("detailTitle")}</Overline>
-            <div className="grid gap-3 text-ui sm:grid-cols-4">
+            <div className="grid gap-3 text-ui sm:grid-cols-3 lg:grid-cols-6">
               <div>
-                <span className="block text-caption text-muted-foreground">{t("amount")}</span>
+                <span className="block text-caption text-muted-foreground">{t("expectedAmount")}</span>
                 <span className="num font-medium">
                   {formatCurrency(selected.amountBase, selected.currency || currency, { locale, numerals })}
                 </span>
               </div>
               <div>
-                <span className="block text-caption text-muted-foreground">{t("receivedAmount")}</span>
+                <span className="block text-caption text-muted-foreground">{t("collectedAmount")}</span>
                 <span className="num">
                   {formatCurrency(selected.receivedAmountBase ?? 0, selected.currency || currency, { locale, numerals })}
+                </span>
+              </div>
+              <div>
+                <span className="block text-caption text-muted-foreground">{t("receivedDate")}</span>
+                <span>
+                  {selected.receivedDate
+                    ? formatDateValue(selected.receivedDate, { locale, numerals })
+                    : "—"}
+                </span>
+              </div>
+              <div>
+                <span className="block text-caption text-muted-foreground">{t("outstanding")}</span>
+                <span className="num">
+                  {formatCurrency(
+                    Math.max(0, selected.amountBase - (selected.receivedAmountBase ?? 0)),
+                    selected.currency || currency,
+                    { locale, numerals },
+                  )}
                 </span>
               </div>
               <div>
@@ -293,14 +458,35 @@ export function ReceivablesView() {
               </div>
               <div>
                 <span className="block text-caption text-muted-foreground">{t("source")}</span>
-                <span>{selected.sourceType}</span>
+                <span>{sourceLabel(selected.sourceType)}</span>
+                <div className="text-caption text-muted-foreground">{selected.sourceId}</div>
               </div>
               {selected.notes ? (
-                <div className="sm:col-span-4">
+                <div className="sm:col-span-3 lg:col-span-6">
                   <span className="block text-caption text-muted-foreground">{t("notes")}</span>
                   <span>{selected.notes}</span>
                 </div>
               ) : null}
+            </div>
+            <div className="border-t border-border pt-3">
+              <Overline>{t("collectionHistory")}</Overline>
+              {(historyQuery.data ?? []).length > 0 ? (
+                <ul className="mt-2 space-y-1 text-caption">
+                  {historyQuery.data!.map((h) => (
+                    <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="num">
+                        {formatCurrency(h.amountBase, selected.currency || currency, { locale, numerals })}
+                        {h.notes ? ` — ${h.notes}` : ""}
+                      </span>
+                      <span className="num text-muted-foreground">
+                        {formatDateValue(h.receivedDate, { locale, numerals })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="mt-1 text-caption text-muted-foreground">{t("collectionHistoryEmpty")}</div>
+              )}
             </div>
           </Card>
         ) : null}

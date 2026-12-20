@@ -176,7 +176,7 @@ internal static partial class SolutionInventory
             var projectRefs = doc.Descendants("ProjectReference")
                 .Select(e => e.Attribute("Include")?.Value)
                 .Where(v => !string.IsNullOrWhiteSpace(v))
-                .Select(v => Path.GetFileNameWithoutExtension(v!))
+                .Select(v => Path.GetFileNameWithoutExtension(v!.Replace('\\', '/')))
                 .OrderBy(v => v, StringComparer.Ordinal)
                 .ToArray();
 

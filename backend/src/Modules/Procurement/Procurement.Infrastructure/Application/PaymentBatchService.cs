@@ -7,6 +7,7 @@ using Construction.Procurement.Contracts;
 using Construction.Procurement.Contracts.Events;
 using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Core.Domain.Payments;
+using Construction.Procurement.Core.Domain.PurchaseOrders;
 using Construction.Procurement.Core.Domain.SupplierInvoices;
 using Construction.Cost.Contracts.Periods;
 using Construction.Procurement.Infrastructure.Persistence;
@@ -118,7 +119,8 @@ internal sealed class PaymentBatchService(
             db.PaymentBatches.Add(batch);
             await PublishEventsAsync(batch, actorId, cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            var details = ToDetails(batch);
+            var invoicePurchaseOrders = await GetInvoicePurchaseOrdersAsync(batch, cancellationToken).ConfigureAwait(false);
+            var details = ToDetails(batch, invoicePurchaseOrders);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result.Success(details);
         }
@@ -149,7 +151,9 @@ internal sealed class PaymentBatchService(
             .SingleOrDefaultAsync(candidate => candidate.Id == batchId, cancellationToken)
             .ConfigureAwait(false);
 
-        return batch is null ? Result.Failure<PaymentBatchDetails>(NotFound()) : Result.Success(ToDetails(batch));
+        if (batch is null) return Result.Failure<PaymentBatchDetails>(NotFound());
+        var invoicePurchaseOrders = await GetInvoicePurchaseOrdersAsync(batch, cancellationToken).ConfigureAwait(false);
+        return Result.Success(ToDetails(batch, invoicePurchaseOrders));
     }
 
     public async Task<Result<PaymentBatchBankFile>> ExportBankFileAsync(
@@ -255,8 +259,15 @@ internal sealed class PaymentBatchService(
         var batches = batchIds.Length == 0 ? [] : await Query().AsNoTracking()
             .Where(batch => batchIds.Contains(batch.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var byId = batches.ToDictionary(batch => batch.Id);
+        var allInvoiceIds = batches.SelectMany(b => b.Payments).SelectMany(p => p.Allocations).Select(a => a.InvoiceId).Distinct().ToArray();
+        var invoicePurchaseOrders = allInvoiceIds.Length == 0
+            ? new Dictionary<Guid, Guid>()
+            : await db.SupplierInvoices.AsNoTracking()
+                .Where(invoice => allInvoiceIds.Contains(invoice.Id))
+                .ToDictionaryAsync(invoice => invoice.Id, invoice => invoice.PurchaseOrderId, cancellationToken)
+                .ConfigureAwait(false);
         return Result.Success(new PaymentBatchListPage(
-            batchIds.Select(id => ToDetails(byId[id])).ToArray(), page, pageSize, totalCount));
+            batchIds.Select(id => ToDetails(byId[id], invoicePurchaseOrders)).ToArray(), page, pageSize, totalCount));
     }
 
     public async Task<Result<PaymentBatchDetails>> SubmitAsync(
@@ -303,7 +314,8 @@ internal sealed class PaymentBatchService(
             batch.SubmitForApproval(approval.Value, actorId, clock.UtcNow);
             await PublishEventsAsync(batch, actorId, cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            var details = ToDetails(batch);
+            var invoicePurchaseOrders = await GetInvoicePurchaseOrdersAsync(batch, cancellationToken).ConfigureAwait(false);
+            var details = ToDetails(batch, invoicePurchaseOrders);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result.Success(details);
         }
@@ -381,6 +393,16 @@ internal sealed class PaymentBatchService(
                 {
                     var invoice = invoices[allocation.InvoiceId];
                     PaymentAllocator.Apply(invoice, allocation.CashAmount, actorId, clock.UtcNow);
+                    var order = await db.PurchaseOrders.Include(item => item.Versions).ThenInclude(item => item.Lines)
+                        .SingleOrDefaultAsync(item => item.Id == invoice.PurchaseOrderId, cancellationToken).ConfigureAwait(false);
+                    if (order is not null)
+                    {
+                        var now = clock.UtcNow;
+                        await new PurchaseOrderBalanceUpdater(db)
+                            .ApplyPaymentAsync(order, invoice, allocation.CashAmount, now, cancellationToken).ConfigureAwait(false);
+                        var allSettled = await AllPayableInvoicesSettledAsync(order.Id, invoice, cancellationToken).ConfigureAwait(false);
+                        order.ApplyInvoiceSettlement(allSettled, actorId, now);
+                    }
                 }
 
                 batch.RecordExecution(
@@ -411,8 +433,18 @@ internal sealed class PaymentBatchService(
 
                 foreach (var allocation in payment.Allocations)
                 {
-                    PaymentAllocator.Reverse(
-                        invoices[allocation.InvoiceId], allocation.CashAmount, actorId, clock.UtcNow);
+                    var invoice = invoices[allocation.InvoiceId];
+                    PaymentAllocator.Reverse(invoice, allocation.CashAmount, actorId, clock.UtcNow);
+                    var order = await db.PurchaseOrders.Include(item => item.Versions).ThenInclude(item => item.Lines)
+                        .SingleOrDefaultAsync(item => item.Id == invoice.PurchaseOrderId, cancellationToken).ConfigureAwait(false);
+                    if (order is not null)
+                    {
+                        var now = clock.UtcNow;
+                        await new PurchaseOrderBalanceUpdater(db)
+                            .ApplyPaymentAsync(order, invoice, -allocation.CashAmount, now, cancellationToken).ConfigureAwait(false);
+                        var allSettled = await AllPayableInvoicesSettledAsync(order.Id, invoice, cancellationToken).ConfigureAwait(false);
+                        order.ApplyInvoiceSettlement(allSettled, actorId, now);
+                    }
                 }
 
                 batch.ReverseExecution(paymentId, request?.Reason ?? string.Empty, actorId, clock.UtcNow);
@@ -478,7 +510,8 @@ internal sealed class PaymentBatchService(
             await change(batch).ConfigureAwait(false);
             await PublishEventsAsync(batch, actorId, cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            var details = ToDetails(batch);
+            var invoicePurchaseOrders = await GetInvoicePurchaseOrdersAsync(batch, cancellationToken).ConfigureAwait(false);
+            var details = ToDetails(batch, invoicePurchaseOrders);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result.Success(details);
         }
@@ -643,6 +676,36 @@ internal sealed class PaymentBatchService(
         return result;
     }
 
+    private async Task<bool> AllPayableInvoicesSettledAsync(Guid purchaseOrderId, SupplierInvoice changedInvoice, CancellationToken cancellationToken)
+    {
+        var rows = await db.SupplierInvoices
+            .Where(invoice => invoice.PurchaseOrderId == purchaseOrderId &&
+                (invoice.Status == SupplierInvoiceStatus.Approved || invoice.Status == SupplierInvoiceStatus.Posted))
+            .Select(invoice => new { invoice.Id, invoice.TotalAmount, invoice.AmountPaid })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var balances = rows.ToDictionary(
+            invoice => invoice.Id,
+            invoice => (invoice.TotalAmount, invoice.AmountPaid));
+
+        // Overlay tracked invoices: earlier allocations in this same transaction are not saved yet.
+        foreach (var local in db.SupplierInvoices.Local)
+        {
+            if (local.PurchaseOrderId != purchaseOrderId)
+                continue;
+            if (local.Status is SupplierInvoiceStatus.Approved or SupplierInvoiceStatus.Posted)
+                balances[local.Id] = (local.TotalAmount, local.AmountPaid);
+            else
+                balances.Remove(local.Id);
+        }
+
+        if (changedInvoice.Status is SupplierInvoiceStatus.Approved or SupplierInvoiceStatus.Posted)
+            balances[changedInvoice.Id] = (changedInvoice.TotalAmount, changedInvoice.AmountPaid);
+        else
+            balances.Remove(changedInvoice.Id);
+
+        return PurchaseOrder.AreAllInvoicesSettled(balances.Values);
+    }
+
     private async Task LockInvoicesAsync(Payment payment, CancellationToken cancellationToken)
     {
         var tenantId = tenantContext.Current.Value;
@@ -737,7 +800,17 @@ internal sealed class PaymentBatchService(
         .Include(batch => batch.Payments)
         .ThenInclude(payment => payment.Allocations);
 
-    private static PaymentBatchDetails ToDetails(PaymentBatch batch) => new(
+    private async Task<IReadOnlyDictionary<Guid, Guid>> GetInvoicePurchaseOrdersAsync(PaymentBatch batch, CancellationToken cancellationToken)
+    {
+        var invoiceIds = batch.Payments.SelectMany(payment => payment.Allocations).Select(allocation => allocation.InvoiceId).Distinct().ToArray();
+        if (invoiceIds.Length == 0) return new Dictionary<Guid, Guid>();
+        return await db.SupplierInvoices.AsNoTracking()
+            .Where(invoice => invoiceIds.Contains(invoice.Id))
+            .ToDictionaryAsync(invoice => invoice.Id, invoice => invoice.PurchaseOrderId, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static PaymentBatchDetails ToDetails(PaymentBatch batch, IReadOnlyDictionary<Guid, Guid> invoicePurchaseOrders) => new(
         batch.Id,
         batch.BatchNumber,
         batch.ProjectId,
@@ -774,6 +847,7 @@ internal sealed class PaymentBatchService(
                     .OrderBy(allocation => allocation.InvoiceId)
                     .Select(allocation => new PaymentAllocationDetails(
                         allocation.InvoiceId,
+                        invoicePurchaseOrders.TryGetValue(allocation.InvoiceId, out var poId) ? poId : null,
                         allocation.CashAmount,
                         allocation.PaidExVatAmount,
                         allocation.SettledFraction,

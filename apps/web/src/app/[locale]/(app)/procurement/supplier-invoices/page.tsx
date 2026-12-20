@@ -9,10 +9,19 @@ export const metadata: Metadata = { title: "Supplier Invoices" };
 
 export default async function SupplierInvoicesPage() {
   const t = await getTranslations("procurementHome");
+  const nav = await getTranslations("nav");
   return (
     <>
       <ProcurementNav />
-      <PageHeader title={t("supplierInvoicesTitle")} subtitle={t("supplierInvoicesSubtitle")} />
+      <PageHeader
+        title={t("supplierInvoicesTitle")}
+        subtitle={t("supplierInvoicesSubtitle")}
+        breadcrumbs={[
+          { label: nav("home"), href: "/dashboard" },
+          { label: nav("procurement"), href: "/procurement" },
+          { label: t("supplierInvoicesTitle") },
+        ]}
+      />
       <SupplierInvoicesList />
     </>
   );

@@ -44,4 +44,29 @@ public sealed class WorkPackageReadModel : ITenantScopedEntity
         ProgressMethod = payload.ProgressMethod;
         IsTimeRelated = payload.IsTimeRelated;
     }
+
+    public void Apply(WorkPackageUpdatedV1 payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        if (payload.WorkPackageId == Guid.Empty)
+            throw new InvalidOperationException("A Core work-package update must include its work package id.");
+
+        if (payload.ProjectId != Guid.Empty)
+            ProjectId = payload.ProjectId;
+        if (!string.IsNullOrWhiteSpace(payload.Status))
+            Status = payload.Status;
+        if (!string.IsNullOrWhiteSpace(payload.NameAr))
+            NameAr = payload.NameAr;
+    }
+
+    public void Apply(WorkPackageArchivedV1 payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        if (payload.WorkPackageId == Guid.Empty)
+            throw new InvalidOperationException("A Core work-package archive event must include its work package id.");
+
+        if (!string.IsNullOrWhiteSpace(payload.Code))
+            Code = payload.Code;
+        Status = "archived";
+    }
 }

@@ -126,6 +126,8 @@ public static class PlanningErrorCodes
             ["planning.progress_rollup_invalid"] = ("The progress roll-up inputs are invalid.", "بيانات تجميع التقدم غير صالحة."),
             ["planning.mixed_units_weight"] = ("Activities weighted by quantity must have the same unit.", "الأنشطة الموزونة بالكمية لازم تكون بنفس الوحدة."),
             ["planning.entry_not_verifiable"] = ("The progress entry cannot be verified in its current state.", "لا يمكن التحقق من تسجيل التقدم في حالته الحالية."),
+            ["planning.progress_entry_superseded"] = ("The progress entry was already replaced by a correction.", "تم استبدال تسجيل التقدم بالفعل بتصحيح."),
+            ["planning.schedule_import_invalid"] = ("The schedule CSV is invalid. Check the headers, dates and references.", "ملف CSV للجدول الزمني غير صالح. تحقق من العناوين والتواريخ والمراجع."),
             ["planning.self_verify_not_allowed"] = ("The author cannot verify their own entry.", "لا يمكن لصاحب التسجيل التحقق من تسجيله."),
             ["planning.stage_weights_invalid"] = ("Stage weights or values are invalid.", "أوزان المراحل أو قيمها غير صالحة."),
             ["planning.stage_configuration_frozen"] = ("Stages cannot change after progress has been recorded.", "لا يمكن تغيير المراحل بعد تسجيل التقدم."),
@@ -137,7 +139,11 @@ public static class PlanningErrorCodes
             ["planning.site_request_line_invalid"] = ("A site request line is invalid.", "أحد بنود طلب الموقع غير صالح."),
             ["planning.site_request_wrong_state"] = ("The request action is not allowed in its current state.", "إجراء الطلب غير مسموح في حالته الحالية."),
             ["planning.site_request_self_confirm"] = ("The requester cannot confirm their own request.", "لا يمكن لصاحب الطلب تأكيد طلبه."),
-            ["planning.site_request_all_lines_rejected"] = ("A confirmation must retain at least one positive line.", "يجب أن يتضمن التأكيد بنداً واحداً بكميّة موجبة على الأقل.")
+            ["planning.site_request_all_lines_rejected"] = ("A confirmation must retain at least one positive line.", "يجب أن يتضمن التأكيد بنداً واحداً بكميّة موجبة على الأقل."),
+            ["planning.site_request_over_budget_ack_required"] = ("The request exceeds the available budget and requires acknowledgement.", "الطلب يتجاوز الميزانية المتاحة ويتطلب إقراراً."),
+            ["planning.settings_invalid"] = ("The planning settings are invalid.", "إعدادات التخطيط غير صالحة."),
+            ["planning.settings_time_zone_invalid"] = ("The time zone is not recognized.", "المنطقة الزمنية غير معروفة."),
+            ["planning.settings_lock_hour_invalid"] = ("The lock hour must be between 0 and 23.", "ساعة القفل يجب أن تكون بين 0 و23.")
         };
 
     public static string English(string code) => Messages.TryGetValue(code, out var message) ? message.En : code;

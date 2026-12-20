@@ -11,4 +11,6 @@ public interface IDailyReportService
     Task<Result<DailyReportDto>> EditAsync(Guid actorId, Guid id, uint? version, EditDailyReportRequest request, CancellationToken ct = default);
     Task<Result<DailyReportDto>> SubmitAsync(Guid actorId, Guid id, uint? version, CancellationToken ct = default);
     Task<Result<DailyReportDto>> ReviewAsync(Guid actorId, Guid id, uint? version, bool returned, string? note, CancellationToken ct = default);
+    Task<Result<DailyReportDto>> ReopenAsync(Guid actorId, Guid id, uint? version, string? note, CancellationToken ct = default);
+    Task<int> LockDueReportsAsync(CancellationToken ct = default);
 }

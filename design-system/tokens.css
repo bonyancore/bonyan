@@ -1,0 +1,19 @@
+:root {
+  --cc-sidebar: #0B192C;
+  --cc-accent: #E6CA6A;
+  --cc-accent-strong: #FFD700;
+  --cc-bg: #F4F4F4;
+  --cc-bg-alt: #FAF9F5;
+  --cc-surface: #FFFFFF;
+  --cc-border: #E5E5E5;
+  --cc-text: #1A1A1A;
+  --cc-text-muted: #666666;
+  --cc-success: #22C55E;
+  --cc-warning: #DA9B6C;
+  --cc-danger: #EA3533;
+  --cc-info: #0B192C;
+  --cc-radius-sm: 6px;
+  --cc-radius-md: 8px;
+  --cc-radius-lg: 12px;
+  --cc-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}

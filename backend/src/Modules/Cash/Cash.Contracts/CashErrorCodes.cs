@@ -20,6 +20,8 @@ public static class CashErrorCodes
     public const string InvalidOpeningBalanceDate = "cash.invalid_opening_balance_date";
     public const string InvalidPagination       = "cash.invalid_pagination";
     public const string DuplicateSource         = "cash.duplicate_source";
+    public const string InvalidReceiptAmount    = "cash.invalid_receipt_amount";
+    public const string ReceiptExceedsOutstanding = "cash.receipt_exceeds_outstanding";
 
     public static string English(string code) => code switch
     {
@@ -40,6 +42,8 @@ public static class CashErrorCodes
         InvalidOpeningBalanceDate => "Opening balance date must be valid and not in the future.",
         InvalidPagination         => "pageSize must be 1–100 and both cursors supplied together.",
         DuplicateSource           => "A cash entry for this source already exists.",
+        InvalidReceiptAmount      => "Receipt amount must be positive.",
+        ReceiptExceedsOutstanding => "Receipt amount cannot exceed the outstanding receivable amount.",
         _                         => code
     };
 }

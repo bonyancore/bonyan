@@ -29,6 +29,7 @@ public sealed class ProgressEntry : ITenantScopedEntity, IAuditableEntity, IConc
     public Guid EnteredBy { get; private set; }
     public Guid? VerifiedBy { get; private set; }
     public string? Reason { get; private set; }
+    public Guid? SupersedesProgressRecordId { get; private set; }
     public int Version { get; private set; }
     public string StageLinesJson { get; private set; } = "[]";
     public IReadOnlyCollection<StageProgress> StageLines =>
@@ -43,7 +44,8 @@ public sealed class ProgressEntry : ITenantScopedEntity, IAuditableEntity, IConc
         Guid id, TenantId tenantId, Guid projectId, Guid workPackageId, Guid activityId, Guid? zoneId,
         DateOnly entryDate, DateOnly today, Guid actorId, decimal quantityDone, string unitCode,
         string activityUnitCode, decimal plannedQuantity, decimal previousCumulativeQuantity,
-        string entryNo, bool allowOver100 = false)
+        string entryNo, bool allowOver100 = false, Guid? supersedesProgressRecordId = null,
+        string? reason = null)
     {
         ValidateIdentity(id, tenantId, projectId, workPackageId, activityId, actorId, entryDate, today);
         if (quantityDone <= 0 || quantityDone > 99_999_999_999_999.9999m || decimal.Round(quantityDone, 4) != quantityDone ||
@@ -57,23 +59,26 @@ public sealed class ProgressEntry : ITenantScopedEntity, IAuditableEntity, IConc
         if (!allowOver100 && cumulative > plannedQuantity)
             throw new DomainRuleViolation("planning.progress_over_100");
         var entry = New(id, tenantId, projectId, workPackageId, activityId, zoneId, entryDate, actorId,
-            "quantity", quantityDone, unitCode, Percentage(cumulative, plannedQuantity), entryNo);
+            "quantity", quantityDone, unitCode, Percentage(cumulative, plannedQuantity), entryNo,
+            supersedesProgressRecordId, reason);
         entry.CumulativeQuantity = cumulative;
         return entry;
     }
 
     public static ProgressEntry CreateMilestone(
         Guid id, TenantId tenantId, Guid projectId, Guid workPackageId, Guid activityId, Guid? zoneId,
-        DateOnly entryDate, DateOnly today, Guid actorId, bool completed, string entryNo)
+        DateOnly entryDate, DateOnly today, Guid actorId, bool completed, string entryNo,
+        Guid? supersedesProgressRecordId = null, string? reason = null)
     {
         ValidateIdentity(id, tenantId, projectId, workPackageId, activityId, actorId, entryDate, today);
         return New(id, tenantId, projectId, workPackageId, activityId, zoneId, entryDate, actorId,
-            "milestone", null, null, completed ? 100m : 0m, entryNo);
+            "milestone", null, null, completed ? 100m : 0m, entryNo, supersedesProgressRecordId, reason);
     }
 
     public static ProgressEntry CreateStage(
         Guid id, TenantId tenantId, Guid projectId, Guid workPackageId, Guid activityId, Guid? zoneId,
-        DateOnly entryDate, DateOnly today, Guid actorId, IReadOnlyCollection<StageProgress> stages, string entryNo)
+        DateOnly entryDate, DateOnly today, Guid actorId, IReadOnlyCollection<StageProgress> stages,
+        string entryNo, Guid? supersedesProgressRecordId = null, string? reason = null)
     {
         ValidateIdentity(id, tenantId, projectId, workPackageId, activityId, actorId, entryDate, today);
         if (stages is null || stages.Count == 0 || stages.Any(s => s.StageId == Guid.Empty ||
@@ -85,9 +90,19 @@ public sealed class ProgressEntry : ITenantScopedEntity, IAuditableEntity, IConc
         var percentage = decimal.Round(stages.Sum(s => s.WeightPct * s.PctDone / 100m),
             4, MidpointRounding.AwayFromZero);
         var entry = New(id, tenantId, projectId, workPackageId, activityId, zoneId, entryDate, actorId,
-            "stage", null, null, percentage, entryNo);
+            "stage", null, null, percentage, entryNo, supersedesProgressRecordId, reason);
         entry.StageLinesJson = JsonSerializer.Serialize(stages);
         return entry;
+    }
+
+    /// <summary>Marks this entry as replaced by a correction. The replacement keeps the audit link.</summary>
+    public void Supersede(Guid replacementId)
+    {
+        if (replacementId == Guid.Empty)
+            throw new DomainRuleViolation("planning.progress_entry_invalid");
+        if (Status == "superseded")
+            throw new DomainRuleViolation("planning.progress_entry_superseded");
+        Status = "superseded";
     }
 
     public void Verify(Guid actorId, decimal? verifiedQuantity, decimal? verifiedPercentage)
@@ -133,15 +148,22 @@ public sealed class ProgressEntry : ITenantScopedEntity, IAuditableEntity, IConc
 
     private static ProgressEntry New(Guid id, TenantId tenantId, Guid projectId, Guid workPackageId,
         Guid activityId, Guid? zoneId, DateOnly entryDate, Guid actorId, string method,
-        decimal? quantity, string? unit, decimal percentage, string entryNo)
+        decimal? quantity, string? unit, decimal percentage, string entryNo,
+        Guid? supersedesProgressRecordId = null, string? reason = null)
     {
         if (string.IsNullOrWhiteSpace(entryNo)) throw new DomainRuleViolation("planning.progress_entry_invalid");
+        if (supersedesProgressRecordId == Guid.Empty) throw new DomainRuleViolation("planning.progress_entry_invalid");
+        if (supersedesProgressRecordId is not null && string.IsNullOrWhiteSpace(reason))
+            throw new DomainRuleViolation("planning.reason_required");
+        if (supersedesProgressRecordId == id) throw new DomainRuleViolation("planning.progress_entry_invalid");
         return new ProgressEntry
         {
             Id = id, EntryNo = entryNo.Trim(), TenantId = tenantId, ProjectId = projectId, WorkPackageId = workPackageId,
             ActivityId = activityId, ZoneId = zoneId, EntryDate = entryDate, EnteredBy = actorId,
             Method = method, QuantityDone = quantity, UnitCode = unit, ReportedPct = percentage,
-            Status = "entered", Version = 1
+            Status = "entered", Version = 1,
+            SupersedesProgressRecordId = supersedesProgressRecordId,
+            Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()
         };
     }
 }

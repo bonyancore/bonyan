@@ -17,6 +17,19 @@ public sealed record ContractSummaryDto(
     DateTimeOffset CreatedAt,
     uint RowVersion);
 
+public sealed record RetentionReleaseRuleInput(
+    string Stage,
+    decimal ReleasePctOfHeld,
+    bool RequiresNoOpenCriticalPunch = true,
+    int? DlpMonthsAfter = null);
+
+public sealed record ContractRetentionReleaseRuleDto(
+    Guid Id,
+    string Stage,
+    decimal ReleasePctOfHeld,
+    bool RequiresNoOpenCriticalPunch,
+    int? DlpMonthsAfter);
+
 public sealed record ContractVersionDto(
     Guid Id,
     Guid ContractId,
@@ -44,7 +57,9 @@ public sealed record ContractVersionDto(
     DateTimeOffset? SignedAt,
     Guid? SignedBy,
     string? TermsJson,
-    uint RowVersion);
+    uint RowVersion,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<ContractRetentionReleaseRuleDto>? RetentionReleaseRules = null);
 
 public sealed record ContractDetailDto(
     Guid Id,
@@ -68,6 +83,9 @@ public sealed record ContractDetailDto(
 
 public sealed record CreateContractVersionTermsRequest
 {
+    [JsonConstructor]
+    public CreateContractVersionTermsRequest() { }
+
     public CreateContractVersionTermsRequest(
         decimal ContractValue,
         DateOnly StartDate,
@@ -85,7 +103,8 @@ public sealed record CreateContractVersionTermsRequest
         decimal? LatePenaltyPctPerWeek = null,
         decimal? LatePenaltyCapPct = null,
         decimal VoCumulativeAlertPct = 10m,
-        string? TermsJson = null)
+        string? TermsJson = null,
+        IReadOnlyList<RetentionReleaseRuleInput>? RetentionReleaseRules = null)
     {
         this.ContractValue = ContractValue;
         this.StartDate = StartDate;
@@ -104,25 +123,27 @@ public sealed record CreateContractVersionTermsRequest
         this.LatePenaltyCapPct = LatePenaltyCapPct;
         this.VoCumulativeAlertPct = VoCumulativeAlertPct;
         this.TermsJson = TermsJson;
+        this.RetentionReleaseRules = RetentionReleaseRules;
     }
 
     public decimal ContractValue { get; init; }
     public DateOnly StartDate { get; init; }
     public DateOnly CompletionDate { get; init; }
-    public int DefectsLiabilityMonths { get; init; }
-    public int PaymentTermsDays { get; init; }
+    public int DefectsLiabilityMonths { get; init; } = 12;
+    public int PaymentTermsDays { get; init; } = 30;
     public int? ApplicationCycleDay { get; init; }
     public decimal AdvancePct { get; init; }
-    public decimal AdvanceRecoveryPct { get; init; }
-    public decimal RetentionPct { get; init; }
+    public decimal AdvanceRecoveryPct { get; init; } = 10m;
+    public decimal RetentionPct { get; init; } = 5m;
     public decimal? RetentionCapPct { get; init; }
     public Guid VatTaxCodeId { get; init; }
-    public decimal VatRatePct { get; init; }
+    public decimal VatRatePct { get; init; } = 14m;
     public int CertificateRoundingScale { get; init; }
     public decimal? LatePenaltyPctPerWeek { get; init; }
     public decimal? LatePenaltyCapPct { get; init; }
-    public decimal VoCumulativeAlertPct { get; init; }
+    public decimal VoCumulativeAlertPct { get; init; } = 10m;
     public string? TermsJson { get; init; }
+    public IReadOnlyList<RetentionReleaseRuleInput>? RetentionReleaseRules { get; init; }
 }
 
 public sealed record CreateContractRequest(
@@ -155,7 +176,8 @@ public sealed record UpdateContractVersionRequest(
     decimal? LatePenaltyPctPerWeek,
     decimal? LatePenaltyCapPct,
     decimal VoCumulativeAlertPct,
-    string? TermsJson = null);
+    string? TermsJson = null,
+    IReadOnlyList<RetentionReleaseRuleInput>? RetentionReleaseRules = null);
 
 public sealed record SignContractRequest(
     DateOnly SignedDate,

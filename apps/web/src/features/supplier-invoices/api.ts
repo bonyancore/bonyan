@@ -1,4 +1,4 @@
-import { openapiRequest } from "@/lib/api/openapi";
+import { openapiRequest, type RequestBodyFor } from "@/lib/api/openapi";
 
 export interface SupplierInvoiceSummary {
   id: string;
@@ -63,6 +63,7 @@ export interface SupplierInvoiceDetail {
   status: string;
   disputeReason: string | null;
   holdReason: string | null;
+  approvalInstanceId: string | null;
   rowVersion: number;
   lines: SupplierInvoiceLineDetail[];
 }
@@ -114,6 +115,8 @@ export async function createSupplierInvoice(body: {
       invoiceDate: body.invoiceDate,
       currency: body.currency,
       deductionAmount: body.deductionAmount,
+      withholdingRatePct: 0,
+      stampAmount: 0,
       comment: body.comment ?? null,
       printedGrossAmount: body.printedGrossAmount ?? null,
       lines: body.lines.map((l) => ({
@@ -186,6 +189,22 @@ export async function cancelSupplierInvoice(id: string, reason: string): Promise
 export async function rematchSupplierInvoice(id: string): Promise<SupplierInvoiceSummary> {
   const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/rematch", "post", {
     pathParams: { id },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
+export type UpdateSupplierInvoiceRequestBody = RequestBodyFor<
+  "/api/v1/procurement/supplier-invoices/{id}",
+  "patch"
+>;
+
+export async function updateSupplierInvoice(
+  id: string,
+  body: UpdateSupplierInvoiceRequestBody,
+): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}", "patch", {
+    pathParams: { id },
+    body,
   });
   return res.data as unknown as SupplierInvoiceSummary;
 }

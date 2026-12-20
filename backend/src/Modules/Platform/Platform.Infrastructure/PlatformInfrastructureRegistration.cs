@@ -184,16 +184,43 @@ public static class PlatformInfrastructureRegistration
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
         services.AddScoped<IPendingApprovalQuery>(
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
+        services.AddScoped<Construction.Platform.Contracts.IPortfolioPlatformQuery, Portfolio.PortfolioPlatformQuery>();
         services.AddScoped<IApprovalTrendQuery>(
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
         services.AddScoped<IProcurementPlatformGateway, Approvals.ProcurementPlatformGateway>();
         services.AddScoped<ICorePlatformGateway, Core.CorePlatformGateway>();
         services.AddScoped<ICostBudgetPlatformGateway, Cost.CostPlatformGateway>();
         services.AddScoped<IPlanningNumberGateway, Planning.PlanningNumberGateway>();
-        // PLT-207: fail-closed provider-neutral adapters. Program.cs swaps the in-memory storage and
-        // fake access checker only in Development.
-        services.TryAddSingleton<Construction.Platform.Core.Application.Files.IObjectStorage,
-            Construction.Platform.Infrastructure.Files.UnavailableObjectStorage>();
+        // PLT-207: fail-closed provider-neutral adapters. When UploadThing credentials are configured
+        // (Files:UploadThing:Token or ApiKey+AppId), register UploadThingObjectStorage. Program.cs swaps
+        // the in-memory storage and fake access checker only in Development.
+        services.AddOptions<Files.UploadThingOptions>()
+            .Bind(config.GetSection(Files.UploadThingOptions.SectionName));
+        services.AddHttpClient(Files.UploadThingObjectStorage.HttpClientName);
+        var uploadThingOptions = config.GetSection(Files.UploadThingOptions.SectionName).Get<Files.UploadThingOptions>()
+            ?? new Files.UploadThingOptions();
+        if (string.IsNullOrWhiteSpace(uploadThingOptions.Token))
+        {
+            uploadThingOptions.Token = config["UPLOADTHING_TOKEN"];
+        }
+
+        if (uploadThingOptions.IsConfigured)
+        {
+            services.PostConfigure<Files.UploadThingOptions>(opt =>
+            {
+                if (string.IsNullOrWhiteSpace(opt.Token))
+                {
+                    opt.Token = config["UPLOADTHING_TOKEN"];
+                }
+            });
+            services.TryAddSingleton<Construction.Platform.Core.Application.Files.IObjectStorage,
+                Construction.Platform.Infrastructure.Files.UploadThingObjectStorage>();
+        }
+        else
+        {
+            services.TryAddSingleton<Construction.Platform.Core.Application.Files.IObjectStorage,
+                Construction.Platform.Infrastructure.Files.UnavailableObjectStorage>();
+        }
         services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileScanner,
             Construction.Platform.Infrastructure.Files.UnavailableFileScanner>();
         services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileAccessChecker,
@@ -209,6 +236,8 @@ public static class PlatformInfrastructureRegistration
             .ValidateOnStart();
         services.AddScoped<Construction.Platform.Core.Application.Files.IFileService,
             Construction.Platform.Infrastructure.Files.PostgresFileService>();
+        services.AddScoped<Construction.Platform.Contracts.IRecordFileQuery,
+            Construction.Platform.Infrastructure.Files.RecordFileQuery>();
         services.AddScoped<Construction.Platform.Contracts.IFileEvidenceGateway,
             Construction.Platform.Infrastructure.Files.FileEvidenceGateway>();
 
@@ -280,6 +309,8 @@ public static class PlatformInfrastructureRegistration
             Contracts.ContractsNumberGateway>();
         services.AddScoped<Construction.Platform.Contracts.IContractsPlatformGateway,
             Contracts.ContractsPlatformGateway>();
+        services.AddSingleton<Construction.Platform.Contracts.IContractsNotificationGateway,
+            Contracts.ContractsNotificationGateway>();
         services.AddScoped<Construction.Platform.Contracts.Identity.IProjectVisibilityService,
             Identity.ProjectVisibilityService>();
 

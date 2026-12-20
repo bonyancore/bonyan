@@ -11,6 +11,7 @@ public static class ReportingErrorCodes
     public const string RuleNotFound = "reporting.rule_not_found";
     public const string ThresholdInvalid = "reporting.threshold_invalid";
     public const string GroupByInvalid = "reporting.group_by_invalid";
+    public const string PortfolioFilterInvalid = "reporting.portfolio_filter_invalid";
 
     private static readonly Dictionary<string, (string En, string Ar)> Messages = new(StringComparer.Ordinal)
     {
@@ -22,7 +23,8 @@ public static class ReportingErrorCodes
         [SnoozeTooLong] = ("Snooze period too long.", "مدة التأجيل أطول من المسموح."),
         [RuleNotFound] = ("The rule was not found.", "القاعدة غير موجودة."),
         [ThresholdInvalid] = ("Invalid threshold value.", "قيمة الحد غير صحيحة."),
-        [GroupByInvalid] = ("Group-by must be approver, recordType or project.", "يجب التجميع حسب المعتمد أو نوع السجل أو المشروع.")
+        [GroupByInvalid] = ("Group-by must be approver, recordType or project.", "يجب التجميع حسب المعتمد أو نوع السجل أو المشروع."),
+        [PortfolioFilterInvalid] = ("One or more portfolio filters are invalid.", "أحد عوامل تصفية المحفظة غير صالح.")
     };
 
     public static string English(string code) => Messages.TryGetValue(code, out var message) ? message.En : code;

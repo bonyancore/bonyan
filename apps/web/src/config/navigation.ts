@@ -8,32 +8,63 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  FileText,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionCode } from "@/features/authorization";
 
-export const sections = ["procurement", "money", "quality", "projects"] as const;
+export const sections = ["procurement", "money", "documents", "projects"] as const;
 
 export type Section = (typeof sections)[number];
 
 export const isSection = (value: string): value is Section => sections.includes(value as Section);
 
+export type NavGroup =
+  | "command"
+  | "work"
+  | "projects"
+  | "site"
+  | "procurement"
+  | "commercial"
+  | "control"
+  | "admin";
+
 export interface NavItemConfig {
-  key: "home" | "tasks" | "procurement" | "site" | "money" | "quality" | "projects" | "reporting" | "system";
+  key: "home" | "tasks" | "procurement" | "site" | "money" | "documents" | "contracts" | "projects" | "reporting" | "portfolio" | "system";
   href: string;
   icon: typeof House;
   moduleCode?: string;
+  group: NavGroup;
+  /** Permission(s); item is hidden unless the user has at least one. */
+  permission?: PermissionCode | readonly PermissionCode[];
+  /** Hide from navigation while keeping the route reachable. */
+  hidden?: boolean;
 }
 
 export const navItems: readonly NavItemConfig[] = [
-  { key: "home", href: "/dashboard", icon: House },
-  { key: "tasks", href: "/tasks", icon: ListChecks },
-  { key: "procurement", href: "/procurement", icon: ShoppingBag, moduleCode: "procurement" },
-  { key: "site", href: "/site", icon: HardHat, moduleCode: "planning" },
-  { key: "money", href: "/money", icon: Banknote, moduleCode: "cost" },
-  { key: "quality", href: "/quality", icon: ShieldCheck, moduleCode: "quality" },
-  { key: "reporting", href: "/reporting/exceptions", icon: BarChart3, moduleCode: "reporting" },
-  { key: "projects", href: "/projects", icon: LayoutGrid },
-  { key: "system", href: "/system", icon: Settings },
+  { key: "home", href: "/dashboard", icon: House, group: "command" },
+  { key: "portfolio", href: "/portfolio", icon: BarChart3, moduleCode: "reporting", group: "command" },
+  { key: "tasks", href: "/tasks", icon: ListChecks, group: "work", hidden: true },
+  { key: "procurement", href: "/procurement", icon: ShoppingBag, moduleCode: "procurement", group: "procurement" },
+  { key: "site", href: "/site", icon: HardHat, moduleCode: "planning", group: "site" },
+  { key: "money", href: "/money", icon: Banknote, moduleCode: "cost", group: "commercial" },
+  { key: "documents", href: "/documents", icon: ShieldCheck, moduleCode: "docs", group: "commercial" },
+  { key: "contracts", href: "/contracts", icon: FileText, moduleCode: "contracts", group: "commercial", permission: PERMISSIONS.CONTRACTS_CONTRACT_VIEW },
+  { key: "reporting", href: "/reporting/exceptions", icon: BarChart3, moduleCode: "reporting", group: "control" },
+  { key: "projects", href: "/projects", icon: LayoutGrid, group: "projects" },
+  {
+    key: "system",
+    href: "/system",
+    icon: Settings,
+    group: "admin",
+    permission: [
+      PERMISSIONS.USER_VIEW,
+      PERMISSIONS.ROLE_VIEW,
+      PERMISSIONS.AUDIT_VIEW,
+      PERMISSIONS.APPROVAL_POLICY_VIEW,
+      PERMISSIONS.APPROVAL_DECIDE,
+      PERMISSIONS.APPROVAL_VIEW_ALL,
+    ],
+  },
 ];
 
 export interface SystemTabConfig {

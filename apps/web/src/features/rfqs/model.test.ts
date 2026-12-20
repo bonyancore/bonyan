@@ -85,6 +85,8 @@ describe("rfqs/model", () => {
             fxRate: 1,
             receivedOn: "2026-12-16",
             validUntil: null,
+            creditDays: 0,
+            advancePct: 0,
             isLate: false,
             lines: [],
           },

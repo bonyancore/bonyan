@@ -7,6 +7,7 @@ export interface Receivable {
   sourceType: string;
   sourceId: string;
   sourceVersion: number;
+  sourceParentId?: string | null;
   expectedDate: string;
   amountBase: number;
   currency: string;
@@ -48,12 +49,39 @@ export function listReceivables(params: { projectId?: string; receivedOnly?: boo
   });
 }
 
-export function markReceivableReceived(id: string, receivedDate: string, receivedAmountBase: number, signal?: AbortSignal) {
+export function markReceivableReceived(
+  id: string,
+  receivedDate: string,
+  receivedAmountBase: number,
+  notes?: string,
+  signal?: AbortSignal,
+) {
   return openapiRequest("/api/v1/cash/receivables/{id}/mark-received", "patch", {
     pathParams: { id },
-    body: { receivedDate, receivedAmountBase } as never,
+    body: { receivedDate, receivedAmountBase, notes } as never,
     signal,
   });
+}
+
+export interface ReceivableReceipt {
+  id: string;
+  receivableId: string;
+  receivedDate: string;
+  amountBase: number;
+  actorId: string;
+  notes: string | null;
+  occurredAt: string;
+}
+
+export async function listReceivableHistory(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ReceivableReceipt[]> {
+  const res = await apiRequest<ReceivableReceipt[]>(
+    `/api/v1/cash/receivables/${id}/history`,
+    { signal },
+  );
+  return res.data ?? [];
 }
 
 export interface ForecastInflowSource {

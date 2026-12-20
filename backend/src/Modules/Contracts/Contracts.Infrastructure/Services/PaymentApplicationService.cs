@@ -2,6 +2,7 @@ using Construction.Contracts.Contracts;
 using Construction.Contracts.Contracts.Dtos;
 using Construction.Contracts.Core.Application;
 using Construction.Contracts.Core.Domain;
+using Construction.Contracts.Core.Domain.Calculation;
 using Construction.Contracts.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
@@ -75,6 +76,7 @@ public sealed class PaymentApplicationService(
         }
 
         var items = await query
+            .Include(a => a.Certificate)
             .OrderByDescending(a => a.PeriodNo)
             .ThenByDescending(a => a.RevisionNo)
             .ToListAsync(ct)
@@ -216,8 +218,14 @@ public sealed class PaymentApplicationService(
             }
         }
 
+        var retentionEntries = await db.RetentionLedgerEntries
+            .AsNoTracking()
+            .Where(e => e.ContractId == contractId)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
         var (advanceOutstanding, retentionHeld, previousCertifiedGross) =
-            ComputeContractBalances(terms, existingApps);
+            ComputeContractBalances(terms, existingApps, retentionEntries);
 
         var pairsResult = BuildLinePairs(sheet, contract.BoqItems);
         if (pairsResult.IsFailure)
@@ -276,7 +284,26 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(lockRes.Error);
         }
 
+        db.MeasurementSheetRevisions.Add(MeasurementSheetRevision.Create(
+            tenantContext.Current,
+            sheet.Id,
+            "locked",
+            actorId,
+            now,
+            MeasurementStatus.Verified.ToDbString(),
+            MeasurementStatus.Locked.ToDbString(),
+            $"{{\"applicationId\":\"{appId}\"}}"));
+
         db.PaymentApplications.Add(createResult.Value);
+        db.PaymentApplicationHistories.Add(PaymentApplicationHistory.Create(
+            tenantContext.Current,
+            appId,
+            "created",
+            actorId,
+            now,
+            null,
+            ApplicationStatus.Draft.ToDbString(),
+            null));
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         if (tx is not null)
         {
@@ -464,6 +491,7 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(ProjectAccessDeniedError());
         }
 
+        var previousStatus = app.Status.ToDbString();
         var res = app.RequestReview(actorId, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
@@ -495,6 +523,15 @@ public sealed class PaymentApplicationService(
         }
 
         app.AttachApprovalInstance(approval.Value);
+        db.PaymentApplicationHistories.Add(PaymentApplicationHistory.Create(
+            tenantContext.Current,
+            applicationId,
+            "review_requested",
+            actorId,
+            timeProvider.GetUtcNow(),
+            previousStatus,
+            app.Status.ToDbString(),
+            null));
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         if (tx is not null)
         {
@@ -555,11 +592,22 @@ public sealed class PaymentApplicationService(
             }
         }
 
+        var previousStatus = app.Status.ToDbString();
         var res = app.ApproveReview(actorId, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
             return Result.Failure<PaymentApplicationDetailDto>(res.Error);
         }
+
+        db.PaymentApplicationHistories.Add(PaymentApplicationHistory.Create(
+            tenantContext.Current,
+            applicationId,
+            "review_approved",
+            actorId,
+            timeProvider.GetUtcNow(),
+            previousStatus,
+            app.Status.ToDbString(),
+            request?.Comment));
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return Result.Success(app.ToDetailDto(includeAmounts));
@@ -609,11 +657,22 @@ public sealed class PaymentApplicationService(
             }
         }
 
+        var previousStatus = app.Status.ToDbString();
         var res = app.RejectReview(actorId, request?.Comment, timeProvider.GetUtcNow());
         if (res.IsFailure)
         {
             return Result.Failure<PaymentApplicationDetailDto>(res.Error);
         }
+
+        db.PaymentApplicationHistories.Add(PaymentApplicationHistory.Create(
+            tenantContext.Current,
+            applicationId,
+            "review_rejected",
+            actorId,
+            timeProvider.GetUtcNow(),
+            previousStatus,
+            app.Status.ToDbString(),
+            request?.Comment));
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return Result.Success(app.ToDetailDto(includeAmounts));
@@ -674,6 +733,7 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(ProjectAccessDeniedError());
         }
 
+        var previousStatus = app.Status.ToDbString();
         var now = timeProvider.GetUtcNow();
         var res = app.Submit(request.SubmissionChannel, request.ExpectedCertificationDate, actorId, now);
         if (res.IsFailure)
@@ -686,6 +746,16 @@ public sealed class PaymentApplicationService(
             res.Value,
             projectId: app.ProjectId,
             actorId: actorId);
+
+        db.PaymentApplicationHistories.Add(PaymentApplicationHistory.Create(
+            tenantContext.Current,
+            applicationId,
+            "submitted",
+            actorId,
+            now,
+            previousStatus,
+            ApplicationStatus.Submitted.ToDbString(),
+            null));
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return Result.Success(app.ToDetailDto(includeAmounts));
@@ -715,6 +785,7 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(ProjectAccessDeniedError());
         }
 
+        var previousStatus = app.Status.ToDbString();
         var now = timeProvider.GetUtcNow();
         var res = app.ReturnFromClient(request.Reason, actorId, now);
         if (res.IsFailure)
@@ -730,7 +801,26 @@ public sealed class PaymentApplicationService(
         if (sheet is not null && sheet.Status == MeasurementStatus.Locked && sheet.LockedByApplicationId == app.Id)
         {
             sheet.UnlockFromReturnedApplication(app.Id, actorId, now);
+            db.MeasurementSheetRevisions.Add(MeasurementSheetRevision.Create(
+                tenantContext.Current,
+                sheet.Id,
+                "unlocked",
+                actorId,
+                now,
+                MeasurementStatus.Locked.ToDbString(),
+                MeasurementStatus.Verified.ToDbString(),
+                $"{{\"applicationId\":\"{app.Id}\"}}"));
         }
+
+        db.PaymentApplicationHistories.Add(PaymentApplicationHistory.Create(
+            tenantContext.Current,
+            applicationId,
+            "returned",
+            actorId,
+            now,
+            previousStatus,
+            ApplicationStatus.Returned.ToDbString(),
+            request.Reason));
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return Result.Success(app.ToDetailDto(includeAmounts));
@@ -828,7 +918,26 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(lockRes.Error);
         }
 
+        db.MeasurementSheetRevisions.Add(MeasurementSheetRevision.Create(
+            tenantContext.Current,
+            sheet.Id,
+            "locked",
+            actorId,
+            now,
+            MeasurementStatus.Verified.ToDbString(),
+            MeasurementStatus.Locked.ToDbString(),
+            $"{{\"applicationId\":\"{revRes.Value.Id}\"}}"));
+
         db.PaymentApplications.Add(revRes.Value);
+        db.PaymentApplicationHistories.Add(PaymentApplicationHistory.Create(
+            tenantContext.Current,
+            revRes.Value.Id,
+            "revised",
+            actorId,
+            now,
+            null,
+            ApplicationStatus.Draft.ToDbString(),
+            $"{{\"supersedesId\":\"{applicationId}\"}}"));
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return Result.Success(revRes.Value.ToDetailDto(includeAmounts));
     }
@@ -857,6 +966,7 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(ProjectAccessDeniedError());
         }
 
+        var previousStatus = app.Status.ToDbString();
         var now = timeProvider.GetUtcNow();
         var res = app.Cancel(actorId, now);
         if (res.IsFailure)
@@ -871,7 +981,26 @@ public sealed class PaymentApplicationService(
         if (sheet is not null && sheet.Status == MeasurementStatus.Locked && sheet.LockedByApplicationId == app.Id)
         {
             sheet.UnlockFromReturnedApplication(app.Id, actorId, now);
+            db.MeasurementSheetRevisions.Add(MeasurementSheetRevision.Create(
+                tenantContext.Current,
+                sheet.Id,
+                "unlocked",
+                actorId,
+                now,
+                MeasurementStatus.Locked.ToDbString(),
+                MeasurementStatus.Verified.ToDbString(),
+                $"{{\"applicationId\":\"{app.Id}\"}}"));
         }
+
+        db.PaymentApplicationHistories.Add(PaymentApplicationHistory.Create(
+            tenantContext.Current,
+            applicationId,
+            "cancelled",
+            actorId,
+            now,
+            previousStatus,
+            ApplicationStatus.Cancelled.ToDbString(),
+            request?.Reason));
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return Result.Success(app.ToDetailDto(includeAmounts));
@@ -934,11 +1063,69 @@ public sealed class PaymentApplicationService(
 
         db.Certificates.Add(app.Certificate!);
 
+        if (app.Certificate is { CertifiedRetention: > 0m } cert)
+        {
+            var priorEntries = await db.RetentionLedgerEntries
+                .AsNoTracking()
+                .Where(e => e.ContractId == app.ContractId)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+
+            var ledgerTotals = RetentionCalculator.ComputeLedgerTotals(priorEntries);
+            var heldRes = RetentionLedgerEntry.CreateHeld(
+                tenantContext.Current,
+                app.ContractId,
+                app.Id,
+                cert.CertifiedRetention,
+                ledgerTotals.CurrentBalance,
+                request.CertifiedDate,
+                actorId,
+                now);
+
+            if (heldRes.IsFailure)
+            {
+                return Result.Failure<CertificateDto>(heldRes.Error);
+            }
+
+            db.RetentionLedgerEntries.Add(heldRes.Value);
+        }
+
+        if (contract is not null)
+        {
+            var (advanceOutstanding, advanceReceived) =
+                await GuaranteeService.ComputeRelease1AdvanceTotalsAsync(db, contract, ct).ConfigureAwait(false);
+            var adjustedOutstanding = Math.Max(
+                0m,
+                Math.Round(
+                    advanceOutstanding - app.Certificate!.CertifiedAdvanceRecovery,
+                    4,
+                    MidpointRounding.AwayFromZero));
+
+            await GuaranteeService.UpdateReducingGuaranteesOnCertificationAsync(
+                db,
+                app.ContractId,
+                adjustedOutstanding,
+                advanceReceived,
+                actorId,
+                now,
+                ct).ConfigureAwait(false);
+        }
+
         var outbox = new EfOutboxWriter(db, tenantContext);
         outbox.Publish(
             res.Value,
             projectId: app.ProjectId,
             actorId: actorId);
+
+        db.PaymentApplicationHistories.Add(PaymentApplicationHistory.Create(
+            tenantContext.Current,
+            applicationId,
+            "certified",
+            actorId,
+            now,
+            app.Status.ToDbString(),
+            ApplicationStatus.Certified.ToDbString(),
+            $"{{\"certificateId\":\"{app.Certificate!.Id}\"}}"));
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         await tx.CommitAsync(ct).ConfigureAwait(false);
@@ -1053,7 +1240,13 @@ public sealed class PaymentApplicationService(
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        var (advOut, retHeld, _) = ComputeContractBalances(terms, existingApps);
+        var retentionEntries = await db.RetentionLedgerEntries
+            .AsNoTracking()
+            .Where(e => e.ContractId == app.ContractId)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        var (advOut, retHeld, _) = ComputeContractBalances(terms, existingApps, retentionEntries);
         var pairsResult = BuildLinePairs(sheet, contract.BoqItems);
         if (pairsResult.IsFailure)
         {
@@ -1065,7 +1258,8 @@ public sealed class PaymentApplicationService(
 
     private static (decimal AdvanceOutstanding, decimal RetentionHeldToDate, decimal PreviousCertifiedGross) ComputeContractBalances(
         ContractVersion terms,
-        IReadOnlyList<PaymentApplication> priorApps)
+        IReadOnlyList<PaymentApplication> priorApps,
+        List<RetentionLedgerEntry> retentionEntries)
     {
         var initialAdvance = Math.Round(
             terms.ContractValue * (terms.AdvancePct / 100m),
@@ -1079,7 +1273,9 @@ public sealed class PaymentApplicationService(
 
         var recoveredToDate = certified.Sum(c => c.CertifiedAdvanceRecovery);
         var advanceOutstanding = Math.Max(0m, Math.Round(initialAdvance - recoveredToDate, 4, MidpointRounding.AwayFromZero));
-        var retentionHeldToDate = Math.Round(certified.Sum(c => c.CertifiedRetention), 4, MidpointRounding.AwayFromZero);
+        var retentionHeldToDate = retentionEntries.Count > 0
+            ? RetentionCalculator.ComputeLedgerTotals(retentionEntries).CurrentBalance
+            : Math.Round(certified.Sum(c => c.CertifiedRetention), 4, MidpointRounding.AwayFromZero);
         var previousCertifiedGross = Math.Round(certified.Sum(c => c.CertifiedGross), 4, MidpointRounding.AwayFromZero);
 
         return (advanceOutstanding, retentionHeldToDate, previousCertifiedGross);
@@ -1104,6 +1300,43 @@ public sealed class PaymentApplicationService(
         }
 
         return Result.Success<IReadOnlyList<(MeasurementLine, BoqItem)>>(list);
+    }
+
+    public async Task<Result<IReadOnlyList<PaymentApplicationHistoryDto>>> GetHistoryAsync(
+        Guid actorId,
+        Guid applicationId,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<IReadOnlyList<PaymentApplicationHistoryDto>>(TenantRequiredError());
+        }
+
+        var app = await db.PaymentApplications
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == applicationId, ct)
+            .ConfigureAwait(false);
+
+        if (app is null)
+        {
+            return Result.Failure<IReadOnlyList<PaymentApplicationHistoryDto>>(AppNotFoundError());
+        }
+
+        var vis = await projectVisibility.GetVisibilityAsync(tenantContext.Current.Value, actorId, ct).ConfigureAwait(false);
+        if (!vis.CanAccess(app.ProjectId))
+        {
+            return Result.Failure<IReadOnlyList<PaymentApplicationHistoryDto>>(ProjectAccessDeniedError());
+        }
+
+        var entries = await db.PaymentApplicationHistories
+            .AsNoTracking()
+            .Where(h => h.ApplicationId == applicationId)
+            .OrderByDescending(h => h.OccurredAt)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return Result.Success<IReadOnlyList<PaymentApplicationHistoryDto>>(
+            entries.Select(h => h.ToDto()).ToList());
     }
 
     private static Error TenantRequiredError() =>

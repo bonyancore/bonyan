@@ -27,6 +27,7 @@ internal sealed class DashboardQuery(
     IProjectReportSource core,
     ICostTrendQuery costTrends,
     IApprovalTrendQuery approvalTrends,
+    Construction.Procurement.Contracts.IProcurementPipelineQuery procurementPipeline,
     IClock clock) : IDashboardQuery
 {
     public async Task<Result<ProjectDashboardDto>> GetDashboardAsync(Guid projectId, bool includeCost, CancellationToken ct = default)
@@ -50,10 +51,15 @@ internal sealed class DashboardQuery(
                 position.Eac, position.Eac - budget)
             : null;
 
+        var pipeline = await procurementPipeline.GetPipelineAsync(projectId, ct).ConfigureAwait(false);
+        var procurementPipelineDto = new ProcurementPipelineDto(
+            pipeline.Requested, pipeline.Ordered, pipeline.Delivered, pipeline.Invoiced);
+
         return Result.Success(new ProjectDashboardDto(
             projectId, project.Code ?? string.Empty, source?.NameAr ?? project.NameAr ?? string.Empty, project.Status ?? string.Empty, asOf,
             plannedPct / 100m, project.ActualPct,
-            rows.Count(x => x.Status == "late"), rows.Count(x => x.Status == "at_risk"), cost));
+            rows.Count(x => x.Status == "late"), rows.Count(x => x.Status == "at_risk"), cost,
+            procurementPipelineDto));
     }
 
     public async Task<Result<IReadOnlyList<TradeScorecardRowDto>>> GetScorecardAsync(

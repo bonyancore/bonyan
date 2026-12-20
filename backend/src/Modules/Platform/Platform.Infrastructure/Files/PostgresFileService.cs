@@ -541,6 +541,57 @@ public sealed class PostgresFileService : IFileService
         return links;
     }
 
+    public async Task<IReadOnlyList<FileMetadataDto>> ListByEntityAsync(
+        string entityType,
+        Guid entityId,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = CurrentTenant();
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            SELECT id, original_name, content_type, size_bytes, sha256, status, scan_status, category,
+                   visibility, project_id, legal_hold, row_version, created_at
+            FROM platform.files
+            WHERE tenant_id = @tenantId AND entity_type = @entityType AND entity_id = @entityId
+              AND status <> 'purged'
+            ORDER BY created_at;
+            """;
+        Add(command, "tenantId", tenantId);
+        Add(command, "entityType", entityType);
+        Add(command, "entityId", entityId);
+
+        var files = new List<FileMetadataDto>();
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                files.Add(new FileMetadataDto(
+                    reader.GetGuid(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetInt64(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.GetString(5),
+                    reader.GetString(6),
+                    reader.IsDBNull(7) ? null : reader.GetString(7),
+                    reader.GetString(8),
+                    reader.IsDBNull(9) ? null : reader.GetGuid(9),
+                    reader.GetBoolean(10),
+                    reader.GetInt32(11),
+                    reader.GetFieldValue<DateTimeOffset>(12)));
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return files;
+    }
+
     public async Task<Result<FileMetadataDto>> ScanAsync(
         Guid fileId,
         CancellationToken cancellationToken = default)

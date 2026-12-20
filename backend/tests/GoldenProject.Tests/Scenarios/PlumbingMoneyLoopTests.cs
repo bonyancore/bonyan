@@ -247,11 +247,11 @@ public sealed class PlumbingMoneyLoopTests(GoldenFixture fixture)
                 actA,
                 null,
                 Guid.NewGuid(),
-                day10,
+                today,
                 "material",
                 "normal",
                 GoldenData.Currency,
-                [new SiteRequestLineInput(costCodeId, golden.PipeId, "PPR piping supply & install", 1_000m, "m2", day10, 900m)]));
+                [new SiteRequestLineInput(costCodeId, golden.PipeId, "PPR piping supply & install", 1_000m, "m2", today, 900m)]));
         var srSubmitted = await GoldenApiClient.SendAsync<SiteRequestDto>(
             superintendent,
             HttpMethod.Post,

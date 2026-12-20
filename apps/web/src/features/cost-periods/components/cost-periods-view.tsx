@@ -53,9 +53,9 @@ export function CostPeriodsView() {
   );
   const detailQuery = useCostPeriod(selectedId ?? undefined);
   const openPeriodMutation = useGetOrCreateCostPeriod(activeProjectId ?? undefined);
-  const prepareMutation = usePrepareCostPeriod(activeProjectId ?? undefined);
-  const closeMutation = useCloseCostPeriod(activeProjectId ?? undefined);
-  const reopenMutation = useReopenCostPeriod(activeProjectId ?? undefined);
+  const prepareMutation = usePrepareCostPeriod();
+  const closeMutation = useCloseCostPeriod();
+  const reopenMutation = useReopenCostPeriod();
 
   if (!canView) {
     return (

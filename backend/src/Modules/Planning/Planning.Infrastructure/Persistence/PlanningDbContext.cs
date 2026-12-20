@@ -5,6 +5,7 @@ using Construction.Planning.Core.Domain.Baselines;
 using Construction.Planning.Core.Domain.DailyReports;
 using Construction.Planning.Core.Domain.Progress;
 using Construction.Planning.Core.Domain.SiteRequests;
+using Construction.Planning.Core.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace Construction.Planning.Infrastructure.Persistence;
@@ -24,6 +25,7 @@ public sealed class PlanningDbContext(DbContextOptions<PlanningDbContext> option
     public DbSet<ProgressEntry> ProgressEntries => Set<ProgressEntry>();
     public DbSet<WorkPackageStage> WorkPackageStages => Set<WorkPackageStage>();
     public DbSet<SiteRequest> SiteRequests => Set<SiteRequest>();
+    public DbSet<PlanningSettings> Settings => Set<PlanningSettings>();
     public DbSet<SiteRequestLine> SiteRequestLines => Set<SiteRequestLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

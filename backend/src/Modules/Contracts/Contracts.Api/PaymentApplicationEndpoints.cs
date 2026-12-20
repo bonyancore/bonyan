@@ -542,6 +542,24 @@ public static class PaymentApplicationEndpoints
             .WithName("GetPaymentCertificate")
             .WithSummary("Get a recorded payment certificate and its itemized differences");
 
+        rootApps.MapGet("/{applicationId:guid}/history", async (
+                HttpContext httpContext,
+                IPaymentApplicationService service,
+                Guid applicationId,
+                CancellationToken ct) =>
+            {
+                if (!ContractsApiIfMatch.TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var result = await service.GetHistoryAsync(actorId, applicationId, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : ContractsApiIfMatch.FromError(result.Error);
+            })
+            .RequireAuthorization(ContractsPermissions.PaymentApplicationView)
+            .WithName("ListPaymentApplicationHistory")
+            .WithSummary("List history for a payment application");
+
         return endpoints;
     }
 }

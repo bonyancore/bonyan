@@ -33,7 +33,7 @@ internal sealed class CashQueryService(CashDbContext db) : ICashQuery
             .OrderBy(r => r.ExpectedDate).ThenBy(r => r.Id)
             .Take(pageSize + 1)
             .Select(r => new ReceivableDto(
-                r.Id, r.ProjectId, r.SourceType, r.SourceId, r.SourceVersion,
+                r.Id, r.ProjectId, r.SourceType, r.SourceId, r.SourceVersion, r.SourceParentId,
                 r.ExpectedDate, r.AmountBase, r.Currency, r.ProbabilityPct, r.Confidence,
                 r.Received, r.ReceivedDate, r.ReceivedAmountBase, r.Notes,
                 r.CreatedAt, r.UpdatedAt, r.RowVersion))
@@ -50,7 +50,7 @@ internal sealed class CashQueryService(CashDbContext db) : ICashQuery
             .AsNoTracking()
             .Where(r => r.TenantId == tenantId && r.Id == id)
             .Select(r => new ReceivableDto(
-                r.Id, r.ProjectId, r.SourceType, r.SourceId, r.SourceVersion,
+                r.Id, r.ProjectId, r.SourceType, r.SourceId, r.SourceVersion, r.SourceParentId,
                 r.ExpectedDate, r.AmountBase, r.Currency, r.ProbabilityPct, r.Confidence,
                 r.Received, r.ReceivedDate, r.ReceivedAmountBase, r.Notes,
                 r.CreatedAt, r.UpdatedAt, r.RowVersion))

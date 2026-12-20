@@ -14,10 +14,20 @@ export default async function PurchaseRequestDetailPage({
 }: PageProps<"/[locale]/procurement/purchase-requests/[id]">) {
   const { id } = await params;
   const t = await getTranslations("purchaseRequests");
+  const nav = await getTranslations("nav");
   return (
     <>
       <ProcurementNav />
-      <PageHeader title={t("detailTitle")} subtitle={id} />
+      <PageHeader
+        title={t("detailTitle")}
+        subtitle={id}
+        breadcrumbs={[
+          { label: nav("home"), href: "/dashboard" },
+          { label: nav("procurement"), href: "/procurement" },
+          { label: t("title"), href: "/procurement/purchase-requests" },
+          { label: id },
+        ]}
+      />
       <Suspense fallback={null}>
         <RequirePermission permission="procurement.purchase_request.view">
           <PurchaseRequestDetail requestId={id} />

@@ -11,11 +11,18 @@ public sealed class CashDbContext(DbContextOptions<CashDbContext> options, ITena
     public const string Schema = "cash";
 
     public DbSet<Receivable> Receivables => Set<Receivable>();
+    public DbSet<ReceivableReceipt> ReceivableReceipts => Set<ReceivableReceipt>();
     public DbSet<Payable> Payables => Set<Payable>();
     public DbSet<ForecastSetting> ForecastSettings => Set<ForecastSetting>();
     public DbSet<ForecastDirtyState> ForecastDirtyStates => Set<ForecastDirtyState>();
     public DbSet<ForecastSnapshot> ForecastSnapshots => Set<ForecastSnapshot>();
     public DbSet<PayablePlanAudit> PayablePlanAudits => Set<PayablePlanAudit>();
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<Cheque> Cheques => Set<Cheque>();
+    public DbSet<Commitment> Commitments => Set<Commitment>();
+    public DbSet<PayrollPlan> PayrollPlans => Set<PayrollPlan>();
+    public DbSet<PlannedCashItem> PlannedItems => Set<PlannedCashItem>();
+    public DbSet<PaymentProposal> PaymentProposals => Set<PaymentProposal>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

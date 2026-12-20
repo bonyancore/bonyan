@@ -172,13 +172,77 @@ export const PROCUREMENT_ERROR_KEYS = {
   "procurement.supplier_status_invalid_transition": "procurement.supplier_status_invalid_transition",
 } as const;
 
+export const CONTRACTS_ERROR_KEYS = {
+  "contracts.contract_not_found": "contracts.contract_not_found",
+  "contracts.version_not_found": "contracts.version_not_found",
+  "contracts.boq_item_not_found": "contracts.boq_item_not_found",
+  "contracts.project_not_found": "contracts.project_not_found",
+  "contracts.project_access_denied": "contracts.project_access_denied",
+  "contracts.header_invalid": "contracts.header_invalid",
+  "contracts.invalid_transition": "contracts.invalid_transition",
+  "contracts.contract_not_active": "contracts.contract_not_active",
+  "contracts.sheet_not_verified": "contracts.sheet_not_verified",
+  "contracts.period_sequence_broken": "contracts.period_sequence_broken",
+  "contracts.application_open_exists": "contracts.application_open_exists",
+  "contracts.application_not_found": "contracts.application_not_found",
+  "contracts.application_frozen": "contracts.application_frozen",
+  "contracts.progress_not_verified": "contracts.progress_not_verified",
+  "contracts.over_boq_not_acknowledged": "contracts.over_boq_not_acknowledged",
+  "contracts.application_changed_since_review": "contracts.application_changed_since_review",
+  "contracts.self_approval_not_allowed": "contracts.self_approval_not_allowed",
+  "contracts.not_returned": "contracts.not_returned",
+  "contracts.already_certified": "contracts.already_certified",
+  "contracts.certificate_not_found": "contracts.certificate_not_found",
+  "contracts.certificate_difference_missing": "contracts.certificate_difference_missing",
+  "contracts.difference_sum_mismatch": "contracts.difference_sum_mismatch",
+  "contracts.release_gate_not_met": "contracts.release_gate_not_met",
+  "contracts.release_exceeds_balance": "contracts.release_exceeds_balance",
+  "contracts.release_stage_taken": "contracts.release_stage_taken",
+  "contracts.release_not_approved": "contracts.release_not_approved",
+  "contracts.retention_release_not_found": "contracts.retention_release_not_found",
+  "contracts.retention_rule_invalid": "contracts.retention_rule_invalid",
+  "contracts.change_reason_required": "contracts.change_reason_required",
+  "contracts.sheet_not_found": "contracts.sheet_not_found",
+  "contracts.sheet_not_editable": "contracts.sheet_not_editable",
+  "contracts.boq_item_unmapped": "contracts.boq_item_unmapped",
+  "contracts.calc_invalid_input": "contracts.calc_invalid_input",
+  "contracts.if_match_required": "contracts.if_match_required",
+  "contracts.if_match_invalid": "contracts.if_match_invalid",
+  "contracts.etag_mismatch": "contracts.etag_mismatch",
+  "contracts.tenant_required": "contracts.tenant_required",
+} as const;
+
+export const CASH_ERROR_KEYS = {
+  "cash.receivable_not_found": "cash.receivable_not_found",
+  "cash.already_received": "cash.already_received",
+  "cash.payable_not_found": "cash.payable_not_found",
+  "cash.already_paid": "cash.already_paid",
+  "cash.payable_not_open": "cash.payable_not_open",
+  "cash.payable_disputed": "cash.payable_disputed",
+  "cash.dispute_reason_required": "cash.dispute_reason_required",
+  "cash.planned_date_in_past": "cash.planned_date_in_past",
+  "cash.planned_reason_required": "cash.planned_reason_required",
+  "cash.no_proposed_plan": "cash.no_proposed_plan",
+  "cash.invalid_probability": "cash.invalid_probability",
+  "cash.invalid_priority": "cash.invalid_priority",
+  "cash.invalid_opening_balance": "cash.invalid_opening_balance",
+  "cash.invalid_opening_balance_currency": "cash.invalid_opening_balance_currency",
+  "cash.invalid_opening_balance_date": "cash.invalid_opening_balance_date",
+  "cash.invalid_pagination": "cash.invalid_pagination",
+  "cash.duplicate_source": "cash.duplicate_source",
+} as const;
+
 export type PlatformErrorCode = keyof typeof PLATFORM_ERROR_KEYS;
 export type PlanningErrorCode = keyof typeof PLANNING_ERROR_KEYS;
 export type ProcurementErrorCode = keyof typeof PROCUREMENT_ERROR_KEYS;
+export type ContractsErrorCode = keyof typeof CONTRACTS_ERROR_KEYS;
+export type CashErrorCode = keyof typeof CASH_ERROR_KEYS;
 export type PlatformErrorTranslationKey =
   | (typeof PLATFORM_ERROR_KEYS)[PlatformErrorCode]
   | (typeof PLANNING_ERROR_KEYS)[PlanningErrorCode]
   | (typeof PROCUREMENT_ERROR_KEYS)[ProcurementErrorCode]
+  | (typeof CONTRACTS_ERROR_KEYS)[ContractsErrorCode]
+  | (typeof CASH_ERROR_KEYS)[CashErrorCode]
   | "http.network"
   | "http.timeout"
   | "http.400"
@@ -221,6 +285,10 @@ export function isProcurementErrorCode(code: string | undefined): code is Procur
   return typeof code === "string" && code in PROCUREMENT_ERROR_KEYS;
 }
 
+export function isCashErrorCode(code: string | undefined): code is CashErrorCode {
+  return typeof code === "string" && code in CASH_ERROR_KEYS;
+}
+
 export function resolveErrorKey(error: unknown): PlatformErrorTranslationKey {
   if (error instanceof ApiError) {
     const code = error.code ?? error.problem.code;
@@ -232,6 +300,12 @@ export function resolveErrorKey(error: unknown): PlatformErrorTranslationKey {
     }
     if (isProcurementErrorCode(code)) {
       return PROCUREMENT_ERROR_KEYS[code];
+    }
+    if (typeof code === "string" && code in CONTRACTS_ERROR_KEYS) {
+      return CONTRACTS_ERROR_KEYS[code as ContractsErrorCode];
+    }
+    if (isCashErrorCode(code)) {
+      return CASH_ERROR_KEYS[code];
     }
     if (error.status in HTTP_STATUS_FALLBACKS) {
       return HTTP_STATUS_FALLBACKS[error.status];
@@ -249,4 +323,37 @@ export function getRetryAfterSeconds(error: unknown): number | undefined {
     return error.retryAfter;
   }
   return undefined;
+}
+
+/**
+ * Extract field-level validation messages from a server Problem Details response.
+ * Returns an empty object when no field errors are present.
+ */
+export function extractServerValidationErrors(
+  error: unknown,
+): Record<string, string[]> {
+  if (error instanceof ApiError) {
+    if (error.problem.errors && typeof error.problem.errors === "object") {
+      return error.problem.errors;
+    }
+    if (error.problem.detail) {
+      return { _form: [error.problem.detail] };
+    }
+  }
+  return {};
+}
+
+/**
+ * Flatten extracted validation errors into a single message per field.
+ */
+export function flattenServerValidationErrors(
+  errors: Record<string, string[]>,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [field, messages] of Object.entries(errors)) {
+    if (Array.isArray(messages) && messages.length > 0) {
+      result[field] = messages.join(" ");
+    }
+  }
+  return result;
 }

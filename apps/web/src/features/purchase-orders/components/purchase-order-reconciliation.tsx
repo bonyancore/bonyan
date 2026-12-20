@@ -25,6 +25,7 @@ import { currentVersion } from "../model";
 export function PurchaseOrderReconciliation({ orderId }: { orderId: string }) {
   const t = useTranslations("purchaseOrders");
   const tErrors = useTranslations("errors");
+  const nav = useTranslations("nav");
   const locale = useLocale();
   const router = useRouter();
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
@@ -160,6 +161,13 @@ export function PurchaseOrderReconciliation({ orderId }: { orderId: string }) {
       <PageHeader
         title={`${t("reconciliationTitle")} · ${order.poNumber}`}
         subtitle={t("reconciliationSubtitle")}
+        breadcrumbs={[
+          { label: nav("home"), href: "/dashboard" },
+          { label: nav("procurement"), href: "/procurement" },
+          { label: t("title"), href: "/procurement/purchase-orders" },
+          { label: order.poNumber, href: `/procurement/purchase-orders/${orderId}` },
+          { label: t("reconciliationTitle") },
+        ]}
         actions={
           <Button variant="ghost" onClick={() => router.push(`/procurement/purchase-orders/${orderId}`)}>
             <ArrowLeft className="h-4 w-4 rtl:rotate-180" />

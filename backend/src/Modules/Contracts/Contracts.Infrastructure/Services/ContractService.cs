@@ -20,8 +20,10 @@ public sealed class ContractService(
     IProjectDirectory projectDirectory,
     IPartyDirectory partyDirectory,
     IProjectVisibilityService projectVisibility,
-    IContractsNumberGateway numberGateway) : IContractService
+    IContractsNumberGateway numberGateway,
+    TimeProvider? timeProvider = null) : IContractService
 {
+    private DateTimeOffset Now => (timeProvider ?? TimeProvider.System).GetUtcNow();
     public async Task<Result<IReadOnlyList<ContractSummaryDto>>> ListAsync(
         Guid actorId,
         Guid? projectId,
@@ -91,6 +93,7 @@ public sealed class ContractService(
         var contract = await db.Contracts
             .AsNoTracking()
             .Include(c => c.Versions)
+                .ThenInclude(v => v.RetentionReleaseRules)
             .FirstOrDefaultAsync(c => c.Id == contractId, ct)
             .ConfigureAwait(false);
 
@@ -190,7 +193,7 @@ public sealed class ContractService(
             return Result.Failure<ContractDetailDto>(Conflict(ContractsErrorCodes.ProjectHasOpenDraft));
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = Now;
         var contractId = Guid.CreateVersion7();
 
         if (db.Database.IsRelational())
@@ -298,6 +301,7 @@ public sealed class ContractService(
     {
         var contract = await db.Contracts
             .Include(c => c.Versions)
+                .ThenInclude(v => v.RetentionReleaseRules)
             .FirstOrDefaultAsync(c => c.Id == contractId, ct)
             .ConfigureAwait(false);
 
@@ -311,7 +315,7 @@ public sealed class ContractService(
             return Result.Failure<ContractDetailDto>(ForbiddenProject());
         }
 
-        var result = contract.UpdateHeader(request.Title, request.ExternalRef, actorId, DateTimeOffset.UtcNow);
+        var result = contract.UpdateHeader(request.Title, request.ExternalRef, actorId, Now);
         if (result.IsFailure)
         {
             return Result.Failure<ContractDetailDto>(result.Error);
@@ -331,6 +335,7 @@ public sealed class ContractService(
     {
         var contract = await db.Contracts
             .Include(c => c.Versions)
+                .ThenInclude(v => v.RetentionReleaseRules)
             .FirstOrDefaultAsync(c => c.Id == contractId, ct)
             .ConfigureAwait(false);
 
@@ -344,7 +349,7 @@ public sealed class ContractService(
             return Result.Failure<ContractVersionDto>(ForbiddenProject());
         }
 
-        var result = contract.UpdateDraftVersion(versionId, request, actorId, DateTimeOffset.UtcNow);
+        var result = contract.UpdateDraftVersion(versionId, request, actorId, Now);
         if (result.IsFailure)
         {
             return Result.Failure<ContractVersionDto>(result.Error);
@@ -365,6 +370,7 @@ public sealed class ContractService(
     {
         var contract = await db.Contracts
             .Include(c => c.Versions)
+                .ThenInclude(v => v.RetentionReleaseRules)
             .FirstOrDefaultAsync(c => c.Id == contractId, ct)
             .ConfigureAwait(false);
 
@@ -387,7 +393,7 @@ public sealed class ContractService(
 
         var boqTotal = activeBoqItems.Sum();
         var hasActiveLineItems = activeBoqItems.Count > 0;
-        var now = DateTimeOffset.UtcNow;
+        var now = Now;
         var signedDate = request?.SignedDate ?? DateOnly.FromDateTime(now.UtcDateTime);
 
         var signResult = contract.Sign(
@@ -421,6 +427,7 @@ public sealed class ContractService(
     {
         var contract = await db.Contracts
             .Include(c => c.Versions)
+                .ThenInclude(v => v.RetentionReleaseRules)
             .FirstOrDefaultAsync(c => c.Id == contractId, ct)
             .ConfigureAwait(false);
 
@@ -434,7 +441,7 @@ public sealed class ContractService(
             return Result.Failure<ContractDetailDto>(ForbiddenProject());
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = Now;
         var signedDate = request?.SignedDate ?? DateOnly.FromDateTime(now.UtcDateTime);
 
         var result = contract.SignAmendment(versionId, signedDate, actorId, now);
@@ -501,6 +508,7 @@ public sealed class ContractService(
     {
         var contract = await db.Contracts
             .Include(c => c.Versions)
+                .ThenInclude(v => v.RetentionReleaseRules)
             .FirstOrDefaultAsync(c => c.Id == contractId, ct)
             .ConfigureAwait(false);
 
@@ -518,7 +526,7 @@ public sealed class ContractService(
             request?.ChangeReason ?? string.Empty,
             request?.FromVersionId,
             actorId,
-            DateTimeOffset.UtcNow);
+            Now);
 
         if (amendResult.IsFailure)
         {
@@ -536,7 +544,7 @@ public sealed class ContractService(
         bool includeAmounts,
         CancellationToken ct = default)
     {
-        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Activate(actorId, DateTimeOffset.UtcNow), ct)
+        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Activate(actorId, Now), ct)
             .ConfigureAwait(false);
     }
 
@@ -546,7 +554,7 @@ public sealed class ContractService(
         bool includeAmounts,
         CancellationToken ct = default)
     {
-        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Start(actorId, DateTimeOffset.UtcNow), ct)
+        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Start(actorId, Now), ct)
             .ConfigureAwait(false);
     }
 
@@ -556,7 +564,7 @@ public sealed class ContractService(
         bool includeAmounts,
         CancellationToken ct = default)
     {
-        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Resume(actorId, DateTimeOffset.UtcNow), ct)
+        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Resume(actorId, Now), ct)
             .ConfigureAwait(false);
     }
 
@@ -567,7 +575,7 @@ public sealed class ContractService(
         bool includeAmounts,
         CancellationToken ct = default)
     {
-        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Suspend(actorId, DateTimeOffset.UtcNow), ct)
+        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Suspend(actorId, Now), ct)
             .ConfigureAwait(false);
     }
 
@@ -577,7 +585,7 @@ public sealed class ContractService(
         bool includeAmounts,
         CancellationToken ct = default)
     {
-        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Complete(actorId, DateTimeOffset.UtcNow), ct)
+        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Complete(actorId, Now), ct)
             .ConfigureAwait(false);
     }
 
@@ -592,7 +600,7 @@ public sealed class ContractService(
                 contractId,
                 actorId,
                 includeAmounts,
-                c => c.Terminate(request?.Reason, actorId, DateTimeOffset.UtcNow),
+                c => c.Terminate(request?.Reason, actorId, Now),
                 ct)
             .ConfigureAwait(false);
     }
@@ -603,8 +611,8 @@ public sealed class ContractService(
         bool includeAmounts,
         CancellationToken ct = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Close(today, actorId, DateTimeOffset.UtcNow), ct)
+        var today = DateOnly.FromDateTime(Now.UtcDateTime);
+        return await TransitionAsync(contractId, actorId, includeAmounts, c => c.Close(today, actorId, Now), ct)
             .ConfigureAwait(false);
     }
 
@@ -617,6 +625,7 @@ public sealed class ContractService(
     {
         var contract = await db.Contracts
             .Include(c => c.Versions)
+                .ThenInclude(v => v.RetentionReleaseRules)
             .FirstOrDefaultAsync(c => c.Id == contractId, ct)
             .ConfigureAwait(false);
 

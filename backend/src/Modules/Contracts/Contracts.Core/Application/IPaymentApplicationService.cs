@@ -122,4 +122,9 @@ public interface IPaymentApplicationService
         Guid certificateId,
         bool includeAmounts,
         CancellationToken ct = default);
+
+    Task<Result<IReadOnlyList<PaymentApplicationHistoryDto>>> GetHistoryAsync(
+        Guid actorId,
+        Guid applicationId,
+        CancellationToken ct = default);
 }
