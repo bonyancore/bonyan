@@ -1,4 +1,5 @@
 import { openapiRequest } from "./openapi";
+import type { components } from "@contracts/openapi/v1";
 
 export interface CreateUploadResponse {
   fileId: string;
@@ -62,6 +63,20 @@ export async function uploadPlatformFile(
     pathParams: { id: session.fileId },
   });
   return completed.data as unknown as CompleteUploadResponse;
+}
+
+export type FileMetadataDto = components["schemas"]["FileMetadataDto"];
+
+export async function listFilesByEntity(
+  entityType: string,
+  entityId: string,
+  signal?: AbortSignal,
+): Promise<FileMetadataDto[]> {
+  const res = await openapiRequest("/api/v1/platform/files/by-entity", "get", {
+    query: { entityType, entityId },
+    signal,
+  });
+  return (res.data as unknown as FileMetadataDto[]) ?? [];
 }
 
 export async function getFileDownloadUrl(fileId: string): Promise<FileDownloadResponse> {

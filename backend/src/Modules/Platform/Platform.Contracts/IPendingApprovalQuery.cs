@@ -15,4 +15,9 @@ public sealed record PendingApprovalDto(
     string Currency,
     Guid RequestedBy,
     DateTimeOffset RequestedAt,
-    IReadOnlyList<Guid> ApproverIds);
+    int RowVersion,
+    IReadOnlyList<Guid> ApproverIds,
+    string Status,
+    string PolicyCode,
+    int PolicyVersion,
+    string? ActiveStepStatus);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Layers } from "lucide-react";
@@ -31,6 +32,10 @@ function sourceHrefFor(entry: LedgerEntry): string | null {
       return `/procurement/goods-receipts/${entry.sourceId}`;
     case "supplier_invoice":
       return `/procurement/supplier-invoices/${entry.sourceId}`;
+    case "payment":
+      return `/procurement/payment-batches/${entry.sourceId}`;
+    case "return_note":
+      return `/procurement/return-notes/${entry.sourceId}`;
     default:
       return null;
   }
@@ -45,8 +50,12 @@ export function CostLedgerView() {
   const { activeProject, activeProjectId } = useActiveProject();
   const canView = useCan(PERMISSIONS.COST_LEDGER_VIEW);
 
-  const [tab, setTab] = useState<Tab>("summary");
-  const [measureFilter, setMeasureFilter] = useState<string>("");
+  const searchParams = useSearchParams();
+  const workPackageId = searchParams.get("workPackageId") ?? undefined;
+  const costCodeId = searchParams.get("costCodeId") ?? undefined;
+  const initialMeasure = searchParams.get("measure") ?? "";
+  const [tab, setTab] = useState<Tab>(workPackageId || costCodeId ? "entries" : "summary");
+  const [measureFilter, setMeasureFilter] = useState<string>(initialMeasure);
   const [periodFilter, setPeriodFilter] = useState<string>("");
   const [fromDate, setFromDate] = useState<string>("");
   const [toDate, setToDate] = useState<string>("");
@@ -64,6 +73,8 @@ export function CostLedgerView() {
   );
   const listQuery = useCostLedgerList({
     projectId: activeProjectId ?? undefined,
+    workPackageId,
+    costCodeId,
     measure: measureFilter || undefined,
     periodId: periodFilter || undefined,
     from: fromDate || undefined,
@@ -193,6 +204,16 @@ export function CostLedgerView() {
       {tab === "entries" ? (
         <Card className="space-y-4 p-5">
           <div className="flex flex-wrap items-end gap-3">
+            {workPackageId || costCodeId ? (
+              <div className="flex items-center gap-2 rounded border border-primary/40 px-2 py-1 text-caption">
+                <span>
+                  {workPackageId ? `${t("workPackage")}: ${workPackageId}` : `${t("costCode")}: ${costCodeId}`}
+                </span>
+                <Link href="/cost/ledger" className="font-medium text-primary hover:underline">
+                  {t("clearDrillDown")}
+                </Link>
+              </div>
+            ) : null}
             <div>
               <label className="mb-1 block text-caption text-muted-foreground" htmlFor="measure-filter">
                 {t("measure")}
@@ -305,7 +326,15 @@ export function CostLedgerView() {
                         </td>
                         <td className="px-3 py-2">{e.measure}</td>
                         <td className="px-3 py-2">{e.costCategory ?? "—"}</td>
-                        <td className="px-3 py-2 text-muted-foreground">{e.sourceType}</td>
+                        <td className="px-3 py-2 text-muted-foreground" onClick={(ev) => ev.stopPropagation()}>
+                          {sourceHrefFor(e) ? (
+                            <Link href={sourceHrefFor(e)!} className="text-primary hover:underline">
+                              {e.sourceType}
+                            </Link>
+                          ) : (
+                            e.sourceType
+                          )}
+                        </td>
                         <td className="num px-3 py-2">
                           {formatCurrency(e.amountBase, currency, { locale, numerals })}
                         </td>

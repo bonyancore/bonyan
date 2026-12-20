@@ -26,11 +26,17 @@ function receivableSourceHref(r: Receivable): string | null {
   if (r.sourceType === "supplier_invoice") {
     return `/procurement/supplier-invoices/${r.sourceId}`;
   }
+  if (r.sourceType === "supplier_return") {
+    return `/procurement/return-notes/${r.sourceId}`;
+  }
   if (r.sourceType === "payment_application" || r.sourceType === "payment_certificate") {
     return `/contracts/payment-applications/${r.sourceId}`;
   }
   if (r.sourceType === "retention_release" && r.sourceParentId) {
     return `/contracts/${r.sourceParentId}/retention`;
+  }
+  if (r.sourceType === "variation_order") {
+    return `/contracts/variations/${r.sourceId}`;
   }
   return null;
 }
@@ -458,7 +464,16 @@ export function ReceivablesView() {
               </div>
               <div>
                 <span className="block text-caption text-muted-foreground">{t("source")}</span>
-                <span>{sourceLabel(selected.sourceType)}</span>
+                {receivableSourceHref(selected) ? (
+                  <Link
+                    href={receivableSourceHref(selected)!}
+                    className="text-primary hover:underline"
+                  >
+                    {sourceLabel(selected.sourceType)}
+                  </Link>
+                ) : (
+                  <span>{sourceLabel(selected.sourceType)}</span>
+                )}
                 <div className="text-caption text-muted-foreground">{selected.sourceId}</div>
               </div>
               {selected.notes ? (

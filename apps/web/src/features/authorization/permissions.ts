@@ -31,6 +31,11 @@ export const PERMISSIONS = {
   GOODS_RECEIPT_CREATE: "procurement.goods_receipt.create",
   GOODS_RECEIPT_REVERSE: "procurement.goods_receipt.reverse",
   GOODS_RECEIPT_EDIT: "procurement.goods_receipt.edit",
+  RETURN_NOTE_VIEW: "procurement.return_note.view",
+  RETURN_NOTE_CREATE: "procurement.return_note.create",
+  RETURN_NOTE_EDIT: "procurement.return_note.edit",
+  RETURN_NOTE_POST: "procurement.return_note.post",
+  RETURN_NOTE_CANCEL: "procurement.return_note.cancel",
   SUPPLIER_INVOICE_VIEW: "procurement.supplier_invoice.view",
   SUPPLIER_INVOICE_MATCH: "procurement.supplier_invoice.match",
   SUPPLIER_INVOICE_CREATE: "procurement.supplier_invoice.create",
@@ -145,6 +150,9 @@ export const PERMISSIONS = {
   CONTRACTS_RETENTION_APPROVE_RELEASE: "contracts.retention.approve_release",
   CONTRACTS_GUARANTEE_VIEW: "contracts.guarantee.view",
   CONTRACTS_GUARANTEE_MANAGE: "contracts.guarantee.manage",
+  CONTRACTS_VARIATION_VIEW: "contracts.variation.view",
+  CONTRACTS_VARIATION_MANAGE: "contracts.variation.manage",
+  CONTRACTS_VARIATION_APPROVE: "contracts.variation.approve",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

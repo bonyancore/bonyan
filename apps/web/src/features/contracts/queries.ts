@@ -7,7 +7,10 @@ import {
   getContract,
   listContractVersions,
   listBoqItems,
+  listBoqItemsPage,
   listBoqTree,
+  listContractVariations,
+  getVariation,
   listMeasurementSheets,
   getMeasurementSheetLines,
   listMeasurementSheetRevisions,
@@ -25,7 +28,8 @@ import {
   closeContract,
   terminateContract,
   listContractPaymentApplications,
-  listPaymentApplications,
+  listPaymentApplicationsPage,
+  listPaymentApplicationHistory,
   getPaymentApplication,
   createPaymentApplication,
   updatePaymentApplicationHeader,
@@ -83,6 +87,36 @@ export function useBoqItems(contractId: string | undefined) {
     queryKey: [...contractKeys.detail(tenantId, contractId ?? ""), "boq", "flat"],
     queryFn: ({ signal }) => listBoqItems(contractId!, signal),
     enabled: Boolean(tenantId && contractId),
+  });
+}
+
+export function useBoqItemsPage(
+  contractId: string | undefined,
+  params: { page: number; pageSize: number; search?: string },
+) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: contractKeys.boqPage(tenantId, contractId ?? "", params.page, params.pageSize, params.search),
+    queryFn: ({ signal }) => listBoqItemsPage(contractId!, params, signal),
+    enabled: Boolean(tenantId && contractId),
+  });
+}
+
+export function useContractVariations(contractId: string | undefined, status?: string) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: contractKeys.variations(tenantId, contractId ?? "", status),
+    queryFn: ({ signal }) => listContractVariations(contractId!, { status }, signal),
+    enabled: Boolean(tenantId && contractId),
+  });
+}
+
+export function useVariation(id: string | undefined) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: contractKeys.variation(tenantId, id ?? ""),
+    queryFn: ({ signal }) => getVariation(id!, signal),
+    enabled: Boolean(tenantId && id),
   });
 }
 
@@ -191,11 +225,22 @@ export function useContractPaymentApplications(contractId: string | undefined) {
   });
 }
 
-export function usePaymentApplications(params: { projectId?: string; contractId?: string; status?: string }) {
+export function usePaymentApplications(params: {
+  projectId?: string;
+  contractId?: string;
+  status?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}) {
   const tenantId = useTenantId();
+  const page = params.page ?? 1;
+  const pageSize = params.pageSize ?? 25;
   return useQuery({
-    queryKey: contractKeys.paymentApplications(tenantId, params.projectId, params.contractId, params.status),
-    queryFn: ({ signal }) => listPaymentApplications(params, signal),
+    queryKey: contractKeys.paymentApplications(
+      tenantId, params.projectId, params.contractId, params.status, params.search, page, pageSize,
+    ),
+    queryFn: ({ signal }) => listPaymentApplicationsPage({ ...params, page, pageSize }, signal),
     enabled: Boolean(tenantId),
   });
 }
@@ -205,6 +250,15 @@ export function usePaymentApplication(id: string | undefined) {
   return useQuery({
     queryKey: contractKeys.paymentApplication(tenantId, id ?? ""),
     queryFn: ({ signal }) => getPaymentApplication(id!, signal),
+    enabled: Boolean(tenantId && id),
+  });
+}
+
+export function usePaymentApplicationHistory(id: string | undefined) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: [...contractKeys.paymentApplication(tenantId, id ?? ""), "history"],
+    queryFn: ({ signal }) => listPaymentApplicationHistory(id!, signal),
     enabled: Boolean(tenantId && id),
   });
 }

@@ -43,7 +43,7 @@ export interface NavItemConfig {
 export const navItems: readonly NavItemConfig[] = [
   { key: "home", href: "/dashboard", icon: House, group: "command" },
   { key: "portfolio", href: "/portfolio", icon: BarChart3, moduleCode: "reporting", group: "command" },
-  { key: "tasks", href: "/tasks", icon: ListChecks, group: "work", hidden: true },
+  { key: "tasks", href: "/tasks", icon: ListChecks, group: "work" },
   { key: "procurement", href: "/procurement", icon: ShoppingBag, moduleCode: "procurement", group: "procurement" },
   { key: "site", href: "/site", icon: HardHat, moduleCode: "planning", group: "site" },
   { key: "money", href: "/money", icon: Banknote, moduleCode: "cost", group: "commercial" },

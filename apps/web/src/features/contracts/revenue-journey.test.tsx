@@ -141,6 +141,11 @@ describe("RevenueJourney", () => {
       submissionChannel: "portal",
       returnedReason: "Client asked for corrections",
       supersedesId: "app-0",
+      receivableId: "rec-1",
+      receivableReceived: false,
+      receivedDate: "2026-03-05",
+      receivedAmountBase: 400,
+      collectionState: "partially_collected",
       lines: [
         { id: "line-1", boqItemId: "boq-1" },
       ],
@@ -218,8 +223,11 @@ describe("RevenueJourney", () => {
     expect(html).toContain("Returned for revision");
     expect(html).toContain("Partial certification or variance");
     expect(html).toContain("Ledger retention held for this application");
-    expect(html).toContain("The backend does not link a receivable to this certificate or application.");
-    expect(html).toContain("Collected amount and date are not available from the backend for this application.");
+    expect(html).toContain("rec-1");
+    expect(html).toContain("Partially collected");
+    expect(html).toContain("/cash/receivables");
+    expect(html).toContain("Collected amount");
+    expect(html).not.toContain("The backend does not link a receivable to this certificate or application.");
     expect(html).toContain("Relevant event history");
     expect(html).toContain("Contract signed");
     expect(html).toContain("Client certified");

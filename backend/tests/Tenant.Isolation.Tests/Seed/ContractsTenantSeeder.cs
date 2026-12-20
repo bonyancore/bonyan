@@ -10,7 +10,8 @@ internal sealed record ContractsSeedResult(
     Guid BoqImportBatchId,
     Guid MeasurementSheetId,
     Guid PaymentApplicationId,
-    Guid CertificateId);
+    Guid CertificateId,
+    Guid VariationId);
 
 internal static class ContractsTenantSeeder
 {
@@ -33,6 +34,7 @@ internal static class ContractsTenantSeeder
         var paymentApplicationId = Guid.NewGuid();
         var paymentApplicationLineId = Guid.NewGuid();
         var certificateId = Guid.NewGuid();
+        var variationId = Guid.NewGuid();
         var contractNumber = $"CT-{marker[..Math.Min(marker.Length, 8)]}";
         var optionsJson = JsonSerializer.Serialize(new Dictionary<string, string>
         {
@@ -240,9 +242,28 @@ internal static class ContractsTenantSeeder
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
+        await using (var cmd = new NpgsqlCommand("""
+            INSERT INTO contracts.variation_orders
+                (id, tenant_id, variation_number, contract_id, project_id, title, variation_type, status,
+                 estimated_amount, approved_amount, currency, created_at, created_by, updated_at, updated_by)
+            VALUES
+                (@id, @tid, @num, @cid, @pid, @title, 'addition', 'approved',
+                 1000.0000, 1000.0000, 'EGP', now(), @actor, now(), @actor);
+            """, conn, tx))
+        {
+            cmd.Parameters.AddWithValue("id", variationId);
+            cmd.Parameters.AddWithValue("tid", tenantId);
+            cmd.Parameters.AddWithValue("num", $"VO-{marker[..Math.Min(marker.Length, 8)]}");
+            cmd.Parameters.AddWithValue("cid", contractId);
+            cmd.Parameters.AddWithValue("pid", projectId);
+            cmd.Parameters.AddWithValue("title", $"Variation {marker}");
+            cmd.Parameters.AddWithValue("actor", actorId);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
         await tx.CommitAsync(ct).ConfigureAwait(false);
         return new ContractsSeedResult(
             contractId, versionId, boqItemId, boqImportBatchId,
-            measurementSheetId, paymentApplicationId, certificateId);
+            measurementSheetId, paymentApplicationId, certificateId, variationId);
     }
 }

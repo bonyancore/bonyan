@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/store";
 import { tenantQueryKey } from "@/features/tenancy";
-import { getApprovalInstance, listApprovalPolicies } from "./api";
+import { getApprovalInstance, listApprovalDecisions, listApprovalPolicies } from "./api";
 
 export function useApprovalPolicies() {
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
@@ -24,6 +24,17 @@ export function useApprovalInstance(id: string | null) {
   return useQuery({
     queryKey: tenantQueryKey(tenantId, "approvals", "instance", id ?? "none"),
     queryFn: ({ signal }) => getApprovalInstance(id!, signal),
+    enabled: status === "authenticated" && Boolean(tenantId) && Boolean(id),
+  });
+}
+
+export function useApprovalDecisions(id: string | null) {
+  const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
+  const status = useAuthStore((s) => s.status);
+
+  return useQuery({
+    queryKey: tenantQueryKey(tenantId, "approvals", "decisions", id ?? "none"),
+    queryFn: ({ signal }) => listApprovalDecisions(id!, signal),
     enabled: status === "authenticated" && Boolean(tenantId) && Boolean(id),
   });
 }

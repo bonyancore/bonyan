@@ -23,6 +23,12 @@ public sealed record BoqItemDto(
     Guid? ImportBatchId,
     uint RowVersion);
 
+public sealed record BoqItemPageDto(
+    IReadOnlyList<BoqItemDto> Items,
+    int Page,
+    int PageSize,
+    int TotalCount);
+
 public sealed record BoqTreeNodeDto(
     BoqItemDto Item,
     IReadOnlyList<BoqTreeNodeDto> Children);
