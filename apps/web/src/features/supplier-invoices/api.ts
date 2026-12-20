@@ -115,6 +115,8 @@ export async function createSupplierInvoice(body: {
       invoiceDate: body.invoiceDate,
       currency: body.currency,
       deductionAmount: body.deductionAmount,
+      withholdingRatePct: 0,
+      stampAmount: 0,
       comment: body.comment ?? null,
       printedGrossAmount: body.printedGrossAmount ?? null,
       lines: body.lines.map((l) => ({

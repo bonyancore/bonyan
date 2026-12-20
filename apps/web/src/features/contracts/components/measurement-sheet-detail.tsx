@@ -22,6 +22,7 @@ import {
   useReopenMeasurementSheet,
   useApplyMeasurementSuggestions,
   useVerifyMeasurementLine,
+  useMeasurementSheetRevisions,
 } from "../queries";
 
 export function MeasurementSheetDetail({ contractId, sheetId }: { contractId: string; sheetId: string }) {
@@ -36,6 +37,7 @@ export function MeasurementSheetDetail({ contractId, sheetId }: { contractId: st
   const sheetsQuery = useMeasurementSheets(contractId);
   const sheet = (sheetsQuery.data ?? []).find((s) => s.id === sheetId);
   const query = useMeasurementLines(sheetId);
+  const revisionsQuery = useMeasurementSheetRevisions(sheetId);
   const updateMutation = useUpdateMeasurementLine();
   const verifyMutation = useVerifyMeasurementSheet();
   const reopenMutation = useReopenMeasurementSheet();
@@ -83,9 +85,25 @@ export function MeasurementSheetDetail({ contractId, sheetId }: { contractId: st
           applicationId={sheet?.lockedByApplicationId ?? undefined}
         />
 
-        <Card className="p-4">
+        <Card className="p-4 space-y-2">
           <div className="text-caption text-muted-foreground">{t("measurementRevisionHistory")}</div>
-          <div className="text-ui text-muted-foreground">{t("measurementRevisionHistoryUnavailable")}</div>
+          {revisionsQuery.isLoading ? (
+            <div className="text-ui text-muted-foreground">{t("loading")}</div>
+          ) : (revisionsQuery.data ?? []).length === 0 ? (
+            <div className="text-ui text-muted-foreground">{t("measurementRevisionHistoryEmpty")}</div>
+          ) : (
+            <ul className="space-y-1 text-ui">
+              {(revisionsQuery.data ?? []).map((r) => (
+                <li key={r.id} className="flex flex-col gap-0.5 border-b border-border pb-1 last:border-0">
+                  <span className="font-medium">{r.action}</span>
+                  <span className="text-caption text-muted-foreground">
+                    {r.occurredAt}{r.actorId ? ` · ${r.actorId}` : ""}{r.previousStatus || r.newStatus ? ` · ${r.previousStatus ?? "—"} → ${r.newStatus ?? "—"}` : ""}
+                  </span>
+                  {r.details ? <span className="text-caption text-muted-foreground">{r.details}</span> : null}
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
 
         <div className="flex gap-2">

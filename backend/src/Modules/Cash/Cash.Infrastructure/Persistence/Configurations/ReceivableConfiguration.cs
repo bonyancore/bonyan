@@ -17,6 +17,7 @@ internal sealed class ReceivableConfiguration : IEntityTypeConfiguration<Receiva
         builder.Property(x => x.SourceType).HasColumnName("source_type").IsRequired().HasMaxLength(100);
         builder.Property(x => x.SourceId).HasColumnName("source_id").IsRequired();
         builder.Property(x => x.SourceVersion).HasColumnName("source_version").IsRequired();
+        builder.Property(x => x.SourceParentId).HasColumnName("source_parent_id").IsRequired(false);
         builder.Property(x => x.ExpectedDate).HasColumnName("expected_date").IsRequired();
         builder.Property(x => x.AmountBase).HasColumnName("amount_base").HasColumnType("numeric(18,4)").IsRequired();
         builder.Property(x => x.Currency).HasColumnName("currency").IsRequired().HasMaxLength(10);

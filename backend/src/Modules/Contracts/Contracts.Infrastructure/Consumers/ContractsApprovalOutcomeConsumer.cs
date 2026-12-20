@@ -230,6 +230,19 @@ public sealed class ContractsApprovalOutcomeConsumer(
                 return;
             }
 
+            var currency = await db.Contracts
+                .AsNoTracking()
+                .Where(c => c.Id == release.ContractId)
+                .Select(c => c.Currency)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (string.IsNullOrWhiteSpace(currency))
+            {
+                logger.LogWarning(
+                    "Could not resolve contract currency for retention release {ReleaseId}; release event was not published.",
+                    release.Id);
+                return;
+            }
+
             db.RetentionLedgerEntries.Add(releasedEntryRes.Value);
             var outbox = new EfOutboxWriter(db, tenantCtx);
             outbox.Publish(
@@ -240,7 +253,8 @@ public sealed class ContractsApprovalOutcomeConsumer(
                     release.Stage.ToDbString(),
                     release.ApprovedAmount.Value,
                     release.ExpectedReceiptDate,
-                    release.Status.ToDbString()),
+                    release.Status.ToDbString(),
+                    currency),
                 projectId: release.ProjectId,
                 actorId: actorId);
 

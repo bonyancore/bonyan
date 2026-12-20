@@ -168,6 +168,17 @@ export interface MeasurementSheet {
   lines?: MeasurementLine[] | null;
 }
 
+export interface MeasurementSheetRevision {
+  id: string;
+  sheetId: string;
+  action: string;
+  actorId: string | null;
+  occurredAt: string;
+  previousStatus: string | null;
+  newStatus: string | null;
+  details: string | null;
+}
+
 export interface MeasurementLine {
   id: string;
   sheetId: string;
@@ -198,6 +209,19 @@ export async function listMeasurementSheets(contractId: string, signal?: AbortSi
   if (Array.isArray(data)) return data;
   if (data && Array.isArray((data as { items?: MeasurementSheet[] }).items)) {
     return (data as { items: MeasurementSheet[] }).items;
+  }
+  return [];
+}
+
+export async function listMeasurementSheetRevisions(sheetId: string, signal?: AbortSignal): Promise<MeasurementSheetRevision[]> {
+  const res = await openapiRequest("/api/v1/measurement-sheets/{sheetId}/revisions", "get", {
+    pathParams: { sheetId },
+    signal,
+  });
+  const data = (res.data as unknown) as MeasurementSheetRevision[] | { items?: MeasurementSheetRevision[] } | null;
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray((data as { items?: MeasurementSheetRevision[] }).items)) {
+    return (data as { items: MeasurementSheetRevision[] }).items;
   }
   return [];
 }
@@ -322,6 +346,30 @@ export async function terminateContract(id: string, reason: string, signal?: Abo
   return res.data as unknown as ContractDetail;
 }
 
+export interface PaymentApplicationHistory {
+  id: string;
+  applicationId: string;
+  action: string;
+  actorId: string | null;
+  occurredAt: string;
+  previousStatus: string | null;
+  newStatus: string | null;
+  details: string | null;
+}
+
+export async function listPaymentApplicationHistory(applicationId: string, signal?: AbortSignal): Promise<PaymentApplicationHistory[]> {
+  const res = await openapiRequest("/api/v1/payment-applications/{applicationId}/history", "get", {
+    pathParams: { applicationId },
+    signal,
+  });
+  const data = (res.data as unknown) as PaymentApplicationHistory[] | { items?: PaymentApplicationHistory[] } | null;
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray((data as { items?: PaymentApplicationHistory[] }).items)) {
+    return (data as { items: PaymentApplicationHistory[] }).items;
+  }
+  return [];
+}
+
 export interface PaymentApplicationSummary {
   id: string;
   contractId: string;
@@ -338,6 +386,11 @@ export interface PaymentApplicationSummary {
   payableAmount: number | null;
   submittedAt: string | null;
   expectedCertificationDate: string | null;
+  certificateNumber: string | null;
+  certifiedDate: string | null;
+  certifiedPayable: number | null;
+  certificateDifferenceGross: number | null;
+  certificateDifferencePayable: number | null;
   rowVersion: number;
 }
 
@@ -743,6 +796,25 @@ export interface RetentionRelease {
   decisionReason: string | null;
   note: string | null;
   rowVersion: number;
+  receivableId: string | null;
+  receivableReceived: boolean | null;
+  receivedDate: string | null;
+  receivedAmountBase: number | null;
+  collectionState: string | null;
+}
+
+export interface RetentionLedgerEntry {
+  id: string;
+  contractId: string;
+  entryType: string;
+  amount: number | null;
+  balanceAfter: number | null;
+  applicationId: string | null;
+  releaseId: string | null;
+  entryDate: string;
+  reversesEntryId: string | null;
+  createdAt: string;
+  createdBy: string | null;
 }
 
 export interface RetentionSummary {
@@ -754,6 +826,20 @@ export interface RetentionSummary {
   currentBalance: number | null;
   stages: RetentionStageSummary[];
   releases: RetentionRelease[];
+  ledger?: RetentionLedgerEntry[] | null;
+}
+
+export async function listContractRetentionLedger(contractId: string, signal?: AbortSignal): Promise<RetentionLedgerEntry[]> {
+  const res = await openapiRequest("/api/v1/contracts/{id}/retention/ledger", "get", {
+    pathParams: { id: contractId },
+    signal,
+  });
+  const data = (res.data as unknown) as RetentionLedgerEntry[] | { items?: RetentionLedgerEntry[] } | null;
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray((data as { items?: RetentionLedgerEntry[] }).items)) {
+    return (data as { items: RetentionLedgerEntry[] }).items;
+  }
+  return [];
 }
 
 export async function getContractRetention(contractId: string, signal?: AbortSignal): Promise<RetentionSummary> {

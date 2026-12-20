@@ -80,8 +80,14 @@ public sealed record PaymentApplicationSummaryDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? GrossAmount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? NetAmount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? PayableAmount,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? DeductionsTotal,
     DateTimeOffset? SubmittedAt,
     DateOnly? ExpectedCertificationDate,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CertificateNumber,
+    DateOnly? CertifiedDate,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? CertifiedPayable,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? CertificateDifferenceGross,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? CertificateDifferencePayable,
     uint RowVersion);
 
 public sealed record PaymentApplicationDetailDto(
@@ -126,6 +132,16 @@ public sealed record PaymentApplicationDetailDto(
     IReadOnlyList<PaymentApplicationLineDto>? Lines = null,
     IReadOnlyList<PaymentApplicationDeductionDto>? Deductions = null,
     CertificateDto? Certificate = null);
+
+public sealed record PaymentApplicationHistoryDto(
+    Guid Id,
+    Guid ApplicationId,
+    string Action,
+    Guid? ActorId,
+    DateTimeOffset OccurredAt,
+    string? PreviousStatus,
+    string? NewStatus,
+    string? Details);
 
 public sealed record PaymentApplicationReadinessDto(
     IReadOnlyList<Guid> UnverifiedLineIds,

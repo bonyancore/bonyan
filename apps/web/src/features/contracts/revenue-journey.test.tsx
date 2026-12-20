@@ -173,6 +173,21 @@ describe("RevenueJourney", () => {
           decisionReason: "Gate checked",
         },
       ],
+      ledger: [
+        {
+          id: "led-1",
+          contractId: "c1",
+          entryType: "held",
+          amount: 10,
+          balanceAfter: 10,
+          applicationId: "app-1",
+          releaseId: null,
+          entryDate: "2026-02-20",
+          reversesEntryId: null,
+          createdAt: "2026-02-20T10:00:00Z",
+          createdBy: "user-1",
+        },
+      ],
     };
 
     const html = render(
@@ -202,7 +217,7 @@ describe("RevenueJourney", () => {
     expect(html).toContain("/contracts/c1/retention");
     expect(html).toContain("Returned for revision");
     expect(html).toContain("Partial certification or variance");
-    expect(html).toContain("Per-application retention ledger entries are not exposed by the backend.");
+    expect(html).toContain("Ledger retention held for this application");
     expect(html).toContain("The backend does not link a receivable to this certificate or application.");
     expect(html).toContain("Collected amount and date are not available from the backend for this application.");
     expect(html).toContain("Relevant event history");

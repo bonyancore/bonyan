@@ -17,7 +17,7 @@ internal sealed class PlanningSettingsConfiguration : IEntityTypeConfiguration<P
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.TimeZone).HasMaxLength(100).IsRequired();
-        b.Property(x => x.ProgressAllowOver100).HasDefaultValue(false).IsRequired();
+        b.Property(x => x.ProgressAllowOver100).HasColumnName("progress_allow_over_100").HasDefaultValue(false).IsRequired();
         b.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").IsRequired();
         b.Property(x => x.UpdatedAt).HasColumnType("timestamp with time zone").IsRequired();
         b.HasIndex(x => new { x.TenantId, x.ProjectId }).IsUnique()

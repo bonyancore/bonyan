@@ -10,6 +10,7 @@ using Construction.Procurement.Infrastructure.Application;
 using Construction.Procurement.Infrastructure.Documents;
 using Construction.Procurement.Infrastructure.Outbox;
 using Construction.Procurement.Infrastructure.Persistence;
+using Construction.Procurement.Infrastructure.SiteRequests;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,7 @@ public static class ProcurementInfrastructureRegistration
         services.AddScoped<Contracts.IProcurementDocumentGateway, ProcurementDocumentGateway>();
 
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
+        services.AddScoped<Construction.Planning.Contracts.ISiteRequestPurchaseRequestQuery, SiteRequestPurchaseRequestQuery>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
         services.AddSingleton<IPurchaseOrderPdfRenderer, PurchaseOrderPdfRenderer>();
         services.AddScoped<IRfqService, RfqService>();
@@ -39,6 +41,7 @@ public static class ProcurementInfrastructureRegistration
         services.AddScoped<IReturnNoteService, ReturnNoteService>();
         services.AddScoped<ISupplierInvoiceService, SupplierInvoiceService>();
         services.AddScoped<Construction.Procurement.Contracts.IProcurementPortfolioQuery, Portfolio.ProcurementPortfolioQuery>();
+        services.AddScoped<Construction.Procurement.Contracts.IProcurementPipelineQuery, Pipeline.ProcurementPipelineQuery>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, ApprovalOutcomeConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<

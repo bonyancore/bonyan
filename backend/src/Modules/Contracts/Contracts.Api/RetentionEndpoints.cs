@@ -37,6 +37,30 @@ public static class RetentionEndpoints
             .WithName("GetContractRetention")
             .WithSummary("Get contract retention schedule, ledger balances, and release gate states");
 
+        endpoints.MapGet("/api/v1/contracts/{id:guid}/retention/ledger", async (
+                HttpContext httpContext,
+                IRetentionService service,
+                IAuthorizationService authorizationService,
+                Guid id,
+                CancellationToken ct) =>
+            {
+                if (!ContractsApiIfMatch.TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var includeAmounts = await ContractsApiIfMatch
+                    .CanViewAmountsAsync(httpContext, authorizationService)
+                    .ConfigureAwait(false);
+
+                var result = await service.GetLedgerAsync(id, actorId, includeAmounts, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : ContractsApiIfMatch.FromError(result.Error);
+            })
+            .RequireAuthorization(ContractsPermissions.RetentionView)
+            .WithTags("Retention")
+            .WithName("GetContractRetentionLedger")
+            .WithSummary("List retention ledger entries for a contract");
+
         endpoints.MapPost("/api/v1/contracts/{id:guid}/retention-releases", async (
                 HttpContext httpContext,
                 IRetentionService service,

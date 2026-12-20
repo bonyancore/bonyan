@@ -26,8 +26,7 @@ public sealed record SupplierInvoiceDetails(Guid Id, string? InvoiceNumber, stri
     Guid ProjectId, Guid SupplierId, Guid PurchaseOrderId, Guid? PurchaseOrderVersionId,
     DateOnly InvoiceDate, DateOnly DueDate, string Currency, decimal SubtotalAmount,
     decimal TaxAmount, decimal PrintedGrossAmount, decimal DeductionAmount, decimal TotalAmount, decimal AmountPaid,
-    string Status, string? DisputeReason, string? HoldReason, Guid? ApprovalInstanceId, uint RowVersion, IReadOnlyList<SupplierInvoiceLineDetails> Lines);
-    string Status, string? DisputeReason, string? HoldReason, uint RowVersion, IReadOnlyList<SupplierInvoiceLineDetails> Lines,
+    string Status, string? DisputeReason, string? HoldReason, Guid? ApprovalInstanceId, uint RowVersion, IReadOnlyList<SupplierInvoiceLineDetails> Lines,
     string DocumentType = "invoice", Guid? OriginalInvoiceId = null, string? TaxCode = null,
     decimal WithholdingRatePct = 0m, decimal WithholdingAmount = 0m, decimal StampAmount = 0m,
     Guid? VarianceAcceptedBy = null, DateTimeOffset? VarianceAcceptedAt = null, string? VarianceAcceptanceNote = null,

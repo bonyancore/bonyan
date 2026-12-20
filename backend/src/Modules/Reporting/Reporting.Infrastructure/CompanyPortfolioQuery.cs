@@ -90,17 +90,6 @@ internal sealed class CompanyPortfolioQuery(
                 .ConfigureAwait(false);
         var rmByProject = rmProjects.ToDictionary(x => x.ProjectId);
 
-        var tradeRows = projectIds.Length == 0
-            ? []
-            : await db.Trades.AsNoTracking()
-                .Where(x => projectIds.Contains(x.ProjectId))
-                .ToListAsync(ct)
-                .ConfigureAwait(false);
-        var lateTradeProjectIds = new HashSet<Guid>();
-        var atRiskTradeProjectIds = new HashSet<Guid>();
-        // Reporting read model does not carry per-trade status classification inputs cheaply;
-        // trade status is derived from exceptions and progress below instead.
-
         var exceptionRows = projectIds.Length == 0
             ? []
             : await db.Exceptions.AsNoTracking()
@@ -165,7 +154,7 @@ internal sealed class CompanyPortfolioQuery(
             var openExceptions = exceptions?.Total ?? 0;
             var criticalExceptions = exceptions?.Critical ?? 0;
 
-            var health = ClassifyHealth(project.Status, project.PlannedEndDate, rm?.ActualPct, exceptions?.Critical ?? 0, exceptions?.Warning ?? 0);
+            var health = ClassifyHealth(project.Status, project.PlannedEndDate, rm?.ActualPct, exceptions?.Critical ?? 0, exceptions?.Warning ?? 0, today);
             healthCounts[health]++;
 
             if (project.Status is "active" or "closing" or "on_hold")
@@ -369,7 +358,8 @@ internal sealed class CompanyPortfolioQuery(
         DateOnly? plannedEndDate,
         decimal? actualPct,
         int criticalExceptions,
-        int warningExceptions)
+        int warningExceptions,
+        DateOnly today)
     {
         var normalized = status.ToLowerInvariant();
         if (normalized is "draft" or "setup" or "closed" or "cancelled")
@@ -380,7 +370,7 @@ internal sealed class CompanyPortfolioQuery(
             return "critical";
         if (warningExceptions > 0)
             return "attention";
-        if (plannedEndDate is not null && plannedEndDate < DateOnly.FromDateTime(DateTime.UtcNow))
+        if (plannedEndDate is not null && plannedEndDate < today)
             return "attention";
         if (actualPct is not null && actualPct < 0.5m && plannedEndDate is not null)
             return "attention";

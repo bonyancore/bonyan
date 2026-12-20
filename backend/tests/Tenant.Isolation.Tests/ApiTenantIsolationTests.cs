@@ -47,8 +47,7 @@ public sealed class ApiTenantIsolationTests(
             t => t.PayableId),
         new("/api/v1/cash/payables/{id:guid}/history", IsolationKind.SingleResource,
             t => $"/api/v1/cash/payables/{t.PayableId}/history",
-            (a, _) => $"/api/v1/cash/payables/{a.PayableId}/history",
-            t => t.PayableId),
+            (a, _) => $"/api/v1/cash/payables/{a.PayableId}/history"),
         new("/api/v1/cash/forecast", IsolationKind.ProjectScopedListOrAggregate,
             t => $"/api/v1/cash/forecast?projectId={t.ProjectId}",
             (a, _) => $"/api/v1/cash/forecast?projectId={a.ProjectId}"),
@@ -59,7 +58,34 @@ public sealed class ApiTenantIsolationTests(
             t => $"/api/v1/cash/forecast/settings?projectId={t.ProjectId}",
             (a, _) => $"/api/v1/cash/forecast/settings?projectId={a.ProjectId}"),
 
-        // Core (32)
+        // Core (41)
+        new("/api/v1/core/company-settings", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/company-settings",
+            (_, _) => "/api/v1/core/company-settings"),
+        new("/api/v1/core/currencies", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/currencies",
+            (_, _) => "/api/v1/core/currencies"),
+        new("/api/v1/core/exchange-rates", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/exchange-rates",
+            (_, _) => "/api/v1/core/exchange-rates"),
+        new("/api/v1/core/exchange-rates/resolve", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/exchange-rates/resolve?from=USD&to=EGP&date=2026-06-01",
+            (_, _) => "/api/v1/core/exchange-rates/resolve?from=USD&to=EGP&date=2026-06-01"),
+        new("/api/v1/core/fiscal-periods", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/fiscal-periods",
+            (_, _) => "/api/v1/core/fiscal-periods"),
+        new("/api/v1/core/fiscal-years", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/fiscal-years",
+            (_, _) => "/api/v1/core/fiscal-years"),
+        new("/api/v1/core/holidays", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/holidays",
+            (_, _) => "/api/v1/core/holidays"),
+        new("/api/v1/core/tax-codes", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/tax-codes",
+            (_, _) => "/api/v1/core/tax-codes"),
+        new("/api/v1/core/tax-codes/resolve", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/tax-codes/resolve?code=VAT14&date=2026-06-01",
+            (_, _) => "/api/v1/core/tax-codes/resolve?code=VAT14&date=2026-06-01"),
         new("/api/v1/core/cost-codes", IsolationKind.ListOrAggregateOwn,
             _ => "/api/v1/core/cost-codes",
             (_, _) => "/api/v1/core/cost-codes"),
@@ -290,7 +316,10 @@ public sealed class ApiTenantIsolationTests(
             t => $"/api/v1/guarantees?filter[contractId]={t.ContractId}",
             (a, _) => $"/api/v1/guarantees?filter[contractId]={a.ContractId}"),
 
-        // Planning (14)
+        // Planning (15)
+        new("/api/v1/planning/projects/{projectId:guid}/settings", IsolationKind.ProjectScopedListOrAggregate,
+            t => $"/api/v1/planning/projects/{t.ProjectId}/settings",
+            (a, _) => $"/api/v1/planning/projects/{a.ProjectId}/settings"),
         new("/api/v1/planning/projects/{projectId:guid}/baselines", IsolationKind.ProjectScopedListOrAggregate,
             t => $"/api/v1/planning/projects/{t.ProjectId}/baselines",
             (a, _) => $"/api/v1/planning/projects/{a.ProjectId}/baselines",
@@ -458,7 +487,16 @@ public sealed class ApiTenantIsolationTests(
             _ => "/api/v1/platform/outbox/lag",
             (_, _) => "/api/v1/platform/outbox/lag"),
 
-        // Procurement (16)
+        // Procurement (19)
+        new("/api/v1/procurement/purchase-orders/{id:guid}/pdf", IsolationKind.SingleResource,
+            t => $"/api/v1/procurement/purchase-orders/{t.PurchaseOrderId}/pdf",
+            (a, _) => $"/api/v1/procurement/purchase-orders/{a.PurchaseOrderId}/pdf"),
+        new("/api/v1/procurement/return-notes", IsolationKind.ProjectScopedListOrAggregate,
+            t => $"/api/v1/procurement/return-notes?projectId={t.ProjectId}",
+            (a, _) => $"/api/v1/procurement/return-notes?projectId={a.ProjectId}"),
+        new("/api/v1/procurement/return-notes/{id:guid}", IsolationKind.SingleResource,
+            t => $"/api/v1/procurement/return-notes/{t.GoodsReceiptId}",
+            (a, _) => $"/api/v1/procurement/return-notes/{a.GoodsReceiptId}"),
         new("/api/v1/procurement/goods-receipts", IsolationKind.ProjectScopedListOrAggregate,
             t => $"/api/v1/procurement/goods-receipts?projectId={t.ProjectId}",
             (a, _) => $"/api/v1/procurement/goods-receipts?projectId={a.ProjectId}",
@@ -525,7 +563,11 @@ public sealed class ApiTenantIsolationTests(
             t => $"/api/v1/procurement/supplier-invoices/{t.SupplierInvoiceId}/match-result",
             (a, _) => $"/api/v1/procurement/supplier-invoices/{a.SupplierInvoiceId}/match-result"),
 
-        // Reporting (10)
+        // Reporting (11)
+        new("/api/v1/company/portfolio", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/company/portfolio",
+            (_, _) => "/api/v1/company/portfolio",
+            t => t.ProjectId),
         new("/api/v1/reporting/projects/{projectId:guid}/dashboard", IsolationKind.SingleResource,
             t => $"/api/v1/reporting/projects/{t.ProjectId}/dashboard",
             (a, _) => $"/api/v1/reporting/projects/{a.ProjectId}/dashboard",

@@ -132,3 +132,27 @@ jobs:
             echo "::error::A vulnerable NuGet package is referenced. Fix or replace it before merging."
             exit 1
           fi
+
+  openapi-contract:
+    name: openapi-contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up .NET
+        uses: actions/setup-dotnet@3e891b0cb619bf60e2c25674b222b8940e2c1c25 # v4.1.0
+        with:
+          global-json-file: backend/global.json
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+      - name: OpenAPI snapshot, x-permission inventory and breaking-change gate
+        env:
+          OPENAPI_BASE_REF: origin/${{ github.base_ref || 'main' }}
+          API_CHANGE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'api-change-approved') }}
+        run: |
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+          bash scripts/ci/check-openapi.sh
