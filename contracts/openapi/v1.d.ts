@@ -1517,6 +1517,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement/purchase-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a draft, submitted or approved purchase request with a reason
+         * @description Refuses cancellation when any line has an ordered quantity. Stores the required cancellation reason.
+         */
+        post: operations["CancelPurchaseRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/purchase-requests/{id}/lines/{lineId}/clear-duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear a duplicate flag on a purchase request line with a review note
+         * @description Requires a non-empty review note.
+         */
+        post: operations["ClearPurchaseRequestDuplicateFlag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement/purchase-orders": {
         parameters: {
             query?: never;
@@ -1663,6 +1703,63 @@ export interface paths {
          * @description An issued order publishes procurement.purchase_order.cancelled.v1 through the outbox.
          */
         post: operations["CancelPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/purchase-orders/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the supplier's confirmation of an issued purchase order */
+        post: operations["AcknowledgePurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/purchase-orders/{id}/short-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Short-close a purchase order with a reason
+         * @description Closes the order without further receipts; requires a non-empty reason.
+         */
+        post: operations["ShortClosePurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/purchase-orders/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a bilingual purchase-order PDF (ar/en)
+         * @description Renders the current PO version as a PDF. Use lang=ar for Arabic or lang=en for English.
+         */
+        get: operations["PurchaseOrderPdf"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2231,6 +2328,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement/return-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List return notes for a project or goods receipt */
+        get: operations["ListReturnNotes"];
+        put?: never;
+        /** Create a return note draft against a posted goods receipt */
+        post: operations["CreateReturnNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/return-notes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a return note with its lines */
+        get: operations["GetReturnNote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Replace a draft return note */
+        patch: operations["UpdateReturnNote"];
+        trace?: never;
+    };
+    "/api/v1/procurement/return-notes/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post a return note and allocate its return number */
+        post: operations["PostReturnNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/return-notes/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a return note with a reason */
+        post: operations["CancelReturnNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement/supplier-invoices": {
         parameters: {
             query?: never;
@@ -2414,6 +2581,74 @@ export interface paths {
         put?: never;
         /** Post an approved invoice to the Procurement ledger */
         post: operations["PostSupplierInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices/{id}/accept-variance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept three-way match variances with a review note */
+        post: operations["AcceptSupplierInvoiceVariance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices/{id}/resolve-dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve a disputed supplier invoice with a resolution note */
+        post: operations["ResolveSupplierInvoiceDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices/{id}/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a credit note against an original supplier invoice */
+        post: operations["CreateSupplierInvoiceCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/supplier-invoices/{id}/debit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a debit note against an original supplier invoice */
+        post: operations["CreateSupplierInvoiceDebitNote"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5507,6 +5742,22 @@ export interface paths {
         patch: operations["MarkReceivableReceived"];
         trace?: never;
     };
+    "/api/v1/cash/receivables/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReceivableHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cash/payables": {
         parameters: {
             query?: never;
@@ -5645,6 +5896,508 @@ export interface paths {
         get: operations["GetForecastSettings"];
         put: operations["UpdateForecastSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List company bank accounts (account numbers masked unless manage permission is granted) */
+        get: operations["ListCashBankAccounts"];
+        put?: never;
+        /** Register a company bank account */
+        post: operations["CreateCashBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/bank-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a single company bank account */
+        get: operations["GetCashBankAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update company bank account metadata or opening balance */
+        patch: operations["UpdateCashBankAccount"];
+        trace?: never;
+    };
+    "/api/v1/cash/bank-accounts/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deactivate a company bank account */
+        post: operations["DeactivateCashBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/cheques": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List issued and received post-dated cheques */
+        get: operations["ListCashCheques"];
+        put?: never;
+        /** Register an issued or received post-dated cheque */
+        post: operations["CreateCashCheque"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/cheques/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a single cheque record by ID */
+        get: operations["GetCashCheque"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/cheques/{id}/deposit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a pending cheque as deposited */
+        post: operations["DepositCashCheque"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/cheques/{id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a pending or deposited cheque as cleared */
+        post: operations["ClearCashCheque"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/cheques/{id}/bounce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a pending or deposited cheque as bounced */
+        post: operations["BounceCashCheque"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/cheques/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a pending cheque */
+        post: operations["CancelCashCheque"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/commitments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List cash commitments (distinct from due payables) */
+        get: operations["ListCashCommitments"];
+        put?: never;
+        /** Register a cash commitment */
+        post: operations["CreateCashCommitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/commitments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a single cash commitment by ID */
+        get: operations["GetCashCommitment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/commitments/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply partial or full settlement against a cash commitment */
+        post: operations["SettleCashCommitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/commitments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an open or partially settled cash commitment */
+        post: operations["CancelCashCommitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payroll-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List payroll plan category totals */
+        get: operations["ListCashPayrollPlans"];
+        put?: never;
+        /** Create a planned payroll category total */
+        post: operations["CreateCashPayrollPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payroll-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a single payroll plan entry */
+        get: operations["GetCashPayrollPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a planned payroll entry */
+        patch: operations["UpdateCashPayrollPlan"];
+        trace?: never;
+    };
+    "/api/v1/cash/payroll-plans/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a planned payroll entry */
+        post: operations["ApproveCashPayrollPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payroll-plans/{id}/mark-paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an approved payroll entry as paid */
+        post: operations["MarkCashPayrollPlanPaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payroll-plans/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a planned or approved payroll entry */
+        post: operations["CancelCashPayrollPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/planned-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List manual planned cash inflows and outflows */
+        get: operations["ListCashPlannedItems"];
+        put?: never;
+        /** Create a manual planned cash item */
+        post: operations["CreateCashPlannedItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/planned-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a single manual planned cash item */
+        get: operations["GetCashPlannedItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a manual planned cash item */
+        patch: operations["UpdateCashPlannedItem"];
+        trace?: never;
+    };
+    "/api/v1/cash/planned-items/{id}/realize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a planned cash item as realized */
+        post: operations["RealizeCashPlannedItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/planned-items/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a planned cash item */
+        post: operations["CancelCashPlannedItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/aging/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get receivable aging buckets grouped by currency */
+        get: operations["GetReceivablesAging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/aging/payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get payable aging buckets grouped by currency (excludes disputed payables) */
+        get: operations["GetPayablesAging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payment-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List payment proposals */
+        get: operations["ListCashPaymentProposals"];
+        put?: never;
+        /** Create a draft payment proposal from unpaid payables */
+        post: operations["CreateCashPaymentProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payment-proposals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a single payment proposal */
+        get: operations["GetCashPaymentProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payment-proposals/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a draft payment proposal (segregation of duties enforced) */
+        post: operations["AcceptCashPaymentProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payment-proposals/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a draft payment proposal with a mandatory reason */
+        post: operations["RejectCashPaymentProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/payment-proposals/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft payment proposal */
+        post: operations["CancelCashPaymentProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5927,22 +6680,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/planning/projects/{projectId}/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetPlanningSettings"];
-        put: operations["UpdatePlanningSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/planning/daily-reports": {
         parameters: {
             query?: never;
@@ -6032,7 +6769,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reopen a reviewed or locked daily report for correction */
         post: operations["ReopenDailyReport"];
         delete?: never;
         options?: never;
@@ -6184,23 +6920,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/planning/progress-entries/bulk-verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Verify multiple entered progress entries */
-        post: operations["BulkVerifyProgressEntries"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/planning/progress-entries/{id}": {
         parameters: {
             query?: never;
@@ -6233,6 +6952,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/planning/progress-entries/bulk-verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BulkVerifyProgressEntries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planning/progress-entries/{id}/correct": {
         parameters: {
             query?: never;
@@ -6242,7 +6977,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a correction that supersedes a progress entry */
         post: operations["CorrectProgressEntry"];
         delete?: never;
         options?: never;
@@ -6291,6 +7025,22 @@ export interface paths {
         };
         get: operations["GetWorkPackageStages"];
         put: operations["ConfigureWorkPackageStages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/projects/{projectId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPlanningSettings"];
+        put: operations["UpdatePlanningSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7032,6 +7782,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/measurement-sheets/{sheetId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List revision history for a measurement sheet */
+        get: operations["ListMeasurementSheetRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contracts/{contractId}/payment-applications": {
         parameters: {
             query?: never;
@@ -7272,6 +8039,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payment-applications/{applicationId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List history for a payment application */
+        get: operations["ListPaymentApplicationHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/certificates/{certificateId}": {
         parameters: {
             query?: never;
@@ -7306,6 +8090,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contracts/{id}/retention/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List retention ledger entries for a contract */
+        get: operations["GetContractRetentionLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contracts/{id}/retention-releases": {
         parameters: {
             query?: never;
@@ -7317,6 +8118,24 @@ export interface paths {
         put?: never;
         /** Request a staged retention release */
         post: operations["RequestRetentionRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/variations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List variation orders for a contract with pending exposure and approved total */
+        get: operations["ListContractVariations"];
+        put?: never;
+        /** Register a draft variation order on a contract */
+        post: operations["CreateContractVariation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7374,6 +8193,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guarantees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List contract guarantees filtered by contract, status, type, or expiry date */
+        get: operations["ListGuarantees"];
+        put?: never;
+        /** Register a bank guarantee letter on a contract */
+        post: operations["CreateGuarantee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guarantees/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit an active or expiring guarantee with If-Match */
+        patch: operations["UpdateGuarantee"];
+        trace?: never;
+    };
+    "/api/v1/guarantees/{id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renew an active or expiring guarantee, creating a new linked active guarantee */
+        post: operations["RenewGuarantee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guarantees/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release a guarantee with client release letter (requires a different user from creator) */
+        post: operations["ReleaseGuarantee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guarantees/{id}/call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a bank notice call on an active guarantee */
+        post: operations["CallGuarantee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/variations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a single variation order by ID */
+        get: operations["GetVariation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a draft variation order */
+        patch: operations["UpdateVariation"];
+        trace?: never;
+    };
+    "/api/v1/variations/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a draft variation order for approval */
+        post: operations["SubmitVariation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/variations/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a submitted variation order and publish contracts.variation.approved.v1 */
+        post: operations["ApproveVariation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/variations/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a submitted variation order with a mandatory reason */
+        post: operations["RejectVariation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7384,6 +8358,9 @@ export interface components {
             fullNameAr?: null | string;
             fullNameEn?: null | string;
             phone?: null | string;
+        };
+        AcceptSupplierInvoiceVarianceRequest: {
+            note: string;
         };
         ActivateProjectRequest: {
             /** Format: date */
@@ -7544,6 +8521,11 @@ export interface components {
             approvedAmount?: null | number | string;
             reason?: null | string;
         };
+        ApproveVariationOrderRequest: {
+            /** Format: double */
+            approvedAmount?: null | number | string;
+            reason?: null | string;
+        };
         AssignUserRolesRequest: {
             roles: components["schemas"]["UserRoleAssignmentInput"][];
         };
@@ -7647,6 +8629,14 @@ export interface components {
         BulkCreateWorkPackagesRequest: {
             items: components["schemas"]["CreateWorkPackageRequest"][];
         };
+        BulkVerifyProgressInput: {
+            ids: string[];
+        };
+        CallGuaranteeRequest: {
+            reason: string;
+            /** Format: uuid */
+            fileId?: null | string;
+        };
         CancelPaymentApplicationRequest: {
             reason?: null | string;
         };
@@ -7654,6 +8644,12 @@ export interface components {
             reason: string;
         };
         CancelPurchaseOrderRequest: {
+            reason: string;
+        };
+        CancelPurchaseRequest: {
+            reason: string;
+        };
+        CancelReturnNoteRequest: {
             reason: string;
         };
         CancelRfqRequest: {
@@ -7724,6 +8720,14 @@ export interface components {
             targetPlanCode: string;
             reason: string;
         };
+        ChequeTransitionRequest: {
+            /** Format: date */
+            effectiveDate?: null | string;
+            notes?: null | string;
+        };
+        ClearPurchaseRequestDuplicate: {
+            reviewNote: string;
+        };
         CloseProjectRequest: {
             /** Format: date */
             actualEndDate: string;
@@ -7778,6 +8782,16 @@ export interface components {
             toUnitCode: string;
             /** Format: uuid */
             materialId?: null | string;
+        };
+        CorrectProgressEntryInput: {
+            /** Format: date */
+            entryDate: null | string;
+            /** Format: double */
+            quantityDone: null | number | string;
+            unitCode: null | string;
+            milestoneDone: null | boolean;
+            stages: null | components["schemas"]["StageProgressInput"][];
+            reason: string;
         };
         CreateActivityRequest: {
             wbsCode: string;
@@ -7896,6 +8910,46 @@ export interface components {
             unitCode?: null | string;
             enumValues?: unknown;
         };
+        CreateChequeRequest: {
+            direction: string;
+            chequeNumber: string;
+            bankName: string;
+            counterpartyName: string;
+            /** Format: double */
+            amount: number | string;
+            currency: string;
+            /** Format: date */
+            issueDate: string;
+            /** Format: date */
+            dueDate: string;
+            /** Format: uuid */
+            projectId?: null | string;
+            /** Format: uuid */
+            bankAccountId?: null | string;
+            /** Format: uuid */
+            counterpartyPartyId?: null | string;
+            sourceType?: null | string;
+            /** Format: uuid */
+            sourceId?: null | string;
+            notes?: null | string;
+        };
+        CreateCommitmentRequest: {
+            /** Format: uuid */
+            projectId: string;
+            counterpartyName: string;
+            /** Format: double */
+            amount: number | string;
+            currency: string;
+            /** Format: date */
+            expectedDate: string;
+            referenceNumber?: null | string;
+            /** Format: uuid */
+            counterpartyPartyId?: null | string;
+            sourceType?: null | string;
+            /** Format: uuid */
+            sourceId?: null | string;
+            notes?: null | string;
+        };
         CreateContactRequest: {
             fullName: string;
             contactType: string;
@@ -7966,154 +9020,6 @@ export interface components {
             /** Format: uuid */
             tradeId?: null | string;
             defaultUnitCode?: null | string;
-        };
-        DailyReportEquipmentInput: {
-            name: string;
-            /** Format: int32 */
-            quantity: number | string;
-            /** Format: double */
-            hours?: null | number | string;
-        };
-        DailyReportDeliveryInput: {
-            /** Format: uuid */
-            materialId?: null | string;
-            description: string;
-            /** Format: double */
-            quantity: number | string;
-            unitCode: string;
-            /** Format: uuid */
-            goodsReceiptId?: null | string;
-        };
-        DailyReportVisitorInput: {
-            name: string;
-            organization?: null | string;
-            purpose?: null | string;
-            /** Format: int32 */
-            count?: number | string;
-        };
-        DailyReportBlockerInput: {
-            description: string;
-            severity?: null | string;
-        };
-        DailyReportQuantityLineInput: {
-            /** Format: uuid */
-            activityId: string;
-            /** Format: double */
-            quantityDone: number | string;
-            unitCode?: null | string;
-        };
-        DailyReportDto: {
-            /** Format: uuid */
-            id: string;
-            reportNo: string;
-            /** Format: uuid */
-            projectId: string;
-            /** Format: date */
-            reportDate: string;
-            /** Format: uuid */
-            authorId: string;
-            weather: null | string;
-            /** Format: int32 */
-            manpowerTotal: number | string;
-            workStopped: boolean;
-            summaryNote: null | string;
-            reviewNote: null | string;
-            /**
-             * @description One of draft, submitted, reviewed, returned, locked.
-             * @type string
-             */
-            status: string;
-            isLate: boolean;
-            /** Format: date-time */
-            submittedAt: null | string;
-            /** Format: uuid */
-            reviewedBy: null | string;
-            /** Format: date-time */
-            lockedAt: null | string;
-            equipment?: components["schemas"]["DailyReportEquipmentInput"][];
-            deliveries?: components["schemas"]["DailyReportDeliveryInput"][];
-            visitors?: components["schemas"]["DailyReportVisitorInput"][];
-            blockers?: components["schemas"]["DailyReportBlockerInput"][];
-            quantityLines?: components["schemas"]["DailyReportQuantityLineInput"][];
-            /** Format: int32 */
-            rowVersion: number | string;
-        };
-        StageProgressDto: {
-            /** Format: uuid */
-            stageId: string;
-            /** Format: double */
-            weightPct: number | string;
-            /** Format: double */
-            pctDone: number | string;
-        };
-        ProgressEntryDto: {
-            /** Format: uuid */
-            id: string;
-            entryNo: string;
-            /** Format: uuid */
-            projectId: string;
-            /** Format: uuid */
-            workPackageId: string;
-            /** Format: uuid */
-            activityId: string;
-            /** Format: uuid */
-            zoneId: null | string;
-            /** Format: date */
-            entryDate: string;
-            method: string;
-            /** Format: double */
-            quantityDone: null | number | string;
-            /** Format: double */
-            cumulativeQuantity: null | number | string;
-            unitCode: null | string;
-            /** Format: double */
-            reportedPct: number | string;
-            /** Format: double */
-            verifiedQty: null | number | string;
-            /** Format: double */
-            verifiedPct: null | number | string;
-            status: string;
-            /** Format: uuid */
-            enteredBy: string;
-            /** Format: uuid */
-            verifiedBy: null | string;
-            reason: null | string;
-            /** Format: int32 */
-            version: number | string;
-            /** Format: int32 */
-            rowVersion: number | string;
-            stages?: null | components["schemas"]["StageProgressDto"][];
-            /** Format: uuid */
-            supersedesProgressRecordId?: null | string;
-        };
-        CorrectProgressEntryInput: {
-            /** Format: date */
-            entryDate?: null | string;
-            /** Format: double */
-            quantityDone?: null | number | string;
-            unitCode?: null | string;
-            milestoneDone?: null | boolean;
-            stages?: null | components["schemas"]["StageProgressInput"][];
-            reason: string;
-        };
-        BulkVerifyProgressInput: {
-            ids: string[];
-        };
-        PlanningSettingsDto: {
-            /** Format: uuid */
-            projectId: string;
-            timeZone: string;
-            /** Format: int32 */
-            dailyReportLockHour: number | string;
-            /** Format: int32 */
-            rowVersion: number | string;
-            progressAllowOver100?: boolean;
-        };
-        UpdatePlanningSettingsRequest: {
-            timeZone: string;
-            /** Format: int32 */
-            dailyReportLockHour: number | string;
-            progressAllowOver100?: boolean;
         };
         CreateDailyReportRequest: {
             /** Format: uuid */
@@ -8216,6 +9122,24 @@ export interface components {
             lines: components["schemas"]["CreateGoodsReceiptLine"][];
             attachments?: null | components["schemas"]["GoodsReceiptAttachmentRequest"][];
         };
+        CreateGuaranteeRequest: {
+            /** Format: uuid */
+            contractId: string;
+            guaranteeType: string;
+            /** Format: uuid */
+            bankPartyId: string;
+            bankRef: string;
+            /** Format: double */
+            amount: number | string;
+            /** Format: date */
+            issueDate: string;
+            /** Format: date */
+            expiryDate: string;
+            /** @default false */
+            reducesWithAdvance: boolean;
+            /** Format: uuid */
+            fileId?: null | string;
+        };
         CreateHolidayRequest: {
             scope: string;
             /** Format: date */
@@ -8302,6 +9226,16 @@ export interface components {
             currency: string;
             payments: components["schemas"]["CreatePaymentRequest"][];
         };
+        CreatePaymentProposalRequest: {
+            /** Format: uuid */
+            projectId: string;
+            label: string;
+            currency: string;
+            /** Format: date */
+            proposedDate: string;
+            items: components["schemas"]["PaymentProposalItemDto"][];
+            notes?: null | string;
+        };
         CreatePaymentRequest: {
             /** Format: uuid */
             supplierId: string;
@@ -8310,6 +9244,20 @@ export interface components {
             method: string;
             allocations: components["schemas"]["PaymentAllocationRequest"][];
         };
+        CreatePayrollPlanRequest: {
+            category: string;
+            label: string;
+            /** Format: date */
+            payDate: string;
+            /** Format: double */
+            amount: number | string;
+            currency: string;
+            /** Format: uuid */
+            projectId?: null | string;
+            /** Format: int32 */
+            headcount?: null | number | string;
+            notes?: null | string;
+        };
         CreatePeriodRequest: {
             /** Format: uuid */
             projectId: string;
@@ -8317,6 +9265,21 @@ export interface components {
             year: number | string;
             /** Format: int32 */
             month: number | string;
+        };
+        CreatePlannedCashItemRequest: {
+            direction: string;
+            category: string;
+            label: string;
+            /** Format: date */
+            expectedDate: string;
+            /** Format: double */
+            amount: number | string;
+            currency: string;
+            /** @default expected */
+            confidence: string;
+            /** Format: uuid */
+            projectId?: null | string;
+            notes?: null | string;
         };
         CreatePlanRequest: {
             code: string;
@@ -8409,6 +9372,33 @@ export interface components {
             /** Format: int32 */
             probabilityPct: number | string;
             notes: null | string;
+            /** Format: uuid */
+            sourceParentId?: null | string;
+        };
+        CreateReturnNoteLine: {
+            /** Format: uuid */
+            goodsReceiptLineId: string;
+            /** Format: uuid */
+            purchaseOrderLineId: string;
+            /** Format: int32 */
+            purchaseOrderLineNo: number | string;
+            /** Format: double */
+            quantity: number | string;
+            unitCode: string;
+            /** Format: double */
+            unitPrice: number | string;
+            note?: null | string;
+        };
+        CreateReturnNoteRequest: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            goodsReceiptId: string;
+            /** Format: date */
+            returnDate: string;
+            reason: string;
+            comment: null | string;
+            lines: components["schemas"]["CreateReturnNoteLine"][];
         };
         CreateRfqInvitationRequest: {
             /** Format: uuid */
@@ -8444,9 +9434,6 @@ export interface components {
             cloneFrom?: null | string;
             reason?: null | string;
         };
-        ImportScheduleRequest: {
-            csv: string;
-        };
         CreateScheduleRequest: {
             name: string;
             /** Format: date */
@@ -8472,6 +9459,26 @@ export interface components {
             currency: string;
             lines: components["schemas"]["SiteRequestLineInput"][];
             notes?: null | string;
+        };
+        CreateSupplierInvoiceAdjustmentRequest: {
+            supplierInvoiceNumber: string;
+            /** Format: date */
+            invoiceDate: string;
+            comment: null | string;
+            lines: components["schemas"]["CreateSupplierInvoiceLine"][];
+            /** Format: double */
+            printedGrossAmount?: null | number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            withholdingRatePct: number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            stampAmount: number | string;
+            taxCode?: null | string;
         };
         CreateSupplierInvoiceLine: {
             /** Format: uuid */
@@ -8502,6 +9509,17 @@ export interface components {
             lines: components["schemas"]["CreateSupplierInvoiceLine"][];
             /** Format: double */
             printedGrossAmount?: null | number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            withholdingRatePct: number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            stampAmount: number | string;
+            taxCode?: null | string;
         };
         CreateTaxCodeRequest: {
             code: string;
@@ -8604,6 +9622,18 @@ export interface components {
             entityId: null | string;
             visibility: null | string;
         };
+        CreateVariationOrderRequest: {
+            title: string;
+            description: null | string;
+            variationType: string;
+            /** Format: double */
+            estimatedAmount: number | string;
+            /** Format: int32 */
+            timeImpactDays?: null | number | string;
+            /** Format: uuid */
+            boqItemId?: null | string;
+            referenceDoc?: null | string;
+        };
         CreateWorkPackageRequest: {
             /** Format: uuid */
             projectId: string;
@@ -8636,6 +9666,44 @@ export interface components {
             levelNo?: null | number | string;
             /** Format: double */
             grossAreaM2?: null | number | string;
+        };
+        DailyReportBlockerInput: {
+            description: string;
+            severity?: null | string;
+        };
+        DailyReportDeliveryInput: {
+            /** Format: uuid */
+            materialId: null | string;
+            description: string;
+            /** Format: double */
+            quantity: number | string;
+            unitCode: string;
+            /** Format: uuid */
+            goodsReceiptId?: null | string;
+        };
+        DailyReportEquipmentInput: {
+            name: string;
+            /** Format: int32 */
+            quantity: number | string;
+            /** Format: double */
+            hours?: null | number | string;
+        };
+        DailyReportQuantityLineInput: {
+            /** Format: uuid */
+            activityId: string;
+            /** Format: double */
+            quantityDone: number | string;
+            unitCode?: null | string;
+        };
+        DailyReportVisitorInput: {
+            name: string;
+            organization: null | string;
+            purpose: null | string;
+            /**
+             * Format: int32
+             * @default 1
+             */
+            count: number | string;
         };
         DiscardDeadOutboxRequest: {
             note: string;
@@ -8761,6 +9829,9 @@ export interface components {
         };
         /** Format: binary */
         IFormFile: string;
+        ImportScheduleRequest: {
+            csv: string;
+        };
         InviteProjectAssignmentInput: {
             /** Format: uuid */
             projectId: string;
@@ -8827,6 +9898,7 @@ export interface components {
             receivedDate: string;
             /** Format: double */
             receivedAmountBase: number | string;
+            notes?: null | string;
         };
         MatchMaterialRequest: {
             text: string;
@@ -8880,6 +9952,19 @@ export interface components {
             invoiceId: string;
             /** Format: double */
             cashAmount: number | string;
+        };
+        PaymentProposalDecisionRequest: {
+            reason?: null | string;
+        };
+        PaymentProposalItemDto: {
+            /** Format: uuid */
+            payableId: string;
+            /** Format: double */
+            proposedAmount: number | string;
+            /** Format: date */
+            proposedPayDate: string;
+            /** Format: int32 */
+            priority: number | string;
         };
         PlanModuleInput: {
             moduleCode: string;
@@ -9060,6 +10145,16 @@ export interface components {
         PostGoodsReceiptRequest: {
             acceptOverReason: null | string;
         };
+        ProcurementPipelineDto: {
+            /** Format: int32 */
+            requested: number | string;
+            /** Format: int32 */
+            ordered: number | string;
+            /** Format: int32 */
+            delivered: number | string;
+            /** Format: int32 */
+            invoiced: number | string;
+        };
         ProjectCostDto: {
             currency: string;
             /** Format: double */
@@ -9098,6 +10193,7 @@ export interface components {
             /** Format: int32 */
             tradesAtRisk: number | string;
             cost: null | components["schemas"]["ProjectCostDto"];
+            procurementPipeline?: null | components["schemas"]["ProcurementPipelineDto"];
         };
         ProjectMemberLimitDto: {
             /** Format: double */
@@ -9250,6 +10346,16 @@ export interface components {
         RejectProgressEntryInput: {
             reason: string;
         };
+        RejectVariationOrderRequest: {
+            reason: string;
+        };
+        ReleaseGuaranteeRequest: {
+            /** Format: date */
+            releaseDate: string;
+            /** Format: uuid */
+            fileId: string;
+            reason?: null | string;
+        };
         RemapImportRequest: {
             mapping: {
                 [key: string]: string;
@@ -9258,6 +10364,16 @@ export interface components {
         RenameZoneRequest: {
             nameAr: string;
             nameEn?: null | string;
+        };
+        RenewGuaranteeRequest: {
+            /** Format: date */
+            newExpiryDate: string;
+            /** Format: double */
+            newAmount?: null | number | string;
+            newBankRef?: null | string;
+            /** Format: uuid */
+            fileId?: null | string;
+            note?: null | string;
         };
         ReopenPeriodRequest: {
             reason: null | string;
@@ -9298,6 +10414,9 @@ export interface components {
         };
         RequestReviewRequest: {
             note?: null | string;
+        };
+        ResolveSupplierInvoiceDisputeRequest: {
+            resolution: string;
         };
         RetentionDecisionReasonRequest: {
             reason: string;
@@ -9374,10 +10493,18 @@ export interface components {
             permissions: components["schemas"]["RolePermissionGrantInput"][];
             reason?: null | string;
         };
+        SettleCommitmentRequest: {
+            /** Format: double */
+            amount: number | string;
+            notes?: null | string;
+        };
         SetWorkPackageCostCodesRequest: {
             costCodeIds: string[];
             /** Format: uuid */
             defaultCostCodeId?: null | string;
+        };
+        ShortClosePurchaseOrderRequest: {
+            reason: string;
         };
         SignContractRequest: {
             /** Format: date */
@@ -9510,6 +10637,17 @@ export interface components {
             isPinned: boolean;
             /** Format: uuid */
             responsibleUserId: null | string;
+        };
+        UpdateBankAccountRequest: {
+            accountName?: null | string;
+            bankName?: null | string;
+            branch?: null | string;
+            /** Format: double */
+            openingBalance?: null | number | string;
+            /** Format: date */
+            openingBalanceDate?: null | string;
+            isDefault?: null | boolean;
+            notes?: null | string;
         };
         UpdateBoqItemRequest: {
             descriptionAr: null | string;
@@ -9658,6 +10796,20 @@ export interface components {
             lines: components["schemas"]["CreateGoodsReceiptLine"][];
             attachments?: null | components["schemas"]["GoodsReceiptAttachmentRequest"][];
         };
+        UpdateGuaranteeRequest: {
+            /** Format: uuid */
+            bankPartyId?: null | string;
+            bankRef?: null | string;
+            /** Format: double */
+            amount?: null | number | string;
+            /** Format: date */
+            issueDate?: null | string;
+            /** Format: date */
+            expiryDate?: null | string;
+            reducesWithAdvance?: null | boolean;
+            /** Format: uuid */
+            fileId?: null | string;
+        };
         UpdateHolidayRequest: {
             kind?: null | string;
             nameAr?: null | string;
@@ -9741,6 +10893,32 @@ export interface components {
             submissionChannel?: null | string;
             acknowledgeOverBoq?: null | boolean;
         };
+        UpdatePayrollPlanRequest: {
+            label?: null | string;
+            /** Format: date */
+            payDate?: null | string;
+            /** Format: double */
+            amount?: null | number | string;
+            /** Format: int32 */
+            headcount?: null | number | string;
+            notes?: null | string;
+        };
+        UpdatePlannedCashItemRequest: {
+            label?: null | string;
+            /** Format: date */
+            expectedDate?: null | string;
+            /** Format: double */
+            amount?: null | number | string;
+            confidence?: null | string;
+            notes?: null | string;
+        };
+        UpdatePlanningSettingsRequest: {
+            timeZone: string;
+            /** Format: int32 */
+            dailyReportLockHour: number | string;
+            /** @default false */
+            progressAllowOver100: boolean;
+        };
         UpdatePlanRequest: {
             nameAr: string;
             nameEn: string;
@@ -9788,6 +10966,13 @@ export interface components {
             priority?: null | string;
             notes?: null | string;
         };
+        UpdateReturnNoteRequest: {
+            /** Format: date */
+            returnDate: string;
+            reason: string;
+            comment: null | string;
+            lines: components["schemas"]["CreateReturnNoteLine"][];
+        };
         UpdateRoleRequest: {
             nameAr?: null | string;
             nameEn?: null | string;
@@ -9807,6 +10992,17 @@ export interface components {
             lines: components["schemas"]["CreateSupplierInvoiceLine"][];
             /** Format: double */
             printedGrossAmount?: null | number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            withholdingRatePct: number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            stampAmount: number | string;
+            taxCode?: null | string;
         };
         UpdateSupplierProfile: {
             paymentTermsCode?: null | string;
@@ -9865,6 +11061,18 @@ export interface components {
             sortOrder: number | string;
             symbolAr?: null | string;
             symbolEn?: null | string;
+        };
+        UpdateVariationOrderRequest: {
+            title?: null | string;
+            description?: null | string;
+            variationType?: null | string;
+            /** Format: double */
+            estimatedAmount?: null | number | string;
+            /** Format: int32 */
+            timeImpactDays?: null | number | string;
+            /** Format: uuid */
+            boqItemId?: null | string;
+            referenceDoc?: null | string;
         };
         UpdateWorkPackageRequest: {
             nameAr?: null | string;
@@ -12057,6 +13265,55 @@ export interface operations {
             };
         };
     };
+    CancelPurchaseRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ClearPurchaseRequestDuplicateFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearPurchaseRequestDuplicate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListPurchaseOrders: {
         parameters: {
             query: {
@@ -12249,6 +13506,73 @@ export interface operations {
                 "application/json": components["schemas"]["CancelPurchaseOrderRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AcknowledgePurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ShortClosePurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShortClosePurchaseOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchaseOrderPdf: {
+        parameters: {
+            query?: {
+                lang?: string;
+                language?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -13072,6 +14396,139 @@ export interface operations {
             };
         };
     };
+    ListReturnNotes: {
+        parameters: {
+            query: {
+                projectId: string;
+                goodsReceiptId?: string;
+                page?: number | string;
+                pageSize?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateReturnNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReturnNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetReturnNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateReturnNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReturnNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PostReturnNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelReturnNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelReturnNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListSupplierInvoices: {
         parameters: {
             query: {
@@ -13348,6 +14805,102 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AcceptSupplierInvoiceVariance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptSupplierInvoiceVarianceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ResolveSupplierInvoiceDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveSupplierInvoiceDisputeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateSupplierInvoiceCreditNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierInvoiceAdjustmentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateSupplierInvoiceDebitNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierInvoiceAdjustmentRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -16611,6 +18164,26 @@ export interface operations {
             };
         };
     };
+    GetReceivableHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListPayables: {
         parameters: {
             query?: {
@@ -16835,6 +18408,834 @@ export interface operations {
             };
         };
     };
+    ListCashBankAccounts: {
+        parameters: {
+            query?: {
+                activeOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateCashBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBankAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCashBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateCashBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBankAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeactivateCashBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCashCheques: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                direction?: string;
+                status?: string;
+                dueTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateCashCheque: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateChequeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCashCheque: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DepositCashCheque: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChequeTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ClearCashCheque: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChequeTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BounceCashCheque: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChequeTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelCashCheque: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChequeTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCashCommitments: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateCashCommitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommitmentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCashCommitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SettleCashCommitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleCommitmentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelCashCommitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCashPayrollPlans: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                category?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateCashPayrollPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePayrollPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCashPayrollPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateCashPayrollPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePayrollPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ApproveCashPayrollPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MarkCashPayrollPlanPaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelCashPayrollPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCashPlannedItems: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                direction?: string;
+                category?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateCashPlannedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlannedCashItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCashPlannedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateCashPlannedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlannedCashItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RealizeCashPlannedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelCashPlannedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetReceivablesAging: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetPayablesAging: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCashPaymentProposals: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateCashPaymentProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePaymentProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCashPaymentProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AcceptCashPaymentProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentProposalDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RejectCashPaymentProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentProposalDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelCashPaymentProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetProjectSchedule: {
         parameters: {
             query?: never;
@@ -16923,6 +19324,50 @@ export interface operations {
             };
         };
     };
+    FreezeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleDto"];
+                };
+            };
+        };
+    };
+    UnfreezeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleDto"];
+                };
+            };
+        };
+    };
     CalculateSchedule: {
         parameters: {
             query?: never;
@@ -16933,6 +19378,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleDto"];
+                };
+            };
+        };
+    };
+    ImportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportScheduleRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -17241,9 +19712,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                                content: {
-                    "application/json": components["schemas"]["DailyReportDto"][];
-                };
+                content?: never;
             };
         };
     };
@@ -17265,9 +19734,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                                content: {
-                    "application/json": components["schemas"]["DailyReportDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17287,9 +19754,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                                content: {
-                    "application/json": components["schemas"]["DailyReportDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17313,9 +19778,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                                content: {
-                    "application/json": components["schemas"]["DailyReportDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17335,9 +19798,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                                content: {
-                    "application/json": components["schemas"]["DailyReportDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17361,9 +19822,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                                content: {
-                    "application/json": components["schemas"]["DailyReportDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17387,9 +19846,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                                content: {
-                    "application/json": components["schemas"]["DailyReportDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17413,177 +19870,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["DailyReportDto"];
-                };
-            };
-        };
-    };
-    FreezeSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scheduleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScheduleDto"];
-                };
-            };
-        };
-    };
-    UnfreezeSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scheduleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScheduleDto"];
-                };
-            };
-        };
-    };
-    ImportSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scheduleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportScheduleRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScheduleDto"];
-                };
-            };
-        };
-    };
-    CorrectProgressEntry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CorrectProgressEntryInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProgressEntryDto"];
-                };
-            };
-        };
-    };
-    BulkVerifyProgressEntries: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BulkVerifyProgressInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProgressEntryDto"][];
-                };
-            };
-        };
-    };
-    GetPlanningSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlanningSettingsDto"];
-                };
-            };
-        };
-    };
-    UpdatePlanningSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdatePlanningSettingsRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlanningSettingsDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17801,9 +20088,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ProgressEntryDto"][];
-                };
+                content?: never;
             };
         };
     };
@@ -17825,9 +20110,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ProgressEntryDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17847,9 +20130,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ProgressEntryDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17869,9 +20150,53 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ProgressEntryDto"][];
+                content?: never;
+            };
+        };
+    };
+    BulkVerifyProgressEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkVerifyProgressInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
                 };
+                content?: never;
+            };
+        };
+    };
+    CorrectProgressEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectProgressEntryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -17895,9 +20220,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ProgressEntryDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17921,9 +20244,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ProgressEntryDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -17963,6 +20284,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConfigureWorkPackageStagesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetPlanningSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdatePlanningSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanningSettingsRequest"];
             };
         };
         responses: {
@@ -19146,6 +21511,26 @@ export interface operations {
             };
         };
     };
+    ListMeasurementSheetRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListContractPaymentApplications: {
         parameters: {
             query?: {
@@ -19516,6 +21901,26 @@ export interface operations {
             };
         };
     };
+    ListPaymentApplicationHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetPaymentCertificate: {
         parameters: {
             query?: never;
@@ -19556,6 +21961,26 @@ export interface operations {
             };
         };
     };
+    GetContractRetentionLedger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     RequestRetentionRelease: {
         parameters: {
             query?: never;
@@ -19568,6 +21993,52 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RequestRetentionReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListContractVariations: {
+        parameters: {
+            query?: {
+                "filter[status]"?: string;
+            };
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateContractVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVariationOrderRequest"];
             };
         };
         responses: {
@@ -19640,6 +22111,259 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RetentionDecisionReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListGuarantees: {
+        parameters: {
+            query?: {
+                "filter[contractId]"?: string;
+                "filter[status]"?: string;
+                "filter[guaranteeType]"?: string;
+                "filter[expiryDate][lte]"?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateGuarantee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGuaranteeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateGuarantee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGuaranteeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RenewGuarantee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenewGuaranteeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReleaseGuarantee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseGuaranteeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CallGuarantee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallGuaranteeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVariationOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubmitVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ApproveVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveVariationOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RejectVariation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectVariationOrderRequest"];
             };
         };
         responses: {

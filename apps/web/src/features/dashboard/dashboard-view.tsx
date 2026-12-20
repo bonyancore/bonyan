@@ -21,9 +21,7 @@ import { projectStatusTone } from "@/features/projects/status";
 import { useAuthStore } from "@/features/auth/store";
 import { getCashForecast } from "@/features/cash/api";
 import { listApprovalBacklog } from "@/features/approvals/api";
-import { listPurchaseOrders } from "@/features/purchase-orders/api";
-import { listGoodsReceipts } from "@/features/goods-receipts/api";
-import { listSupplierInvoices } from "@/features/supplier-invoices/api";
+
 import { tenantQueryKey } from "@/features/tenancy";
 import {
   useProjectDashboard,
@@ -37,10 +35,8 @@ import { CashFlowChart } from "./cash-flow-chart";
 import { PackageProgress } from "./package-progress";
 import {
   attentionPackages,
-  derivePipeline,
   financialMeasures,
   packageRows,
-  PIPELINE_SAMPLE_LIMIT,
   progressHealth,
 } from "./model";
 
@@ -111,27 +107,6 @@ export default function HomePage() {
   const projectDetailsQuery = useProjectDetails(activeProjectId ?? undefined);
   const scorecardQuery = useTradeScorecard(activeProjectId ?? undefined);
   const exceptionSummaryQuery = useReportingExceptionSummary(activeProjectId ?? undefined);
-  const pipelinePoQuery = useQuery({
-    queryKey: tenantQueryKey(tenantId, "pipeline-po", activeProjectId ?? ""),
-    queryFn: async ({ signal }) =>
-      (await listPurchaseOrders(activeProjectId!, { pageSize: PIPELINE_SAMPLE_LIMIT }, signal)).data,
-    enabled: Boolean(tenantId && activeProjectId),
-    staleTime: 60 * 1000,
-  });
-  const pipelineReceiptsQuery = useQuery({
-    queryKey: tenantQueryKey(tenantId, "pipeline-receipts", activeProjectId ?? ""),
-    queryFn: ({ signal }) =>
-      listGoodsReceipts({ projectId: activeProjectId!, pageSize: PIPELINE_SAMPLE_LIMIT }, signal),
-    enabled: Boolean(tenantId && activeProjectId),
-    staleTime: 60 * 1000,
-  });
-  const pipelineInvoicesQuery = useQuery({
-    queryKey: tenantQueryKey(tenantId, "pipeline-invoices", activeProjectId ?? ""),
-    queryFn: ({ signal }) =>
-      listSupplierInvoices({ projectId: activeProjectId!, pageSize: PIPELINE_SAMPLE_LIMIT }, signal),
-    enabled: Boolean(tenantId && activeProjectId),
-    staleTime: 60 * 1000,
-  });
   const cashForecastQuery = useQuery({
     queryKey: tenantQueryKey(tenantId, "cash-forecast", activeProjectId ?? ""),
     queryFn: ({ signal }) => getCashForecast({ projectId: activeProjectId! }, signal),
@@ -287,21 +262,20 @@ export default function HomePage() {
   const plannedPosition =
     data.plannedPct == null ? null : Math.max(0, Math.min(100, data.plannedPct * 100));
 
-  const poItems = pipelinePoQuery.data?.items ?? [];
-  const receiptItems = pipelineReceiptsQuery.data?.items ?? [];
-  const invoiceItems = pipelineInvoicesQuery.data?.items ?? [];
-  const pipeline = derivePipeline(poItems, receiptItems, invoiceItems);
+  const pipelineCounts = data.procurementPipeline ?? {
+    requested: 0,
+    ordered: 0,
+    delivered: 0,
+    invoiced: 0,
+  };
+  const pipeline = { counts: pipelineCounts };
   const pipelineStages = [
     { key: "requested", color: "bg-sand-500" },
     { key: "ordered", color: "bg-info-700" },
     { key: "delivered", color: "bg-primary" },
     { key: "invoiced", color: "bg-ok-600" },
   ] as const;
-  const pipelineMax = Math.max(1, ...Object.values(pipeline.counts));
-  const pipelineLoading =
-    pipelinePoQuery.isLoading || pipelineReceiptsQuery.isLoading || pipelineInvoicesQuery.isLoading;
-  const pipelineError =
-    pipelinePoQuery.error ?? pipelineReceiptsQuery.error ?? pipelineInvoicesQuery.error;
+  const pipelineMax = Math.max(1, ...Object.values(pipelineCounts));
 
   const cashPoints = (cashForecastQuery.data?.positions ?? []).map((p) => ({
     label: `W${p.weekNumber}`,
@@ -650,28 +624,7 @@ export default function HomePage() {
         {/* Procurement pipeline: record counts only, with a caveat when sampled. */}
         <Card className="flex h-full flex-col gap-4 p-5">
           <h2 className="text-h2 font-semibold">{t("pipeline.title")}</h2>
-          {pipelineLoading ? (
-            <div className="h-32 animate-pulse rounded bg-sand-200" />
-          ) : pipelineError ? (
-            <InfoBanner
-              tone="danger"
-              action={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    pipelinePoQuery.refetch();
-                    pipelineReceiptsQuery.refetch();
-                    pipelineInvoicesQuery.refetch();
-                  }}
-                >
-                  {tCommon("retry")}
-                </Button>
-              }
-            >
-              {tErrors(resolveErrorKey(pipelineError))}
-            </InfoBanner>
-          ) : Object.values(pipeline.counts).every((count) => count === 0) ? (
+          {Object.values(pipeline.counts).every((count) => count === 0) ? (
             <EmptyState
               title={t("pipeline.noData")}
               nextStep={
@@ -703,11 +656,6 @@ export default function HomePage() {
               <p className="text-caption text-muted-foreground">
                 {t("pipeline.derived")}
               </p>
-              {pipeline.sampled ? (
-                <p className="text-caption text-muted-foreground">
-                  {t("pipeline.sampled", { limit: PIPELINE_SAMPLE_LIMIT })}
-                </p>
-              ) : null}
             </>
           )}
         </Card>

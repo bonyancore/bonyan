@@ -34,7 +34,25 @@ public sealed record RetentionReleaseDto(
     DateTimeOffset? DecidedAt,
     string? DecisionReason,
     string? Note,
-    uint RowVersion);
+    uint RowVersion,
+    Guid? ReceivableId,
+    bool? ReceivableReceived,
+    DateOnly? ReceivedDate,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? ReceivedAmountBase,
+    string? CollectionState);
+
+public sealed record RetentionLedgerEntryDto(
+    Guid Id,
+    Guid ContractId,
+    string EntryType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Amount,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? BalanceAfter,
+    Guid? ApplicationId,
+    Guid? ReleaseId,
+    DateOnly EntryDate,
+    Guid? ReversesEntryId,
+    DateTimeOffset CreatedAt,
+    Guid? CreatedBy);
 
 public sealed record RetentionSummaryDto(
     Guid ContractId,
@@ -44,7 +62,8 @@ public sealed record RetentionSummaryDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? TotalReleased,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? CurrentBalance,
     IReadOnlyList<RetentionStageSummaryDto> Stages,
-    IReadOnlyList<RetentionReleaseDto> Releases);
+    IReadOnlyList<RetentionReleaseDto> Releases,
+    IReadOnlyList<RetentionLedgerEntryDto> Ledger);
 
 public sealed record RequestRetentionReleaseRequest(
     string Stage,

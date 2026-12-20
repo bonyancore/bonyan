@@ -188,6 +188,17 @@ public static class ContractsMapper
                     .ToArray()
                 : null);
 
+    public static MeasurementSheetRevisionDto ToDto(this MeasurementSheetRevision revision) =>
+        new(
+            revision.Id,
+            revision.SheetId,
+            revision.Action,
+            revision.ActorId,
+            revision.OccurredAt,
+            revision.PreviousStatus,
+            revision.NewStatus,
+            revision.Details);
+
     public static PaymentApplicationLineDto ToDto(this PaymentApplicationLine line, bool includeAmounts) =>
         new(
             line.Id,
@@ -256,6 +267,17 @@ public static class ContractsMapper
             cert.RecordedBy,
             includeDifferences ? cert.Differences.Select(d => d.ToDto(includeAmounts)).ToArray() : null);
 
+    public static PaymentApplicationHistoryDto ToDto(this PaymentApplicationHistory history) =>
+        new(
+            history.Id,
+            history.ApplicationId,
+            history.Action,
+            history.ActorId,
+            history.OccurredAt,
+            history.PreviousStatus,
+            history.NewStatus,
+            history.Details);
+
     public static PaymentApplicationSummaryDto ToSummaryDto(this PaymentApplication app, bool includeAmounts) =>
         new(
             app.Id,
@@ -271,8 +293,14 @@ public static class ContractsMapper
             includeAmounts ? app.GrossAmount : null,
             includeAmounts ? app.NetAmount : null,
             includeAmounts ? app.PayableAmount : null,
+            includeAmounts ? app.DeductionsTotal : null,
             app.SubmittedAt,
             app.ExpectedCertificationDate,
+            app.Certificate?.CertificateNumber,
+            app.Certificate?.CertifiedDate,
+            includeAmounts ? app.Certificate?.CertifiedPayable : null,
+            includeAmounts ? app.Certificate?.DifferenceGross : null,
+            includeAmounts ? app.Certificate?.DifferencePayable : null,
             app.RowVersion);
 
     public static PaymentApplicationDetailDto ToDetailDto(
@@ -322,7 +350,10 @@ public static class ContractsMapper
             includeDetails ? app.Deductions.Select(d => d.ToDto(includeAmounts)).ToArray() : null,
             includeDetails && app.Certificate is not null ? app.Certificate.ToDto(includeAmounts) : null);
 
-    public static RetentionReleaseDto ToDto(this RetentionRelease release, bool includeAmounts) =>
+    public static RetentionReleaseDto ToDto(
+        this RetentionRelease release,
+        bool includeAmounts,
+        Construction.Contracts.Contracts.RetentionReleaseReceivableInfo? receivable = null) =>
         new(
             release.Id,
             release.ContractId,
@@ -341,7 +372,26 @@ public static class ContractsMapper
             release.DecidedAt,
             release.DecisionReason,
             release.Note,
-            release.RowVersion);
+            release.RowVersion,
+            receivable?.ReceivableId,
+            receivable is null ? null : receivable.Received,
+            receivable?.ReceivedDate,
+            includeAmounts ? receivable?.ReceivedAmountBase : null,
+            receivable is null ? null : receivable.Received ? "collected" : "outstanding");
+
+    public static RetentionLedgerEntryDto ToDto(this RetentionLedgerEntry entry, bool includeAmounts) =>
+        new(
+            entry.Id,
+            entry.ContractId,
+            entry.EntryType.ToDbString(),
+            includeAmounts ? entry.Amount : null,
+            includeAmounts ? entry.BalanceAfter : null,
+            entry.ApplicationId,
+            entry.ReleaseId,
+            entry.EntryDate,
+            entry.ReversesEntryId,
+            new DateTimeOffset(DateTime.SpecifyKind(entry.CreatedAt, DateTimeKind.Utc)),
+            entry.CreatedBy);
 
     public static GuaranteeDto ToDto(this Guarantee guarantee, bool includeAmounts) =>
         new(

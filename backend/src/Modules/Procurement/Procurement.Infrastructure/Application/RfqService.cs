@@ -84,7 +84,6 @@ internal sealed class RfqService(
             var rfq = Rfq.Create(rfqId, tenantContext.Current, rfqNumber, request.ProjectId,
                 request.Title, request.DeadlineAt, request.NeedByDate, request.Instructions,
                 actorId, clock.UtcNow, rfqLines, request.PurchaseRequestId);
-                actorId, clock.UtcNow, rfqLines);
             await MarkPurchaseRequestItemsAsync(rfq, awaitingReview: false, ct).ConfigureAwait(false);
             foreach (var invitation in request.Invitations)
                 rfq.AddInvitation(invitation.SupplierId, invitation.Channel);

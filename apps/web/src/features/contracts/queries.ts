@@ -10,6 +10,7 @@ import {
   listBoqTree,
   listMeasurementSheets,
   getMeasurementSheetLines,
+  listMeasurementSheetRevisions,
   createMeasurementSheet,
   updateMeasurementLine,
   verifyMeasurementSheet,
@@ -40,6 +41,7 @@ import {
   cancelPaymentApplication,
   recordPaymentApplicationCertification,
   getContractRetention,
+  listContractRetentionLedger,
   requestRetentionRelease,
   approveRetentionRelease,
   rejectRetentionRelease,
@@ -107,6 +109,15 @@ export function useMeasurementLines(sheetId: string | undefined) {
   return useQuery({
     queryKey: [...contractKeys.all(tenantId), "measurement-lines", sheetId ?? ""],
     queryFn: ({ signal }) => getMeasurementSheetLines(sheetId!, false, signal),
+    enabled: Boolean(tenantId && sheetId),
+  });
+}
+
+export function useMeasurementSheetRevisions(sheetId: string | undefined) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: [...contractKeys.all(tenantId), "measurement-revisions", sheetId ?? ""],
+    queryFn: ({ signal }) => listMeasurementSheetRevisions(sheetId!, signal),
     enabled: Boolean(tenantId && sheetId),
   });
 }
@@ -396,6 +407,15 @@ export function useContractRetention(contractId: string | undefined, enabled = t
   });
 }
 
+export function useContractRetentionLedger(contractId: string | undefined, enabled = true) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: [...contractKeys.detail(tenantId, contractId ?? ""), "retention", "ledger"],
+    queryFn: ({ signal }) => listContractRetentionLedger(contractId!, signal),
+    enabled: Boolean(tenantId && contractId && enabled),
+  });
+}
+
 export type RetentionReleaseAction = "request" | "approve" | "reject" | "cancel";
 
 export function useRetentionReleaseAction() {
@@ -442,6 +462,7 @@ export function useRetentionReleaseAction() {
     },
     onSuccess: (_data, { contractId }) => {
       qc.invalidateQueries({ queryKey: [...contractKeys.detail(tenantId, contractId), "retention"] });
+      qc.invalidateQueries({ queryKey: [...contractKeys.detail(tenantId, contractId), "retention", "ledger"] });
     },
   });
 }

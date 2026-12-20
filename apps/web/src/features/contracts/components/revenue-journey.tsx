@@ -136,6 +136,12 @@ export function RevenueJourney({
   const currency = app?.currency ?? contract?.currency ?? retentionQuery.data?.currency ?? "";
   const retention = retentionQuery.data ?? null;
   const certificate = app?.certificate ?? null;
+  const appLedgerEntries = app && retention?.ledger
+    ? retention.ledger.filter((entry) => entry.applicationId === app.id)
+    : [];
+  const appLedgerHeldTotal = appLedgerEntries
+    .filter((entry) => entry.entryType === "held")
+    .reduce((sum, entry) => sum + (entry.amount ?? 0), 0);
 
   const money = (value: number | null | undefined) =>
     value != null ? formatCurrency(value, currency, { locale, numerals }) : "—";
@@ -563,7 +569,15 @@ export function RevenueJourney({
           ) : (
             <div>{t("journeyRetentionUnavailable")}</div>
           )}
-          {app || certificate ? <div>{t("journeyRetentionLedgerUnavailable")}</div> : null}
+          {app || certificate ? (
+            appLedgerEntries.length > 0 ? (
+              <div>
+                {t("journeyRetentionLedgerHeld")}: {money(appLedgerHeldTotal)} · {appLedgerEntries.length}
+              </div>
+            ) : (
+              <div>{t("journeyRetentionLedgerUnavailable")}</div>
+            )
+          ) : null}
         </StageCard>
 
         <StageCard

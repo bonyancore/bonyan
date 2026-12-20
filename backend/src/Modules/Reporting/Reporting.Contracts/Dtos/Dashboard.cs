@@ -13,7 +13,14 @@ public sealed record ProjectDashboardDto(
     decimal? ActualPct,
     int TradesLate,
     int TradesAtRisk,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProjectCostDto? Cost);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProjectCostDto? Cost,
+    ProcurementPipelineDto? ProcurementPipeline = null);
+
+public sealed record ProcurementPipelineDto(
+    int Requested,
+    int Ordered,
+    int Delivered,
+    int Invoiced);
 
 /// <summary>Omitted altogether without <c>reporting.dashboard.view_cost</c> (BR-RPT-07).</summary>
 public sealed record ProjectCostDto(

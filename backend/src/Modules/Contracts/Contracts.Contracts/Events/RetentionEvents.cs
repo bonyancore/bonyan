@@ -13,7 +13,8 @@ public sealed record RetentionReleasedV1(
     string Stage,
     decimal ApprovedAmount,
     DateOnly? ExpectedReceiptDate,
-    string Status) : IIntegrationEvent
+    string Status,
+    string Currency) : IIntegrationEvent
 {
     public const string EventTypeName = "contracts.retention.released.v1";
 }

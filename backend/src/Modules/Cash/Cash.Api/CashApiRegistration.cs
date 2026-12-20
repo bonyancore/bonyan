@@ -23,6 +23,13 @@ public static class CashApiRegistration
         MapReceivableEndpoints(endpoints);
         MapPayableEndpoints(endpoints);
         MapForecastEndpoints(endpoints);
+        endpoints.MapBankAccountEndpoints();
+        endpoints.MapChequeEndpoints();
+        endpoints.MapCommitmentEndpoints();
+        endpoints.MapPayrollPlanEndpoints();
+        endpoints.MapPlannedCashItemEndpoints();
+        endpoints.MapAgingEndpoints();
+        endpoints.MapPaymentProposalEndpoints();
         return endpoints;
     }
 
@@ -66,6 +73,7 @@ public static class CashApiRegistration
                     query = query.Where(r => visible.ProjectIds.Contains(r.ProjectId));
             }
 
+            if (receivedOnly == true) query = query.Where(r => r.Received);
             if (receivedOnly == false) query = query.Where(r => !r.Received);
 
             var items = await query
@@ -117,7 +125,7 @@ public static class CashApiRegistration
             var receivable = Receivable.Create(
                 tenantId, req.ProjectId, req.SourceType, req.SourceId, req.SourceVersion,
                 req.ExpectedDate, req.AmountBase, req.Currency, req.ProbabilityPct,
-                actorId, clock, req.Notes);
+                actorId, clock, req.Notes, req.SourceParentId);
 
             await dirty.MarkDirtyAsync(tenantId, receivable.ProjectId,
                 ForecastDirtyReasons.ReceivableCreated, clock.UtcNow, ct);
@@ -130,8 +138,9 @@ public static class CashApiRegistration
 
         group.MapPatch("{id:guid}/mark-received", async (
             Guid id, MarkReceivedRequest req, HttpContext ctx,
-            IReceivableRepository repo, ITenantSetter tenantSetter,
-            IProjectContext projects, IForecastDirtyTracker dirty, IClock clock, CancellationToken ct) =>
+            IReceivableRepository repo, IReceivableReceiptRepository receipts,
+            ITenantSetter tenantSetter, IProjectContext projects,
+            IForecastDirtyTracker dirty, IClock clock, CancellationToken ct) =>
         {
             if (!TryGetTenantAndActor(ctx.User, out var tenantId, out var actorId)) return Results.Forbid();
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
@@ -143,14 +152,41 @@ public static class CashApiRegistration
                 receivable.ProjectId, isWrite: true, CashPermissions.ReceivableManage, ct);
             if (access.IsFailure) return FromAccessError(access.Error);
 
-            receivable.MarkReceived(req.ReceivedDate, req.ReceivedAmountBase, actorId, clock);
+            // G16: partial and multiple receipts are recorded as separate collection entries.
+            receivable.RecordReceipt(req.ReceivedDate, req.ReceivedAmountBase, actorId, clock);
+            var receipt = ReceivableReceipt.Create(
+                tenantId, receivable.ProjectId, receivable.Id,
+                req.ReceivedDate, req.ReceivedAmountBase, actorId, clock.UtcNow, req.Notes);
             await dirty.MarkDirtyAsync(tenantId, receivable.ProjectId,
                 ForecastDirtyReasons.ReceivableReceived, clock.UtcNow, ct);
             await repo.UpdateAsync(receivable, ct);
+            await receipts.AddAsync(receipt, ct);
             return Results.NoContent();
         })
         .RequireAuthorization(CashPermissions.ReceivableManage)
         .WithName("MarkReceivableReceived");
+
+        // G16: collection history for a receivable (all partial receipts in time order).
+        group.MapGet("{id:guid}/history", async (
+            Guid id, HttpContext ctx,
+            IReceivableRepository repo, IReceivableReceiptRepository receipts,
+            ITenantSetter tenantSetter, IProjectContext projects, CancellationToken ct) =>
+        {
+            if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
+            using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+
+            var receivable = await repo.GetAsync(tenantId, id, ct);
+            if (receivable is null) return Results.NotFound();
+
+            var access = await projects.EnsureAccessAsync(
+                receivable.ProjectId, isWrite: false, CashPermissions.ReceivableView, ct);
+            if (access.IsFailure) return FromAccessError(access.Error);
+
+            var entries = await receipts.ListAsync(tenantId, id, ct);
+            return Results.Ok(entries.Select(ToReceiptDto));
+        })
+        .RequireAuthorization(CashPermissions.ReceivableView)
+        .WithName("GetReceivableHistory");
     }
 
     private static void MapPayableEndpoints(IEndpointRouteBuilder endpoints)
@@ -188,6 +224,7 @@ public static class CashApiRegistration
                     query = query.Where(p => visible.ProjectIds.Contains(p.ProjectId));
             }
 
+            if (paidOnly == true) query = query.Where(p => p.Paid);
             if (paidOnly == false) query = query.Where(p => !p.Paid);
 
             var items = await query
@@ -498,10 +535,13 @@ public static class CashApiRegistration
     }
 
     private static ReceivableDto ToDto(Receivable r) => new(
-        r.Id, r.ProjectId, r.SourceType, r.SourceId, r.SourceVersion,
+        r.Id, r.ProjectId, r.SourceType, r.SourceId, r.SourceVersion, r.SourceParentId,
         r.ExpectedDate, r.AmountBase, r.Currency, r.ProbabilityPct, r.Confidence,
         r.Received, r.ReceivedDate, r.ReceivedAmountBase, r.Notes,
         r.CreatedAt, r.UpdatedAt, r.RowVersion);
+
+    private static ReceivableReceiptDto ToReceiptDto(ReceivableReceipt r) => new(
+        r.Id, r.ReceivableId, r.ReceivedDate, r.AmountBase, r.ActorId, r.Notes, r.OccurredAt);
 
     private static PayablePlanAuditDto ToAuditDto(PayablePlanAudit a) => new(
         a.Id, a.PayableId, a.Action, a.Priority, a.ProposedPayDate, a.PlannedPayDate,

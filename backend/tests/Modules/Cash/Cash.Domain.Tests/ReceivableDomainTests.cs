@@ -74,6 +74,37 @@ public sealed class ReceivableDomainTests
             r.MarkReceived(DateOnly.FromDateTime(DateTime.UtcNow), 100_000m, ActorId, Clock));
     }
 
+    // ── T6: partial receipts accumulate until fully collected ─────────────────
+
+    [Fact]
+    public void RecordReceipt_PartialThenFull_AccumulatesAndCompletes()
+    {
+        var r = Build();
+        var date = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        r.RecordReceipt(date, 40_000m, ActorId, Clock);
+        Assert.False(r.Received);
+        Assert.Equal(40_000m, r.ReceivedAmountBase);
+
+        r.RecordReceipt(date, 60_000m, ActorId, Clock);
+        Assert.True(r.Received);
+        Assert.Equal(100_000m, r.ReceivedAmountBase);
+        Assert.Equal(2, r.RowVersion);
+    }
+
+    // ── T7: receipt above the outstanding amount is rejected ─────────────────
+
+    [Fact]
+    public void RecordReceipt_ExceedsOutstanding_ThrowsDomainRuleViolation()
+    {
+        var r = Build();
+        var date = DateOnly.FromDateTime(DateTime.UtcNow);
+        r.RecordReceipt(date, 70_000m, ActorId, Clock);
+
+        Assert.Throws<DomainRuleViolation>(() =>
+            r.RecordReceipt(date, 40_000m, ActorId, Clock));
+    }
+
     // ── T5: UpdateProbability changes confidence ──────────────────────────────
 
     [Fact]

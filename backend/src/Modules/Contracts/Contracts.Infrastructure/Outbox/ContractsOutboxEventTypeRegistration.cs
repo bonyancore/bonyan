@@ -13,5 +13,6 @@ public sealed class ContractsOutboxEventTypeRegistration : IOutboxEventTypeRegis
         registry.RegisterEventType(PaymentApplicationCertifiedV1.EventTypeName, typeof(PaymentApplicationCertifiedV1));
         registry.RegisterEventType(RetentionReleasedV1.EventTypeName, typeof(RetentionReleasedV1));
         registry.RegisterEventType(GuaranteeExpiringV1.EventTypeName, typeof(GuaranteeExpiringV1));
+        registry.RegisterEventType(VariationOrderApprovedV1.EventTypeName, typeof(VariationOrderApprovedV1));
     }
 }

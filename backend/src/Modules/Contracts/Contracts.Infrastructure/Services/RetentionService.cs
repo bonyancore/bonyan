@@ -22,7 +22,8 @@ public sealed class RetentionService(
     ITenantContext tenantContext,
     IProjectVisibilityService projectVisibility,
     IContractsPlatformGateway platformGateway,
-    TimeProvider timeProvider) : IRetentionService
+    TimeProvider timeProvider,
+    Construction.Contracts.Contracts.IRetentionReleaseReceivableQuery retentionReceivables) : IRetentionService
 {
     public async Task<Result<RetentionSummaryDto>> GetSummaryAsync(
         Guid contractId,
@@ -71,6 +72,11 @@ public sealed class RetentionService(
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
+        var receivableByRelease = await LoadReceivablesAsync(
+            tenantContext.Current.Value,
+            releases.Select(r => r.Id).ToList(),
+            ct).ConfigureAwait(false);
+
         var facts = await db.CloseoutGateFacts
             .AsNoTracking()
             .Where(f => f.ProjectId == contract.ProjectId)
@@ -118,6 +124,12 @@ public sealed class RetentionService(
                 active?.Status.ToDbString()));
         }
 
+        var ledgerDtos = ledgerEntries
+            .OrderBy(e => e.CreatedAt)
+            .ThenBy(e => e.EntryDate)
+            .Select(e => e.ToDto(includeAmounts))
+            .ToArray();
+
         return Result.Success(new RetentionSummaryDto(
             contract.Id,
             contract.ProjectId,
@@ -126,7 +138,69 @@ public sealed class RetentionService(
             includeAmounts ? totals.TotalReleased : null,
             includeAmounts ? totals.CurrentBalance : null,
             stageDtos,
-            releases.Select(r => r.ToDto(includeAmounts)).ToArray()));
+            releases
+                .Select(r => r.ToDto(
+                    includeAmounts,
+                    receivableByRelease.TryGetValue(r.Id, out var info) ? info : null))
+                .ToArray(),
+            ledgerDtos));
+    }
+
+    public async Task<Result<IReadOnlyList<RetentionLedgerEntryDto>>> GetLedgerAsync(
+        Guid contractId,
+        Guid actorId,
+        bool includeAmounts,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<IReadOnlyList<RetentionLedgerEntryDto>>(TenantRequiredError());
+        }
+
+        var contract = await db.Contracts
+            .AsNoTracking()
+            .Where(c => c.Id == contractId)
+            .Select(c => new { c.Id, c.ProjectId })
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+
+        if (contract is null)
+        {
+            return Result.Failure<IReadOnlyList<RetentionLedgerEntryDto>>(ContractNotFoundError());
+        }
+
+        var vis = await projectVisibility.GetVisibilityAsync(tenantContext.Current.Value, actorId, ct).ConfigureAwait(false);
+        if (!vis.CanAccess(contract.ProjectId))
+        {
+            return Result.Failure<IReadOnlyList<RetentionLedgerEntryDto>>(ProjectAccessDeniedError());
+        }
+
+        var entries = await db.RetentionLedgerEntries
+            .AsNoTracking()
+            .Where(e => e.ContractId == contractId)
+            .OrderBy(e => e.CreatedAt)
+            .ThenBy(e => e.EntryDate)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        IReadOnlyList<RetentionLedgerEntryDto> ledger =
+            [.. entries.Select(e => e.ToDto(includeAmounts))];
+        return Result.Success(ledger);
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, Construction.Contracts.Contracts.RetentionReleaseReceivableInfo>> LoadReceivablesAsync(
+        Guid tenantId,
+        List<Guid> releaseIds,
+        CancellationToken ct)
+    {
+        if (releaseIds.Count == 0)
+        {
+            return new Dictionary<Guid, Construction.Contracts.Contracts.RetentionReleaseReceivableInfo>();
+        }
+
+        return await retentionReceivables
+            .GetByReleaseIdsAsync(tenantId, releaseIds, ct)
+            .ConfigureAwait(false);
     }
 
     public async Task<Result<RetentionReleaseDto>> RequestReleaseAsync(
@@ -418,6 +492,17 @@ public sealed class RetentionService(
             return Result.Failure<RetentionReleaseDto>(ledgerRes.Error);
         }
 
+        var currency = await db.Contracts
+            .AsNoTracking()
+            .Where(c => c.Id == release.ContractId)
+            .Select(c => c.Currency)
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(currency))
+        {
+            return Result.Failure<RetentionReleaseDto>(ContractNotFoundError());
+        }
+
         db.RetentionLedgerEntries.Add(ledgerRes.Value);
         var outbox = new EfOutboxWriter(db, tenantContext);
         outbox.Publish(
@@ -428,7 +513,8 @@ public sealed class RetentionService(
                 release.Stage.ToDbString(),
                 release.ApprovedAmount.Value,
                 release.ExpectedReceiptDate,
-                release.Status.ToDbString()),
+                release.Status.ToDbString(),
+                currency),
             projectId: release.ProjectId,
             actorId: actorId);
 
@@ -438,7 +524,13 @@ public sealed class RetentionService(
             await tx.CommitAsync(ct).ConfigureAwait(false);
         }
 
-        return Result.Success(release.ToDto(includeAmounts));
+        var receivableByRelease = await LoadReceivablesAsync(
+            tenantContext.Current.Value,
+            [release.Id],
+            ct).ConfigureAwait(false);
+        return Result.Success(release.ToDto(
+            includeAmounts,
+            receivableByRelease.TryGetValue(release.Id, out var info) ? info : null));
     }
 
     public async Task<Result<RetentionReleaseDto>> RejectAsync(

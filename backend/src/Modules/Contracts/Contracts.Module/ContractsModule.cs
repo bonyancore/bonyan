@@ -41,7 +41,10 @@ public sealed class ContractsModule : IModule
         new(ContractsPermissions.RetentionRequestRelease, "Request a staged retention release when closeout gates are satisfied"),
         new(ContractsPermissions.RetentionApproveRelease, "Approve, reject, or cancel a retention release request"),
         new(ContractsPermissions.GuaranteeView, "View contract guarantee letters and renewal history"),
-        new(ContractsPermissions.GuaranteeManage, "Create, update, renew, release, and call contract guarantees")
+        new(ContractsPermissions.GuaranteeManage, "Create, update, renew, release, and call contract guarantees"),
+        new(ContractsPermissions.VariationView, "View contract variation orders and pending exposure"),
+        new(ContractsPermissions.VariationManage, "Create, edit, and submit draft contract variation orders"),
+        new(ContractsPermissions.VariationApprove, "Approve or reject submitted contract variation orders")
     ];
 
     public IReadOnlyCollection<MigrationInfo> Migrations =>
@@ -62,5 +65,6 @@ public sealed class ContractsModule : IModule
         group.MapPaymentApplicationEndpoints();
         group.MapRetentionEndpoints();
         group.MapGuaranteeEndpoints();
+        group.MapVariationEndpoints();
     }
 }

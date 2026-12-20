@@ -37,4 +37,8 @@ public static class ContractsPermissions
 
     public const string GuaranteeView = "contracts.guarantee.view";
     public const string GuaranteeManage = "contracts.guarantee.manage";
+
+    public const string VariationView = "contracts.variation.view";
+    public const string VariationManage = "contracts.variation.manage";
+    public const string VariationApprove = "contracts.variation.approve";
 }

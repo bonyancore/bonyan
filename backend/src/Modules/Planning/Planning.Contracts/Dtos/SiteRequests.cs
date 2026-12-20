@@ -16,4 +16,5 @@ public sealed record SiteRequestLineDto(Guid Id, int LineNo, Guid CostCodeId, Gu
 public sealed record SiteRequestDto(Guid Id, string RequestNo, Guid ProjectId, Guid WorkPackageId,
     Guid? ActivityId, Guid? ZoneId, Guid ClientRequestId, Guid RequestedBy, Guid? ConfirmedBy,
     DateOnly NeededByDate, string RequestType, string Priority, string Currency, string Status,
-    string? DecisionNote, string? Notes, IReadOnlyList<SiteRequestLineDto> Lines, uint RowVersion);
+    string? DecisionNote, string? Notes, IReadOnlyList<SiteRequestLineDto> Lines, uint RowVersion,
+    Guid? PurchaseRequestId = null);

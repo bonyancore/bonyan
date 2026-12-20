@@ -423,20 +423,45 @@ public sealed class MigrationUpgradeSafetyTests(ITestOutputHelper output)
         {
             await admin.OpenAsync();
 
-            // 4a. Verify exact migration boundary: ONLY the 4 intended PLT-113 forward migrations were applied.
+            // 4a. Verify exact migration boundary from the PLT-113 preceding state through current HEAD.
             var newlyAppliedPlatform = (await ReadAppliedMigrationsAsync(admin, "platform")).Except(prePlatformMigrations, StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToArray();
             var newlyAppliedCore = (await ReadAppliedMigrationsAsync(admin, "core")).Except(preCoreMigrations, StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToArray();
             var newlyAppliedProcurement = (await ReadAppliedMigrationsAsync(admin, "procurement")).Except(preProcurementMigrations, StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToArray();
 
             Assert.Equal(
                 [
+                    "20261215100000_AddCashPermissions",
+                    "20261215110000_AlignCashSpecPermissions",
                     "20261215120000_HardenPlatformRlsPolicies",
                     "20261215120500_SyncProcurementCashDocsPermissions",
-                    "20261216090000_SeedBudgetViewAmountsPermission"
+                    "20261216090000_SeedBudgetViewAmountsPermission",
+                    "20261216153000_AddContractsPermissions",
+                    "20261217000000_AddNotificationModuleCode",
+                    "20261217050000_AddContractsPaymentApplicationPermissions",
+                    "20261217060000_AddContractsRetentionPermissions",
+                    "20261217070000_AddContractsGuaranteePermissions",
+                    "20261217120000_AddCoreJobNotificationTemplates",
+                    "20261217130000_AddCoreE1Permissions"
                 ],
                 newlyAppliedPlatform);
-            Assert.Equal(["20261215120000_EnableRlsOnTradeDefaultActivities"], newlyAppliedCore);
-            Assert.Equal(["20261215120000_EnableRlsOnPaymentTables"], newlyAppliedProcurement);
+            Assert.Equal(
+                [
+                    "20261215120000_EnableRlsOnTradeDefaultActivities",
+                    "20261217021607_AlignCorePersistenceWithSpec",
+                    "20261217192245_AddCoreE1MasterData"
+                ],
+                newlyAppliedCore);
+            Assert.Equal(
+                [
+                    "20261215120000_EnableRlsOnPaymentTables",
+                    "20261218120000_AddPurchaseOrderAcknowledgementAndShortClose",
+                    "20261218124938_AddPurchaseOrderLineBalancesAndStatusProgress",
+                    "20261218125756_KeyPurchaseOrderLineBalancesByLineNo",
+                    "20261218131246_AddReturnNotesAndSupplierInvoiceTaxNotes",
+                    "20261218133218_FixReturnNoteDraftNumber",
+                    "20261218182045_AddRfqSourcePurchaseRequest"
+                ],
+                newlyAppliedProcurement);
 
             // 4b. RLS enabled AND forced on all 5 newly-protected tables + 5 hardened Platform tables
             foreach (var (schema, table) in new[]

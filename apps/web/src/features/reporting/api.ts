@@ -116,6 +116,12 @@ export interface ProjectDashboard {
     eac: number | null;
     overrun: number | null;
   } | null;
+  procurementPipeline?: {
+    requested: number;
+    ordered: number;
+    delivered: number;
+    invoiced: number;
+  } | null;
 }
 
 export interface TradeScorecardRow {

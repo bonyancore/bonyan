@@ -35,6 +35,16 @@ public sealed record MeasurementSheetDto(
     uint RowVersion,
     IReadOnlyList<MeasurementLineDto>? Lines = null);
 
+public sealed record MeasurementSheetRevisionDto(
+    Guid Id,
+    Guid SheetId,
+    string Action,
+    Guid? ActorId,
+    DateTimeOffset OccurredAt,
+    string? PreviousStatus,
+    string? NewStatus,
+    string? Details);
+
 public sealed record CreateMeasurementSheetRequest(DateOnly PeriodEnd);
 
 public sealed record UpdateMeasurementLineRequest(

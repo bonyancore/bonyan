@@ -257,7 +257,8 @@ public sealed class DailyReportRlsTests
         var settings = new Construction.Planning.Infrastructure.Settings.PlanningSettingsService(db, tenant, new AllowProject(allowPrice: false), configuration);
         var budgetStatus = new InMemoryBudgetStatusQuery();
         var service = new SiteRequestService(db, tenant, new AllowProject(allowPrice: false), new FakeNumbers(),
-            workPackages, new AllowZone(), new AllowCostCode(), clock, settings, budgetStatus);
+            workPackages, new AllowZone(), new AllowCostCode(), clock, settings, budgetStatus,
+            new Construction.Planning.Contracts.NullSiteRequestPurchaseRequestQuery());
         var author = Guid.NewGuid();
         var costCode = Guid.NewGuid();
         var date = new DateOnly(2026, 12, 6);
@@ -280,7 +281,7 @@ public sealed class DailyReportRlsTests
         Assert.True(await reader.ReadAsync());
         Assert.Equal("EGP", reader.GetString(0));
         Assert.Equal(costCode.ToString(), reader.GetString(1));
-        Assert.Equal("20", reader.GetString(2));
+        Assert.Equal(20m, decimal.Parse(reader.GetString(2), System.Globalization.CultureInfo.InvariantCulture));
         Assert.False(await reader.ReadAsync());
     }
     [LivePostgresFact]
