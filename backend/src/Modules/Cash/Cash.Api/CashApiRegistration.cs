@@ -391,6 +391,7 @@ public static class CashApiRegistration
             ICashForecastService svc,
             ITenantSetter tenantSetter,
             IProjectContext projects,
+            IClock clock,
             Guid projectId,
             DateOnly? startWeek,
             int weeks = 13,
@@ -407,7 +408,7 @@ public static class CashApiRegistration
                 projectId, isWrite: false, CashPermissions.ForecastView, ct);
             if (access.IsFailure) return FromAccessError(access.Error);
 
-            var start = startWeek ?? GetCurrentWeekStart();
+            var start = startWeek ?? GetCurrentWeekStart(clock.UtcNow.UtcDateTime);
             var forecast = await svc.GetForecastAsync(tenantId, projectId, start, weeks, floorAmount, ct);
             return Results.Ok(forecast);
         })
@@ -419,6 +420,7 @@ public static class CashApiRegistration
             ICashForecastService svc,
             ITenantSetter tenantSetter,
             IProjectContext projects,
+            IClock clock,
             [Microsoft.AspNetCore.Mvc.FromQuery] Guid[] projectIds,
             DateOnly? startWeek,
             int weeks = 13,
@@ -441,7 +443,7 @@ public static class CashApiRegistration
                 if (access.IsFailure) return FromAccessError(access.Error);
             }
 
-            var start = startWeek ?? GetCurrentWeekStart();
+            var start = startWeek ?? GetCurrentWeekStart(clock.UtcNow.UtcDateTime);
             var forecast = await svc.GetConsolidatedForecastAsync(tenantId, projectIds, start, weeks, floorAmount, ct);
             return Results.Ok(forecast);
         })
@@ -501,10 +503,10 @@ public static class CashApiRegistration
         .WithName("UpdateForecastSettings");
     }
 
-    private static DateOnly GetCurrentWeekStart()
+    private static DateOnly GetCurrentWeekStart(DateTime utcNow)
     {
         // Spec 10: week starts on Saturday by default (locale.week_start, 01 BR-PLT-153).
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(utcNow);
         var daysSinceSaturday = ((int)today.DayOfWeek + 1) % 7;
         return today.AddDays(-daysSinceSaturday);
     }

@@ -19,6 +19,7 @@ public sealed class CoreEventSchemaTests
 
     private static readonly Guid Id = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid Project = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly DateTimeOffset SampleTime = new(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     public static TheoryData<string, object> Samples => new()
     {
@@ -26,9 +27,9 @@ public sealed class CoreEventSchemaTests
         { "core.project.created.v1 (tender, client)", new ProjectCreatedV1(Project, "PRJ-0002", "برج", "mixed", "USD", Id, "draft", "tender") },
         { "core.project.activated.v1", new ProjectActivatedV1(Project, new DateOnly(2027, 3, 1), false, [], null) },
         { "core.project.activated.v1 (override)", new ProjectActivatedV1(Project, new DateOnly(2027, 3, 1), true, ["core.client_set"], Id) },
-        { "core.project.closed.v1", new ProjectClosedV1(Project, new DateOnly(2028, 1, 1), DateTimeOffset.UtcNow, false) },
-        { "core.project.status_changed.v1", new ProjectStatusChangedV1(Project, "active", "on_hold", "rain", DateTimeOffset.UtcNow) },
-        { "core.project.status_changed.v1 (no reason)", new ProjectStatusChangedV1(Project, "on_hold", "active", null, DateTimeOffset.UtcNow) },
+        { "core.project.closed.v1", new ProjectClosedV1(Project, new DateOnly(2028, 1, 1), SampleTime, false) },
+        { "core.project.status_changed.v1", new ProjectStatusChangedV1(Project, "active", "on_hold", "rain", SampleTime) },
+        { "core.project.status_changed.v1 (no reason)", new ProjectStatusChangedV1(Project, "on_hold", "active", null, SampleTime) },
         { "core.work_package.created.v1", new WorkPackageCreatedV1(Id, Project, Id, null, "PRJ-0001-WP-001", "بند", "planned", "quantity", false) },
         { "core.work_package.updated.v1", new WorkPackageUpdatedV1(Id, Project, ["nameAr"], "active", null) },
         { "core.work_package.updated.v1 (status)", new WorkPackageUpdatedV1(Id, Project, ["status"], "on_hold", "active") },
@@ -39,9 +40,9 @@ public sealed class CoreEventSchemaTests
         { "core.party.updated.v1 (merged)", new PartyUpdatedV1(
             Id, "SUP-0001", "merged", ["status"], ["supplier"], ["not_required"]) },
         { "core.party.blocked.v1", new PartyBlockedV1(
-            Id, "new_orders", "fraud_suspected", DateTimeOffset.UtcNow) },
+            Id, "new_orders", "fraud_suspected", SampleTime) },
         { "core.party.bank_account_verified.v1", new PartyBankAccountVerifiedV1(Id, Project, "EGP", true) },
-        { "core.party.unblocked.v1", new PartyUnblockedV1(Id, DateTimeOffset.UtcNow) },
+        { "core.party.unblocked.v1", new PartyUnblockedV1(Id, SampleTime) },
         { "core.party.merged.v1", new PartyMergedV1(Id, Project, Id) },
         { "core.cost_code.created.v1", new CostCodeCreatedV1(Id, "07", "عزل", null, null, null, false, "07") },
         { "core.cost_code.created.v1 (leaf)", new CostCodeCreatedV1(Id, "07.010", "رول", "material", Id, Id, true, "07.010") },

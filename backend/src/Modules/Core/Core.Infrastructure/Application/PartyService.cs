@@ -313,7 +313,7 @@ internal sealed class PartyService(
         return Result.Success(new PartyScopesResponse(id, ids));
     }
 
-    private DateTimeOffset Now() => clock?.UtcNow ?? DateTimeOffset.UtcNow;
+    private DateTimeOffset Now() => (clock ?? new SystemClock(TimeProvider.System)).UtcNow;
 
     private static PartyBlockHistoryEntry ToEntry(PartyBlockHistory h) =>
         new(h.Id, h.Action, h.Scope, h.ReasonCode, h.ReasonText, h.ActorId, h.At);
