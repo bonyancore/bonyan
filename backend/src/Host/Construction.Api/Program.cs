@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Security.Claims;
 using Construction.Api;
 using Construction.Api.Tenancy;
 using Construction.Kernel.Tenancy;
@@ -8,6 +9,10 @@ using Construction.Messaging;
 using Construction.Modules;
 using Construction.Platform.Core.Application.Outbox;
 using Construction.Platform.Infrastructure.Application;
+using Construction.Platform.Contracts;
+using Construction.Platform.Core.Application.Identity;
+using Construction.Platform.Core.Application.Notifications;
+using Construction.Reporting.Core.Application;
 using Construction.Web;
 using Construction.Web.Errors;
 using Microsoft.AspNetCore.OpenApi;
@@ -257,6 +262,71 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
    .WithTags("Health")
    .WithMetadata(new ModuleCodeEndpointMetadata("platform"))
    .WithName("Health");
+
+// Aggregated work queue for the current user (Phase 7).
+app.MapGet("/api/v1/platform/my-work", async (
+        HttpContext httpContext,
+        IPendingApprovalQuery pendingApprovals,
+        IExceptionService exceptions,
+        INotificationReader notifications,
+        IAuthorizationContext authorization,
+        ITenantSetter tenantSetter,
+        CancellationToken cancellationToken) =>
+    {
+        var tenantClaim = httpContext.User.FindFirst("tid");
+        var actorClaim = httpContext.User.FindFirst(ClaimTypes.NameIdentifier) ?? httpContext.User.FindFirst("sub");
+        if (!Guid.TryParse(tenantClaim?.Value, out var tenantId) || tenantId == Guid.Empty
+            || !Guid.TryParse(actorClaim?.Value, out var actorId) || actorId == Guid.Empty)
+        {
+            return Results.Forbid();
+        }
+
+        using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+
+        var canViewApprovals = await authorization.HasPermissionAsync(
+            tenantId, actorId, "platform.approval.decide", cancellationToken);
+        var canViewExceptions = await authorization.HasPermissionAsync(
+            tenantId, actorId, "reporting.exception.view", cancellationToken);
+
+        var visibleApprovals = Array.Empty<PendingApprovalDto>();
+        if (canViewApprovals)
+        {
+            var approvalRows = await pendingApprovals.ListAsync(cancellationToken);
+            visibleApprovals = approvalRows
+                .Where(x => x.ApproverIds.Contains(actorId))
+                .OrderBy(x => x.RequestedAt)
+                .ToArray();
+        }
+
+        IReadOnlyList<Construction.Reporting.Contracts.Dtos.ExceptionDto> exceptionRows = Array.Empty<Construction.Reporting.Contracts.Dtos.ExceptionDto>();
+        if (canViewExceptions)
+        {
+            var exceptionResult = await exceptions.ListAsync(
+                new Construction.Reporting.Core.Application.ExceptionFilter(),
+                includeCost: true,
+                cancellationToken);
+            exceptionRows = exceptionResult.IsSuccess
+                ? exceptionResult.Value
+                : Array.Empty<Construction.Reporting.Contracts.Dtos.ExceptionDto>();
+        }
+
+        var notificationRows = await notifications.InboxAsync(
+            actorId, unreadOnly: false, includeArchived: false,
+            cursorCreatedAt: null, cursorId: null, pageSize: 50,
+            cancellationToken);
+
+        return Results.Ok(new
+        {
+            approvals = visibleApprovals,
+            exceptions = exceptionRows,
+            notifications = notificationRows,
+        });
+    })
+    .RequireAuthorization()
+    .WithMetadata(new ModuleCodeEndpointMetadata("platform"))
+    .WithName("GetMyWork")
+    .WithSummary("Aggregated work queue for the current user")
+    .WithDescription("Requires authentication. Returns pending approvals, reporting exceptions, and notifications.");
 
 // Map application modules
 app.MapAppModules();

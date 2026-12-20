@@ -525,6 +525,9 @@ public sealed class RbacHttpAuthorizationTests : IClassFixture<WebApplicationFac
         public Task<ApprovalInstanceDto?> GetAsync(Guid instanceId, CancellationToken cancellationToken = default) =>
             Task.FromResult<ApprovalInstanceDto?>(null);
 
+        public Task<IReadOnlyList<ApprovalDecisionDto>> ListDecisionsAsync(Guid instanceId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ApprovalDecisionDto>>([]);
+
         public Task<Result<ApprovalInstanceDto>> DecideAsync(Guid instanceId, bool approve, string? comment, int expectedRowVersion, Guid actorId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 

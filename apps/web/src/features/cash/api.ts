@@ -94,6 +94,14 @@ export interface ForecastInflowSource {
   expectedInflow: number;
 }
 
+export interface ForecastOutflowSource {
+  payableId: string;
+  sourceType: string;
+  sourceId: string;
+  dueDate: string;
+  amount: number;
+}
+
 export interface WeeklyCashPosition {
   weekNumber: number;
   weekStarting: string;
@@ -107,6 +115,7 @@ export interface WeeklyCashPosition {
   isConservativeShortfall: boolean;
   inflowSources: ForecastInflowSource[];
   deficitReasons: string[];
+  outflowSources?: ForecastOutflowSource[] | null;
 }
 
 export interface CashForecast {
@@ -117,6 +126,12 @@ export interface CashForecast {
   lowestBalance: number;
   deficitWeeks: number;
   generatedAt: string;
+  openingBalance?: number;
+  openingBalanceSource?: string;
+  warnings?: string[] | null;
+  conservativeMinBalance?: number;
+  conservativeFirstShortfallWeek?: string | null;
+  conservativeDeficitAmount?: number | null;
 }
 
 export function getCashForecast(params: { projectId: string; weeks?: number; floorAmount?: number; startWeek?: string }, signal?: AbortSignal): Promise<CashForecast> {

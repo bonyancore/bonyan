@@ -37,6 +37,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/my-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aggregated work queue for the current user
+         * @description Requires authentication. Returns pending approvals, reporting exceptions, and notifications.
+         */
+        get: operations["GetMyWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/outbox/lag": {
         parameters: {
             query?: never;
@@ -485,6 +505,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/approvals/instances/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recorded decisions for an approval instance
+         * @description Requires platform.approval.view_all.
+         */
+        get: operations["ListApprovalDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/approvals/inbox": {
         parameters: {
             query?: never;
@@ -691,6 +731,26 @@ export interface paths {
          * @description Requires platform.file.link. Quarantined files cannot be linked.
          */
         post: operations["LinkFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/files/by-entity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List files linked to a business record
+         * @description Requires platform.file.view.
+         */
+        get: operations["ListFilesByEntity"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5694,6 +5754,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cost/financials/work-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read budget, ledger measures, earned value, and source records per work package */
+        get: operations["GetWorkPackageFinancials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost/financials/cost-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read budget, ledger measures, and source records per cost code */
+        get: operations["GetCostCodeFinancials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cash/receivables": {
         parameters: {
             query?: never;
@@ -8499,6 +8593,18 @@ export interface components {
             waitingHours: number | string;
             isOverdue: boolean;
         };
+        ApprovalDecisionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            actorId: string;
+            action: string;
+            comment: null | string;
+            /** Format: date-time */
+            decidedAt: string;
+        };
         ApprovalDecisionRequest: {
             comment: null | string;
         };
@@ -9769,6 +9875,18 @@ export interface components {
             /** Format: date-time */
             resolvedAt?: null | string;
             resolvedReason?: null | string;
+            /** Format: uuid */
+            acknowledgedBy?: null | string;
+            /** Format: date-time */
+            acknowledgedAt?: null | string;
+            /** Format: uuid */
+            dismissedBy?: null | string;
+            dismissedReason?: null | string;
+            /** Format: uuid */
+            ownerId?: null | string;
+            explanation?: null | string;
+            /** Format: date-time */
+            dueAt?: null | string;
         };
         ExceptionRuleDto: {
             ruleCode: string;
@@ -9801,6 +9919,27 @@ export interface components {
         ExtendRfqDeadlineRequest: {
             /** Format: date-time */
             deadlineAt: string;
+        };
+        FileMetadataDto: {
+            /** Format: uuid */
+            id: string;
+            originalName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number | string;
+            sha256: null | string;
+            status: string;
+            scanStatus: string;
+            category: null | string;
+            visibility: string;
+            /** Format: uuid */
+            projectId: null | string;
+            legalHold: boolean;
+            /** Format: int32 */
+            rowVersion: number | string;
+            /** Format: date-time */
+            createdAt: string;
+            isDownloadable?: boolean;
         };
         GenerateFiscalPeriodsRequest: {
             /** @default false */
@@ -11174,6 +11313,24 @@ export interface operations {
             };
         };
     };
+    GetMyWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetOutboxLag: {
         parameters: {
             query?: never;
@@ -11719,6 +11876,28 @@ export interface operations {
             };
         };
     };
+    ListApprovalDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDecisionDto"][];
+                };
+            };
+        };
+    };
     ListApprovalInbox: {
         parameters: {
             query?: never;
@@ -11990,6 +12169,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListFilesByEntity: {
+        parameters: {
+            query: {
+                entityType: string;
+                entityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileMetadataDto"][];
+                };
             };
         };
     };
@@ -18076,6 +18278,48 @@ export interface operations {
             };
         };
     };
+    GetWorkPackageFinancials: {
+        parameters: {
+            query: {
+                projectId: string;
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCostCodeFinancials: {
+        parameters: {
+            query: {
+                projectId: string;
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListReceivables: {
         parameters: {
             query?: {
@@ -21151,6 +21395,9 @@ export interface operations {
         parameters: {
             query?: {
                 view?: string;
+                search?: string;
+                page?: number | string;
+                pageSize?: number | string;
             };
             header?: never;
             path: {
@@ -21583,6 +21830,9 @@ export interface operations {
                 contractId?: string;
                 projectId?: string;
                 status?: string;
+                search?: string;
+                page?: number | string;
+                pageSize?: number | string;
             };
             header?: never;
             path?: never;

@@ -11,6 +11,7 @@ export function CostNav() {
       label={t("tabsLabel")}
       items={[
         { href: "/cost/budgets", label: t("tabBudgets") },
+        { href: "/cost/financials", label: t("tabFinancials") },
         { href: "/cost/ledger", label: t("tabLedger") },
         { href: "/cost/periods", label: t("tabPeriods") },
         { href: "/cost/earned-value", label: t("tabEarnedValue") },

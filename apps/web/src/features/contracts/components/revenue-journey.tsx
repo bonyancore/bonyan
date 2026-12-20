@@ -21,6 +21,12 @@ type Tone = "neutral" | "primary" | "ok" | "warn" | "danger" | "info";
 const CERTIFIED_APP_STATUSES = ["certified", "invoiced", "partially_collected", "collected"];
 const COLLECTION_APP_STATUSES = ["invoiced", "partially_collected", "collected"];
 
+const COLLECTION_STATE_KEYS = {
+  outstanding: "collectionStates.outstanding",
+  partially_collected: "collectionStates.partially_collected",
+  collected: "collectionStates.collected",
+} as const;
+
 function sheetTone(status: string): Tone {
   switch (status) {
     case "verified":
@@ -166,6 +172,9 @@ export function RevenueJourney({
       (certificate.differencePayable ?? 0) !== 0 ||
       (certificate.differences?.length ?? 0) > 0);
   const isCollectionState = effectiveStatus !== null && COLLECTION_APP_STATUSES.includes(effectiveStatus);
+  const receivableId = app?.receivableId ?? null;
+  const collectionState = app?.collectionState ?? null;
+  const receivableLinked = Boolean(receivableId);
   const currentApplicationNumber = summaryForApplication?.applicationNumber ?? app?.applicationNumber ?? null;
   const relatedSummaries = measurementSheetId
     ? currentApplicationNumber
@@ -583,10 +592,28 @@ export function RevenueJourney({
         <StageCard
           number={8}
           title={t("journeyStageReceivable")}
-          state={isCertifiedState ? t("journeyUnavailable") : t("journeyNotApplicable")}
-          tone={isCertifiedState ? "warn" : "neutral"}
+          state={
+            receivableLinked
+              ? collectionState
+                ? t(COLLECTION_STATE_KEYS[collectionState as keyof typeof COLLECTION_STATE_KEYS] ?? COLLECTION_STATE_KEYS.outstanding)
+                : t("journeyReceivableLinked")
+              : isCertifiedState
+                ? t("journeyUnavailable")
+                : t("journeyNotApplicable")
+          }
+          tone={receivableLinked ? "ok" : isCertifiedState ? "warn" : "neutral"}
         >
-          {isCertifiedState ? (
+          {receivableLinked ? (
+            <>
+              <RecordId label={t("journeyReceivableId")} value={receivableId!} />
+              {certificate ? <RecordId label={t("journeyCertificateId")} value={certificate.id} /> : null}
+              {canCash ? (
+                <Link href={receivablesHref} className="text-primary hover:underline">
+                  {t("journeyOpenReceivables")}
+                </Link>
+              ) : null}
+            </>
+          ) : isCertifiedState ? (
             <>
               <div>{t("journeyReceivableUnavailable")}</div>
               {certificate ? <RecordId label={t("journeyCertificateId")} value={certificate.id} /> : null}
@@ -604,10 +631,41 @@ export function RevenueJourney({
         <StageCard
           number={9}
           title={t("journeyStageCollection")}
-          state={isCollectionState ? effectiveStatus : isCertifiedState ? t("journeyUnavailable") : t("journeyNotApplicable")}
-          tone={isCollectionState && effectiveStatus ? appTone(effectiveStatus) : isCertifiedState ? "warn" : "neutral"}
+          state={
+            receivableLinked && collectionState
+              ? t(COLLECTION_STATE_KEYS[collectionState as keyof typeof COLLECTION_STATE_KEYS] ?? COLLECTION_STATE_KEYS.outstanding)
+              : isCollectionState
+                ? effectiveStatus
+                : isCertifiedState
+                  ? t("journeyUnavailable")
+                  : t("journeyNotApplicable")
+          }
+          tone={
+            receivableLinked && collectionState === "collected"
+              ? "ok"
+              : isCollectionState && effectiveStatus
+                ? appTone(effectiveStatus)
+                : isCertifiedState
+                  ? "warn"
+                  : "neutral"
+          }
         >
-          {isCertifiedState ? (
+          {receivableLinked ? (
+            <>
+              <div>
+                {t("collectedAmount")}: {money(app?.receivedAmountBase)}
+              </div>
+              <div>
+                {t("journeyCollectedDate")}: {date(app?.receivedDate)}
+              </div>
+              {app ? <RecordId label={t("journeyApplicationId")} value={app.id} /> : null}
+              {canCash ? (
+                <Link href={receivablesHref} className="text-primary hover:underline">
+                  {t("journeyOpenReceivables")}
+                </Link>
+              ) : null}
+            </>
+          ) : isCertifiedState ? (
             <>
               <div>{t("journeyCollectionUnavailable")}</div>
               {app ? <RecordId label={t("journeyApplicationId")} value={app.id} /> : null}

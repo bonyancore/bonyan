@@ -19,7 +19,8 @@ public sealed class PaymentApplicationService(
     ITenantContext tenantContext,
     IProjectVisibilityService projectVisibility,
     IContractsPlatformGateway platformGateway,
-    TimeProvider timeProvider) : IPaymentApplicationService
+    TimeProvider timeProvider,
+    IPaymentApplicationReceivableQuery? receivableQuery = null) : IPaymentApplicationService
 {
     public async Task<Result<IReadOnlyList<PaymentApplicationSummaryDto>>> ListAsync(
         Guid actorId,
@@ -82,8 +83,106 @@ public sealed class PaymentApplicationService(
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
+        var receivables = await LoadReceivablesAsync(items.Select(a => a.Id).ToList(), ct).ConfigureAwait(false);
         return Result.Success<IReadOnlyList<PaymentApplicationSummaryDto>>(
-            items.Select(a => a.ToSummaryDto(includeAmounts)).ToList());
+            items.Select(a =>
+            {
+                receivables.TryGetValue(a.Id, out var receivable);
+                return a.ToSummaryDto(includeAmounts, receivable);
+            }).ToList());
+    }
+
+    public async Task<Result<PaymentApplicationListPageDto>> SearchAsync(
+        Guid actorId,
+        Guid? contractId,
+        Guid? projectId,
+        string? status,
+        string? search,
+        int page,
+        int pageSize,
+        bool includeAmounts,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<PaymentApplicationListPageDto>(TenantRequiredError());
+        }
+
+        if (page < 1 || pageSize is < 1 or > 100)
+        {
+            return Result.Failure<PaymentApplicationListPageDto>(Error.Validation(
+                ContractsErrorCodes.HeaderInvalid,
+                "page must be at least 1 and pageSize must be between 1 and 100."));
+        }
+
+        var vis = await projectVisibility.GetVisibilityAsync(tenantContext.Current.Value, actorId, ct).ConfigureAwait(false);
+        if (projectId.HasValue && !vis.CanAccess(projectId.Value))
+        {
+            return Result.Success(new PaymentApplicationListPageDto([], page, pageSize, 0));
+        }
+
+        IQueryable<PaymentApplication> query = db.PaymentApplications.AsNoTracking();
+
+        if (!vis.ViewAll)
+        {
+            if (vis.VisibleProjectIds.Count == 0)
+            {
+                return Result.Success(new PaymentApplicationListPageDto([], page, pageSize, 0));
+            }
+
+            var allowed = vis.VisibleProjectIds;
+            query = query.Where(a => allowed.Contains(a.ProjectId));
+        }
+
+        if (contractId.HasValue)
+        {
+            query = query.Where(a => a.ContractId == contractId.Value);
+        }
+
+        if (projectId.HasValue)
+        {
+            query = query.Where(a => a.ProjectId == projectId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!ContractEnumExtensions.TryParseApplicationStatus(status, out var parsedStatus))
+            {
+                return Result.Failure<PaymentApplicationListPageDto>(Error.Validation(
+                    ContractsErrorCodes.HeaderInvalid,
+                    ContractsErrorCodes.English(ContractsErrorCodes.HeaderInvalid)));
+            }
+
+            query = query.Where(a => a.Status == parsedStatus);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = "%" + search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            query = query.Where(a =>
+                EF.Functions.ILike(a.ApplicationNumber, term, "\\") ||
+                (a.Certificate != null && EF.Functions.ILike(a.Certificate.CertificateNumber, term, "\\")));
+        }
+
+        var totalCount = await query.CountAsync(ct).ConfigureAwait(false);
+        var items = await query
+            .Include(a => a.Certificate)
+            .OrderByDescending(a => a.PeriodNo)
+            .ThenByDescending(a => a.RevisionNo)
+            .ThenByDescending(a => a.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        var receivables = await LoadReceivablesAsync(items.Select(a => a.Id).ToList(), ct).ConfigureAwait(false);
+        var dtos = items.Select(a =>
+        {
+            receivables.TryGetValue(a.Id, out var receivable);
+            return a.ToSummaryDto(includeAmounts, receivable);
+        }).ToList();
+
+        return Result.Success(new PaymentApplicationListPageDto(dtos, page, pageSize, totalCount));
     }
 
     public async Task<Result<PaymentApplicationDetailDto>> GetAsync(
@@ -110,7 +209,23 @@ public sealed class PaymentApplicationService(
             return Result.Failure<PaymentApplicationDetailDto>(ProjectAccessDeniedError());
         }
 
-        return Result.Success(app.ToDetailDto(includeAmounts, includeDetails));
+        var receivables = await LoadReceivablesAsync(new[] { app.Id }, ct).ConfigureAwait(false);
+        receivables.TryGetValue(app.Id, out var receivable);
+        return Result.Success(app.ToDetailDto(includeAmounts, includeDetails, receivable));
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, PaymentApplicationReceivableInfo>> LoadReceivablesAsync(
+        IReadOnlyCollection<Guid> applicationIds,
+        CancellationToken ct)
+    {
+        if (receivableQuery is null || !tenantContext.HasTenant || applicationIds.Count == 0)
+        {
+            return new Dictionary<Guid, PaymentApplicationReceivableInfo>();
+        }
+
+        return await receivableQuery
+            .GetByApplicationIdsAsync(tenantContext.Current.Value, applicationIds, ct)
+            .ConfigureAwait(false);
     }
 
     public async Task<Result<PaymentApplicationDetailDto>> CreateAsync(

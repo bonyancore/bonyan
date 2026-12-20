@@ -188,6 +188,42 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
         return dto;
     }
 
+    public async Task<IReadOnlyList<ApprovalDecisionDto>> ListDecisionsAsync(
+        Guid instanceId,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = CurrentTenant();
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var items = new List<ApprovalDecisionDto>();
+        await using (var command = Command(connection, transaction, """
+            SELECT id, instance_id, actor_id, action, comment, decided_at
+            FROM platform.approval_decisions
+            WHERE tenant_id = @tenantId AND instance_id = @instanceId
+            ORDER BY decided_at ASC, id ASC;
+            """))
+        {
+            Add(command, "tenantId", tenantId);
+            Add(command, "instanceId", instanceId);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                items.Add(new ApprovalDecisionDto(
+                    reader.GetGuid(0),
+                    reader.GetGuid(1),
+                    reader.GetGuid(2),
+                    reader.GetString(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.GetFieldValue<DateTimeOffset>(5)));
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return items;
+    }
+
     public async Task<IReadOnlyList<PendingApprovalDto>> ListAsync(CancellationToken ct = default)
     {
         var tenantId = CurrentTenant();
@@ -198,10 +234,11 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
         var items = new List<PendingApprovalDto>();
         await using (var command = Command(connection, transaction, """
             SELECT i.id, i.record_type, i.record_id, i.project_id, i.amount, i.currency,
-                   i.requester_id, i.requested_at, s.approver_ids
+                   i.requester_id, i.requested_at, i.row_version, s.approver_ids,
+                   i.status, i.policy_code, i.policy_version, s.status
             FROM platform.approval_instances i
             LEFT JOIN LATERAL (
-                SELECT st.approver_ids
+                SELECT st.approver_ids, st.status
                 FROM platform.approval_steps st
                 WHERE st.instance_id = i.id AND st.status = 'pending'
                 ORDER BY st.step_order ASC
@@ -224,7 +261,12 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
                     reader.GetString(5).Trim(),
                     reader.GetGuid(6),
                     reader.GetFieldValue<DateTimeOffset>(7),
-                    reader.IsDBNull(8) ? [] : reader.GetFieldValue<Guid[]>(8)));
+                    reader.GetInt32(8),
+                    reader.IsDBNull(9) ? [] : reader.GetFieldValue<Guid[]>(9),
+                    reader.GetString(10),
+                    reader.GetString(11),
+                    reader.GetInt32(12),
+                    reader.IsDBNull(13) ? null : reader.GetString(13)));
             }
         }
 

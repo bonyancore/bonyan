@@ -1,3 +1,4 @@
+using Construction.Contracts.Contracts;
 using Construction.Contracts.Contracts.Dtos;
 using Construction.Contracts.Core.Domain;
 
@@ -278,7 +279,19 @@ public static class ContractsMapper
             history.NewStatus,
             history.Details);
 
-    public static PaymentApplicationSummaryDto ToSummaryDto(this PaymentApplication app, bool includeAmounts) =>
+    private static string? CollectionState(PaymentApplicationReceivableInfo? receivable) =>
+        receivable is null
+            ? null
+            : receivable.Received
+                ? "collected"
+                : (receivable.ReceivedAmountBase ?? 0m) > 0m
+                    ? "partially_collected"
+                    : "outstanding";
+
+    public static PaymentApplicationSummaryDto ToSummaryDto(
+        this PaymentApplication app,
+        bool includeAmounts,
+        PaymentApplicationReceivableInfo? receivable = null) =>
         new(
             app.Id,
             app.ContractId,
@@ -301,12 +314,18 @@ public static class ContractsMapper
             includeAmounts ? app.Certificate?.CertifiedPayable : null,
             includeAmounts ? app.Certificate?.DifferenceGross : null,
             includeAmounts ? app.Certificate?.DifferencePayable : null,
-            app.RowVersion);
+            app.RowVersion,
+            receivable?.ReceivableId,
+            receivable is null ? null : receivable.Received,
+            receivable?.ReceivedDate,
+            includeAmounts ? receivable?.ReceivedAmountBase : null,
+            CollectionState(receivable));
 
     public static PaymentApplicationDetailDto ToDetailDto(
         this PaymentApplication app,
         bool includeAmounts,
-        bool includeDetails = true) =>
+        bool includeDetails = true,
+        PaymentApplicationReceivableInfo? receivable = null) =>
         new(
             app.Id,
             app.ContractId,
@@ -348,7 +367,12 @@ public static class ContractsMapper
             app.RowVersion,
             includeDetails ? app.Lines.Select(l => l.ToDto(includeAmounts)).ToArray() : null,
             includeDetails ? app.Deductions.Select(d => d.ToDto(includeAmounts)).ToArray() : null,
-            includeDetails && app.Certificate is not null ? app.Certificate.ToDto(includeAmounts) : null);
+            includeDetails && app.Certificate is not null ? app.Certificate.ToDto(includeAmounts) : null,
+            receivable?.ReceivableId,
+            receivable is null ? null : receivable.Received,
+            receivable?.ReceivedDate,
+            includeAmounts ? receivable?.ReceivedAmountBase : null,
+            CollectionState(receivable));
 
     public static RetentionReleaseDto ToDto(
         this RetentionRelease release,

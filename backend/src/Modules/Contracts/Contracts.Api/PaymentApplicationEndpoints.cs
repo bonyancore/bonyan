@@ -89,18 +89,31 @@ public static class PaymentApplicationEndpoints
                 Guid? contractId,
                 Guid? projectId,
                 string? status,
-                CancellationToken ct) =>
+                string? search,
+                int page = 1,
+                int pageSize = 25,
+                CancellationToken ct = default) =>
             {
                 if (!ContractsApiIfMatch.TryGetActor(httpContext.User, out var actorId))
                 {
                     return Results.Forbid();
                 }
 
+                if (page < 1 || pageSize is < 1 or > 100)
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["page"] = ["page must be at least 1."],
+                        ["pageSize"] = ["pageSize must be between 1 and 100."]
+                    });
+                }
+
                 var includeAmounts = await ContractsApiIfMatch
                     .CanViewAmountsAsync(httpContext, authorizationService)
                     .ConfigureAwait(false);
 
-                var result = await service.ListAsync(actorId, contractId, projectId, status, includeAmounts, ct)
+                var result = await service.SearchAsync(
+                        actorId, contractId, projectId, status, search, page, pageSize, includeAmounts, ct)
                     .ConfigureAwait(false);
 
                 return result.IsSuccess ? Results.Ok(result.Value) : ContractsApiIfMatch.FromError(result.Error);

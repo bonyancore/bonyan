@@ -18,6 +18,7 @@ import {
   useBoqItems,
   useContract,
   usePaymentApplication,
+  usePaymentApplicationHistory,
   usePaymentApplicationReadiness,
   useUpdatePaymentApplicationHeader,
   useReplacePaymentApplicationDeductions,
@@ -52,6 +53,25 @@ const DIFFERENCE_REASONS = [
 ] as const;
 
 const DISPUTE_STATUSES = ["accepted", "disputed", "resolved", "written_off"] as const;
+
+const HISTORY_ACTION_KEYS = {
+  created: "historyActions.created",
+  review_requested: "historyActions.review_requested",
+  review_approved: "historyActions.review_approved",
+  review_rejected: "historyActions.review_rejected",
+  submitted: "historyActions.submitted",
+  returned: "historyActions.returned",
+  revised: "historyActions.revised",
+  cancelled: "historyActions.cancelled",
+  certified: "historyActions.certified",
+  other: "historyActions.other",
+} as const;
+
+const COLLECTION_STATE_KEYS = {
+  outstanding: "collectionStates.outstanding",
+  partially_collected: "collectionStates.partially_collected",
+  collected: "collectionStates.collected",
+} as const;
 
 const FROZEN_STATUSES = new Set([
   "submitted",
@@ -874,6 +894,7 @@ export function PaymentApplicationDetail({ id }: { id: string }) {
   const numerals = user?.numerals ?? null;
   const router = useRouter();
   const query = usePaymentApplication(id);
+  const historyQuery = usePaymentApplicationHistory(id);
   const contractQuery = useContract(query.data?.contractId);
   const boqQuery = useBoqItems(query.data?.contractId);
 
@@ -899,13 +920,15 @@ export function PaymentApplicationDetail({ id }: { id: string }) {
   const deductions = app.deductions ?? [];
   const certificate = app.certificate ?? null;
   const differences = certificate?.differences ?? [];
+  const history = historyQuery.data ?? [];
   const isCertified =
     Boolean(certificate) ||
     ["certified", "invoiced", "partially_collected", "collected"].includes(app.status);
+  const effectiveCollectionState = app.collectionState ?? app.status;
   const paidKey: "statePaid" | "statePartiallyPaid" | "stateNotPaid" =
-    app.status === "collected"
+    effectiveCollectionState === "collected"
       ? "statePaid"
-      : app.status === "partially_collected"
+      : effectiveCollectionState === "partially_collected"
         ? "statePartiallyPaid"
         : "stateNotPaid";
   const isFrozen = FROZEN_STATUSES.has(app.status);
@@ -1164,7 +1187,37 @@ export function PaymentApplicationDetail({ id }: { id: string }) {
               <div className="text-ui">{t(paidKey)}</div>
             </div>
           </div>
-          <p className="mt-3 text-caption text-muted-foreground">{t("collectionDetailsUnavailable")}</p>
+          {app.receivableId ? (
+            <div className="mt-3 space-y-2 border-t border-border pt-3">
+              <div className="grid gap-3 md:grid-cols-3">
+                <div>
+                  <div className="text-caption text-muted-foreground">{t("collectionState")}</div>
+                  <div className="text-ui">
+                    {app.collectionState
+                      ? t(COLLECTION_STATE_KEYS[app.collectionState as keyof typeof COLLECTION_STATE_KEYS] ?? COLLECTION_STATE_KEYS.outstanding)
+                      : "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-caption text-muted-foreground">{t("collectedAmount")}</div>
+                  <div className="text-ui">{money(app.receivedAmountBase)}</div>
+                </div>
+                <div>
+                  <div className="text-caption text-muted-foreground">{t("certifiedReceivedDate")}</div>
+                  <div className="text-ui">{date(app.receivedDate)}</div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-caption text-muted-foreground">{t("receivableLink")}:</span>
+                <span className="break-all font-mono text-caption text-foreground">{app.receivableId}</span>
+                <Button size="sm" variant="outline" onClick={() => router.push("/cash/receivables")}>
+                  {t("openReceivables")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-3 text-caption text-muted-foreground">{t("receivableNotLinked")}</p>
+          )}
         </Card>
 
         <RevenueJourney
@@ -1235,12 +1288,16 @@ export function PaymentApplicationDetail({ id }: { id: string }) {
                     <td className="px-4 py-3 text-muted-foreground">{money(app.payableAmount)}</td>
                     <td className="px-4 py-3 text-muted-foreground">{money(certificate.certifiedPayable)}</td>
                     <td className="px-4 py-3 text-muted-foreground">{money(certificate.differencePayable)}</td>
-                    <td className="px-4 py-3 text-muted-foreground">—</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {app.receivableId ? money(app.receivedAmountBase) : "—"}
+                    </td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <div className="border-t border-border px-4 py-2 text-caption text-muted-foreground">{t("collectionDetailsUnavailable")}</div>
+            <div className="border-t border-border px-4 py-2 text-caption text-muted-foreground">
+              {app.receivableId ? t("receivableCollectionNote") : t("receivableNotLinked")}
+            </div>
           </Card>
         ) : null}
 
@@ -1388,6 +1445,56 @@ export function PaymentApplicationDetail({ id }: { id: string }) {
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+
+        <Card className="overflow-hidden">
+          <div className="border-b border-border px-4 py-3 text-ui font-medium">{t("paymentHistoryTitle")}</div>
+          {historyQuery.isLoading ? (
+            <div className="p-4 text-caption text-muted-foreground">…</div>
+          ) : historyQuery.isError ? (
+            <div className="p-4 text-caption text-danger-900" role="alert">
+              {tErrors(resolveErrorKey(historyQuery.error))}
+            </div>
+          ) : history.length === 0 ? (
+            <EmptyState
+              icon={<FileText className="h-6 w-6" />}
+              title={t("paymentHistoryEmpty")}
+              description={t("paymentHistoryEmpty")}
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[900px] border-collapse text-ui">
+                <thead>
+                  <tr className="border-b border-border text-start text-caption text-muted-foreground">
+                    <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("paymentHistoryDate")}</th>
+                    <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("paymentHistoryAction")}</th>
+                    <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("paymentHistoryActor")}</th>
+                    <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("paymentHistoryStatus")}</th>
+                    <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("paymentHistoryDetails")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((entry) => (
+                    <tr key={entry.id} className="border-b border-border last:border-0">
+                      <td className="px-4 py-3 text-muted-foreground">{date(entry.occurredAt)}</td>
+                      <td className="px-4 py-3 font-medium text-foreground">
+                        {t(HISTORY_ACTION_KEYS[entry.action as keyof typeof HISTORY_ACTION_KEYS] ?? HISTORY_ACTION_KEYS.other)}
+                      </td>
+                      <td className="px-4 py-3 break-all font-mono text-caption text-muted-foreground">
+                        {entry.actorId ?? "—"}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {entry.previousStatus || entry.newStatus
+                          ? `${entry.previousStatus ?? "—"} → ${entry.newStatus ?? "—"}`
+                          : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{entry.details ?? "—"}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

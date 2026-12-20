@@ -54,6 +54,9 @@ public static class CashInfrastructureRegistration
         services.AddScoped<
             Construction.Contracts.Contracts.IRetentionReleaseReceivableQuery,
             Portfolio.RetentionReleaseReceivableQuery>();
+        services.AddScoped<
+            Construction.Contracts.Contracts.IPaymentApplicationReceivableQuery,
+            Portfolio.PaymentApplicationReceivableQuery>();
 
         // CSH-201: inbound — PRC-410 posted invoice carries the real DueDate (BR-CSH-18);
         // matched handles reversal/restore and disputed freezes the payable (BR-CSH-21).
@@ -85,6 +88,10 @@ public static class CashInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Contracts.Contracts.Events.RetentionReleasedV1>,
             RetentionReleasedCashConsumer>());
+        // G16: approved addition variation creates a receivable for the approved amount.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.VariationOrderApprovedV1>,
+            VariationApprovedCashConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ReturnNoteCancelledV1>,
             ReturnNoteCancelledCashConsumer>());

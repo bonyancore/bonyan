@@ -169,6 +169,12 @@ export function ContractDetail({ id }: { id: string }) {
             <Button size="sm" variant="outline" onClick={() => router.push(`/contracts/payment-applications?contractId=${contract.id}`)}>{t("openPaymentApplications")}</Button>
           </div>
         ) : null}
+        {can(PERMISSIONS.CONTRACTS_VARIATION_VIEW) ? (
+          <div className="flex items-center justify-between">
+            <div className="text-ui font-medium">{t("variationsTitle")}</div>
+            <Button size="sm" variant="outline" onClick={() => router.push(`/contracts/${contract.id}/variations`)}>{t("openVariations")}</Button>
+          </div>
+        ) : null}
         {can(PERMISSIONS.CONTRACTS_RETENTION_VIEW) ? (
           <div className="flex items-center justify-between">
             <div className="text-ui font-medium">{t("retentionTitle")}</div>
