@@ -52,7 +52,7 @@ public static class CashApiRegistration
             if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
             if (pageSize is < 1 or > 100)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
-                    { ["pageSize"] = ["pageSize must be between 1 and 100."] });
+                { ["pageSize"] = ["pageSize must be between 1 and 100."] });
 
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
             var db = GetDb(ctx);
@@ -186,7 +186,8 @@ public static class CashApiRegistration
             return Results.Ok(entries.Select(ToReceiptDto));
         })
         .RequireAuthorization(CashPermissions.ReceivableView)
-        .WithName("GetReceivableHistory");
+        .WithName("GetReceivableHistory")
+        .WithSummary("List receivable collection history");
     }
 
     private static void MapPayableEndpoints(IEndpointRouteBuilder endpoints)
@@ -203,7 +204,7 @@ public static class CashApiRegistration
             if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
             if (pageSize is < 1 or > 100)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
-                    { ["pageSize"] = ["pageSize must be between 1 and 100."] });
+                { ["pageSize"] = ["pageSize must be between 1 and 100."] });
 
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
             var db = GetDb(ctx);
@@ -399,7 +400,7 @@ public static class CashApiRegistration
             if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
             if (weeks is < 1 or > 52)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
-                    { ["weeks"] = ["weeks must be between 1 and 52."] });
+                { ["weeks"] = ["weeks must be between 1 and 52."] });
 
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
             var access = await projects.EnsureAccessAsync(
@@ -427,10 +428,10 @@ public static class CashApiRegistration
             if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
             if (weeks is < 1 or > 52)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
-                    { ["weeks"] = ["weeks must be between 1 and 52."] });
+                { ["weeks"] = ["weeks must be between 1 and 52."] });
             if (projectIds.Length == 0)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
-                    { ["projectIds"] = ["At least one projectId is required."] });
+                { ["projectIds"] = ["At least one projectId is required."] });
 
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
             foreach (var id in projectIds.Distinct())

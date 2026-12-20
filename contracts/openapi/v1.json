@@ -11090,6 +11090,7 @@
         "tags": [
           "Cash Receivables"
         ],
+        "summary": "List receivable collection history",
         "operationId": "GetReceivableHistory",
         "parameters": [
           {
