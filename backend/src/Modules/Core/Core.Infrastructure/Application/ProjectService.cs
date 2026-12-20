@@ -8,6 +8,7 @@ using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Projects;
 using Construction.Core.Core.Domain.WorkPackages;
 using Construction.Core.Infrastructure.Adapters;
+using Construction.Core.Infrastructure.Jobs;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Core.Infrastructure.Readiness;
 using Construction.Kernel;
@@ -16,6 +17,8 @@ using Construction.Messaging;
 using Construction.Platform.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Construction.Core.Infrastructure.Application;
 
@@ -27,7 +30,8 @@ internal sealed class ProjectService(
     ITenantContext tenantContext,
     IPartyDirectory? partyDirectory = null,
     ProjectReadinessEvaluator? readinessEvaluator = null,
-    ReferenceUsageChecker? usageChecker = null) : IProjectService
+    ReferenceUsageChecker? usageChecker = null,
+    IServiceScopeFactory? scopeFactory = null) : IProjectService
 {
     private const int MaxPageSize = 200;
 
@@ -69,6 +73,33 @@ internal sealed class ProjectService(
         if (partyCheck is not null)
         {
             return Result.Failure<ProjectSummary>(partyCheck);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ContractCurrency))
+        {
+            var hasCurrencies = await db.Currencies.AsNoTracking().AnyAsync(ct).ConfigureAwait(false);
+            if (hasCurrencies)
+            {
+                var normCurrency = request.ContractCurrency.Trim().ToUpperInvariant();
+                var currencyRow = await db.Currencies
+                    .AsNoTracking()
+                    .Where(c => c.Code == normCurrency)
+                    .Select(c => (bool?)c.IsEnabled)
+                    .FirstOrDefaultAsync(ct)
+                    .ConfigureAwait(false);
+
+                if (currencyRow is null)
+                {
+                    return Result.Failure<ProjectSummary>(Error.Validation(
+                        CoreErrorCodes.CurrencyUnknown, $"Currency '{normCurrency}' is not configured."));
+                }
+
+                if (!currencyRow.Value)
+                {
+                    return Result.Failure<ProjectSummary>(Error.Validation(
+                        CoreErrorCodes.CurrencyNotEnabled, $"Currency '{normCurrency}' is not enabled."));
+                }
+            }
         }
 
         var tenantId = tenantContext.Current;
@@ -470,6 +501,25 @@ internal sealed class ProjectService(
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
+            await NotifyProjectAsync(
+                project, CorePermissions.ProjectView, "COR_PROJECT_ACTIVATED",
+                $"activated:{project.Id:N}",
+                new Dictionary<string, object?> { ["project"] = project.NameAr },
+                ct).ConfigureAwait(false);
+
+            if (blockerKeys.Count > 0)
+            {
+                await NotifyProjectAsync(
+                    project, CorePermissions.ProjectActivateOverride, "COR_PROJECT_OVERRIDE",
+                    $"override:{project.Id:N}",
+                    new Dictionary<string, object?>
+                    {
+                        ["project"] = project.NameAr,
+                        ["checks"] = string.Join(", ", blockerKeys)
+                    },
+                    ct).ConfigureAwait(false);
+            }
+
             return Result.Success(ToSummary(project));
         }
         catch (DbUpdateConcurrencyException)
@@ -487,12 +537,27 @@ internal sealed class ProjectService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(
+        var result = await ExecuteLifecycleAction(
                 id, actorId, expectedRowVersion,
                 p => p.Hold(reason),
                 (p, from, token) => PublishStatusChanged(p, from, p.HoldReason, actorId, token),
                 ct)
             .ConfigureAwait(false);
+
+        if (result.IsSuccess)
+        {
+            await NotifyProjectIdAsync(
+                result.Value.Id, result.Value.NameAr, CorePermissions.ProjectView, "COR_PROJECT_ON_HOLD",
+                $"hold:{result.Value.Id:N}:{clock.UtcNow.UtcTicks}",
+                new Dictionary<string, object?>
+                {
+                    ["project"] = result.Value.NameAr,
+                    ["reason"] = reason
+                },
+                ct).ConfigureAwait(false);
+        }
+
+        return result;
     }
 
     public async Task<Result<ProjectSummary>> ResumeAsync(
@@ -500,12 +565,63 @@ internal sealed class ProjectService(
         uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
-        return await ExecuteLifecycleAction(
+        var result = await ExecuteLifecycleAction(
                 id, null, expectedRowVersion,
                 p => p.Resume(),
                 (p, from, token) => PublishStatusChanged(p, from, null, null, token),
                 ct)
             .ConfigureAwait(false);
+
+        if (result.IsSuccess)
+        {
+            await NotifyProjectIdAsync(
+                result.Value.Id, result.Value.NameAr, CorePermissions.ProjectView, "COR_PROJECT_RESUMED",
+                $"resume:{result.Value.Id:N}:{clock.UtcNow.UtcTicks}",
+                new Dictionary<string, object?> { ["project"] = result.Value.NameAr },
+                ct).ConfigureAwait(false);
+        }
+
+        return result;
+    }
+
+    private Task NotifyProjectAsync(
+        Project project,
+        string permissionCode,
+        string templateCode,
+        string discriminator,
+        IReadOnlyDictionary<string, object?> parameters,
+        CancellationToken ct) =>
+        NotifyProjectIdAsync(project.Id, project.NameAr, permissionCode, templateCode, discriminator, parameters, ct);
+
+    private async Task NotifyProjectIdAsync(
+        Guid projectId,
+        string projectName,
+        string permissionCode,
+        string templateCode,
+        string discriminator,
+        IReadOnlyDictionary<string, object?> parameters,
+        CancellationToken ct)
+    {
+        if (scopeFactory is null || !tenantContext.HasTenant)
+        {
+            return;
+        }
+
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<ProjectService>>();
+        await CoreJobSupport.NotifyPermissionHoldersAsync(
+            scopeFactory,
+            scope.ServiceProvider,
+            tenantContext.Current,
+            permissionCode,
+            templateCode,
+            discriminator,
+            $"/core/projects/{projectId}",
+            "project",
+            projectId,
+            parameters,
+            logger,
+            ct).ConfigureAwait(false);
     }
 
     public async Task<Result<ProjectSummary>> BeginClosingAsync(

@@ -64,7 +64,7 @@ internal sealed class ExchangeRateService(CoreDbContext db, ITenantContext tenan
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var validation = ValidateRequest(request);
+        var validation = await ValidateRequestAsync(request, ct).ConfigureAwait(false);
         if (validation.IsFailure)
         {
             return Result.Failure<ExchangeRateDto>(validation.Error);
@@ -98,7 +98,7 @@ internal sealed class ExchangeRateService(CoreDbContext db, ITenantContext tenan
         var created = new List<ExchangeRate>(requests.Count);
         foreach (var req in requests)
         {
-            var validation = ValidateRequest(req);
+            var validation = await ValidateRequestAsync(req, ct).ConfigureAwait(false);
             if (validation.IsFailure)
             {
                 return Result.Failure<IReadOnlyList<ExchangeRateDto>>(validation.Error);
@@ -123,6 +123,19 @@ internal sealed class ExchangeRateService(CoreDbContext db, ITenantContext tenan
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
         return Result.Success<IReadOnlyList<ExchangeRateDto>>(created.Select(ToDto).ToArray());
+    }
+
+    public async Task<Result> DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        var entity = await db.ExchangeRates.SingleOrDefaultAsync(r => r.Id == id, ct).ConfigureAwait(false);
+        if (entity is null)
+        {
+            return Result.Failure(Error.NotFound(CoreErrorCodes.FxRateNotFound, "Exchange rate not found."));
+        }
+
+        db.ExchangeRates.Remove(entity);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        return Result.Success();
     }
 
     public async Task<Result<ExchangeRateResolutionDto>> GetRateAsync(
@@ -201,7 +214,7 @@ internal sealed class ExchangeRateService(CoreDbContext db, ITenantContext tenan
         return candidates.FirstOrDefault();
     }
 
-    private static Result ValidateRequest(CreateExchangeRateRequest request)
+    private async Task<Result> ValidateRequestAsync(CreateExchangeRateRequest request, CancellationToken ct)
     {
         var from = request.FromCurrency?.Trim().ToUpperInvariant() ?? string.Empty;
         var to = request.ToCurrency?.Trim().ToUpperInvariant() ?? string.Empty;
@@ -213,6 +226,21 @@ internal sealed class ExchangeRateService(CoreDbContext db, ITenantContext tenan
         if (request.ValidToDate.HasValue && request.ValidToDate.Value < request.RateDate)
         {
             return Result.Failure(Error.Validation(CoreErrorCodes.FxRateInvalid, "ValidToDate cannot precede RateDate."));
+        }
+
+        var enabledCurrencies = await db.Currencies
+            .AsNoTracking()
+            .Where(c => (c.Code == from || c.Code == to) && c.IsEnabled)
+            .Select(c => c.Code)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        if (!enabledCurrencies.Contains(from, StringComparer.Ordinal) ||
+            !enabledCurrencies.Contains(to, StringComparer.Ordinal))
+        {
+            return Result.Failure(Error.Validation(
+                CoreErrorCodes.CurrencyNotEnabled,
+                "Both fromCurrency and toCurrency must be enabled in core.currencies."));
         }
 
         return Result.Success();

@@ -46,6 +46,7 @@ public sealed class CoreEventSchemaTests
         { "core.cost_code.created.v1", new CostCodeCreatedV1(Id, "07", "عزل", null, null, null, false, "07") },
         { "core.cost_code.created.v1 (leaf)", new CostCodeCreatedV1(Id, "07.010", "رول", "material", Id, Id, true, "07.010") },
         { "core.cost_code.updated.v1", new CostCodeUpdatedV1(Id, ["isActive"], false, true, "07.010") },
+        { "core.fiscal_year.created.v1", new FiscalYearCreatedV1(Id, 2027, new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 31)) },
     };
 
     [Theory]

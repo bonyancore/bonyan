@@ -5,6 +5,7 @@ using Construction.Core.Core.Application.Ports;
 using Construction.Kernel;
 using Construction.Modules;
 using Construction.Web.Errors;
+using Construction.Web.ETag;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -22,19 +23,32 @@ internal static class CoreE1Endpoints
 
         // Company settings
         group.MapGet("/company-settings", async (
+            HttpResponse response,
             ICompanySettingsService service,
             CancellationToken ct) =>
         {
             var dto = await service.GetAsync(ct).ConfigureAwait(false);
+            response.Headers.ETag = ETagHelper.ToETag(dto.RowVersion);
             return Results.Ok(dto);
         }).RequireAuthorization(CorePermissions.CompanyView);
 
         group.MapPatch("/company-settings", async (
+            HttpResponse response,
+            IIfMatchAccessor ifMatch,
             ICompanySettingsService service,
             UpdateCompanySettingsRequest request,
             CancellationToken ct) =>
         {
-            var result = await service.UpdateAsync(request, ct).ConfigureAwait(false);
+            if (!CoreApiIfMatch.TryValidate(ifMatch, out var expectedRowVersion, out var err))
+            {
+                return err!;
+            }
+
+            var result = await service.UpdateAsync(request, expectedRowVersion, ct).ConfigureAwait(false);
+            if (result.IsSuccess)
+            {
+                response.Headers.ETag = ETagHelper.ToETag(result.Value.RowVersion);
+            }
             return ToHttp(result);
         }).RequireAuthorization(CorePermissions.CompanyManage);
 
@@ -118,6 +132,16 @@ internal static class CoreE1Endpoints
             return ToHttp(result);
         }).RequireAuthorization(CorePermissions.TaxCodeView);
 
+        group.MapDelete("/tax-codes/{id:guid}", async (
+            ITaxCodeService service,
+            Guid id,
+            CancellationToken ct) =>
+        {
+            var result = await service.DeleteAsync(id, ct).ConfigureAwait(false);
+            return result.IsSuccess ? Results.NoContent() : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.TaxCodeManage)
+          .WithSummary("Delete an unused tax code");
+
         // Fiscal years & periods
         group.MapGet("/fiscal-years", async (
             IFiscalCalendarService service,
@@ -156,6 +180,16 @@ internal static class CoreE1Endpoints
             var items = await service.ListPeriodsAsync(yearLabel, ct).ConfigureAwait(false);
             return Results.Ok(items);
         }).RequireAuthorization(CorePermissions.FiscalCalendarView);
+
+        group.MapDelete("/fiscal-years/{id:guid}", async (
+            IFiscalCalendarService service,
+            Guid id,
+            CancellationToken ct) =>
+        {
+            var result = await service.DeleteYearAsync(id, ct).ConfigureAwait(false);
+            return result.IsSuccess ? Results.NoContent() : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.FiscalCalendarManage)
+          .WithSummary("Delete an unused fiscal year");
 
         // Exchange rates (hidden from foreman / superintendent via core.exchange_rate.view permission)
         group.MapGet("/exchange-rates", async (
@@ -205,6 +239,16 @@ internal static class CoreE1Endpoints
             return ToHttp(result);
         }).RequireAuthorization(CorePermissions.ExchangeRateView);
 
+        group.MapDelete("/exchange-rates/{id:guid}", async (
+            IExchangeRateService service,
+            Guid id,
+            CancellationToken ct) =>
+        {
+            var result = await service.DeleteAsync(id, ct).ConfigureAwait(false);
+            return result.IsSuccess ? Results.NoContent() : FromError(result.Error);
+        }).RequireAuthorization(CorePermissions.ExchangeRateManage)
+          .WithSummary("Delete an exchange rate entry");
+
         // Holidays
         group.MapGet("/holidays", async (
             IHolidayService service,
@@ -245,6 +289,27 @@ internal static class CoreE1Endpoints
             var result = await service.DeleteAsync(id, ct).ConfigureAwait(false);
             return result.IsSuccess ? Results.NoContent() : FromError(result.Error);
         }).RequireAuthorization(CorePermissions.CalendarManage);
+
+        // Housekeeping (§7.6)
+        group.MapGet("/reference-usage", async (
+            ICoreHousekeepingService housekeeping,
+            [FromQuery] string entityType,
+            [FromQuery] Guid entityId,
+            CancellationToken ct) =>
+        {
+            var result = await housekeeping.CheckReferenceUsageAsync(entityType, entityId, ct).ConfigureAwait(false);
+            return ToHttp(result);
+        }).RequireAuthorization(CorePermissions.ProjectView)
+          .WithSummary("Check cross-module reference usage for a Core entity");
+
+        group.MapGet("/lookups", async (
+            ICoreHousekeepingService housekeeping,
+            CancellationToken ct) =>
+        {
+            var dto = await housekeeping.GetLookupsAsync(ct).ConfigureAwait(false);
+            return Results.Ok(dto);
+        }).RequireAuthorization(CorePermissions.ProjectView)
+          .WithSummary("List lightweight Core lookup values for dropdowns");
     }
 
     private static IResult ToHttp<T>(Result<T> result) =>

@@ -64,6 +64,19 @@ public sealed class ProjectApplicationTests : IDisposable
             normalizedName: "client", countryCode: "EG", requiresReview: false, nameEn: "Client");
         client.CreatedAt = client.UpdatedAt = DateTime.UtcNow;
         _db.Parties.Add(client);
+        if (!_db.FiscalYears.Any(y => y.YearLabel == 2027))
+        {
+            var fy = Construction.Core.Core.Domain.Settings.FiscalYear.Create(
+                Guid.NewGuid(), _tenantId, 2027, new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 31),
+                new DateOnly(2027, 2, 1));
+            fy.CreatedAt = fy.UpdatedAt = _clock.Object.UtcNow.UtcDateTime;
+            var fp = Construction.Core.Core.Domain.Settings.FiscalPeriod.Create(
+                Guid.NewGuid(), _tenantId, fy.Id, 1, new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 31),
+                "الفترة 1", "Period 1");
+            fp.CreatedAt = fp.UpdatedAt = _clock.Object.UtcNow.UtcDateTime;
+            _db.FiscalYears.Add(fy);
+            _db.FiscalPeriods.Add(fp);
+        }
         await _db.SaveChangesAsync();
     }
 

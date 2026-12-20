@@ -75,6 +75,12 @@ internal sealed class PartyService(
         var normalizedName = PartyNormalization.Name(request.NameAr ?? request.NameEn!);
         if (normalizedName.Length == 0) normalizedName = (request.NameAr ?? request.NameEn!).Trim().ToLowerInvariant();
 
+        var effectiveRequiresReview = await db.CompanySettings
+            .AsNoTracking()
+            .Select(s => (bool?)s.PartyReviewRequired)
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false) ?? requiresReview;
+
         await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
         try
         {
@@ -83,7 +89,7 @@ internal sealed class PartyService(
                 db.Database.GetDbConnection(), tx.GetDbTransaction(), id, ct).ConfigureAwait(false);
 
             var party = Party.Create(id, tenant.Current, partyNo, kind, normalizedName,
-                request.CountryCode.Trim().ToUpperInvariant(), requiresReview,
+                request.CountryCode.Trim().ToUpperInvariant(), effectiveRequiresReview,
                 request.NameAr, request.NameEn, request.LegalName, request.City, request.Governorate,
                 request.Address, request.Website, request.DefaultCurrency?.ToUpperInvariant(),
                 request.PaymentTermsDays, null, request.Notes);

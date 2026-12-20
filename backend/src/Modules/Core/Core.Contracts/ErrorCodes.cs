@@ -174,9 +174,11 @@ public static class CoreErrorCodes
     public const string FiscalYearGap = "core.fiscal_year_gap";
     public const string FiscalYearOverlap = "core.fiscal_year_overlap";
     public const string FiscalPeriodMissing = "core.fiscal_period_missing";
+    public const string FiscalYearInUse = "core.fiscal_year_in_use";
     public const string FxRateInvalid = "core.fx_rate_invalid";
     public const string FxRateMissing = "core.fx_rate_missing";
     public const string FxRateStale = "core.fx_rate_stale";
+    public const string FxRateNotFound = "core.fx_rate_not_found";
     public const string HolidayDuplicate = "core.holiday_duplicate";
     public const string HolidayNotFound = "core.holiday_not_found";
 }

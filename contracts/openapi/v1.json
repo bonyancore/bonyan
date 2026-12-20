@@ -9490,6 +9490,29 @@
           }
         },
         "x-permission": "core.tax_code.manage"
+      },
+      "delete": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Delete an unused tax code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.tax_code.manage"
       }
     },
     "/api/v1/core/tax-codes/{id}/rates": {
@@ -9659,6 +9682,31 @@
         "x-permission": "core.fiscal_calendar.view"
       }
     },
+    "/api/v1/core/fiscal-years/{id}": {
+      "delete": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Delete an unused fiscal year",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.fiscal_calendar.manage"
+      }
+    },
     "/api/v1/core/exchange-rates": {
       "get": {
         "tags": [
@@ -9821,6 +9869,31 @@
         "x-permission": "core.exchange_rate.view"
       }
     },
+    "/api/v1/core/exchange-rates/{id}": {
+      "delete": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Delete an exchange rate entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.exchange_rate.manage"
+      }
+    },
     "/api/v1/core/holidays": {
       "get": {
         "tags": [
@@ -9931,6 +10004,53 @@
           }
         },
         "x-permission": "core.calendar.manage"
+      }
+    },
+    "/api/v1/core/reference-usage": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Check cross-module reference usage for a Core entity",
+        "parameters": [
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.project.view"
+      }
+    },
+    "/api/v1/core/lookups": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "List lightweight Core lookup values for dropdowns",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.project.view"
       }
     },
     "/api/v1/cost/budgets": {

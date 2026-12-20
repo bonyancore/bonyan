@@ -87,7 +87,7 @@ public static class ModulePermissionCatalog
             ["core.fiscal_calendar.manage"] = ["tenant_admin", "finance_controller"],
             ["core.exchange_rate.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager", "procurement_officer"],
             ["core.exchange_rate.manage"] = ["tenant_admin", "finance_controller"],
-            ["core.calendar.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "planning_engineer", "cost_qs_engineer"],
+            ["core.calendar.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "foreman", "cost_qs_engineer"],
             ["core.calendar.manage"] = ["tenant_admin", "project_manager"],
             ["cost.budget.view"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer", "contracts_manager"],
             ["cost.budget.view_amounts"] = ["tenant_admin", "owner_executive", "project_manager", "finance_controller", "cost_qs_engineer"],

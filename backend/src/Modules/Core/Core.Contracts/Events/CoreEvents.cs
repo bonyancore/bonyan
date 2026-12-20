@@ -101,3 +101,11 @@ public sealed record MaterialMergedV1(
     [JsonIgnore]
     public Guid AggregateId => FromMaterialId;
 }
+
+[EventType("core.fiscal_year.created.v1")]
+public sealed record FiscalYearCreatedV1(
+    Guid FiscalYearId, int YearLabel, DateOnly StartDate, DateOnly EndDate) : IIntegrationEvent
+{
+    [JsonIgnore]
+    public Guid AggregateId => FiscalYearId;
+}
