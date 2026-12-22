@@ -7431,6 +7431,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/docs/documents/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void a document */
+        post: operations["VoidDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/docs/documents/{id}/revisions": {
         parameters: {
             query?: never;
@@ -21102,6 +21119,26 @@ export interface operations {
         };
     };
     GetDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VoidDocument: {
         parameters: {
             query?: never;
             header?: never;

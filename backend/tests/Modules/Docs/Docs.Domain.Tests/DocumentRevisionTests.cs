@@ -88,6 +88,21 @@ public sealed class DocumentRevisionTests
         Assert.True(current.IsCurrent);
     }
 
+    [Fact]
+    public void Void_document_marks_it_void_and_blocks_further_changes()
+    {
+        var document = Register(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+        document.Void();
+
+        Assert.Equal(DocumentStatus.Void, document.Status);
+        var addRevision = Assert.Throws<DomainRuleViolation>(() =>
+            document.AddRevision(Guid.NewGuid(), Guid.NewGuid(), "B", null, Today, Today, "تعديل"));
+        Assert.Equal(DocsErrorCodes.DocumentVoid, addRevision.Code);
+        var voidAgain = Assert.Throws<DomainRuleViolation>(() => document.Void());
+        Assert.Equal(DocsErrorCodes.DocumentVoid, voidAgain.Code);
+    }
+
     private static Document Register(Guid documentId, Guid revisionId, Guid fileId) => Document.Register(
         documentId, Tenant, Guid.NewGuid(), " Drawing ", "لوحة الدور الأول", "First floor drawing",
         " مخطط ", Guid.NewGuid(), Guid.NewGuid(), "D-001", revisionId, "A", fileId,

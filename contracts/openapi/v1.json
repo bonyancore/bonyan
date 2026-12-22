@@ -15112,6 +15112,30 @@
         "x-permission": "docs.document.view"
       }
     },
+    "/api/v1/docs/documents/{id}/void": {
+      "post": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "VoidDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/docs/documents/{id}/revisions": {
       "post": {
         "tags": [
