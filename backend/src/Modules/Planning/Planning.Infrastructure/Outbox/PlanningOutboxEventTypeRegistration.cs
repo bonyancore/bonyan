@@ -12,6 +12,8 @@ internal sealed class PlanningOutboxEventTypeRegistration : IOutboxEventTypeRegi
         registry.RegisterEventType(ScheduleBaselinedV1.EventTypeName, typeof(ScheduleBaselinedV1));
         registry.RegisterEventType(ScheduleRevisedV1.EventTypeName, typeof(ScheduleRevisedV1));
         registry.RegisterEventType(SiteRequestConfirmedV1.EventTypeName, typeof(SiteRequestConfirmedV1));
+        registry.RegisterEventType(SiteRequestCompletedV1.EventTypeName, typeof(SiteRequestCompletedV1));
+        registry.RegisterEventType(SiteRequestCancelledV1.EventTypeName, typeof(SiteRequestCancelledV1));
         registry.RegisterEventType(DailyReportSubmittedV1.EventTypeName, typeof(DailyReportSubmittedV1));
     }
 }

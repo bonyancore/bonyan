@@ -7,6 +7,7 @@ using Construction.Platform.Contracts;
 using Construction.Platform.Contracts.Identity;
 using Construction.Planning.Contracts;
 using Construction.Planning.Contracts.Dtos;
+using Construction.Planning.Contracts.Events;
 using Construction.Planning.Core.Application.Settings;
 using Construction.Planning.Core.Application.SiteRequests;
 using Construction.Planning.Core.Domain.SiteRequests;
@@ -140,11 +141,74 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
     }
 
     public Task<Result<SiteRequestDto>> DecideAsync(Guid actor, Guid id, uint? version,
-        string action, string reason, CancellationToken ct = default) =>
-        ChangeAsync(actor, id, version, action == "cancel" ? PlanningPermissions.SiteRequestCreate : PlanningPermissions.SiteRequestConfirm,
-            request => { if (action == "cancel") request.Cancel(actor, reason); else if (action == "return") request.Decide(actor, true, reason);
-                else if (action == "reject") request.Decide(actor, false, reason); else throw new DomainRuleViolation("planning.site_request_invalid"); },
+        string action, string reason, CancellationToken ct = default)
+    {
+        if (action == "cancel")
+        {
+            return CancelAsync(actor, id, version, reason, ct);
+        }
+
+        var permission = PlanningPermissions.SiteRequestConfirm;
+        return ChangeAsync(actor, id, version, permission,
+            request =>
+            {
+                if (action == "return") request.Decide(actor, true, reason);
+                else if (action == "reject") request.Decide(actor, false, reason);
+                else throw new DomainRuleViolation("planning.site_request_invalid");
+            },
             ct);
+    }
+
+    private async Task<Result<SiteRequestDto>> CancelAsync(Guid actor, Guid id, uint? version, string reason, CancellationToken ct)
+    {
+        var request = await LoadAsync(id, ct).ConfigureAwait(false);
+        if (request is null) return Result.Failure<SiteRequestDto>(NotFound());
+        var access = await projects.EnsureAccessAsync(request.ProjectId, true, PlanningPermissions.SiteRequestCreate, ct).ConfigureAwait(false);
+        if (access.IsFailure) return Result.Failure<SiteRequestDto>(access.Error);
+        if (version is not null && version != request.RowVersion)
+            return Result.Failure<SiteRequestDto>(Error.PreconditionFailed("concurrency.precondition_failed", "The site request has changed."));
+        try
+        {
+            request.Cancel(actor, reason);
+            new EfOutboxWriter(db, tenant, clock).Publish(
+                new SiteRequestCancelledV1(request.Id, request.RequestNo, request.ProjectId),
+                request.ProjectId, actor);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Result.Success(await ToDtoAsync(request, ct: ct).ConfigureAwait(false));
+        }
+        catch (DomainRuleViolation ex) { db.ChangeTracker.Clear(); return Result.Failure<SiteRequestDto>(Invalid(ex.Code)); }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            return Result.Failure<SiteRequestDto>(Error.PreconditionFailed("concurrency.precondition_failed", "The site request has changed."));
+        }
+    }
+
+    public async Task<Result<SiteRequestDto>> CompleteAsync(Guid actor, Guid id, uint? version, CancellationToken ct = default)
+    {
+        var request = await LoadAsync(id, ct).ConfigureAwait(false);
+        if (request is null) return Result.Failure<SiteRequestDto>(NotFound());
+        var access = await projects.EnsureAccessAsync(request.ProjectId, true, PlanningPermissions.SiteRequestConfirm, ct).ConfigureAwait(false);
+        if (access.IsFailure) return Result.Failure<SiteRequestDto>(access.Error);
+        if (version is not null && version != request.RowVersion)
+            return Result.Failure<SiteRequestDto>(Error.PreconditionFailed("concurrency.precondition_failed", "The site request has changed."));
+        try
+        {
+            request.Complete(actor);
+            var purchaseRequestId = await purchaseRequestLinks.GetPurchaseRequestIdAsync(request.Id, ct).ConfigureAwait(false);
+            new EfOutboxWriter(db, tenant, clock).Publish(
+                new SiteRequestCompletedV1(request.Id, request.RequestNo, request.ProjectId, purchaseRequestId),
+                request.ProjectId, actor);
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Result.Success(await ToDtoAsync(request, purchaseRequestId, ct).ConfigureAwait(false));
+        }
+        catch (DomainRuleViolation ex) { db.ChangeTracker.Clear(); return Result.Failure<SiteRequestDto>(Invalid(ex.Code)); }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            return Result.Failure<SiteRequestDto>(Error.PreconditionFailed("concurrency.precondition_failed", "The site request has changed."));
+        }
+    }
 
     private async Task<Result<SiteRequestDto>> ChangeAsync(Guid actor, Guid id, uint? version, string permission,
         Action<SiteRequest> change, CancellationToken ct)

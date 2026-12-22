@@ -77,9 +77,10 @@ internal static class TaskMapper
             var sourceCode = titleParams is not null && titleParams.TryGetValue("recordNumber", out var recordNumber)
                 ? recordNumber
                 : null;
-            var sourceTitle = titleParams is not null && titleParams.TryGetValue("sourceTitle", out var explicitTitle)
-                ? explicitTitle
-                : title;
+            var explicitTitle = titleParams is not null && titleParams.TryGetValue("sourceTitle", out var rawTitle)
+                ? rawTitle
+                : null;
+            var sourceTitle = string.IsNullOrWhiteSpace(explicitTitle) ? title : explicitTitle;
             source = new TaskSourceDto(module, entityType, entityId.Value, sourceCode, sourceTitle, link);
         }
 

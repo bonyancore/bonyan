@@ -44,6 +44,22 @@ public sealed record SiteRequestConfirmedV1(
     [JsonIgnore] public Guid AggregateId => SiteRequestId;
 }
 
+[EventType(EventTypeName)]
+public sealed record SiteRequestCompletedV1(
+    Guid SiteRequestId, string RequestNo, Guid ProjectId, Guid? PurchaseRequestId) : IIntegrationEvent
+{
+    public const string EventTypeName = "planning.site_request.completed.v1";
+    [JsonIgnore] public Guid AggregateId => SiteRequestId;
+}
+
+[EventType(EventTypeName)]
+public sealed record SiteRequestCancelledV1(
+    Guid SiteRequestId, string RequestNo, Guid ProjectId) : IIntegrationEvent
+{
+    public const string EventTypeName = "planning.site_request.cancelled.v1";
+    [JsonIgnore] public Guid AggregateId => SiteRequestId;
+}
+
 public sealed record DailyReportDeliveryV1(
     Guid? MaterialId, string Description, decimal Quantity, string UnitCode, Guid? GoodsReceiptId);
 

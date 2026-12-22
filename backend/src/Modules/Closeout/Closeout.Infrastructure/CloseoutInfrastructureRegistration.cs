@@ -31,6 +31,7 @@ public static class CloseoutInfrastructureRegistration
                 sp.GetRequiredService<TenantSessionInterceptor>(),
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
         services.AddScoped<IPunchItemService, PunchItemService>();
+        services.AddScoped<IHandoverPackageService, HandoverPackageService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IOutboxEventTypeRegistration, CloseoutOutboxEventTypeRegistration>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ITaskSourceTitleProvider, CloseoutTaskSourceTitleProvider>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ITaskSourceAccessProvider, CloseoutTaskSourceAccessProvider>());

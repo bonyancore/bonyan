@@ -27,6 +27,9 @@ public sealed class CloseoutModule : IModule
     public void AddServices(IServiceCollection services, IConfiguration config) =>
         services.AddCloseoutInfrastructure(config);
 
-    public void MapEndpoints(IEndpointRouteBuilder app) =>
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
         app.MapPunchItemEndpoints();
+        app.MapHandoverEndpoints();
+    }
 }

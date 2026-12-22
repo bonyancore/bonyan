@@ -27,3 +27,22 @@ public sealed record RaisePunchItemRequest(
     string Phase);
 
 public sealed record ClosePunchItemRequest(string? ClosureKind);
+
+public sealed record CompleteHandoverRequest(
+    Guid ProjectId,
+    Guid? ContractId,
+    string HandoverType,
+    DateOnly HandoverCompletedOn,
+    int OpenCriticalCount,
+    int OpenCount);
+
+public sealed record HandoverPackageDto(
+    Guid Id,
+    string PackageNo,
+    Guid ProjectId,
+    Guid? ContractId,
+    string HandoverType,
+    DateOnly HandoverCompletedOn,
+    int OpenCriticalCount,
+    int OpenCount,
+    DateTimeOffset CreatedAt);

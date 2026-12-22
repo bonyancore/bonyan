@@ -56,6 +56,12 @@ public static class PlanningInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Planning.Contracts.Events.SiteRequestConfirmedV1>,
             Tasks.SiteRequestConfirmedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Planning.Contracts.Events.SiteRequestCompletedV1>,
+            Tasks.SiteRequestCompletedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Planning.Contracts.Events.SiteRequestCancelledV1>,
+            Tasks.SiteRequestCancelledTaskHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<
             Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
             Tasks.PlanningTaskSourceTitleProvider>());

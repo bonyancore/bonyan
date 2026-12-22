@@ -10,5 +10,6 @@ internal sealed class CloseoutOutboxEventTypeRegistration : IOutboxEventTypeRegi
         ArgumentNullException.ThrowIfNull(registry);
         registry.RegisterEventType(CloseoutPunchItemRaisedV1.EventTypeName, typeof(CloseoutPunchItemRaisedV1));
         registry.RegisterEventType(CloseoutPunchItemClosedV1.EventTypeName, typeof(CloseoutPunchItemClosedV1));
+        registry.RegisterEventType(CloseoutHandoverCompletedEventV1.EventTypeName, typeof(CloseoutHandoverCompletedEventV1));
     }
 }

@@ -116,8 +116,8 @@ Source resolution: `ISystemTaskGateway.ResolveSystemTaskAsync` completes an open
 
 ## 9. Remaining gaps
 
-- The Closeout module is minimal: it owns punch items (raise, close, detail endpoint and web page) and publishes `closeout.punch_item.raised.v1` and `closeout.punch_item.closed.v1`, which create and resolve snag tasks. Handover packages and other closeout workflows are not built yet.
-- Source-record titles come from module-owned read-only providers (`ITaskSourceTitleProvider`) for Procurement, Contracts, Planning, Reporting, Docs, Cash and Cost, verified against seeded records. Unknown entity types still fall back to the task title.
-- Planning site request tasks have no resolution event because confirmed requests cannot be cancelled or closed in the domain.
+- The Closeout module now supports punch items and handover package completion. `POST /api/v1/closeout/handover-packages/complete` publishes `closeout.handover.completed.v1`, which updates retention closeout gate facts. Other closeout workflows (for example warranties) remain outside this release.
+- Source-record titles come from module-owned read-only providers (`ITaskSourceTitleProvider`) for Procurement, Contracts, Planning, Reporting, Docs, Cash, Cost and Closeout. Unknown entity types fall back to the task title.
+- Planning site request tasks can now be resolved through `POST /api/v1/planning/site-requests/{id}/complete` (`planning.site_request.completed.v1`) or cancellation of a confirmed request (`planning.site_request.cancelled.v1`).
 - Browser attachment upload cannot complete with the development in-memory file storage: the upload session is created (HTTP 201), but the returned `memory://` upload URL cannot be fetched by the browser. The frontend now sends the valid `internal` visibility (previous `project` value violated `files_visibility_check`). A browser-fetchable development storage provider is still needed before the upload step can pass end to end.
 - OpenAPI inventory gate passes (549 operations).
