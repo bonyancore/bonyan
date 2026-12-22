@@ -321,6 +321,7 @@ public static class PlatformApiRegistration
         endpoints.MapFileEndpoints();
         endpoints.MapNumberSeriesEndpoints();
         endpoints.MapImportEndpoints();
+        endpoints.MapTaskEndpoints();
 
         endpoints.MapGet("/api/v1/platform/outbox/lag", async (
                 HttpContext httpContext,

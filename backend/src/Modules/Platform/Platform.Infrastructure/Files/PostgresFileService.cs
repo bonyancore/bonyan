@@ -264,6 +264,101 @@ public sealed class PostgresFileService : IFileService
         return Result.Success(new CompleteUploadResponse(fileId, "scanning", "pending"));
     }
 
+    public async Task<Result<FileMetadataDto>> UploadContentAsync(
+        Guid fileId,
+        Guid actorId,
+        Stream content,
+        long sizeBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (sizeBytes <= 0)
+        {
+            return Result.Failure<FileMetadataDto>(Error.Validation(
+                "platform.file_size_mismatch", "The uploaded size must be positive."));
+        }
+
+        var tenantId = CurrentTenant();
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var row = await LoadAsync(connection, transaction, fileId, forUpdate: true, cancellationToken)
+            .ConfigureAwait(false);
+        if (row is null)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<FileMetadataDto>(Error.NotFound(
+                "platform.file_not_found", "The file was not found."));
+        }
+
+        if (row.UploadedBy != actorId)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<FileMetadataDto>(Error.Forbidden(
+                "platform.file_access_denied", "Only the uploader can upload this file."));
+        }
+
+        if (!string.Equals(row.Status, "pending_upload", StringComparison.Ordinal))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<FileMetadataDto>(Error.Conflict(
+                "platform.upload_incomplete", "The upload is not pending."));
+        }
+
+        if (row.SessionExpiresAt is null || row.SessionExpiresAt < _clock.GetUtcNow())
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<FileMetadataDto>(Error.Conflict(
+                "platform.upload_expired", "The upload session has expired."));
+        }
+
+        if (sizeBytes > FilePolicy.MaxBytesFor(row.Category))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<FileMetadataDto>(Error.Validation(
+                "platform.file_too_large", "The uploaded file exceeds the allowed size."));
+        }
+
+        if (row.ExpectedSize is { } expected && sizeBytes != expected)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<FileMetadataDto>(Error.Conflict(
+                "platform.file_size_mismatch", "The uploaded size does not match the declared size."));
+        }
+
+        try
+        {
+            await _storage.WriteAsync(row.StorageKey, content, row.ContentType, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<FileMetadataDto>(Error.Failure("platform.file_storage_unavailable", ex.Message));
+        }
+
+        await using (var update = connection.CreateCommand())
+        {
+            update.Transaction = transaction;
+            update.CommandText = """
+                UPDATE platform.files
+                SET size_bytes = @size,
+                    updated_at = now(),
+                    row_version = row_version + 1
+                WHERE id = @id;
+                """;
+            Add(update, "size", sizeBytes);
+            Add(update, "id", fileId);
+            await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var updated = await LoadAsync(connection, transaction, fileId, forUpdate: false, cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success(ToDto(updated!));
+    }
+
     public async Task<FileMetadataDto?> GetAsync(Guid fileId, CancellationToken cancellationToken = default)
     {
         var tenantId = CurrentTenant();

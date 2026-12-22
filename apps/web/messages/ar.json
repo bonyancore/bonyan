@@ -146,7 +146,30 @@
       "send": "إرسال",
       "justNow": "الآن",
       "module": "الوحدة",
-      "kb": "{value} ك.ب"
+      "project": "المشروع",
+      "kb": "{value} ك.ب",
+      "noDescription": "لا يوجد وصف",
+      "snoozedUntil": "مؤجلة حتى",
+      "source": "المصدر",
+      "openSource": "فتح المصدر",
+      "loading": "جارٍ التحميل…",
+      "file": "ملف",
+      "sending": "جارٍ الإرسال…",
+      "uploading": "جارٍ الرفع…",
+      "download": "تنزيل",
+      "edit": "تعديل",
+      "save": "حفظ",
+      "cancel": "إلغاء",
+      "delete": "حذف",
+      "edited": "معدّل",
+      "mention": "إشارة",
+      "mentionPlaceholder": "اختر عضوًا في المشروع",
+      "mentioned": "تمت الإشارة إلى: {names}",
+      "taskActions": "إجراءات المهمة",
+      "reassign": "إعادة تعيين إلى",
+      "reassignPlaceholder": "اختر عضوًا",
+      "reassignAction": "إعادة تعيين",
+      "cancelTask": "إلغاء المهمة"
     },
     "toolbar": {
       "filters": "تصفية حسب الوحدة",
@@ -154,8 +177,12 @@
       "all": "الكل",
       "board": "لوحة",
       "list": "قائمة",
-      "dragOff": "السحب متوقف أثناء التصفية"
+      "dragOff": "السحب متوقف أثناء التصفية",
+      "search": "البحث في المهام",
+      "searchPlaceholder": "البحث في المهام"
     },
+    "loadMore": "تحميل المزيد من المهام",
+    "loadingMore": "جارٍ التحميل…",
     "approvals": "الاعتمادات",
     "exceptions": "الاستثناءات",
     "notifications": "الإشعارات",
@@ -174,7 +201,38 @@
     "dismissed": "مرفوض",
     "loadMoreNotifications": "تحميل المزيد من الإشعارات",
     "loadMoreExceptions": "تحميل المزيد من الاستثناءات",
-    "loadedSourceNote": "يعرض عناصر المصادر المحمّلة فقط؛ استخدم تحميل المزيد لجلب المزيد."
+    "loadedSourceNote": "يعرض عناصر المصادر المحمّلة فقط؛ استخدم تحميل المزيد لجلب المزيد.",
+    "dueTodayLabel": "اليوم",
+    "noDue": "بدون تاريخ استحقاق",
+    "unassigned": "غير مسند",
+    "untitled": "مهمة بدون عنوان",
+    "unknownAuthor": "غير معروف",
+    "signInRequired": "سجّل الدخول واختر مشروعًا لعرض مهامك.",
+    "emptyBoard": "لا توجد مهام بعد. ستظهر هنا المهام المسندة إليك أو المرتبطة بالمشروع النشط.",
+    "kinds": {
+      "approval": "اعتماد",
+      "action": "إجراء",
+      "review": "مراجعة",
+      "snag": "ملاحظة",
+      "follow_up": "متابعة",
+      "manual": "يدوية",
+      "confirm": "تأكيد"
+    },
+    "titles": {
+      "approval": "اعتماد {recordNumber}",
+      "approvalDecided": "تم البت في الاعتماد: {recordNumber}"
+    },
+    "errors": {
+      "invalidMove": "لا يمكن نقل هذه المهمة إلى هذا العمود من حالتها الحالية."
+    },
+    "snooze": {
+      "title": "تأجيل المهمة",
+      "description": "اختر موعد عودة المهمة إلى قائمة للتنفيذ.",
+      "until": "موعد المتابعة",
+      "reason": "السبب (اختياري)",
+      "cancel": "إلغاء",
+      "confirm": "تأجيل"
+    }
   },
   "currency": {
     "EGP": "ج.م",
@@ -590,7 +648,20 @@
       "user_not_found": "حساب المستخدم غير موجود.",
       "password_policy": "كلمة المرور يجب أن لا تقل عن 10 أحرف وألا تطابق البريد أو الاسم.",
       "token_invalid": "رمز الدعوة غير صالح أو منتهي الصلاحية أو تم استخدامه مسبقاً.",
-      "email_delivery_failed": "فشل إرسال بريد الدعوة. أعد محاولة التجهيز لإعادة الإرسال."
+      "email_delivery_failed": "فشل إرسال بريد الدعوة. أعد محاولة التجهيز لإعادة الإرسال.",
+      "task_not_found": "المهمة غير موجودة.",
+      "task_invalid_transition": "لا يمكن إجراء هذا التغيير على المهمة من حالتها الحالية.",
+      "task_forbidden": "يمكن للمسؤول عن المهمة أو مدير المهام فقط تنفيذ هذا الإجراء.",
+      "task_assignee_invalid": "المسؤول المحدد ليس عضوًا نشطًا في مشروع المهمة.",
+      "task_project_invalid": "ليس لديك صلاحية الوصول إلى المشروع المحدد.",
+      "task_snooze_invalid": "يلزم تحديد موعد متابعة مستقبلي لتأجيل المهمة.",
+      "task_source_invalid": "مرجع السجل المصدر للمهمة غير صالح.",
+      "task_validation_failed": "بيانات المهمة غير صالحة. راجع المدخلات وحاول مرة أخرى.",
+      "task_invalid_filter": "مرشح المهام غير صالح.",
+      "comment_not_found": "التعليق غير موجود.",
+      "comment_invalid": "التعليق غير صالح. أدخل من 1 إلى 4000 حرف.",
+      "comment_forbidden": "يمكن لكاتب التعليق أو مشرف التعليقات فقط تنفيذ هذا الإجراء.",
+      "comment_edit_window_closed": "انتهت مدة التعديل البالغة 15 دقيقة لهذا التعليق."
     },
     "planning": {
       "site_request_invalid": "الطلب غير صالح. تحقق من حزمة العمل والتواريخ والعملة.",
@@ -3163,7 +3234,16 @@
     "searchPaymentApplications": "ابحث برقم الطلب أو رقم الشهادة",
     "pageOfTotal": "صفحة {page} من {totalPages} · {total} سجل",
     "previousPage": "السابق",
-    "nextPage": "التالي"
+    "nextPage": "التالي",
+    "guaranteeDetailTitle": "الضمان",
+    "guaranteeDetailSubtitle": "تفاصيل خطاب الضمان البنكي",
+    "guaranteeNumber": "رقم الضمان",
+    "guaranteeType": "نوع الضمان",
+    "bankRef": "المرجع البنكي",
+    "issueDate": "تاريخ الإصدار",
+    "expiryDate": "تاريخ الانتهاء",
+    "releaseDate": "تاريخ الإفراج",
+    "guaranteeNotFound": "الضمان غير موجود."
   },
   "costFinancials": {
     "title": "الماليات التكلفية",
@@ -3198,5 +3278,22 @@
     "openLedger": "فتح دفتر التكاليف",
     "openCashForecast": "فتح توقع النقد",
     "entriesCount": "{count} قيود"
+  },
+  "closeout": {
+    "loading": "جارٍ التحميل...",
+    "punchItemTitle": "بند الملاحظة",
+    "punchItemSubtitle": "تفاصيل ملاحظة التسليم",
+    "punchItemNotFound": "بند الملاحظة غير موجود.",
+    "punchNo": "رقم الملاحظة",
+    "titleLabel": "العنوان",
+    "description": "الوصف",
+    "severity": "الخطورة",
+    "critical": "حرجة",
+    "phase": "المرحلة",
+    "status": "الحالة",
+    "closureKind": "طريقة الإغلاق",
+    "closedAt": "تاريخ الإغلاق",
+    "yes": "نعم",
+    "no": "لا"
   }
 }

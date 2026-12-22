@@ -394,7 +394,18 @@ public sealed class ApiTenantIsolationTests(
             (a, _) => $"/api/v1/contracts/{a.ContractId}/retention/ledger"),
         new("/api/v1/guarantees", IsolationKind.ListOrAggregateOwn,
             t => $"/api/v1/guarantees?filter[contractId]={t.ContractId}",
-            (a, _) => $"/api/v1/guarantees?filter[contractId]={a.ContractId}"),
+            (a, _) => $"/api/v1/guarantees?filter[contractId]={a.ContractId}",
+            t => t.GuaranteeId),
+        new("/api/v1/guarantees/{id:guid}", IsolationKind.SingleResource,
+            t => $"/api/v1/guarantees/{t.GuaranteeId}",
+            (a, _) => $"/api/v1/guarantees/{a.GuaranteeId}",
+            t => t.GuaranteeId),
+
+        // Closeout (1)
+        new("/api/v1/closeout/punch-items/{id:guid}", IsolationKind.SingleResource,
+            t => $"/api/v1/closeout/punch-items/{t.PunchItemId}",
+            (a, _) => $"/api/v1/closeout/punch-items/{a.PunchItemId}",
+            t => t.PunchItemId),
 
         // Planning (15)
         new("/api/v1/planning/projects/{projectId:guid}/settings", IsolationKind.ProjectScopedListOrAggregate,
@@ -535,6 +546,18 @@ public sealed class ApiTenantIsolationTests(
         new("/api/v1/platform/my-work", IsolationKind.UserSpecific,
             _ => "/api/v1/platform/my-work",
             (_, _) => "/api/v1/platform/my-work"),
+        new("/api/v1/platform/tasks", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/platform/tasks",
+            (a, _) => $"/api/v1/platform/tasks?projectId={a.ProjectId}",
+            t => t.TaskId),
+        new("/api/v1/platform/tasks/{id:guid}", IsolationKind.SingleResource,
+            t => $"/api/v1/platform/tasks/{t.TaskId}",
+            (a, _) => $"/api/v1/platform/tasks/{a.TaskId}",
+            t => t.TaskId),
+        new("/api/v1/platform/tasks/{id:guid}/comments", IsolationKind.SingleResource,
+            t => $"/api/v1/platform/tasks/{t.TaskId}/comments",
+            (a, _) => $"/api/v1/platform/tasks/{a.TaskId}/comments",
+            t => t.TaskCommentId),
         new("/api/v1/platform/imports/{id:guid}", IsolationKind.SingleResource,
             t => $"/api/v1/platform/imports/{t.ImportBatchId}",
             (a, _) => $"/api/v1/platform/imports/{a.ImportBatchId}",
@@ -588,8 +611,9 @@ public sealed class ApiTenantIsolationTests(
             t => $"/api/v1/procurement/return-notes?projectId={t.ProjectId}",
             (a, _) => $"/api/v1/procurement/return-notes?projectId={a.ProjectId}"),
         new("/api/v1/procurement/return-notes/{id:guid}", IsolationKind.SingleResource,
-            t => $"/api/v1/procurement/return-notes/{t.GoodsReceiptId}",
-            (a, _) => $"/api/v1/procurement/return-notes/{a.GoodsReceiptId}"),
+            t => $"/api/v1/procurement/return-notes/{t.ReturnNoteId}",
+            (a, _) => $"/api/v1/procurement/return-notes/{a.ReturnNoteId}",
+            t => t.ReturnNoteId),
         new("/api/v1/procurement/goods-receipts", IsolationKind.ProjectScopedListOrAggregate,
             t => $"/api/v1/procurement/goods-receipts?projectId={t.ProjectId}",
             (a, _) => $"/api/v1/procurement/goods-receipts?projectId={a.ProjectId}",
@@ -990,7 +1014,9 @@ public sealed class ApiTenantIsolationTests(
             t.BoqImportBatchId.ToString(),
             t.MeasurementSheetId.ToString(),
             t.PaymentApplicationId.ToString(),
-            t.CertificateId.ToString()
+            t.CertificateId.ToString(),
+            t.TaskId.ToString(),
+            t.TaskCommentId.ToString()
         }
         .Where(s => !string.IsNullOrWhiteSpace(s))
         .Distinct(StringComparer.OrdinalIgnoreCase)

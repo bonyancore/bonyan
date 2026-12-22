@@ -181,7 +181,7 @@ public sealed class EntitlementDomainAndContractsTests
         Assert.Equal("Tender and Estimate", Release1ModuleCatalog.Sections.Single(s => s.Code == "tender").NameEn);
         Assert.Equal("Control and Learning", Release1ModuleCatalog.Sections.Single(s => s.Code == "learning").NameEn);
 
-        Assert.Equal(10, Release1ModuleCatalog.Modules.Count);
+        Assert.Equal(11, Release1ModuleCatalog.Modules.Count);
 
         var sectionCodes = Release1ModuleCatalog.Sections.Select(s => s.Code).ToHashSet(StringComparer.Ordinal);
         var moduleCodes = Release1ModuleCatalog.Modules.Select(m => m.Code).ToHashSet(StringComparer.Ordinal);
@@ -195,8 +195,8 @@ public sealed class EntitlementDomainAndContractsTests
             }
         }
 
-        // 3 plans * 10 R1 modules = 30 plan defaults
-        Assert.Equal(30, Release1ModuleCatalog.PlanDefaults.Count);
+        // 3 plans * 11 R1 modules = 33 plan defaults
+        Assert.Equal(33, Release1ModuleCatalog.PlanDefaults.Count);
         Assert.True(Release1ModuleCatalog.IsFoundationModule("platform"));
         Assert.True(Release1ModuleCatalog.IsFoundationModule("core"));
         Assert.True(Release1ModuleCatalog.IsFoundationModule("reporting_basic"));

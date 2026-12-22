@@ -146,7 +146,30 @@
       "send": "Send",
       "justNow": "Just now",
       "module": "Module",
-      "kb": "{value} KB"
+      "project": "Project",
+      "kb": "{value} KB",
+      "noDescription": "No description",
+      "snoozedUntil": "Snoozed until",
+      "source": "Source",
+      "openSource": "Open source",
+      "loading": "Loading…",
+      "file": "File",
+      "sending": "Sending…",
+      "uploading": "Uploading…",
+      "download": "Download",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "edited": "edited",
+      "mention": "Mention",
+      "mentionPlaceholder": "Choose a project member",
+      "mentioned": "Mentioned: {names}",
+      "taskActions": "Task actions",
+      "reassign": "Reassign to",
+      "reassignPlaceholder": "Choose a member",
+      "reassignAction": "Reassign",
+      "cancelTask": "Cancel task"
     },
     "toolbar": {
       "filters": "Filter by module",
@@ -154,8 +177,12 @@
       "all": "All",
       "board": "Board",
       "list": "List",
-      "dragOff": "Dragging is off while a filter is active"
+      "dragOff": "Dragging is off while a filter is active",
+      "search": "Search tasks",
+      "searchPlaceholder": "Search tasks"
     },
+    "loadMore": "Load more tasks",
+    "loadingMore": "Loading…",
     "approvals": "Approvals",
     "exceptions": "Exceptions",
     "notifications": "Notifications",
@@ -174,7 +201,38 @@
     "dismissed": "Dismissed",
     "loadMoreNotifications": "Load more notifications",
     "loadMoreExceptions": "Load more exceptions",
-    "loadedSourceNote": "Shows loaded source items only; use source loaders to fetch more."
+    "loadedSourceNote": "Shows loaded source items only; use source loaders to fetch more.",
+    "dueTodayLabel": "Today",
+    "noDue": "No due date",
+    "unassigned": "Unassigned",
+    "untitled": "Untitled task",
+    "unknownAuthor": "Unknown",
+    "signInRequired": "Sign in and select a project to see your tasks.",
+    "emptyBoard": "No tasks yet. Tasks assigned to you or matching the active project will appear here.",
+    "kinds": {
+      "approval": "Approval",
+      "action": "Action",
+      "review": "Review",
+      "snag": "Snag",
+      "follow_up": "Follow-up",
+      "manual": "Manual",
+      "confirm": "Confirmation"
+    },
+    "titles": {
+      "approval": "Approve {recordNumber}",
+      "approvalDecided": "Approval decided: {recordNumber}"
+    },
+    "errors": {
+      "invalidMove": "This task cannot move to that column from its current status."
+    },
+    "snooze": {
+      "title": "Snooze task",
+      "description": "Choose when the task should return to To do.",
+      "until": "Follow-up time",
+      "reason": "Reason (optional)",
+      "cancel": "Cancel",
+      "confirm": "Snooze"
+    }
   },
   "currency": {
     "EGP": "EGP",
@@ -590,7 +648,20 @@
       "user_not_found": "User account was not found.",
       "password_policy": "Password must be at least 10 characters and not match your email or name.",
       "token_invalid": "The invitation token is invalid, expired, or has already been used.",
-      "email_delivery_failed": "Invitation email delivery failed. Retry provisioning to re-send."
+      "email_delivery_failed": "Invitation email delivery failed. Retry provisioning to re-send.",
+      "task_not_found": "The task was not found.",
+      "task_invalid_transition": "This task cannot make that change from its current status.",
+      "task_forbidden": "Only the assignee or a task manager can perform this action.",
+      "task_assignee_invalid": "The selected assignee is not an active member of the task's project.",
+      "task_project_invalid": "You do not have access to the selected project.",
+      "task_snooze_invalid": "A future follow-up time is required to snooze a task.",
+      "task_source_invalid": "The task's source record reference is invalid.",
+      "task_validation_failed": "The task details are invalid. Review the input and try again.",
+      "task_invalid_filter": "The task filter is invalid.",
+      "comment_not_found": "The comment was not found.",
+      "comment_invalid": "The comment is invalid. Enter 1 to 4000 characters.",
+      "comment_forbidden": "Only the comment author or a comment moderator can do this.",
+      "comment_edit_window_closed": "The 15-minute edit window for this comment has closed."
     },
     "planning": {
       "site_request_invalid": "The request is not valid. Check the work package, dates and currency.",
@@ -3163,7 +3234,16 @@
     "searchPaymentApplications": "Search by application no. or certificate no.",
     "pageOfTotal": "Page {page} of {totalPages} · {total} records",
     "previousPage": "Previous",
-    "nextPage": "Next"
+    "nextPage": "Next",
+    "guaranteeDetailTitle": "Guarantee",
+    "guaranteeDetailSubtitle": "Bank guarantee letter details",
+    "guaranteeNumber": "Guarantee number",
+    "guaranteeType": "Guarantee type",
+    "bankRef": "Bank reference",
+    "issueDate": "Issue date",
+    "expiryDate": "Expiry date",
+    "releaseDate": "Release date",
+    "guaranteeNotFound": "Guarantee was not found."
   },
   "costFinancials": {
     "title": "Cost Financials",
@@ -3198,5 +3278,22 @@
     "openLedger": "Open cost ledger",
     "openCashForecast": "Open cash forecast",
     "entriesCount": "{count} entries"
+  },
+  "closeout": {
+    "loading": "Loading...",
+    "punchItemTitle": "Punch item",
+    "punchItemSubtitle": "Closeout snag details",
+    "punchItemNotFound": "Punch item was not found.",
+    "punchNo": "Punch number",
+    "titleLabel": "Title",
+    "description": "Description",
+    "severity": "Severity",
+    "critical": "Critical",
+    "phase": "Phase",
+    "status": "Status",
+    "closureKind": "Closure kind",
+    "closedAt": "Closed at",
+    "yes": "Yes",
+    "no": "No"
   }
 }

@@ -271,6 +271,7 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<ProjectReadinessEvaluator>(),
                 sp.GetRequiredService<ReferenceUsageChecker>());
         });
+        services.AddScoped<Construction.Platform.Contracts.Tasks.ITaskProjectLookup, CoreTaskProjectLookup>();
         services.AddScoped<Construction.Core.Contracts.Queries.IProjectDirectory, ProjectDirectoryAdapter>();
         services.AddScoped<Construction.Core.Contracts.Queries.ICoreCalendar, CoreCalendarAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();

@@ -1,81 +1,69 @@
-import { getLocale, getTranslations } from "next-intl/server";
-import type { Locale } from "@/i18n/locales";
-import { mockBoard, mockTasks, type Due } from "@/mocks/tasks";
-import { user } from "@/mocks/session";
-import type { BoardState, CardData, TaskDetail, Tone } from "./types";
+"use client";
 
-const dueTones = {
-  today: "danger",
-  tomorrow: "neutral",
-  overdue: "danger",
-} as const;
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useAuthStore } from "@/features/auth/store";
+import { tenantQueryKey } from "@/features/tenancy";
+import {
+  getTask,
+  listTaskComments,
+  listTasks,
+  type TaskCommentDto,
+  type TaskSummaryDto,
+} from "./api";
+import type { Module } from "./types";
 
-const isTime = (due: Due): due is `${number}:${number}` => due.includes(":");
+export function useTaskList(
+  projectId: string | null,
+  module: Module | undefined,
+  search = "",
+) {
+  const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
+  const trimmedSearch = search.trim();
 
-export async function getBoard() {
-  const locale = (await getLocale()) as Locale;
-  const [t, common] = await Promise.all([
-    getTranslations("tasks"),
-    getTranslations("common"),
-  ]);
-  const name = user.name[locale];
-
-  const doneIds = new Set(mockBoard.done);
-
-  const cards = Object.fromEntries(
-    mockTasks.map((task): [string, CardData] => {
-      const dueLabel = isTime(task.due) ? task.due : common(task.due);
-      const dueTone: Tone = doneIds.has(task.id)
-        ? "ok"
-        : isTime(task.due)
-          ? "warn"
-          : dueTones[task.due];
-      return [
-        task.id,
-        {
-          id: task.id,
-          code: task.code,
-          module: task.module,
-          title: task.title[locale],
-          meta: task.meta?.[locale],
-          tag: { label: t(`tags.${task.tag.key}`), tone: task.tag.tone },
-          progress: task.progress,
-          assignee: { initial: name.charAt(0), name },
-          due: { label: dueLabel, tone: dueTone },
-        },
-      ];
+  return useInfiniteQuery({
+    queryKey: tenantQueryKey(tenantId, "tasks", "list", {
+      projectId: projectId ?? "all",
+      module: module ?? "all",
+      search: trimmedSearch || "all",
+      limit: 100,
     }),
-  );
+    queryFn: ({ signal, pageParam }) =>
+      listTasks(
+        {
+          projectId: projectId ?? undefined,
+          module,
+          search: trimmedSearch || undefined,
+          cursor: pageParam ?? undefined,
+          limit: 100,
+        },
+        signal,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) =>
+      lastPage.nextCursor ? String(lastPage.nextCursor) : undefined,
+    enabled: Boolean(tenantId),
+    staleTime: 15 * 1000,
+  });
+}
 
-  const details = Object.fromEntries(
-    mockTasks.map((task): [string, TaskDetail] => [
-      task.id,
-      {
-        description: task.description[locale],
-        attachments: task.attachments.map((file, index) => ({
-          ...file,
-          id: `${task.id}-file-${index}`,
-        })),
-        comments: task.comments.map((comment, index) => ({
-          id: `${task.id}-comment-${index}`,
-          author: comment.author[locale],
-          text: comment.text[locale],
-          when: comment.when[locale],
-        })),
-      },
-    ]),
-  );
+export function useTaskDetail(taskId: string | null) {
+  const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
 
-  const board: BoardState = mockBoard;
-  const dueToday = mockTasks.filter(
-    (task) => task.due === "today" && !doneIds.has(task.id),
-  ).length;
+  return useQuery<TaskSummaryDto>({
+    queryKey: tenantQueryKey(tenantId, "tasks", "detail", taskId ?? "none"),
+    queryFn: ({ signal }) => getTask(taskId!, signal),
+    enabled: Boolean(tenantId && taskId),
+    staleTime: 15 * 1000,
+  });
+}
 
-  return {
-    cards,
-    details,
-    board,
-    dueToday,
-    me: { name, initial: name.charAt(0) },
-  };
+export function useTaskComments(taskId: string | null) {
+  const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
+
+  return useQuery<TaskCommentDto[]>({
+    queryKey: tenantQueryKey(tenantId, "tasks", "comments", taskId ?? "none"),
+    queryFn: ({ signal }) => listTaskComments(taskId!, signal),
+    enabled: Boolean(tenantId && taskId),
+    staleTime: 15 * 1000,
+  });
 }

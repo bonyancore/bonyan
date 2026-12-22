@@ -441,7 +441,10 @@ public sealed class MigrationUpgradeSafetyTests(ITestOutputHelper output)
                     "20261217060000_AddContractsRetentionPermissions",
                     "20261217070000_AddContractsGuaranteePermissions",
                     "20261217120000_AddCoreJobNotificationTemplates",
-                    "20261217130000_AddCoreE1Permissions"
+                    "20261217130000_AddCoreE1Permissions",
+                    "20261218120000_AddPlatformTasks",
+                    "20261221120000_ExtendPlatformTasks",
+                    "20261223080000_AddCloseoutPermissions"
                 ],
                 newlyAppliedPlatform);
             Assert.Equal(
@@ -475,7 +478,12 @@ public sealed class MigrationUpgradeSafetyTests(ITestOutputHelper output)
                 ("platform", "job_runs"),
                 ("platform", "import_batches"),
                 ("platform", "import_rows"),
-                ("platform", "import_row_errors")
+                ("platform", "import_row_errors"),
+                ("platform", "tasks"),
+                ("platform", "task_status_history"),
+                ("platform", "task_comments"),
+                ("platform", "record_watchers"),
+                ("platform", "task_number_sequences")
             })
             {
                 var (enabled, forced) = await ReadRlsFlagsAsync(admin, schema, table);

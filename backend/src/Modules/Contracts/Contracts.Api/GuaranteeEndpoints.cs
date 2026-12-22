@@ -52,6 +52,31 @@ public static class GuaranteeEndpoints
             .WithName("ListGuarantees")
             .WithSummary("List contract guarantees filtered by contract, status, type, or expiry date");
 
+        group.MapGet("/{id:guid}", async (
+                HttpContext httpContext,
+                IGuaranteeService service,
+                IAuthorizationService authorizationService,
+                Guid id,
+                CancellationToken ct) =>
+            {
+                if (!ContractsApiIfMatch.TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var includeAmounts = await ContractsApiIfMatch
+                    .CanViewAmountsAsync(httpContext, authorizationService)
+                    .ConfigureAwait(false);
+
+                var result = await service.GetAsync(id, actorId, includeAmounts, ct).ConfigureAwait(false);
+                return result.IsSuccess
+                    ? ContractsApiIfMatch.OkWithETag(httpContext, result.Value, result.Value.RowVersion)
+                    : ContractsApiIfMatch.FromError(result.Error);
+            })
+            .RequireAuthorization(ContractsPermissions.GuaranteeView)
+            .WithName("GetGuarantee")
+            .WithSummary("Read a bank guarantee letter by id");
+
         group.MapPost("", async (
                 HttpContext httpContext,
                 IGuaranteeService service,

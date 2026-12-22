@@ -1625,6 +1625,593 @@
         "x-permission": "authenticated"
       }
     },
+    "/api/v1/platform/tasks": {
+      "get": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "List the current user's Platform tasks with board counts",
+        "description": "Tenant-scoped and keyset-paginated. Own tasks by default; other users' tasks require platform.task.view_all. Counts cover the full matching dataset.",
+        "operationId": "ListTasks",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dueBefore",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "assigneeId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "module",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "completedToday",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskListResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      },
+      "post": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Create a manual Platform task",
+        "description": "Requires platform.task.create. Validates assignee project membership and caller project access.",
+        "operationId": "CreateTask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "platform.task.create"
+      }
+    },
+    "/api/v1/platform/tasks/{id}": {
+      "get": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Read one Platform task",
+        "description": "Requires task visibility (assignee, or platform.task.view_all within visible projects).",
+        "operationId": "GetTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/tasks/{id}/start": {
+      "post": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Start a task (requires If-Match)",
+        "description": "Moves open to in_progress. Allowed for the assignee or a user with platform.task.manage.",
+        "operationId": "StartTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/tasks/{id}/complete": {
+      "post": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Complete a task (requires If-Match)",
+        "description": "Moves open, in_progress or snoozed to the final done status and records completion.",
+        "operationId": "CompleteTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CompleteTaskRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/tasks/{id}/snooze": {
+      "post": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Snooze a task until a follow-up time (requires If-Match)",
+        "description": "Moves open or in_progress to snoozed with a required future snoozedUntil time.",
+        "operationId": "SnoozeTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/tasks/{id}/resume": {
+      "post": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Resume a snoozed task (requires If-Match)",
+        "description": "Moves snoozed to open before its follow-up time. Allowed for the assignee or a user with platform.task.manage.",
+        "operationId": "ResumeTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/tasks/{id}/reassign": {
+      "post": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Reassign a task (requires If-Match)",
+        "description": "Allowed for the assignee or a user with platform.task.manage. Validates the new assignee's project membership.",
+        "operationId": "ReassignTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/tasks/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Cancel a task (requires If-Match)",
+        "description": "Moves open, in_progress or snoozed to the final cancelled status. Cancelled tasks never return to the active board.",
+        "operationId": "CancelTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CancelTaskRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/tasks/{id}/comments": {
+      "get": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "List comments on a Platform task",
+        "description": "Uses entityType=platform.task. External users only receive shared_external comments.",
+        "operationId": "ListTaskComments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCommentListResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      },
+      "post": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Add a comment to a Platform task",
+        "description": "Requires platform.comment.create. Adds author, assignee and mentioned users as watchers and notifies watchers.",
+        "operationId": "CreateTaskComment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTaskCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCommentDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "platform.comment.create"
+      }
+    },
+    "/api/v1/platform/tasks/{id}/comments/{commentId}": {
+      "patch": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Edit a Platform task comment",
+        "description": "The author may edit within 15 minutes. A user with platform.comment.moderate may edit at any time.",
+        "operationId": "UpdateTaskComment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTaskCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCommentDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "platform.comment.create"
+      },
+      "delete": {
+        "tags": [
+          "Platform Tasks"
+        ],
+        "summary": "Soft-delete a Platform task comment",
+        "description": "The author or a user with platform.comment.moderate may soft-delete a comment.",
+        "operationId": "DeleteTaskComment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-permission": "platform.comment.create"
+      }
+    },
     "/api/v1/platform/auth/login": {
       "post": {
         "tags": [
@@ -11136,6 +11723,7 @@
         "tags": [
           "Cash Receivables"
         ],
+        "summary": "List collection history for a receivable",
         "operationId": "GetReceivableHistory",
         "parameters": [
           {
@@ -17362,6 +17950,30 @@
       }
     },
     "/api/v1/guarantees/{id}": {
+      "get": {
+        "tags": [
+          "Guarantees"
+        ],
+        "summary": "Read a bank guarantee letter by id",
+        "operationId": "GetGuarantee",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "contracts.guarantee.view"
+      },
       "patch": {
         "tags": [
           "Guarantees"
@@ -17661,6 +18273,120 @@
           }
         },
         "x-permission": "contracts.variation.approve"
+      }
+    },
+    "/api/v1/closeout/punch-items/{id}": {
+      "get": {
+        "tags": [
+          "Closeout Punch Items"
+        ],
+        "summary": "Read one closeout punch item",
+        "operationId": "GetPunchItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchItemDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "closeout.punch_item.view"
+      }
+    },
+    "/api/v1/closeout/punch-items": {
+      "post": {
+        "tags": [
+          "Closeout Punch Items"
+        ],
+        "summary": "Raise a closeout punch item",
+        "operationId": "RaisePunchItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RaisePunchItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchItemDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "closeout.punch_item.manage"
+      }
+    },
+    "/api/v1/closeout/punch-items/{id}/close": {
+      "post": {
+        "tags": [
+          "Closeout Punch Items"
+        ],
+        "summary": "Close a closeout punch item",
+        "operationId": "ClosePunchItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ClosePunchItemRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchItemDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "closeout.punch_item.manage"
       }
     }
   },
@@ -18921,6 +19647,20 @@
           }
         }
       },
+      "CancelTaskRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CaptureQuoteLineRequest": {
         "required": [
           "rfqLineId",
@@ -19246,6 +19986,20 @@
           }
         }
       },
+      "ClosePunchItemRequest": {
+        "required": [
+          "closureKind"
+        ],
+        "type": "object",
+        "properties": {
+          "closureKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CommitBoqImportRequest": {
         "type": "object",
         "properties": {
@@ -19315,6 +20069,20 @@
           "generatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CompleteTaskRequest": {
+        "required": [
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -22390,6 +23158,116 @@
           }
         }
       },
+      "CreateTaskCommentRequest": {
+        "required": [
+          "body",
+          "visibility",
+          "mentionedUserIds"
+        ],
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mentionedUserIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "CreateTaskRequest": {
+        "required": [
+          "title",
+          "description",
+          "assigneeId",
+          "projectId",
+          "dueDate",
+          "priority",
+          "kind",
+          "entityType",
+          "entityId",
+          "link"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assigneeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "priority": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CreateTaxCodeRequest": {
         "required": [
           "code",
@@ -25330,6 +26208,99 @@
           }
         }
       },
+      "PunchItemDto": {
+        "required": [
+          "id",
+          "punchNo",
+          "projectId",
+          "workPackageId",
+          "title",
+          "description",
+          "severity",
+          "isCritical",
+          "phase",
+          "status",
+          "closureKind",
+          "closedAt",
+          "closedBy",
+          "createdAt",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "punchNo": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "severity": {
+            "type": "string"
+          },
+          "isCritical": {
+            "type": "boolean"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "closureKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "closedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "uint32"
+          }
+        }
+      },
       "PurchaseOrderDeliverySlotRequest": {
         "required": [
           "plannedDate",
@@ -25541,6 +26512,61 @@
             ],
             "format": "double",
             "default": 0
+          }
+        }
+      },
+      "RaisePunchItemRequest": {
+        "required": [
+          "projectId",
+          "workPackageId",
+          "title",
+          "description",
+          "severity",
+          "isCritical",
+          "phase"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workPackageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "severity": {
+            "type": "string"
+          },
+          "isCritical": {
+            "type": "boolean"
+          },
+          "phase": {
+            "type": "string"
+          }
+        }
+      },
+      "ReassignTaskRequest": {
+        "required": [
+          "assigneeId"
+        ],
+        "type": "object",
+        "properties": {
+          "assigneeId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -26604,6 +27630,25 @@
           }
         }
       },
+      "SnoozeTaskRequest": {
+        "required": [
+          "snoozedUntil",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "snoozedUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "StageProgressInput": {
         "required": [
           "stageId",
@@ -26669,6 +27714,430 @@
         "properties": {
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "TaskColumnCounts": {
+        "required": [
+          "todo",
+          "doing",
+          "waiting",
+          "done",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "todo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "doing": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "waiting": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "done": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "TaskCommentDto": {
+        "required": [
+          "id",
+          "taskId",
+          "author",
+          "body",
+          "visibility",
+          "mentionedUserIds",
+          "createdAt",
+          "editedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author": {
+            "$ref": "#/components/schemas/TaskUserDto"
+          },
+          "body": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string"
+          },
+          "mentionedUserIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "editedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "TaskCommentListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskCommentDto"
+            }
+          }
+        }
+      },
+      "TaskListResponse": {
+        "required": [
+          "items",
+          "counts",
+          "dueToday",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskSummaryDto"
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/TaskColumnCounts"
+          },
+          "dueToday": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TaskProjectDto": {
+        "required": [
+          "id",
+          "code",
+          "nameEn",
+          "nameAr"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TaskSourceDto": {
+        "required": [
+          "module",
+          "entityType",
+          "entityId",
+          "code",
+          "title",
+          "link"
+        ],
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TaskSummaryDto": {
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "title",
+          "titleCode",
+          "titleParams",
+          "description",
+          "status",
+          "priority",
+          "dueDate",
+          "snoozedUntil",
+          "snoozeReason",
+          "completedAt",
+          "completedBy",
+          "completionNote",
+          "assignee",
+          "assignedBy",
+          "project",
+          "source",
+          "rowVersion",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "titleCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "titleParams": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "snoozedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "snoozeReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "completionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assignee": {
+            "$ref": "#/components/schemas/TaskUserDto"
+          },
+          "assignedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TaskUserDto"
+              }
+            ]
+          },
+          "project": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TaskProjectDto"
+              }
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TaskSourceDto"
+              }
+            ]
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "TaskUserDto": {
+        "required": [
+          "id",
+          "fullNameEn",
+          "fullNameAr",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fullNameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -28684,6 +30153,17 @@
           }
         }
       },
+      "UpdateTaskCommentRequest": {
+        "required": [
+          "body"
+        ],
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          }
+        }
+      },
       "UpdateTaxCodeRequest": {
         "type": "object",
         "properties": {
@@ -29184,6 +30664,9 @@
       "name": "Platform Imports"
     },
     {
+      "name": "Platform Tasks"
+    },
+    {
       "name": "Platform Users"
     },
     {
@@ -29341,6 +30824,9 @@
     },
     {
       "name": "Guarantees"
+    },
+    {
+      "name": "Closeout Punch Items"
     }
   ]
 }

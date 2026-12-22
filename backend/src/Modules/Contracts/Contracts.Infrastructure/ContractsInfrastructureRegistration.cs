@@ -68,10 +68,36 @@ public static class ContractsInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Consumers.CloseoutHandoverCompletedV1>, Consumers.CloseoutHandoverCompletedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
-            IEventHandler<Consumers.CloseoutPunchItemRaisedV1>, Consumers.CloseoutPunchItemRaisedConsumer>());
+            IEventHandler<Construction.Closeout.Contracts.Events.CloseoutPunchItemRaisedV1>, Consumers.CloseoutPunchItemRaisedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
-            IEventHandler<Consumers.CloseoutPunchItemClosedV1>, Consumers.CloseoutPunchItemClosedConsumer>());
+            IEventHandler<Construction.Closeout.Contracts.Events.CloseoutPunchItemClosedV1>, Consumers.CloseoutPunchItemClosedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.PaymentApplicationSubmittedV1>,
+            Tasks.PaymentApplicationSubmittedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.GuaranteeExpiringV1>,
+            Tasks.GuaranteeExpiringTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.PaymentApplicationCertifiedV1>,
+            Tasks.PaymentApplicationCertifiedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.PaymentApplicationCancelledV1>,
+            Tasks.PaymentApplicationCancelledTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Closeout.Contracts.Events.CloseoutPunchItemRaisedV1>,
+            Tasks.CloseoutPunchItemRaisedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Closeout.Contracts.Events.CloseoutPunchItemClosedV1>,
+            Tasks.CloseoutPunchItemClosedTaskHandler>());
         services.AddSingleton<IJob, Jobs.GuaranteeExpiryScanJob>();
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
+            Tasks.ContractsTaskSourceTitleProvider>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceAccessProvider,
+            Tasks.ContractsTaskSourceAccessProvider>());
 
         return services;
     }

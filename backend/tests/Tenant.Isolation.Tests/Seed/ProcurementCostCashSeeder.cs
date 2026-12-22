@@ -31,7 +31,8 @@ public sealed record ProcurementCostCashSeedResult(
     Guid CommitmentId,
     Guid PaymentProposalId,
     Guid PayrollPlanId,
-    Guid PlannedItemId);
+    Guid PlannedItemId,
+    Guid ReturnNoteId);
 
 public static class ProcurementCostCashSeeder
 {
@@ -121,6 +122,7 @@ public static class ProcurementCostCashSeeder
         var paymentProposalId = Guid.NewGuid();
         var payrollPlanId = Guid.NewGuid();
         var plannedItemId = Guid.NewGuid();
+        var returnNoteId = Guid.NewGuid();
 
         await using (var adminConn = await fixture.OpenAdminConnectionAsync(ct))
         {
@@ -189,6 +191,11 @@ public static class ProcurementCostCashSeeder
                     (id, tenant_id, project_id, purchase_order_id, purchase_order_version_id, supplier_id, invoice_number, supplier_invoice_number, supplier_invoice_number_normalized, invoice_date, due_date, currency, subtotal_amount, tax_amount, printed_gross_amount, deduction_amount, total_amount, amount_paid, status, created_by, updated_by, created_at, updated_at)
                 VALUES
                     (@siId, @tid, @pid, @poId, @poVerId, @partyId, @invNo, @supInvNo, @supInvNo, CURRENT_DATE, CURRENT_DATE + 30, 'EGP', 1000, 0, 1000, 0, 1000, 0, 'draft', @actor, @actor, now(), now());
+
+                INSERT INTO procurement.return_notes
+                    (id, tenant_id, return_number, project_id, purchase_order_id, goods_receipt_id, supplier_id, status, return_date, reason, total_amount, created_at, created_by, updated_at, updated_by)
+                VALUES
+                    (@returnNoteId, @tid, @returnNo, @pid, @poId, @grId, @partyId, 'draft', CURRENT_DATE, @marker, 0, now(), @actor, now(), @actor);
 
                 INSERT INTO procurement.payment_batches
                     (id, tenant_id, project_id, batch_number, currency, total_amount, status, created_by, updated_by, created_at, updated_at)
@@ -309,6 +316,8 @@ public static class ProcurementCostCashSeeder
             cmd.Parameters.AddWithValue("proposalId", paymentProposalId);
             cmd.Parameters.AddWithValue("payrollId", payrollPlanId);
             cmd.Parameters.AddWithValue("plannedId", plannedItemId);
+            cmd.Parameters.AddWithValue("returnNoteId", returnNoteId);
+            cmd.Parameters.AddWithValue("returnNo", $"RN-{marker}");
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
@@ -329,7 +338,8 @@ public static class ProcurementCostCashSeeder
             commitmentId,
             paymentProposalId,
             payrollPlanId,
-            plannedItemId);
+            plannedItemId,
+            returnNoteId);
     }
 
     private static T Ok<T>(Result<T> result) =>

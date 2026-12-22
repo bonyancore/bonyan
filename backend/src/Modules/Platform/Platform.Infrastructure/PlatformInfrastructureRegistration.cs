@@ -184,6 +184,18 @@ public static class PlatformInfrastructureRegistration
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
         services.AddScoped<IPendingApprovalQuery>(
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
+        // PLT-220: Platform Tasks inbox, lifecycle, comments, watchers and approval projection.
+        services.AddScoped<Tasks.PostgresTaskService>();
+        services.AddScoped<Construction.Platform.Core.Application.Tasks.ITaskService>(
+            sp => sp.GetRequiredService<Tasks.PostgresTaskService>());
+        services.AddScoped<Construction.Platform.Contracts.Tasks.ITaskQuery>(
+            sp => sp.GetRequiredService<Tasks.PostgresTaskService>());
+        services.AddScoped<Construction.Platform.Contracts.Tasks.ISystemTaskGateway>(
+            sp => sp.GetRequiredService<Tasks.PostgresTaskService>());
+        services.AddScoped<Construction.Platform.Contracts.Tasks.ITaskSourceTitleLookup,
+            Tasks.CompositeTaskSourceTitleLookup>();
+        services.AddScoped<Construction.Platform.Contracts.Tasks.ITaskSourceAccessLookup,
+            Tasks.CompositeTaskSourceAccessLookup>();
         services.AddScoped<Construction.Platform.Contracts.IPortfolioPlatformQuery, Portfolio.PortfolioPlatformQuery>();
         services.AddScoped<IApprovalTrendQuery>(
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
@@ -341,6 +353,15 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJob, Imports.Jobs.ImportPurgeJob>();
         services.AddHostedService<Imports.ImportTypeSynchronizer>();
         services.AddSingleton<IJob, AuditChainVerifyJob>();
+        services.AddSingleton<IJob, TaskSnoozeReleaseJob>();
+
+        // PLT-220: approval request/outcome projection into Platform tasks.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Approvals.ApprovalRequestedEventV1>,
+            Tasks.ApprovalTaskRequestedHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.ApprovalOutcomeEvent>,
+            Tasks.ApprovalOutcomeTaskHandler>());
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Identity.SensitivePermissionGrantedEvent>,

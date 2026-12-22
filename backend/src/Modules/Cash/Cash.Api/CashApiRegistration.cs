@@ -186,7 +186,8 @@ public static class CashApiRegistration
             return Results.Ok(entries.Select(ToReceiptDto));
         })
         .RequireAuthorization(CashPermissions.ReceivableView)
-        .WithName("GetReceivableHistory");
+        .WithName("GetReceivableHistory")
+        .WithSummary("List collection history for a receivable");
     }
 
     private static void MapPayableEndpoints(IEndpointRouteBuilder endpoints)

@@ -106,6 +106,20 @@ public static class CashInfrastructureRegistration
             IEventHandler<ForecastRefreshedV1>, Outbox.ForecastRefreshedNotificationHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ShortfallDetectedV1>, Outbox.ShortfallDetectedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ShortfallDetectedV1>,
+            Tasks.CashShortfallTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<ForecastRefreshedV1>,
+            Tasks.CashForecastRefreshedTaskHandler>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
+            Tasks.CashTaskSourceTitleProvider>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceAccessProvider,
+            Tasks.CashTaskSourceAccessProvider>());
 
         return services;
     }

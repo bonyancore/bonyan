@@ -993,6 +993,218 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the current user's Platform tasks with board counts
+         * @description Tenant-scoped and keyset-paginated. Own tasks by default; other users' tasks require platform.task.view_all. Counts cover the full matching dataset.
+         */
+        get: operations["ListTasks"];
+        put?: never;
+        /**
+         * Create a manual Platform task
+         * @description Requires platform.task.create. Validates assignee project membership and caller project access.
+         */
+        post: operations["CreateTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one Platform task
+         * @description Requires task visibility (assignee, or platform.task.view_all within visible projects).
+         */
+        get: operations["GetTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tasks/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a task (requires If-Match)
+         * @description Moves open to in_progress. Allowed for the assignee or a user with platform.task.manage.
+         */
+        post: operations["StartTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tasks/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a task (requires If-Match)
+         * @description Moves open, in_progress or snoozed to the final done status and records completion.
+         */
+        post: operations["CompleteTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tasks/{id}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Snooze a task until a follow-up time (requires If-Match)
+         * @description Moves open or in_progress to snoozed with a required future snoozedUntil time.
+         */
+        post: operations["SnoozeTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tasks/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a snoozed task (requires If-Match)
+         * @description Moves snoozed to open before its follow-up time. Allowed for the assignee or a user with platform.task.manage.
+         */
+        post: operations["ResumeTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tasks/{id}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reassign a task (requires If-Match)
+         * @description Allowed for the assignee or a user with platform.task.manage. Validates the new assignee's project membership.
+         */
+        post: operations["ReassignTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tasks/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a task (requires If-Match)
+         * @description Moves open, in_progress or snoozed to the final cancelled status. Cancelled tasks never return to the active board.
+         */
+        post: operations["CancelTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tasks/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List comments on a Platform task
+         * @description Uses entityType=platform.task. External users only receive shared_external comments.
+         */
+        get: operations["ListTaskComments"];
+        put?: never;
+        /**
+         * Add a comment to a Platform task
+         * @description Requires platform.comment.create. Adds author, assignee and mentioned users as watchers and notifies watchers.
+         */
+        post: operations["CreateTaskComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tasks/{id}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Soft-delete a Platform task comment
+         * @description The author or a user with platform.comment.moderate may soft-delete a comment.
+         */
+        delete: operations["DeleteTaskComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a Platform task comment
+         * @description The author may edit within 15 minutes. A user with platform.comment.moderate may edit at any time.
+         */
+        patch: operations["UpdateTaskComment"];
+        trace?: never;
+    };
     "/api/v1/platform/auth/login": {
         parameters: {
             query?: never;
@@ -5843,6 +6055,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** List collection history for a receivable */
         get: operations["GetReceivableHistory"];
         put?: never;
         post?: never;
@@ -8347,7 +8560,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Read a bank guarantee letter by id */
+        get: operations["GetGuarantee"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8471,6 +8685,57 @@ export interface paths {
         put?: never;
         /** Reject a submitted variation order with a mandatory reason */
         post: operations["RejectVariation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/closeout/punch-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one closeout punch item */
+        get: operations["GetPunchItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/closeout/punch-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Raise a closeout punch item */
+        post: operations["RaisePunchItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/closeout/punch-items/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a closeout punch item */
+        post: operations["ClosePunchItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8796,6 +9061,9 @@ export interface components {
         CancelRfqRequest: {
             reason: string;
         };
+        CancelTaskRequest: {
+            reason: null | string;
+        };
         CaptureQuoteLineRequest: {
             /** Format: uuid */
             rfqLineId: string;
@@ -8876,6 +9144,9 @@ export interface components {
             /** @default false */
             override: boolean;
         };
+        ClosePunchItemRequest: {
+            closureKind: null | string;
+        };
         CommitBoqImportRequest: {
             /** @default false */
             skipErrors: boolean;
@@ -8892,6 +9163,9 @@ export interface components {
             recentActivity: components["schemas"]["PortfolioActivityDto"][];
             /** Format: date-time */
             generatedAt: string;
+        };
+        CompleteTaskRequest: {
+            note: null | string;
         };
         ConfigureWorkPackageStagesInput: {
             stages: components["schemas"]["WorkPackageStageInput"][];
@@ -9662,6 +9936,27 @@ export interface components {
             stampAmount: number | string;
             taxCode?: null | string;
         };
+        CreateTaskCommentRequest: {
+            body: string;
+            visibility: null | string;
+            mentionedUserIds: null | string[];
+        };
+        CreateTaskRequest: {
+            title: null | string;
+            description: null | string;
+            /** Format: uuid */
+            assigneeId: null | string;
+            /** Format: uuid */
+            projectId: null | string;
+            /** Format: date */
+            dueDate: null | string;
+            priority: null | string;
+            kind: null | string;
+            entityType: null | string;
+            /** Format: uuid */
+            entityId: null | string;
+            link: null | string;
+        };
         CreateTaxCodeRequest: {
             code: string;
             nameAr: string;
@@ -10377,6 +10672,30 @@ export interface components {
         ProjectStateActionRequest: {
             reason?: null | string;
         };
+        PunchItemDto: {
+            /** Format: uuid */
+            id: string;
+            punchNo: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            title: string;
+            description: null | string;
+            severity: string;
+            isCritical: boolean;
+            phase: string;
+            status: string;
+            closureKind: null | string;
+            /** Format: date-time */
+            closedAt: null | string;
+            /** Format: uuid */
+            closedBy: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uint32 */
+            rowVersion: number | string;
+        };
         PurchaseOrderDeliverySlotRequest: {
             /** Format: date */
             plannedDate: string;
@@ -10439,6 +10758,21 @@ export interface components {
              * @default 0
              */
             otherChargesAmount: number | string;
+        };
+        RaisePunchItemRequest: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: null | string;
+            title: string;
+            description: null | string;
+            severity: string;
+            isCritical: boolean;
+            phase: string;
+        };
+        ReassignTaskRequest: {
+            /** Format: uuid */
+            assigneeId: string;
         };
         ReclassifyEntryRequest: {
             /** Format: uuid */
@@ -10712,6 +11046,11 @@ export interface components {
             until: string;
             reason: null | string;
         };
+        SnoozeTaskRequest: {
+            /** Format: date-time */
+            snoozedUntil: string;
+            reason: null | string;
+        };
         StageProgressInput: {
             /** Format: uuid */
             stageId: string;
@@ -10730,6 +11069,99 @@ export interface components {
         };
         SupplierInvoiceReasonRequest: {
             reason: string;
+        };
+        TaskColumnCounts: {
+            /** Format: int32 */
+            todo: number | string;
+            /** Format: int32 */
+            doing: number | string;
+            /** Format: int32 */
+            waiting: number | string;
+            /** Format: int32 */
+            done: number | string;
+            /** Format: int32 */
+            total: number | string;
+        };
+        TaskCommentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            taskId: string;
+            author: components["schemas"]["TaskUserDto"];
+            body: string;
+            visibility: string;
+            mentionedUserIds: null | string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt: null | string;
+        };
+        TaskCommentListResponse: {
+            items: components["schemas"]["TaskCommentDto"][];
+        };
+        TaskListResponse: {
+            items: components["schemas"]["TaskSummaryDto"][];
+            counts: components["schemas"]["TaskColumnCounts"];
+            /** Format: int32 */
+            dueToday: number | string;
+            nextCursor: null | string;
+        };
+        TaskProjectDto: {
+            /** Format: uuid */
+            id: string;
+            code: null | string;
+            nameEn: null | string;
+            nameAr: null | string;
+        };
+        TaskSourceDto: {
+            module: string;
+            entityType: string;
+            /** Format: uuid */
+            entityId: string;
+            code: null | string;
+            title: null | string;
+            link: null | string;
+        };
+        TaskSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            kind: string;
+            title: null | string;
+            titleCode: null | string;
+            titleParams: null | {
+                [key: string]: string;
+            };
+            description: null | string;
+            status: string;
+            priority: string;
+            /** Format: date */
+            dueDate: null | string;
+            /** Format: date-time */
+            snoozedUntil: null | string;
+            snoozeReason: null | string;
+            /** Format: date-time */
+            completedAt: null | string;
+            /** Format: uuid */
+            completedBy: null | string;
+            completionNote: null | string;
+            assignee: components["schemas"]["TaskUserDto"];
+            assignedBy: null | components["schemas"]["TaskUserDto"];
+            project: null | components["schemas"]["TaskProjectDto"];
+            source: null | components["schemas"]["TaskSourceDto"];
+            /** Format: int32 */
+            rowVersion: number | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
+        TaskUserDto: {
+            /** Format: uuid */
+            id: string;
+            fullNameEn: null | string;
+            fullNameAr: null | string;
+            email: null | string;
         };
         TemplateItemInput: {
             /** Format: uuid */
@@ -11258,6 +11690,9 @@ export interface components {
             /** Format: date */
             taxRegistrationCheckedOn?: null | string;
             notes?: null | string;
+        };
+        UpdateTaskCommentRequest: {
+            body: string;
         };
         UpdateTaxCodeRequest: {
             nameAr?: null | string;
@@ -12567,6 +13002,327 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListTasks: {
+        parameters: {
+            query?: {
+                status?: string;
+                kind?: string;
+                projectId?: string;
+                dueBefore?: string;
+                assigneeId?: string;
+                module?: string;
+                completedToday?: boolean;
+                search?: string;
+                cursor?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskListResponse"];
+                };
+            };
+        };
+    };
+    CreateTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummaryDto"];
+                };
+            };
+        };
+    };
+    GetTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummaryDto"];
+                };
+            };
+        };
+    };
+    StartTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummaryDto"];
+                };
+            };
+        };
+    };
+    CompleteTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["CompleteTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummaryDto"];
+                };
+            };
+        };
+    };
+    SnoozeTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnoozeTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummaryDto"];
+                };
+            };
+        };
+    };
+    ResumeTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummaryDto"];
+                };
+            };
+        };
+    };
+    ReassignTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReassignTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummaryDto"];
+                };
+            };
+        };
+    };
+    CancelTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["CancelTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummaryDto"];
+                };
+            };
+        };
+    };
+    ListTaskComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskCommentListResponse"];
+                };
+            };
+        };
+    };
+    CreateTaskComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTaskCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskCommentDto"];
+                };
+            };
+        };
+    };
+    DeleteTaskComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateTaskComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTaskCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskCommentDto"];
+                };
             };
         };
     };
@@ -22567,6 +23323,26 @@ export interface operations {
             };
         };
     };
+    GetGuarantee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     UpdateGuarantee: {
         parameters: {
             query?: never;
@@ -22772,6 +23548,78 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetPunchItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchItemDto"];
+                };
+            };
+        };
+    };
+    RaisePunchItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RaisePunchItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchItemDto"];
+                };
+            };
+        };
+    };
+    ClosePunchItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ClosePunchItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchItemDto"];
+                };
             };
         };
     };

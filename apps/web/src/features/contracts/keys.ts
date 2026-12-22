@@ -38,4 +38,6 @@ export const contractKeys = {
     [...contractKeys.all(tenantId), "variation", id] as const,
   paymentApplication: (tenantId: string | null | undefined, id: string) =>
     [...contractKeys.all(tenantId), "payment-application", id] as const,
+  guarantee: (tenantId: string | null | undefined, id: string) =>
+    [...contractKeys.all(tenantId), "guarantee", id] as const,
 };

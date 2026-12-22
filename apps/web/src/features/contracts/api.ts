@@ -1051,3 +1051,32 @@ export async function listContractVersions(id: string, signal?: AbortSignal): Pr
   }
   return [];
 }
+export interface GuaranteeDetail {
+  id: string;
+  guaranteeNumber: string;
+  contractId: string;
+  projectId: string;
+  guaranteeType: string;
+  bankPartyId: string;
+  bankRef: string;
+  amount?: number | null;
+  currency: string;
+  issueDate: string;
+  expiryDate: string;
+  status: string;
+  reducesWithAdvance: boolean;
+  currentAmount?: number | null;
+  renewedFromId: string | null;
+  releaseDate: string | null;
+  fileId: string | null;
+  createdAt: string;
+  rowVersion: number;
+}
+
+export async function getGuarantee(id: string, signal?: AbortSignal): Promise<GuaranteeDetail> {
+  const res = await openapiRequest("/api/v1/guarantees/{id}", "get", {
+    pathParams: { id },
+    signal,
+  });
+  return res.data as unknown as GuaranteeDetail;
+}

@@ -255,6 +255,10 @@ public sealed class FileHttpAuthorizationTests : IClassFixture<WebApplicationFac
             Guid fileId, Guid actorId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<Result<FileMetadataDto>> UploadContentAsync(
+            Guid fileId, Guid actorId, Stream content, long sizeBytes, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<Result<FileLinkDto>> AddLinkAsync(
             Guid fileId, CreateFileLinkRequest request, Guid actorId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();

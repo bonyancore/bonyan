@@ -1,5 +1,6 @@
 using Construction.Contracts.Contracts;
 using Construction.Contracts.Contracts.Dtos;
+using Construction.Contracts.Contracts.Events;
 using Construction.Contracts.Core.Application;
 using Construction.Contracts.Core.Domain;
 using Construction.Contracts.Core.Domain.Calculation;
@@ -1116,6 +1117,16 @@ public sealed class PaymentApplicationService(
             previousStatus,
             ApplicationStatus.Cancelled.ToDbString(),
             request?.Reason));
+
+        new EfOutboxWriter(db, tenantContext).Publish(
+            new PaymentApplicationCancelledV1(
+                app.Id,
+                app.ContractId,
+                app.ProjectId,
+                app.ApplicationNumber,
+                request?.Reason),
+            projectId: app.ProjectId,
+            actorId: actorId);
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return Result.Success(app.ToDetailDto(includeAmounts));

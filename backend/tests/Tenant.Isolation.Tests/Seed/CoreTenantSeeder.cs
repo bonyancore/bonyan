@@ -258,6 +258,35 @@ public static class CoreTenantSeeder
                 mergeCmd.Parameters.AddWithValue("reason", $"Merge {marker}");
                 await mergeCmd.ExecuteNonQueryAsync(ct);
             }
+
+            // Seed one tax code with a rate and one exchange rate so resolve endpoints have data.
+            var taxCodeId = Guid.NewGuid();
+            await using (var masterCmd = new NpgsqlCommand(
+                """
+                INSERT INTO core.tax_codes
+                    (id, tenant_id, code, name_ar, name_en, tax_type, applies_to, is_recoverable, is_default, is_active, created_at, created_by, updated_at, updated_by)
+                VALUES
+                    (@tid0, @tid, 'VAT14', 'ضريبة القيمة المضافة', 'VAT 14%', 'vat', 'both', true, false, true, now(), @actor, now(), @actor);
+
+                INSERT INTO core.tax_code_rates
+                    (id, tenant_id, tax_code_id, rate_percent, effective_from, effective_to, created_at, created_by, updated_at, updated_by)
+                VALUES
+                    (@rateId, @tid, @tid0, 14, DATE '2026-01-01', NULL, now(), @actor, now(), @actor);
+
+                INSERT INTO core.exchange_rates
+                    (id, tenant_id, from_currency, to_currency, rate_type, rate, rate_date, valid_to_date, source_kind, reference, project_id, created_at, created_by, updated_at, updated_by)
+                VALUES
+                    (@fxId, @tid, 'USD', 'EGP', 'spot', 48.5, DATE '2026-06-01', NULL, 'manual', NULL, NULL, now(), @actor, now(), @actor);
+                """,
+                adminConn))
+            {
+                masterCmd.Parameters.AddWithValue("tid0", taxCodeId);
+                masterCmd.Parameters.AddWithValue("tid", tenantId);
+                masterCmd.Parameters.AddWithValue("actor", adminUserId);
+                masterCmd.Parameters.AddWithValue("rateId", Guid.NewGuid());
+                masterCmd.Parameters.AddWithValue("fxId", Guid.NewGuid());
+                await masterCmd.ExecuteNonQueryAsync(ct);
+            }
         }
 
         return new CoreSeedResult(

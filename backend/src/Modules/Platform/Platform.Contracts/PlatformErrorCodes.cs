@@ -76,6 +76,21 @@ public static class PlatformErrorCodes
     public const string NotificationLinkInvalid = "platform.notification_link_invalid";
     public const string NotificationParamInvalid = "platform.notification_param_invalid";
 
+    // Platform Tasks & Comments (PLT-220)
+    public const string TaskNotFound = "platform.task_not_found";
+    public const string TaskInvalidTransition = "platform.task_invalid_transition";
+    public const string TaskForbidden = "platform.task_forbidden";
+    public const string TaskAssigneeInvalid = "platform.task_assignee_invalid";
+    public const string TaskProjectInvalid = "platform.task_project_invalid";
+    public const string TaskSnoozeInvalid = "platform.task_snooze_invalid";
+    public const string TaskSourceInvalid = "platform.task_source_invalid";
+    public const string TaskValidationFailed = "platform.task_validation_failed";
+    public const string TaskInvalidFilter = "platform.task_invalid_filter";
+    public const string CommentNotFound = "platform.comment_not_found";
+    public const string CommentInvalid = "platform.comment_invalid";
+    public const string CommentForbidden = "platform.comment_forbidden";
+    public const string CommentEditWindowClosed = "platform.comment_edit_window_closed";
+
     // Generic Platform Errors (Spec 01 §12)
     public const string NotFound = "platform.not_found";
 
@@ -272,6 +287,46 @@ public static class PlatformErrorCodes
             [NotificationParamInvalid] = (
                 "The notification parameters are invalid.",
                 "معلمات الإشعار غير صالحة."),
+
+            [TaskNotFound] = (
+                "The task was not found.",
+                "المهمة غير موجودة."),
+            [TaskInvalidTransition] = (
+                "The task status does not allow this action.",
+                "حالة المهمة لا تسمح بهذا الإجراء."),
+            [TaskForbidden] = (
+                "You do not have permission to perform this action on this task.",
+                "ليس لديك صلاحية لتنفيذ هذا الإجراء على هذه المهمة."),
+            [TaskAssigneeInvalid] = (
+                "The assignee is not an active member of this project.",
+                "المسؤول ليس عضواً نشطاً في هذا المشروع."),
+            [TaskProjectInvalid] = (
+                "The selected project is not accessible.",
+                "المشروع المحدد غير متاح."),
+            [TaskSnoozeInvalid] = (
+                "A future snoozedUntil time is required to snooze a task.",
+                "مطلوب وقت تأجيل مستقبلي لتأجيل المهمة."),
+            [TaskSourceInvalid] = (
+                "The source record reference is invalid.",
+                "مرجع السجل المصدر غير صالح."),
+            [TaskValidationFailed] = (
+                "Some task fields are invalid.",
+                "بعض حقول المهمة غير صالحة."),
+            [TaskInvalidFilter] = (
+                "The task filter is invalid.",
+                "معلمات تصفية المهام غير صالحة."),
+            [CommentNotFound] = (
+                "The comment was not found.",
+                "التعليق غير موجود."),
+            [CommentInvalid] = (
+                "The comment is invalid.",
+                "التعليق غير صالح."),
+            [CommentForbidden] = (
+                "Only the comment author or a comment moderator can perform this action.",
+                "يمكن لكاتب التعليق أو مشرف التعليقات فقط تنفيذ هذا الإجراء."),
+            [CommentEditWindowClosed] = (
+                "The comment edit window has closed.",
+                "انتهت مدة تعديل التعليق."),
 
             [NotFound] = (
                 "The requested resource was not found.",
