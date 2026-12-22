@@ -525,6 +525,9 @@ public sealed class RbacHttpAuthorizationTests : IClassFixture<WebApplicationFac
         public Task<ApprovalInstanceDto?> GetAsync(Guid instanceId, CancellationToken cancellationToken = default) =>
             Task.FromResult<ApprovalInstanceDto?>(null);
 
+        public Task<IReadOnlyList<ApprovalDecisionDto>> ListDecisionsAsync(Guid instanceId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ApprovalDecisionDto>>([]);
+
         public Task<Result<ApprovalInstanceDto>> DecideAsync(Guid instanceId, bool approve, string? comment, int expectedRowVersion, Guid actorId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
@@ -594,6 +597,9 @@ public sealed class RbacHttpAuthorizationTests : IClassFixture<WebApplicationFac
 
         public Task<Result<FileLinkDto>> AddLinkAsync(Guid fileId, CreateFileLinkRequest request, Guid actorId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FileMetadataDto>> ListByEntityAsync(string entityType, Guid entityId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<FileMetadataDto>>(Array.Empty<FileMetadataDto>());
 
         public Task<IReadOnlyList<FileLinkDto>> ListLinksAsync(Guid fileId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<FileLinkDto>>([]);

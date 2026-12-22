@@ -1,7 +1,6 @@
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
-using Construction.Platform.Core.Application.Files;
 using Construction.Procurement.Contracts;
 using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Core.Domain.PurchaseRequests;
@@ -14,7 +13,7 @@ namespace Construction.Procurement.Infrastructure.Application;
 internal sealed class PurchaseRequestService(
     ProcurementDbContext db,
     IProcurementPlatformGateway platform,
-    IFileService files,
+    IRecordFileQuery files,
     ITenantContext tenantContext) : IPurchaseRequestService
 {
     private const int MaximumLines = 100;

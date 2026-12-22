@@ -15,9 +15,21 @@ import { resolveErrorKey } from "@/lib/api/errors";
 import {
   useContract,
   useContractRetention,
+  useContractRetentionLedger,
   useRetentionReleaseAction,
 } from "../queries";
 import type { RetentionRelease, RetentionStageSummary } from "../api";
+
+const LEDGER_TYPE_KEYS = {
+  held: "ledgerTypes.held",
+  released: "ledgerTypes.released",
+  reversal: "ledgerTypes.reversal",
+} as const;
+
+const COLLECTION_STATE_KEYS = {
+  outstanding: "collectionStates.outstanding",
+  collected: "collectionStates.collected",
+} as const;
 
 const RETENTION_STAGE_KEYS = {
   preliminary_handover: "retentionStages.preliminary_handover",
@@ -43,6 +55,14 @@ function useRetentionLabels() {
     },
     status: (value: string) => {
       const key = RELEASE_STATUS_KEYS[value as keyof typeof RELEASE_STATUS_KEYS];
+      return key ? t(key) : value;
+    },
+    entryType: (value: string) => {
+      const key = LEDGER_TYPE_KEYS[value as keyof typeof LEDGER_TYPE_KEYS];
+      return key ? t(key) : value;
+    },
+    collectionState: (value: string) => {
+      const key = COLLECTION_STATE_KEYS[value as keyof typeof COLLECTION_STATE_KEYS];
       return key ? t(key) : value;
     },
   };
@@ -210,8 +230,9 @@ export function RetentionWorkspace({ contractId }: { contractId: string }) {
   const canApprove = can(PERMISSIONS.CONTRACTS_RETENTION_APPROVE_RELEASE);
   const contractQuery = useContract(contractId);
   const retentionQuery = useContractRetention(contractId, canView);
+  const ledgerQuery = useContractRetentionLedger(contractId, canView);
   const requestMutation = useRetentionReleaseAction();
-  const { stage: stageLabel, status: statusLabel } = useRetentionLabels();
+  const { stage: stageLabel, status: statusLabel, entryType: entryTypeLabel, collectionState: collectionStateLabel } = useRetentionLabels();
   const [stage, setStage] = useState("");
   const [requestedAmount, setRequestedAmount] = useState("");
   const [note, setNote] = useState("");
@@ -241,6 +262,7 @@ export function RetentionWorkspace({ contractId }: { contractId: string }) {
   }
 
   const summary = retentionQuery.data;
+  const ledger = ledgerQuery.data ?? summary.ledger ?? [];
   const contract = contractQuery.data;
   const currency = summary.currency;
   const money = (value: number | null | undefined) =>
@@ -333,8 +355,38 @@ export function RetentionWorkspace({ contractId }: { contractId: string }) {
         </Card>
       </div>
 
-      <Card className="border-s-4 border-info-700 p-3 text-caption text-muted-foreground">
-        {t("heldByApplicationUnavailable")}
+      <Card className="overflow-hidden">
+        <div className="border-b border-border px-4 py-3 text-ui font-medium">{t("retentionLedgerTitle")}</div>
+        {ledger.length === 0 ? (
+          <EmptyState icon={<PiggyBank className="h-6 w-6" />} title={t("retentionLedgerNoEntries")} description={t("retentionLedgerNoEntriesBody")} />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] border-collapse text-ui">
+              <thead>
+                <tr className="border-b border-border text-start text-caption text-muted-foreground">
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("ledgerEntryDate")}</th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("ledgerEntryType")}</th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("ledgerApplication")}</th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("ledgerRelease")}</th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("ledgerAmount")}</th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("ledgerBalanceAfter")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ledger.map((entry) => (
+                  <tr key={entry.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-3 text-muted-foreground">{date(entry.entryDate)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{entryTypeLabel(entry.entryType)}</td>
+                    <td className="px-4 py-3 break-all font-mono text-caption text-muted-foreground">{entry.applicationId ?? "—"}</td>
+                    <td className="px-4 py-3 break-all font-mono text-caption text-muted-foreground">{entry.releaseId ?? "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{money(entry.amount)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{money(entry.balanceAfter)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
       <Card className="overflow-hidden">
@@ -469,7 +521,7 @@ export function RetentionWorkspace({ contractId }: { contractId: string }) {
           <EmptyState icon={<PiggyBank className="h-6 w-6" />} title={t("noReleaseHistory")} description={t("noReleaseHistoryBody")} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1200px] border-collapse text-ui">
+            <table className="w-full min-w-[1560px] border-collapse text-ui">
               <thead>
                 <tr className="border-b border-border text-start text-caption text-muted-foreground">
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("releaseNumber")}</th>
@@ -484,6 +536,10 @@ export function RetentionWorkspace({ contractId }: { contractId: string }) {
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("decisionReason")}</th>
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("releaseNoteLabel")}</th>
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("expectedReceiptDate")}</th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("ledgerReceivable")}</th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("collectionState")}</th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("receivedDate")}</th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("receivedAmount")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -501,13 +557,17 @@ export function RetentionWorkspace({ contractId }: { contractId: string }) {
                     <td className="px-4 py-3 text-muted-foreground">{release.decisionReason ?? "—"}</td>
                     <td className="px-4 py-3 text-muted-foreground">{release.note ?? "—"}</td>
                     <td className="px-4 py-3 text-muted-foreground">{date(release.expectedReceiptDate)}</td>
+                    <td className="px-4 py-3 break-all font-mono text-caption text-muted-foreground">{release.receivableId ?? "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{release.collectionState ? collectionStateLabel(release.collectionState) : "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{date(release.receivedDate)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{money(release.receivedAmountBase)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <div className="border-t border-border px-4 py-2 text-caption text-muted-foreground">{t("retentionReceivableUnavailable")}</div>
+        <div className="border-t border-border px-4 py-2 text-caption text-muted-foreground">{t("retentionReceivableNote")}</div>
       </Card>
     </>
   );

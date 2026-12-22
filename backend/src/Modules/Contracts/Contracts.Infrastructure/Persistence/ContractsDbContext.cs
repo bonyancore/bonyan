@@ -18,7 +18,9 @@ public sealed class ContractsDbContext(
     public DbSet<ExecutedQuantityFact> ExecutedQuantityFacts => Set<ExecutedQuantityFact>();
     public DbSet<MeasurementSheet> MeasurementSheets => Set<MeasurementSheet>();
     public DbSet<MeasurementLine> MeasurementLines => Set<MeasurementLine>();
+    public DbSet<MeasurementSheetRevision> MeasurementSheetRevisions => Set<MeasurementSheetRevision>();
     public DbSet<PaymentApplication> PaymentApplications => Set<PaymentApplication>();
+    public DbSet<PaymentApplicationHistory> PaymentApplicationHistories => Set<PaymentApplicationHistory>();
     public DbSet<PaymentApplicationLine> PaymentApplicationLines => Set<PaymentApplicationLine>();
     public DbSet<PaymentApplicationDeduction> PaymentApplicationDeductions => Set<PaymentApplicationDeduction>();
     public DbSet<Certificate> Certificates => Set<Certificate>();
@@ -28,6 +30,7 @@ public sealed class ContractsDbContext(
     public DbSet<RetentionRelease> RetentionReleases => Set<RetentionRelease>();
     public DbSet<CloseoutGateFact> CloseoutGateFacts => Set<CloseoutGateFact>();
     public DbSet<Guarantee> Guarantees => Set<Guarantee>();
+    public DbSet<VariationOrder> VariationOrders => Set<VariationOrder>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

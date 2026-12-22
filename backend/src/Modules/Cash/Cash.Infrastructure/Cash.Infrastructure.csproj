@@ -10,6 +10,7 @@
     <ProjectReference Include="..\..\Platform\Platform.Contracts\Platform.Contracts.csproj" />
     <ProjectReference Include="..\..\Platform\Platform.Core\Platform.Core.csproj" />
     <ProjectReference Include="..\..\Procurement\Procurement.Contracts\Procurement.Contracts.csproj" />
+    <ProjectReference Include="..\..\Contracts\Contracts.Contracts\Contracts.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="EFCore.NamingConventions" />

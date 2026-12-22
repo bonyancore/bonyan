@@ -22,6 +22,9 @@ public static class BoqEndpoints
                 IAuthorizationService authorizationService,
                 Guid contractId,
                 string? view,
+                string? search,
+                int? page,
+                int? pageSize,
                 CancellationToken ct) =>
             {
                 if (!ContractsApiIfMatch.TryGetActor(httpContext.User, out var actorId))
@@ -42,9 +45,44 @@ public static class BoqEndpoints
                 }
 
                 var flatResult = await service.ListFlatAsync(actorId, contractId, includeAmounts, ct).ConfigureAwait(false);
-                return flatResult.IsSuccess
-                    ? Results.Ok(flatResult.Value)
-                    : ContractsApiIfMatch.FromError(flatResult.Error);
+                if (flatResult.IsFailure)
+                {
+                    return ContractsApiIfMatch.FromError(flatResult.Error);
+                }
+
+                var wantsPage = page.HasValue || pageSize.HasValue || !string.IsNullOrWhiteSpace(search);
+                if (!wantsPage)
+                {
+                    return Results.Ok(flatResult.Value);
+                }
+
+                var currentPage = page ?? 1;
+                var size = pageSize ?? 50;
+                if (currentPage < 1 || size is < 1 or > 200)
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["page"] = ["page must be at least 1."],
+                        ["pageSize"] = ["pageSize must be between 1 and 200."]
+                    });
+                }
+
+                IEnumerable<BoqItemDto> filtered = flatResult.Value;
+                if (!string.IsNullOrWhiteSpace(search))
+                {
+                    var term = search.Trim();
+                    filtered = filtered.Where(item =>
+                        item.ItemNo.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                        (item.DescriptionAr?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                        (item.DescriptionEn?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+                }
+
+                var rows = filtered.ToList();
+                return Results.Ok(new BoqItemPageDto(
+                    rows.Skip((currentPage - 1) * size).Take(size).ToList(),
+                    currentPage,
+                    size,
+                    rows.Count));
             })
             .RequireAuthorization(ContractsPermissions.BoqView)
             .WithName("ListContractBoq")

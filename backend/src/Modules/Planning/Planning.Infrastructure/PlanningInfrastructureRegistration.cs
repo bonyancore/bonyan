@@ -46,6 +46,7 @@ public static class PlanningInfrastructureRegistration
         services.AddScoped<IProgressCurveQuery>(sp => sp.GetRequiredService<Progress.ProgressSnapshotService>());
         services.AddScoped<Platform.Contracts.IImportTypeHandler, Imports.ScheduleActivitiesImportHandler>();
         services.AddScoped<ISiteRequestService, SiteRequests.SiteRequestService>();
+        services.TryAddScoped<Construction.Planning.Contracts.ISiteRequestPurchaseRequestQuery, Construction.Planning.Contracts.NullSiteRequestPurchaseRequestQuery>();
         services.AddScoped<IProgressEntryService, Progress.ProgressEntryService>();
         services.AddScoped<IVerifiedProgressQuery>(sp => (IVerifiedProgressQuery)sp.GetRequiredService<IProgressEntryService>());
         services.AddScoped<IWorkPackageStageService, Progress.WorkPackageStageService>();

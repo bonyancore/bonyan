@@ -19,15 +19,24 @@ import { useActiveProject } from "@/features/projects/active-project";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatCurrency, formatDateValue, formatNumber } from "@/lib/format";
 import type { Receivable } from "../api";
-import { useMarkReceivableReceived, useReceivables } from "../queries";
+import { useMarkReceivableReceived, useReceivableHistory, useReceivables } from "../queries";
 import { CashNav } from "./cash-nav";
 
 function receivableSourceHref(r: Receivable): string | null {
   if (r.sourceType === "supplier_invoice") {
     return `/procurement/supplier-invoices/${r.sourceId}`;
   }
-  if (r.sourceType === "payment_certificate") {
+  if (r.sourceType === "supplier_return") {
+    return `/procurement/return-notes/${r.sourceId}`;
+  }
+  if (r.sourceType === "payment_application" || r.sourceType === "payment_certificate") {
     return `/contracts/payment-applications/${r.sourceId}`;
+  }
+  if (r.sourceType === "retention_release" && r.sourceParentId) {
+    return `/contracts/${r.sourceParentId}/retention`;
+  }
+  if (r.sourceType === "variation_order") {
+    return `/contracts/variations/${r.sourceId}`;
   }
   return null;
 }
@@ -59,6 +68,7 @@ export function ReceivablesView() {
     receivedOnly: receivedFilter === "open" ? false : undefined,
     pageSize: 50,
   });
+  const historyQuery = useReceivableHistory(selectedId ?? undefined);
   const currency = activeProject?.contractCurrency ?? "";
   const today = new Date().toISOString().slice(0, 10);
 
@@ -114,6 +124,8 @@ export function ReceivablesView() {
         return t("sourceTypes.supplier_return");
       case "supplier_invoice":
         return t("sourceTypes.supplier_invoice");
+      case "payment_application":
+        return t("sourceTypes.payment_application");
       case "payment_certificate":
         return t("sourceTypes.payment_certificate");
       case "retention_release":
@@ -452,7 +464,16 @@ export function ReceivablesView() {
               </div>
               <div>
                 <span className="block text-caption text-muted-foreground">{t("source")}</span>
-                <span>{sourceLabel(selected.sourceType)}</span>
+                {receivableSourceHref(selected) ? (
+                  <Link
+                    href={receivableSourceHref(selected)!}
+                    className="text-primary hover:underline"
+                  >
+                    {sourceLabel(selected.sourceType)}
+                  </Link>
+                ) : (
+                  <span>{sourceLabel(selected.sourceType)}</span>
+                )}
                 <div className="text-caption text-muted-foreground">{selected.sourceId}</div>
               </div>
               {selected.notes ? (
@@ -462,7 +483,26 @@ export function ReceivablesView() {
                 </div>
               ) : null}
             </div>
-            <div className="text-caption text-muted-foreground">{t("collectionHistoryUnavailable")}</div>
+            <div className="border-t border-border pt-3">
+              <Overline>{t("collectionHistory")}</Overline>
+              {(historyQuery.data ?? []).length > 0 ? (
+                <ul className="mt-2 space-y-1 text-caption">
+                  {historyQuery.data!.map((h) => (
+                    <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="num">
+                        {formatCurrency(h.amountBase, selected.currency || currency, { locale, numerals })}
+                        {h.notes ? ` — ${h.notes}` : ""}
+                      </span>
+                      <span className="num text-muted-foreground">
+                        {formatDateValue(h.receivedDate, { locale, numerals })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="mt-1 text-caption text-muted-foreground">{t("collectionHistoryEmpty")}</div>
+              )}
+            </div>
           </Card>
         ) : null}
       </div>

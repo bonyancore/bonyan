@@ -11,6 +11,12 @@ public interface IRetentionService
         bool includeAmounts,
         CancellationToken ct = default);
 
+    Task<Result<IReadOnlyList<RetentionLedgerEntryDto>>> GetLedgerAsync(
+        Guid contractId,
+        Guid actorId,
+        bool includeAmounts,
+        CancellationToken ct = default);
+
     Task<Result<RetentionReleaseDto>> RequestReleaseAsync(
         Guid contractId,
         Guid actorId,

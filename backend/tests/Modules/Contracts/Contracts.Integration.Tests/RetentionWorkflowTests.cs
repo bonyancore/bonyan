@@ -572,7 +572,8 @@ public sealed class RetentionWorkflowTests : IAsyncLifetime
             accessor,
             new AllowAllProjectVisibility(),
             new ContractsPlatformGateway(series, allocator, approvals),
-            timeProvider);
+            timeProvider,
+            new NullRetentionReleaseReceivableQuery());
     }
 
     private async Task DispatchConsumerEventAsync<TEvent>(

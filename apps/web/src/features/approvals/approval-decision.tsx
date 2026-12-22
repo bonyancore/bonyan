@@ -20,7 +20,9 @@ import { formatCurrency } from "@/lib/format";
 import { useDecideApproval } from "./mutations";
 import { sourceHrefForApproval } from "./approvals-queue";
 import { getApprovalStatusMeta, getRecordTypeLabel } from "./policy-sentence";
-import { useApprovalInstance } from "./queries";
+import { useApprovalDecisions, useApprovalInstance } from "./queries";
+import { getFileDownloadUrl } from "@/lib/api/files";
+import { useFilesByEntity } from "@/features/files/queries";
 
 export function ApprovalDecision({ instanceId }: { instanceId: string }) {
   const t = useTranslations("approvals");
@@ -32,17 +34,25 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const numerals = useAuthStore((s) => s.user?.numerals ?? null);
   const canDecide = useCan(PERMISSIONS.APPROVAL_DECIDE);
+  const canViewFiles = useCan(PERMISSIONS.FILE_VIEW);
   const isReadOnly = useModuleReadOnly();
   const { resolveUserName } = useUserDirectory();
 
   const { data: instance, isLoading, isError, error, refetch } = useApprovalInstance(instanceId);
+  const decisions = useApprovalDecisions(instanceId)?.data;
   const decide = useDecideApproval(instanceId);
+
+  const filesQuery = useFilesByEntity(
+    canViewFiles && instance ? instance.recordType : null,
+    canViewFiles && instance ? instance.recordId : null,
+  );
 
   const [comment, setComment] = useState("");
   const [rejectMode, setRejectMode] = useState(false);
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [conflictBanner, setConflictBanner] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   if (isLoading) {
     return <Card className="h-56 animate-pulse p-6" />;
@@ -194,6 +204,24 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
           </div>
         </div>
 
+        {decisions && decisions.length > 0 ? (
+          <div className="border-t border-border pt-4">
+            <div className="text-overline text-ink-600">{t("decisionHistoryLabel")}</div>
+            <ul className="mt-2 space-y-2">
+              {(decisions ?? []).map((d) => (
+                <li key={d.id} className="text-caption text-muted-foreground">
+                  <span className="font-medium text-foreground">{d.action}</span>
+                  {" · "}
+                  {resolveUserName(d.actorId)}
+                  {" · "}
+                  {new Date(d.decidedAt).toLocaleString()}
+                  {d.comment ? ` — ${d.comment}` : ""}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         {canSubmitDecision ? (
           <div className="space-y-4 border-t border-border pt-4">
             <Field
@@ -237,6 +265,41 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
           </div>
         ) : null}
       </Card>
+
+      {canViewFiles ? (
+        <Card className="space-y-3 p-6">
+          <div className="text-overline text-ink-600">{t("supportingEvidence")}</div>
+          {downloadError ? <InfoBanner tone="danger">{downloadError}</InfoBanner> : null}
+          {filesQuery.isLoading ? (
+            <Card className="h-12 animate-pulse" />
+          ) : filesQuery.data && filesQuery.data.length > 0 ? (
+            <ul className="space-y-2">
+              {filesQuery.data.map((f) => (
+                <li key={f.id} className="flex items-center justify-between gap-2">
+                  <span className="truncate text-ui text-foreground">{f.originalName}</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      setDownloadError(null);
+                      try {
+                        const res = await getFileDownloadUrl(f.id);
+                        window.open(res.url, "_blank", "noopener,noreferrer");
+                      } catch (err) {
+                        setDownloadError(tErrors(resolveErrorKey(err)));
+                      }
+                    }}
+                  >
+                    {tCommon("download")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-caption text-muted-foreground">{t("noSupportingEvidence")}</p>
+          )}
+        </Card>
+      ) : null}
     </div>
   );
 }

@@ -67,6 +67,21 @@ public static class EndpointCoverageRegistry
         // Cash (6)
         new("GET", "/api/v1/cash/receivables", "ListReceivables", "Cash", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cash/receivables/{id:guid}", "GetReceivable", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/receivables/{id:guid}/history", "GetReceivableHistory", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/aging/receivables", "GetReceivablesAging", "Cash", EndpointClassification.TenantScopedAggregate),
+        new("GET", "/api/v1/cash/aging/payables", "GetPayablesAging", "Cash", EndpointClassification.TenantScopedAggregate),
+        new("GET", "/api/v1/cash/bank-accounts", "ListCashBankAccounts", "Cash", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/cash/bank-accounts/{id:guid}", "GetCashBankAccount", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/cheques", "ListCashCheques", "Cash", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/cash/cheques/{id:guid}", "GetCashCheque", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/commitments", "ListCashCommitments", "Cash", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/cash/commitments/{id:guid}", "GetCashCommitment", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/payment-proposals", "ListCashPaymentProposals", "Cash", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/cash/payment-proposals/{id:guid}", "GetCashPaymentProposal", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/payroll-plans", "ListCashPayrollPlans", "Cash", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/cash/payroll-plans/{id:guid}", "GetCashPayrollPlan", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/planned-items", "ListCashPlannedItems", "Cash", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/cash/planned-items/{id:guid}", "GetCashPlannedItem", "Cash", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/cash/payables", "ListPayables", "Cash", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cash/payables/{id:guid}", "GetPayable", "Cash", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/cash/payables/{id:guid}/history", "GetPayablePlanHistory", "Cash", EndpointClassification.TenantScopedSingleRead),
@@ -74,7 +89,16 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/cash/forecast/consolidated", "GetConsolidatedCashForecast", "Cash", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/cash/forecast/settings", "GetForecastSettings", "Cash", EndpointClassification.TenantScopedAggregate),
 
-        // Core (32)
+        // Core (41)
+        new("GET", "/api/v1/core/company-settings", "HTTP: GET /api/v1/core/company-settings", "Core", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/core/currencies", "HTTP: GET /api/v1/core/currencies", "Core", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/core/exchange-rates", "HTTP: GET /api/v1/core/exchange-rates", "Core", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/core/exchange-rates/resolve", "HTTP: GET /api/v1/core/exchange-rates/resolve", "Core", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/core/fiscal-periods", "HTTP: GET /api/v1/core/fiscal-periods", "Core", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/core/fiscal-years", "HTTP: GET /api/v1/core/fiscal-years", "Core", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/core/holidays", "HTTP: GET /api/v1/core/holidays", "Core", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/core/tax-codes", "HTTP: GET /api/v1/core/tax-codes", "Core", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/core/tax-codes/resolve", "HTTP: GET /api/v1/core/tax-codes/resolve", "Core", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/core/cost-codes", "ListCostCodes", "Core", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/core/cost-codes/tree", "GetCostCodeTree", "Core", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/core/cost-codes/{id:guid}", "GetCostCode", "Core", EndpointClassification.TenantScopedSingleRead),
@@ -119,6 +143,8 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/cost/ledger", "ListCostLedgerEntries", "Cost", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cost/ledger/summary", "GetCostLedgerSummary", "Cost", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/cost/ledger/unallocated", "GetCostLedgerUnallocated", "Cost", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/cost/financials/work-packages", "GetWorkPackageFinancials", "Cost", EndpointClassification.TenantScopedAggregate),
+        new("GET", "/api/v1/cost/financials/cost-codes", "GetCostCodeFinancials", "Cost", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/cost/posting-suspense", "ListPostingSuspense", "Cost", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cost/periods", "ListCostPeriods", "Cost", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cost/periods/{id:guid}", "GetCostPeriod", "Cost", EndpointClassification.TenantScopedSingleRead),
@@ -128,6 +154,7 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/docs/documents/{id:guid}", "GetDocument", "Docs", EndpointClassification.TenantScopedSingleRead),
 
         // Planning (15)
+        new("GET", "/api/v1/planning/projects/{projectId:guid}/settings", "GetPlanningSettings", "Planning", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/planning/projects/{projectId:guid}/baselines", "ListBaselines", "Planning", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/planning/projects/{projectId:guid}/progress-curve", "GetProgressCurve", "Planning", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/planning/baselines/{baselineId:guid}", "GetBaseline", "Planning", EndpointClassification.TenantScopedSingleRead),
@@ -166,8 +193,11 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/platform/approvals/instances/{id:guid}", "GetApprovalInstance", "Platform", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/platform/approvals/policies", "ListApprovalPolicies", "Platform", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/platform/approvals/inbox", "ListApprovalInbox", "Platform", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/platform/my-work", "GetMyWork", "Platform", EndpointClassification.TenantScopedUserRead),
+        new("GET", "/api/v1/platform/approvals/instances/{id:guid}/decisions", "ListApprovalDecisions", "Platform", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/platform/files/{id:guid}", "GetFileMetadata", "Platform", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/platform/files/{id:guid}/links", "ListFileLinks", "Platform", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/platform/files/by-entity", "ListFilesByEntity", "Platform", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/platform/import-types", "ListImportTypes", "Platform", EndpointClassification.TenantScopedUserRead),
         new("GET", "/api/v1/platform/imports/{id:guid}", "GetImport", "Platform", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/platform/imports/{id:guid}/rows", "ListImportRows", "Platform", EndpointClassification.TenantScopedList),
@@ -183,7 +213,10 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/platform/outbox/dead/{id:guid}", "GetDeadOutboxMessage", "Platform", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/platform/outbox/lag", "GetOutboxLag", "Platform", EndpointClassification.TenantScopedAggregate),
 
-        // Procurement (16)
+        // Procurement (19)
+        new("GET", "/api/v1/procurement/purchase-orders/{id:guid}/pdf", "PurchaseOrderPdf", "Procurement", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/procurement/return-notes", "ListReturnNotes", "Procurement", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/procurement/return-notes/{id:guid}", "GetReturnNote", "Procurement", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/procurement/goods-receipts", "ListGoodsReceipts", "Procurement", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/procurement/goods-receipts/{id:guid}", "GetGoodsReceipt", "Procurement", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/procurement/payment-batches", "ListPaymentBatches", "Procurement", EndpointClassification.TenantScopedList),
@@ -202,7 +235,8 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/procurement/supplier-invoices/{id:guid}", "GetSupplierInvoice", "Procurement", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/procurement/supplier-invoices/{id:guid}/match-result", "GetSupplierInvoiceMatchResult", "Procurement", EndpointClassification.TenantScopedSingleRead),
 
-        // Reporting (10)
+        // Reporting (11)
+        new("GET", "/api/v1/company/portfolio", "GetCompanyPortfolio", "Reporting", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/reporting/projects/{projectId:guid}/dashboard", "GetProjectDashboard", "Reporting", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/reporting/projects/{projectId:guid}/kpi-trends", "GetProjectKpiTrends", "Reporting", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/reporting/projects/{projectId:guid}/trade-scorecard", "GetTradeScorecard", "Reporting", EndpointClassification.TenantScopedAggregate),
@@ -223,12 +257,17 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/contracts/{contractId:guid}/boq-imports/{batchId:guid}/preview", "PreviewBoqImport", "Contracts", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/contracts/{contractId:guid}/measurement-sheets", "ListMeasurementSheets", "Contracts", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/measurement-sheets/{sheetId:guid}/lines", "ListMeasurementSheetLines", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/measurement-sheets/{sheetId:guid}/revisions", "ListMeasurementSheetRevisions", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/contracts/{contractId:guid}/variations", "ListContractVariations", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/variations/{id:guid}", "GetVariation", "Contracts", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/contracts/{contractId:guid}/payment-applications", "ListContractPaymentApplications", "Contracts", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/payment-applications", "ListPaymentApplications", "Contracts", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/payment-applications/{applicationId:guid}", "GetPaymentApplication", "Contracts", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/payment-applications/{applicationId:guid}/readiness", "CheckPaymentApplicationReadiness", "Contracts", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/payment-applications/{applicationId:guid}/history", "ListPaymentApplicationHistory", "Contracts", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/certificates/{certificateId:guid}", "GetPaymentCertificate", "Contracts", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/contracts/{id:guid}/retention", "GetContractRetention", "Contracts", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/contracts/{id:guid}/retention/ledger", "GetContractRetentionLedger", "Contracts", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/guarantees", "ListGuarantees", "Contracts", EndpointClassification.TenantScopedList),
     ];
 }

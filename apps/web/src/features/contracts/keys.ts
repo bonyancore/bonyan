@@ -11,6 +11,9 @@ export const contractKeys = {
     projectId?: string,
     contractId?: string,
     status?: string,
+    search?: string,
+    page = 1,
+    pageSize = 25,
   ) =>
     [
       ...contractKeys.all(tenantId),
@@ -18,7 +21,21 @@ export const contractKeys = {
       projectId ?? "all",
       contractId ?? "all",
       status ?? "all",
+      search ?? "",
+      page,
+      pageSize,
     ] as const,
+  boqPage: (
+    tenantId: string | null | undefined,
+    contractId: string,
+    page: number,
+    pageSize: number,
+    search?: string,
+  ) => [...contractKeys.detail(tenantId, contractId), "boq", "page", page, pageSize, search ?? ""] as const,
+  variations: (tenantId: string | null | undefined, contractId: string, status?: string) =>
+    [...contractKeys.detail(tenantId, contractId), "variations", status ?? "all"] as const,
+  variation: (tenantId: string | null | undefined, id: string) =>
+    [...contractKeys.all(tenantId), "variation", id] as const,
   paymentApplication: (tenantId: string | null | undefined, id: string) =>
     [...contractKeys.all(tenantId), "payment-application", id] as const,
 };

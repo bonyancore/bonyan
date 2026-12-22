@@ -43,6 +43,7 @@ public sealed record PaymentApplicationCertifiedV1(
     decimal CertifiedPayable,
     DateOnly CertifiedDate,
     DateOnly DueDate,
+    string Currency,
     IReadOnlyList<WorkPackageAmountV1> ByWorkPackage) : IIntegrationEvent
 {
     public const string EventTypeName = "contracts.payment_application.certified.v1";

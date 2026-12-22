@@ -8,6 +8,7 @@ import enMessages from "../../../messages/en.json";
 const mockState = vi.hoisted(() => ({
   contract: undefined as unknown,
   retention: undefined as unknown,
+  ledger: undefined as unknown,
   can: true,
 }));
 
@@ -21,6 +22,13 @@ vi.mock("./queries", () => ({
   }),
   useContractRetention: () => ({
     data: mockState.retention,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useContractRetentionLedger: () => ({
+    data: mockState.ledger,
     isLoading: false,
     isError: false,
     error: null,
@@ -67,6 +75,34 @@ describe("RetentionWorkspace", () => {
       title: "Tower contract",
       projectId: "proj-1",
     };
+    mockState.ledger = [
+      {
+        id: "led-1",
+        contractId: "c1",
+        entryType: "held",
+        amount: 10000,
+        balanceAfter: 60000,
+        applicationId: "app-1",
+        releaseId: null,
+        entryDate: "2026-01-31",
+        reversesEntryId: null,
+        createdAt: "2026-01-31T10:00:00Z",
+        createdBy: "user-1",
+      },
+      {
+        id: "led-2",
+        contractId: "c1",
+        entryType: "released",
+        amount: 10000,
+        balanceAfter: 50000,
+        applicationId: null,
+        releaseId: "rel-2",
+        entryDate: "2026-02-01",
+        reversesEntryId: null,
+        createdAt: "2026-02-01T10:00:00Z",
+        createdBy: "user-2",
+      },
+    ];
     mockState.retention = {
       contractId: "c1",
       projectId: "proj-1",
@@ -124,6 +160,11 @@ describe("RetentionWorkspace", () => {
           decisionReason: null,
           note: "Final request",
           rowVersion: 1,
+          receivableId: null,
+          receivableReceived: null,
+          receivedDate: null,
+          receivedAmountBase: null,
+          collectionState: null,
         },
         {
           id: "rel-2",
@@ -144,6 +185,11 @@ describe("RetentionWorkspace", () => {
           decisionReason: "Gate checked",
           note: null,
           rowVersion: 2,
+          receivableId: "rec-1",
+          receivableReceived: false,
+          receivedDate: null,
+          receivedAmountBase: null,
+          collectionState: "outstanding",
         },
         {
           id: "rel-3",
@@ -164,6 +210,11 @@ describe("RetentionWorkspace", () => {
           decisionReason: "Missing final handover",
           note: null,
           rowVersion: 2,
+          receivableId: null,
+          receivableReceived: null,
+          receivedDate: null,
+          receivedAmountBase: null,
+          collectionState: null,
         },
       ],
     };
@@ -190,8 +241,14 @@ describe("RetentionWorkspace", () => {
     expect(html).toContain("REL-003");
     expect(html).toContain("Missing final handover");
     expect(html).toContain("Gate checked");
-    expect(html).toContain("Held amounts by payment application or period are not available from the backend.");
-    expect(html).toContain("Receivable and collection links for retention releases are not available from the backend.");
+    expect(html).toContain("Retention ledger");
+    expect(html).toContain("app-1");
+    expect(html).toContain("Held");
+    expect(html).toContain("Released");
+    expect(html).toContain("rec-1");
+    expect(html).toContain("Outstanding");
+    expect(html).toContain("Receivable and collection state come from the linked cash receivable.");
+    expect(html).not.toContain("Held amounts by payment application or period are not available from the backend.");
     expect(html).toContain("Elapsed time alone does not make a stage releasable.");
   });
 });

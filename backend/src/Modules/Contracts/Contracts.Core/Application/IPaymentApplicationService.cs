@@ -13,6 +13,17 @@ public interface IPaymentApplicationService
         bool includeAmounts,
         CancellationToken ct = default);
 
+    Task<Result<PaymentApplicationListPageDto>> SearchAsync(
+        Guid actorId,
+        Guid? contractId,
+        Guid? projectId,
+        string? status,
+        string? search,
+        int page,
+        int pageSize,
+        bool includeAmounts,
+        CancellationToken ct = default);
+
     Task<Result<PaymentApplicationDetailDto>> GetAsync(
         Guid actorId,
         Guid applicationId,
@@ -121,5 +132,10 @@ public interface IPaymentApplicationService
         Guid actorId,
         Guid certificateId,
         bool includeAmounts,
+        CancellationToken ct = default);
+
+    Task<Result<IReadOnlyList<PaymentApplicationHistoryDto>>> GetHistoryAsync(
+        Guid actorId,
+        Guid applicationId,
         CancellationToken ct = default);
 }

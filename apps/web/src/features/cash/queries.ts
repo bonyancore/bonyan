@@ -4,6 +4,7 @@ import {
   getCashForecast,
   getPayableHistory,
   listPayables,
+  listReceivableHistory,
   listReceivables,
   markPayablePaid,
   markReceivableReceived,
@@ -45,8 +46,8 @@ export function useMarkReceivableReceived() {
   const { user } = useAuth();
   const tenantId = user?.tenantId;
   return useMutation({
-    mutationFn: ({ id, receivedDate, receivedAmountBase }: { id: string; receivedDate: string; receivedAmountBase: number }) =>
-      markReceivableReceived(id, receivedDate, receivedAmountBase),
+    mutationFn: ({ id, receivedDate, receivedAmountBase, notes }: { id: string; receivedDate: string; receivedAmountBase: number; notes?: string }) =>
+      markReceivableReceived(id, receivedDate, receivedAmountBase, notes),
     onSuccess: () => qc.invalidateQueries({ queryKey: cashKeys.all(tenantId) }),
   });
 }
@@ -59,6 +60,16 @@ export function useMarkPayablePaid() {
     mutationFn: ({ id, paidDate, paidAmountBase }: { id: string; paidDate: string; paidAmountBase: number }) =>
       markPayablePaid(id, paidDate, paidAmountBase),
     onSuccess: () => qc.invalidateQueries({ queryKey: cashKeys.all(tenantId) }),
+  });
+}
+
+export function useReceivableHistory(id: string | undefined) {
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+  return useQuery({
+    queryKey: [...cashKeys.all(tenantId), "receivable-history", id ?? ""] as const,
+    queryFn: ({ signal }) => listReceivableHistory(id!, signal),
+    enabled: Boolean(tenantId && id),
   });
 }
 

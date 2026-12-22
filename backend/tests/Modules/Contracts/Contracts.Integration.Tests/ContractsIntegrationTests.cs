@@ -828,6 +828,9 @@ public sealed class ContractsIntegrationTests(ITestOutputHelper output) : IAsync
         public Task<Result<FileDownloadResponse>> DownloadAsync(Guid fileId, Guid actorId, string? ipAddress, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<Result<FileMetadataDto>> DeleteAsync(Guid fileId, Guid actorId, string? ipAddress, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<Result<FileLinkDto>> AddLinkAsync(Guid fileId, CreateFileLinkRequest request, Guid actorId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FileMetadataDto>> ListByEntityAsync(string entityType, Guid entityId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<FileMetadataDto>>(Array.Empty<FileMetadataDto>());
+
         public Task<IReadOnlyList<FileLinkDto>> ListLinksAsync(Guid fileId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<FileLinkDto>>(Array.Empty<FileLinkDto>());
         public Task<IReadOnlyList<FileMetadataDto>> ListByEntityAsync(string entityType, Guid entityId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<FileMetadataDto>>(Array.Empty<FileMetadataDto>());
         public Task<Result<FileMetadataDto>> ScanAsync(Guid fileId, CancellationToken cancellationToken = default) => throw new NotSupportedException();

@@ -80,6 +80,9 @@ public sealed class ReportingException : ITenantScopedEntity
     public DateOnly? SnoozedUntil { get; private set; }
     public Guid? DismissedBy { get; private set; }
     public string? DismissedReason { get; private set; }
+    public Guid? OwnerId { get; private set; }
+    public string? Explanation { get; private set; }
+    public DateTimeOffset? DueAt { get; private set; }
     public int RowVersion { get; private set; }
 
     public static ReportingException CreateOpen(
@@ -107,6 +110,8 @@ public sealed class ReportingException : ITenantScopedEntity
             MeasureAmount = candidate.MeasureAmount,
             FirstSeenAt = seenAt,
             LastSeenAt = seenAt,
+            DueAt = seenAt.AddDays(
+                string.Equals(candidate.Severity, ExceptionSeverities.Critical, StringComparison.Ordinal) ? 7 : 30),
             RowVersion = 1
         };
     }

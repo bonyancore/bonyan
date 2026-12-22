@@ -22,6 +22,7 @@ internal sealed class PlanningSettingsConfiguration : IEntityTypeConfiguration<P
         b.Property(x => x.VerificationRequired).HasDefaultValue(true).IsRequired();
         b.Property(x => x.PhotoRequiredForProgress).HasDefaultValue(true).IsRequired();
         b.Property(x => x.PhotoRequiredMinDeltaPct).HasColumnType("numeric(7,4)").HasDefaultValue(5m).IsRequired();
+        b.Property(x => x.ProgressAllowOver100).HasColumnName("progress_allow_over_100").HasDefaultValue(false).IsRequired();
         b.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").IsRequired();
         b.Property(x => x.UpdatedAt).HasColumnType("timestamp with time zone").IsRequired();
         b.HasIndex(x => new { x.TenantId, x.ProjectId }).IsUnique()

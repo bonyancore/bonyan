@@ -41,6 +41,7 @@ public static class CashInfrastructureRegistration
 
         // Query + repository ports
         services.AddScoped<IReceivableRepository, ReceivableRepository>();
+        services.AddScoped<IReceivableReceiptRepository, ReceivableReceiptRepository>();
         services.AddScoped<IPayableRepository, PayableRepository>();
         services.AddScoped<IPayablePlanAuditRepository, PayablePlanAuditRepository>();
         services.AddScoped<IForecastDirtyTracker, ForecastDirtyTracker>();
@@ -50,6 +51,12 @@ public static class CashInfrastructureRegistration
         services.AddScoped<IForecastSettingsRepository, ForecastSettingsRepository>();
         services.AddScoped<ICashForecastService, CashForecastService>();
         services.AddScoped<Construction.Cash.Contracts.ICashPortfolioQuery, Portfolio.CashPortfolioQuery>();
+        services.AddScoped<
+            Construction.Contracts.Contracts.IRetentionReleaseReceivableQuery,
+            Portfolio.RetentionReleaseReceivableQuery>();
+        services.AddScoped<
+            Construction.Contracts.Contracts.IPaymentApplicationReceivableQuery,
+            Portfolio.PaymentApplicationReceivableQuery>();
 
         // CSH-201: inbound — PRC-410 posted invoice carries the real DueDate (BR-CSH-18);
         // matched handles reversal/restore and disputed freezes the payable (BR-CSH-21).
@@ -73,6 +80,18 @@ public static class CashInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ReturnNotePostedV1>,
             ReturnNotePostedCashConsumer>());
+        // G14: client certification creates a receivable for the certified payable.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.PaymentApplicationCertifiedV1>,
+            PaymentApplicationCertifiedCashConsumer>());
+        // G15: approved retention release creates a receivable for the released amount.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.RetentionReleasedV1>,
+            RetentionReleasedCashConsumer>());
+        // G16: approved addition variation creates a receivable for the approved amount.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.VariationOrderApprovedV1>,
+            VariationApprovedCashConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ReturnNoteCancelledV1>,
             ReturnNoteCancelledCashConsumer>());

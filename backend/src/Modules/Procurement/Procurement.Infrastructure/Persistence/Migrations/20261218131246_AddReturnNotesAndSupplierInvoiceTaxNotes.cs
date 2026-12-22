@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Construction.Persistence.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -54,7 +54,7 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                 type: "character varying(16)",
                 maxLength: 16,
                 nullable: false,
-                defaultValue: "");
+                defaultValue: "invoice");
 
             migrationBuilder.AddColumn<Guid>(
                 name: "original_invoice_id",

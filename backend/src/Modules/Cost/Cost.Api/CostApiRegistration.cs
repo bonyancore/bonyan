@@ -16,6 +16,7 @@ public static class CostApiRegistration
         app.MapLedgerEndpoints();
         app.MapPostingSuspenseEndpoints();
         app.MapEarnedValueEndpoints();
+        app.MapFinancialsEndpoints();
 
         return app;
     }

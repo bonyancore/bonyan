@@ -43,6 +43,13 @@ export interface ReportingException {
   rowVersion: number;
   resolvedAt: string | null;
   resolvedReason: string | null;
+  acknowledgedBy?: string | null;
+  acknowledgedAt?: string | null;
+  dismissedBy?: string | null;
+  dismissedReason?: string | null;
+  ownerId?: string | null;
+  explanation?: string | null;
+  dueAt?: string | null;
 }
 
 export async function listReportingExceptions(
@@ -115,6 +122,12 @@ export interface ProjectDashboard {
     spi: number | null;
     eac: number | null;
     overrun: number | null;
+  } | null;
+  procurementPipeline?: {
+    requested: number;
+    ordered: number;
+    delivered: number;
+    invoiced: number;
   } | null;
 }
 

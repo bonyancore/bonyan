@@ -20,7 +20,8 @@ namespace Construction.Planning.Infrastructure.SiteRequests;
 public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tenant, IProjectContext projects,
     IPlanningNumberGateway numbers, IWorkPackageDirectory workPackages, IZoneDirectory zones,
     ICostCodeDirectory costCodes, IClock clock, IPlanningSettingsService settings,
-    IBudgetStatusQuery budgetStatus) : ISiteRequestService
+    IBudgetStatusQuery budgetStatus,
+    ISiteRequestPurchaseRequestQuery purchaseRequestLinks) : ISiteRequestService
 {
     public async Task<Result<SiteRequestDto>> CreateAsync(Guid actor, CreateSiteRequestInput input, CancellationToken ct = default)
     {
@@ -57,7 +58,7 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
             db.SiteRequests.Add(request);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
-            return Result.Success(await ToDtoAsync(request, ct).ConfigureAwait(false));
+            return Result.Success(await ToDtoAsync(request, ct: ct).ConfigureAwait(false));
         }
         catch (DomainRuleViolation ex) { await tx.RollbackAsync(ct).ConfigureAwait(false); return Result.Failure<SiteRequestDto>(Invalid(ex.Code)); }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
@@ -78,7 +79,7 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
             var supervisor = await projects.EnsureAccessAsync(request.ProjectId, false, PlanningPermissions.SiteRequestViewAll, ct).ConfigureAwait(false);
             if (supervisor.IsFailure) return Result.Failure<SiteRequestDto>(Error.Forbidden("platform.forbidden", "The request is not visible to this user."));
         }
-        return Result.Success(await ToDtoAsync(request, ct).ConfigureAwait(false));
+        return Result.Success(await ToDtoAsync(request, ct: ct).ConfigureAwait(false));
     }
 
     public async Task<Result<IReadOnlyList<SiteRequestDto>>> ListAsync(Guid actor, Guid projectId, bool queue, CancellationToken ct = default)
@@ -91,8 +92,9 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
         if (queue) query = query.Where(x => x.Status == "submitted");
         else if (viewAll.IsFailure) query = query.Where(x => x.RequestedBy == actor);
         var rows = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Take(100).ToListAsync(ct).ConfigureAwait(false);
+        var purchaseRequestIds = await purchaseRequestLinks.GetPurchaseRequestIdsAsync(rows.Select(row => row.Id).ToArray(), ct).ConfigureAwait(false);
         var results = new List<SiteRequestDto>(rows.Count);
-        foreach (var row in rows) results.Add(await ToDtoAsync(row, ct).ConfigureAwait(false));
+        foreach (var row in rows) results.Add(await ToDtoAsync(row, purchaseRequestIds.TryGetValue(row.Id, out var prId) ? prId : null, ct).ConfigureAwait(false));
         return Result.Success<IReadOnlyList<SiteRequestDto>>(results);
     }
 
@@ -127,7 +129,7 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
                 SiteRequestEventMapper.ToConfirmedEvent(request, snapshot.Status, input.OverBudgetAcknowledged),
                 request.ProjectId, actor);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            return Result.Success(await ToDtoAsync(request, ct).ConfigureAwait(false));
+            return Result.Success(await ToDtoAsync(request, ct: ct).ConfigureAwait(false));
         }
         catch (DomainRuleViolation ex) { db.ChangeTracker.Clear(); return Result.Failure<SiteRequestDto>(Invalid(ex.Code)); }
         catch (DbUpdateConcurrencyException)
@@ -157,7 +159,7 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
         {
             change(request);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            return Result.Success(await ToDtoAsync(request, ct).ConfigureAwait(false));
+            return Result.Success(await ToDtoAsync(request, ct: ct).ConfigureAwait(false));
         }
         catch (DomainRuleViolation ex) { db.ChangeTracker.Clear(); return Result.Failure<SiteRequestDto>(Invalid(ex.Code)); }
         catch (DbUpdateConcurrencyException)
@@ -170,14 +172,19 @@ public sealed class SiteRequestService(PlanningDbContext db, ITenantContext tena
     private Task<SiteRequest?> LoadAsync(Guid id, CancellationToken ct) => db.SiteRequests
         .Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == id, ct);
 
-    private async Task<SiteRequestDto> ToDtoAsync(SiteRequest x, CancellationToken ct)
+    private async Task<SiteRequestDto> ToDtoAsync(SiteRequest x, Guid? purchaseRequestId = null, CancellationToken ct = default)
     {
+        if (purchaseRequestId is null)
+        {
+            purchaseRequestId = await purchaseRequestLinks.GetPurchaseRequestIdAsync(x.Id, ct).ConfigureAwait(false);
+        }
         var price = await projects.EnsureAccessAsync(x.ProjectId, false, "procurement.price.view", ct).ConfigureAwait(false);
         return new SiteRequestDto(x.Id, x.RequestNo, x.ProjectId, x.WorkPackageId, x.ActivityId, x.ZoneId,
             x.ClientRequestId, x.RequestedBy, x.ConfirmedBy, x.NeededByDate, x.RequestType, x.Priority, x.Currency,
             x.Status, x.DecisionNote, x.Notes, x.Lines.OrderBy(line => line.LineNo).Select(line => new SiteRequestLineDto(
                 line.Id, line.LineNo, line.CostCodeId, line.MaterialId, line.ItemDescription, line.Quantity,
-                line.UnitCode, line.NeededByDate, price.IsSuccess ? line.EstimatedUnitPrice : null)).ToArray(), x.RowVersion);
+                line.UnitCode, line.NeededByDate, price.IsSuccess ? line.EstimatedUnitPrice : null)).ToArray(), x.RowVersion,
+            purchaseRequestId);
     }
 
     private static TimeZoneInfo ResolveTimeZone(string? id)

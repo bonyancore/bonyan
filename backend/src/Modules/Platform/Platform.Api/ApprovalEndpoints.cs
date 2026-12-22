@@ -63,6 +63,30 @@ public static class ApprovalEndpoints
             .WithSummary("Read an approval instance and its active step")
             .WithDescription("Requires platform.approval.view_all.");
 
+        group.MapGet("/instances/{id:guid}/decisions", async (
+                HttpContext httpContext,
+                IApprovalService approvals,
+                ITenantSetter tenantSetter,
+                Guid id,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out _))
+                {
+                    return Results.Forbid();
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var items = await approvals.ListDecisionsAsync(id, cancellationToken);
+                return Results.Ok(items);
+            })
+            .RequireAuthorization(ViewAllPermission)
+            .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
+                Construction.Web.Idempotency.IdempotencyMode.Disabled))
+            .WithName("ListApprovalDecisions")
+            .Produces<IReadOnlyList<ApprovalDecisionDto>>()
+            .WithSummary("List recorded decisions for an approval instance")
+            .WithDescription("Requires platform.approval.view_all.");
+
         group.MapGet("/inbox", async (
                 HttpContext httpContext,
                 IPendingApprovalQuery pendingApprovals,

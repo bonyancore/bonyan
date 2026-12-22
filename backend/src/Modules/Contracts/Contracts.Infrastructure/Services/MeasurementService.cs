@@ -215,6 +215,15 @@ public sealed class MeasurementService(
         }
 
         db.MeasurementSheets.Add(sheet);
+        db.MeasurementSheetRevisions.Add(MeasurementSheetRevision.Create(
+            tenantContext.Current,
+            sheetId,
+            "created",
+            actorId,
+            now,
+            null,
+            MeasurementStatus.Draft.ToDbString(),
+            null));
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         await tx.CommitAsync(ct).ConfigureAwait(false);
 
@@ -318,6 +327,8 @@ public sealed class MeasurementService(
                 ContractsErrorCodes.English(ContractsErrorCodes.SheetLineNotFound)));
         }
 
+        var previousCurrentQty = line.CurrentQty;
+
         var boqItem = contract.BoqItems.FirstOrDefault(b => b.Id == line.BoqItemId);
         var boqQty = boqItem?.CurrentQty ?? 0m;
 
@@ -336,6 +347,16 @@ public sealed class MeasurementService(
         {
             return Result.Failure<MeasurementLineDto>(res.Error);
         }
+
+        db.MeasurementSheetRevisions.Add(MeasurementSheetRevision.Create(
+            tenantContext.Current,
+            sheetId,
+            "line_updated",
+            actorId,
+            timeProvider.GetUtcNow(),
+            sheet.Status.ToDbString(),
+            sheet.Status.ToDbString(),
+            $"{{\"lineId\":\"{lineId}\",\"previousCurrentQty\":{previousCurrentQty},\"currentQty\":{request.CurrentQty}}}"));
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return Result.Success(line.ToDto(boqItem));
@@ -390,6 +411,15 @@ public sealed class MeasurementService(
 
         if (res.Value.Count > 0)
         {
+            db.MeasurementSheetRevisions.Add(MeasurementSheetRevision.Create(
+                tenantContext.Current,
+                sheetId,
+                "suggestions_applied",
+                actorId,
+                timeProvider.GetUtcNow(),
+                sheet.Status.ToDbString(),
+                sheet.Status.ToDbString(),
+                $"{{\"changedLineCount\":{res.Value.Count}}}"));
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
         }
 
@@ -440,6 +470,16 @@ public sealed class MeasurementService(
         {
             return Result.Failure<MeasurementLineDto>(res.Error);
         }
+
+        db.MeasurementSheetRevisions.Add(MeasurementSheetRevision.Create(
+            tenantContext.Current,
+            sheetId,
+            "line_verified",
+            actorId,
+            timeProvider.GetUtcNow(),
+            sheet.Status.ToDbString(),
+            sheet.Status.ToDbString(),
+            $"{{\"lineId\":\"{lineId}\"}}"));
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         var boqItem = contract.BoqItems.FirstOrDefault(b => b.Id == res.Value.BoqItemId);
@@ -493,6 +533,16 @@ public sealed class MeasurementService(
         {
             return Result.Failure<MeasurementSheetDto>(res.Error);
         }
+
+        db.MeasurementSheetRevisions.Add(MeasurementSheetRevision.Create(
+            tenantContext.Current,
+            sheetId,
+            "verified",
+            actorId,
+            timeProvider.GetUtcNow(),
+            MeasurementStatus.Draft.ToDbString(),
+            MeasurementStatus.Verified.ToDbString(),
+            null));
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         var boqLookup = contract.BoqItems.ToDictionary(b => b.Id);
@@ -553,9 +603,66 @@ public sealed class MeasurementService(
             return Result.Failure<MeasurementSheetDto>(res.Error);
         }
 
+        db.MeasurementSheetRevisions.Add(MeasurementSheetRevision.Create(
+            tenantContext.Current,
+            sheetId,
+            "reopened",
+            actorId,
+            timeProvider.GetUtcNow(),
+            MeasurementStatus.Verified.ToDbString(),
+            MeasurementStatus.Draft.ToDbString(),
+            null));
+
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         var boqLookup = contract.BoqItems.ToDictionary(b => b.Id);
         return Result.Success(sheet.ToDto(boqLookup, includeLines: true));
+    }
+
+    public async Task<Result<IReadOnlyList<MeasurementSheetRevisionDto>>> GetRevisionsAsync(
+        Guid actorId,
+        Guid sheetId,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<IReadOnlyList<MeasurementSheetRevisionDto>>(TenantRequiredError());
+        }
+
+        var sheet = await db.MeasurementSheets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == sheetId, ct)
+            .ConfigureAwait(false);
+
+        if (sheet is null)
+        {
+            return Result.Failure<IReadOnlyList<MeasurementSheetRevisionDto>>(SheetNotFoundError());
+        }
+
+        var contract = await db.Contracts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == sheet.ContractId, ct)
+            .ConfigureAwait(false);
+
+        if (contract is null)
+        {
+            return Result.Failure<IReadOnlyList<MeasurementSheetRevisionDto>>(ContractNotFoundError());
+        }
+
+        var vis = await projectVisibility.GetVisibilityAsync(tenantContext.Current.Value, actorId, ct).ConfigureAwait(false);
+        if (!vis.CanAccess(contract.ProjectId))
+        {
+            return Result.Failure<IReadOnlyList<MeasurementSheetRevisionDto>>(ProjectAccessDeniedError());
+        }
+
+        var revisions = await db.MeasurementSheetRevisions
+            .AsNoTracking()
+            .Where(r => r.SheetId == sheetId)
+            .OrderByDescending(r => r.OccurredAt)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return Result.Success<IReadOnlyList<MeasurementSheetRevisionDto>>(
+            revisions.Select(r => r.ToDto()).ToList());
     }
 
     private static Error TenantRequiredError() =>

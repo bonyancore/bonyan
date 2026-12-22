@@ -30,6 +30,13 @@ vi.mock("./queries", () => ({
     error: null,
     refetch: vi.fn(),
   }),
+  usePaymentApplicationHistory: () => ({
+    data: [],
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
   usePaymentApplicationReadiness: () => ({
     data: mockState.readiness,
     isLoading: false,
@@ -264,7 +271,9 @@ describe("PaymentApplicationDetail", () => {
     expect(html).toContain("Payment states");
     expect(html).toContain("CERT-1");
     expect(html).toContain("Client certification");
-    expect(html).toContain("Collection date and received amount are not available from the backend.");
+    expect(html).toContain("No cash receivable is linked to this application yet.");
+    expect(html).toContain("Application history");
+    expect(html).toContain("No history entries recorded yet.");
     expect(html).toContain("Amounts calculated by backend");
     expect(html).toContain("Previous certified gross");
     expect(html).toContain("Open measurement sheet");

@@ -237,7 +237,7 @@ public sealed class CashForecastService(
                      && p.Status != PayableStatuses.Disputed
                      && p.DueDate >= startWeek
                      && p.DueDate < endDate)
-            .Select(p => new { p.DueDate, p.AmountBase })
+            .Select(p => new { p.Id, p.SourceType, p.SourceId, p.DueDate, p.AmountBase })
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -247,7 +247,7 @@ public sealed class CashForecastService(
             floorAmount,
             openingBalance,
             receivables.Select(r => (r.Id, r.SourceType, r.SourceId, r.ExpectedDate, r.AmountBase, r.ProbabilityPct, r.Confidence)).ToList(),
-            payables.Select(p => (p.DueDate, p.AmountBase)).ToList(),
+            payables.Select(p => (p.Id, p.SourceType, p.SourceId, p.DueDate, p.AmountBase)).ToList(),
             out var conservativeMinBalance,
             out var conservativeFirstShortfallWeek,
             out var conservativeDeficitAmount);
@@ -303,7 +303,7 @@ public sealed class CashForecastService(
                      && p.Status != PayableStatuses.Disputed
                      && p.DueDate >= startWeek
                      && p.DueDate < endDate)
-            .Select(p => new PayableInput(p.Id, p.DueDate, p.AmountBase))
+            .Select(p => new PayableInput(p.Id, p.SourceType, p.SourceId, p.DueDate, p.AmountBase))
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -389,7 +389,7 @@ public sealed class CashForecastService(
             inputs.Receivables
                 .Select(r => (r.Id, r.SourceType, r.SourceId, r.Date, r.Amount, r.ProbabilityPct, r.Confidence))
                 .ToList(),
-            inputs.Payables.Select(p => (p.Date, p.Amount)).ToList(),
+            inputs.Payables.Select(p => (p.Id, p.SourceType, p.SourceId, p.Date, p.Amount)).ToList(),
             out var conservativeMinBalance,
             out var conservativeFirstShortfallWeek,
             out var conservativeDeficitAmount);
@@ -454,7 +454,7 @@ public sealed class CashForecastService(
         decimal floorAmount,
         decimal openingBalance,
         List<(Guid Id, string SourceType, Guid SourceId, DateOnly Date, decimal Amount, int ProbabilityPct, string Confidence)> receivables,
-        List<(DateOnly Date, decimal Amount)> payables,
+        List<(Guid Id, string SourceType, Guid SourceId, DateOnly Date, decimal Amount)> payables,
         out decimal conservativeMinBalance,
         out DateOnly? conservativeFirstShortfallWeek,
         out decimal? conservativeDeficitAmount)
@@ -476,9 +476,11 @@ public sealed class CashForecastService(
                 .ToList();
             var inflows = weekInflows.Sum(r => r.ExpectedInflow);
 
-            var outflows = payables
+            var weekOutflows = payables
                 .Where(p => p.Date >= weekStart && p.Date <= weekEnd)
-                .Sum(p => p.Amount);
+                .Select(p => new ForecastOutflowSource(p.Id, p.SourceType, p.SourceId, p.Date, p.Amount))
+                .ToList();
+            var outflows = weekOutflows.Sum(o => o.Amount);
 
             var closing = runningBalance + inflows - outflows;
             var isShortfall = closing < floorAmount;
@@ -534,7 +536,8 @@ public sealed class CashForecastService(
                 ConservativeClosingBalance: conservativeClosing,
                 IsConservativeShortfall: isConservativeShortfall,
                 InflowSources: weekInflows,
-                DeficitReasons: deficitReasons));
+                DeficitReasons: deficitReasons,
+                OutflowSources: weekOutflows));
 
             runningBalance = closing;
             conservativeRunningBalance = conservativeClosing;
@@ -566,7 +569,7 @@ public sealed class CashForecastService(
         int ProbabilityPct,
         string Confidence);
 
-    private sealed record PayableInput(Guid Id, DateOnly Date, decimal Amount);
+    private sealed record PayableInput(Guid Id, string SourceType, Guid SourceId, DateOnly Date, decimal Amount);
 
     private sealed record ForecastInputs(
         decimal? OpeningBalanceAmount,

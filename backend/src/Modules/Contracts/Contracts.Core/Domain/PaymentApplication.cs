@@ -611,6 +611,7 @@ public sealed class PaymentApplication : ITenantScopedEntity, IAuditableEntity
             cert.CertifiedPayable,
             cert.CertifiedDate,
             cert.DueDate,
+            Currency,
             byWp));
     }
 
