@@ -28,6 +28,9 @@ internal sealed class ProgressEntryConfiguration : IEntityTypeConfiguration<Prog
         b.Property(x => x.VerifiedPct).HasColumnType("numeric(7,4)");
         b.Property(x => x.StageLinesJson).HasColumnType("jsonb").IsRequired();
         b.Ignore(x => x.StageLines);
+        b.Property(x => x.PhotoFileIdsJson).HasColumnType("jsonb").IsRequired();
+        b.Ignore(x => x.PhotoFileIds);
+        b.Property(x => x.AutoVerified).HasDefaultValue(false).IsRequired();
         b.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").IsRequired();
         b.Property(x => x.UpdatedAt).HasColumnType("timestamp with time zone").IsRequired();
         b.HasIndex(x => new { x.TenantId, x.ProjectId, x.Status, x.EntryDate }).HasDatabaseName("ix_progress_entries_tenant_project_status_date");

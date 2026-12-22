@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AlertTriangle, Inbox, Search } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
@@ -15,7 +16,7 @@ import { formatNumber } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { useContract } from "../queries";
 import type { BoqItem, BoqTreeNode } from "../api";
-import { useBoqItems, useBoqTree } from "../queries";
+import { useBoqItems, useBoqItemsPage, useBoqTree } from "../queries";
 
 export function BoqManager({ contractId }: { contractId: string }) {
   const t = useTranslations("contracts");
@@ -33,12 +34,15 @@ export function BoqManager({ contractId }: { contractId: string }) {
   const [mode, setMode] = useState<"flat" | "tree">("flat");
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
 
   const flatQuery = useBoqItems(contractId);
+  const pageQuery = useBoqItemsPage(contractId, { page, pageSize, search: search.trim() || undefined });
   const treeQuery = useBoqTree(contractId);
-  const isLoading = mode === "flat" ? flatQuery.isLoading : treeQuery.isLoading;
-  const isError = mode === "flat" ? flatQuery.isError : treeQuery.isError;
-  const error = mode === "flat" ? flatQuery.error : treeQuery.error;
+  const isLoading = mode === "flat" ? pageQuery.isLoading : treeQuery.isLoading;
+  const isError = mode === "flat" ? pageQuery.isError : treeQuery.isError;
+  const error = mode === "flat" ? pageQuery.error : treeQuery.error;
 
   const wpNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -60,14 +64,12 @@ export function BoqManager({ contractId }: { contractId: string }) {
     locale === "ar" ? (item.descriptionAr ?? item.descriptionEn ?? "—") : (item.descriptionEn ?? item.descriptionAr ?? "—");
 
   const flatRows = useMemo(() => {
-    let rows = flatQuery.data ?? [];
+    let rows = pageQuery.data?.items ?? [];
     if (kindFilter) rows = rows.filter((item) => item.kind === kindFilter);
-    if (search) {
-      const q = search.toLowerCase();
-      rows = rows.filter((item) => item.itemNo.toLowerCase().includes(q) || (item.descriptionAr ?? "").toLowerCase().includes(q) || (item.descriptionEn ?? "").toLowerCase().includes(q));
-    }
     return rows;
-  }, [flatQuery.data, kindFilter, search]);
+  }, [pageQuery.data, kindFilter]);
+  const totalCount = pageQuery.data?.totalCount ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   const treeRows = useMemo(() => {
     const result: { item: BoqItem; depth: number }[] = [];
@@ -110,7 +112,7 @@ export function BoqManager({ contractId }: { contractId: string }) {
             <label className="text-caption text-muted-foreground" htmlFor="boq-search">{t("search")}</label>
             <div className="relative">
               <Search className="absolute start-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <input id="boq-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("searchPlaceholder")} className="h-9 rounded border ps-8 pe-2" />
+              <input id="boq-search" type="search" value={search} onChange={(e) => { setPage(1); setSearch(e.target.value); }} placeholder={t("searchPlaceholder")} className="h-9 rounded border ps-8 pe-2" />
             </div>
           </div>
           <div className="flex flex-col gap-1">
@@ -142,6 +144,15 @@ export function BoqManager({ contractId }: { contractId: string }) {
           <EmptyState icon={<Inbox className="h-6 w-6" />} title={t("noBoq")} description={t("noBoqBody")} />
         ) : (
           <Card className="overflow-hidden">
+            {mode === "flat" && totalCount > 0 ? (
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2 text-caption text-muted-foreground">
+                <span>{t("pageOfTotal", { page, totalPages, total: totalCount })}</span>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>{t("previousPage")}</Button>
+                  <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>{t("nextPage")}</Button>
+                </div>
+              </div>
+            ) : null}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1100px] border-collapse text-ui">
                 <thead>

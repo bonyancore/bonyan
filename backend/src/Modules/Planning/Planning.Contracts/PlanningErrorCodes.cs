@@ -54,6 +54,11 @@ public static class PlanningErrorCodes
     public const string DependencyInvalidInput = "planning.dependency_invalid_input";
     public const string SummaryChildrenInvalid = "planning.summary_children_invalid";
     public const string SummaryChildrenRequired = "planning.summary_children_required";
+    public const string BackwardReasonRequired = "planning.backward_reason_required";
+    public const string ProgressPhotoRequired = "planning.progress_photo_required";
+    public const string ProgressPhotoInvalid = "planning.progress_photo_invalid";
+    public const string ProgressSnapshotInvalid = "planning.progress_snapshot_invalid";
+    public const string SettingsPhotoThresholdInvalid = "planning.settings_photo_threshold_invalid";
 
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
@@ -110,6 +115,11 @@ public static class PlanningErrorCodes
             [DependencyInvalidInput] = ("The dependency references an invalid activity or type.", "العلاقة تشير إلى نشاط أو نوع غير صالح."),
             [SummaryChildrenInvalid] = ("The summary activity hierarchy is invalid.", "تدرج النشاط التجميعي غير صالح."),
             [SummaryChildrenRequired] = ("A summary activity must have at least one child.", "النشاط التجميعي لازم يكون له نشاط فرعي واحد على الأقل."),
+            [BackwardReasonRequired] = ("A reason is required when progress goes backward.", "السبب مطلوب عندما يقل التقدم عن القيمة السابقة."),
+            [ProgressPhotoRequired] = ("A photo is required for this progress increase.", "مطلوب صورة لهذه الزيادة في التقدم."),
+            [ProgressPhotoInvalid] = ("The photo reference is invalid or not available.", "مرجع الصورة غير صالح أو غير متاح."),
+            [ProgressSnapshotInvalid] = ("The progress snapshot values are invalid.", "بيانات لقطة التقدم غير صالحة."),
+            [SettingsPhotoThresholdInvalid] = ("The photo threshold must be between 0 and 100.", "حد الصور يجب أن يكون بين 0 و100."),
             ["planning.daily_report_invalid"] = ("The daily report values are invalid.", "بيانات التقرير اليومي غير صالحة."),
             ["planning.daily_report_not_found"] = ("The daily report was not found.", "التقرير اليومي غير موجود."),
             ["planning.daily_report_exists"] = ("A daily report already exists for this project and date.", "يوجد تقرير يومي لهذا المشروع والتاريخ بالفعل."),

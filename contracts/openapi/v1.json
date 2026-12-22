@@ -50,6 +50,22 @@
         "x-permission": "anonymous"
       }
     },
+    "/api/v1/platform/my-work": {
+      "get": {
+        "tags": [
+          "Construction.Api"
+        ],
+        "summary": "Aggregated work queue for the current user",
+        "description": "Requires authentication. Returns pending approvals, reporting exceptions, and notifications.",
+        "operationId": "GetMyWork",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
     "/api/v1/platform/outbox/lag": {
       "get": {
         "tags": [
@@ -786,6 +802,43 @@
         "x-permission": "platform.approval.view_all"
       }
     },
+    "/api/v1/platform/approvals/instances/{id}/decisions": {
+      "get": {
+        "tags": [
+          "Platform Approvals"
+        ],
+        "summary": "List recorded decisions for an approval instance",
+        "description": "Requires platform.approval.view_all.",
+        "operationId": "ListApprovalDecisions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalDecisionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "platform.approval.view_all"
+      }
+    },
     "/api/v1/platform/approvals/inbox": {
       "get": {
         "tags": [
@@ -1131,6 +1184,51 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        },
+        "x-permission": "platform.file.view"
+      }
+    },
+    "/api/v1/platform/files/by-entity": {
+      "get": {
+        "tags": [
+          "Platform Files"
+        ],
+        "summary": "List files linked to a business record",
+        "description": "Requires platform.file.view.",
+        "operationId": "ListFilesByEntity",
+        "parameters": [
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FileMetadataDto"
+                  }
+                }
+              }
+            }
           }
         },
         "x-permission": "platform.file.view"
@@ -10959,6 +11057,74 @@
         "x-permission": "cost.budget.view"
       }
     },
+    "/api/v1/cost/financials/work-packages": {
+      "get": {
+        "tags": [
+          "Cost Financials"
+        ],
+        "summary": "Read budget, ledger measures, earned value, and source records per work package",
+        "operationId": "GetWorkPackageFinancials",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cost.ledger.view"
+      }
+    },
+    "/api/v1/cost/financials/cost-codes": {
+      "get": {
+        "tags": [
+          "Cost Financials"
+        ],
+        "summary": "Read budget, ledger measures, and source records per cost code",
+        "operationId": "GetCostCodeFinancials",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cost.ledger.view"
+      }
+    },
     "/api/v1/cash/receivables": {
       "get": {
         "tags": [
@@ -12307,6 +12473,60 @@
         "x-permission": "cash.planned_item.manage"
       }
     },
+    "/api/v1/planning/projects/{projectId}/progress-curve": {
+      "get": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "summary": "Daily planned, reported and verified progress curve",
+        "operationId": "GetProgressCurve",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProgressCurvePointDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/projects/{projectId}/settings": {
     "/api/v1/cash/planned-items/{id}": {
       "get": {
         "tags": [
@@ -15013,6 +15233,30 @@
         "x-permission": "docs.document.view"
       }
     },
+    "/api/v1/docs/documents/{id}/void": {
+      "post": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "VoidDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/docs/documents/{id}/revisions": {
       "post": {
         "tags": [
@@ -15615,6 +15859,37 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
             }
           }
         ],
@@ -16299,6 +16574,39 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 25
             }
           }
         ],
@@ -18064,6 +18372,44 @@
           },
           "isOverdue": {
             "type": "boolean"
+          }
+        }
+      },
+      "ApprovalDecisionDto": {
+        "required": [
+          "id",
+          "instanceId",
+          "actorId",
+          "action",
+          "comment",
+          "decidedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "instanceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -20065,6 +20411,94 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "ProgressCurvePointDto": {
+        "required": [
+          "date",
+          "plannedPct",
+          "reportedPct",
+          "verifiedPct"
+        ],
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "plannedPct": { "type": ["null", "number", "string"], "format": "double" },
+          "reportedPct": { "type": ["number", "string"], "format": "double" },
+          "verifiedPct": { "type": ["number", "string"], "format": "double" }
+        }
+      },
+      "ProgressEntryDto": {
+        "required": [
+          "id",
+          "entryNo",
+          "projectId",
+          "workPackageId",
+          "activityId",
+          "zoneId",
+          "entryDate",
+          "method",
+          "quantityDone",
+          "cumulativeQuantity",
+          "unitCode",
+          "reportedPct",
+          "verifiedQty",
+          "verifiedPct",
+          "status",
+          "enteredBy",
+          "verifiedBy",
+          "reason",
+          "version",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "entryNo": { "type": "string" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "workPackageId": { "type": "string", "format": "uuid" },
+          "activityId": { "type": "string", "format": "uuid" },
+          "zoneId": { "type": ["null", "string"], "format": "uuid" },
+          "entryDate": { "type": "string", "format": "date" },
+          "method": { "type": "string" },
+          "quantityDone": { "type": ["null", "number", "string"], "format": "double" },
+          "cumulativeQuantity": { "type": ["null", "number", "string"], "format": "double" },
+          "unitCode": { "type": ["null", "string"] },
+          "reportedPct": { "type": ["number", "string"], "format": "double" },
+          "verifiedQty": { "type": ["null", "number", "string"], "format": "double" },
+          "verifiedPct": { "type": ["null", "number", "string"], "format": "double" },
+          "status": { "description": "One of entered, verified, rejected, superseded.", "type": "string" },
+          "enteredBy": { "type": "string", "format": "uuid" },
+          "verifiedBy": { "type": ["null", "string"], "format": "uuid" },
+          "reason": { "type": ["null", "string"] },
+          "version": { "pattern": "^-?(?:0|[1-9]\\\\d*)$", "type": ["integer", "string"], "format": "int32" },
+          "rowVersion": { "pattern": "^-?(?:0|[1-9]\\\\d*)$", "type": ["integer", "string"], "format": "int32" },
+          "stages": {
+            "type": ["null", "array"],
+            "items": { "$ref": "#/components/schemas/StageProgressDto" }
+          },
+          "supersedesProgressRecordId": { "type": ["null", "string"], "format": "uuid" },
+          "autoVerified": { "type": "boolean" },
+          "photoFileIds": {
+            "type": ["null", "array"],
+            "items": { "type": "string", "format": "uuid" }
+          }
+        }
+      },
+      "CorrectProgressEntryInput": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "entryDate": { "type": ["null", "string"], "format": "date" },
+          "quantityDone": { "type": ["null", "number", "string"], "format": "double" },
+          "unitCode": { "type": ["null", "string"] },
+          "milestoneDone": { "type": ["null", "boolean"] },
+          "stages": {
+            "type": ["null", "array"],
+            "items": { "$ref": "#/components/schemas/StageProgressInput" }
           },
           "voCumulativeAlertPct": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -20121,6 +20555,21 @@
           "isPostable": {
             "type": "boolean"
           },
+          "verificationRequired": {
+            "type": "boolean"
+          },
+          "photoRequiredForProgress": {
+            "type": "boolean"
+          },
+          "photoRequiredMinDeltaPct": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\\\d*)$",
           "parentId": {
             "type": [
               "null",
@@ -20141,6 +20590,21 @@
             ],
             "format": "uuid"
           },
+          "progressAllowOver100": {
+            "type": "boolean"
+          },
+          "verificationRequired": {
+            "type": "boolean"
+          },
+          "photoRequiredForProgress": {
+            "type": "boolean"
+          },
+          "photoRequiredMinDeltaPct": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           "defaultUnitCode": {
             "type": [
               "null",
@@ -21229,6 +21693,22 @@
             "items": {
               "$ref": "#/components/schemas/StageProgressInput"
             }
+          },
+          "photoFileIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -23026,6 +23506,53 @@
               "null",
               "string"
             ]
+          },
+          "acknowledgedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "acknowledgedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "dismissedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dismissedReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "explanation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -23164,6 +23691,90 @@
           "deadlineAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "FileMetadataDto": {
+        "required": [
+          "id",
+          "originalName",
+          "contentType",
+          "sizeBytes",
+          "sha256",
+          "status",
+          "scanStatus",
+          "category",
+          "visibility",
+          "projectId",
+          "legalHold",
+          "rowVersion",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "originalName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sha256": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "scanStatus": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibility": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "legalHold": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isDownloadable": {
+            "type": "boolean"
           }
         }
       },
@@ -28658,6 +29269,9 @@
       "name": "Health"
     },
     {
+      "name": "Construction.Api"
+    },
+    {
       "name": "Platform Outbox Dead Letters"
     },
     {
@@ -28674,9 +29288,6 @@
     },
     {
       "name": "Core Work Packages"
-    },
-    {
-      "name": "Construction.Api"
     },
     {
       "name": "Platform Notifications"
@@ -28770,6 +29381,9 @@
     },
     {
       "name": "Cost Earned Value"
+    },
+    {
+      "name": "Cost Financials"
     },
     {
       "name": "Cash Receivables"

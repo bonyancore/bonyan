@@ -88,7 +88,18 @@ public sealed record PaymentApplicationSummaryDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? CertifiedPayable,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? CertificateDifferenceGross,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? CertificateDifferencePayable,
-    uint RowVersion);
+    uint RowVersion,
+    Guid? ReceivableId = null,
+    bool? ReceivableReceived = null,
+    DateOnly? ReceivedDate = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? ReceivedAmountBase = null,
+    string? CollectionState = null);
+
+public sealed record PaymentApplicationListPageDto(
+    IReadOnlyList<PaymentApplicationSummaryDto> Items,
+    int Page,
+    int PageSize,
+    int TotalCount);
 
 public sealed record PaymentApplicationDetailDto(
     Guid Id,
@@ -131,7 +142,12 @@ public sealed record PaymentApplicationDetailDto(
     uint RowVersion,
     IReadOnlyList<PaymentApplicationLineDto>? Lines = null,
     IReadOnlyList<PaymentApplicationDeductionDto>? Deductions = null,
-    CertificateDto? Certificate = null);
+    CertificateDto? Certificate = null,
+    Guid? ReceivableId = null,
+    bool? ReceivableReceived = null,
+    DateOnly? ReceivedDate = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? ReceivedAmountBase = null,
+    string? CollectionState = null);
 
 public sealed record PaymentApplicationHistoryDto(
     Guid Id,

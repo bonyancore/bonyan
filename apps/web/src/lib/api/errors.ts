@@ -170,6 +170,14 @@ export const PROCUREMENT_ERROR_KEYS = {
   "procurement.supplier_not_eligible": "procurement.supplier_not_eligible",
   "procurement.supplier_not_found": "procurement.supplier_not_found",
   "procurement.supplier_status_invalid_transition": "procurement.supplier_status_invalid_transition",
+  "procurement.goods_receipt_not_found": "procurement.goods_receipt_not_found",
+  "procurement.return_note_input_invalid": "procurement.return_note_input_invalid",
+  "procurement.return_note_not_found": "procurement.return_note_not_found",
+  "procurement.return_note_receipt_not_posted": "procurement.return_note_receipt_not_posted",
+  "procurement.return_note_project_mismatch": "procurement.return_note_project_mismatch",
+  "procurement.return_note_receipt_line_invalid": "procurement.return_note_receipt_line_invalid",
+  "procurement.return_note_po_line_mismatch": "procurement.return_note_po_line_mismatch",
+  "procurement.return_note_list_filter_invalid": "procurement.return_note_list_filter_invalid",
 } as const;
 
 export const CONTRACTS_ERROR_KEYS = {

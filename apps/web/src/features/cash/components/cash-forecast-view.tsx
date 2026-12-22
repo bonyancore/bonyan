@@ -177,6 +177,42 @@ export function CashForecastView() {
               </Card>
             </div>
 
+            <Card className="space-y-2 p-4 text-caption">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="font-medium text-foreground">{t("explanationTitle")}</span>
+                <span>
+                  {t("openingBalanceSource")}: {" "}
+                  <span className="text-muted-foreground">{forecast.openingBalanceSource ?? "—"}</span>
+                </span>
+                {forecast.conservativeMinBalance != null ? (
+                  <span>
+                    {t("conservativeMinBalance")}: {" "}
+                    <span className="num text-muted-foreground">
+                      {formatCurrency(forecast.conservativeMinBalance, currency, { locale, numerals })}
+                    </span>
+                  </span>
+                ) : null}
+                {forecast.conservativeFirstShortfallWeek ? (
+                  <span>
+                    {t("conservativeFirstShortfall")}: {" "}
+                    <span className="num text-muted-foreground">
+                      {formatDateValue(forecast.conservativeFirstShortfallWeek, { locale, numerals })}
+                      {forecast.conservativeDeficitAmount != null
+                        ? ` (${formatCurrency(forecast.conservativeDeficitAmount, currency, { locale, numerals })})`
+                        : ""}
+                    </span>
+                  </span>
+                ) : null}
+              </div>
+              {(forecast.warnings ?? []).length > 0 ? (
+                <ul className="list-disc space-y-1 ps-5 text-warn-900">
+                  {(forecast.warnings ?? []).map((warning, idx) => (
+                    <li key={idx}>{warning}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </Card>
+
             {(forecast.deficitWeeks > 0 ||
               overduePayables.length > 0 ||
               overdueReceivables.length > 0) ? (
@@ -303,7 +339,20 @@ export function CashForecastView() {
                               </div>
                               <div>
                                 <p className="font-medium text-foreground">{t("outflows")}</p>
-                                {weekPayables.length > 0 ? (
+                                {(pos.outflowSources ?? []).length > 0 ? (
+                                  <ul className="mt-1 space-y-1">
+                                    {(pos.outflowSources ?? []).map((src) => (
+                                      <li key={src.payableId} className="flex justify-between gap-2">
+                                        <span>
+                                          {src.sourceType} · {src.sourceId} · {src.dueDate}
+                                        </span>
+                                        <span className="num">
+                                          {formatCurrency(src.amount, currency, { locale, numerals })}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : weekPayables.length > 0 ? (
                                   <ul className="mt-1 space-y-1">
                                     {weekPayables.map((p) => (
                                       <li key={p.id} className="flex justify-between gap-2">
@@ -319,6 +368,30 @@ export function CashForecastView() {
                                 ) : (
                                   <p className="text-muted-foreground">—</p>
                                 )}
+                              </div>
+                              {pos.isShortfall ? (
+                                <div>
+                                  <p className="font-medium text-foreground">{t("deficitReasons")}</p>
+                                  {(pos.deficitReasons ?? []).length > 0 ? (
+                                    <ul className="mt-1 list-disc space-y-1 ps-5 text-warn-900">
+                                      {(pos.deficitReasons ?? []).map((reason, idx) => (
+                                        <li key={idx}>{reason}</li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    <p className="text-muted-foreground">—</p>
+                                  )}
+                                </div>
+                              ) : null}
+                              <div>
+                                <p className="font-medium text-foreground">{t("conservativeCase")}</p>
+                                <p className="mt-1 text-muted-foreground">
+                                  {t("conservativeClosing")}: {" "}
+                                  <span className="num">
+                                    {formatCurrency(pos.conservativeClosingBalance, currency, { locale, numerals })}
+                                  </span>
+                                  {pos.isConservativeShortfall ? ` · ${t("conservativeShortfall")}` : ""}
+                                </p>
                               </div>
                             </div>
                           </td>

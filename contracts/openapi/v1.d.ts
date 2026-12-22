@@ -37,6 +37,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/my-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aggregated work queue for the current user
+         * @description Requires authentication. Returns pending approvals, reporting exceptions, and notifications.
+         */
+        get: operations["GetMyWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/outbox/lag": {
         parameters: {
             query?: never;
@@ -485,6 +505,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/approvals/instances/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recorded decisions for an approval instance
+         * @description Requires platform.approval.view_all.
+         */
+        get: operations["ListApprovalDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/approvals/inbox": {
         parameters: {
             query?: never;
@@ -691,6 +731,26 @@ export interface paths {
          * @description Requires platform.file.link. Quarantined files cannot be linked.
          */
         post: operations["LinkFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/files/by-entity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List files linked to a business record
+         * @description Requires platform.file.view.
+         */
+        get: operations["ListFilesByEntity"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5857,6 +5917,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cost/financials/work-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read budget, ledger measures, earned value, and source records per work package */
+        get: operations["GetWorkPackageFinancials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost/financials/cost-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read budget, ledger measures, and source records per cost code */
+        get: operations["GetCostCodeFinancials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cash/receivables": {
         parameters: {
             query?: never;
@@ -6724,6 +6818,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/planning/projects/{projectId}/progress-curve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily planned, reported and verified progress curve */
+        get: operations["GetProgressCurve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/work-packages/{workPackageId}/stages": {
     "/api/v1/planning/schedules/{scheduleId}/dependencies/{dependencyId}": {
         parameters: {
             query?: never;
@@ -7477,6 +7589,23 @@ export interface paths {
         get: operations["GetDocument"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/docs/documents/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void a document */
+        post: operations["VoidDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8662,6 +8791,18 @@ export interface components {
             /** Format: double */
             waitingHours: number | string;
             isOverdue: boolean;
+        };
+        ApprovalDecisionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            actorId: string;
+            action: string;
+            comment: null | string;
+            /** Format: date-time */
+            decidedAt: string;
         };
         ApprovalDecisionRequest: {
             comment: null | string;
@@ -9933,6 +10074,18 @@ export interface components {
             /** Format: date-time */
             resolvedAt?: null | string;
             resolvedReason?: null | string;
+            /** Format: uuid */
+            acknowledgedBy?: null | string;
+            /** Format: date-time */
+            acknowledgedAt?: null | string;
+            /** Format: uuid */
+            dismissedBy?: null | string;
+            dismissedReason?: null | string;
+            /** Format: uuid */
+            ownerId?: null | string;
+            explanation?: null | string;
+            /** Format: date-time */
+            dueAt?: null | string;
         };
         ExceptionRuleDto: {
             ruleCode: string;
@@ -9965,6 +10118,27 @@ export interface components {
         ExtendRfqDeadlineRequest: {
             /** Format: date-time */
             deadlineAt: string;
+        };
+        FileMetadataDto: {
+            /** Format: uuid */
+            id: string;
+            originalName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number | string;
+            sha256: null | string;
+            status: string;
+            scanStatus: string;
+            category: null | string;
+            visibility: string;
+            /** Format: uuid */
+            projectId: null | string;
+            legalHold: boolean;
+            /** Format: int32 */
+            rowVersion: number | string;
+            /** Format: date-time */
+            createdAt: string;
+            isDownloadable?: boolean;
         };
         GenerateFiscalPeriodsRequest: {
             /** @default false */
@@ -10739,6 +10913,33 @@ export interface components {
             /** Format: double */
             budget: null | number | string;
             /** Format: double */
+            pctDone: number | string;
+        };
+        ProgressCurvePointDto: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            plannedPct: null | number | string;
+            /** Format: double */
+            reportedPct: number | string;
+            /** Format: double */
+            verifiedPct: number | string;
+        };
+        ProgressEntryDto: {
+            /** Format: uuid */
+            id: string;
+            entryNo: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            workPackageId: string;
+            /** Format: uuid */
+            activityId: string;
+            /** Format: uuid */
+            zoneId: null | string;
+            /** Format: date */
+            entryDate: string;
+            method: string;
             committed: null | number | string;
             /** Format: double */
             accrued: null | number | string;
@@ -10771,6 +10972,9 @@ export interface components {
             /** Format: double */
             actualPct: null | number | string;
             /** Format: uuid */
+            supersedesProgressRecordId?: null | string;
+            autoVerified?: boolean;
+            photoFileIds?: null | string[];
             zoneId?: null | string;
             zoneCode?: null | string;
             zoneName?: null | string;
@@ -10780,6 +10984,32 @@ export interface components {
         UnblockPartyRequest: {
             reason: string;
         };
+        BulkVerifyProgressInput: {
+            ids: string[];
+        };
+        PlanningSettingsDto: {
+            /** Format: uuid */
+            projectId: string;
+            timeZone: string;
+            /** Format: int32 */
+            dailyReportLockHour: number | string;
+            /** Format: int32 */
+            rowVersion: number | string;
+            progressAllowOver100?: boolean;
+            verificationRequired?: boolean;
+            photoRequiredForProgress?: boolean;
+            /** Format: double */
+            photoRequiredMinDeltaPct?: number | string;
+        };
+        UpdatePlanningSettingsRequest: {
+            timeZone: string;
+            /** Format: int32 */
+            dailyReportLockHour: number | string;
+            progressAllowOver100?: boolean;
+            verificationRequired?: boolean;
+            photoRequiredForProgress?: boolean;
+            /** Format: double */
+            photoRequiredMinDeltaPct?: number | string;
         UndoMaterialMergeRequest: {
             reason: string;
         };
@@ -11091,6 +11321,18 @@ export interface components {
             isAvailableForNewSubscriptions: boolean;
             modules: components["schemas"]["PlanModuleInput"][];
         };
+        CreateProgressEntryInput: {
+            /** Format: uuid */
+            activityId: string;
+            /** Format: date */
+            entryDate: string;
+            /** Format: double */
+            quantityDone: null | number | string;
+            unitCode: null | string;
+            milestoneDone: null | boolean;
+            stages?: null | components["schemas"]["StageProgressInput"][];
+            photoFileIds?: null | string[];
+            reason?: null | string;
         UpdateProjectExceptionRulesRequest: {
             rules: components["schemas"]["ExceptionRuleOverrideInput"][];
         };
@@ -11321,6 +11563,24 @@ export interface operations {
         };
     };
     Health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetMyWork: {
         parameters: {
             query?: never;
             header?: never;
@@ -11883,6 +12143,28 @@ export interface operations {
             };
         };
     };
+    ListApprovalDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDecisionDto"][];
+                };
+            };
+        };
+    };
     ListApprovalInbox: {
         parameters: {
             query?: never;
@@ -12154,6 +12436,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListFilesByEntity: {
+        parameters: {
+            query: {
+                entityType: string;
+                entityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileMetadataDto"][];
+                };
             };
         };
     };
@@ -18240,6 +18545,48 @@ export interface operations {
             };
         };
     };
+    GetWorkPackageFinancials: {
+        parameters: {
+            query: {
+                projectId: string;
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCostCodeFinancials: {
+        parameters: {
+            query: {
+                projectId: string;
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListReceivables: {
         parameters: {
             query?: {
@@ -20100,6 +20447,32 @@ export interface operations {
             };
         };
     };
+    GetProgressCurve: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressCurvePointDto"][];
+                };
+            };
+        };
+    };
+    GetPlannedProgress: {
     SiteRequestQueue: {
         parameters: {
             query: {
@@ -20929,6 +21302,26 @@ export interface operations {
             };
         };
     };
+    VoidDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AddDocumentRevision: {
         parameters: {
             query?: never;
@@ -21315,6 +21708,9 @@ export interface operations {
         parameters: {
             query?: {
                 view?: string;
+                search?: string;
+                page?: number | string;
+                pageSize?: number | string;
             };
             header?: never;
             path: {
@@ -21747,6 +22143,9 @@ export interface operations {
                 contractId?: string;
                 projectId?: string;
                 status?: string;
+                search?: string;
+                page?: number | string;
+                pageSize?: number | string;
             };
             header?: never;
             path?: never;

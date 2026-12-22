@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
-import { Card } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
+import { Board } from "@/features/tasks/board";
+import { getBoard } from "@/features/tasks/queries";
 
 export const instant = false;
 
@@ -11,18 +13,21 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function TasksPage() {
-  const [nav, t] = await Promise.all([
+  const [nav, t, { board, cards, details, dueToday, me }] = await Promise.all([
     getTranslations("nav"),
     getTranslations("tasks"),
+    getBoard(),
   ]);
 
   return (
     <>
-      <PageHeader title={nav("tasks")} />
-      <Card className="space-y-2 p-5">
-        <h2 className="text-h2 text-foreground">{t("unavailableTitle")}</h2>
-        <p className="text-ui text-muted-foreground">{t("unavailableBody")}</p>
-      </Card>
+      <PageHeader
+        title={nav("tasks")}
+        actions={
+          <Chip tone="primary">{t("dueToday", { count: dueToday })}</Chip>
+        }
+      />
+      <Board initial={board} cards={cards} initialDetails={details} me={me} />
     </>
   );
 }

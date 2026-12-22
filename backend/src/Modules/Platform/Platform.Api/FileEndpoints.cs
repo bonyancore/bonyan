@@ -210,6 +210,36 @@ public static class FileEndpoints
             .WithSummary("List file links")
             .WithDescription("Requires platform.file.view.");
 
+        group.MapGet("/by-entity", async (
+                HttpContext httpContext,
+                IFileService files,
+                ITenantSetter tenantSetter,
+                string entityType,
+                Guid entityId,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out _))
+                {
+                    return Results.Forbid();
+                }
+
+                if (string.IsNullOrWhiteSpace(entityType) || entityId == Guid.Empty)
+                {
+                    return PlatformApiResults.FromError(Construction.Kernel.Error.Validation(
+                        PlatformErrorCodes.InvalidFilter, "entityType and entityId are required."));
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                return Results.Ok(await files.ListByEntityAsync(entityType, entityId, cancellationToken));
+            })
+            .RequireAuthorization(ViewPermission)
+            .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
+                Construction.Web.Idempotency.IdempotencyMode.Disabled))
+            .WithName("ListFilesByEntity")
+            .Produces<IReadOnlyList<FileMetadataDto>>()
+            .WithSummary("List files linked to a business record")
+            .WithDescription("Requires platform.file.view.");
+
         return endpoints;
     }
 

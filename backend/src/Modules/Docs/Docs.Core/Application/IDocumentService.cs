@@ -10,4 +10,5 @@ public interface IDocumentService
     Task<Result<DocumentDetail>> GetAsync(Guid documentId, CancellationToken cancellationToken = default);
     Task<Result<DocumentRevisionDto>> AddRevisionAsync(Guid actorId, Guid documentId, AddDocumentRevisionRequest request, CancellationToken cancellationToken = default);
     Task<Result<DocumentDetail>> RecordDecisionAsync(Guid actorId, Guid documentId, Guid revisionId, RecordDocumentDecisionRequest request, CancellationToken cancellationToken = default);
+    Task<Result<DocumentDetail>> VoidAsync(Guid actorId, Guid documentId, CancellationToken cancellationToken = default);
 }

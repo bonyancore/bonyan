@@ -149,6 +149,12 @@ public sealed class Document : ITenantScopedEntity, IAuditableEntity, IConcurren
         return newRevision;
     }
 
+    public void Void()
+    {
+        EnsureNotVoid();
+        Status = DocumentStatus.Void;
+    }
+
     public void AddLink(Guid linkId, string linkType, string targetModule, Guid targetId)
     {
         EnsureNotVoid();

@@ -716,7 +716,14 @@ internal sealed class ExceptionService(
             row.SnoozedUntil,
             row.RowVersion,
             row.ResolvedAt,
-            row.ResolvedReason);
+            row.ResolvedReason,
+            row.AcknowledgedBy,
+            row.AcknowledgedAt,
+            row.DismissedBy,
+            row.DismissedReason,
+            row.OwnerId,
+            row.Explanation,
+            row.DueAt);
     }
 
     private static IReadOnlyList<ExceptionRuleDto> ToRuleDtos(

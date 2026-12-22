@@ -18,6 +18,7 @@ public static class PlanningApiRegistration
         app.MapProgressEntryEndpoints();
         app.MapWorkPackageStageEndpoints();
         app.MapPlanningSettingsEndpoints();
+        app.MapProgressCurveEndpoints();
         return app;
     }
 }

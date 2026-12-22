@@ -52,6 +52,9 @@ public static class ContractsInfrastructureRegistration
         services.TryAddScoped<
             Construction.Contracts.Contracts.IRetentionReleaseReceivableQuery,
             Construction.Contracts.Contracts.NullRetentionReleaseReceivableQuery>();
+        services.TryAddScoped<
+            Construction.Contracts.Contracts.IPaymentApplicationReceivableQuery,
+            Construction.Contracts.Contracts.NullPaymentApplicationReceivableQuery>();
         services.AddScoped<Construction.Contracts.Contracts.IContractsPortfolioQuery, Portfolio.ContractsPortfolioQuery>();
         services.AddScoped<IGuaranteeService, GuaranteeService>();
         services.AddScoped<IVariationService, VariationService>();

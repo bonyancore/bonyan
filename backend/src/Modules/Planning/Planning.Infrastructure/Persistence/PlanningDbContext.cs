@@ -23,6 +23,7 @@ public sealed class PlanningDbContext(DbContextOptions<PlanningDbContext> option
     public DbSet<ActivityDependency> ActivityDependencies => Set<ActivityDependency>();
     public DbSet<DailyReport> DailyReports => Set<DailyReport>();
     public DbSet<ProgressEntry> ProgressEntries => Set<ProgressEntry>();
+    public DbSet<ProgressSnapshot> ProgressSnapshots => Set<ProgressSnapshot>();
     public DbSet<WorkPackageStage> WorkPackageStages => Set<WorkPackageStage>();
     public DbSet<SiteRequest> SiteRequests => Set<SiteRequest>();
     public DbSet<PlanningSettings> Settings => Set<PlanningSettings>();

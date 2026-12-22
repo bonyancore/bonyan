@@ -301,6 +301,7 @@ describe("Cash Management views", () => {
     expect(html).toContain("manual-1");
     expect(html).toContain("/contracts/payment-applications/app-1");
     expect(html).toContain("/contracts/contract-1/retention");
+    expect(html).toContain("/procurement/return-notes/ret-1");
     expect(html).toContain("Overdue");
     expect(html).toContain("Mark received");
   });

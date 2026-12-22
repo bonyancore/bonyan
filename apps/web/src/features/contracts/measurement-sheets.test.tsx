@@ -48,6 +48,13 @@ vi.mock("./queries", () => ({
     error: null,
     refetch: vi.fn(),
   }),
+  useMeasurementSheetRevisions: () => ({
+    data: [{ id: "rev-1", sheetId: "s1", action: "created", actorId: "u1", occurredAt: "2026-01-01T10:00:00Z", previousStatus: null, newStatus: "draft", details: null }],
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
   useContractPaymentApplications: () => ({ data: [], isLoading: false, isError: false, error: null, refetch: vi.fn() }),
   useContractRetention: () => ({ data: undefined, isLoading: false, isError: false, error: null, refetch: vi.fn() }),
   usePaymentApplication: () => ({ data: undefined, isLoading: false, isError: false, error: null, refetch: vi.fn() }),
@@ -99,6 +106,7 @@ describe("MeasurementSheetDetail", () => {
     expect(html).toContain("2.25");
     expect(html).toContain("3.75");
     expect(html).toContain("Verify sheet");
-    expect(html).toContain("Revision history is not available from the backend for this sheet.");
+    expect(html).toContain("Revision history");
+    expect(html).toContain("created");
   });
 });

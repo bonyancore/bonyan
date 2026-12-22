@@ -40,6 +40,11 @@ public static class PlanningInfrastructureRegistration
         services.AddScoped<IDailyReportService, DailyReports.DailyReportService>();
         services.AddScoped<Core.Application.Settings.IPlanningSettingsService, Settings.PlanningSettingsService>();
         services.AddSingleton<Platform.Contracts.Jobs.IJob, Jobs.PlanningDailyReportLockJob>();
+        services.AddSingleton<Platform.Contracts.Jobs.IJob, Jobs.PlanningProgressSnapshotJob>();
+        services.AddScoped<Progress.ProgressSnapshotService>();
+        services.AddScoped<IProgressSnapshotService>(sp => sp.GetRequiredService<Progress.ProgressSnapshotService>());
+        services.AddScoped<IProgressCurveQuery>(sp => sp.GetRequiredService<Progress.ProgressSnapshotService>());
+        services.AddScoped<Platform.Contracts.IImportTypeHandler, Imports.ScheduleActivitiesImportHandler>();
         services.AddScoped<ISiteRequestService, SiteRequests.SiteRequestService>();
         services.TryAddScoped<Construction.Planning.Contracts.ISiteRequestPurchaseRequestQuery, Construction.Planning.Contracts.NullSiteRequestPurchaseRequestQuery>();
         services.AddScoped<IProgressEntryService, Progress.ProgressEntryService>();

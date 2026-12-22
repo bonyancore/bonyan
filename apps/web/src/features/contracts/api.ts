@@ -113,6 +113,38 @@ export interface BoqItem {
   rowVersion: number;
 }
 
+export interface BoqItemPage {
+  items: BoqItem[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export async function listBoqItemsPage(
+  contractId: string,
+  params: { page: number; pageSize: number; search?: string },
+  signal?: AbortSignal,
+): Promise<BoqItemPage> {
+  const res = await openapiRequest("/api/v1/contracts/{contractId}/boq-items", "get", {
+    pathParams: { contractId },
+    query: {
+      view: "flat",
+      page: params.page,
+      pageSize: params.pageSize,
+      search: params.search || undefined,
+    },
+    signal,
+  });
+  const data = (res.data as unknown) as BoqItemPage | BoqItem[] | null;
+  if (Array.isArray(data)) {
+    const start = (params.page - 1) * params.pageSize;
+    const items = data.slice(start, start + params.pageSize);
+    return { items, page: params.page, pageSize: params.pageSize, totalCount: data.length };
+  }
+  if (data && Array.isArray(data.items)) return data;
+  return { items: [], page: params.page, pageSize: params.pageSize, totalCount: 0 };
+}
+
 export interface BoqTreeNode {
   item: BoqItem;
   children: BoqTreeNode[];
@@ -370,6 +402,67 @@ export async function listPaymentApplicationHistory(applicationId: string, signa
   return [];
 }
 
+export interface PaymentApplicationPage {
+  items: PaymentApplicationSummary[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export interface VariationOrder {
+  id: string;
+  variationNumber: string;
+  contractId: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  variationType: string;
+  status: string;
+  estimatedAmount: number | null;
+  approvedAmount: number | null;
+  currency: string;
+  timeImpactDays: number | null;
+  boqItemId: string | null;
+  referenceDoc: string | null;
+  submittedBy: string | null;
+  submittedAt: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  createdAt: string;
+  rowVersion: number;
+}
+
+export interface VariationOrderListResponse {
+  items: VariationOrder[];
+  pendingExposureAmount: number | null;
+  approvedTotalAmount: number | null;
+}
+
+export async function listContractVariations(
+  contractId: string,
+  params?: { status?: string },
+  signal?: AbortSignal,
+): Promise<VariationOrderListResponse> {
+  const res = await openapiRequest("/api/v1/contracts/{contractId}/variations", "get", {
+    pathParams: { contractId },
+    query: { "filter[status]": params?.status },
+    signal,
+  });
+  const data = (res.data as unknown) as VariationOrderListResponse | VariationOrder[] | null;
+  if (Array.isArray(data)) return { items: data, pendingExposureAmount: null, approvedTotalAmount: null };
+  if (data && Array.isArray(data.items)) return data;
+  return { items: [], pendingExposureAmount: null, approvedTotalAmount: null };
+}
+
+export async function getVariation(id: string, signal?: AbortSignal): Promise<VariationOrder> {
+  const res = await openapiRequest("/api/v1/variations/{id}", "get", {
+    pathParams: { id },
+    signal,
+  });
+  return res.data as unknown as VariationOrder;
+}
+
 export interface PaymentApplicationSummary {
   id: string;
   contractId: string;
@@ -384,6 +477,7 @@ export interface PaymentApplicationSummary {
   grossAmount: number | null;
   netAmount: number | null;
   payableAmount: number | null;
+  deductionsTotal: number | null;
   submittedAt: string | null;
   expectedCertificationDate: string | null;
   certificateNumber: string | null;
@@ -392,6 +486,11 @@ export interface PaymentApplicationSummary {
   certificateDifferenceGross: number | null;
   certificateDifferencePayable: number | null;
   rowVersion: number;
+  receivableId: string | null;
+  receivableReceived: boolean | null;
+  receivedDate: string | null;
+  receivedAmountBase: number | null;
+  collectionState: string | null;
 }
 
 export interface PaymentApplicationLine {
@@ -490,24 +589,62 @@ export interface PaymentApplicationDetail extends PaymentApplicationSummary {
   certificate?: PaymentApplicationCertificate | null;
 }
 
-export async function listPaymentApplications(
-  params: { contractId?: string; projectId?: string; status?: string },
+export async function listPaymentApplicationsPage(
+  params: {
+    contractId?: string;
+    projectId?: string;
+    status?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  },
   signal?: AbortSignal,
-): Promise<PaymentApplicationSummary[]> {
+): Promise<PaymentApplicationPage> {
+  const page = params.page ?? 1;
+  const pageSize = params.pageSize ?? 25;
   const res = await openapiRequest("/api/v1/payment-applications", "get", {
-    query: params,
+    query: {
+      contractId: params.contractId,
+      projectId: params.projectId,
+      status: params.status,
+      search: params.search || undefined,
+      page,
+      pageSize,
+    },
     signal,
   });
-  const data = (res.data as unknown) as PaymentApplicationSummary[] | { items?: PaymentApplicationSummary[] } | null;
-  if (Array.isArray(data)) return data;
-  if (data && Array.isArray((data as { items?: PaymentApplicationSummary[] }).items)) {
-    return (data as { items: PaymentApplicationSummary[] }).items;
+  const data = (res.data as unknown) as
+    | PaymentApplicationPage
+    | PaymentApplicationSummary[]
+    | { items?: PaymentApplicationSummary[] }
+    | null;
+  if (Array.isArray(data)) {
+    return { items: data, page, pageSize, totalCount: data.length };
   }
-  return [];
+  if (data && Array.isArray((data as { items?: PaymentApplicationSummary[] }).items)) {
+    const items = (data as { items: PaymentApplicationSummary[] }).items;
+    const record = data as Partial<PaymentApplicationPage>;
+    return {
+      items,
+      page: record.page ?? page,
+      pageSize: record.pageSize ?? pageSize,
+      totalCount: record.totalCount ?? items.length,
+    };
+  }
+  return { items: [], page, pageSize, totalCount: 0 };
+}
+
+export async function listPaymentApplications(
+  params: { contractId?: string; projectId?: string; status?: string; search?: string; page?: number; pageSize?: number },
+  signal?: AbortSignal,
+): Promise<PaymentApplicationSummary[]> {
+  const page = await listPaymentApplicationsPage(params, signal);
+  return page.items;
 }
 
 export async function listContractPaymentApplications(contractId: string, signal?: AbortSignal): Promise<PaymentApplicationSummary[]> {
-  return listPaymentApplications({ contractId }, signal);
+  const page = await listPaymentApplicationsPage({ contractId, page: 1, pageSize: 100 }, signal);
+  return page.items;
 }
 
 export async function getPaymentApplication(applicationId: string, signal?: AbortSignal): Promise<PaymentApplicationDetail> {
