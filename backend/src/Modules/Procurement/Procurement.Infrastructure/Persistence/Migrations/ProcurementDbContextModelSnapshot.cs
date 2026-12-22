@@ -2405,6 +2405,15 @@ namespace Construction.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("dispute_reason");
 
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("HoldReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("hold_reason");
+
                     b.Property<string>("DisputeResolutionNote")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")

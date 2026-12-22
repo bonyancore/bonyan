@@ -57,12 +57,16 @@ public sealed class PlanningSettingsService(
             if (row is null)
             {
                 row = PlanningSettings.Create(Guid.CreateVersion7(), tenant.Current, projectId,
-                    request.TimeZone, request.DailyReportLockHour, request.ProgressAllowOver100);
+                    request.TimeZone, request.DailyReportLockHour, request.ProgressAllowOver100,
+                    request.VerificationRequired, request.PhotoRequiredForProgress,
+                    request.PhotoRequiredMinDeltaPct);
                 db.Settings.Add(row);
             }
             else
             {
-                row.Update(request.TimeZone, request.DailyReportLockHour, request.ProgressAllowOver100);
+                row.Update(request.TimeZone, request.DailyReportLockHour, request.ProgressAllowOver100,
+                    request.VerificationRequired, request.PhotoRequiredForProgress,
+                    request.PhotoRequiredMinDeltaPct);
             }
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
@@ -102,11 +106,22 @@ public sealed class PlanningSettingsService(
             : PlanningSettings.DefaultDailyReportLockHour;
         var allowOver100 = bool.TryParse(configuration["Planning:ProgressAllowOver100"], out var parsedOver100) &&
                             parsedOver100;
-        return new PlanningSettingsDto(projectId, timeZone, lockHour, 0, allowOver100);
+        var verificationRequired = !bool.TryParse(configuration["Planning:VerificationRequired"], out var parsedVerification) ||
+                                   parsedVerification;
+        var photoRequired = !bool.TryParse(configuration["Planning:PhotoRequiredForProgress"], out var parsedPhoto) ||
+                            parsedPhoto;
+        var photoThreshold = decimal.TryParse(configuration["Planning:PhotoRequiredMinDeltaPct"],
+            System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture,
+            out var parsedThreshold) && parsedThreshold is >= 0m and <= 100m
+            ? parsedThreshold
+            : PlanningSettings.DefaultPhotoRequiredMinDeltaPct;
+        return new PlanningSettingsDto(projectId, timeZone, lockHour, 0, allowOver100,
+            verificationRequired, photoRequired, photoThreshold);
     }
 
     private static PlanningSettingsDto ToDto(PlanningSettings row) =>
-        new(row.ProjectId, row.TimeZone, row.DailyReportLockHour, row.RowVersion, row.ProgressAllowOver100);
+        new(row.ProjectId, row.TimeZone, row.DailyReportLockHour, row.RowVersion, row.ProgressAllowOver100,
+            row.VerificationRequired, row.PhotoRequiredForProgress, row.PhotoRequiredMinDeltaPct);
 
     private static Error Invalid(string code) => Error.Validation(code, PlanningErrorCodes.English(code));
 }
