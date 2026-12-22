@@ -6818,24 +6818,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/planning/projects/{projectId}/progress-curve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Daily planned, reported and verified progress curve */
-        get: operations["GetProgressCurve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/planning/work-packages/{workPackageId}/stages": {
     "/api/v1/planning/schedules/{scheduleId}/dependencies/{dependencyId}": {
         parameters: {
             query?: never;
@@ -7324,6 +7306,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/planning/projects/{projectId}/progress-curve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily planned, reported and verified progress curve */
+        get: operations["GetProgressCurve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reporting/projects/{projectId}/dashboard": {
         parameters: {
             query?: never;
@@ -7595,23 +7594,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/docs/documents/{id}/void": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Void a document */
-        post: operations["VoidDocument"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/docs/documents/{id}/revisions": {
         parameters: {
             query?: never;
@@ -7638,6 +7620,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["RecordDocumentDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/docs/documents/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VoidDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9605,6 +9603,8 @@ export interface components {
             unitCode: null | string;
             milestoneDone: null | boolean;
             stages?: null | components["schemas"]["StageProgressInput"][];
+            photoFileIds?: null | string[];
+            reason?: null | string;
         };
         CreateProjectRequest: {
             nameAr: string;
@@ -10913,33 +10913,6 @@ export interface components {
             /** Format: double */
             budget: null | number | string;
             /** Format: double */
-            pctDone: number | string;
-        };
-        ProgressCurvePointDto: {
-            /** Format: date */
-            date: string;
-            /** Format: double */
-            plannedPct: null | number | string;
-            /** Format: double */
-            reportedPct: number | string;
-            /** Format: double */
-            verifiedPct: number | string;
-        };
-        ProgressEntryDto: {
-            /** Format: uuid */
-            id: string;
-            entryNo: string;
-            /** Format: uuid */
-            projectId: string;
-            /** Format: uuid */
-            workPackageId: string;
-            /** Format: uuid */
-            activityId: string;
-            /** Format: uuid */
-            zoneId: null | string;
-            /** Format: date */
-            entryDate: string;
-            method: string;
             committed: null | number | string;
             /** Format: double */
             accrued: null | number | string;
@@ -10972,9 +10945,6 @@ export interface components {
             /** Format: double */
             actualPct: null | number | string;
             /** Format: uuid */
-            supersedesProgressRecordId?: null | string;
-            autoVerified?: boolean;
-            photoFileIds?: null | string[];
             zoneId?: null | string;
             zoneCode?: null | string;
             zoneName?: null | string;
@@ -10984,32 +10954,6 @@ export interface components {
         UnblockPartyRequest: {
             reason: string;
         };
-        BulkVerifyProgressInput: {
-            ids: string[];
-        };
-        PlanningSettingsDto: {
-            /** Format: uuid */
-            projectId: string;
-            timeZone: string;
-            /** Format: int32 */
-            dailyReportLockHour: number | string;
-            /** Format: int32 */
-            rowVersion: number | string;
-            progressAllowOver100?: boolean;
-            verificationRequired?: boolean;
-            photoRequiredForProgress?: boolean;
-            /** Format: double */
-            photoRequiredMinDeltaPct?: number | string;
-        };
-        UpdatePlanningSettingsRequest: {
-            timeZone: string;
-            /** Format: int32 */
-            dailyReportLockHour: number | string;
-            progressAllowOver100?: boolean;
-            verificationRequired?: boolean;
-            photoRequiredForProgress?: boolean;
-            /** Format: double */
-            photoRequiredMinDeltaPct?: number | string;
         UndoMaterialMergeRequest: {
             reason: string;
         };
@@ -11312,6 +11256,15 @@ export interface components {
             dailyReportLockHour: number | string;
             /** @default false */
             progressAllowOver100: boolean;
+            /** @default true */
+            verificationRequired: boolean;
+            /** @default true */
+            photoRequiredForProgress: boolean;
+            /**
+             * Format: double
+             * @default 5
+             */
+            photoRequiredMinDeltaPct: number | string;
         };
         UpdatePlanRequest: {
             nameAr: string;
@@ -11321,18 +11274,6 @@ export interface components {
             isAvailableForNewSubscriptions: boolean;
             modules: components["schemas"]["PlanModuleInput"][];
         };
-        CreateProgressEntryInput: {
-            /** Format: uuid */
-            activityId: string;
-            /** Format: date */
-            entryDate: string;
-            /** Format: double */
-            quantityDone: null | number | string;
-            unitCode: null | string;
-            milestoneDone: null | boolean;
-            stages?: null | components["schemas"]["StageProgressInput"][];
-            photoFileIds?: null | string[];
-            reason?: null | string;
         UpdateProjectExceptionRulesRequest: {
             rules: components["schemas"]["ExceptionRuleOverrideInput"][];
         };
@@ -20447,32 +20388,6 @@ export interface operations {
             };
         };
     };
-    GetProgressCurve: {
-        parameters: {
-            query?: {
-                from?: string;
-                to?: string;
-            };
-            header?: never;
-            path: {
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProgressCurvePointDto"][];
-                };
-            };
-        };
-    };
-    GetPlannedProgress: {
     SiteRequestQueue: {
         parameters: {
             query: {
@@ -20867,6 +20782,29 @@ export interface operations {
                 "application/json": components["schemas"]["UpdatePlanningSettingsRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetProgressCurve: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -21302,26 +21240,6 @@ export interface operations {
             };
         };
     };
-    VoidDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     AddDocumentRevision: {
         parameters: {
             query?: never;
@@ -21361,6 +21279,26 @@ export interface operations {
                 "application/json": components["schemas"]["RecordDocumentDecisionRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VoidDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
