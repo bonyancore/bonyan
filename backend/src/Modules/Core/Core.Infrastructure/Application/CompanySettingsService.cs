@@ -20,11 +20,19 @@ internal sealed class CompanySettingsService(CoreDbContext db, ITenantContext te
 
     public async Task<Result<CompanySettingsDto>> UpdateAsync(
         UpdateCompanySettingsRequest request,
+        uint? expectedRowVersion = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         var settings = await EnsureSettingsAsync(ct).ConfigureAwait(false);
+        if (expectedRowVersion.HasValue && settings.RowVersion != expectedRowVersion.Value)
+        {
+            return Result.Failure<CompanySettingsDto>(
+                Error.PreconditionFailed("concurrency.precondition_failed",
+                    $"The resource current version ({settings.RowVersion}) does not match the supplied If-Match precondition."));
+        }
+
         var hasProjects = await db.Projects.AsNoTracking().AnyAsync(ct).ConfigureAwait(false);
 
         if (!string.IsNullOrWhiteSpace(request.BaseCurrency))

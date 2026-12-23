@@ -162,10 +162,10 @@ internal sealed class ZoneService(
                 CoreErrorCodes.ZoneCodeRequired, "Zone code is required."));
         }
 
-        if (string.IsNullOrWhiteSpace(request.NameAr))
+        if (string.IsNullOrWhiteSpace(request.NameAr) && string.IsNullOrWhiteSpace(request.NameEn))
         {
             return Result.Failure<ZoneSummary>(Error.Validation(
-                CoreErrorCodes.ZoneNameRequired, "Arabic zone name is required."));
+                CoreErrorCodes.ZoneNameRequired, "Zone name in Arabic or English is required."));
         }
 
         ZoneType zoneType;
@@ -254,7 +254,7 @@ internal sealed class ZoneService(
                 tenantId: tenantId,
                 projectId: request.ProjectId,
                 code: normalizedCode,
-                nameAr: request.NameAr,
+                nameAr: request.NameAr ?? request.NameEn!,
                 zoneType: zoneType,
                 path: path,
                 depth: depth,
@@ -363,10 +363,10 @@ internal sealed class ZoneService(
                 "core.zone_id_invalid", "Zone ID cannot be empty."));
         }
 
-        if (string.IsNullOrWhiteSpace(nameAr))
+        if (string.IsNullOrWhiteSpace(nameAr) && string.IsNullOrWhiteSpace(nameEn))
         {
             return Result.Failure<ZoneSummary>(Error.Validation(
-                CoreErrorCodes.ZoneNameRequired, "Arabic zone name is required."));
+                CoreErrorCodes.ZoneNameRequired, "Zone name in Arabic or English is required."));
         }
 
         if (!tenantContext.HasTenant)
@@ -398,7 +398,7 @@ internal sealed class ZoneService(
 
         try
         {
-            zone.Rename(nameAr, nameEn);
+            zone.Rename(string.IsNullOrWhiteSpace(nameAr) ? nameEn! : nameAr, nameEn);
             zone.UpdatedAt = clock.UtcNow.UtcDateTime;
 
             await db.SaveChangesAsync(ct).ConfigureAwait(false);

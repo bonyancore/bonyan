@@ -40,7 +40,8 @@ public sealed class ModulePermissionCatalogCoverageTests
         typeof(AddContractsPermissions),
         typeof(AddContractsPaymentApplicationPermissions),
         typeof(AddContractsRetentionPermissions),
-        typeof(AddContractsGuaranteePermissions)
+        typeof(AddContractsGuaranteePermissions),
+        typeof(AddCoreE1Permissions)
     ];
 
     [Fact]

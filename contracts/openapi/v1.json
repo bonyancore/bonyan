@@ -9840,6 +9840,33 @@
     },
     "/api/v1/core/materials/{id}/approve": {
       "post": {
+    "/api/v1/core/fiscal-years/{id}": {
+      "delete": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Delete an unused fiscal year",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.fiscal_calendar.manage"
+      }
+    },
+    "/api/v1/core/exchange-rates": {
+      "get": {
         "tags": [
           "Core Materials"
         ],
@@ -9993,6 +10020,32 @@
       }
     },
     "/api/v1/core/company-settings": {
+    "/api/v1/core/exchange-rates/{id}": {
+      "delete": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Delete an exchange rate entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.exchange_rate.manage"
+      }
+    },
+    "/api/v1/core/holidays": {
       "get": {
         "tags": [
           "Core Settings & Finance"
@@ -10094,6 +10147,54 @@
       }
     },
     "/api/v1/core/tax-codes": {
+    "/api/v1/core/reference-usage": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Check cross-module reference usage for a Core entity",
+        "parameters": [
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.project.view"
+      }
+    },
+    "/api/v1/core/lookups": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "List lightweight Core lookup values for dropdowns",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.project.view"
+      }
+    },
+    "/api/v1/cost/budgets": {
       "get": {
         "tags": [
           "Core Settings & Finance"
@@ -11012,6 +11113,8 @@
         "summary": "Reopen a closed period with a reason",
         "description": "Reopens the latest closed period of the project. A reason is mandatory. Requires cost.period.reopen and If-Match.",
         "operationId": "ReopenCostPeriod",
+        "summary": "List receivable collection history",
+        "operationId": "GetReceivableHistory",
         "parameters": [
           {
             "name": "id",
@@ -12354,6 +12457,8 @@
     },
     "/api/v1/cash/cheques/{id}/deposit": {
       "post": {
+    "/api/v1/cash/planned-items/{id}": {
+      "get": {
         "tags": [
           "Cash Cheques"
         ],
@@ -14450,6 +14555,50 @@
     },
     "/api/v1/planning/site-requests/{id}/reject": {
       "post": {
+    "/api/v1/planning/projects/{projectId}/progress-curve": {
+      "get": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "summary": "Daily planned, reported and verified progress curve",
+        "operationId": "GetProgressCurve",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "planning.progress.view"
+      }
+    },
+    "/api/v1/reporting/projects/{projectId}/dashboard": {
+      "get": {
         "tags": [
           "Planning Site Requests"
         ],
@@ -15239,6 +15388,7 @@
       }
     },
     "/api/v1/reporting/exceptions/{id}/snooze": {
+    "/api/v1/docs/documents/{id}/revisions": {
       "post": {
         "tags": [
           "Reporting"
@@ -15337,6 +15487,32 @@
       }
     },
     "/api/v1/reporting/projects/{projectId}/exception-rules": {
+    "/api/v1/docs/documents/{id}/void": {
+      "post": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "VoidDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "docs.document.update"
+      }
+    },
+    "/api/v1/contracts": {
       "get": {
         "tags": [
           "Reporting"
@@ -21058,94 +21234,6 @@
               "string"
             ],
             "format": "double"
-          }
-        }
-      },
-      "ProgressCurvePointDto": {
-        "required": [
-          "date",
-          "plannedPct",
-          "reportedPct",
-          "verifiedPct"
-        ],
-        "type": "object",
-        "properties": {
-          "date": { "type": "string", "format": "date" },
-          "plannedPct": { "type": ["null", "number", "string"], "format": "double" },
-          "reportedPct": { "type": ["number", "string"], "format": "double" },
-          "verifiedPct": { "type": ["number", "string"], "format": "double" }
-        }
-      },
-      "ProgressEntryDto": {
-        "required": [
-          "id",
-          "entryNo",
-          "projectId",
-          "workPackageId",
-          "activityId",
-          "zoneId",
-          "entryDate",
-          "method",
-          "quantityDone",
-          "cumulativeQuantity",
-          "unitCode",
-          "reportedPct",
-          "verifiedQty",
-          "verifiedPct",
-          "status",
-          "enteredBy",
-          "verifiedBy",
-          "reason",
-          "version",
-          "rowVersion"
-        ],
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "entryNo": { "type": "string" },
-          "projectId": { "type": "string", "format": "uuid" },
-          "workPackageId": { "type": "string", "format": "uuid" },
-          "activityId": { "type": "string", "format": "uuid" },
-          "zoneId": { "type": ["null", "string"], "format": "uuid" },
-          "entryDate": { "type": "string", "format": "date" },
-          "method": { "type": "string" },
-          "quantityDone": { "type": ["null", "number", "string"], "format": "double" },
-          "cumulativeQuantity": { "type": ["null", "number", "string"], "format": "double" },
-          "unitCode": { "type": ["null", "string"] },
-          "reportedPct": { "type": ["number", "string"], "format": "double" },
-          "verifiedQty": { "type": ["null", "number", "string"], "format": "double" },
-          "verifiedPct": { "type": ["null", "number", "string"], "format": "double" },
-          "status": { "description": "One of entered, verified, rejected, superseded.", "type": "string" },
-          "enteredBy": { "type": "string", "format": "uuid" },
-          "verifiedBy": { "type": ["null", "string"], "format": "uuid" },
-          "reason": { "type": ["null", "string"] },
-          "version": { "pattern": "^-?(?:0|[1-9]\\\\d*)$", "type": ["integer", "string"], "format": "int32" },
-          "rowVersion": { "pattern": "^-?(?:0|[1-9]\\\\d*)$", "type": ["integer", "string"], "format": "int32" },
-          "stages": {
-            "type": ["null", "array"],
-            "items": { "$ref": "#/components/schemas/StageProgressDto" }
-          },
-          "supersedesProgressRecordId": { "type": ["null", "string"], "format": "uuid" },
-          "autoVerified": { "type": "boolean" },
-          "photoFileIds": {
-            "type": ["null", "array"],
-            "items": { "type": "string", "format": "uuid" }
-          }
-        }
-      },
-      "CorrectProgressEntryInput": {
-        "required": [
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "entryDate": { "type": ["null", "string"], "format": "date" },
-          "quantityDone": { "type": ["null", "number", "string"], "format": "double" },
-          "unitCode": { "type": ["null", "string"] },
-          "milestoneDone": { "type": ["null", "boolean"] },
-          "stages": {
-            "type": ["null", "array"],
-            "items": { "$ref": "#/components/schemas/StageProgressInput" }
           },
           "voCumulativeAlertPct": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -21202,21 +21290,6 @@
           "isPostable": {
             "type": "boolean"
           },
-          "verificationRequired": {
-            "type": "boolean"
-          },
-          "photoRequiredForProgress": {
-            "type": "boolean"
-          },
-          "photoRequiredMinDeltaPct": {
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "rowVersion": {
-            "pattern": "^-?(?:0|[1-9]\\\\d*)$",
           "parentId": {
             "type": [
               "null",
@@ -21237,21 +21310,6 @@
             ],
             "format": "uuid"
           },
-          "progressAllowOver100": {
-            "type": "boolean"
-          },
-          "verificationRequired": {
-            "type": "boolean"
-          },
-          "photoRequiredForProgress": {
-            "type": "boolean"
-          },
-          "photoRequiredMinDeltaPct": {
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
           "defaultUnitCode": {
             "type": [
               "null",
@@ -29740,6 +29798,23 @@
           "progressAllowOver100": {
             "type": "boolean",
             "default": false
+          },
+          "verificationRequired": {
+            "type": "boolean",
+            "default": true
+          },
+          "photoRequiredForProgress": {
+            "type": "boolean",
+            "default": true
+          },
+          "photoRequiredMinDeltaPct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 5
           }
         }
       },

@@ -1,11 +1,13 @@
 using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
+using Construction.Core.Contracts.Events;
 using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Settings;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Construction.Core.Infrastructure.Application;
@@ -13,7 +15,8 @@ namespace Construction.Core.Infrastructure.Application;
 internal sealed class FiscalCalendarService(
     CoreDbContext db,
     ITenantContext tenantContext,
-    IClock clock) : IFiscalCalendarService, IFiscalCalendar
+    IClock clock,
+    ReferenceUsageChecker usageChecker) : IFiscalCalendarService, IFiscalCalendar
 {
     public async Task<IReadOnlyList<FiscalYearDto>> ListYearsAsync(CancellationToken ct = default)
     {
@@ -73,9 +76,41 @@ internal sealed class FiscalCalendarService(
         }
 
         db.FiscalYears.Add(fy);
+        var outbox = new EfOutboxWriter(db, tenantContext, clock);
+        outbox.Publish(new FiscalYearCreatedV1(fy.Id, fy.YearLabel, fy.StartDate, fy.EndDate));
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
         return Result.Success(ToDto(fy));
+    }
+
+    public async Task<Result> DeleteYearAsync(Guid id, CancellationToken ct = default)
+    {
+        var fy = await db.FiscalYears
+            .Include(y => y.Periods)
+            .SingleOrDefaultAsync(y => y.Id == id, ct)
+            .ConfigureAwait(false);
+
+        if (fy is null)
+        {
+            return Result.Failure(Error.NotFound(CoreErrorCodes.FiscalYearNotFound, "Fiscal year not found."));
+        }
+
+        foreach (var period in fy.Periods)
+        {
+            var usage = await usageChecker.CheckAsync("fiscal_period", period.Id, ct).ConfigureAwait(false);
+            if (usage.IsFailure)
+            {
+                return Result.Failure(usage.Error);
+            }
+            if (usage.Value.Sum(u => u.UsageCount) > 0)
+            {
+                return Result.Failure(Error.Conflict(CoreErrorCodes.FiscalYearInUse, "Fiscal year periods are in use and cannot be deleted."));
+            }
+        }
+
+        db.FiscalYears.Remove(fy);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        return Result.Success();
     }
 
     public async Task<Result<FiscalYearDto>> GeneratePeriodsAsync(

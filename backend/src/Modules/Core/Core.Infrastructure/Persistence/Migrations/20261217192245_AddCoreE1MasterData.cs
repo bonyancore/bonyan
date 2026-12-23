@@ -334,11 +334,41 @@ namespace Construction.Core.Infrastructure.Persistence.Migrations
                 filter: "is_default = true");
 
             migrationBuilder.Sql("""
+                CREATE EXTENSION IF NOT EXISTS btree_gist;
+
                 CREATE UNIQUE INDEX IF NOT EXISTS ux_exchange_rates_key
                     ON core.exchange_rates (tenant_id, from_currency, to_currency, rate_type, rate_date, coalesce(project_id, '00000000-0000-0000-0000-000000000000'));
 
                 CREATE UNIQUE INDEX IF NOT EXISTS ux_holidays_key
                     ON core.holidays (tenant_id, scope, coalesce(project_id, '00000000-0000-0000-0000-000000000000'), holiday_date);
+
+                ALTER TABLE core.tax_code_rates
+                    DROP CONSTRAINT IF EXISTS ex_tax_code_rates_daterange;
+                ALTER TABLE core.tax_code_rates
+                    ADD CONSTRAINT ex_tax_code_rates_daterange
+                    EXCLUDE USING gist (
+                        tenant_id WITH =,
+                        tax_code_id WITH =,
+                        daterange(effective_from, coalesce(effective_to, 'infinity'::date), '[]') WITH &&
+                    );
+
+                ALTER TABLE core.fiscal_years
+                    DROP CONSTRAINT IF EXISTS ex_fiscal_years_daterange;
+                ALTER TABLE core.fiscal_years
+                    ADD CONSTRAINT ex_fiscal_years_daterange
+                    EXCLUDE USING gist (
+                        tenant_id WITH =,
+                        daterange(start_date, end_date, '[]') WITH &&
+                    );
+
+                ALTER TABLE core.fiscal_periods
+                    DROP CONSTRAINT IF EXISTS ex_fiscal_periods_daterange;
+                ALTER TABLE core.fiscal_periods
+                    ADD CONSTRAINT ex_fiscal_periods_daterange
+                    EXCLUDE USING gist (
+                        tenant_id WITH =,
+                        daterange(start_date, end_date, '[]') WITH &&
+                    ) WHERE (period_no <= 12);
                 """);
 
             foreach (var table in new[]

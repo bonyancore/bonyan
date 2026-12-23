@@ -300,6 +300,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IExchangeRateService>(sp => sp.GetRequiredService<ExchangeRateService>());
         services.AddScoped<IExchangeRateProvider>(sp => sp.GetRequiredService<ExchangeRateService>());
         services.AddScoped<IHolidayService, HolidayService>();
+        services.AddScoped<ICoreHousekeepingService, CoreHousekeepingService>();
 
         // Spec 02 §9 background jobs (PLT-E12)
         services.AddSingleton<IJob, Jobs.CoreReadinessRefreshJob>();
@@ -307,6 +308,7 @@ public static class CoreInfrastructureRegistration
         services.AddSingleton<IJob, Jobs.CoreDuplicateScanJob>();
         services.AddSingleton<IJob, Jobs.CoreFxStaleCheckJob>();
         services.AddSingleton<IJob, Jobs.CoreFiscalYearReminderJob>();
+        services.AddSingleton<IJob, Jobs.CoreSeedApplyJob>();
 
         return services;
     }

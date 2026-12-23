@@ -66,4 +66,5 @@ public sealed record ConvertRequest(
 public sealed record ConvertResult(
     decimal Result,
     string FromUnitCode,
-    string ToUnitCode);
+    string ToUnitCode,
+    IReadOnlyList<string>? Path = null);

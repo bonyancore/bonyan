@@ -1,13 +1,16 @@
 using Construction.Core.Contracts;
+using Construction.Core.Contracts.Dtos;
 using Construction.Core.Contracts.Queries;
+using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Materials;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Construction.Core.Infrastructure.Adapters;
 
-internal sealed class MaterialCatalogAdapter(CoreDbContext db) : IMaterialCatalog
+internal sealed class MaterialCatalogAdapter(CoreDbContext db, IServiceProvider services) : IMaterialCatalog
 {
     public async Task<Result<MaterialInfo>> ValidateActiveAsync(Guid materialId, CancellationToken ct = default)
     {
@@ -54,6 +57,49 @@ internal sealed class MaterialCatalogAdapter(CoreDbContext db) : IMaterialCatalo
             .Where(m => m.Id == materialId)
             .Select(m => m.MergedIntoId)
             .SingleOrDefaultAsync(ct).ConfigureAwait(false) ?? materialId;
+
+    public async Task<IReadOnlyList<Construction.Core.Contracts.Queries.MaterialMatchCandidate>> MatchAsync(
+        string text, Guid? categoryHint = null, Guid? supplierPartyId = null, CancellationToken ct = default)
+    {
+        var matcher = services.GetService<IMaterialService>();
+        if (matcher is null || string.IsNullOrWhiteSpace(text))
+        {
+            return Array.Empty<Construction.Core.Contracts.Queries.MaterialMatchCandidate>();
+        }
+
+        string? categoryCode = null;
+        if (categoryHint.HasValue)
+        {
+            categoryCode = await db.MaterialCategories.AsNoTracking()
+                .Where(c => c.Id == categoryHint.Value)
+                .Select(c => c.Code)
+                .SingleOrDefaultAsync(ct).ConfigureAwait(false);
+        }
+
+        var result = await matcher.MatchAsync(
+            new MatchMaterialRequest(text, categoryCode, supplierPartyId), ct).ConfigureAwait(false);
+        if (!result.IsSuccess || result.Value.Candidates.Count == 0)
+        {
+            return Array.Empty<Construction.Core.Contracts.Queries.MaterialMatchCandidate>();
+        }
+
+        var ids = result.Value.Candidates.Select(c => c.MaterialId).ToArray();
+        var lookup = await db.Materials.AsNoTracking()
+            .Where(m => ids.Contains(m.Id))
+            .Select(m => new { m.Id, m.Code, m.NameAr, m.NameEn, m.BaseUnitCode })
+            .ToDictionaryAsync(m => m.Id, ct).ConfigureAwait(false);
+
+        return result.Value.Candidates
+            .Where(c => lookup.ContainsKey(c.MaterialId))
+            .Select(c =>
+            {
+                var m = lookup[c.MaterialId];
+                return new Construction.Core.Contracts.Queries.MaterialMatchCandidate(
+                    m.Id, m.Code, m.NameAr, m.NameEn, m.BaseUnitCode,
+                    c.Score, string.Join(",", c.Reasons));
+            })
+            .ToArray();
+    }
 
     private async Task<MaterialRow?> LoadAsync(Guid materialId, CancellationToken ct) =>
         await db.Materials.AsNoTracking()

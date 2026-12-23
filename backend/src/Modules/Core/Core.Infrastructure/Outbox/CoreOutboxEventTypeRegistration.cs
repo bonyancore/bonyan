@@ -25,5 +25,6 @@ internal sealed class CoreOutboxEventTypeRegistration : IOutboxEventTypeRegistra
         registry.RegisterEventType("core.material.created.v1", typeof(MaterialCreatedV1));
         registry.RegisterEventType("core.material.updated.v1", typeof(MaterialUpdatedV1));
         registry.RegisterEventType("core.material.merged.v1", typeof(MaterialMergedV1));
+        registry.RegisterEventType("core.fiscal_year.created.v1", typeof(FiscalYearCreatedV1));
     }
 }

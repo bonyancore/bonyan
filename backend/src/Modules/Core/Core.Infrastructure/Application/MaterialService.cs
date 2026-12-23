@@ -6,6 +6,7 @@ using Construction.Core.Contracts.Events;
 using Construction.Core.Contracts.Queries;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.Materials;
+using Construction.Core.Infrastructure.Jobs;
 using Construction.Core.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
@@ -13,6 +14,8 @@ using Construction.Messaging;
 using Construction.Platform.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Construction.Core.Infrastructure.Application;
 
@@ -29,7 +32,8 @@ internal sealed partial class MaterialService(
     IOutbox outbox,
     IUnitConverter units,
     bool requiresReview = false,
-    IEnumerable<IMaterialMergeParticipant>? participants = null) : IMaterialService
+    IEnumerable<IMaterialMergeParticipant>? participants = null,
+    IServiceScopeFactory? scopeFactory = null) : IMaterialService
 {
     private readonly IMaterialMergeParticipant[] _participants = participants?.ToArray() ?? [];
     // ------------------------------------------------------------ categories
@@ -372,9 +376,15 @@ internal sealed partial class MaterialService(
 
             // 5. Material.Create
             var now = clock.UtcNow.UtcDateTime;
+            var effectiveRequiresReview = await db.CompanySettings
+                .AsNoTracking()
+                .Select(s => (bool?)s.MaterialReviewRequired)
+                .FirstOrDefaultAsync(ct)
+                .ConfigureAwait(false) ?? requiresReview;
+
             var material = Material.Create(
                 id, tenant.Current, code, category.Id, request.NameAr, request.NameEn,
-                request.BaseUnitCode, searchText, requiresReview && !creatorCanApprove,
+                request.BaseUnitCode, searchText, effectiveRequiresReview && !creatorCanApprove,
                 request.SpecTextAr, request.SpecTextEn, request.StandardRef, request.Specs,
                 request.DefaultPurchaseUnitCode, null, request.DefaultCostCodeId, request.ValidityDaysOverride);
             material.CreatedAt = now;
@@ -390,6 +400,25 @@ internal sealed partial class MaterialService(
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             var warnings = await FindSimilarAsync(material.Id, material.SearchText, ct).ConfigureAwait(false);
             await tx.CommitAsync(ct).ConfigureAwait(false);
+
+            if (scopeFactory is not null && material.Status == MaterialStatus.PendingReview)
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var logger = scope.ServiceProvider.GetRequiredService<ILogger<MaterialService>>();
+                await CoreJobSupport.NotifyPermissionHoldersAsync(
+                    scopeFactory,
+                    scope.ServiceProvider,
+                    tenant.Current,
+                    CorePermissions.MaterialApprove,
+                    "COR_MATERIAL_PENDING_REVIEW",
+                    $"material_review:{material.Id:N}",
+                    $"/core/materials/{material.Id}",
+                    "material",
+                    material.Id,
+                    new Dictionary<string, object?> { ["material"] = material.NameAr },
+                    logger,
+                    ct).ConfigureAwait(false);
+            }
 
             return Result.Success(ToDetail(material, category.ValidityDays, [], [], warnings));
         }

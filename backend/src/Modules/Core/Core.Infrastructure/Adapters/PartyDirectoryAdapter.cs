@@ -64,6 +64,56 @@ internal sealed class PartyDirectoryAdapter(CoreDbContext db) : IPartyDirectory
             && (requested == BlockScope.NewOrders || party.BlockScopeValue == BlockScope.All);
     }
 
+    public async Task<PartyInfo?> GetAsync(Guid partyId, CancellationToken ct = default)
+    {
+        var party = await db.Parties.AsNoTracking()
+            .Include(p => p.Roles)
+            .SingleOrDefaultAsync(p => p.Id == partyId, ct).ConfigureAwait(false);
+        if (party is null)
+        {
+            return null;
+        }
+
+        return new PartyInfo(
+            party.Id, party.PartyNo, party.NameAr, party.NameEn,
+            party.Status.ToDbValue(), party.Roles.Select(r => r.Role.ToDbValue()).ToArray());
+    }
+
+    public async Task<IReadOnlyList<PartyInfo>> SearchAsync(
+        string? query = null, string? role = null, int limit = 20, CancellationToken ct = default)
+    {
+        var q = db.Parties.AsNoTracking().Include(p => p.Roles).Where(p => p.Status != PartyStatus.Merged);
+
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            var raw = query.Trim();
+            var term = raw.ToLowerInvariant();
+            q = q.Where(p =>
+                p.NormalizedName.Contains(term) ||
+                EF.Functions.ILike(p.PartyNo, $"%{raw}%") ||
+                (p.NameAr != null && p.NameAr.Contains(raw)) ||
+                (p.NameEn != null && EF.Functions.ILike(p.NameEn, $"%{raw}%")));
+        }
+
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            try
+            {
+                var parsedRole = PartyEnumExtensions.ParsePartyRole(role.Trim().ToLowerInvariant());
+                q = q.Where(p => p.Roles.Any(r => r.Role == parsedRole));
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return Array.Empty<PartyInfo>();
+            }
+        }
+
+        var rows = await q.OrderBy(p => p.PartyNo).Take(Math.Clamp(limit, 1, 100)).ToListAsync(ct).ConfigureAwait(false);
+        return rows.Select(p => new PartyInfo(
+            p.Id, p.PartyNo, p.NameAr, p.NameEn,
+            p.Status.ToDbValue(), p.Roles.Select(r => r.Role.ToDbValue()).ToArray())).ToArray();
+    }
+
     public async Task<PartyBankAccountInfo?> GetPrimaryBankAccountAsync(
         Guid partyId, string currency, CancellationToken ct = default)
     {
