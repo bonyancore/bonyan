@@ -21,6 +21,13 @@ public interface IPartyDirectory
     /// <summary>BR-COR-26: the verified primary account in that currency, or null.</summary>
     Task<PartyBankAccountInfo?> GetPrimaryBankAccountAsync(
         Guid partyId, string currency, CancellationToken ct = default);
+
+    Task<PartyInfo?> GetAsync(Guid partyId, CancellationToken ct = default) =>
+        Task.FromResult<PartyInfo?>(null);
+
+    Task<IReadOnlyList<PartyInfo>> SearchAsync(
+        string? query = null, string? role = null, int limit = 20, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PartyInfo>>(Array.Empty<PartyInfo>());
 }
 
 public sealed record PartyBankAccountInfo(

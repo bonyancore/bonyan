@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FiscalYearCreatedV1",
+  "description": "Emitted after a fiscal year is created in Core.",
+  "type": "object",
+  "properties": {
+    "fiscalYearId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "yearLabel": {
+      "type": "integer"
+    },
+    "startDate": {
+      "type": "string",
+      "format": "date"
+    },
+    "endDate": {
+      "type": "string",
+      "format": "date"
+    }
+  },
+  "required": [
+    "fiscalYearId",
+    "yearLabel",
+    "startDate",
+    "endDate"
+  ],
+  "additionalProperties": false
+}

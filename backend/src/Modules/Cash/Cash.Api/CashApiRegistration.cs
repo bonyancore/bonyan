@@ -52,7 +52,7 @@ public static class CashApiRegistration
             if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
             if (pageSize is < 1 or > 100)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
-                    { ["pageSize"] = ["pageSize must be between 1 and 100."] });
+                { ["pageSize"] = ["pageSize must be between 1 and 100."] });
 
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
             var db = GetDb(ctx);
@@ -186,7 +186,8 @@ public static class CashApiRegistration
             return Results.Ok(entries.Select(ToReceiptDto));
         })
         .RequireAuthorization(CashPermissions.ReceivableView)
-        .WithName("GetReceivableHistory");
+        .WithName("GetReceivableHistory")
+        .WithSummary("List receivable collection history");
     }
 
     private static void MapPayableEndpoints(IEndpointRouteBuilder endpoints)
@@ -203,7 +204,7 @@ public static class CashApiRegistration
             if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
             if (pageSize is < 1 or > 100)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
-                    { ["pageSize"] = ["pageSize must be between 1 and 100."] });
+                { ["pageSize"] = ["pageSize must be between 1 and 100."] });
 
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
             var db = GetDb(ctx);
@@ -390,6 +391,7 @@ public static class CashApiRegistration
             ICashForecastService svc,
             ITenantSetter tenantSetter,
             IProjectContext projects,
+            IClock clock,
             Guid projectId,
             DateOnly? startWeek,
             int weeks = 13,
@@ -399,14 +401,14 @@ public static class CashApiRegistration
             if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
             if (weeks is < 1 or > 52)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
-                    { ["weeks"] = ["weeks must be between 1 and 52."] });
+                { ["weeks"] = ["weeks must be between 1 and 52."] });
 
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
             var access = await projects.EnsureAccessAsync(
                 projectId, isWrite: false, CashPermissions.ForecastView, ct);
             if (access.IsFailure) return FromAccessError(access.Error);
 
-            var start = startWeek ?? GetCurrentWeekStart();
+            var start = startWeek ?? GetCurrentWeekStart(clock.UtcNow.UtcDateTime);
             var forecast = await svc.GetForecastAsync(tenantId, projectId, start, weeks, floorAmount, ct);
             return Results.Ok(forecast);
         })
@@ -418,6 +420,7 @@ public static class CashApiRegistration
             ICashForecastService svc,
             ITenantSetter tenantSetter,
             IProjectContext projects,
+            IClock clock,
             [Microsoft.AspNetCore.Mvc.FromQuery] Guid[] projectIds,
             DateOnly? startWeek,
             int weeks = 13,
@@ -427,10 +430,10 @@ public static class CashApiRegistration
             if (!TryGetTenant(ctx.User, out var tenantId)) return Results.Forbid();
             if (weeks is < 1 or > 52)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
-                    { ["weeks"] = ["weeks must be between 1 and 52."] });
+                { ["weeks"] = ["weeks must be between 1 and 52."] });
             if (projectIds.Length == 0)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
-                    { ["projectIds"] = ["At least one projectId is required."] });
+                { ["projectIds"] = ["At least one projectId is required."] });
 
             using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
             foreach (var id in projectIds.Distinct())
@@ -440,7 +443,7 @@ public static class CashApiRegistration
                 if (access.IsFailure) return FromAccessError(access.Error);
             }
 
-            var start = startWeek ?? GetCurrentWeekStart();
+            var start = startWeek ?? GetCurrentWeekStart(clock.UtcNow.UtcDateTime);
             var forecast = await svc.GetConsolidatedForecastAsync(tenantId, projectIds, start, weeks, floorAmount, ct);
             return Results.Ok(forecast);
         })
@@ -500,10 +503,10 @@ public static class CashApiRegistration
         .WithName("UpdateForecastSettings");
     }
 
-    private static DateOnly GetCurrentWeekStart()
+    private static DateOnly GetCurrentWeekStart(DateTime utcNow)
     {
         // Spec 10: week starts on Saturday by default (locale.week_start, 01 BR-PLT-153).
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(utcNow);
         var daysSinceSaturday = ((int)today.DayOfWeek + 1) % 7;
         return today.AddDays(-daysSinceSaturday);
     }

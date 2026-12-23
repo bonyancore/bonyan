@@ -21,7 +21,20 @@ public interface IMaterialCatalog
 
     /// <summary>Follows the permanent merge redirect: a merged id resolves to its target, any other id to itself.</summary>
     Task<Guid> ResolveAsync(Guid materialId, CancellationToken ct = default);
+
+    /// <summary>Matches free text against material names and aliases (BR-COR-35).</summary>
+    Task<IReadOnlyList<MaterialMatchCandidate>> MatchAsync(
+        string text, Guid? categoryHint = null, Guid? supplierPartyId = null, CancellationToken ct = default);
 }
+
+public sealed record MaterialMatchCandidate(
+    Guid MaterialId,
+    string Code,
+    string NameAr,
+    string NameEn,
+    string BaseUnitCode,
+    decimal Score,
+    string MatchedOn);
 
 public sealed record MaterialInfo(
     Guid Id,

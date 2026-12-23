@@ -23,7 +23,8 @@ internal sealed class PartyMergeService(
     ITenantContext tenant,
     TimeSpan undoGrace,
     IOutbox outbox,
-    IEnumerable<IPartyMergeParticipant>? participants = null) : IPartyMergeService
+    IEnumerable<IPartyMergeParticipant>? participants = null,
+    ReferenceUsageChecker? usageChecker = null) : IPartyMergeService
 {
     private readonly IPartyMergeParticipant[] _participants = participants?.ToArray() ?? [];
     public async Task<Result<MergeLogSummary>> MergeAsync(
@@ -54,6 +55,15 @@ internal sealed class PartyMergeService(
 
             if (from.PartyKind != to.PartyKind)
                 return Fail(CoreErrorCodes.PartyMergeInvalid, "Only parties of the same kind can be merged.");
+
+            if (usageChecker is not null)
+            {
+                var usage = await usageChecker.CheckAsync("party", from.Id, ct).ConfigureAwait(false);
+                if (usage.IsFailure)
+                {
+                    return Result.Failure<MergeLogSummary>(usage.Error);
+                }
+            }
 
             var fromStatus = from.Status.ToDbValue();
             from.MarkAsMerged(to.Id);

@@ -62,15 +62,33 @@ public sealed class CorE1IntegrationTests(CoreHttpPostgresFixture fixture)
 
         using var client = CreateAuthedClient(factory, token);
 
-        var initial = await client.GetFromJsonAsync<CompanySettingsDto>("/api/v1/core/company-settings");
+        var getInitial = await client.GetAsync("/api/v1/core/company-settings");
+        getInitial.EnsureSuccessStatusCode();
+        var initialEtag = getInitial.Headers.ETag?.Tag;
+        Assert.False(string.IsNullOrWhiteSpace(initialEtag));
+        var initial = await getInitial.Content.ReadFromJsonAsync<CompanySettingsDto>();
         Assert.NotNull(initial);
         Assert.Equal("EGP", initial.BaseCurrency);
         Assert.False(initial.BaseCurrencyLocked);
 
-        // Changing base currency before any project exists succeeds
-        var updateRes = await client.PatchAsJsonAsync("/api/v1/core/company-settings", new UpdateCompanySettingsRequest(
-            LegalNameAr: "شركة البنيان",
-            BaseCurrency: "SAR"));
+        // Stale If-Match returns 412 PreconditionFailed
+        using var staleReq = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/core/company-settings")
+        {
+            Content = JsonContent.Create(new UpdateCompanySettingsRequest(LegalNameAr: "شركة قديمة"))
+        };
+        staleReq.Headers.TryAddWithoutValidation("If-Match", "\"999999\"");
+        var staleRes = await client.SendAsync(staleReq);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, staleRes.StatusCode);
+
+        // Changing base currency before any project exists succeeds (with matching ETag)
+        using var updateReq = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/core/company-settings")
+        {
+            Content = JsonContent.Create(new UpdateCompanySettingsRequest(
+                LegalNameAr: "شركة البنيان",
+                BaseCurrency: "SAR"))
+        };
+        updateReq.Headers.TryAddWithoutValidation("If-Match", initialEtag);
+        var updateRes = await client.SendAsync(updateReq);
         updateRes.EnsureSuccessStatusCode();
         var updated = await updateRes.Content.ReadFromJsonAsync<CompanySettingsDto>();
         Assert.NotNull(updated);
@@ -99,8 +117,12 @@ public sealed class CorE1IntegrationTests(CoreHttpPostgresFixture fixture)
             await db.SaveChangesAsync();
         }
 
-        var lockedRes = await client.PatchAsJsonAsync("/api/v1/core/company-settings", new UpdateCompanySettingsRequest(
-            BaseCurrency: "USD"));
+        using var lockedReq = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/core/company-settings")
+        {
+            Content = JsonContent.Create(new UpdateCompanySettingsRequest(BaseCurrency: "USD"))
+        };
+        lockedReq.Headers.TryAddWithoutValidation("If-Match", updateRes.Headers.ETag?.Tag);
+        var lockedRes = await client.SendAsync(lockedReq);
         Assert.Equal(HttpStatusCode.Conflict, lockedRes.StatusCode);
     }
 
@@ -260,5 +282,62 @@ public sealed class CorE1IntegrationTests(CoreHttpPostgresFixture fixture)
             Assert.Equal(1, fxNotifs);
             Assert.Equal(1, fyNotifs);
         }
+    }
+
+    [DockerFact]
+    public async Task Lookups_ReferenceUsage_DeleteExchangeRate_AndFinanceMaterialSeeds_WorkInRealPostgres()
+    {
+        using var factory = CreateFactory();
+        var (tenantId, _, token) = await CoreEndToEndHttpTests.SeedTenantUserAsync(
+            factory.Services,
+            CorePermissions.CompanyView,
+            CorePermissions.CompanyManage,
+            CorePermissions.ExchangeRateView,
+            CorePermissions.ExchangeRateManage,
+            CorePermissions.TaxCodeView,
+            CorePermissions.MaterialView,
+            CorePermissions.ProjectView,
+            CorePermissions.SeedRun);
+
+        using var client = CreateAuthedClient(factory, token);
+
+        var lookups = await client.GetFromJsonAsync<CoreLookupsDto>("/api/v1/core/lookups");
+        Assert.NotNull(lookups);
+        Assert.NotEmpty(lookups.PartyKinds);
+        Assert.NotEmpty(lookups.ProjectTypes);
+
+        var usage = await client.GetFromJsonAsync<IReadOnlyList<ReferenceUsage>>(
+            $"/api/v1/core/reference-usage?entityType=tax_code&entityId={Guid.CreateVersion7()}");
+        Assert.NotNull(usage);
+        Assert.Empty(usage);
+
+        // Run currencies, tax_codes, and material_catalog seeds + core_seed_apply job
+        var seedCurrencies = await client.PostAsJsonAsync("/api/v1/core/seed:run", new RunSeedRequest("currencies"));
+        seedCurrencies.EnsureSuccessStatusCode();
+        var seedTaxes = await client.PostAsJsonAsync("/api/v1/core/seed:run", new RunSeedRequest("tax_codes"));
+        seedTaxes.EnsureSuccessStatusCode();
+        var seedMaterials = await client.PostAsJsonAsync("/api/v1/core/seed:run", new RunSeedRequest("material_catalog"));
+        seedMaterials.EnsureSuccessStatusCode();
+
+        // Add and delete an exchange rate
+        var addRate = await client.PostAsJsonAsync("/api/v1/core/exchange-rates", new CreateExchangeRateRequest(
+            "USD", "EGP", "spot", 49.00m, new DateOnly(2026, 12, 1)));
+        addRate.EnsureSuccessStatusCode();
+        var rate = await addRate.Content.ReadFromJsonAsync<ExchangeRateDto>();
+        Assert.NotNull(rate);
+
+        var delRate = await client.DeleteAsync($"/api/v1/core/exchange-rates/{rate.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, delRate.StatusCode);
+
+        var clock = factory.Services.GetRequiredService<IClock>();
+        var seedJob = factory.Services.GetServices<IJob>().Single(j => j.JobName == CoreSeedApplyJob.Name);
+        await seedJob.RunAsync(new JobContext(TenantId.From(tenantId), Guid.CreateVersion7(), clock, "UTC"), CancellationToken.None);
+
+        await using var verifyScope = factory.Services.CreateAsyncScope();
+        var setter = verifyScope.ServiceProvider.GetRequiredService<ITenantSetter>();
+        using var _ = setter.BeginScope(TenantId.From(tenantId));
+        var db = verifyScope.ServiceProvider.GetRequiredService<CoreDbContext>();
+        Assert.Equal(23, await db.MaterialCategories.CountAsync());
+        Assert.True(await db.Materials.CountAsync() >= 250);
     }
 }

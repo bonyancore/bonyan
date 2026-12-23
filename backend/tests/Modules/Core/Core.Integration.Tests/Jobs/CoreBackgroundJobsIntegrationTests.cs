@@ -54,7 +54,10 @@ public sealed class CoreBackgroundJobsIntegrationTests(CoreHttpPostgresFixture f
         Assert.All(coreJobs.Values, job =>
         {
             Assert.True(JobQueues.IsKnown(job.Queue));
-            Assert.False(string.IsNullOrWhiteSpace(job.Cron));
+            if (job.JobName != CoreSeedApplyJob.Name)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(job.Cron));
+            }
         });
     }
 
