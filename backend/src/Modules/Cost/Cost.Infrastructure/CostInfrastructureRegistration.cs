@@ -47,6 +47,12 @@ public static class CostInfrastructureRegistration
             IEventHandler<Construction.Procurement.Contracts.Events.GoodsReceiptReversedV1>,
             Outbox.GoodsReceiptReversedCostConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.ReturnNotePostedV1>,
+            Outbox.ReturnNotePostedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.ReturnNoteCancelledV1>,
+            Outbox.ReturnNoteCancelledCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Procurement.Contracts.Events.SupplierInvoiceMatchedV1>,
             Outbox.SupplierInvoiceMatchedCostConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
@@ -85,8 +91,11 @@ public static class CostInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Planning.Contracts.Events.ScheduleRevisedV1>, Outbox.ScheduleRevisedConsumer>());
         services.AddScoped<Construction.Cost.Contracts.Queries.ICostPositionQuery, EarnedValue.CostPositionQuery>();
+        services.AddScoped<Construction.Cost.Contracts.Queries.ICostPortfolioQuery, Portfolio.CostPortfolioQuery>();
         services.AddScoped<Construction.Cost.Contracts.Queries.ICostTrendQuery, EarnedValue.CostTrendQuery>();
         services.AddScoped<Construction.Cost.Contracts.Queries.IApprovedBudgetWeights, Budgets.ApprovedBudgetWeights>();
+        services.AddScoped<Construction.Cost.Contracts.Queries.IBudgetStatusQuery, Budgets.BudgetStatusQuery>();
+        services.AddScoped<Construction.Cost.Contracts.Queries.ICostFinancialsQuery, Financials.CostFinancialsQuery>();
 
         // PLT-210: the first real import type. Platform owns the pipeline; this handler owns the rules.
         services.AddScoped<Construction.Platform.Contracts.IImportTypeHandler,
@@ -130,6 +139,14 @@ public static class CostInfrastructureRegistration
         // CST-204: earned value reads the approved budget, the accrued ledger and verified progress.
         services.AddScoped<Construction.Cost.Core.Application.EarnedValue.IEarnedValueService,
             EarnedValue.EarnedValueService>();
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
+            Tasks.CostTaskSourceTitleProvider>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceAccessProvider,
+            Tasks.CostTaskSourceAccessProvider>());
 
         return services;
     }

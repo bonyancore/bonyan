@@ -42,6 +42,8 @@ export interface SiteRequest {
   notes: string | null;
   lines: SiteRequestLine[];
   rowVersion: number;
+  /** Purchase request created from this site request, if conversion has occurred. */
+  purchaseRequestId?: string | null;
 }
 
 export type CreateSiteRequestBody = RequestBodyFor<"/api/v1/planning/site-requests", "post">;

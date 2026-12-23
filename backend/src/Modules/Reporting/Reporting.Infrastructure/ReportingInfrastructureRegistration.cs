@@ -30,6 +30,7 @@ public static class ReportingInfrastructureRegistration
                 provider.GetRequiredService<TenantSessionInterceptor>(),
                 provider.GetRequiredService<TenantTransactionInterceptor>()));
         services.AddScoped<IDashboardQuery, DashboardQuery>();
+        services.AddScoped<ICompanyPortfolioQuery, CompanyPortfolioQuery>();
         services.AddScoped<ProjectionBackfill>();
         services.AddScoped<ExceptionRuleLoader>();
         services.AddScoped<IExceptionEngine, ExceptionEngine>();
@@ -43,6 +44,14 @@ public static class ReportingInfrastructureRegistration
         Consume<WorkPackageArchivedV1, WorkPackageArchivedProjection>(services);
         Consume<WorkPackageUpdatedV1, WorkPackageUpdatedProjection>(services);
         Consume<ProgressVerifiedV1, ProgressVerifiedProjection>(services);
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
+            Tasks.ReportingTaskSourceTitleProvider>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceAccessProvider,
+            Tasks.ReportingTaskSourceAccessProvider>());
+
         return services;
     }
 

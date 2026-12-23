@@ -17,6 +17,9 @@ public sealed class Receivable
     public Guid SourceId { get; private set; }
     public int SourceVersion { get; private set; }
 
+    /// <summary>G16: optional parent record for drill-through (for example the contract id).</summary>
+    public Guid? SourceParentId { get; private set; }
+
     public DateOnly ExpectedDate { get; private set; }
     public decimal AmountBase { get; private set; }
     public string Currency { get; private set; } = default!;
@@ -55,7 +58,8 @@ public sealed class Receivable
         int probabilityPct,
         Guid createdBy,
         IClock clock,
-        string? notes = null)
+        string? notes = null,
+        Guid? sourceParentId = null)
     {
         if (string.IsNullOrWhiteSpace(sourceType))
             throw new DomainRuleViolation(CashErrorCodes.ReceivableNotFound, "sourceType is required.");
@@ -73,6 +77,7 @@ public sealed class Receivable
             SourceType = sourceType.Trim(),
             SourceId = sourceId,
             SourceVersion = sourceVersion,
+            SourceParentId = sourceParentId,
             ExpectedDate = expectedDate,
             AmountBase = amountBase,
             Currency = currency.Trim().ToUpperInvariant(),
@@ -96,6 +101,31 @@ public sealed class Receivable
         Received = true;
         ReceivedDate = receivedDate;
         ReceivedAmountBase = receivedAmountBase;
+        UpdatedAt = clock.UtcNow;
+        UpdatedBy = updatedBy;
+        RowVersion++;
+    }
+
+    /// <summary>
+    /// G16: records a full or partial collection. The receivable becomes received only when the
+    /// total collected amount reaches the expected amount.
+    /// </summary>
+    public void RecordReceipt(DateOnly receivedDate, decimal receivedAmountBase, Guid updatedBy, IClock clock)
+    {
+        if (Received)
+            throw new DomainRuleViolation(CashErrorCodes.ReceivableAlreadyReceived, CashErrorCodes.English(CashErrorCodes.ReceivableAlreadyReceived));
+        if (receivedAmountBase <= 0m)
+            throw new DomainRuleViolation(CashErrorCodes.InvalidReceiptAmount, CashErrorCodes.English(CashErrorCodes.InvalidReceiptAmount));
+
+        var collected = ReceivedAmountBase ?? 0m;
+        var outstanding = AmountBase - collected;
+        if (receivedAmountBase > outstanding)
+            throw new DomainRuleViolation(CashErrorCodes.ReceiptExceedsOutstanding, CashErrorCodes.English(CashErrorCodes.ReceiptExceedsOutstanding));
+
+        var total = collected + receivedAmountBase;
+        ReceivedAmountBase = total;
+        ReceivedDate = receivedDate;
+        Received = total >= AmountBase;
         UpdatedAt = clock.UtcNow;
         UpdatedBy = updatedBy;
         RowVersion++;

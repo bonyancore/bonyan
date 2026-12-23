@@ -35,7 +35,8 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
             new("core.exchange_rate.view", "exchange_rate", "view", "عرض أسعار الصرف", "View Exchange Rates", "View and resolve currency exchange rates"),
             new("core.exchange_rate.manage", "exchange_rate", "manage", "إدارة أسعار الصرف", "Manage Exchange Rates", "Enter and import currency exchange rates"),
             new("core.calendar.view", "calendar", "view", "عرض الإجازات والتقويم", "View Holidays", "View company and project working-day calendars"),
-            new("core.calendar.manage", "calendar", "manage", "إدارة الإجازات والتقويم", "Manage Holidays", "Manage company and project holidays")
+            new("core.calendar.manage", "calendar", "manage", "إدارة الإجازات والتقويم", "Manage Holidays", "Manage company and project holidays"),
+            new("core.cost_visibility.view", "cost_visibility", "view", "عرض التكاليف والأسعار", "View Project Cost Visibility", "View sensitive contract values, reference rates, and cost figures")
         ];
 
         private static readonly RoleGrantRow[] SystemRoleGrants =
@@ -73,7 +74,12 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
             new("superintendent", "core.calendar.view"),
             new("foreman", "core.calendar.view"),
             new("cost_qs_engineer", "core.calendar.view"),
-            new("project_manager", "core.calendar.manage")
+            new("project_manager", "core.calendar.manage"),
+            new("owner_executive", "core.cost_visibility.view"),
+            new("project_manager", "core.cost_visibility.view"),
+            new("finance_controller", "core.cost_visibility.view"),
+            new("cost_qs_engineer", "core.cost_visibility.view"),
+            new("contracts_manager", "core.cost_visibility.view")
         ];
 
         protected override void Up(MigrationBuilder migrationBuilder)

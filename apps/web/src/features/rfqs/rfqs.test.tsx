@@ -146,6 +146,8 @@ const sampleRfq: RfqDetails = {
       fxRate: 1,
       receivedOn: "2026-12-16",
       validUntil: "2027-01-15",
+      creditDays: 30,
+      advancePct: 10,
       isLate: false,
       lines: [],
     },
@@ -169,6 +171,7 @@ const sampleRfq: RfqDetails = {
     },
   ],
   purchaseOrderId: "po-123",
+  sourcePurchaseRequestId: "pr-1",
 };
 
 describe("RfqDetail", () => {

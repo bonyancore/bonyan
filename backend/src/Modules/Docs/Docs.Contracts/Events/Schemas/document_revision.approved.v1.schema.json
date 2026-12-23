@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DocumentRevisionApprovedV1",
+  "type": "object",
+  "properties": {
+    "documentId": { "type": "string", "format": "uuid" },
+    "projectId": { "type": "string", "format": "uuid" },
+    "revisionId": { "type": "string", "format": "uuid" },
+    "revisionNo": { "type": "integer", "minimum": 1 },
+    "revisionLabel": { "type": "string", "minLength": 1 },
+    "fileId": { "type": "string", "format": "uuid" },
+    "documentTypeCode": { "type": "string", "minLength": 1 },
+    "decisionCode": { "type": "string", "enum": ["A", "B"] },
+    "status": { "type": "string", "enum": ["approved", "approved_with_comments"] },
+    "decidedBy": { "type": "string", "format": "uuid" },
+    "decidedAt": { "type": "string", "format": "date-time" }
+  },
+  "required": ["documentId", "projectId", "revisionId", "revisionNo", "revisionLabel", "fileId",
+    "documentTypeCode", "decisionCode", "status", "decidedBy", "decidedAt"],
+  "additionalProperties": false
+}

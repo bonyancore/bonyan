@@ -34,4 +34,11 @@ public static class ContractsPermissions
     public const string RetentionView = "contracts.retention.view";
     public const string RetentionRequestRelease = "contracts.retention.request_release";
     public const string RetentionApproveRelease = "contracts.retention.approve_release";
+
+    public const string GuaranteeView = "contracts.guarantee.view";
+    public const string GuaranteeManage = "contracts.guarantee.manage";
+
+    public const string VariationView = "contracts.variation.view";
+    public const string VariationManage = "contracts.variation.manage";
+    public const string VariationApprove = "contracts.variation.approve";
 }

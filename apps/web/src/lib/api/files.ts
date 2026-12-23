@@ -1,4 +1,6 @@
+import { apiUpload } from "./client";
 import { openapiRequest } from "./openapi";
+import type { components } from "@contracts/openapi/v1";
 
 export interface CreateUploadResponse {
   fileId: string;
@@ -40,28 +42,48 @@ export async function uploadPlatformFile(
       projectId: options.projectId ?? null,
       entityType: options.entityType ?? null,
       entityId: options.entityId ?? null,
-      visibility: "project",
+      visibility: "internal",
     },
   });
 
   const session = created.data as unknown as CreateUploadResponse;
-  const uploadRes = await fetch(session.uploadUrl, {
-    method: "PUT",
-    headers: {
+  if (session.uploadUrl.startsWith("memory://")) {
+    await apiUpload(`/api/v1/platform/files/uploads/${session.fileId}/content`, file, {
       "Content-Type": file.type || "application/octet-stream",
-      ...(session.requiredHeaders ?? {}),
-    },
-    body: file,
-  });
+    });
+  } else {
+    const uploadRes = await fetch(session.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+        ...(session.requiredHeaders ?? {}),
+      },
+      body: file,
+    });
 
-  if (!uploadRes.ok) {
-    throw new Error(`Upload failed with status ${uploadRes.status}`);
+    if (!uploadRes.ok) {
+      throw new Error(`Upload failed with status ${uploadRes.status}`);
+    }
   }
 
   const completed = await openapiRequest("/api/v1/platform/files/{id}/complete", "post", {
     pathParams: { id: session.fileId },
   });
   return completed.data as unknown as CompleteUploadResponse;
+}
+
+export type FileMetadataDto = components["schemas"]["FileMetadataDto"];
+
+export async function listFilesByEntity(
+  entityType: string,
+  entityId: string,
+  signal?: AbortSignal,
+): Promise<FileMetadataDto[]> {
+  const res = await openapiRequest("/api/v1/platform/files/by-entity", "get", {
+    query: { entityType, entityId },
+    signal,
+  });
+  return (res.data as unknown as FileMetadataDto[]) ?? [];
 }
 
 export async function getFileDownloadUrl(fileId: string): Promise<FileDownloadResponse> {

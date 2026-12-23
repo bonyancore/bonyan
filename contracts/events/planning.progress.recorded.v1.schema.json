@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProgressRecordedV1",
+  "type": "object",
+  "properties": {
+    "progressRecordId": {"type": "string", "format": "uuid"},
+    "version": {"type": "integer"},
+    "workPackageId": {"type": "string", "format": "uuid"},
+    "activityId": {"type": "string", "format": "uuid"},
+    "zoneId": {"type": ["string", "null"], "format": "uuid"},
+    "entryDate": {"type": "string", "format": "date"},
+    "method": {"type": "string"},
+    "quantityDone": {"type": ["number", "null"]},
+    "cumulativeQuantity": {"type": ["number", "null"]},
+    "unitCode": {"type": ["string", "null"]},
+    "reportedPct": {"type": "number"},
+    "enteredBy": {"type": "string", "format": "uuid"},
+    "supersedesProgressRecordId": {"type": ["string", "null"], "format": "uuid"},
+    "correctionReason": {"type": ["string", "null"]}
+  },
+  "required": ["progressRecordId", "version", "workPackageId", "activityId", "zoneId", "entryDate", "method", "quantityDone", "cumulativeQuantity", "unitCode", "reportedPct", "enteredBy", "supersedesProgressRecordId", "correctionReason"],
+  "additionalProperties": false
+}

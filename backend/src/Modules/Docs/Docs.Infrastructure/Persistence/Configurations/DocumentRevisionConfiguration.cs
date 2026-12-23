@@ -24,7 +24,6 @@ internal sealed class DocumentRevisionConfiguration : IEntityTypeConfiguration<D
         b.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").IsRequired();
         b.Property(x => x.UpdatedAt).HasColumnType("timestamp with time zone").IsRequired();
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
-        b.HasAlternateKey(x => new { x.TenantId, x.Id });
         b.HasIndex(x => new { x.TenantId, x.DocumentId, x.RevisionNo }).IsUnique()
             .HasDatabaseName("ux_document_revisions_number");
         b.HasIndex(x => new { x.TenantId, x.DocumentId, x.RevisionLabel }).IsUnique()

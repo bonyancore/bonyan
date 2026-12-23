@@ -47,6 +47,8 @@ public sealed record CreatePurchaseOrderAmendmentRequest(string ChangeReason);
 
 public sealed record CancelPurchaseOrderRequest(string Reason);
 
+public sealed record ShortClosePurchaseOrderRequest(string Reason);
+
 public sealed record PurchaseOrderLineDetails(
     Guid Id,
     int LineNo,

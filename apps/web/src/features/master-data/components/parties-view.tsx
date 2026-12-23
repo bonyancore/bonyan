@@ -164,6 +164,7 @@ export function PartiesView() {
         }
       />
 
+      <InfoBanner tone="info">{t("unsupportedNote")}</InfoBanner>
       <div className="space-y-4">
         {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
 

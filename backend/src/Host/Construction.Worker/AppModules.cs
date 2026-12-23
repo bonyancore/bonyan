@@ -12,6 +12,8 @@ using Construction.Procurement;
 using Construction.Planning;
 using Construction.Reporting;
 using Construction.Docs;
+using Construction.Contracts.Module;
+using Construction.Closeout;
 using Construction.Worker.Integration;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +36,8 @@ internal static class AppModules
         services.AddModule<CashModule>(config);
         services.AddModule<ReportingModule>(config);
         services.AddModule<DocsModule>(config);
+        services.AddModule<ContractsModule>(config);
+        services.AddModule<CloseoutModule>(config);
 
         var modules = PlatformInfrastructureRegistration.BindModuleOptions(config);
         if (modules.Platform)

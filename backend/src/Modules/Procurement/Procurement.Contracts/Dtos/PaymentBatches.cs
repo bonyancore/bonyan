@@ -27,6 +27,7 @@ public sealed record PaymentBatchBankFile(string FileName, string Content);
 
 public sealed record PaymentAllocationDetails(
     Guid InvoiceId,
+    Guid? PurchaseOrderId,
     decimal CashAmount,
     decimal PaidExVatAmount,
     decimal SettledFraction,

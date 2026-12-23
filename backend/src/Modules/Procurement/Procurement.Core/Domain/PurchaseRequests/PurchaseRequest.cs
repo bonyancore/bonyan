@@ -76,6 +76,27 @@ public sealed class PurchaseRequest : ITenantScopedEntity, IAuditableEntity, ICo
         _items.Add(item);
     }
 
+    public void UpdateDraftContent(string currency, string? priority, string? notes)
+    {
+        EnsureStatus(PurchaseRequestStatus.Draft);
+        if (currency is not { Length: 3 } || !currency.All(char.IsAsciiLetter))
+            throw new DomainRuleViolation("procurement.purchase_request_currency_invalid");
+
+        var normalizedPriority = (priority?.Trim().ToLowerInvariant() ?? "normal");
+        if (normalizedPriority is not ("normal" or "urgent"))
+            throw new DomainRuleViolation("procurement.purchase_request_priority_invalid");
+
+        Currency = currency.ToUpperInvariant();
+        Priority = normalizedPriority;
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+    }
+
+    public void ClearItems()
+    {
+        EnsureStatus(PurchaseRequestStatus.Draft);
+        _items.Clear();
+    }
+
     public static PurchaseRequest CreateManual(Guid id, TenantId tenantId, Guid projectId,
         string prNumber, Guid requestedBy, string currency, string? priority = null, string? notes = null)
     {

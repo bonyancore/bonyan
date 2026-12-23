@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { getPurchaseOrder } from "@/features/purchase-orders/api";
+import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -46,8 +48,10 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
   const [reasonTarget, setReasonTarget] = useState<{ payment: PaymentSummary; action: "fail" | "reverse" } | null>(null);
   const [reason, setReason] = useState("");
 
-  const invalidate = () =>
+  const invalidate = () => {
     qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "payment-batch", batchId) });
+    qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "supplier-invoices") });
+  };
 
   const executeMutation = useMutation({
     mutationFn: () =>
@@ -82,6 +86,16 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
+  const payments = data?.payments ?? [];
+  const firstPoId = payments.flatMap((p) => p.allocations).find((a) => a.purchaseOrderId)?.purchaseOrderId ?? null;
+  const firstInvoiceId = payments.flatMap((p) => p.allocations).find((a) => a.invoiceId)?.invoiceId ?? null;
+  const poQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "payment-po", firstPoId ?? ""),
+    queryFn: ({ signal }) => getPurchaseOrder(firstPoId!, signal),
+    enabled: Boolean(tenantId && firstPoId),
+    staleTime: 30 * 1000,
+  });
+
   if (!canView) return null;
   if (isLoading) {
     return (
@@ -108,16 +122,73 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
   }
   if (!data) return <EmptyState title={t("noData")} />;
 
-  const payments = data.payments ?? [];
-
   return (
     <div className="space-y-4">
+      <ProcurementJourney
+        stages={[
+          {
+            key: "purchase-request",
+            label: "Purchase request",
+            href: poQuery.data?.data?.sourcePurchaseRequestId
+              ? `/procurement/purchase-requests/${poQuery.data.data.sourcePurchaseRequestId}`
+              : null,
+            recordLabel: poQuery.data?.data?.sourcePurchaseRequestId?.slice(0, 8) ?? null,
+            status: poQuery.data?.data?.sourcePurchaseRequestId ? "completed" : "not_created",
+          },
+          {
+            key: "rfq",
+            label: "RFQ",
+            href: poQuery.data?.data?.sourceRfqId ? `/procurement/rfqs/${poQuery.data.data.sourceRfqId}` : null,
+            recordLabel: poQuery.data?.data?.sourceRfqId?.slice(0, 8) ?? null,
+            status: poQuery.data?.data?.sourceRfqId ? "completed" : "not_created",
+          },
+          {
+            key: "purchase-order",
+            label: "Purchase order",
+            href: firstPoId ? `/procurement/purchase-orders/${firstPoId}` : null,
+            recordLabel: firstPoId?.slice(0, 8) ?? null,
+            status: firstPoId ? "completed" : "not_created",
+          },
+          {
+            key: "goods-receipt",
+            label: "Goods receipt",
+            status: "not_created",
+          },
+          {
+            key: "supplier-invoice",
+            label: "Supplier invoice",
+            href: firstInvoiceId ? `/procurement/supplier-invoices/${firstInvoiceId}` : null,
+            recordLabel: firstInvoiceId?.slice(0, 8) ?? null,
+            status: firstInvoiceId ? "completed" : "not_created",
+          },
+          {
+            key: "payment",
+            label: "Payment",
+            href: `/procurement/payment-batches/${batchId}`,
+            recordLabel: data.batchNumber,
+            status:
+              data.status === "executed" ? "completed" : data.status === "cancelled" ? "blocked" : "in_progress",
+          },
+        ]}
+      />
       {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
-      <Card className="p-4">
+      <Card className="space-y-2 p-4">
         <p className="text-ui font-medium text-foreground">{data.batchNumber}</p>
         <p className="text-caption text-muted-foreground">
           {data.status} · {data.currency} {data.totalAmount}
         </p>
+        {data.approvalInstanceId ? (
+          <Link
+            href={`/system/approvals/instances/${data.approvalInstanceId}`}
+            className="text-caption font-medium text-primary underline-offset-2 hover:underline"
+          >
+            {t("viewApproval")}
+          </Link>
+        ) : null}
+        {data.submittedAt ? <p className="text-caption text-muted-foreground">{t("submittedAt")}: {new Date(data.submittedAt).toLocaleString()}</p> : null}
+        {data.approvedAt ? <p className="text-caption text-muted-foreground">{t("approvedAt")}: {new Date(data.approvedAt).toLocaleString()}</p> : null}
+        {data.releasedAt ? <p className="text-caption text-muted-foreground">{t("releasedAt")}: {new Date(data.releasedAt).toLocaleString()}</p> : null}
+        {data.cancelReason ? <p className="text-caption text-danger">{data.cancelReason}</p> : null}
       </Card>
       {payments.length === 0 ? (
         <EmptyState title={t("noPayments")} />
@@ -133,6 +204,12 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
                   <p className="text-caption text-muted-foreground">
                     {p.status} · {p.currency} {p.amount}
                   </p>
+                  {p.scheduledDate ? <p className="text-caption text-muted-foreground">{t("scheduledDate")}: {p.scheduledDate}</p> : null}
+                  {p.bankName || p.maskedIban ? <p className="text-caption text-muted-foreground">{[p.bankName, p.accountName, p.maskedIban].filter(Boolean).join(" · ")}</p> : null}
+                  {p.bankReference ? <p className="text-caption text-muted-foreground">{t("bankReference")}: {p.bankReference}</p> : null}
+                  {p.executedDate ? <p className="text-caption text-muted-foreground">{t("executedDate")}: {p.executedDate}</p> : null}
+                  {p.failureReason ? <p className="text-caption text-danger">{p.failureReason}</p> : null}
+                  {p.reversalReason ? <p className="text-caption text-danger">{p.reversalReason}</p> : null}
                 </div>
                 <div className="flex shrink-0 gap-2">
                   {canExecute && p.status === "Released" ? (
@@ -160,9 +237,22 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
                         href={`/procurement/supplier-invoices/${a.invoiceId}`}
                         className="text-primary underline-offset-2 hover:underline"
                       >
-                        {a.invoiceId.slice(0, 8)}
-                      </Link>{" "}
-                      · {a.cashAmount}
+                        {t("invoiceShort")} {a.invoiceId.slice(0, 8)}
+                      </Link>
+                      {a.purchaseOrderId ? (
+                        <>
+                          {" · "}
+                          <Link
+                            href={`/procurement/purchase-orders/${a.purchaseOrderId}`}
+                            className="text-primary underline-offset-2 hover:underline"
+                          >
+                            {t("poShort")} {a.purchaseOrderId.slice(0, 8)}
+                          </Link>
+                        </>
+                      ) : null}
+                      {" · "}{a.cashAmount}
+                      {a.paidExVatAmount ? ` · ex-VAT ${a.paidExVatAmount}` : ""}
+                      {a.settledFraction ? ` · ${(a.settledFraction * 100).toFixed(0)}%` : ""}
                     </li>
                   ))}
                 </ul>

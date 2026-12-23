@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/api/client";
 import { openapiRequest } from "@/lib/api/openapi";
+import type { ResponseFor } from "@/lib/api/openapi";
 
 export interface KpiTrends {
   projectId: string;
@@ -42,6 +43,13 @@ export interface ReportingException {
   rowVersion: number;
   resolvedAt: string | null;
   resolvedReason: string | null;
+  acknowledgedBy?: string | null;
+  acknowledgedAt?: string | null;
+  dismissedBy?: string | null;
+  dismissedReason?: string | null;
+  ownerId?: string | null;
+  explanation?: string | null;
+  dueAt?: string | null;
 }
 
 export async function listReportingExceptions(
@@ -115,6 +123,12 @@ export interface ProjectDashboard {
     eac: number | null;
     overrun: number | null;
   } | null;
+  procurementPipeline?: {
+    requested: number;
+    ordered: number;
+    delivered: number;
+    invoiced: number;
+  } | null;
 }
 
 export interface TradeScorecardRow {
@@ -164,6 +178,29 @@ export interface ReportingExceptionSummary {
   severity: string;
   category: string;
   count: number;
+}
+
+export type CompanyPortfolio = ResponseFor<"/api/v1/company/portfolio", "get">;
+
+export async function getCompanyPortfolio(
+  params?: {
+    period?: string;
+    from?: string;
+    to?: string;
+    projectStatus?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+    sortBy?: string;
+    sortDirection?: string;
+  },
+  signal?: AbortSignal,
+): Promise<CompanyPortfolio> {
+  const res = await openapiRequest("/api/v1/company/portfolio", "get", {
+    query: params,
+    signal,
+  });
+  return res.data as unknown as CompanyPortfolio;
 }
 
 export async function getReportingExceptionSummary(

@@ -10,7 +10,7 @@ public sealed class PurchaseOrderConfiguration : IEntityTypeConfiguration<Purcha
     {
         builder.ToTable("purchase_orders", ProcurementDbContext.Schema, table =>
         {
-            table.HasCheckConstraint("ck_purchase_orders_status", "status IN ('draft', 'pending_approval', 'approved', 'issued', 'cancelled', 'closed')");
+            table.HasCheckConstraint("ck_purchase_orders_status", "status IN ('draft', 'pending_approval', 'approved', 'issued', 'acknowledged', 'partly_received', 'received', 'invoiced', 'paid', 'cancelled', 'closed')");
             table.HasCheckConstraint("ck_purchase_orders_origin", "origin IN ('manual', 'purchase_request', 'rfq_award')");
         });
         builder.HasKey(order => new { order.TenantId, order.Id }).HasName("pk_purchase_orders");

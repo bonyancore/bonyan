@@ -54,6 +54,11 @@ public static class PlanningErrorCodes
     public const string DependencyInvalidInput = "planning.dependency_invalid_input";
     public const string SummaryChildrenInvalid = "planning.summary_children_invalid";
     public const string SummaryChildrenRequired = "planning.summary_children_required";
+    public const string BackwardReasonRequired = "planning.backward_reason_required";
+    public const string ProgressPhotoRequired = "planning.progress_photo_required";
+    public const string ProgressPhotoInvalid = "planning.progress_photo_invalid";
+    public const string ProgressSnapshotInvalid = "planning.progress_snapshot_invalid";
+    public const string SettingsPhotoThresholdInvalid = "planning.settings_photo_threshold_invalid";
 
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
@@ -110,6 +115,11 @@ public static class PlanningErrorCodes
             [DependencyInvalidInput] = ("The dependency references an invalid activity or type.", "العلاقة تشير إلى نشاط أو نوع غير صالح."),
             [SummaryChildrenInvalid] = ("The summary activity hierarchy is invalid.", "تدرج النشاط التجميعي غير صالح."),
             [SummaryChildrenRequired] = ("A summary activity must have at least one child.", "النشاط التجميعي لازم يكون له نشاط فرعي واحد على الأقل."),
+            [BackwardReasonRequired] = ("A reason is required when progress goes backward.", "السبب مطلوب عندما يقل التقدم عن القيمة السابقة."),
+            [ProgressPhotoRequired] = ("A photo is required for this progress increase.", "مطلوب صورة لهذه الزيادة في التقدم."),
+            [ProgressPhotoInvalid] = ("The photo reference is invalid or not available.", "مرجع الصورة غير صالح أو غير متاح."),
+            [ProgressSnapshotInvalid] = ("The progress snapshot values are invalid.", "بيانات لقطة التقدم غير صالحة."),
+            [SettingsPhotoThresholdInvalid] = ("The photo threshold must be between 0 and 100.", "حد الصور يجب أن يكون بين 0 و100."),
             ["planning.daily_report_invalid"] = ("The daily report values are invalid.", "بيانات التقرير اليومي غير صالحة."),
             ["planning.daily_report_not_found"] = ("The daily report was not found.", "التقرير اليومي غير موجود."),
             ["planning.daily_report_exists"] = ("A daily report already exists for this project and date.", "يوجد تقرير يومي لهذا المشروع والتاريخ بالفعل."),
@@ -126,6 +136,8 @@ public static class PlanningErrorCodes
             ["planning.progress_rollup_invalid"] = ("The progress roll-up inputs are invalid.", "بيانات تجميع التقدم غير صالحة."),
             ["planning.mixed_units_weight"] = ("Activities weighted by quantity must have the same unit.", "الأنشطة الموزونة بالكمية لازم تكون بنفس الوحدة."),
             ["planning.entry_not_verifiable"] = ("The progress entry cannot be verified in its current state.", "لا يمكن التحقق من تسجيل التقدم في حالته الحالية."),
+            ["planning.progress_entry_superseded"] = ("The progress entry was already replaced by a correction.", "تم استبدال تسجيل التقدم بالفعل بتصحيح."),
+            ["planning.schedule_import_invalid"] = ("The schedule CSV is invalid. Check the headers, dates and references.", "ملف CSV للجدول الزمني غير صالح. تحقق من العناوين والتواريخ والمراجع."),
             ["planning.self_verify_not_allowed"] = ("The author cannot verify their own entry.", "لا يمكن لصاحب التسجيل التحقق من تسجيله."),
             ["planning.stage_weights_invalid"] = ("Stage weights or values are invalid.", "أوزان المراحل أو قيمها غير صالحة."),
             ["planning.stage_configuration_frozen"] = ("Stages cannot change after progress has been recorded.", "لا يمكن تغيير المراحل بعد تسجيل التقدم."),
@@ -137,7 +149,11 @@ public static class PlanningErrorCodes
             ["planning.site_request_line_invalid"] = ("A site request line is invalid.", "أحد بنود طلب الموقع غير صالح."),
             ["planning.site_request_wrong_state"] = ("The request action is not allowed in its current state.", "إجراء الطلب غير مسموح في حالته الحالية."),
             ["planning.site_request_self_confirm"] = ("The requester cannot confirm their own request.", "لا يمكن لصاحب الطلب تأكيد طلبه."),
-            ["planning.site_request_all_lines_rejected"] = ("A confirmation must retain at least one positive line.", "يجب أن يتضمن التأكيد بنداً واحداً بكميّة موجبة على الأقل.")
+            ["planning.site_request_all_lines_rejected"] = ("A confirmation must retain at least one positive line.", "يجب أن يتضمن التأكيد بنداً واحداً بكميّة موجبة على الأقل."),
+            ["planning.site_request_over_budget_ack_required"] = ("The request exceeds the available budget and requires acknowledgement.", "الطلب يتجاوز الميزانية المتاحة ويتطلب إقراراً."),
+            ["planning.settings_invalid"] = ("The planning settings are invalid.", "إعدادات التخطيط غير صالحة."),
+            ["planning.settings_time_zone_invalid"] = ("The time zone is not recognized.", "المنطقة الزمنية غير معروفة."),
+            ["planning.settings_lock_hour_invalid"] = ("The lock hour must be between 0 and 23.", "ساعة القفل يجب أن تكون بين 0 و23.")
         };
 
     public static string English(string code) => Messages.TryGetValue(code, out var message) ? message.En : code;

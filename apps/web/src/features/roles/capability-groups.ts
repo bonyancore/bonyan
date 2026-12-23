@@ -51,7 +51,7 @@ export function classifyPermissionGroup(
 
   if (
     mod === "site" ||
-    mod === "quality" ||
+    mod === "docs" ||
     mod === "core" ||
     res === "task" ||
     res === "project" ||

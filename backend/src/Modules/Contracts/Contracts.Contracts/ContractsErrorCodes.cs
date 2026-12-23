@@ -71,6 +71,11 @@ public static class ContractsErrorCodes
     public const string RetentionReleaseNotFound = "contracts.retention_release_not_found";
     public const string RetentionRuleInvalid = "contracts.retention_rule_invalid";
 
+    public const string GuaranteeNotFound = "contracts.guarantee_not_found";
+    public const string GuaranteeDatesInvalid = "contracts.guarantee_dates_invalid";
+    public const string RenewalMustExtend = "contracts.renewal_must_extend";
+    public const string GuaranteeReleaseFileRequired = "contracts.guarantee_release_file_required";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>(StringComparer.Ordinal)
         {
@@ -132,7 +137,11 @@ public static class ContractsErrorCodes
             [ReleaseStageTaken] = ("An active or completed retention release already exists for this stage.", "يوجد طلب إفراج عن المحتجز لهذه المرحلة بالفعل."),
             [ReleaseNotApproved] = ("Retention release is not approved.", "الإفراج غير معتمد."),
             [RetentionReleaseNotFound] = ("Retention release was not found.", "طلب الإفراج عن المحتجز غير موجود."),
-            [RetentionRuleInvalid] = ("Retention release rule configuration is invalid.", "إعدادات قاعدة الإفراج عن المحتجز غير صالحة.")
+            [RetentionRuleInvalid] = ("Retention release rule configuration is invalid.", "إعدادات قاعدة الإفراج عن المحتجز غير صالحة."),
+            [GuaranteeNotFound] = ("Contract guarantee was not found.", "خطاب الضمان غير موجود."),
+            [GuaranteeDatesInvalid] = ("Guarantee expiry date must be later than issue date.", "تاريخ انتهاء خطاب الضمان يجب أن يكون بعد تاريخ الإصدار."),
+            [RenewalMustExtend] = ("Renewal expiry date must be later than the current guarantee expiry date.", "تاريخ انتهاء التجديد يجب أن يكون بعد تاريخ الانتهاء الحالي."),
+            [GuaranteeReleaseFileRequired] = ("Client release letter file is required to release a guarantee.", "ملف خطاب الإفراج من العميل مطلوب للإفراج عن خطاب الضمان.")
         };
 
     public static string English(string code) =>

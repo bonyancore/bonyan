@@ -91,6 +91,18 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
 
   const activeProjectId = activeProject?.id ?? null;
 
+  // Clear a stale/invalid stored selection once the project list has loaded.
+  // The in-memory selection is derived via activeProject below, so we only
+  // need to reconcile the persisted value here (no state update in the effect).
+  useEffect(() => {
+    if (isLoading || projects.length === 0) {
+      return;
+    }
+    if (selectedId && !projects.some((p) => p.id === selectedId)) {
+      writeStoredProjectId(projects[0]?.id ?? null);
+    }
+  }, [isLoading, projects, selectedId]);
+
   const setActiveProjectId = useCallback((id: string | null) => {
     setSelectedId(id);
     writeStoredProjectId(id);

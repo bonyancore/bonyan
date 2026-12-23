@@ -122,11 +122,20 @@ public sealed class SiteRequest : ITenantScopedEntity, IAuditableEntity, IConcur
 
     public void Cancel(Guid actorId, string reason)
     {
-        if (actorId != RequestedBy || Status is not ("draft" or "submitted" or "returned"))
+        if (actorId != RequestedBy || Status is not ("draft" or "submitted" or "returned" or "confirmed"))
             throw new DomainRuleViolation("planning.site_request_wrong_state");
         if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 4000) throw new DomainRuleViolation("planning.reason_required");
         DecisionNote = reason.Trim();
         Status = "cancelled";
+    }
+
+    public void Complete(Guid actorId)
+    {
+        if (Status != "confirmed")
+            throw new DomainRuleViolation("planning.site_request_wrong_state");
+        if (actorId == Guid.Empty)
+            throw new DomainRuleViolation("planning.site_request_wrong_state");
+        Status = "completed";
     }
 }
 

@@ -73,6 +73,7 @@ public sealed class ProcurementModule : IModule
         app.MapPaymentBatchEndpoints();
         app.MapSupplierEndpoints();
         app.MapGoodsReceiptEndpoints();
+        app.MapReturnNoteEndpoints();
         app.MapSupplierInvoiceEndpoints();
     }
 }

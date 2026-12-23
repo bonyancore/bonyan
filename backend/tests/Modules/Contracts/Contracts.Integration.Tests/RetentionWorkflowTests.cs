@@ -3,6 +3,7 @@ using System.Globalization;
 using Construction.Contracts.Contracts;
 using Construction.Contracts.Contracts.Dtos;
 using Construction.Contracts.Contracts.Events;
+using Construction.Closeout.Contracts.Events;
 using Construction.Contracts.Core.Domain;
 using Construction.Contracts.Infrastructure.Consumers;
 using Construction.Contracts.Infrastructure.Persistence;
@@ -572,7 +573,8 @@ public sealed class RetentionWorkflowTests : IAsyncLifetime
             accessor,
             new AllowAllProjectVisibility(),
             new ContractsPlatformGateway(series, allocator, approvals),
-            timeProvider);
+            timeProvider,
+            new NullRetentionReleaseReceivableQuery());
     }
 
     private async Task DispatchConsumerEventAsync<TEvent>(

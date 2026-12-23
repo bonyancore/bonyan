@@ -405,6 +405,8 @@ public sealed class SupplierInvoiceMatchedConsumerPostgresTests(CashPostgresFixt
         else
             services.AddScoped<IPayableRepository>(sp =>
                 new PayableRepository(sp.GetRequiredService<CashDbContext>()));
+        services.AddScoped<IReceivableRepository>(sp =>
+            new ReceivableRepository(sp.GetRequiredService<CashDbContext>()));
         services.AddScoped<IForecastDirtyTracker, ForecastDirtyTracker>();
         services.AddSingleton<IProcessedEventStore>(new DbProcessedEventStore(async ct =>
         {

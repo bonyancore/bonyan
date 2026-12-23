@@ -174,6 +174,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IZoneDirectory, ZoneDirectoryAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
         services.AddScoped<Construction.Core.Contracts.Queries.IProjectReportSource, Adapters.ProjectReportSource>();
+        services.AddScoped<Construction.Core.Contracts.Queries.ICompanyProjectSource, Adapters.CompanyProjectSource>();
         services.AddScoped<IUnitService, UnitService>();
         services.AddScoped<IBudgetReferenceReader, References.BudgetReferenceReader>();
         services.AddScoped<IUnitConverter, UnitConverterAdapter>();
@@ -270,6 +271,7 @@ public static class CoreInfrastructureRegistration
                 sp.GetRequiredService<ProjectReadinessEvaluator>(),
                 sp.GetRequiredService<ReferenceUsageChecker>());
         });
+        services.AddScoped<Construction.Platform.Contracts.Tasks.ITaskProjectLookup, CoreTaskProjectLookup>();
         services.AddScoped<Construction.Core.Contracts.Queries.IProjectDirectory, ProjectDirectoryAdapter>();
         services.AddScoped<Construction.Core.Contracts.Queries.ICoreCalendar, CoreCalendarAdapter>();
         services.AddScoped<IWorkPackageDirectory, WorkPackageDirectoryAdapter>();
@@ -298,6 +300,7 @@ public static class CoreInfrastructureRegistration
         services.AddScoped<IExchangeRateService>(sp => sp.GetRequiredService<ExchangeRateService>());
         services.AddScoped<IExchangeRateProvider>(sp => sp.GetRequiredService<ExchangeRateService>());
         services.AddScoped<IHolidayService, HolidayService>();
+        services.AddScoped<ICoreHousekeepingService, CoreHousekeepingService>();
 
         // Spec 02 §9 background jobs (PLT-E12)
         services.AddSingleton<IJob, Jobs.CoreReadinessRefreshJob>();
@@ -305,6 +308,7 @@ public static class CoreInfrastructureRegistration
         services.AddSingleton<IJob, Jobs.CoreDuplicateScanJob>();
         services.AddSingleton<IJob, Jobs.CoreFxStaleCheckJob>();
         services.AddSingleton<IJob, Jobs.CoreFiscalYearReminderJob>();
+        services.AddSingleton<IJob, Jobs.CoreSeedApplyJob>();
 
         return services;
     }

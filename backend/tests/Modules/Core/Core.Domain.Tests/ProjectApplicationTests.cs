@@ -62,8 +62,21 @@ public sealed class ProjectApplicationTests : IDisposable
         var client = Construction.Core.Core.Domain.Parties.Party.Create(
             p.ClientPartyId!.Value, _tenantId, "PTY-1", Construction.Core.Core.Domain.Parties.PartyKind.Company,
             normalizedName: "client", countryCode: "EG", requiresReview: false, nameEn: "Client");
-        client.CreatedAt = client.UpdatedAt = DateTime.UtcNow;
+        client.CreatedAt = client.UpdatedAt = _clock.Object.UtcNow.UtcDateTime;
         _db.Parties.Add(client);
+        if (!_db.FiscalYears.Any(y => y.YearLabel == 2027))
+        {
+            var fy = Construction.Core.Core.Domain.Settings.FiscalYear.Create(
+                Guid.NewGuid(), _tenantId, 2027, new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 31),
+                new DateOnly(2027, 2, 1));
+            fy.CreatedAt = fy.UpdatedAt = _clock.Object.UtcNow.UtcDateTime;
+            var fp = Construction.Core.Core.Domain.Settings.FiscalPeriod.Create(
+                Guid.NewGuid(), _tenantId, fy.Id, 1, new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 31),
+                "الفترة 1", "Period 1");
+            fp.CreatedAt = fp.UpdatedAt = _clock.Object.UtcNow.UtcDateTime;
+            _db.FiscalYears.Add(fy);
+            _db.FiscalPeriods.Add(fp);
+        }
         await _db.SaveChangesAsync();
     }
 
@@ -93,7 +106,7 @@ public sealed class ProjectApplicationTests : IDisposable
         var wp = Construction.Core.Core.Domain.WorkPackages.WorkPackage.Create(
             Guid.NewGuid(), _tenantId, p.Id, p.Status, Guid.NewGuid(), $"{p.Code}-WP-001", "بند", "Item",
             Construction.Core.Core.Domain.WorkPackages.ProgressMethod.Quantity, isTimeRelated: false);
-        wp.CreatedAt = wp.UpdatedAt = DateTime.UtcNow;
+        wp.CreatedAt = wp.UpdatedAt = _clock.Object.UtcNow.UtcDateTime;
         _db.WorkPackages.Add(wp);
         await _db.SaveChangesAsync();
     }
@@ -227,7 +240,7 @@ public sealed class ProjectApplicationTests : IDisposable
             Guid.NewGuid(), _tenantId, "PRJ-F", "من مناقصة", ProjectType.Commercial, "EGP", Guid.NewGuid(),
             clientPartyId: Guid.NewGuid(),
             plannedStartDate: new DateOnly(2027, 1, 1), plannedEndDate: new DateOnly(2027, 6, 1));
-        draft.CreatedAt = draft.UpdatedAt = DateTime.UtcNow;
+        draft.CreatedAt = draft.UpdatedAt = _clock.Object.UtcNow.UtcDateTime;
         _db.Projects.Add(draft);
         await _db.SaveChangesAsync();
 

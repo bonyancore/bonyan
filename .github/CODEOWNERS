@@ -12,6 +12,7 @@
 /backend/src/Modules/Cost/                   @D2
 /backend/src/Modules/Cash/                   @D2
 /backend/src/Modules/Contracts/              @D1
+/backend/src/Modules/Closeout/               @D1
 /backend/src/Integrations/                   @architect
 /backend/services/intelligence/              @ai-engineer-or-architect
 **/*.Contracts/                              @architect

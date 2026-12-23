@@ -172,6 +172,34 @@ function parseRetryAfter(headerValue: string | null): number | undefined {
   return undefined;
 }
 
+export async function apiUpload(
+  path: string,
+  file: Blob,
+  headers?: HeadersInit,
+): Promise<void> {
+  const requestHeaders = new Headers(headers);
+  requestHeaders.set("X-Request-Id", generateRequestId());
+  if (!requestHeaders.has("Content-Type") && file.type) {
+    requestHeaders.set("Content-Type", file.type);
+  }
+  const token = await getAccessToken();
+  if (token) {
+    requestHeaders.set("Authorization", `Bearer ${token}`);
+  }
+
+  const res = await fetchWithTimeout(
+    resolveRequestUrl(getApiBaseUrl(), path),
+    { method: "PUT", headers: requestHeaders, body: file },
+    DEFAULT_TIMEOUT_MS,
+  );
+
+  if (!res.ok) {
+    const error = new ApiError(res.status, await parseProblem(res), parseRetryAfter(res.headers.get("Retry-After")));
+    onProblemHandler?.(error);
+    throw error;
+  }
+}
+
 async function parseProblem(res: Response): Promise<ProblemDetails> {
   const contentType = res.headers.get("content-type") ?? "";
   if (

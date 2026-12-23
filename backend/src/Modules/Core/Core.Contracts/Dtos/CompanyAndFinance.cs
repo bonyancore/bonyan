@@ -216,3 +216,16 @@ public sealed record UpdateHolidayRequest(
     string? Kind = null,
     string? NameAr = null,
     string? NameEn = null);
+
+public sealed record CoreLookupCurrencyDto(string Code, string NameAr, string NameEn, int Decimals);
+
+public sealed record CoreLookupUnitDto(string Code, string NameAr, string NameEn, string Dimension);
+
+public sealed record CoreLookupTaxCodeDto(Guid Id, string Code, string NameAr, string NameEn, string TaxType);
+
+public sealed record CoreLookupsDto(
+    IReadOnlyList<CoreLookupCurrencyDto> Currencies,
+    IReadOnlyList<CoreLookupUnitDto> Units,
+    IReadOnlyList<CoreLookupTaxCodeDto> TaxCodes,
+    IReadOnlyList<string> PartyKinds,
+    IReadOnlyList<string> ProjectTypes);

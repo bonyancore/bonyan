@@ -12,6 +12,7 @@ public sealed class Rfq : ITenantScopedEntity, IAuditableEntity, IConcurrencyVer
     public TenantId TenantId { get; set; }
     public string RfqNumber { get; private set; } = string.Empty;
     public Guid ProjectId { get; private set; }
+    public Guid? SourcePurchaseRequestId { get; private set; }
     public string Title { get; private set; } = string.Empty;
     public RfqStatus Status { get; private set; }
     public DateTimeOffset DeadlineAt { get; private set; }
@@ -47,7 +48,8 @@ public sealed class Rfq : ITenantScopedEntity, IAuditableEntity, IConcurrencyVer
         string? instructions,
         Guid actorId,
         DateTimeOffset now,
-        IEnumerable<RfqLineInput> lines)
+        IEnumerable<RfqLineInput> lines,
+        Guid? sourcePurchaseRequestId = null)
     {
         if (id == Guid.Empty || tenantId.Value == Guid.Empty || projectId == Guid.Empty || actorId == Guid.Empty)
             throw new DomainRuleViolation("procurement.rfq_identity_invalid", "RFQ identity, tenant, project and actor are required.");
@@ -66,6 +68,7 @@ public sealed class Rfq : ITenantScopedEntity, IAuditableEntity, IConcurrencyVer
             TenantId = tenantId,
             RfqNumber = rfqNumber.Trim(),
             ProjectId = projectId,
+            SourcePurchaseRequestId = sourcePurchaseRequestId,
             Title = title.Trim(),
             Status = RfqStatus.Draft,
             DeadlineAt = deadlineAt,

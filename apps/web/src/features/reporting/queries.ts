@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
-import { getProjectDashboard, getProjectKpiTrends, getTradeScorecard, getReportingExceptionSummary } from "./api";
+import { getProjectDashboard, getProjectKpiTrends, getTradeScorecard, getReportingExceptionSummary, getCompanyPortfolio } from "./api";
 
 export function useProjectDashboard(projectId: string | undefined) {
   const { user } = useAuth();
@@ -33,6 +33,16 @@ export function useProjectKpiTrends(projectId: string | undefined, weeks = 8) {
     enabled: Boolean(tenantId && projectId),
     retry: false,
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useCompanyPortfolio(params?: Parameters<typeof getCompanyPortfolio>[0]) {
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+  return useQuery({
+    queryKey: ["tenant", tenantId ?? "anonymous", "reporting", "company-portfolio", params ?? {}],
+    queryFn: ({ signal }) => getCompanyPortfolio(params, signal),
+    enabled: Boolean(tenantId),
   });
 }
 

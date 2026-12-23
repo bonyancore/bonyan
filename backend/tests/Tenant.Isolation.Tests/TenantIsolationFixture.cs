@@ -5,6 +5,7 @@ using Construction.Core.Infrastructure.Persistence;
 using Construction.Cost.Infrastructure.Persistence;
 using Construction.Docs.Infrastructure.Persistence;
 using Construction.Contracts.Infrastructure.Persistence;
+using Construction.Closeout.Infrastructure.Persistence;
 using Construction.Kernel;
 using Construction.Kernel.Identity;
 using Construction.Kernel.Tenancy;
@@ -68,7 +69,8 @@ public sealed class TenantIsolationFixture : IAsyncLifetime
         "procurement",
         "cost",
         "cash",
-        "contracts"
+        "contracts",
+        "closeout"
     ];
 
     private PostgreSqlContainer? _container;
@@ -542,6 +544,7 @@ public sealed class TenantIsolationFixture : IAsyncLifetime
         await MigrateAsync(new ReportingDbContext(Options<ReportingDbContext>(ReportingDbContext.Schema), tenant));
         await MigrateAsync(new DocsDbContext(Options<DocsDbContext>(DocsDbContext.Schema), tenant));
         await MigrateAsync(new ContractsDbContext(Options<ContractsDbContext>(ContractsDbContext.Schema), tenant));
+        await MigrateAsync(new CloseoutDbContext(Options<CloseoutDbContext>(CloseoutDbContext.Schema), tenant));
     }
 
     private static async Task MigrateAsync(DbContext context)

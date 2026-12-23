@@ -42,7 +42,17 @@ public sealed record WeeklyCashPosition(
     /// <summary>CSH-202: the receivable inflows that make up ExpectedInflows for this week.</summary>
     IReadOnlyList<ForecastInflowSource> InflowSources,
     /// <summary>CSH-202: machine-readable reasons when this week is in shortfall.</summary>
-    IReadOnlyList<string> DeficitReasons);
+    IReadOnlyList<string> DeficitReasons,
+    /// <summary>G6: the unpaid payables that make up ExpectedOutflows for this week.</summary>
+    IReadOnlyList<ForecastOutflowSource>? OutflowSources = null);
+
+/// <summary>One unpaid payable outflow shown in a forecast week.</summary>
+public sealed record ForecastOutflowSource(
+    Guid PayableId,
+    string SourceType,
+    Guid SourceId,
+    DateOnly DueDate,
+    decimal Amount);
 
 /// <summary>CSH-202: one receivable inflow source shown in a forecast week.</summary>
 public sealed record ForecastInflowSource(

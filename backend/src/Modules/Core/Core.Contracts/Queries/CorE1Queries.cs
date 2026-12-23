@@ -9,6 +9,13 @@ public interface ITaxCodeProvider
         string code,
         DateOnly onDate,
         CancellationToken ct = default);
+
+    Task<Result<decimal>> ComputeTaxAsync(
+        string taxCode,
+        decimal baseAmount,
+        string currencyCode,
+        DateOnly onDate,
+        CancellationToken ct = default);
 }
 
 public interface IFiscalCalendar

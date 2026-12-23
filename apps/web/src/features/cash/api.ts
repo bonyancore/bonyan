@@ -7,6 +7,7 @@ export interface Receivable {
   sourceType: string;
   sourceId: string;
   sourceVersion: number;
+  sourceParentId?: string | null;
   expectedDate: string;
   amountBase: number;
   currency: string;
@@ -48,12 +49,39 @@ export function listReceivables(params: { projectId?: string; receivedOnly?: boo
   });
 }
 
-export function markReceivableReceived(id: string, receivedDate: string, receivedAmountBase: number, signal?: AbortSignal) {
+export function markReceivableReceived(
+  id: string,
+  receivedDate: string,
+  receivedAmountBase: number,
+  notes?: string,
+  signal?: AbortSignal,
+) {
   return openapiRequest("/api/v1/cash/receivables/{id}/mark-received", "patch", {
     pathParams: { id },
-    body: { receivedDate, receivedAmountBase } as never,
+    body: { receivedDate, receivedAmountBase, notes } as never,
     signal,
   });
+}
+
+export interface ReceivableReceipt {
+  id: string;
+  receivableId: string;
+  receivedDate: string;
+  amountBase: number;
+  actorId: string;
+  notes: string | null;
+  occurredAt: string;
+}
+
+export async function listReceivableHistory(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ReceivableReceipt[]> {
+  const res = await apiRequest<ReceivableReceipt[]>(
+    `/api/v1/cash/receivables/${id}/history`,
+    { signal },
+  );
+  return res.data ?? [];
 }
 
 export interface ForecastInflowSource {
@@ -64,6 +92,14 @@ export interface ForecastInflowSource {
   probabilityPct: number;
   amount: number;
   expectedInflow: number;
+}
+
+export interface ForecastOutflowSource {
+  payableId: string;
+  sourceType: string;
+  sourceId: string;
+  dueDate: string;
+  amount: number;
 }
 
 export interface WeeklyCashPosition {
@@ -79,6 +115,7 @@ export interface WeeklyCashPosition {
   isConservativeShortfall: boolean;
   inflowSources: ForecastInflowSource[];
   deficitReasons: string[];
+  outflowSources?: ForecastOutflowSource[] | null;
 }
 
 export interface CashForecast {
@@ -89,6 +126,12 @@ export interface CashForecast {
   lowestBalance: number;
   deficitWeeks: number;
   generatedAt: string;
+  openingBalance?: number;
+  openingBalanceSource?: string;
+  warnings?: string[] | null;
+  conservativeMinBalance?: number;
+  conservativeFirstShortfallWeek?: string | null;
+  conservativeDeficitAmount?: number | null;
 }
 
 export function getCashForecast(params: { projectId: string; weeks?: number; floorAmount?: number; startWeek?: string }, signal?: AbortSignal): Promise<CashForecast> {

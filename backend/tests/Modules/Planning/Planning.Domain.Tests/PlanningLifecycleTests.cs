@@ -3,6 +3,7 @@ using Construction.Kernel.Tenancy;
 using Construction.Core.Contracts.Queries;
 using Construction.Planning.Core.Domain.DailyReports;
 using Construction.Planning.Core.Domain.Progress;
+using Construction.Planning.Core.Domain.Schedules;
 using Construction.Planning.Core.Domain.SiteRequests;
 using Construction.Planning.Core.Application.SiteRequests;
 using Xunit;
@@ -104,6 +105,94 @@ public sealed class PlanningLifecycleTests
         report.Review(Guid.NewGuid(), returned: true, "Please add detail");
         Assert.Equal("returned", report.Status);
         report.Edit(author, "rain", 0, true, "Site was flooded");
+    }
+
+    [Fact]
+    public void Progress_correction_supersedes_old_entry_and_requires_reason()
+    {
+        var author = Guid.NewGuid();
+        var old = ProgressEntry.CreateQuantity(Guid.NewGuid(), Tenant, Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), null, Today, Today, author, 20m, "m2", "m2", 100m, 0m, "PE-0001");
+        old.Verify(Guid.NewGuid(), 20m, 20m);
+        var replacement = ProgressEntry.CreateQuantity(Guid.NewGuid(), Tenant, old.ProjectId,
+            old.WorkPackageId, old.ActivityId, null, Today, Today, author, 18m, "m2", "m2", 100m, 0m,
+            "PE-0002", false, old.Id, "Wrong quantity");
+        old.Supersede(replacement.Id);
+        Assert.Equal("superseded", old.Status);
+        Assert.Equal(old.Id, replacement.SupersedesProgressRecordId);
+        Assert.Equal("Wrong quantity", replacement.Reason);
+        Assert.Throws<DomainRuleViolation>(() => old.Supersede(Guid.NewGuid()));
+        Assert.Throws<DomainRuleViolation>(() => ProgressEntry.CreateQuantity(Guid.NewGuid(), Tenant,
+            old.ProjectId, old.WorkPackageId, old.ActivityId, null, Today, Today, author, 18m, "m2", "m2",
+            100m, 0m, "PE-0003", false, old.Id, " "));
+    }
+
+    [Fact]
+    public void Daily_report_stores_structured_details_and_reopens_from_locked()
+    {
+        var author = Guid.NewGuid();
+        var report = DailyReport.Create(Guid.NewGuid(), Tenant, Guid.NewGuid(), Today, author, "DR-0002");
+        var activity = Guid.NewGuid();
+        report.Edit(author, "clear", 5, false, "Poured slab",
+            [new DailyReportEquipment("Concrete pump", 1, 6)],
+            [new DailyReportDelivery(null, "Ready-mix concrete", 30, "m3")],
+            [new DailyReportVisitor("Inspector", "Consultant", "Slab inspection", 1)],
+            [new DailyReportBlocker("Crane delayed", "medium")],
+            [new DailyReportQuantityLine(activity, 25, "m3")]);
+        Assert.Single(report.Equipment);
+        Assert.Equal(30m, Assert.Single(report.Deliveries).Quantity);
+        Assert.Single(report.Visitors);
+        Assert.Equal("medium", Assert.Single(report.Blockers).Severity);
+        Assert.Equal(25m, Assert.Single(report.QuantityLines).QuantityDone);
+        report.Submit(author, new DateTimeOffset(2026, 12, 5, 17, 0, 0, TimeSpan.Zero), TimeZoneInfo.Utc,
+            new TimeOnly(18, 0));
+        report.Review(Guid.NewGuid(), false, "Looks good");
+        report.Lock(new DateTimeOffset(2026, 12, 6, 10, 0, 0, TimeSpan.Zero));
+        Assert.Equal("locked", report.Status);
+        report.Reopen(Guid.NewGuid(), "Correct the delivery quantity");
+        Assert.Equal("returned", report.Status);
+        Assert.Null(report.LockedAt);
+        Assert.Throws<DomainRuleViolation>(() => report.Edit(Guid.NewGuid(), "clear", 1, false, null));
+    }
+
+    [Fact]
+    public void Daily_report_rejects_invalid_structured_details()
+    {
+        var author = Guid.NewGuid();
+        var report = DailyReport.Create(Guid.NewGuid(), Tenant, Guid.NewGuid(), Today, author, "DR-0003");
+        Assert.Throws<DomainRuleViolation>(() => report.Edit(author, "clear", 1, false, null,
+            deliveries: [new DailyReportDelivery(null, "Cement", 0, "bag")]));
+        Assert.Throws<DomainRuleViolation>(() => report.Edit(author, "clear", 1, false, null,
+            quantityLines: [new DailyReportQuantityLine(Guid.Empty, 5, "m3")]));
+        Assert.Throws<DomainRuleViolation>(() => report.Edit(author, "clear", 1, false, null,
+            blockers: [new DailyReportBlocker("Blocked", "critical")]));
+    }
+
+    [Fact]
+    public void Schedule_csv_parser_reads_quoted_fields_and_rejects_bad_rows()
+    {
+        var csv = "wbsCode,activityCode,name,type,durationDays,parentWbs,plannedQuantity,unitCode,plannedStart,plannedFinish\n" +
+                  "1,A1,General works,summary,0,,,,\n" +
+                  "1.1,A1.1,\"Excavation, phase 1\",task,5,1,100,m3,2026-12-05,2026-12-10\n";
+        var rows = Construction.Planning.Core.Application.Schedules.ScheduleCsvParser.Parse(csv);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal("Excavation, phase 1", rows[1].Name);
+        Assert.Equal(100m, rows[1].PlannedQuantity);
+        Assert.Equal(new DateOnly(2026, 12, 5), rows[1].PlannedStart);
+        var bad = "wbsCode,activityCode,name,type,durationDays\n1,A1,Task,unknown,1\n";
+        Assert.Throws<DomainRuleViolation>(() =>
+            Construction.Planning.Core.Application.Schedules.ScheduleCsvParser.Parse(bad));
+    }
+
+    [Fact]
+    public void Schedule_freeze_and_unfreeze_gate_edits()
+    {
+        var schedule = Schedule.Create(Guid.NewGuid(), Tenant, Guid.NewGuid(), "Main schedule", Today, Today);
+        schedule.Freeze();
+        Assert.Throws<DomainRuleViolation>(() => schedule.Rename("Renamed"));
+        schedule.Unfreeze();
+        schedule.Rename("Renamed");
+        Assert.Equal("Renamed", schedule.Name);
     }
 
     [Fact]

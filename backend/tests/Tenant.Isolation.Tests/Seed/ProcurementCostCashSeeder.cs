@@ -25,7 +25,14 @@ public sealed record ProcurementCostCashSeedResult(
     Guid SupplierInvoiceId,
     Guid PaymentBatchId,
     Guid ReceivableId,
-    Guid PayableId);
+    Guid PayableId,
+    Guid CashBankAccountId,
+    Guid ChequeId,
+    Guid CommitmentId,
+    Guid PaymentProposalId,
+    Guid PayrollPlanId,
+    Guid PlannedItemId,
+    Guid ReturnNoteId);
 
 public static class ProcurementCostCashSeeder
 {
@@ -109,6 +116,13 @@ public static class ProcurementCostCashSeeder
         var pbId = Guid.NewGuid();
         var recId = Guid.NewGuid();
         var payId = Guid.NewGuid();
+        var cashBankAccountId = Guid.NewGuid();
+        var chequeId = Guid.NewGuid();
+        var commitmentId = Guid.NewGuid();
+        var paymentProposalId = Guid.NewGuid();
+        var payrollPlanId = Guid.NewGuid();
+        var plannedItemId = Guid.NewGuid();
+        var returnNoteId = Guid.NewGuid();
 
         await using (var adminConn = await fixture.OpenAdminConnectionAsync(ct))
         {
@@ -178,6 +192,11 @@ public static class ProcurementCostCashSeeder
                 VALUES
                     (@siId, @tid, @pid, @poId, @poVerId, @partyId, @invNo, @supInvNo, @supInvNo, CURRENT_DATE, CURRENT_DATE + 30, 'EGP', 1000, 0, 1000, 0, 1000, 0, 'draft', @actor, @actor, now(), now());
 
+                INSERT INTO procurement.return_notes
+                    (id, tenant_id, return_number, project_id, purchase_order_id, goods_receipt_id, supplier_id, status, return_date, reason, total_amount, created_at, created_by, updated_at, updated_by)
+                VALUES
+                    (@returnNoteId, @tid, @returnNo, @pid, @poId, @grId, @partyId, 'draft', CURRENT_DATE, @marker, 0, now(), @actor, now(), @actor);
+
                 INSERT INTO procurement.payment_batches
                     (id, tenant_id, project_id, batch_number, currency, total_amount, status, created_by, updated_by, created_at, updated_at)
                 VALUES
@@ -217,6 +236,36 @@ public static class ProcurementCostCashSeeder
                     (id, tenant_id, project_id, source_type, source_id, source_version, due_date, amount_base, currency, priority, paid, created_by, updated_by)
                 VALUES
                     (@payId, @tid, @pid, 'supplier_invoice', @siId, 1, CURRENT_DATE + 14, 1500.0000, 'EGP', 2, false, @actor, @actor);
+
+                INSERT INTO cash.bank_accounts
+                    (id, tenant_id, account_name, bank_name, currency, account_number, opening_balance, is_default, is_active, created_by, created_at, updated_by, updated_at)
+                VALUES
+                    (@cashBankId, @tid, @acctName, @bankName, 'EGP', @cashBankNo, 0, false, true, @actor, now(), @actor, now());
+
+                INSERT INTO cash.cheques
+                    (id, tenant_id, project_id, bank_account_id, direction, cheque_number, bank_name, counterparty_name, amount, currency, issue_date, due_date, status, created_by, created_at, updated_by, updated_at)
+                VALUES
+                    (@chequeId, @tid, @pid, NULL, 'issued', @chequeNo, @bankName, @marker, 100, 'EGP', CURRENT_DATE, CURRENT_DATE + 30, 'pending', @actor, now(), @actor, now());
+
+                INSERT INTO cash.commitments
+                    (id, tenant_id, project_id, source_type, source_id, reference_number, counterparty_name, original_amount, remaining_amount, currency, expected_date, status, created_by, created_at, updated_by, updated_at)
+                VALUES
+                    (@commitmentId, @tid, @pid, 'manual', NULL, @commitmentRef, @marker, 100, 100, 'EGP', CURRENT_DATE + 10, 'open', @actor, now(), @actor, now());
+
+                INSERT INTO cash.payment_proposals
+                    (id, tenant_id, project_id, label, currency, proposed_date, total_amount, status, items_json, created_by, created_at, updated_by, updated_at)
+                VALUES
+                    (@proposalId, @tid, @pid, @marker, 'EGP', CURRENT_DATE + 5, 100, 'draft', '[]'::jsonb, @actor, now(), @actor, now());
+
+                INSERT INTO cash.payroll_plans
+                    (id, tenant_id, project_id, category, label, pay_date, amount, currency, status, created_by, created_at, updated_by, updated_at)
+                VALUES
+                    (@payrollId, @tid, @pid, 'direct_labor', @marker, CURRENT_DATE + 25, 100, 'EGP', 'planned', @actor, now(), @actor, now());
+
+                INSERT INTO cash.planned_items
+                    (id, tenant_id, project_id, direction, category, label, expected_date, amount, currency, confidence, status, created_by, created_at, updated_by, updated_at)
+                VALUES
+                    (@plannedId, @tid, @pid, 'inflow', 'other', @marker, CURRENT_DATE + 20, 100, 'EGP', 'expected', 'planned', @actor, now(), @actor, now());
                 """,
                 adminConn);
 
@@ -258,6 +307,17 @@ public static class ProcurementCostCashSeeder
             cmd.Parameters.AddWithValue("recId", recId);
             cmd.Parameters.AddWithValue("payId", payId);
             cmd.Parameters.AddWithValue("marker", marker);
+            cmd.Parameters.AddWithValue("cashBankId", cashBankAccountId);
+            cmd.Parameters.AddWithValue("cashBankNo", $"CASH-{marker}");
+            cmd.Parameters.AddWithValue("chequeId", chequeId);
+            cmd.Parameters.AddWithValue("chequeNo", $"CHQ-{marker}");
+            cmd.Parameters.AddWithValue("commitmentId", commitmentId);
+            cmd.Parameters.AddWithValue("commitmentRef", $"CMT-{marker}");
+            cmd.Parameters.AddWithValue("proposalId", paymentProposalId);
+            cmd.Parameters.AddWithValue("payrollId", payrollPlanId);
+            cmd.Parameters.AddWithValue("plannedId", plannedItemId);
+            cmd.Parameters.AddWithValue("returnNoteId", returnNoteId);
+            cmd.Parameters.AddWithValue("returnNo", $"RN-{marker}");
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
@@ -272,7 +332,14 @@ public static class ProcurementCostCashSeeder
             siId,
             pbId,
             recId,
-            payId);
+            payId,
+            cashBankAccountId,
+            chequeId,
+            commitmentId,
+            paymentProposalId,
+            payrollPlanId,
+            plannedItemId,
+            returnNoteId);
     }
 
     private static T Ok<T>(Result<T> result) =>

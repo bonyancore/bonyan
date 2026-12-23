@@ -69,7 +69,12 @@ export interface ApprovalInboxItem {
   currency: string;
   requestedBy: string;
   requestedAt: string;
+  rowVersion: number;
   approverIds: string[];
+  status: string;
+  policyCode: string;
+  policyVersion: number;
+  activeStepStatus: string | null;
 }
 
 export async function listApprovalInbox(
@@ -84,6 +89,26 @@ export async function listApprovalInbox(
     return raw;
   }
   return Array.isArray(raw?.items) ? raw.items : [];
+}
+
+export interface ApprovalDecisionItem {
+  id: string;
+  instanceId: string;
+  actorId: string;
+  action: string;
+  comment: string | null;
+  decidedAt: string;
+}
+
+export async function listApprovalDecisions(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ApprovalDecisionItem[]> {
+  const res = await openapiRequest("/api/v1/platform/approvals/instances/{id}/decisions", "get", {
+    pathParams: { id },
+    signal,
+  });
+  return (res.data as unknown as ApprovalDecisionItem[]) ?? [];
 }
 
 export async function getApprovalInstance(

@@ -7,6 +7,20 @@ public sealed record WorkPackageAmountV1(
     decimal Amount);
 
 /// <summary>
+/// Published when a payment application is cancelled before certification (Spec 09 §8.1).
+/// </summary>
+[EventType(EventTypeName)]
+public sealed record PaymentApplicationCancelledV1(
+    Guid ApplicationId,
+    Guid ContractId,
+    Guid ProjectId,
+    string ApplicationNumber,
+    string? Reason) : IIntegrationEvent
+{
+    public const string EventTypeName = "contracts.payment_application.cancelled.v1";
+}
+
+/// <summary>
 /// Published when a payment application is submitted to the client (Spec 09 §8.1).
 /// </summary>
 [EventType(EventTypeName)]
@@ -43,6 +57,7 @@ public sealed record PaymentApplicationCertifiedV1(
     decimal CertifiedPayable,
     DateOnly CertifiedDate,
     DateOnly DueDate,
+    string Currency,
     IReadOnlyList<WorkPackageAmountV1> ByWorkPackage) : IIntegrationEvent
 {
     public const string EventTypeName = "contracts.payment_application.certified.v1";

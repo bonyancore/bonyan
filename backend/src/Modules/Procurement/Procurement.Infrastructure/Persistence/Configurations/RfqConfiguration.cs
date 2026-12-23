@@ -21,6 +21,7 @@ public sealed class RfqConfiguration : IEntityTypeConfiguration<Rfq>
         builder.Property(rfq => rfq.TenantId).IsRequired();
         builder.Property(rfq => rfq.RfqNumber).HasMaxLength(64).IsRequired();
         builder.Property(rfq => rfq.ProjectId).IsRequired();
+        builder.Property(rfq => rfq.SourcePurchaseRequestId);
         builder.Property(rfq => rfq.Title).HasMaxLength(200).IsRequired();
         builder.Property(rfq => rfq.Status).HasConversion(new EnumToSnakeCaseConverter<RfqStatus>()).HasMaxLength(24).IsRequired();
         builder.Property(rfq => rfq.DeadlineAt).IsRequired();

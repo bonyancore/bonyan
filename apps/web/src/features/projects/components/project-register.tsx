@@ -27,6 +27,7 @@ export function ProjectRegister() {
   const locale = useLocale();
   const isAr = locale === "ar";
   const t = useTranslations("projectRegister");
+  const nav = useTranslations("nav");
   const tStatus = useTranslations("projectStatus");
   const { can } = useAuth();
   const canCreate = can("core.project.create");
@@ -49,6 +50,7 @@ export function ProjectRegister() {
     <div className="space-y-6">
       <PageHeader
         title={t("title")}
+        breadcrumbs={[{ label: nav("home"), href: "/dashboard" }, { label: t("title") }]}
         subtitle={
           isAr
             ? "إدارة المشاريع الإنشائية، الإعداد، والنطاقات وحزم العمل"

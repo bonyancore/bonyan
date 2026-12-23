@@ -2,6 +2,7 @@ using Construction.Cost.Contracts.Queries;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
+using Construction.Platform.Contracts.Tasks;
 using Construction.Reporting.Core.Application;
 using Construction.Reporting.Core.Domain;
 using Construction.Reporting.Infrastructure.Persistence;
@@ -16,7 +17,8 @@ internal sealed class ExceptionEngine(
     IPendingApprovalQuery pendingApprovals,
     ProjectionBackfill backfill,
     ExceptionRuleLoader ruleLoader,
-    IClock clock) : IExceptionEngine
+    IClock clock,
+    ISystemTaskGateway? systemTasks = null) : IExceptionEngine
 {
     public async Task EvaluateProjectAsync(Guid projectId, DateOnly asOf, CancellationToken ct = default)
     {
@@ -78,6 +80,7 @@ internal sealed class ExceptionEngine(
             .ToListAsync(ct)
             .ConfigureAwait(false);
         var activeByKey = active.ToDictionary(x => x.ExceptionKey, StringComparer.Ordinal);
+        var resolvedIds = new List<Guid>();
 
         foreach (var candidate in candidates)
         {
@@ -102,10 +105,45 @@ internal sealed class ExceptionEngine(
                 ? "rule_disabled"
                 : "condition_cleared";
             existing.Resolve(now, reason);
+            resolvedIds.Add(existing.Id);
         }
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+        if (systemTasks is not null)
+        {
+            foreach (var resolvedId in resolvedIds)
+            {
+                await systemTasks.ResolveSystemTaskAsync(
+                    tenant.Current.Value,
+                    $"reporting.exception.open:{resolvedId}",
+                    "Reporting exception resolved.",
+                    cancellationToken: ct).ConfigureAwait(false);
+            }
+
+            var open = await db.Exceptions.AsNoTracking()
+                .Where(x => x.ProjectId == projectId && x.State == ExceptionStates.Open)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+            foreach (var item in open)
+            {
+                await systemTasks.EnsureSystemTaskAsync(new SystemTaskRequest(
+                    tenant.Current.Value,
+                    projectId,
+                    $"reporting.exception.open:{item.Id}",
+                    "review",
+                    $"Review reporting exception {item.RuleCode}",
+                    "reporting.exception",
+                    item.Id,
+                    ["project_manager", "cost_qs_engineer"],
+                    Guid.Empty,
+                    SourceNumber: item.RuleCode,
+                    SourceTitle: item.RuleCode,
+                    Priority: item.Severity == ExceptionSeverities.Critical ? "high" : "normal"), ct)
+                    .ConfigureAwait(false);
+            }
+        }
     }
 
     private static DateTimeOffset ReferenceTime(DateTimeOffset now, DateOnly asOf)

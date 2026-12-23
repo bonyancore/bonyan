@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,7 +18,7 @@ import { useActiveProject } from "@/features/projects/active-project";
 import { listUnits } from "@/features/units/api";
 import { listWorkPackages } from "@/features/work-packages/api";
 import { resolveErrorKey } from "@/lib/api/errors";
-import type { CreatePurchaseRequestBody } from "../api";
+import type { CreatePurchaseRequestBody, UpdatePurchaseRequestBody } from "../api";
 import {
   CURRENCY_PATTERN,
   PURCHASE_REQUEST_PRIORITIES,
@@ -28,7 +28,7 @@ import {
   type DraftLineField,
   type PurchaseRequestPriority,
 } from "../model";
-import { useCreatePurchaseRequest } from "../queries";
+import { useCreatePurchaseRequest, usePurchaseRequest, useUpdatePurchaseRequest } from "../queries";
 
 interface FormLine extends DraftLine {
   key: string;
@@ -50,7 +50,8 @@ function emptyLine(): FormLine {
   };
 }
 
-export function PurchaseRequestCreateForm() {
+export function PurchaseRequestCreateForm({ requestId }: { requestId?: string } = {}) {
+  const isEdit = Boolean(requestId);
   const t = useTranslations("purchaseRequests");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
@@ -58,7 +59,14 @@ export function PurchaseRequestCreateForm() {
   const { push } = useToast();
   const { user } = useAuth();
   const { activeProject, activeProjectId } = useActiveProject();
-  const projectId = activeProjectId ?? "";
+  const prQuery = usePurchaseRequest(isEdit ? requestId : undefined);
+  const projectId = isEdit
+    ? (prQuery.data?.projectId ?? activeProjectId ?? "")
+    : (activeProjectId ?? "");
+
+  const createMutation = useCreatePurchaseRequest();
+  const updateMutation = useUpdatePurchaseRequest();
+  const mutation = isEdit ? updateMutation : createMutation;
 
   const [currency, setCurrency] = useState(activeProject?.contractCurrency ?? "EGP");
   const [priority, setPriority] = useState<PurchaseRequestPriority>("normal");
@@ -67,6 +75,34 @@ export function PurchaseRequestCreateForm() {
   const [lineErrors, setLineErrors] = useState<Record<string, Partial<Record<DraftLineField, DraftLineErrorKey>>>>({});
   const [formErrors, setFormErrors] = useState<{ currency?: string; lines?: string }>({});
   const [actionError, setActionError] = useState<string | null>(null);
+  const [initialized, setInitialized] = useState(false);
+
+  useEffect(() => {
+    if (!isEdit || initialized || !prQuery.data) return;
+    const pr = prQuery.data;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCurrency(pr.currency ?? activeProject?.contractCurrency ?? "EGP");
+    setPriority((pr.priority === "urgent" ? "urgent" : "normal") as PurchaseRequestPriority);
+    setNotes(pr.notes ?? "");
+    setLines(
+      pr.lines.length > 0
+        ? pr.lines.map((line) => ({
+            key: nextKey(),
+            workPackageId: line.workPackageId ?? "",
+            costCodeId: line.costCodeId ?? "",
+            itemDescription: line.itemDescription,
+            quantity: String(line.quantity),
+            unitCode: line.unitCode,
+            neededByDate: line.neededByDate ?? new Date().toISOString().slice(0, 10),
+            estimatedUnitPrice:
+              line.estimatedUnitPrice === null || line.estimatedUnitPrice === undefined
+                ? ""
+                : String(line.estimatedUnitPrice),
+          }))
+        : [emptyLine()],
+    );
+    setInitialized(true);
+  }, [isEdit, initialized, prQuery.data, activeProject?.contractCurrency]);
 
   const workPackagesQuery = useQuery({
     queryKey: ["tenant", user?.tenantId ?? "anonymous", "core", "projects", projectId, "work-packages", "picker"],
@@ -82,7 +118,6 @@ export function PurchaseRequestCreateForm() {
     queryFn: ({ signal }) => listUnits({ isActive: true }, signal),
   });
 
-  const createMutation = useCreatePurchaseRequest();
   const isAr = locale === "ar";
 
   const workPackages = workPackagesQuery.data?.data?.items ?? [];
@@ -141,27 +176,64 @@ export function PurchaseRequestCreateForm() {
       })),
     };
 
-    createMutation.mutate(body, {
-      onSuccess: (created) => {
-        push(t("createdOk"), "ok");
-        router.push(`/procurement/purchase-requests/${created.id}`);
-      },
-      onError: (error) => setActionError(tErrors(resolveErrorKey(error))),
-    });
+    if (isEdit && requestId) {
+      updateMutation.mutate(
+        { id: requestId, body: body as unknown as UpdatePurchaseRequestBody },
+        {
+          onSuccess: (updated) => {
+            push(t("updatedOk"), "ok");
+            router.push(`/procurement/purchase-requests/${updated.id}`);
+          },
+          onError: (error) => setActionError(tErrors(resolveErrorKey(error))),
+        },
+      );
+    } else {
+      createMutation.mutate(body, {
+        onSuccess: (created) => {
+          push(t("createdOk"), "ok");
+          router.push(`/procurement/purchase-requests/${created.id}`);
+        },
+        onError: (error) => setActionError(tErrors(resolveErrorKey(error))),
+      });
+    }
   };
 
   if (!projectId) {
-    return (
-      <>
-        <PageHeader title={t("title")} subtitle={t("subtitle")} />
-        <EmptyState title={t("noProjectTitle")} description={t("noProjectBody")} />
-      </>
-    );
+    if (isEdit && prQuery.isLoading) {
+      return (
+        <div className="space-y-3" role="status" aria-live="polite">
+          <Card className="h-24 animate-pulse" />
+          <Card className="h-56 animate-pulse" />
+        </div>
+      );
+    }
+
+    if (isEdit && (prQuery.isError || !prQuery.data)) {
+      return (
+        <EmptyState
+          icon={<AlertTriangle className="h-6 w-6" />}
+          title={t("emptyTitle")}
+          description={t("emptyBody")}
+        />
+      );
+    }
+
+    if (!projectId) {
+      return (
+        <>
+          <PageHeader title={t("title")} subtitle={t("subtitle")} />
+          <EmptyState title={t("noProjectTitle")} description={t("noProjectBody")} />
+        </>
+      );
+    }
   }
 
   return (
     <>
-      <PageHeader title={t("createTitle")} subtitle={t("createSubtitle")} />
+      <PageHeader
+        title={isEdit ? t("editTitle") : t("createTitle")}
+        subtitle={isEdit ? t("editSubtitle") : t("createSubtitle")}
+      />
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {actionError ? (
           <InfoBanner tone="danger">
@@ -352,8 +424,8 @@ export function PurchaseRequestCreateForm() {
         </Card>
 
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={createMutation.isPending}>
-            {createMutation.isPending ? t("creating") : t("create")}
+          <Button type="submit" disabled={mutation.isPending}>
+            {mutation.isPending ? (isEdit ? t("saving") : t("creating")) : (isEdit ? t("save") : t("create"))}
           </Button>
           <Button
             type="button"

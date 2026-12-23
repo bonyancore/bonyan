@@ -34,6 +34,10 @@ public interface IApprovalService
 
     Task<ApprovalInstanceDto?> GetAsync(Guid instanceId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ApprovalDecisionDto>> ListDecisionsAsync(
+        Guid instanceId,
+        CancellationToken cancellationToken = default);
+
     Task<Result<ApprovalInstanceDto>> DecideAsync(
         Guid instanceId,
         bool approve,

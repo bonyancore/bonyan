@@ -2,7 +2,10 @@ using Construction.Core.Contracts;
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Core.Application.Ports;
 using Construction.Core.Core.Domain.CostCodes;
+using Construction.Core.Core.Domain.Materials;
+using Construction.Core.Core.Domain.Parties;
 using Construction.Core.Core.Domain.Seeding;
+using Construction.Core.Core.Domain.Settings;
 using Construction.Core.Core.Domain.Trades;
 using Construction.Core.Core.Domain.Units;
 using Construction.Core.Infrastructure.Persistence;
@@ -16,7 +19,8 @@ namespace Construction.Core.Infrastructure.Application;
 internal sealed class SeedService(CoreDbContext db, IClock clock, ITenantContext tenantContext) : ISeedService
 {
     // Dependency order: each set refers to the ones before it.
-    private static readonly string[] SeedNames = ["units", "trades", "cost_codes", "trade_templates"];
+    private static readonly string[] SeedNames =
+        ["units", "trades", "cost_codes", "trade_templates", "currencies", "tax_codes", "material_catalog"];
 
     private sealed class Counts
     {
@@ -65,7 +69,10 @@ internal sealed class SeedService(CoreDbContext db, IClock clock, ITenantContext
                 0 => SeedUnitsAsync(tenantId, actorId, counts, ct),
                 1 => SeedTradesAsync(tenantId, actorId, counts, ct),
                 2 => SeedCostCodesAsync(tenantId, actorId, counts, ct),
-                _ => SeedTemplatesAsync(tenantId, actorId, counts, ct)
+                3 => SeedTemplatesAsync(tenantId, actorId, counts, ct),
+                4 => SeedCurrenciesAsync(tenantId, actorId, counts, ct),
+                5 => SeedTaxCodesAsync(tenantId, actorId, counts, ct),
+                _ => SeedMaterialCatalogAsync(tenantId, actorId, counts, ct)
             }).ConfigureAwait(false);
 
             db.SeedRuns.Add(SeedRun.Create(
@@ -312,5 +319,121 @@ internal sealed class SeedService(CoreDbContext db, IClock clock, ITenantContext
     {
         entity.UpdatedAt = clock.UtcNow.UtcDateTime;
         entity.UpdatedBy = actorId;
+    }
+
+    private async Task SeedCurrenciesAsync(TenantId tenantId, Guid actorId, Counts counts, CancellationToken ct)
+    {
+        var existing = (await db.Currencies.Select(c => c.Code).ToListAsync(ct).ConfigureAwait(false))
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var seed in SeedFinanceAndMaterialCatalog.Currencies)
+        {
+            if (existing.Contains(seed.Code))
+            {
+                counts.Skipped++;
+                continue;
+            }
+
+            var currency = Currency.Create(
+                Guid.CreateVersion7(), tenantId, seed.Code, seed.NameAr, seed.NameEn,
+                seed.Symbol, seed.Decimals, seed.IsEnabled);
+            db.Currencies.Add(Stamp(currency, actorId));
+            counts.Inserted++;
+        }
+    }
+
+    private async Task SeedTaxCodesAsync(TenantId tenantId, Guid actorId, Counts counts, CancellationToken ct)
+    {
+        var existing = (await db.TaxCodes.Select(t => t.Code).ToListAsync(ct).ConfigureAwait(false))
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var seed in SeedFinanceAndMaterialCatalog.TaxCodes)
+        {
+            if (existing.Contains(seed.Code))
+            {
+                counts.Skipped++;
+                continue;
+            }
+
+            var taxCode = TaxCode.Create(
+                Guid.CreateVersion7(), tenantId, seed.Code, seed.NameAr, seed.NameEn,
+                seed.TaxType, seed.AppliesTo, seed.IsRecoverable, seed.IsDefault);
+            if (!seed.IsActive)
+            {
+                taxCode.Update(null, null, null, null, false);
+            }
+
+            taxCode.TryAddRate(Guid.CreateVersion7(), seed.RatePercent, new DateOnly(2000, 1, 1), out var rate);
+            if (rate is not null)
+            {
+                Stamp(rate, actorId);
+            }
+
+            db.TaxCodes.Add(Stamp(taxCode, actorId));
+            counts.Inserted++;
+        }
+    }
+
+    private async Task SeedMaterialCatalogAsync(TenantId tenantId, Guid actorId, Counts counts, CancellationToken ct)
+    {
+        var categories = await db.MaterialCategories
+            .ToDictionaryAsync(c => c.Code, StringComparer.Ordinal, ct)
+            .ConfigureAwait(false);
+
+        foreach (var cat in SeedFinanceAndMaterialCatalog.MaterialCategories)
+        {
+            if (categories.ContainsKey(cat.Code))
+            {
+                counts.Skipped++;
+                continue;
+            }
+
+            var entity = MaterialCategory.Create(
+                Guid.CreateVersion7(), tenantId, cat.Code, cat.NameAr, cat.NameEn,
+                cat.ValidityDays, cat.Volatility, cat.SortOrder,
+                defaultUnitCode: cat.DefaultUnitCode, seedKey: "mat_cat:" + cat.Code);
+            db.MaterialCategories.Add(Stamp(entity, actorId));
+            categories[cat.Code] = entity;
+            counts.Inserted++;
+        }
+
+        var existingMaterials = (await db.Materials.Select(m => m.Code).ToListAsync(ct).ConfigureAwait(false))
+            .ToHashSet(StringComparer.Ordinal);
+        var existingAliases = (await db.MaterialAliases
+            .Where(a => a.SupplierPartyId == null)
+            .Select(a => a.NormalizedAlias)
+            .ToListAsync(ct)
+            .ConfigureAwait(false))
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var item in SeedFinanceAndMaterialCatalog.BuildMaterials())
+        {
+            if (existingMaterials.Contains(item.Code))
+            {
+                counts.Skipped++;
+                continue;
+            }
+
+            var cat = categories[item.CategoryCode];
+            var searchText = PartyNormalization.Name($"{item.NameAr} {item.NameEn} {string.Join(' ', item.Aliases)}");
+            var material = Material.Create(
+                Guid.CreateVersion7(), tenantId, item.Code, cat.Id, item.NameAr, item.NameEn,
+                item.BaseUnitCode, searchText, requiresReview: false, seedKey: "material:" + item.Code);
+            db.Materials.Add(Stamp(material, actorId));
+            counts.Inserted++;
+
+            foreach (var aliasText in item.Aliases)
+            {
+                var norm = PartyNormalization.Name(aliasText);
+                if (norm.Length == 0 || !existingAliases.Add(norm))
+                {
+                    continue;
+                }
+
+                var alias = MaterialAlias.Create(
+                    Guid.CreateVersion7(), tenantId, material.Id, aliasText, norm);
+                db.MaterialAliases.Add(Stamp(alias, actorId));
+            }
+        }
     }
 }

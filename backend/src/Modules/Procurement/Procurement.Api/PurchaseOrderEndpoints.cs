@@ -225,6 +225,81 @@ public static class PurchaseOrderEndpoints
             .WithSummary("Cancel a purchase order and release its commitment")
             .WithDescription("An issued order publishes procurement.purchase_order.cancelled.v1 through the outbox.");
 
+        group.MapPost("/{id:guid}/acknowledge", async (
+                HttpContext httpContext,
+                IProjectContext projects,
+                IPurchaseOrderService service,
+                Guid id,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                return await RunAsync(
+                    httpContext, projects, service, id, PurchaseOrderPermissions.Issue,
+                    _ => service.AcknowledgeAsync(actorId, id, cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
+            })
+            .RequireAuthorization(PurchaseOrderPermissions.Issue)
+            .WithName("AcknowledgePurchaseOrder")
+            .WithSummary("Record the supplier's confirmation of an issued purchase order");
+
+        group.MapPost("/{id:guid}/short-close", async (
+                HttpContext httpContext,
+                IProjectContext projects,
+                IPurchaseOrderService service,
+                Guid id,
+                ShortClosePurchaseOrderRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                return await RunAsync(
+                    httpContext, projects, service, id, PurchaseOrderPermissions.Amend,
+                    _ => service.ShortCloseAsync(actorId, id, ExpectedVersion(httpContext), request, cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
+            })
+            .RequireAuthorization(PurchaseOrderPermissions.Amend)
+            .WithName("ShortClosePurchaseOrder")
+            .WithSummary("Short-close a purchase order with a reason")
+            .WithDescription("Closes the order without further receipts; requires a non-empty reason.");
+
+        group.MapGet("/{id:guid}/pdf", async (
+                IProjectContext projects,
+                IPurchaseOrderService service,
+                IPurchaseOrderPdfRenderer renderer,
+                Guid id,
+                string? lang,
+                string? language,
+                CancellationToken cancellationToken) =>
+            {
+                var existing = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+                if (existing.IsFailure)
+                {
+                    return FromError(existing.Error);
+                }
+
+                var access = await projects
+                    .EnsureAccessAsync(existing.Value.ProjectId, isWrite: false, PurchaseOrderPermissions.View, cancellationToken)
+                    .ConfigureAwait(false);
+                if (access.IsFailure)
+                {
+                    return FromError(access.Error);
+                }
+
+                var pdf = renderer.Render(existing.Value, language ?? lang);
+                return Results.File(pdf.Content, "application/pdf", pdf.FileName);
+            })
+            .RequireAuthorization(PurchaseOrderPermissions.View)
+            .WithName("PurchaseOrderPdf")
+            .WithSummary("Download a bilingual purchase-order PDF (ar/en)")
+            .WithDescription("Renders the current PO version as a PDF. Use lang=ar for Arabic or lang=en for English.");
+
         return endpoints;
     }
 

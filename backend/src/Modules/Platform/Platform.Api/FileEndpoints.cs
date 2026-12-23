@@ -57,6 +57,41 @@ public static class FileEndpoints
             .WithSummary("Create an upload session and a short-lived pre-signed PUT URL")
             .WithDescription("Requires platform.file.upload. The storage key is server-generated.");
 
+        // Development storage returns a memory:// URL that the browser cannot PUT to. This route
+        // accepts the same bytes through the authenticated API. It is hidden from OpenAPI because
+        // production clients must use the pre-signed storage URL.
+        group.MapPut("/uploads/{id:guid}/content", async (
+                HttpContext httpContext,
+                IFileService files,
+                ITenantSetter tenantSetter,
+                Guid id,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                if (httpContext.Request.ContentLength is not > 0)
+                {
+                    return PlatformApiResults.FromError(Construction.Kernel.Error.Validation(
+                        PlatformErrorCodes.FileSizeMismatch, "Content-Length must be positive."));
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var result = await files.UploadContentAsync(
+                    id,
+                    actorId,
+                    httpContext.Request.Body,
+                    httpContext.Request.ContentLength.Value,
+                    cancellationToken);
+                return result.IsSuccess ? Results.NoContent() : PlatformApiResults.FromError(result.Error);
+            })
+            .RequireAuthorization(UploadPermission)
+            .ExcludeFromDescription()
+            .WithName("UploadFileContent")
+            .WithSummary("Upload file content through the API for development storage");
+
         group.MapPost("/{id:guid}/complete", async (
                 HttpContext httpContext,
                 IFileService files,
@@ -208,6 +243,36 @@ public static class FileEndpoints
                 Construction.Web.Idempotency.IdempotencyMode.Disabled))
             .WithName("ListFileLinks")
             .WithSummary("List file links")
+            .WithDescription("Requires platform.file.view.");
+
+        group.MapGet("/by-entity", async (
+                HttpContext httpContext,
+                IFileService files,
+                ITenantSetter tenantSetter,
+                string entityType,
+                Guid entityId,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out _))
+                {
+                    return Results.Forbid();
+                }
+
+                if (string.IsNullOrWhiteSpace(entityType) || entityId == Guid.Empty)
+                {
+                    return PlatformApiResults.FromError(Construction.Kernel.Error.Validation(
+                        PlatformErrorCodes.InvalidFilter, "entityType and entityId are required."));
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                return Results.Ok(await files.ListByEntityAsync(entityType, entityId, cancellationToken));
+            })
+            .RequireAuthorization(ViewPermission)
+            .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
+                Construction.Web.Idempotency.IdempotencyMode.Disabled))
+            .WithName("ListFilesByEntity")
+            .Produces<IReadOnlyList<FileMetadataDto>>()
+            .WithSummary("List files linked to a business record")
             .WithDescription("Requires platform.file.view.");
 
         return endpoints;

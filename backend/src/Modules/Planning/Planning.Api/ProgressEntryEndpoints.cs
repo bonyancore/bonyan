@@ -39,6 +39,21 @@ public static class ProgressEntryEndpoints
             var result = await service.ListAsync(projectId, true, ct).ConfigureAwait(false);
             return result.IsSuccess ? Results.Ok(result.Value) : Error(result.Error);
         }).RequireAuthorization(PlanningPermissions.ProgressVerify).WithName("ProgressVerificationQueue");
+        group.MapPost("/bulk-verify", async (HttpContext context, IProgressEntryService service,
+            BulkVerifyProgressInput input, CancellationToken ct) =>
+        {
+            if (!TryActor(context.User, out var actor)) return Results.Forbid();
+            var result = await service.BulkVerifyAsync(actor, input.Ids, ct).ConfigureAwait(false);
+            return result.IsSuccess ? Results.Ok(result.Value) : Error(result.Error);
+        }).RequireAuthorization(PlanningPermissions.ProgressVerify).WithName("BulkVerifyProgressEntries");
+        group.MapPost("/{id:guid}/correct", async (HttpContext context, IProgressEntryService service,
+            IIfMatchAccessor ifMatch, Guid id, CorrectProgressEntryInput input, CancellationToken ct) =>
+        {
+            if (!TryActor(context.User, out var actor)) return Results.Forbid();
+            if (!PlanningApiIfMatch.TryRead(ifMatch, true, out var version, out var error)) return error!;
+            var result = await service.CorrectAsync(actor, id, version, input, ct).ConfigureAwait(false);
+            return result.IsSuccess ? Created(context, result.Value) : Error(result.Error);
+        }).RequireAuthorization(PlanningPermissions.ProgressCreate).WithIfMatchRequired().WithName("CorrectProgressEntry");
         group.MapPost("/{id:guid}/verify", async (HttpContext context, IProgressEntryService service,
             IIfMatchAccessor ifMatch, Guid id, VerifyProgressEntryInput input, CancellationToken ct) =>
         {

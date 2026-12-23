@@ -422,7 +422,7 @@ internal sealed partial class MaterialService
 
         var hint = MaterialNormalization.Normalize(request.CategoryHint);
         var padded = " " + text + " ";
-        var candidates = new List<MaterialMatchCandidate>();
+        var candidates = new List<Construction.Core.Contracts.Dtos.MaterialMatchCandidate>();
         foreach (var material in targets)
         {
             var reasons = new List<string>();
@@ -464,7 +464,7 @@ internal sealed partial class MaterialService
             }
 
             if (score > 0)
-                candidates.Add(new MaterialMatchCandidate(material.Id, Math.Round(score, 2), reasons));
+                candidates.Add(new Construction.Core.Contracts.Dtos.MaterialMatchCandidate(material.Id, Math.Round(score, 2), reasons));
         }
 
         var top = candidates.OrderByDescending(c => c.Score).ThenBy(c => c.MaterialId).Take(5).ToList();

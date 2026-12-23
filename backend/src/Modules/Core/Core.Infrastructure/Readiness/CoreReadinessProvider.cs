@@ -60,14 +60,31 @@ internal sealed class CoreReadinessProvider(CoreDbContext db) : IReadinessProvid
             .AnyAsync(ct)
             .ConfigureAwait(false);
 
+        var fiscalPeriodOk = project.PlannedStartDate is { } plannedStart &&
+            await db.FiscalPeriods
+                .AnyAsync(p => p.StartDate <= plannedStart && p.EndDate >= plannedStart && p.PeriodNo <= 12, ct)
+                .ConfigureAwait(false);
+
+        var baseCurrency = await db.CompanySettings
+            .AsNoTracking()
+            .Select(s => s.BaseCurrency)
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false) ?? "EGP";
+
+        var fxOk = string.Equals(project.ContractCurrency, baseCurrency, StringComparison.OrdinalIgnoreCase) ||
+            await db.ExchangeRates
+                .AnyAsync(r =>
+                    (r.FromCurrency == project.ContractCurrency && r.ToCurrency == baseCurrency) ||
+                    (r.FromCurrency == baseCurrency && r.ToCurrency == project.ContractCurrency), ct)
+                .ConfigureAwait(false);
+
         return
         [
             Blocker(ClientSet, SetupSteps.Details, clientStatus == PartyStatus.Active,
                 project.ClientPartyId is null ? "core.checklist.client_missing" : "core.checklist.client_not_active"),
             Blocker(DatesSet, SetupSteps.Details, datesSet, "core.checklist.dates_missing"),
-            // Core has no fiscal periods, exchange rates or tenant base currency yet, so these two cannot be judged.
-            NotApplicable(FiscalPeriodCovers, "core.checklist.fiscal_periods_unavailable"),
-            NotApplicable(FxAvailable, "core.checklist.fx_rates_unavailable"),
+            Blocker(FiscalPeriodCovers, SetupSteps.Details, fiscalPeriodOk, "core.checklist.fiscal_period_missing"),
+            Blocker(FxAvailable, SetupSteps.Details, fxOk, "core.checklist.fx_rate_missing"),
             Blocker(WorkPackagesExist, SetupSteps.Template, workPackages > 0, "core.checklist.work_packages_missing"),
             Warning(WorkPackagesHaveCostCodes, withoutCostCodes == 0, "core.checklist.cost_codes_missing",
                 withoutCostCodes > 0 ? JsonSerializer.SerializeToDocument(new { count = withoutCostCodes }) : null),
@@ -86,7 +103,4 @@ internal sealed class CoreReadinessProvider(CoreDbContext db) : IReadinessProvid
         key, SetupSteps.Template, ReadinessSeverities.Warning,
         passed ? ReadinessResults.Pass : ReadinessResults.Fail,
         passed ? Passed : failure, parameters);
-
-    private static ReadinessCheckDto NotApplicable(string key, string messageCode) => new(
-        key, SetupSteps.Details, ReadinessSeverities.Blocker, ReadinessResults.NotApplicable, messageCode);
 }

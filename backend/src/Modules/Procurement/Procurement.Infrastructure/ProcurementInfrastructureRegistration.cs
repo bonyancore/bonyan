@@ -5,10 +5,14 @@ using Construction.Core.Contracts.Events;
 using Construction.Cost.Contracts.Events;
 using Construction.Platform.Contracts;
 using Construction.Planning.Contracts.Events;
+using Construction.Procurement.Contracts;
+using Construction.Procurement.Contracts.Events;
 using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Infrastructure.Application;
+using Construction.Procurement.Infrastructure.Documents;
 using Construction.Procurement.Infrastructure.Outbox;
 using Construction.Procurement.Infrastructure.Persistence;
+using Construction.Procurement.Infrastructure.SiteRequests;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,18 +33,39 @@ public static class ProcurementInfrastructureRegistration
         services.AddScoped<Contracts.IProcurementDocumentGateway, ProcurementDocumentGateway>();
 
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
+        services.AddScoped<Construction.Planning.Contracts.ISiteRequestPurchaseRequestQuery, SiteRequestPurchaseRequestQuery>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        services.AddSingleton<IPurchaseOrderPdfRenderer, PurchaseOrderPdfRenderer>();
         services.AddScoped<IRfqService, RfqService>();
         services.AddScoped<IPaymentBatchService, PaymentBatchService>();
         services.AddScoped<ISupplierProfileService, SupplierProfileService>();
         services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
+        services.AddScoped<IReturnNoteService, ReturnNoteService>();
         services.AddScoped<ISupplierInvoiceService, SupplierInvoiceService>();
+        services.AddScoped<Construction.Procurement.Contracts.IProcurementPortfolioQuery, Portfolio.ProcurementPortfolioQuery>();
+        services.AddScoped<Construction.Procurement.Contracts.IProcurementPipelineQuery, Pipeline.ProcurementPipelineQuery>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ApprovalOutcomeEvent>, ApprovalOutcomeConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<SiteRequestConfirmedV1>, SiteRequestConfirmedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.PurchaseRequestApprovedEvent>,
+            Tasks.PurchaseRequestApprovedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PurchaseRequestCancelledV1>,
+            Tasks.PurchaseRequestCancelledTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoiceMatchedV1>,
+            Tasks.SupplierInvoiceDisputeResolvedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.SupplierInvoiceDisputedV1>,
+            Tasks.SupplierInvoiceDisputedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<WorkPackageCreatedV1>, WorkPackageCreatedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<WorkPackageUpdatedV1>, WorkPackageUpdatedConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<WorkPackageArchivedV1>, WorkPackageArchivedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<PartyCreatedV1>, SupplierPartyCreatedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
@@ -58,14 +83,21 @@ public static class ProcurementInfrastructureRegistration
 
         services.AddDbContext<ProcurementDbContext>((serviceProvider, options) => options
             .UseNpgsql(
-                serviceProvider.GetRequiredService<IConfiguration>().GetConnectionString("Default")
-                    ?? config.GetConnectionString("Default")
+                config.GetConnectionString("Default")
                     ?? throw new InvalidOperationException("Connection string 'Default' is not configured."),
                 postgres => postgres.MigrationsHistoryTable(
                     "__ef_migrations_history",
                     ProcurementDbContext.Schema))
             .UseSnakeCaseNamingConvention()
             .AddPersistenceInterceptors(serviceProvider));
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
+            Tasks.ProcurementTaskSourceTitleProvider>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceAccessProvider,
+            Tasks.ProcurementTaskSourceAccessProvider>());
 
         return services;
     }

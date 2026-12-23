@@ -18,6 +18,7 @@ import { PERMISSIONS, useCan } from "@/features/authorization";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { listPaymentBatches, submitPaymentBatch, releasePaymentBatch, cancelPaymentBatch, type PaymentBatchSummary } from "./api";
 import { PaymentBatchCreateForm } from "./payment-batch-create-form";
+import { listSuppliers } from "@/features/suppliers/api";
 
 export function PaymentBatchesList() {
   const t = useTranslations("procurementHome");
@@ -30,6 +31,12 @@ export function PaymentBatchesList() {
   const canCreate = useCan(PERMISSIONS.PAYMENT_BATCH_CREATE);
   const canRelease = useCan(PERMISSIONS.PAYMENT_BATCH_RELEASE);
   const canCancel = useCan(PERMISSIONS.PAYMENT_BATCH_CANCEL);
+  const suppliersQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "suppliers-list"),
+    queryFn: ({ signal }) => listSuppliers(undefined, undefined, signal),
+    enabled: Boolean(tenantId),
+    staleTime: 60 * 1000,
+  });
 
   const [showCreate, setShowCreate] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -39,11 +46,14 @@ export function PaymentBatchesList() {
   const [pageSize, setPageSize] = useState(20);
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [supplierFilter, setSupplierFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: tenantQueryKey(tenantId, "payment-batches", activeProjectId, page, pageSize, statusFilter),
+    queryKey: tenantQueryKey(tenantId, "payment-batches", activeProjectId, page, pageSize, statusFilter, supplierFilter, fromDate, toDate),
     queryFn: ({ signal }) =>
-      listPaymentBatches({ projectId: activeProjectId!, page, pageSize, status: statusFilter || undefined }, signal),
+      listPaymentBatches({ projectId: activeProjectId!, page, pageSize, status: statusFilter || undefined, supplierId: supplierFilter || undefined, scheduledFrom: fromDate || undefined, scheduledTo: toDate || undefined }, signal),
     enabled: Boolean(tenantId && activeProjectId && canView),
     staleTime: 30 * 1000,
   });
@@ -115,6 +125,33 @@ export function PaymentBatchesList() {
             <option key={s} value={s}>{s}</option>
           ))}
         </Select>
+        <Select
+          className="h-9 w-44"
+          value={supplierFilter}
+          onChange={(e) => { setSupplierFilter(e.target.value); setPage(1); }}
+          aria-label="Supplier"
+        >
+          <option value="">All suppliers</option>
+          {(suppliersQuery.data ?? []).map((s) => (
+            <option key={s.partyId} value={s.partyId}>
+              {s.nameEn ?? s.nameAr ?? s.partyId}
+            </option>
+          ))}
+        </Select>
+        <Input
+          type="date"
+          className="h-9 w-40"
+          value={fromDate}
+          onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
+          aria-label="From date"
+        />
+        <Input
+          type="date"
+          className="h-9 w-40"
+          value={toDate}
+          onChange={(e) => { setToDate(e.target.value); setPage(1); }}
+          aria-label="To date"
+        />
         <Input
           className="h-9 max-w-xs"
           placeholder={tCommon("search")}

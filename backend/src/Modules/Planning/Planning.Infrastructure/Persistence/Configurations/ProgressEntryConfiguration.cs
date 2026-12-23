@@ -11,7 +11,7 @@ internal sealed class ProgressEntryConfiguration : IEntityTypeConfiguration<Prog
         b.ToTable("progress_entries", PlanningDbContext.Schema, table =>
         {
             table.HasCheckConstraint("ck_progress_entry_method", "method IN ('quantity','stage','milestone')");
-            table.HasCheckConstraint("ck_progress_entry_status", "status IN ('entered','verified','rejected')");
+            table.HasCheckConstraint("ck_progress_entry_status", "status IN ('entered','verified','rejected','superseded')");
             table.HasCheckConstraint("ck_progress_entry_percentage", "reported_pct BETWEEN 0 AND 100 AND (verified_pct IS NULL OR verified_pct BETWEEN 0 AND 100)");
         });
         b.HasKey(x => x.Id);
@@ -28,6 +28,9 @@ internal sealed class ProgressEntryConfiguration : IEntityTypeConfiguration<Prog
         b.Property(x => x.VerifiedPct).HasColumnType("numeric(7,4)");
         b.Property(x => x.StageLinesJson).HasColumnType("jsonb").IsRequired();
         b.Ignore(x => x.StageLines);
+        b.Property(x => x.PhotoFileIdsJson).HasColumnType("jsonb").IsRequired();
+        b.Ignore(x => x.PhotoFileIds);
+        b.Property(x => x.AutoVerified).HasDefaultValue(false).IsRequired();
         b.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").IsRequired();
         b.Property(x => x.UpdatedAt).HasColumnType("timestamp with time zone").IsRequired();
         b.HasIndex(x => new { x.TenantId, x.ProjectId, x.Status, x.EntryDate }).HasDatabaseName("ix_progress_entries_tenant_project_status_date");

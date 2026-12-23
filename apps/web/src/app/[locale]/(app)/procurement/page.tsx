@@ -12,11 +12,16 @@ export const metadata: Metadata = { title: "Procurement" };
 export default async function ProcurementPage() {
   const t = await getTranslations("procurementHome");
   const ts = await getTranslations("suppliers");
+  const nav = await getTranslations("nav");
 
   return (
     <>
       <ProcurementNav />
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        breadcrumbs={[{ label: nav("home"), href: "/dashboard" }, { label: t("title") }]}
+      />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Link href="/procurement/purchase-requests/new" className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <Card className="flex h-full flex-col gap-2 p-5 transition-colors hover:bg-hover">

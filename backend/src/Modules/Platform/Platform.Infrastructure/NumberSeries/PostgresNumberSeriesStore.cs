@@ -318,7 +318,9 @@ public sealed class PostgresNumberSeriesStore : INumberSeriesStore
                 ('PA',  'طلب دفع',               'Payment Application',         'PA',  2, 'project', '{prefix}-{seq}'),
                 ('PAY', 'دفعة',                  'Payment Batch',               'PAY', 4, 'tenant',  '{prefix}-{seq}'),
                 ('RFQ', 'طلب عرض سعر',           'Request for Quotation',       'RFQ', 4, 'tenant',  '{prefix}-{seq}'),
+                ('QT',  'عرض سعر',               'Quotation',                   'QT',  4, 'tenant',  '{prefix}-{seq}'),
                 ('GRN', 'إذن استلام',            'Goods Receipt Note',          'GRN', 4, 'tenant',  '{prefix}-{seq}'),
+                ('RTN', 'إذن مرتجع',             'Return Note',                 'RTN', 4, 'tenant',  '{prefix}-{seq}'),
                 ('INV', 'فاتورة',                'Invoice',                     'INV', 4, 'tenant',  '{prefix}-{seq}'),
                 ('NCR', 'تقرير عدم مطابقة',      'Non-Conformance Report',      'NCR', 4, 'tenant',  '{prefix}-{seq}'),
                 ('RFI', 'طلب معلومات',           'Request for Information',     'RFI', 4, 'tenant',  '{prefix}-{seq}'),
@@ -339,7 +341,8 @@ public sealed class PostgresNumberSeriesStore : INumberSeriesStore
                 ('CT',     'عقد عميل',             'Client Contract',             'CT',  4, 'tenant',  '{prefix}-{seq}'),
                 ('MS',     'حصر أعمال',            'Measurement Sheet',           'MS',  4, 'project', '{prefix}-{seq}'),
                 ('CRT',    'شهادة دفع',            'Payment Certificate',         'CRT', 4, 'project', '{prefix}-{seq}'),
-                ('RRL',    'إفراج محتجز',          'Retention Release',           'RRL', 4, 'project', '{prefix}-{seq}')
+                ('RRL',    'إفراج محتجز',          'Retention Release',           'RRL', 4, 'project', '{prefix}-{seq}'),
+                ('GL',     'خطاب ضمان',            'Guarantee Letter',            'GL',  4, 'project', '{prefix}-{seq}')
             ) AS v(code, name_ar, name_en, prefix, padding, scope, format)
             ON CONFLICT (tenant_id, code) DO NOTHING;
             """;

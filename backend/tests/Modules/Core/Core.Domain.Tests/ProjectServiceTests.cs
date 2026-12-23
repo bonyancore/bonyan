@@ -228,6 +228,25 @@ public sealed class ProjectServiceTests : IDisposable
             normalizedName: "client", countryCode: "EG", requiresReview: false, nameEn: "Client");
         client.CreatedAt = client.UpdatedAt = DateTime.UtcNow;
         _dbContext.Parties.Add(client);
+        var fy = Construction.Core.Core.Domain.Settings.FiscalYear.Create(
+            Guid.NewGuid(), tenantId, DateTime.Today.Year,
+            DateOnly.FromDateTime(DateTime.Today.AddDays(-1)),
+            DateOnly.FromDateTime(DateTime.Today.AddDays(60)),
+            DateOnly.FromDateTime(DateTime.Today));
+        fy.CreatedAt = fy.UpdatedAt = DateTime.UtcNow;
+        var fp = Construction.Core.Core.Domain.Settings.FiscalPeriod.Create(
+            Guid.NewGuid(), tenantId, fy.Id, 1,
+            DateOnly.FromDateTime(DateTime.Today.AddDays(-1)),
+            DateOnly.FromDateTime(DateTime.Today.AddDays(60)),
+            "الفترة 1", "Period 1");
+        fp.CreatedAt = fp.UpdatedAt = DateTime.UtcNow;
+        var fx = Construction.Core.Core.Domain.Settings.ExchangeRate.Create(
+            Guid.NewGuid(), tenantId, "USD", "EGP", "spot", 48.5m,
+            DateOnly.FromDateTime(DateTime.Today));
+        fx.CreatedAt = fx.UpdatedAt = DateTime.UtcNow;
+        _dbContext.FiscalYears.Add(fy);
+        _dbContext.FiscalPeriods.Add(fp);
+        _dbContext.ExchangeRates.Add(fx);
         await _dbContext.SaveChangesAsync();
 
         var result = await _service.ActivateAsync(projectId, actorId, request);

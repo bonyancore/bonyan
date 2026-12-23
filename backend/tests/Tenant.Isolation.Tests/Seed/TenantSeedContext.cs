@@ -57,7 +57,19 @@ public sealed record TenantSeedData(
     Guid BoqImportBatchId,
     Guid MeasurementSheetId,
     Guid PaymentApplicationId,
-    Guid CertificateId);
+    Guid CertificateId,
+    Guid VariationId,
+    Guid CashBankAccountId,
+    Guid ChequeId,
+    Guid CommitmentId,
+    Guid PaymentProposalId,
+    Guid PayrollPlanId,
+    Guid PlannedItemId,
+    Guid TaskId,
+    Guid TaskCommentId,
+    Guid ReturnNoteId,
+    Guid GuaranteeId,
+    Guid PunchItemId);
 
 public sealed record TenantSeedContext(
     TenantSeedData TenantA,
@@ -92,6 +104,8 @@ public sealed record TenantSeedContext(
         var contracts = await ContractsTenantSeeder.SeedAsync(
             fixture, platform.TenantId, platform.AdminUserId, core.ProjectId, core.PartyId,
             platform.FileId, marker, ct);
+        var closeout = await CloseoutTenantSeeder.SeedAsync(
+            fixture, platform.TenantId, platform.AdminUserId, core.ProjectId, core.WorkPackageId, marker, ct);
 
         return new TenantSeedData(
             platform.TenantId,
@@ -150,6 +164,18 @@ public sealed record TenantSeedContext(
             contracts.BoqImportBatchId,
             contracts.MeasurementSheetId,
             contracts.PaymentApplicationId,
-            contracts.CertificateId);
+            contracts.CertificateId,
+            contracts.VariationId,
+            pcc.CashBankAccountId,
+            pcc.ChequeId,
+            pcc.CommitmentId,
+            pcc.PaymentProposalId,
+            pcc.PayrollPlanId,
+            pcc.PlannedItemId,
+            platform.TaskId,
+            platform.TaskCommentId,
+            pcc.ReturnNoteId,
+            contracts.GuaranteeId,
+            closeout.PunchItemId);
     }
 }

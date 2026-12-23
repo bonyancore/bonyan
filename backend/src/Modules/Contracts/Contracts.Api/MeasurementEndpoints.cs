@@ -212,6 +212,24 @@ public static class MeasurementEndpoints
             .WithName("ReopenMeasurementSheet")
             .WithSummary("Reopen a verified measurement sheet back to draft");
 
+        sheetGroup.MapGet("/revisions", async (
+                HttpContext httpContext,
+                IMeasurementService service,
+                Guid sheetId,
+                CancellationToken ct) =>
+            {
+                if (!ContractsApiIfMatch.TryGetActor(httpContext.User, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                var result = await service.GetRevisionsAsync(actorId, sheetId, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : ContractsApiIfMatch.FromError(result.Error);
+            })
+            .RequireAuthorization(ContractsPermissions.MeasurementView)
+            .WithName("ListMeasurementSheetRevisions")
+            .WithSummary("List revision history for a measurement sheet");
+
         return endpoints;
     }
 }

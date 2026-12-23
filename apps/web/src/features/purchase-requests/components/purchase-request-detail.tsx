@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { RecordHeader } from "@/components/shell/record-header";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
@@ -13,17 +14,26 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { PERMISSIONS } from "@/features/authorization";
 import { useAuth } from "@/features/auth/auth-provider";
+import { useUserDirectory } from "@/features/users/use-user-directory";
+import { useProjectWorkPackages } from "@/features/work-packages/queries";
+import { useCostCodeTree } from "@/features/cost-codes/queries";
+import type { CostCodeItem } from "@/features/cost-codes/api";
+import type { ZoneItem } from "@/features/zones/api";
+import { useProjectZones } from "@/features/zones/queries";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatCurrency, formatDateValue } from "@/lib/format";
+import { uploadPlatformFile, getFileDownloadUrl } from "@/lib/api/files";
 import { canSubmitPurchaseRequest,
   hasAnyUnpricedLine,
   purchaseRequestLineTotal,
   purchaseRequestStatusLabelKey,
 } from "../model";
 import { listRfqs } from "@/features/rfqs/api";
+import { listPurchaseOrders } from "@/features/purchase-orders/api";
+import { getSiteRequest } from "@/features/site-requests/api";
+import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
 import { rfqStatusLabelKey, rfqStatusTone } from "@/features/rfqs/model";
 import { usePurchaseRequest, useSubmitPurchaseRequest } from "../queries";
-import { purchaseRequestStatusTone } from "../status";
 
 export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
   const t = useTranslations("purchaseRequests");
@@ -38,10 +48,16 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
   const query = usePurchaseRequest(requestId);
   const submitMutation = useSubmitPurchaseRequest();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const canCreate = can(PERMISSIONS.PROCUREMENT_PR_CREATE);
   const canCreateRfq = can(PERMISSIONS.PROCUREMENT_RFQ_CREATE);
   const request = query.data;
+  const { resolveUserName } = useUserDirectory();
+  const wpQuery = useProjectWorkPackages(request?.projectId);
+  const ccQuery = useCostCodeTree();
+  const zoneQuery = useProjectZones(request?.projectId);
 
   const relatedRfqsQuery = useQuery({
     queryKey: ["purchase-requests", "related-rfqs", user?.tenantId, request?.projectId, requestId],
@@ -50,6 +66,31 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
   });
   const relatedRfqs = (relatedRfqsQuery.data?.items ?? []).filter((rfq) =>
     rfq.lines.some((line) => request?.lines.some((prLine) => prLine.id === line.purchaseRequestLineId)),
+  );
+
+  const siteRequestQuery = useQuery({
+    queryKey: ["site-requests", user?.tenantId, request?.siteRequestId],
+    queryFn: ({ signal }) => getSiteRequest(request!.siteRequestId!, signal),
+    enabled: Boolean(user?.tenantId && request?.siteRequestId),
+  });
+
+  const relatedPosQuery = useQuery({
+    queryKey: ["purchase-requests", "related-pos", user?.tenantId, request?.projectId, requestId],
+    queryFn: ({ signal }) => listPurchaseOrders(request!.projectId, { pageSize: 100 }, signal),
+    enabled: Boolean(user?.tenantId && request?.projectId),
+  });
+  const relatedPos = (relatedPosQuery.data?.data?.items ?? []).filter(
+    (po: { sourcePurchaseRequestId?: string | null }) => po.sourcePurchaseRequestId === request?.id,
+  );
+
+  const wpNameById = new Map(
+    (wpQuery.data?.data?.items ?? []).map((wp) => [wp.id, wp.code ?? wp.nameEn ?? wp.nameAr ?? wp.id]),
+  );
+  const ccNameById = new Map(
+    (ccQuery.data?.data ?? []).map((c: CostCodeItem) => [c.id, c.code ?? c.nameEn ?? c.nameAr ?? c.id]),
+  );
+  const zoneNameById = new Map(
+    (zoneQuery.data?.data ?? []).map((z: ZoneItem) => [z.id, z.nameEn ?? z.nameAr ?? z.code ?? z.id]),
   );
 
   if (query.isLoading) {
@@ -78,6 +119,14 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
 
   const currency = request.currency ?? "";
   const partialPricing = hasAnyUnpricedLine(request.lines);
+  const requiredBy = request.lines.reduce<string | null>((min, line) => {
+    if (!line.neededByDate) return min;
+    if (!min || line.neededByDate < min) return line.neededByDate;
+    return min;
+  }, null);
+  const firstWorkPackageId = request.lines.find((l) => l.workPackageId)?.workPackageId ?? null;
+  const firstCostCodeId = request.lines.find((l) => l.costCodeId)?.costCodeId ?? null;
+  const firstZoneId = request.lines.find((l) => l.zoneId)?.zoneId ?? null;
 
   const handleSubmit = () => {
     setActionError(null);
@@ -85,6 +134,37 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
       onSuccess: () => push(t("submittedOk"), "ok"),
       onError: (error) => setActionError(tErrors(resolveErrorKey(error))),
     });
+  };
+
+  const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setActionError(null);
+    setUploading(true);
+    try {
+      await uploadPlatformFile(file, {
+        projectId: request.projectId,
+        entityType: "procurement.purchase_request",
+        entityId: request.id,
+        category: "evidence",
+      });
+      await query.refetch();
+      push(t("uploadedOk"), "ok");
+    } catch (error) {
+      setActionError(tErrors(resolveErrorKey(error)));
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleDownload = async (fileId: string) => {
+    try {
+      const res = await getFileDownloadUrl(fileId);
+      window.open(res.url, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      setActionError(tErrors(resolveErrorKey(error)));
+    }
   };
 
   return (
@@ -96,20 +176,85 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
         </Card>
       ) : null}
 
+      <RecordHeader
+        title={request.prNumber ?? request.id.slice(0, 8)}
+        status={request.status}
+        statusLabel={t(purchaseRequestStatusLabelKey(request.status))}
+        owner={request.requestedBy ? resolveUserName(request.requestedBy) : undefined}
+        dates={requiredBy ? [{ label: t("requiredBy"), value: requiredBy }] : undefined}
+      />
+
+      <ProcurementJourney
+        stages={[
+          {
+            key: "site-request",
+            label: "Site request",
+            href: request.siteRequestId ? `/site/requests/${request.siteRequestId}` : null,
+            recordLabel: request.siteRequestId ? request.siteRequestId.slice(0, 8) : null,
+            status: request.siteRequestId
+              ? siteRequestQuery.data?.data?.status === "confirmed"
+                ? "completed"
+                : siteRequestQuery.data?.data?.status === "rejected" ||
+                    siteRequestQuery.data?.data?.status === "cancelled" ||
+                    siteRequestQuery.data?.data?.status === "returned"
+                  ? "blocked"
+                  : "in_progress"
+              : "not_created",
+          },
+          {
+            key: "purchase-request",
+            label: "Purchase request",
+            href: `/procurement/purchase-requests/${request.id}`,
+            recordLabel: request.prNumber ?? request.id.slice(0, 8),
+            status:
+              request.status === "approved" || request.status === "closed"
+                ? "completed"
+                : request.status === "rejected" || request.status === "cancelled"
+                  ? "blocked"
+                  : "in_progress",
+          },
+          {
+            key: "rfq",
+            label: "RFQ",
+            href: relatedRfqs[0] ? `/procurement/rfqs/${relatedRfqs[0].id}` : null,
+            recordLabel: relatedRfqs.length
+              ? relatedRfqs.length === 1
+                ? (relatedRfqs[0].rfqNumber ?? relatedRfqs[0].id.slice(0, 8))
+                : `${relatedRfqs.length} RFQs`
+              : null,
+            status: relatedRfqs.length
+              ? relatedRfqs.some((r) => r.status === "awarded")
+                ? "completed"
+                : relatedRfqs.every((r) => r.status === "cancelled")
+                  ? "blocked"
+                  : "in_progress"
+              : "not_created",
+          },
+          {
+            key: "purchase-order",
+            label: "Purchase order",
+            href: relatedPos[0] ? `/procurement/purchase-orders/${relatedPos[0].id}` : null,
+            recordLabel: relatedPos.length
+              ? relatedPos.length === 1
+                ? (relatedPos[0].poNumber ?? relatedPos[0].id.slice(0, 8))
+                : `${relatedPos.length} POs`
+              : null,
+            status: relatedPos.length
+              ? relatedPos.some((po) => po.status === "issued" || po.status === "closed")
+                ? "completed"
+                : relatedPos.every((po) => po.status === "cancelled")
+                  ? "blocked"
+                  : "in_progress"
+              : "not_created",
+          },
+          { key: "goods-receipt", label: "Goods receipt", status: "not_created" },
+          { key: "supplier-invoice", label: "Supplier invoice", status: "not_created" },
+          { key: "payment", label: "Payment", status: "not_created" },
+        ]}
+      />
+
       <Card className="space-y-3 p-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <Overline>{t("prNumber")}</Overline>
-            <p className="num text-ui font-medium text-foreground">
-              {request.prNumber ?? request.id.slice(0, 8)}
-            </p>
-          </div>
-          <div>
-            <Overline>{t("status")}</Overline>
-            <StatusChip tone={purchaseRequestStatusTone(request.status)}>
-              {t(purchaseRequestStatusLabelKey(request.status))}
-            </StatusChip>
-          </div>
           <div>
             <Overline>{t("priority")}</Overline>
             <Chip tone={request.priority === "urgent" ? "warn" : "neutral"} marker={false}>
@@ -134,6 +279,30 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
               </p>
             </div>
           ) : null}
+          {request.requestedBy ? (
+            <div>
+              <Overline>{t("requester")}</Overline>
+              <p className="text-ui text-foreground">{resolveUserName(request.requestedBy)}</p>
+            </div>
+          ) : null}
+          {firstWorkPackageId ? (
+            <div>
+              <Overline>{t("workPackage")}</Overline>
+              <p className="text-ui text-foreground">{wpNameById.get(firstWorkPackageId) ?? firstWorkPackageId.slice(0, 8)}</p>
+            </div>
+          ) : null}
+          {firstCostCodeId ? (
+            <div>
+              <Overline>{t("costCode")}</Overline>
+              <p className="text-ui text-foreground">{ccNameById.get(firstCostCodeId) ?? firstCostCodeId.slice(0, 8)}</p>
+            </div>
+          ) : null}
+          {firstZoneId ? (
+            <div>
+              <Overline>{t("zone")}</Overline>
+              <p className="text-ui text-foreground">{zoneNameById.get(firstZoneId) ?? firstZoneId.slice(0, 8)}</p>
+            </div>
+          ) : null}
           {request.notes ? (
             <div className="sm:col-span-2">
               <Overline>{t("notes")}</Overline>
@@ -155,6 +324,22 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
               className="inline-flex h-9 items-center rounded-md border border-border px-3 text-ui font-medium text-primary hover:bg-hover"
             >
               {t("viewApproval")}
+            </Link>
+          ) : null}
+          {request.siteRequestId ? (
+            <Link
+              href={`/site/requests/${request.siteRequestId}`}
+              className="inline-flex h-9 items-center rounded-md border border-border px-3 text-ui font-medium text-primary hover:bg-hover"
+            >
+              {t("sourceSiteRequest")}
+            </Link>
+          ) : null}
+          {canCreate && request.status === "draft" ? (
+            <Link
+              href={`/procurement/purchase-requests/${request.id}/edit`}
+              className="inline-flex h-9 items-center rounded-md border border-border px-3 text-ui font-medium text-primary hover:bg-hover"
+            >
+              {t("editDraft")}
             </Link>
           ) : null}
           {canCreate && canSubmitPurchaseRequest(request.status) ? (
@@ -243,6 +428,71 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
           </div>
         </Card>
       ) : null}
+
+      <Card className="space-y-2 p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-h2 text-foreground">{t("attachments")}</h2>
+          {canCreate ? (
+            <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-border px-3 text-ui font-medium text-primary hover:bg-hover">
+              {uploading ? t("submitting") : t("uploadAttachment")}
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                onChange={handleUpload}
+                disabled={uploading}
+              />
+            </label>
+          ) : null}
+        </div>
+        {(request.attachments?.length ?? 0) === 0 ? (
+          <p className="text-caption text-muted-foreground">{t("noAttachments")}</p>
+        ) : (
+          <div className="space-y-2">
+            {request.attachments?.map((att) => (
+              <div key={att.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-ui font-medium text-foreground">{att.fileName}</span>
+                  <span className="text-caption text-muted-foreground">
+                    {formatDateValue(att.uploadedAt, { locale, numerals })}
+                  </span>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => handleDownload(att.id)}>
+                  {t("viewAttachment")}
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="space-y-2 p-5">
+        <h2 className="text-h2 text-foreground">{t("activityHistory")}</h2>
+        {(request.activity?.length ?? 0) === 0 ? (
+          <p className="text-caption text-muted-foreground">{t("noActivity")}</p>
+        ) : (
+          <ol className="space-y-2">
+            {request.activity?.map((entry) => (
+              <li key={entry.id} className="rounded-md border border-border px-3 py-2 text-ui">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">{entry.action}</span>
+                  <span className="text-caption text-muted-foreground">
+                    {formatDateValue(entry.at, { locale, numerals })}
+                  </span>
+                </div>
+                {entry.actorId ? (
+                  <p className="text-caption text-muted-foreground">
+                    {resolveUserName(entry.actorId)}
+                  </p>
+                ) : null}
+                {entry.note ? (
+                  <p className="mt-1 text-caption text-muted-foreground">{entry.note}</p>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
     </div>
   );
 }

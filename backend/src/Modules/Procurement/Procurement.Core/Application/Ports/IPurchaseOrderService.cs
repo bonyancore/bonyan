@@ -65,6 +65,18 @@ public interface IPurchaseOrderService
         CancelPurchaseOrderRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<Result<PurchaseOrderDetails>> AcknowledgeAsync(
+        Guid actorId,
+        Guid purchaseOrderId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<PurchaseOrderDetails>> ShortCloseAsync(
+        Guid actorId,
+        Guid purchaseOrderId,
+        uint? expectedVersion,
+        ShortClosePurchaseOrderRequest request,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Applies a Platform approval outcome. The caller owns the transaction, so the consumer and this
     /// write share one commit.

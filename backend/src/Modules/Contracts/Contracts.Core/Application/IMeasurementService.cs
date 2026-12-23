@@ -52,4 +52,9 @@ public interface IMeasurementService
         Guid sheetId,
         Guid actorId,
         CancellationToken ct = default);
+
+    Task<Result<IReadOnlyList<MeasurementSheetRevisionDto>>> GetRevisionsAsync(
+        Guid actorId,
+        Guid sheetId,
+        CancellationToken ct = default);
 }

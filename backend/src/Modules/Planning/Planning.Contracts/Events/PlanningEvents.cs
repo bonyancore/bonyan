@@ -16,6 +16,17 @@ public sealed record ProgressVerifiedV1(
     [JsonIgnore] public Guid AggregateId => ProgressRecordId;
 }
 
+/// <summary>A reported progress entry before verification. Corrections link back to the superseded record.</summary>
+[EventType(EventTypeName)]
+public sealed record ProgressRecordedV1(
+    Guid ProgressRecordId, int Version, Guid WorkPackageId, Guid ActivityId, Guid? ZoneId,
+    DateOnly EntryDate, string Method, decimal? QuantityDone, decimal? CumulativeQuantity, string? UnitCode,
+    decimal ReportedPct, Guid EnteredBy, Guid? SupersedesProgressRecordId, string? CorrectionReason) : IIntegrationEvent
+{
+    public const string EventTypeName = "planning.progress.recorded.v1";
+    [JsonIgnore] public Guid AggregateId => ProgressRecordId;
+}
+
 public sealed record ConfirmedSiteRequestLineV1(
     Guid LineId, int LineNo, Guid CostCodeId, Guid? MaterialId, string? ItemDescription, string? Specification,
     decimal Quantity, string UnitCode, DateOnly NeededByDate, decimal EstimatedUnitPrice,
@@ -30,6 +41,22 @@ public sealed record SiteRequestConfirmedV1(
     string? Notes, IReadOnlyList<ConfirmedSiteRequestLineV1> Lines) : IIntegrationEvent
 {
     public const string EventTypeName = "planning.site_request.confirmed.v1";
+    [JsonIgnore] public Guid AggregateId => SiteRequestId;
+}
+
+[EventType(EventTypeName)]
+public sealed record SiteRequestCompletedV1(
+    Guid SiteRequestId, string RequestNo, Guid ProjectId, Guid? PurchaseRequestId) : IIntegrationEvent
+{
+    public const string EventTypeName = "planning.site_request.completed.v1";
+    [JsonIgnore] public Guid AggregateId => SiteRequestId;
+}
+
+[EventType(EventTypeName)]
+public sealed record SiteRequestCancelledV1(
+    Guid SiteRequestId, string RequestNo, Guid ProjectId) : IIntegrationEvent
+{
+    public const string EventTypeName = "planning.site_request.cancelled.v1";
     [JsonIgnore] public Guid AggregateId => SiteRequestId;
 }
 

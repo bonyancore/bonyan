@@ -12,6 +12,16 @@ public sealed record PurchaseRequestApprovedEvent(
     public const string EventTypeName = "procurement.purchase_request.approved.v1";
 }
 
+[EventType(EventTypeName)]
+public sealed record PurchaseRequestCancelledV1(
+    Guid RequestId,
+    string PrNumber,
+    Guid ProjectId,
+    string? Reason) : IIntegrationEvent
+{
+    public const string EventTypeName = "procurement.purchase_request.cancelled.v1";
+}
+
 public sealed record PurchaseRequestApprovedLine(
     Guid LineId,
     Guid WorkPackageId,

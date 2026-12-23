@@ -10,7 +10,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Construction.Core.Infrastructure.Application;
 
-internal sealed class TaxCodeService(CoreDbContext db, ITenantContext tenantContext) : ITaxCodeService, ITaxCodeProvider
+internal sealed class TaxCodeService(
+    CoreDbContext db,
+    ITenantContext tenantContext,
+    ReferenceUsageChecker usageChecker) : ITaxCodeService, ITaxCodeProvider
 {
     public async Task<IReadOnlyList<TaxCodeDto>> ListAsync(string? taxType = null, bool? isActive = null, CancellationToken ct = default)
     {
@@ -156,6 +159,53 @@ internal sealed class TaxCodeService(CoreDbContext db, ITenantContext tenantCont
             rate.EffectiveFrom,
             rate.EffectiveTo,
             entity.IsRecoverable));
+    }
+
+    public async Task<Result<decimal>> ComputeTaxAsync(
+        string taxCode,
+        decimal baseAmount,
+        string currencyCode,
+        DateOnly onDate,
+        CancellationToken ct = default)
+    {
+        var rateResult = await ResolveAsync(taxCode, onDate, ct).ConfigureAwait(false);
+        if (rateResult.IsFailure)
+        {
+            return Result.Failure<decimal>(rateResult.Error);
+        }
+
+        var normCurrency = currencyCode?.Trim().ToUpperInvariant() ?? string.Empty;
+        var decimals = await db.Currencies
+            .AsNoTracking()
+            .Where(c => c.Code == normCurrency)
+            .Select(c => (int?)c.Decimals)
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false) ?? 2;
+
+        return Result.Success(TaxCode.ComputeTax(baseAmount, rateResult.Value.RatePercent, decimals));
+    }
+
+    public async Task<Result> DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        var entity = await db.TaxCodes.SingleOrDefaultAsync(t => t.Id == id, ct).ConfigureAwait(false);
+        if (entity is null)
+        {
+            return Result.Failure(Error.NotFound(CoreErrorCodes.TaxCodeNotFound, "Tax code not found."));
+        }
+
+        var usage = await usageChecker.CheckAsync("tax_code", id, ct).ConfigureAwait(false);
+        if (usage.IsFailure)
+        {
+            return Result.Failure(usage.Error);
+        }
+        if (usage.Value.Sum(u => u.UsageCount) > 0)
+        {
+            return Result.Failure(Error.Conflict(CoreErrorCodes.TaxCodeInUse, "Tax code is in use and cannot be deleted."));
+        }
+
+        db.TaxCodes.Remove(entity);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        return Result.Success();
     }
 
     private async Task ClearDefaultAsync(string taxType, string appliesTo, Guid? excludeId, CancellationToken ct)

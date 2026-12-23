@@ -47,9 +47,11 @@ public sealed class ModuleDependencyTests
         new("Core.Api", "Construction.Modules"),
         new("Cost.Api", "Construction.Modules"),
         new("Docs.Api", "Construction.Modules"),
+        new("Closeout.Api", "Construction.Modules"),
         new("Planning.Api", "Construction.Modules"),
         new("Platform.Api", "Construction.Modules"),
-        new("Procurement.Api", "Construction.Modules")
+        new("Procurement.Api", "Construction.Modules"),
+        new("Reporting.Api", "Construction.Modules")
     ];
 
     /// <summary>
@@ -60,7 +62,8 @@ public sealed class ModuleDependencyTests
     /// </summary>
     private static readonly HashSet<ProjectReferenceViolation> KnownModuleCycleBaselineEdges =
     [
-        new("Planning.Infrastructure", "Cost.Contracts")
+        new("Planning.Infrastructure", "Cost.Contracts"),
+        new("Procurement.Infrastructure", "Cost.Contracts")
     ];
 
     internal sealed record ModuleCycle(

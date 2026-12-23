@@ -70,6 +70,14 @@ public sealed record ApprovalInstanceDto(
     IReadOnlyList<Guid> ApproverIds,
     string? ActiveStepStatus);
 
+public sealed record ApprovalDecisionDto(
+    Guid Id,
+    Guid InstanceId,
+    Guid ActorId,
+    string Action,
+    string? Comment,
+    DateTimeOffset DecidedAt);
+
 public sealed record ApprovalSimulationRequest(
     string RecordType,
     decimal Amount,

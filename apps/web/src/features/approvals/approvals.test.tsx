@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api/client";
 vi.mock("./queries", () => ({
   useApprovalPolicies: vi.fn(),
   useApprovalInstance: vi.fn(),
+  useApprovalDecisions: vi.fn(() => ({ data: [], isLoading: false })),
 }));
 
 vi.mock("@/i18n/navigation", () => ({
