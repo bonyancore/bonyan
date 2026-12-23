@@ -23,7 +23,9 @@ public sealed record PlatformSeedResult(
     Guid NotificationTemplateId,
     string NumberSeriesCode,
     Guid DeadOutboxId,
-    Guid AuditLogId);
+    Guid AuditLogId,
+    Guid TaskId,
+    Guid TaskCommentId);
 
 public static class PlatformTenantSeeder
 {
@@ -53,6 +55,8 @@ public static class PlatformTenantSeeder
         var numberSeriesCode = $"ISOL_{marker[..6].ToUpperInvariant()}";
         var deadOutboxId = Guid.NewGuid();
         var auditLogId = Guid.NewGuid();
+        var taskId = Guid.NewGuid();
+        var taskCommentId = Guid.NewGuid();
 
         // Assign real system business roles to the test actor via platform.user_roles instead of
         // mutating the system tenant_admin role (preserving Spec 01 §2 / BR-PLT-14 compliance).
@@ -138,6 +142,7 @@ public static class PlatformTenantSeeder
             var outboxId = Guid.NewGuid();
             var allocId = Guid.NewGuid();
             var prefId = Guid.NewGuid();
+            var approvalDecisionId = Guid.NewGuid();
 
             await using var cmd = new NpgsqlCommand(
                 """
@@ -160,6 +165,11 @@ public static class PlatformTenantSeeder
                     (id, tenant_id, instance_id, step_order, status, approver_ids)
                 VALUES
                     (@instStepId, @tid, @instId, 1, 'pending', ARRAY[@approver]::uuid[]);
+
+                INSERT INTO platform.approval_decisions
+                    (id, tenant_id, instance_id, step_id, actor_id, action, comment, decided_at)
+                VALUES
+                    (@decisionId, @tid, @instId, @instStepId, @approver, 'approve', NULL, now());
 
                 INSERT INTO platform.files
                     (id, tenant_id, storage_key, original_name, content_type, declared_content_type, size_bytes, status, scan_status, uploaded_by, visibility, legal_hold, row_version, created_at)
@@ -235,6 +245,16 @@ public static class PlatformTenantSeeder
                     COALESCE((SELECT MAX(chain_seq) FROM platform.audit_log WHERE tenant_id = @tid), 0) + 1,
                     (SELECT row_hash FROM platform.audit_log WHERE tenant_id = @tid ORDER BY chain_seq DESC LIMIT 1),
                     decode(repeat('ab', 32), 'hex');
+
+                INSERT INTO platform.tasks
+                    (id, tenant_id, number, kind, title_text, description, status, priority, assignee_id, assigned_by, row_version, created_at, created_by)
+                VALUES
+                    (@taskId, @tid, @taskNumber, 'manual', @marker, @marker, 'open', 'normal', @admin, @admin, 1, now(), @admin);
+
+                INSERT INTO platform.task_comments
+                    (id, tenant_id, entity_type, entity_id, author_id, body, visibility, row_version, created_at)
+                VALUES
+                    (@taskCommentId, @tid, 'platform.task', @taskId, @admin, @marker, 'internal', 1, now());
                 """,
                 adminConn);
 
@@ -246,6 +266,7 @@ public static class PlatformTenantSeeder
             cmd.Parameters.AddWithValue("polStepId", stepPolicyId);
             cmd.Parameters.AddWithValue("instId", approvalInstanceId);
             cmd.Parameters.AddWithValue("instStepId", stepInstanceId);
+            cmd.Parameters.AddWithValue("decisionId", approvalDecisionId);
             cmd.Parameters.AddWithValue("fileId", fileId);
             cmd.Parameters.AddWithValue("storageKey", $"t/{tenantId}/2026/01/{fileId}.pdf");
             cmd.Parameters.AddWithValue("fileName", $"{marker}.pdf");
@@ -268,6 +289,9 @@ public static class PlatformTenantSeeder
             cmd.Parameters.AddWithValue("audId", auditLogId);
             cmd.Parameters.AddWithValue("customRoleId", customRoleId);
             cmd.Parameters.AddWithValue("marker", marker);
+            cmd.Parameters.AddWithValue("taskId", taskId);
+            cmd.Parameters.AddWithValue("taskCommentId", taskCommentId);
+            cmd.Parameters.AddWithValue("taskNumber", $"TSK-{marker}");
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
@@ -286,7 +310,9 @@ public static class PlatformTenantSeeder
             notificationTemplateId,
             numberSeriesCode,
             deadOutboxId,
-            auditLogId);
+            auditLogId,
+            taskId,
+            taskCommentId);
     }
 
     public static async Task<(Guid ProjectMemberId, Guid ProjectMemberAuditLogId)> SeedProjectMemberAsync(

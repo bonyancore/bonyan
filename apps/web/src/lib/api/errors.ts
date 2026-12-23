@@ -100,6 +100,19 @@ export const PLATFORM_ERROR_KEYS = {
   "platform.token_expired": "platform.token_expired",
   "platform.user_not_found": "platform.user_not_found",
   "platform.password_policy": "platform.password_policy",
+  "platform.task_not_found": "platform.task_not_found",
+  "platform.task_invalid_transition": "platform.task_invalid_transition",
+  "platform.task_forbidden": "platform.task_forbidden",
+  "platform.task_assignee_invalid": "platform.task_assignee_invalid",
+  "platform.task_project_invalid": "platform.task_project_invalid",
+  "platform.task_snooze_invalid": "platform.task_snooze_invalid",
+  "platform.task_source_invalid": "platform.task_source_invalid",
+  "platform.task_validation_failed": "platform.task_validation_failed",
+  "platform.task_invalid_filter": "platform.task_invalid_filter",
+  "platform.comment_not_found": "platform.comment_not_found",
+  "platform.comment_invalid": "platform.comment_invalid",
+  "platform.comment_forbidden": "platform.comment_forbidden",
+  "platform.comment_edit_window_closed": "platform.comment_edit_window_closed",
 } as const;
 
 /**

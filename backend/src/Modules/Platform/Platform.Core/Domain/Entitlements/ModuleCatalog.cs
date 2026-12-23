@@ -161,7 +161,10 @@ public static class Release1ModuleCatalog
         // Commercial and Finance (R1)
         ModuleCatalogItem.Create("cost", "commercial", "ضبط التكاليف", "Cost Control", ModuleKind.Module, ["core"], [], "R1", isSellable: true),
         ModuleCatalogItem.Create("contracts", "commercial", "العقود والمستخلصات", "Contracts", ModuleKind.Module, ["core"], [], "R1", isSellable: true),
-        ModuleCatalogItem.Create("cash", "commercial", "التدفقات النقدية", "Cash Flow", ModuleKind.Module, ["cost"], [], "R1", isSellable: true)
+        ModuleCatalogItem.Create("cash", "commercial", "التدفقات النقدية", "Cash Flow", ModuleKind.Module, ["cost"], [], "R1", isSellable: true),
+
+        // Control and Learning (R1)
+        ModuleCatalogItem.Create("closeout", "learning", "الإغلاق والتسليم", "Closeout", ModuleKind.Module, ["core"], [], "R1", isSellable: true)
     ];
 
     /// <summary>
@@ -190,7 +193,7 @@ public static class Release1ModuleCatalog
         var starterIncluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "platform", "core", "reporting_basic",
-            "planning", "docs", "procurement", "cost", "contracts"
+            "planning", "docs", "procurement", "cost", "contracts", "closeout"
         };
 
         var growthIncluded = new HashSet<string>(starterIncluded, StringComparer.OrdinalIgnoreCase)

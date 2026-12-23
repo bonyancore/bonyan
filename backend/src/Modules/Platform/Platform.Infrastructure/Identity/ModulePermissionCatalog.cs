@@ -8,6 +8,8 @@ public static class ModulePermissionCatalog
     private static readonly IReadOnlyDictionary<string, string[]> DefaultRoleGrants =
         new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
+            ["closeout.punch_item.view"] = ["tenant_admin", "owner_executive", "project_manager", "superintendent", "contracts_manager"],
+            ["closeout.punch_item.manage"] = ["tenant_admin", "project_manager", "superintendent"],
             ["procurement.purchase_request.create"] = ["tenant_admin", "procurement_officer"],
             ["procurement.purchase_request.view"] = ["tenant_admin", "procurement_officer", "project_manager", "superintendent", "foreman", "cost_qs_engineer"],
             ["procurement.price.view"] = ["tenant_admin", "procurement_officer", "project_manager", "finance_controller", "cost_qs_engineer"],
@@ -494,7 +496,9 @@ public static class ModulePermissionCatalog
         new("contracts.guarantee.manage", "contracts", "guarantee", "manage", "إدارة خطابات الضمان", "Manage Guarantees", "Create, update, renew, release, and call contract guarantees", IsProjectScoped: true, IsSensitive: true),
         new("contracts.variation.view", "contracts", "variation", "view", "عرض الأوامر التغييرية", "View Variation Orders", "View contract variation orders and pending exposure", IsProjectScoped: true),
         new("contracts.variation.manage", "contracts", "variation", "manage", "إدارة الأوامر التغييرية", "Manage Variation Orders", "Create, edit, and submit draft contract variation orders", IsProjectScoped: true),
-        new("contracts.variation.approve", "contracts", "variation", "approve", "اعتماد الأوامر التغييرية", "Approve Variation Orders", "Approve or reject submitted contract variation orders", IsAmountLimited: true, IsProjectScoped: true, IsSensitive: true)
+        new("contracts.variation.approve", "contracts", "variation", "approve", "اعتماد الأوامر التغييرية", "Approve Variation Orders", "Approve or reject submitted contract variation orders", IsAmountLimited: true, IsProjectScoped: true, IsSensitive: true),
+        new("closeout.punch_item.view", "closeout", "punch_item", "view", "عرض ملاحظات التسليم", "View Punch Items", "View closeout punch items and their status", IsProjectScoped: true),
+        new("closeout.punch_item.manage", "closeout", "punch_item", "manage", "إدارة ملاحظات التسليم", "Manage Punch Items", "Raise and close closeout punch items", IsProjectScoped: true)
     ];
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(

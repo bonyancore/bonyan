@@ -25,6 +25,7 @@
     <ProjectReference Include="..\..\Modules\Reporting\Reporting.Module\Reporting.Module.csproj" />
     <ProjectReference Include="..\..\Modules\Docs\Docs.Module\Docs.Module.csproj" />
     <ProjectReference Include="..\..\Modules\Contracts\Contracts.Module\Contracts.Module.csproj" />
+    <ProjectReference Include="..\..\Modules\Closeout\Closeout.Module\Closeout.Module.csproj" />
   </ItemGroup>
 
 </Project>

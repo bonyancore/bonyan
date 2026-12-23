@@ -2,15 +2,17 @@
 
 import { useTranslations } from "next-intl";
 import { Chip } from "@/components/ui/chip";
+import type { TaskColumnCounts } from "./api";
 import { columnIds, columnTones, type BoardState, type CardData } from "./types";
 
 type ListViewProps = {
   board: BoardState;
+  counts?: TaskColumnCounts;
   cards: Record<string, CardData>;
   onOpen: (id: string) => void;
 };
 
-export function ListView({ board, cards, onOpen }: ListViewProps) {
+export function ListView({ board, counts, cards, onOpen }: ListViewProps) {
   const t = useTranslations("tasks");
 
   return (
@@ -20,7 +22,7 @@ export function ListView({ board, cards, onOpen }: ListViewProps) {
           <h2 className="flex items-center gap-2 text-ui font-semibold">
             {t(`columns.${column}`)}
             <Chip tone={columnTones[column]}>
-              <span className="num">{board[column].length}</span>
+              <span className="num">{counts ? Number(counts[column]) : board[column].length}</span>
             </Chip>
           </h2>
           <ul className="flex flex-col overflow-hidden rounded-lg bg-card shadow-hair">

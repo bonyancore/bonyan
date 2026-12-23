@@ -76,6 +76,12 @@ public static class ApprovalEndpoints
                 }
 
                 using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var instance = await approvals.GetAsync(id, cancellationToken);
+                if (instance is null)
+                {
+                    return Results.NotFound();
+                }
+
                 var items = await approvals.ListDecisionsAsync(id, cancellationToken);
                 return Results.Ok(items);
             })

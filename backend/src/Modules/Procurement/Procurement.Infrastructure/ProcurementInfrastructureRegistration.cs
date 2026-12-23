@@ -5,6 +5,8 @@ using Construction.Core.Contracts.Events;
 using Construction.Cost.Contracts.Events;
 using Construction.Platform.Contracts;
 using Construction.Planning.Contracts.Events;
+using Construction.Procurement.Contracts;
+using Construction.Procurement.Contracts.Events;
 using Construction.Procurement.Core.Application.Ports;
 using Construction.Procurement.Infrastructure.Application;
 using Construction.Procurement.Infrastructure.Documents;
@@ -47,6 +49,18 @@ public static class ProcurementInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<SiteRequestConfirmedV1>, SiteRequestConfirmedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.PurchaseRequestApprovedEvent>,
+            Tasks.PurchaseRequestApprovedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PurchaseRequestCancelledV1>,
+            Tasks.PurchaseRequestCancelledTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoiceMatchedV1>,
+            Tasks.SupplierInvoiceDisputeResolvedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Procurement.Contracts.Events.SupplierInvoiceDisputedV1>,
+            Tasks.SupplierInvoiceDisputedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<WorkPackageCreatedV1>, WorkPackageCreatedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<WorkPackageUpdatedV1>, WorkPackageUpdatedConsumer>());
@@ -76,6 +90,14 @@ public static class ProcurementInfrastructureRegistration
                     ProcurementDbContext.Schema))
             .UseSnakeCaseNamingConvention()
             .AddPersistenceInterceptors(serviceProvider));
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
+            Tasks.ProcurementTaskSourceTitleProvider>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceAccessProvider,
+            Tasks.ProcurementTaskSourceAccessProvider>());
 
         return services;
     }

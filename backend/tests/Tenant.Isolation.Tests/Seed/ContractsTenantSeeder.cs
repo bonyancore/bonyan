@@ -11,7 +11,8 @@ internal sealed record ContractsSeedResult(
     Guid MeasurementSheetId,
     Guid PaymentApplicationId,
     Guid CertificateId,
-    Guid VariationId);
+    Guid VariationId,
+    Guid GuaranteeId);
 
 internal static class ContractsTenantSeeder
 {
@@ -35,6 +36,7 @@ internal static class ContractsTenantSeeder
         var paymentApplicationLineId = Guid.NewGuid();
         var certificateId = Guid.NewGuid();
         var variationId = Guid.NewGuid();
+        var guaranteeId = Guid.NewGuid();
         var contractNumber = $"CT-{marker[..Math.Min(marker.Length, 8)]}";
         var optionsJson = JsonSerializer.Serialize(new Dictionary<string, string>
         {
@@ -261,9 +263,31 @@ internal static class ContractsTenantSeeder
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
+        await using (var cmd = new NpgsqlCommand("""
+            INSERT INTO contracts.guarantees
+                (id, tenant_id, guarantee_number, contract_id, project_id, guarantee_type,
+                 bank_party_id, bank_ref, amount, currency, issue_date, expiry_date, status,
+                 reduces_with_advance, current_amount, created_at, created_by, updated_at, updated_by)
+            VALUES
+                (@id, @tid, @num, @cid, @pid, 'performance',
+                 @party, @ref, 10000.0000, 'EGP', DATE '2026-01-01', DATE '2026-12-31', 'active',
+                 false, 10000.0000, now(), @actor, now(), @actor);
+            """, conn, tx))
+        {
+            cmd.Parameters.AddWithValue("id", guaranteeId);
+            cmd.Parameters.AddWithValue("tid", tenantId);
+            cmd.Parameters.AddWithValue("num", $"GUA-{marker[..Math.Min(marker.Length, 8)]}");
+            cmd.Parameters.AddWithValue("cid", contractId);
+            cmd.Parameters.AddWithValue("pid", projectId);
+            cmd.Parameters.AddWithValue("party", partyId);
+            cmd.Parameters.AddWithValue("ref", $"BANK-{marker}");
+            cmd.Parameters.AddWithValue("actor", actorId);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
         await tx.CommitAsync(ct).ConfigureAwait(false);
         return new ContractsSeedResult(
             contractId, versionId, boqItemId, boqImportBatchId,
-            measurementSheetId, paymentApplicationId, certificateId, variationId);
+            measurementSheetId, paymentApplicationId, certificateId, variationId, guaranteeId);
     }
 }

@@ -1,3 +1,4 @@
+import { apiUpload } from "./client";
 import { openapiRequest } from "./openapi";
 import type { components } from "@contracts/openapi/v1";
 
@@ -41,22 +42,28 @@ export async function uploadPlatformFile(
       projectId: options.projectId ?? null,
       entityType: options.entityType ?? null,
       entityId: options.entityId ?? null,
-      visibility: "project",
+      visibility: "internal",
     },
   });
 
   const session = created.data as unknown as CreateUploadResponse;
-  const uploadRes = await fetch(session.uploadUrl, {
-    method: "PUT",
-    headers: {
+  if (session.uploadUrl.startsWith("memory://")) {
+    await apiUpload(`/api/v1/platform/files/uploads/${session.fileId}/content`, file, {
       "Content-Type": file.type || "application/octet-stream",
-      ...(session.requiredHeaders ?? {}),
-    },
-    body: file,
-  });
+    });
+  } else {
+    const uploadRes = await fetch(session.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+        ...(session.requiredHeaders ?? {}),
+      },
+      body: file,
+    });
 
-  if (!uploadRes.ok) {
-    throw new Error(`Upload failed with status ${uploadRes.status}`);
+    if (!uploadRes.ok) {
+      throw new Error(`Upload failed with status ${uploadRes.status}`);
+    }
   }
 
   const completed = await openapiRequest("/api/v1/platform/files/{id}/complete", "post", {

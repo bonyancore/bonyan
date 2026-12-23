@@ -255,6 +255,10 @@ public sealed class FileHttpAuthorizationTests : IClassFixture<WebApplicationFac
             Guid fileId, Guid actorId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<Result<FileMetadataDto>> UploadContentAsync(
+            Guid fileId, Guid actorId, Stream content, long sizeBytes, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<Result<FileLinkDto>> AddLinkAsync(
             Guid fileId, CreateFileLinkRequest request, Guid actorId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
@@ -265,10 +269,6 @@ public sealed class FileHttpAuthorizationTests : IClassFixture<WebApplicationFac
         public Task<IReadOnlyList<FileLinkDto>> ListLinksAsync(
             Guid fileId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<FileLinkDto>>(Array.Empty<FileLinkDto>());
-
-        public Task<IReadOnlyList<FileMetadataDto>> ListByEntityAsync(
-            string entityType, Guid entityId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<FileMetadataDto>>(Array.Empty<FileMetadataDto>());
 
         public Task<Result<FileMetadataDto>> ScanAsync(
             Guid fileId, CancellationToken cancellationToken = default) =>

@@ -171,7 +171,7 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/planning/site-requests/queue", "SiteRequestQueue", "Planning", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/planning/work-packages/{workPackageId:guid}/stages", "GetWorkPackageStages", "Planning", EndpointClassification.TenantScopedList),
 
-        // Platform (36: 31 tenant-scoped, 1 GlobalOrPublic, 4 OperatorOnly)
+        // Platform (39: 34 tenant-scoped, 1 GlobalOrPublic, 4 OperatorOnly)
         new("GET", "/api/v1/platform/audit", "SearchAuditLog", "Platform", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/platform/audit/records/{entityType}/{entityId:guid}", "GetAuditRecordHistory", "Platform", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/platform/auth/me", "GetCurrentUser", "Platform", EndpointClassification.TenantScopedUserRead),
@@ -212,6 +212,9 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/platform/outbox/dead", "ListDeadOutboxMessages", "Platform", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/platform/outbox/dead/{id:guid}", "GetDeadOutboxMessage", "Platform", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/platform/outbox/lag", "GetOutboxLag", "Platform", EndpointClassification.TenantScopedAggregate),
+        new("GET", "/api/v1/platform/tasks", "ListTasks", "Platform", EndpointClassification.TenantScopedUserRead),
+        new("GET", "/api/v1/platform/tasks/{id:guid}", "GetTask", "Platform", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/platform/tasks/{id:guid}/comments", "ListTaskComments", "Platform", EndpointClassification.TenantScopedList),
 
         // Procurement (19)
         new("GET", "/api/v1/procurement/purchase-orders/{id:guid}/pdf", "PurchaseOrderPdf", "Procurement", EndpointClassification.TenantScopedSingleRead),
@@ -269,5 +272,7 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/contracts/{id:guid}/retention", "GetContractRetention", "Contracts", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/contracts/{id:guid}/retention/ledger", "GetContractRetentionLedger", "Contracts", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/guarantees", "ListGuarantees", "Contracts", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/guarantees/{id:guid}", "GetGuarantee", "Contracts", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/closeout/punch-items/{id:guid}", "GetPunchItem", "Closeout", EndpointClassification.TenantScopedSingleRead),
     ];
 }

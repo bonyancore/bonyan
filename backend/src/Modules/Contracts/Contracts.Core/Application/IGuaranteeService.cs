@@ -5,6 +5,12 @@ namespace Construction.Contracts.Core.Application;
 
 public interface IGuaranteeService
 {
+    Task<Result<GuaranteeDto>> GetAsync(
+        Guid id,
+        Guid actorId,
+        bool includeAmounts,
+        CancellationToken ct = default);
+
     Task<Result<GuaranteeListResponse>> ListAsync(
         Guid actorId,
         Guid? contractId,

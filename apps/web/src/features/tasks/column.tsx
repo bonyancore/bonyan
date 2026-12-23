@@ -13,20 +13,22 @@ import { columnTones, type CardData, type ColumnId } from "./types";
 type ColumnProps = {
   id: ColumnId;
   ids: string[];
+  count?: number;
   cards: Record<string, CardData>;
   order: number;
   locked: boolean;
   onOpen: (id: string) => void;
 };
 
-export function Column({ id, ids, cards, order, locked, onOpen }: ColumnProps) {
+export function Column({ id, ids, count, cards, order, locked, onOpen }: ColumnProps) {
   const t = useTranslations("tasks");
   const { ref, isDropTarget } = useDroppable({ id, type: COLUMN_TYPE, accept: ITEM_TYPE });
   const name = t(`columns.${id}`);
+  const total = count ?? ids.length;
 
   return (
     <m.section
-      aria-label={t("board.column", { column: name, count: ids.length })}
+      aria-label={t("board.column", { column: name, count: total })}
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 260, damping: 26, delay: order * 0.06 }}
@@ -40,14 +42,14 @@ export function Column({ id, ids, cards, order, locked, onOpen }: ColumnProps) {
         <Chip tone={columnTones[id]} className="ms-auto overflow-hidden">
           <AnimatePresence mode="popLayout" initial={false}>
             <m.span
-              key={ids.length}
+              key={total}
               className="num inline-block"
               initial={{ y: 10, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: -10, opacity: 0 }}
               transition={{ duration: 0.18 }}
             >
-              {ids.length}
+              {total}
             </m.span>
           </AnimatePresence>
         </Chip>

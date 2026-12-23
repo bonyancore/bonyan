@@ -1,5 +1,6 @@
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Persistence;
 using Construction.Platform.Contracts;
 using Construction.Procurement.Contracts;
 using Construction.Procurement.Core.Application.Ports;
@@ -485,6 +486,10 @@ internal sealed class PurchaseRequestService(
         try
         {
             aggregate.Cancel(request?.Reason ?? string.Empty);
+            new EfOutboxWriter(db, tenantContext).Publish(
+                new PurchaseRequestCancelledV1(requestId, aggregate.PrNumber ?? requestId.ToString(), aggregate.ProjectId, request?.Reason),
+                projectId: aggregate.ProjectId,
+                actorId: actorId);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return Result.Success(ToDetails(aggregate, includePrices));
         }

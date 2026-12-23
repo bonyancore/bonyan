@@ -42,13 +42,21 @@ export type Attachment = {
 
 export type Comment = {
   id: string;
+  authorId: string;
   author: string;
   text: string;
   when: string;
+  createdAt: string;
+  edited?: boolean;
 };
 
 export type TaskDetail = {
   description: string;
   attachments: Attachment[];
   comments: Comment[];
+  source?: { label: string; href?: string | null } | null;
+  project?: { label: string } | null;
+  snoozedUntil?: string | null;
+  commentsLoading?: boolean;
+  attachmentsLoading?: boolean;
 };

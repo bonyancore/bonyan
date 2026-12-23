@@ -8,6 +8,7 @@ using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
 using Construction.Platform.Contracts.Identity;
+using Construction.Platform.Contracts.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -19,8 +20,39 @@ public sealed class GuaranteeService(
     IProjectVisibilityService projectVisibility,
     IPartyDirectory partyDirectory,
     IContractsPlatformGateway platformGateway,
-    TimeProvider timeProvider) : IGuaranteeService
+    TimeProvider timeProvider,
+    ISystemTaskGateway? systemTasks = null) : IGuaranteeService
 {
+    public async Task<Result<GuaranteeDto>> GetAsync(
+        Guid id,
+        Guid actorId,
+        bool includeAmounts,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+        {
+            return Result.Failure<GuaranteeDto>(TenantRequiredError());
+        }
+
+        var guarantee = await db.Guarantees
+            .AsNoTracking()
+            .FirstOrDefaultAsync(g => g.Id == id, ct)
+            .ConfigureAwait(false);
+
+        if (guarantee is null)
+        {
+            return Result.Failure<GuaranteeDto>(NotFoundError());
+        }
+
+        var vis = await projectVisibility.GetVisibilityAsync(tenantContext.Current.Value, actorId, ct).ConfigureAwait(false);
+        if (!vis.CanAccess(guarantee.ProjectId))
+        {
+            return Result.Failure<GuaranteeDto>(ProjectAccessDeniedError());
+        }
+
+        return Result.Success(guarantee.ToDto(includeAmounts));
+    }
+
     public async Task<Result<GuaranteeListResponse>> ListAsync(
         Guid actorId,
         Guid? contractId,
@@ -366,6 +398,9 @@ public sealed class GuaranteeService(
             await tx.CommitAsync(ct).ConfigureAwait(false);
         }
 
+        await ResolveExpiringTaskAsync(
+            guarantee.Id, guarantee.ExpiryDate, actorId, "Guarantee renewed.", ct).ConfigureAwait(false);
+
         return Result.Success(renewed.ToDto(includeAmounts));
     }
 
@@ -411,6 +446,8 @@ public sealed class GuaranteeService(
         }
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await ResolveExpiringTaskAsync(
+            guarantee.Id, guarantee.ExpiryDate, actorId, "Guarantee released.", ct).ConfigureAwait(false);
         return Result.Success(guarantee.ToDto(includeAmounts));
     }
 
@@ -455,7 +492,29 @@ public sealed class GuaranteeService(
         }
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await ResolveExpiringTaskAsync(
+            guarantee.Id, guarantee.ExpiryDate, actorId, "Guarantee called.", ct).ConfigureAwait(false);
         return Result.Success(guarantee.ToDto(includeAmounts));
+    }
+
+    private async Task ResolveExpiringTaskAsync(
+        Guid guaranteeId,
+        DateOnly expiryDate,
+        Guid actorId,
+        string note,
+        CancellationToken ct)
+    {
+        if (systemTasks is null || !tenantContext.HasTenant)
+        {
+            return;
+        }
+
+        await systemTasks.ResolveSystemTaskAsync(
+            tenantContext.Current.Value,
+            $"guarantee.expiring:{guaranteeId}:{expiryDate:yyyy-MM-dd}",
+            note,
+            actorId,
+            ct).ConfigureAwait(false);
     }
 
     public async Task<uint?> GetRowVersionAsync(Guid id, CancellationToken ct = default) =>

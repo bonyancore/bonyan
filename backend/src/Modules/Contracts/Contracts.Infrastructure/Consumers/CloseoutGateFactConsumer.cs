@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Construction.Closeout.Contracts.Events;
 using Construction.Contracts.Core.Domain;
 using Construction.Contracts.Infrastructure.Persistence;
 using Construction.Kernel.Tenancy;
@@ -9,8 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Construction.Contracts.Infrastructure.Consumers;
 
 /// <summary>
-/// Local inbound event contracts for Spec 13 §8.1 / Spec 09 §8.2 closeout events.
-/// Defined locally because the Closeout module is not yet implemented in Release 1.
+/// Local inbound event contract for the handover completion event until that closeout flow is built.
 /// </summary>
 [EventType(EventTypeName)]
 public sealed record CloseoutHandoverCompletedV1(
@@ -24,37 +24,6 @@ public sealed record CloseoutHandoverCompletedV1(
     int OpenCount) : IIntegrationEvent
 {
     public const string EventTypeName = "closeout.handover.completed.v1";
-}
-
-[EventType(EventTypeName)]
-public sealed record CloseoutPunchItemRaisedV1(
-    Guid PunchItemId,
-    string PunchNo,
-    Guid ProjectId,
-    Guid WorkPackageId,
-    string Severity,
-    bool IsCritical,
-    string Phase,
-    int OpenCount,
-    int OpenCriticalCount) : IIntegrationEvent
-{
-    public const string EventTypeName = "closeout.punch_item.raised.v1";
-}
-
-[EventType(EventTypeName)]
-public sealed record CloseoutPunchItemClosedV1(
-    Guid PunchItemId,
-    string PunchNo,
-    Guid ProjectId,
-    Guid WorkPackageId,
-    string Severity,
-    bool IsCritical,
-    string Phase,
-    string ClosureKind,
-    int OpenCount,
-    int OpenCriticalCount) : IIntegrationEvent
-{
-    public const string EventTypeName = "closeout.punch_item.closed.v1";
 }
 
 internal static class CloseoutGateFactProjectionHelper

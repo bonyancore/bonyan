@@ -15,6 +15,17 @@ public interface IFileService
         Guid actorId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Stores upload bytes through the API instead of a browser-fetchable pre-signed URL. Development
+    /// storage uses this path because its in-memory storage URL cannot be opened by the browser.
+    /// </summary>
+    Task<Result<FileMetadataDto>> UploadContentAsync(
+        Guid fileId,
+        Guid actorId,
+        Stream content,
+        long sizeBytes,
+        CancellationToken cancellationToken = default);
+
     Task<FileMetadataDto?> GetAsync(Guid fileId, CancellationToken cancellationToken = default);
 
     Task<Result<FileDownloadResponse>> DownloadAsync(

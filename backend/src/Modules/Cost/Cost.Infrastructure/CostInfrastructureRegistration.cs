@@ -140,6 +140,14 @@ public static class CostInfrastructureRegistration
         services.AddScoped<Construction.Cost.Core.Application.EarnedValue.IEarnedValueService,
             EarnedValue.EarnedValueService>();
 
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
+            Tasks.CostTaskSourceTitleProvider>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceAccessProvider,
+            Tasks.CostTaskSourceAccessProvider>());
+
         return services;
     }
 }

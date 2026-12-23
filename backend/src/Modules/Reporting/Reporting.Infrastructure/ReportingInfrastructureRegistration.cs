@@ -44,6 +44,14 @@ public static class ReportingInfrastructureRegistration
         Consume<WorkPackageArchivedV1, WorkPackageArchivedProjection>(services);
         Consume<WorkPackageUpdatedV1, WorkPackageUpdatedProjection>(services);
         Consume<ProgressVerifiedV1, ProgressVerifiedProjection>(services);
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
+            Tasks.ReportingTaskSourceTitleProvider>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceAccessProvider,
+            Tasks.ReportingTaskSourceAccessProvider>());
+
         return services;
     }
 

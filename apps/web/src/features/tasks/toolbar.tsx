@@ -18,12 +18,14 @@ const state = (active: boolean) => (active ? "bg-primary text-primary-foreground
 
 type ToolbarProps = {
   filter: Filter;
+  search: string;
   view: View;
   onFilter: (filter: Filter) => void;
+  onSearch: (search: string) => void;
   onView: (view: View) => void;
 };
 
-export function Toolbar({ filter, view, onFilter, onView }: ToolbarProps) {
+export function Toolbar({ filter, search, view, onFilter, onSearch, onView }: ToolbarProps) {
   const t = useTranslations("tasks.toolbar");
   const nav = useTranslations("nav");
 
@@ -42,6 +44,14 @@ export function Toolbar({ filter, view, onFilter, onView }: ToolbarProps) {
           </button>
         ))}
       </div>
+      <input
+        type="search"
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+        aria-label={t("search")}
+        placeholder={t("searchPlaceholder")}
+        className="h-8 w-56 rounded-md bg-muted px-3 text-ui outline-offset-2 placeholder:text-ink-600"
+      />
       {filter !== "all" && view === "board" && <p className="text-caption text-ink-600">{t("dragOff")}</p>}
       <div role="group" aria-label={t("views")} className="ms-auto flex gap-1 rounded-md bg-muted p-1">
         {views.map(({ key, icon: Icon }) => (

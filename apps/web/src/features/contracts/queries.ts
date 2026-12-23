@@ -31,6 +31,7 @@ import {
   listPaymentApplicationsPage,
   listPaymentApplicationHistory,
   getPaymentApplication,
+  getGuarantee,
   createPaymentApplication,
   updatePaymentApplicationHeader,
   replacePaymentApplicationDeductions,
@@ -242,6 +243,15 @@ export function usePaymentApplications(params: {
     ),
     queryFn: ({ signal }) => listPaymentApplicationsPage({ ...params, page, pageSize }, signal),
     enabled: Boolean(tenantId),
+  });
+}
+
+export function useGuarantee(id: string | undefined) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: contractKeys.guarantee(tenantId, id ?? ""),
+    queryFn: ({ signal }) => getGuarantee(id!, signal),
+    enabled: Boolean(tenantId && id),
   });
 }
 

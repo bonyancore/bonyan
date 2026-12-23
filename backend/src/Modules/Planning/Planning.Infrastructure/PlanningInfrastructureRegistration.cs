@@ -53,6 +53,23 @@ public static class PlanningInfrastructureRegistration
         services.AddScoped<IPlanningCoreReferenceValidator, PlanningCoreReferenceValidator>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IOutboxEventTypeRegistration,
             Outbox.PlanningOutboxEventTypeRegistration>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Planning.Contracts.Events.SiteRequestConfirmedV1>,
+            Tasks.SiteRequestConfirmedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Planning.Contracts.Events.SiteRequestCompletedV1>,
+            Tasks.SiteRequestCompletedTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Planning.Contracts.Events.SiteRequestCancelledV1>,
+            Tasks.SiteRequestCancelledTaskHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
+            Tasks.PlanningTaskSourceTitleProvider>());
+
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Tasks.ITaskSourceAccessProvider,
+            Tasks.PlanningTaskSourceAccessProvider>());
+
         return services;
     }
 }
