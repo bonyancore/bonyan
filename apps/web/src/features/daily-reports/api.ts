@@ -41,12 +41,12 @@ export async function editDailyReport(
   body: { weather: string | null; manpowerTotal: number; workStopped: boolean; summaryNote: string | null },
   ifMatch: string,
 ): Promise<DailyReport> {
-  const res = await openapiRequest("/api/v1/planning/daily-reports/{id}", "put", {
+  const res = await openapiRequest("/api/v1/planning/daily-reports/{id}", "patch", {
     pathParams: { id },
     body,
     ifMatch,
   });
-  return res.data as DailyReport;
+  return res.data as unknown as DailyReport;
 }
 
 export async function submitDailyReport(id: string, ifMatch: string): Promise<DailyReport> {

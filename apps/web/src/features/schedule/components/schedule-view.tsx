@@ -2,7 +2,20 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarRange, CheckCircle2, Play, Plus, RefreshCw, XCircle } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import {
+  CalendarRange,
+  CheckCircle2,
+  Lock,
+  LockOpen,
+  Pencil,
+  Play,
+  Plus,
+  RefreshCw,
+  Upload,
+  X,
+  XCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -20,6 +33,7 @@ import { useAllProjectWorkPackages } from "@/features/work-packages/queries";
 import { ApiError } from "@/lib/api/client";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatDateValue, formatNumber } from "@/lib/format";
+import type { Activity } from "../api";
 import {
   useApproveBaseline,
   useBaselines,
@@ -28,9 +42,16 @@ import {
   useCreateActivity,
   useCreateBaseline,
   useCreateProjectSchedule,
+  useDeleteActivity,
+  useFreezeSchedule,
+  useImportSchedule,
   useProjectSchedule,
   useRefreshBaseline,
+  useUnfreezeSchedule,
+  useUpdateActivity,
 } from "../queries";
+import { EditActivityDrawer } from "./edit-activity-drawer";
+import { GanttChart } from "./gantt-chart";
 
 export function ScheduleView() {
   const t = useTranslations("schedule");
@@ -62,6 +83,10 @@ export function ScheduleView() {
   const [baselineName, setBaselineName] = useState("");
   const [baselineReason, setBaselineReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
+  const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [csvText, setCsvText] = useState("");
+  const [importError, setImportError] = useState<string | null>(null);
 
   const scheduleQuery = useProjectSchedule(activeProjectId ?? undefined, canView);
   const baselinesQuery = useBaselines(
@@ -72,7 +97,12 @@ export function ScheduleView() {
 
   const createSchedMutation = useCreateProjectSchedule(activeProjectId ?? undefined);
   const calcMutation = useCalculateSchedule(activeProjectId ?? undefined);
+  const freezeMutation = useFreezeSchedule(activeProjectId ?? undefined);
+  const unfreezeMutation = useUnfreezeSchedule(activeProjectId ?? undefined);
+  const importMutation = useImportSchedule(activeProjectId ?? undefined);
   const createActMutation = useCreateActivity(activeProjectId ?? undefined);
+  const updateActMutation = useUpdateActivity(activeProjectId ?? undefined);
+  const deleteActMutation = useDeleteActivity(activeProjectId ?? undefined);
   const createBaseMutation = useCreateBaseline(activeProjectId ?? undefined);
   const refreshBaseMutation = useRefreshBaseline(activeProjectId ?? undefined);
   const approveBaseMutation = useApproveBaseline(activeProjectId ?? undefined);
@@ -103,6 +133,7 @@ export function ScheduleView() {
   }
 
   const schedule = scheduleQuery.data;
+  const isFrozen = schedule?.status === "frozen";
   const isNotFound =
     scheduleQuery.isError &&
     scheduleQuery.error instanceof ApiError &&
@@ -116,23 +147,71 @@ export function ScheduleView() {
         subtitle={t("subtitle")}
         actions={
           schedule && canManageSchedule ? (
-            <Button
-              size="sm"
-              disabled={calcMutation.isPending}
-              onClick={() => {
-                setActionError(null);
-                calcMutation.mutate(
-                  { scheduleId: schedule.id, ifMatch: `"${schedule.rowVersion}"` },
-                  {
-                    onSuccess: () => push(t("calculatedOk"), "ok"),
-                    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
-                  },
-                );
-              }}
-            >
-              <Play className="h-4 w-4" aria-hidden />
-              {t("calculateSchedule")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {!isFrozen ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setImportError(null);
+                    setImportOpen(true);
+                  }}
+                >
+                  <Upload className="h-4 w-4" aria-hidden />
+                  {t("importCsv")}
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={freezeMutation.isPending || unfreezeMutation.isPending}
+                onClick={() => {
+                  setActionError(null);
+                  const ifMatch = `"${schedule.rowVersion}"`;
+                  if (isFrozen) {
+                    unfreezeMutation.mutate(
+                      { scheduleId: schedule.id, ifMatch },
+                      {
+                        onSuccess: () => push(t("scheduleUnfrozenOk"), "ok"),
+                        onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                      },
+                    );
+                  } else {
+                    freezeMutation.mutate(
+                      { scheduleId: schedule.id, ifMatch },
+                      {
+                        onSuccess: () => push(t("scheduleFrozenOk"), "ok"),
+                        onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                      },
+                    );
+                  }
+                }}
+              >
+                {isFrozen ? (
+                  <LockOpen className="h-4 w-4" aria-hidden />
+                ) : (
+                  <Lock className="h-4 w-4" aria-hidden />
+                )}
+                {isFrozen ? t("unfreezeSchedule") : t("freezeSchedule")}
+              </Button>
+              <Button
+                size="sm"
+                disabled={isFrozen || calcMutation.isPending}
+                onClick={() => {
+                  setActionError(null);
+                  calcMutation.mutate(
+                    { scheduleId: schedule.id, ifMatch: `"${schedule.rowVersion}"` },
+                    {
+                      onSuccess: () => push(t("calculatedOk"), "ok"),
+                      onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                    },
+                  );
+                }}
+              >
+                <Play className="h-4 w-4" aria-hidden />
+                {t("calculateSchedule")}
+              </Button>
+            </div>
           ) : null
         }
       />
@@ -184,13 +263,29 @@ export function ScheduleView() {
             ) : null}
           </Card>
         ) : scheduleQuery.isError ? (
-          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => scheduleQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(scheduleQuery.error))}</InfoBanner>
+          <InfoBanner
+            tone="danger"
+            action={
+              <Button size="sm" variant="outline" onClick={() => scheduleQuery.refetch()}>
+                {tCommon("retry")}
+              </Button>
+            }
+          >
+            {tErrors(resolveErrorKey(scheduleQuery.error))}
+          </InfoBanner>
         ) : schedule ? (
           <>
+            {isFrozen ? <InfoBanner tone="warn">{t("frozenNotice")}</InfoBanner> : null}
+
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Card className="p-4">
                 <Overline>{t("scheduleName")}</Overline>
-                <p className="text-ui font-medium text-foreground">{schedule.name}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-ui font-medium text-foreground">{schedule.name}</p>
+                  <StatusChip tone={isFrozen ? "warn" : "ok"}>
+                    {isFrozen ? t("statusFrozen") : t("statusActive")}
+                  </StatusChip>
+                </div>
               </Card>
               <Card className="p-4">
                 <Overline>{t("startDate")}</Overline>
@@ -214,7 +309,15 @@ export function ScheduleView() {
               </Card>
             </div>
 
-            {canManageActivity ? (
+            {schedule.activities.length > 0 ? (
+              <GanttChart
+                schedule={schedule}
+                numerals={numerals}
+                onSelectActivity={canManageActivity ? (act) => setEditingActivity(act) : undefined}
+              />
+            ) : null}
+
+            {canManageActivity && !isFrozen ? (
               <Card className="space-y-3 p-4">
                 <Overline>{t("addActivity")}</Overline>
                 <div className="grid gap-2 sm:grid-cols-6">
@@ -315,6 +418,9 @@ export function ScheduleView() {
                       <th className="px-3 py-2 text-start font-medium">{t("earlyStart")}</th>
                       <th className="px-3 py-2 text-start font-medium">{t("earlyFinish")}</th>
                       <th className="px-3 py-2 text-start font-medium">{t("totalFloat")}</th>
+                      {canManageActivity ? (
+                        <th className="px-3 py-2 text-end font-medium">{t("actions")}</th>
+                      ) : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -324,10 +430,16 @@ export function ScheduleView() {
                           {act.activityCode}
                         </td>
                         <td className="px-3 py-2 text-foreground">
-                          {(locale === "ar" ? act.nameAr ?? act.nameEn : act.nameEn ?? act.nameAr) ?? "—"}
+                          {(locale === "ar" ? act.nameAr ?? act.nameEn : act.nameEn ?? act.nameAr) ??
+                            "—"}
                           {act.isCritical ? (
                             <Chip tone="danger" marker={false} className="ms-2">
                               {t("critical")}
+                            </Chip>
+                          ) : null}
+                          {act.isPinned ? (
+                            <Chip tone="warn" marker={false} className="ms-2">
+                              {t("pinned")}
                             </Chip>
                           ) : null}
                         </td>
@@ -343,6 +455,19 @@ export function ScheduleView() {
                             : "—"}
                         </td>
                         <td className="num px-3 py-2">{act.totalFloatDays ?? "—"}</td>
+                        {canManageActivity ? (
+                          <td className="px-3 py-2 text-end">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={t("editActivity")}
+                              onClick={() => setEditingActivity(act)}
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden />
+                              {t("editActivity")}
+                            </Button>
+                          </td>
+                        ) : null}
                       </tr>
                     ))}
                   </tbody>
@@ -503,6 +628,107 @@ export function ScheduleView() {
           </Card>
         ) : null}
       </div>
+
+      <EditActivityDrawer
+        activity={editingActivity}
+        open={Boolean(editingActivity)}
+        frozen={Boolean(isFrozen)}
+        saving={updateActMutation.isPending}
+        deleting={deleteActMutation.isPending}
+        onOpenChange={(next) => {
+          if (!next) {
+            setEditingActivity(null);
+          }
+        }}
+        onSave={async (activity, body) => {
+          await updateActMutation.mutateAsync({
+            activityId: activity.id,
+            body,
+            ifMatch: `"${activity.rowVersion}"`,
+          });
+          setEditingActivity(null);
+          push(t("activityUpdatedOk"), "ok");
+        }}
+        onDelete={async (activity) => {
+          await deleteActMutation.mutateAsync({
+            activityId: activity.id,
+            ifMatch: `"${activity.rowVersion}"`,
+          });
+          setEditingActivity(null);
+          push(t("activityDeletedOk"), "ok");
+        }}
+      />
+
+      {schedule ? (
+        <Dialog.Root open={importOpen} onOpenChange={setImportOpen}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-ink-950/40" />
+            <Dialog.Content className="fixed start-1/2 top-1/2 z-50 w-[min(92vw,560px)] -translate-x-1/2 -translate-y-1/2 rtl:translate-x-1/2 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg outline-none">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Dialog.Title className="text-h2 text-foreground">
+                    {t("importCsvTitle")}
+                  </Dialog.Title>
+                  <Dialog.Description className="mt-1 text-caption text-muted-foreground">
+                    {t("importCsvBody")}
+                  </Dialog.Description>
+                </div>
+                <Dialog.Close
+                  aria-label={tCommon("cancel")}
+                  className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                >
+                  <X className="size-4" aria-hidden />
+                </Dialog.Close>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {importError ? <InfoBanner tone="danger">{importError}</InfoBanner> : null}
+                <Field id="schedule-import-csv" label={t("importCsvLabel")}>
+                  <textarea
+                    id="schedule-import-csv"
+                    rows={8}
+                    value={csvText}
+                    onChange={(e) => setCsvText(e.target.value)}
+                    placeholder={t("importCsvPlaceholder")}
+                    className="w-full rounded-md border border-border bg-background p-3 font-mono text-caption text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  />
+                </Field>
+              </div>
+
+              <div className="mt-5 flex items-center justify-end gap-2">
+                <Button size="sm" variant="outline" onClick={() => setImportOpen(false)}>
+                  {tCommon("cancel")}
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={!csvText.trim() || importMutation.isPending}
+                  onClick={() => {
+                    setImportError(null);
+                    importMutation.mutate(
+                      {
+                        scheduleId: schedule.id,
+                        csv: csvText,
+                        ifMatch: `"${schedule.rowVersion}"`,
+                      },
+                      {
+                        onSuccess: () => {
+                          setCsvText("");
+                          setImportOpen(false);
+                          push(t("importCsvOk"), "ok");
+                        },
+                        onError: (err) => setImportError(tErrors(resolveErrorKey(err))),
+                      },
+                    );
+                  }}
+                >
+                  <Upload className="h-4 w-4" aria-hidden />
+                  {t("importCsv")}
+                </Button>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ) : null}
     </>
   );
 }

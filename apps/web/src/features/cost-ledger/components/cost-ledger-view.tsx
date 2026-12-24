@@ -19,10 +19,23 @@ import { useCan } from "@/features/authorization/hooks/use-can";
 import { PERMISSIONS } from "@/features/authorization";
 import { CostNav } from "@/features/budgets/components/cost-nav";
 import { useCostPeriods } from "@/features/cost-periods/queries";
-import type { LedgerEntry } from "../api";
+import { useCostCodeTree } from "@/features/cost-codes/queries";
+import { useAllProjectWorkPackages } from "@/features/work-packages/queries";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Field, Textarea } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
+import { tenantQueryKey } from "@/features/tenancy";
+import {
+  createManualAccrual,
+  listPostingSuspense,
+  reclassifyLedgerEntry,
+  replayPostingSuspense,
+  type LedgerEntry,
+} from "../api";
 import { useCostLedgerList, useCostLedgerSummary, useCostLedgerUnallocated } from "../queries";
 
-type Tab = "summary" | "entries" | "unallocated";
+type Tab = "summary" | "entries" | "unallocated" | "suspense";
 
 function sourceHrefFor(entry: LedgerEntry): string | null {
   switch (entry.sourceType) {
@@ -50,6 +63,23 @@ export function CostLedgerView() {
   const numerals = user?.numerals ?? null;
   const { activeProject, activeProjectId } = useActiveProject();
   const canView = useCan(PERMISSIONS.COST_LEDGER_VIEW);
+  const canPrepare = useCan(PERMISSIONS.COST_PERIOD_PREPARE);
+  const canViewWps = useCan("core.work_package.view");
+  const qc = useQueryClient();
+  const { push } = useToast();
+  const tenantId = user?.tenantId;
+
+  const [accrualOpen, setAccrualOpen] = useState(false);
+  const [accrualAmount, setAccrualAmount] = useState("");
+  const [accrualDate, setAccrualDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [accrualReason, setAccrualReason] = useState("");
+  const [accrualError, setAccrualError] = useState<string | null>(null);
+
+  const [reclassifyOpen, setReclassifyOpen] = useState(false);
+  const [reclassifyWpId, setReclassifyWpId] = useState("");
+  const [reclassifyCcId, setReclassifyCcId] = useState("");
+  const [reclassifyReason, setReclassifyReason] = useState("");
+  const [reclassifyError, setReclassifyError] = useState<string | null>(null);
 
   const searchParams = useSearchParams();
   const workPackageId = searchParams.get("workPackageId") ?? undefined;
@@ -64,6 +94,8 @@ export function CostLedgerView() {
   const [selectedEntry, setSelectedEntry] = useState<LedgerEntry | null>(null);
 
   const periodsQuery = useCostPeriods(activeProjectId ?? undefined);
+  const wpQuery = useAllProjectWorkPackages(activeProjectId ?? undefined, Boolean(canViewWps && activeProjectId));
+  const ccQuery = useCostCodeTree();
   const summaryQuery = useCostLedgerSummary(
     activeProjectId ?? undefined,
     periodFilter || undefined,
@@ -85,6 +117,63 @@ export function CostLedgerView() {
   });
 
   const currency = summaryQuery.data?.currency ?? activeProject?.contractCurrency ?? "";
+
+  const suspenseQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "cost-posting-suspense", activeProjectId ?? ""),
+    queryFn: ({ signal }) => listPostingSuspense(activeProjectId ?? undefined, signal),
+    enabled: Boolean(tenantId && activeProjectId && canView && tab === "suspense"),
+  });
+
+  const accrualMutation = useMutation({
+    mutationFn: () =>
+      createManualAccrual({
+        projectId: activeProjectId!,
+        workPackageId: null,
+        costCodeId: null,
+        amount: Number(accrualAmount) || 0,
+        currency: currency || "SAR",
+        fxRate: null,
+        postingDate: accrualDate,
+        reason: accrualReason.trim(),
+      }),
+    onSuccess: () => {
+      setAccrualOpen(false);
+      setAccrualAmount("");
+      setAccrualReason("");
+      setAccrualError(null);
+      void qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "cost-ledger") });
+      void summaryQuery.refetch();
+      void listQuery.refetch();
+    },
+    onError: (err) => setAccrualError(tErrors(resolveErrorKey(err))),
+  });
+
+  const replaySuspenseMutation = useMutation({
+    mutationFn: (suspenseId: string) => replayPostingSuspense(suspenseId),
+    onSuccess: () => {
+      void suspenseQuery.refetch();
+    },
+  });
+
+  const reclassifyMutation = useMutation({
+    mutationFn: () =>
+      reclassifyLedgerEntry(selectedEntry!.id, {
+        targetWorkPackageId: reclassifyWpId || null,
+        targetCostCodeId: reclassifyCcId || null,
+        reason: reclassifyReason.trim(),
+      }),
+    onSuccess: () => {
+      setReclassifyOpen(false);
+      setReclassifyReason("");
+      setReclassifyError(null);
+      setSelectedEntry(null);
+      push(t("reclassifyOk"), "ok");
+      void qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "cost-ledger") });
+      void summaryQuery.refetch();
+      void listQuery.refetch();
+    },
+    onError: (err) => setReclassifyError(tErrors(resolveErrorKey(err))),
+  });
 
   const entries = listQuery.data?.items ?? [];
   const nextCursor = listQuery.data?.nextCursor ?? null;
@@ -116,10 +205,109 @@ export function CostLedgerView() {
   return (
     <>
       <CostNav />
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          canPrepare && activeProjectId ? (
+            <Button size="sm" onClick={() => { setAccrualError(null); setAccrualOpen(true); }}>
+              {t("manualAccrual")}
+            </Button>
+          ) : null
+        }
+      />
 
-      <div className="flex gap-2 border-b border-border">
-        {(["summary", "entries", "unallocated"] as Tab[]).map((value) => (
+      <ConfirmDialog
+        open={accrualOpen}
+        onOpenChange={setAccrualOpen}
+        title={t("manualAccrualTitle")}
+        confirmLabel={tCommon("save")}
+        cancelLabel={tCommon("cancel")}
+        loading={accrualMutation.isPending}
+        disabled={!accrualAmount.trim() || !accrualReason.trim()}
+        onConfirm={() => accrualMutation.mutate()}
+      >
+        <div className="space-y-3">
+          {accrualError ? <InfoBanner tone="danger">{accrualError}</InfoBanner> : null}
+          <Field id="accrual-amount" label={t("amountBase")} required>
+            <Input
+              id="accrual-amount"
+              type="number"
+              className="num"
+              value={accrualAmount}
+              onChange={(e) => setAccrualAmount(e.target.value)}
+            />
+          </Field>
+          <Field id="accrual-date" label={t("postingDate")} required>
+            <Input
+              id="accrual-date"
+              type="date"
+              value={accrualDate}
+              onChange={(e) => setAccrualDate(e.target.value)}
+            />
+          </Field>
+          <Field id="accrual-reason" label={t("reason")} required>
+            <Textarea
+              id="accrual-reason"
+              value={accrualReason}
+              onChange={(e) => setAccrualReason(e.target.value)}
+            />
+          </Field>
+        </div>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={reclassifyOpen}
+        onOpenChange={setReclassifyOpen}
+        title={t("reclassifyTitle")}
+        confirmLabel={t("reclassifyAction")}
+        cancelLabel={tCommon("cancel")}
+        loading={reclassifyMutation.isPending}
+        disabled={!selectedEntry || !reclassifyReason.trim() || (!reclassifyWpId && !reclassifyCcId)}
+        onConfirm={() => reclassifyMutation.mutate()}
+      >
+        <div className="space-y-3">
+          {reclassifyError ? <InfoBanner tone="danger">{reclassifyError}</InfoBanner> : null}
+          <Field id="reclassify-wp" label={t("workPackage")}>
+            <Select
+              id="reclassify-wp"
+              value={reclassifyWpId}
+              onChange={(e) => setReclassifyWpId(e.target.value)}
+            >
+              <option value="">{t("keepUnchanged")}</option>
+              {(wpQuery.data ?? []).map((wp) => (
+                <option key={wp.id} value={wp.id}>
+                  {wp.code}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="reclassify-cc" label={t("costCode")}>
+            <Select
+              id="reclassify-cc"
+              value={reclassifyCcId}
+              onChange={(e) => setReclassifyCcId(e.target.value)}
+            >
+              <option value="">{t("keepUnchanged")}</option>
+              {(ccQuery.data?.data ?? []).map((cc) => (
+                <option key={cc.id} value={cc.id}>
+                  {cc.code}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="reclassify-reason" label={t("reason")} required>
+            <Textarea
+              id="reclassify-reason"
+              value={reclassifyReason}
+              onChange={(e) => setReclassifyReason(e.target.value)}
+            />
+          </Field>
+        </div>
+      </ConfirmDialog>
+
+      <div className="flex flex-wrap gap-2 border-b border-border">
+        {(["summary", "entries", "unallocated", "suspense"] as Tab[]).map((value) => (
           <button
             key={value}
             type="button"
@@ -364,14 +552,31 @@ export function CostLedgerView() {
                 <Card className="space-y-3 border-s-4 border-primary p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Overline>{t("entryDetail")}</Overline>
-                    {sourceHrefFor(selectedEntry) ? (
-                      <Link
-                        href={sourceHrefFor(selectedEntry)!}
-                        className="text-caption font-medium text-primary hover:underline"
-                      >
-                        {t("viewSourceDocument")}
-                      </Link>
-                    ) : null}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canPrepare ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setReclassifyWpId(selectedEntry.workPackageId ?? "");
+                            setReclassifyCcId(selectedEntry.costCodeId ?? "");
+                            setReclassifyReason("");
+                            setReclassifyError(null);
+                            setReclassifyOpen(true);
+                          }}
+                        >
+                          {t("reclassifyAction")}
+                        </Button>
+                      ) : null}
+                      {sourceHrefFor(selectedEntry) ? (
+                        <Link
+                          href={sourceHrefFor(selectedEntry)!}
+                          className="text-caption font-medium text-primary hover:underline"
+                        >
+                          {t("viewSourceDocument")}
+                        </Link>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="grid gap-2 text-ui sm:grid-cols-3">
                     <div>
@@ -442,6 +647,58 @@ export function CostLedgerView() {
                         {formatCurrency(row.amountBase, currency, { locale, numerals })}
                       </td>
                       <td className="num px-3 py-2">{row.entryCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      ) : null}
+
+      {tab === "suspense" ? (
+        <Card className="space-y-4 p-5">
+          {suspenseQuery.isLoading ? (
+            <Card className="h-24 animate-pulse" />
+          ) : suspenseQuery.isError ? (
+            <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => suspenseQuery.refetch()}>{tCommon("retry")}</Button>}>
+              {tErrors(resolveErrorKey(suspenseQuery.error))}
+            </InfoBanner>
+          ) : (suspenseQuery.data ?? []).length === 0 ? (
+            <EmptyState title={t("noSuspense")} />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-ui">
+                <thead>
+                  <tr className="border-b border-border text-start text-caption text-muted-foreground">
+                    <th className="px-3 py-2 text-start font-medium">{t("sourceType")}</th>
+                    <th className="px-3 py-2 text-start font-medium">{t("errorLabel")}</th>
+                    <th className="px-3 py-2 text-start font-medium">{t("statusLabel")}</th>
+                    {canPrepare ? (
+                      <th className="px-3 py-2 text-end font-medium">{t("actions")}</th>
+                    ) : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(suspenseQuery.data ?? []).map((item) => (
+                    <tr key={item.id} className="border-b border-border last:border-0">
+                      <td className="px-3 py-2">{item.sourceType ?? "—"}</td>
+                      <td className="px-3 py-2 text-caption text-danger-900">
+                        {item.errorMessage ?? item.errorCode ?? "—"}
+                      </td>
+                      <td className="px-3 py-2">{item.status ?? "—"}</td>
+                      {canPrepare ? (
+                        <td className="px-3 py-2 text-end">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={replaySuspenseMutation.isPending}
+                            onClick={() => replaySuspenseMutation.mutate(item.id)}
+                          >
+                            {t("replay")}
+                          </Button>
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>

@@ -140,3 +140,10 @@ export async function recordDocumentDecision(
   );
   return res.data as unknown as DocumentDetail;
 }
+
+export async function voidDocument(id: string): Promise<DocumentDetail> {
+  const res = await openapiRequest("/api/v1/docs/documents/{id}/void", "post", {
+    pathParams: { id },
+  });
+  return res.data as unknown as DocumentDetail;
+}

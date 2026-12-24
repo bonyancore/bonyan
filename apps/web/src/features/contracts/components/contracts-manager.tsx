@@ -3,34 +3,113 @@
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Inbox } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, Inbox, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PERMISSIONS } from "@/features/authorization";
 import { Card } from "@/components/ui/card";
+import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Field, Input, Select } from "@/components/ui/field";
+import { InfoBanner } from "@/components/ui/info-banner";
+import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/shell/page-header";
+import { PERMISSIONS } from "@/features/authorization";
 import { useAuth } from "@/features/auth/auth-provider";
+import { useParties } from "@/features/master-data/queries";
+import type { PartySummary } from "@/features/master-data/api";
 import { useActiveProject } from "@/features/projects/active-project";
+import { tenantQueryKey } from "@/features/tenancy";
+import { Link } from "@/i18n/navigation";
 import { formatCurrency, formatDateValue } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
-import type { ContractSummary } from "../api";
+import { createContract, listGuarantees, type ContractSummary } from "../api";
+import { contractKeys } from "../keys";
 import { useContracts } from "../queries";
 
 const STATUSES = ["draft", "signed", "active", "suspended", "completed", "terminated", "closed"] as const;
+const CONTRACT_TYPES = ["lump_sum", "remeasured", "unit_rate", "cost_plus"] as const;
 
 export function ContractsManager() {
   const t = useTranslations("contracts");
+  const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const nav = useTranslations("nav");
   const locale = useLocale();
   const { user, can } = useAuth();
   const router = useRouter();
+  const qc = useQueryClient();
+  const { push } = useToast();
   const numerals = user?.numerals ?? null;
-  const { activeProjectId } = useActiveProject();
+  const { activeProject, activeProjectId } = useActiveProject();
 
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [clientPartyId, setClientPartyId] = useState("");
+  const [contractTitle, setContractTitle] = useState("");
+  const [contractType, setContractType] = useState<string>("lump_sum");
+  const [currency, setCurrency] = useState(activeProject?.contractCurrency ?? "SAR");
+  const [externalRef, setExternalRef] = useState("");
+  const [contractValue, setContractValue] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [completionDate, setCompletionDate] = useState("");
+  const [createError, setCreateError] = useState<string | null>(null);
+
   const query = useContracts(activeProjectId ?? undefined, statusFilter || undefined);
+  const canCreate = can(PERMISSIONS.CONTRACTS_CONTRACT_CREATE);
+  const canViewGuarantees = can(PERMISSIONS.CONTRACTS_GUARANTEE_VIEW);
+  const partiesQuery = useParties();
+  const tenantId = user?.tenantId;
+  const guaranteesQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "guarantees", activeProjectId ?? ""),
+    queryFn: ({ signal }) => listGuarantees({ projectId: activeProjectId ?? undefined }, signal),
+    enabled: Boolean(tenantId && activeProjectId && canViewGuarantees),
+  });
+
+  const parties = useMemo(() => {
+    const raw = (partiesQuery.data as { data?: PartySummary[] } | undefined)?.data ?? [];
+    return raw as PartySummary[];
+  }, [partiesQuery.data]);
+
+  const createMutation = useMutation({
+    mutationFn: () =>
+      createContract({
+        projectId: activeProjectId!,
+        clientPartyId,
+        title: contractTitle.trim(),
+        contractType,
+        currency: (currency.trim() || activeProject?.contractCurrency || "SAR").toUpperCase(),
+        externalRef: externalRef.trim() || null,
+        version: {
+          contractValue: contractValue.trim() ? Number(contractValue) : undefined,
+          startDate: startDate || undefined,
+          completionDate: completionDate || undefined,
+        },
+      }),
+    onSuccess: (created) => {
+      setCreateOpen(false);
+      setClientPartyId("");
+      setContractTitle("");
+      setExternalRef("");
+      setContractValue("");
+      setStartDate("");
+      setCompletionDate("");
+      setCreateError(null);
+      push(t("contractCreatedOk"), "ok");
+      void qc.invalidateQueries({ queryKey: contractKeys.all(tenantId) });
+      if (created?.id) {
+        router.push(`/contracts/${created.id}`);
+      }
+    },
+    onError: (err) => setCreateError(tErrors(resolveErrorKey(err))),
+  });
+
   const items = useMemo(() => query.data ?? [], [query.data]);
+
+  const openCreateDrawer = () => {
+    setCurrency(activeProject?.contractCurrency ?? "SAR");
+    setCreateError(null);
+    setCreateOpen(true);
+  };
 
   if (!activeProjectId) {
     return (
@@ -54,10 +133,125 @@ export function ContractsManager() {
         title={t("title")}
         subtitle={t("subtitle")}
         breadcrumbs={[{ label: nav("home"), href: "/dashboard" }, { label: t("title") }]}
-        actions={can(PERMISSIONS.CONTRACTS_PAYMENT_APPLICATION_VIEW) ? (
-          <Button size="sm" variant="outline" onClick={() => router.push("/contracts/payment-applications")}>{t("openPaymentApplications")}</Button>
-        ) : null}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {can(PERMISSIONS.CONTRACTS_PAYMENT_APPLICATION_VIEW) ? (
+              <Button size="sm" variant="outline" onClick={() => router.push("/contracts/payment-applications")}>{t("openPaymentApplications")}</Button>
+            ) : null}
+            {canCreate ? (
+              <Button size="sm" onClick={openCreateDrawer}>
+                <Plus className="size-4" aria-hidden />
+                {t("newContract")}
+              </Button>
+            ) : null}
+          </div>
+        }
       />
+
+      <Drawer
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title={t("newContractTitle")}
+        closeLabel={tCommon("cancel")}
+        size="md"
+        footer={
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setCreateOpen(false)}>
+              {tCommon("cancel")}
+            </Button>
+            <Button
+              size="sm"
+              disabled={!clientPartyId || !contractTitle.trim() || createMutation.isPending}
+              onClick={() => createMutation.mutate()}
+            >
+              {tCommon("save")}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          {createError ? <InfoBanner tone="danger">{createError}</InfoBanner> : null}
+          <Field id="contract-new-party" label={t("clientParty")} required>
+            <Select
+              id="contract-new-party"
+              value={clientPartyId}
+              onChange={(e) => setClientPartyId(e.target.value)}
+            >
+              <option value="">{t("selectClientParty")}</option>
+              {parties.map((party) => (
+                <option key={party.id} value={party.id}>
+                  {(locale === "ar" ? party.nameAr ?? party.nameEn : party.nameEn ?? party.nameAr) ?? party.partyNo}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="contract-new-title" label={t("titleField")} required>
+            <Input
+              id="contract-new-title"
+              value={contractTitle}
+              onChange={(e) => setContractTitle(e.target.value)}
+            />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="contract-new-type" label={t("contractType")}>
+              <Select
+                id="contract-new-type"
+                value={contractType}
+                onChange={(e) => setContractType(e.target.value)}
+              >
+                {CONTRACT_TYPES.map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field id="contract-new-currency" label={t("currency")} required>
+              <Input
+                id="contract-new-currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                dir="ltr"
+              />
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="contract-new-value" label={t("contractValue")}>
+              <Input
+                id="contract-new-value"
+                type="number"
+                className="num"
+                value={contractValue}
+                onChange={(e) => setContractValue(e.target.value)}
+              />
+            </Field>
+            <Field id="contract-new-ref" label={t("externalRef")}>
+              <Input
+                id="contract-new-ref"
+                value={externalRef}
+                onChange={(e) => setExternalRef(e.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="contract-new-start" label={t("effectiveStart")}>
+              <Input
+                id="contract-new-start"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+            </Field>
+            <Field id="contract-new-completion" label={t("effectiveCompletion")}>
+              <Input
+                id="contract-new-completion"
+                type="date"
+                value={completionDate}
+                onChange={(e) => setCompletionDate(e.target.value)}
+              />
+            </Field>
+          </div>
+        </div>
+      </Drawer>
+
       <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
@@ -111,6 +305,36 @@ export function ContractsManager() {
             </div>
           </Card>
         )}
+
+        {canViewGuarantees && (guaranteesQuery.data?.length ?? 0) > 0 ? (
+          <Card className="space-y-3 p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-h2 font-semibold text-foreground">{t("guaranteesTitle")}</h2>
+              <span className="num text-caption text-ink-600">{guaranteesQuery.data?.length ?? 0}</span>
+            </div>
+            <ul className="divide-y text-ui">
+              {(guaranteesQuery.data ?? []).map((g) => (
+                <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div>
+                    <Link
+                      href={`/contracts/guarantees/${g.id}`}
+                      className="num font-medium text-primary hover:underline"
+                    >
+                      {g.bankRef}
+                    </Link>
+                    <span className="ms-2 text-caption text-ink-700">{g.guaranteeType}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="num text-caption">
+                      {g.amount != null ? formatCurrency(g.amount, g.currency ?? "", { locale, numerals }) : "—"}
+                    </span>
+                    <span className="num text-caption text-ink-600">{g.expiryDate}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
       </div>
     </>
   );

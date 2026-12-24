@@ -268,6 +268,26 @@
 /* --------------------------------------------------------------------------
    4. BASE
    -------------------------------------------------------------------------- */
+@keyframes bonyan-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+@utility sk-shimmer {
+  background: linear-gradient(
+      90deg,
+      #e2e0da 0%,
+      #efeeea 40%,
+      #e2e0da 80%
+    )
+    0 0 / 300% 100%;
+  animation: bonyan-shimmer 1.6s ease-in-out infinite;
+}
+
 @layer base {
   /* Tailwind v4 defaults borders to currentColor and buttons to cursor:default. */
   *,

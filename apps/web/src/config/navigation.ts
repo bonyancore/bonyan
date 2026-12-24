@@ -9,10 +9,11 @@ import {
   ShieldCheck,
   ShoppingBag,
   FileText,
+  type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionCode } from "@/features/authorization";
 
-export const sections = ["procurement", "money", "documents", "projects"] as const;
+export const sections = ["procurement", "documents", "projects"] as const;
 
 export type Section = (typeof sections)[number];
 
@@ -28,15 +29,27 @@ export type NavGroup =
   | "control"
   | "admin";
 
+export type RouteStatus = "ready" | "partial" | "development";
+
+export interface RouteNode {
+  id: string;
+  path: string;
+  labelKey: string;
+  parent?: string;
+  status: RouteStatus;
+  permission?: PermissionCode | readonly PermissionCode[];
+  moduleCode?: string;
+  icon?: LucideIcon;
+  missing?: readonly string[];
+}
+
 export interface NavItemConfig {
   key: "home" | "tasks" | "procurement" | "site" | "money" | "documents" | "contracts" | "projects" | "reporting" | "portfolio" | "system";
   href: string;
   icon: typeof House;
   moduleCode?: string;
   group: NavGroup;
-  /** Permission(s); item is hidden unless the user has at least one. */
   permission?: PermissionCode | readonly PermissionCode[];
-  /** Hide from navigation while keeping the route reachable. */
   hidden?: boolean;
 }
 
@@ -69,7 +82,7 @@ export const navItems: readonly NavItemConfig[] = [
 
 export interface SystemTabConfig {
   slug: string;
-  key: "roles" | "approvals" | "automation" | "masterData" | "notifications" | "users" | "audit";
+  key: "roles" | "approvals" | "automation" | "masterData" | "notifications" | "users" | "audit" | "company" | "buildStatus";
   permission?: PermissionCode | readonly PermissionCode[];
   hidden?: boolean;
 }
@@ -87,7 +100,131 @@ export const systemTabs: readonly SystemTabConfig[] = [
   { slug: "notifications", key: "notifications" },
   { slug: "users", key: "users", permission: PERMISSIONS.USER_VIEW },
   { slug: "audit", key: "audit", permission: PERMISSIONS.AUDIT_VIEW },
+  { slug: "company", key: "company", permission: [PERMISSIONS.CORE_COMPANY_VIEW, PERMISSIONS.ROLE_VIEW] },
+  {
+    slug: "build-status",
+    key: "buildStatus",
+    permission: [PERMISSIONS.ROLE_VIEW, PERMISSIONS.USER_VIEW],
+  },
+];
+
+export const routeRegistry: readonly RouteNode[] = [
+  { id: "home", path: "/dashboard", labelKey: "home", status: "partial", icon: House, missing: ["AI draft card (no backend)"] },
+  { id: "tasks", path: "/tasks", labelKey: "tasks", status: "ready", icon: ListChecks },
+  { id: "portfolio", path: "/portfolio", labelKey: "portfolio", status: "ready", moduleCode: "reporting", icon: BarChart3 },
+
+  { id: "procurement", path: "/procurement", labelKey: "procurement", status: "ready", moduleCode: "procurement", icon: ShoppingBag },
+  { id: "procurement-requests", path: "/procurement/purchase-requests", labelKey: "purchaseRequests", parent: "procurement", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-request-detail", path: "/procurement/purchase-requests/[id]", labelKey: "record", parent: "procurement-requests", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-rfqs", path: "/procurement/rfqs", labelKey: "rfqs", parent: "procurement", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-rfq-detail", path: "/procurement/rfqs/[id]", labelKey: "record", parent: "procurement-rfqs", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-orders", path: "/procurement/purchase-orders", labelKey: "purchaseOrders", parent: "procurement", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-order-detail", path: "/procurement/purchase-orders/[id]", labelKey: "record", parent: "procurement-orders", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-receipts", path: "/procurement/goods-receipts", labelKey: "goodsReceipts", parent: "procurement", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-receipt-detail", path: "/procurement/goods-receipts/[id]", labelKey: "record", parent: "procurement-receipts", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-returns", path: "/procurement/return-notes", labelKey: "returnNotes", parent: "procurement", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-return-detail", path: "/procurement/return-notes/[id]", labelKey: "record", parent: "procurement-returns", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-invoices", path: "/procurement/supplier-invoices", labelKey: "supplierInvoices", parent: "procurement", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-invoice-detail", path: "/procurement/supplier-invoices/[id]", labelKey: "record", parent: "procurement-invoices", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-batches", path: "/procurement/payment-batches", labelKey: "paymentBatches", parent: "procurement", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-suppliers", path: "/procurement/suppliers", labelKey: "suppliers", parent: "procurement", status: "ready", moduleCode: "procurement" },
+  { id: "procurement-sourcing", path: "/procurement/sourcing", labelKey: "sourcing", parent: "procurement", status: "development", moduleCode: "procurement" },
+  { id: "procurement-price-book", path: "/procurement/price-book", labelKey: "priceBook", parent: "procurement", status: "development", moduleCode: "procurement" },
+
+  { id: "site", path: "/site", labelKey: "site", status: "ready", moduleCode: "planning", icon: HardHat },
+  { id: "site-requests", path: "/site/requests", labelKey: "siteRequests", parent: "site", status: "ready", moduleCode: "planning" },
+  { id: "site-request-detail", path: "/site/requests/[id]", labelKey: "record", parent: "site-requests", status: "ready", moduleCode: "planning" },
+  { id: "site-daily-reports", path: "/site/daily-reports", labelKey: "dailyReports", parent: "site", status: "ready", moduleCode: "planning" },
+  { id: "site-progress", path: "/site/progress", labelKey: "progress", parent: "site", status: "ready", moduleCode: "planning" },
+  { id: "site-schedule", path: "/site/schedule", labelKey: "schedule", parent: "site", status: "ready", moduleCode: "planning" },
+  { id: "site-closeout", path: "/site/closeout", labelKey: "closeout", parent: "site", status: "ready", moduleCode: "planning" },
+  { id: "site-closeout-punch", path: "/site/closeout/punch-items/[id]", labelKey: "record", parent: "site-closeout", status: "ready", moduleCode: "planning" },
+
+  { id: "money", path: "/money", labelKey: "money", status: "ready", moduleCode: "cost", icon: Banknote },
+  { id: "cost-budgets", path: "/cost/budgets", labelKey: "budgets", parent: "money", status: "ready", moduleCode: "cost" },
+  { id: "cost-ledger", path: "/cost/ledger", labelKey: "costLedger", parent: "money", status: "ready", moduleCode: "cost" },
+  { id: "cost-periods", path: "/cost/periods", labelKey: "costPeriods", parent: "money", status: "ready", moduleCode: "cost" },
+  { id: "cost-earned-value", path: "/cost/earned-value", labelKey: "earnedValue", parent: "money", status: "ready", moduleCode: "cost" },
+  { id: "cash-forecast", path: "/cash/forecast", labelKey: "cashForecast", parent: "money", status: "ready", moduleCode: "cash" },
+  { id: "cash-receivables", path: "/cash/receivables", labelKey: "receivables", parent: "money", status: "ready", moduleCode: "cash" },
+  { id: "cash-payables", path: "/cash/payables", labelKey: "payables", parent: "money", status: "ready", moduleCode: "cash" },
+
+  { id: "contracts", path: "/contracts", labelKey: "contracts", status: "ready", moduleCode: "contracts", icon: FileText, permission: PERMISSIONS.CONTRACTS_CONTRACT_VIEW },
+  { id: "contract-detail", path: "/contracts/[id]", labelKey: "record", parent: "contracts", status: "ready", moduleCode: "contracts", permission: PERMISSIONS.CONTRACTS_CONTRACT_VIEW },
+  { id: "contract-boq", path: "/contracts/[id]/boq", labelKey: "boq", parent: "contract-detail", status: "ready", moduleCode: "contracts" },
+  { id: "contract-variations", path: "/contracts/[id]/variations", labelKey: "variations", parent: "contract-detail", status: "ready", moduleCode: "contracts" },
+  { id: "contract-measurements", path: "/contracts/[id]/measurements", labelKey: "measurements", parent: "contract-detail", status: "ready", moduleCode: "contracts" },
+  { id: "contract-retention", path: "/contracts/[id]/retention", labelKey: "retention", parent: "contract-detail", status: "ready", moduleCode: "contracts" },
+  { id: "contract-versions", path: "/contracts/[id]/versions", labelKey: "versions", parent: "contract-detail", status: "ready", moduleCode: "contracts" },
+  { id: "payment-applications", path: "/contracts/payment-applications", labelKey: "paymentApplications", parent: "contracts", status: "ready", moduleCode: "contracts" },
+  { id: "payment-application-detail", path: "/contracts/payment-applications/[id]", labelKey: "record", parent: "payment-applications", status: "ready", moduleCode: "contracts" },
+
+  { id: "documents", path: "/documents", labelKey: "documents", status: "partial", moduleCode: "docs", icon: ShieldCheck, missing: ["RFI & transmittals (no backend)"] },
+  { id: "reporting", path: "/reporting/exceptions", labelKey: "reporting", status: "ready", moduleCode: "reporting", icon: BarChart3 },
+
+  { id: "projects", path: "/projects", labelKey: "projects", status: "ready", icon: LayoutGrid },
+  { id: "project-new", path: "/projects/new", labelKey: "newProject", parent: "projects", status: "ready" },
+  { id: "project-detail", path: "/projects/[id]", labelKey: "record", parent: "projects", status: "ready" },
+  { id: "project-setup", path: "/projects/[id]/setup", labelKey: "setup", parent: "project-detail", status: "ready" },
+  { id: "project-work-packages", path: "/projects/[id]/work-packages", labelKey: "workPackages", parent: "project-detail", status: "ready" },
+  { id: "project-trade-detail", path: "/projects/[id]/trades/[wpId]", labelKey: "record", parent: "project-work-packages", status: "ready", moduleCode: "reporting" },
+  { id: "project-zones", path: "/projects/[id]/zones", labelKey: "zones", parent: "project-detail", status: "ready" },
+  { id: "project-members", path: "/projects/[id]/members", labelKey: "members", parent: "project-detail", status: "ready" },
+
+  { id: "system", path: "/system", labelKey: "system", status: "ready", icon: Settings, permission: [PERMISSIONS.USER_VIEW, PERMISSIONS.ROLE_VIEW, PERMISSIONS.AUDIT_VIEW, PERMISSIONS.APPROVAL_POLICY_VIEW, PERMISSIONS.APPROVAL_DECIDE, PERMISSIONS.APPROVAL_VIEW_ALL] },
+  { id: "system-users", path: "/system/users", labelKey: "users", parent: "system", status: "ready", permission: PERMISSIONS.USER_VIEW },
+  { id: "system-roles", path: "/system/roles", labelKey: "roles", parent: "system", status: "ready", permission: PERMISSIONS.ROLE_VIEW },
+  { id: "system-approvals", path: "/system/approvals", labelKey: "approvals", parent: "system", status: "ready" },
+  { id: "system-notifications", path: "/system/notifications", labelKey: "notifications", parent: "system", status: "ready" },
+  { id: "system-audit", path: "/system/audit", labelKey: "audit", parent: "system", status: "ready", permission: PERMISSIONS.AUDIT_VIEW },
+  { id: "system-company", path: "/system/company", labelKey: "company", parent: "system", status: "ready", permission: [PERMISSIONS.CORE_COMPANY_VIEW, PERMISSIONS.ROLE_VIEW] },
+  { id: "system-master-data", path: "/system/master-data", labelKey: "masterData", parent: "system", status: "ready" },
+  { id: "master-data-parties", path: "/master-data/parties", labelKey: "parties", parent: "system", status: "ready" },
+  { id: "master-data-materials", path: "/master-data/materials", labelKey: "materials", parent: "system", status: "ready" },
+  { id: "master-data-units", path: "/units", labelKey: "units", parent: "system", status: "ready" },
+  { id: "master-data-cost-codes", path: "/cost-codes", labelKey: "costCodes", parent: "system", status: "ready" },
+  { id: "system-build-status", path: "/system/build-status", labelKey: "buildStatus", parent: "system", status: "ready", permission: [PERMISSIONS.ROLE_VIEW, PERMISSIONS.USER_VIEW] },
+  { id: "system-automation", path: "/system/automation", labelKey: "automation", parent: "system", status: "development" },
 ];
 
 export const isActive = (pathname: string, href: string) =>
   href === "/dashboard" ? pathname === "/dashboard" : pathname === href || pathname.startsWith(`${href}/`);
+
+function patternMatchesPath(pattern: string, pathname: string): boolean {
+  const pParts = pattern.split("/").filter(Boolean);
+  const aParts = pathname.split("/").filter(Boolean);
+  if (pParts.length !== aParts.length) {
+    return false;
+  }
+  return pParts.every((part, idx) => part.startsWith("[") || part === aParts[idx]);
+}
+
+export function matchRouteNode(pathname: string): RouteNode | undefined {
+  const exact = routeRegistry.find((node) => node.path === pathname);
+  if (exact) {
+    return exact;
+  }
+  return routeRegistry
+    .filter((node) => node.path.includes("["))
+    .find((node) => patternMatchesPath(node.path, pathname));
+}
+
+export function findRouteNodeById(id: string): RouteNode | undefined {
+  return routeRegistry.find((node) => node.id === id);
+}
+
+export function getBreadcrumbsChain(node: RouteNode): RouteNode[] {
+  const chain: RouteNode[] = [];
+  const seen = new Set<string>();
+  let current: RouteNode | undefined = node;
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    chain.unshift(current);
+    current = current.parent ? findRouteNodeById(current.parent) : undefined;
+  }
+  return chain;
+}
+
+export function getChildRoutes(parentId: string): RouteNode[] {
+  return routeRegistry.filter((node) => node.parent === parentId);
+}

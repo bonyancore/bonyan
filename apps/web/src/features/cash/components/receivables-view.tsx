@@ -21,6 +21,7 @@ import { formatCurrency, formatDateValue, formatNumber } from "@/lib/format";
 import type { Receivable } from "../api";
 import { useMarkReceivableReceived, useReceivableHistory, useReceivables } from "../queries";
 import { CashNav } from "./cash-nav";
+import { ReceivablesExtras } from "./receivables-extras";
 
 function receivableSourceHref(r: Receivable): string | null {
   if (r.sourceType === "supplier_invoice") {
@@ -506,6 +507,12 @@ export function ReceivablesView() {
             </div>
           </Card>
         ) : null}
+
+        <ReceivablesExtras
+          projectId={activeProjectId}
+          currency={summaryCurrency}
+          canManage={canManage}
+        />
       </div>
     </>
   );

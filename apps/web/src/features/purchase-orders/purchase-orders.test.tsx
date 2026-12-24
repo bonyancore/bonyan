@@ -35,9 +35,12 @@ vi.mock("./queries", () => ({
   }),
   useSubmitPurchaseOrder: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useIssuePurchaseOrder: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useAcknowledgePurchaseOrder: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useShortClosePurchaseOrder: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useCancelPurchaseOrder: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useCreatePurchaseOrderAmendment: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useReplacePurchaseOrderAmendment: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useReplacePurchaseOrderDraft: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useCreatePurchaseOrder: () => ({ mutate: vi.fn(), isPending: false }),
   useSuppliers: () => ({ data: { data: [] }, isLoading: false }),
 }));

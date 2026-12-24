@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
 import {
+  acknowledgePurchaseOrder,
   cancelPurchaseOrder,
   createPurchaseOrder,
   createPurchaseOrderAmendment,
@@ -9,11 +10,15 @@ import {
   listPurchaseOrders,
   listSuppliers,
   replacePurchaseOrderAmendment,
+  replacePurchaseOrderDraft,
+  shortClosePurchaseOrder,
   submitPurchaseOrder,
   type CancelPurchaseOrderBody,
   type CreatePurchaseOrderAmendmentBody,
   type CreatePurchaseOrderBody,
   type ReplacePurchaseOrderAmendmentBody,
+  type ReplacePurchaseOrderDraftBody,
+  type ShortClosePurchaseOrderBody,
 } from "./api";
 import { purchaseOrderKeys, supplierKeys } from "./keys";
 
@@ -127,6 +132,46 @@ export function useReplacePurchaseOrderAmendment(projectId: string) {
       body: ReplacePurchaseOrderAmendmentBody;
       ifMatch: string;
     }) => replacePurchaseOrderAmendment(id, body, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useReplacePurchaseOrderDraft(projectId: string) {
+  const invalidate = useInvalidatePurchaseOrders(projectId);
+  return useMutation({
+    mutationFn: ({
+      id,
+      body,
+      ifMatch,
+    }: {
+      id: string;
+      body: ReplacePurchaseOrderDraftBody;
+      ifMatch: string;
+    }) => replacePurchaseOrderDraft(id, body, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAcknowledgePurchaseOrder(projectId: string) {
+  const invalidate = useInvalidatePurchaseOrders(projectId);
+  return useMutation({
+    mutationFn: (id: string) => acknowledgePurchaseOrder(id),
+    onSuccess: invalidate,
+  });
+}
+
+export function useShortClosePurchaseOrder(projectId: string) {
+  const invalidate = useInvalidatePurchaseOrders(projectId);
+  return useMutation({
+    mutationFn: ({
+      id,
+      body,
+      ifMatch,
+    }: {
+      id: string;
+      body: ShortClosePurchaseOrderBody;
+      ifMatch: string;
+    }) => shortClosePurchaseOrder(id, body, ifMatch),
     onSuccess: invalidate,
   });
 }

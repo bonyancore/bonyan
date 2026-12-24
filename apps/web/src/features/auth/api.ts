@@ -41,8 +41,31 @@ export function normalizeUserProfile(raw: Partial<CurrentUser> | null | undefine
   };
 }
 
+export interface AcceptInvitationInput {
+  token: string;
+  password: string;
+  fullNameAr?: string | null;
+  fullNameEn?: string | null;
+  phone?: string | null;
+}
+
 export async function loginWithBff(input: LoginRequest): Promise<AuthTokenResponse> {
   const res = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(input),
+  });
+  const payload = await parseJsonResponse<AuthTokenResponse>(res);
+  return {
+    ...payload,
+    user: payload.user ? normalizeUserProfile(payload.user) : null,
+  };
+}
+
+export async function acceptInvitationWithBff(
+  input: AcceptInvitationInput,
+): Promise<AuthTokenResponse> {
+  const res = await fetch("/api/auth/invitations/accept", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(input),

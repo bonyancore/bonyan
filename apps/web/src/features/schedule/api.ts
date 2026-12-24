@@ -190,3 +190,64 @@ export async function cancelBaseline(baselineId: string, ifMatch: string): Promi
   });
   return res.data as Baseline;
 }
+
+export interface UpdateActivityInput {
+  nameAr: string | null;
+  nameEn: string | null;
+  durationDays: number;
+  plannedQuantity: number | null;
+  unitCode: string | null;
+  plannedStart: string | null;
+  plannedFinish: string | null;
+  isPinned: boolean;
+  responsibleUserId: string | null;
+}
+
+export async function freezeSchedule(scheduleId: string, ifMatch: string): Promise<Schedule> {
+  const res = await openapiRequest("/api/v1/planning/schedules/{scheduleId}/freeze", "post", {
+    pathParams: { scheduleId },
+    ifMatch,
+  });
+  return res.data as unknown as Schedule;
+}
+
+export async function unfreezeSchedule(scheduleId: string, ifMatch: string): Promise<Schedule> {
+  const res = await openapiRequest("/api/v1/planning/schedules/{scheduleId}/unfreeze", "post", {
+    pathParams: { scheduleId },
+    ifMatch,
+  });
+  return res.data as unknown as Schedule;
+}
+
+export async function importSchedule(
+  scheduleId: string,
+  body: { csv: string },
+  ifMatch: string,
+): Promise<Schedule> {
+  const res = await openapiRequest("/api/v1/planning/schedules/{scheduleId}/import", "post", {
+    pathParams: { scheduleId },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as Schedule;
+}
+
+export async function updateActivity(
+  activityId: string,
+  body: UpdateActivityInput,
+  ifMatch: string,
+): Promise<Activity> {
+  const res = await openapiRequest("/api/v1/planning/activities/{activityId}", "patch", {
+    pathParams: { activityId },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as Activity;
+}
+
+export async function deleteActivity(activityId: string, ifMatch: string): Promise<void> {
+  await openapiRequest("/api/v1/planning/activities/{activityId}", "delete", {
+    pathParams: { activityId },
+    ifMatch,
+  });
+}

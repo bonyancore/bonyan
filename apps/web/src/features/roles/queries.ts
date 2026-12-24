@@ -15,11 +15,13 @@ import {
   fetchUserRoles,
   setRoleLimits,
   setRolePermissions,
+  updateRole,
   type AssignUserRolesRequest,
   type CreateRoleRequest,
   type RoleDetail,
   type SetRoleLimitsRequest,
   type SetRolePermissionsRequest,
+  type UpdateRoleRequest,
 } from "./api";
 
 export function useRoleKeys() {
@@ -92,6 +94,18 @@ export function useCreateRole() {
       void qc.invalidateQueries({
         predicate: (q) => Array.isArray(q.queryKey) && q.queryKey.includes("project-members"),
       });
+    },
+  });
+}
+
+export function useUpdateRole(roleId: string) {
+  const qc = useQueryClient();
+  const keys = useRoleKeys();
+  return useMutation({
+    mutationFn: (body: UpdateRoleRequest) => updateRole(roleId, body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.all });
+      void qc.invalidateQueries({ queryKey: keys.detail(roleId) });
     },
   });
 }

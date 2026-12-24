@@ -219,11 +219,11 @@ export function PurchaseRequestsManager() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
-            <label className="text-caption text-muted-foreground" htmlFor="pr-search">
+            <label className="text-caption text-muted-foreground" htmlFor="req-search">
               {t("search")}
             </label>
             <input
-              id="pr-search"
+              id="req-search"
               type="search"
               value={search}
               onChange={(e) => {
@@ -235,11 +235,11 @@ export function PurchaseRequestsManager() {
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-caption text-muted-foreground" htmlFor="pr-status">
+            <label className="text-caption text-muted-foreground" htmlFor="req-status">
               {t("status")}
             </label>
             <Select
-              id="pr-status"
+              id="req-status"
               className="h-9 w-44"
               value={statusFilter}
               onChange={(e) => {
@@ -256,11 +256,11 @@ export function PurchaseRequestsManager() {
             </Select>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-caption text-muted-foreground" htmlFor="pr-priority">
+            <label className="text-caption text-muted-foreground" htmlFor="req-priority">
               {t("priority")}
             </label>
             <Select
-              id="pr-priority"
+              id="req-priority"
               className="h-9 w-40"
               value={priorityFilter}
               onChange={(e) => {
@@ -277,11 +277,11 @@ export function PurchaseRequestsManager() {
             </Select>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-caption text-muted-foreground" htmlFor="pr-from">
+            <label className="text-caption text-muted-foreground" htmlFor="req-from">
               {t("fromDate")}
             </label>
             <input
-              id="pr-from"
+              id="req-from"
               type="date"
               value={fromDate}
               onChange={(e) => {
@@ -292,11 +292,11 @@ export function PurchaseRequestsManager() {
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-caption text-muted-foreground" htmlFor="pr-to">
+            <label className="text-caption text-muted-foreground" htmlFor="req-to">
               {t("toDate")}
             </label>
             <input
-              id="pr-to"
+              id="req-to"
               type="date"
               value={toDate}
               onChange={(e) => {

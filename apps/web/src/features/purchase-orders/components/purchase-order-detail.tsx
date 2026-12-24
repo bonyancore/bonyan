@@ -20,14 +20,15 @@ import { useSuppliers } from "../queries";
 import { formatCurrency, formatDateValue } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { ApiError } from "@/lib/api/client";
-import type { PurchaseOrder } from "../api";
+import { downloadPurchaseOrderPdf, type PurchaseOrder } from "../api";
 import { listGoodsReceipts, getGoodsReceipt } from "@/features/goods-receipts/api";
 import { listSupplierInvoices } from "@/features/supplier-invoices/api";
 import { listPaymentBatches } from "@/features/payment-batches/api";
 
 import { canAmend, canCancel, canIssue, canReplaceAmendment, canSubmit, currentVersion, etagFor, pendingVersion } from "../model";
-import { usePurchaseOrder, useSubmitPurchaseOrder, useIssuePurchaseOrder, useCancelPurchaseOrder, useCreatePurchaseOrderAmendment } from "../queries";
+import { useAcknowledgePurchaseOrder, usePurchaseOrder, useShortClosePurchaseOrder, useSubmitPurchaseOrder, useIssuePurchaseOrder, useCancelPurchaseOrder, useCreatePurchaseOrderAmendment } from "../queries";
 import { PurchaseOrderAmendmentPanel } from "./purchase-order-amendment-panel";
+import { PurchaseOrderDraftPanel } from "./purchase-order-draft-panel";
 import {
   budgetDecisionLabelKey,
   budgetDecisionTone,
@@ -61,11 +62,16 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const [issueOpen, setIssueOpen] = useState(false);
   const [amendOpen, setAmendOpen] = useState(false);
   const [amendReason, setAmendReason] = useState("");
+  const [shortCloseOpen, setShortCloseOpen] = useState(false);
+  const [shortCloseReason, setShortCloseReason] = useState("");
+  const [pdfLoading, setPdfLoading] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
 
   const projectId = order?.projectId ?? "";
   const submitMutation = useSubmitPurchaseOrder(projectId);
   const issueMutation = useIssuePurchaseOrder(projectId);
+  const acknowledgeMutation = useAcknowledgePurchaseOrder(projectId);
+  const shortCloseMutation = useShortClosePurchaseOrder(projectId);
   const cancelMutation = useCancelPurchaseOrder(projectId);
   const amendMutation = useCreatePurchaseOrderAmendment(projectId);
 
@@ -258,6 +264,18 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
         </Card>
       ) : null}
 
+      {order.status === "draft" && ver && canSubmitPermission ? (
+        <PurchaseOrderDraftPanel
+          order={order}
+          version={ver}
+          onError={(err) => setActionError(err)}
+          onSaved={() => {
+            setActionError(null);
+            void query.refetch();
+          }}
+        />
+      ) : null}
+
       {pend ? (
         <PurchaseOrderAmendmentPanel
           order={order}
@@ -383,6 +401,56 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
               {issueMutation.isPending ? t("issuing") : t("issue")}
             </Button>
           ) : null}
+          {canIssuePermission && order.status.toLowerCase() === "issued" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={acknowledgeMutation.isPending}
+              onClick={() =>
+                handle(async () => {
+                  await acknowledgeMutation.mutateAsync(order.id);
+                })
+              }
+            >
+              {acknowledgeMutation.isPending ? t("acknowledging") : t("acknowledge")}
+            </Button>
+          ) : null}
+          {canAmendPermission &&
+          ["issued", "acknowledged", "partlyreceived", "partly_received"].includes(
+            order.status.toLowerCase(),
+          ) ? (
+            <Button variant="outline" size="sm" onClick={() => setShortCloseOpen(true)}>
+              {t("shortClose")}
+            </Button>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={pdfLoading}
+            onClick={() =>
+              handle(async () => {
+                setPdfLoading(true);
+                try {
+                  const { blob, fileName } = await downloadPurchaseOrderPdf(
+                    order.id,
+                    locale === "en" ? "en" : "ar",
+                  );
+                  const url = URL.createObjectURL(blob);
+                  const anchor = document.createElement("a");
+                  anchor.href = url;
+                  anchor.download = fileName ?? `${order.poNumber}.pdf`;
+                  document.body.appendChild(anchor);
+                  anchor.click();
+                  anchor.remove();
+                  URL.revokeObjectURL(url);
+                } finally {
+                  setPdfLoading(false);
+                }
+              })
+            }
+          >
+            {pdfLoading ? t("downloadingPdf") : t("downloadPdf")}
+          </Button>
           {canAmendPermission && canAmend(order) ? (
             <Button variant="outline" size="sm" onClick={() => setAmendOpen(true)}>
               {t("amendOrder")}
@@ -683,6 +751,36 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
           })
         }
       />
+
+      <ConfirmDialog
+        open={shortCloseOpen}
+        onOpenChange={setShortCloseOpen}
+        title={t("shortCloseTitle")}
+        confirmLabel={shortCloseMutation.isPending ? t("shortClosing") : t("confirmShortClose")}
+        cancelLabel={t("cancel")}
+        tone="danger"
+        loading={shortCloseMutation.isPending}
+        disabled={!shortCloseReason.trim()}
+        onConfirm={() =>
+          handle(async () => {
+            await shortCloseMutation.mutateAsync({
+              id: order.id,
+              body: { reason: shortCloseReason.trim() },
+              ifMatch: etagFor(order.rowVersion),
+            });
+            setShortCloseOpen(false);
+            setShortCloseReason("");
+          })
+        }
+      >
+        <Field id="short-close-reason" label={t("reason")} required>
+          <Textarea
+            id="short-close-reason"
+            value={shortCloseReason}
+            onChange={(e) => setShortCloseReason(e.target.value)}
+          />
+        </Field>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={cancelOpen}

@@ -111,6 +111,18 @@ export async function createRole(body: CreateRoleRequest): Promise<RoleSummary> 
   return res.data as unknown as RoleSummary;
 }
 
+export async function updateRole(
+  id: string,
+  body: UpdateRoleRequest,
+): Promise<RoleSummary> {
+  const res = await openapiRequest("/api/v1/platform/roles/{id}", "patch", {
+    pathParams: { id },
+    body,
+    idempotent: true,
+  });
+  return res.data as unknown as RoleSummary;
+}
+
 export async function deleteRole(id: string): Promise<void> {
   await openapiRequest("/api/v1/platform/roles/{id}", "delete", {
     pathParams: { id },

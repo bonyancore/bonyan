@@ -321,7 +321,8 @@ export async function apiRequest<T>(
     if (resolvedIdempotencyKey && !headers.has("Idempotency-Key")) {
       headers.set("Idempotency-Key", resolvedIdempotencyKey);
     }
-    if (body !== undefined && !headers.has("Content-Type")) {
+    const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !isFormData && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
     if (ifMatch) {
@@ -339,7 +340,12 @@ export async function apiRequest<T>(
   };
 
   const url = resolveRequestUrl(getApiBaseUrl(), path, query);
-  const serializedBody = body !== undefined ? JSON.stringify(body) : undefined;
+  const serializedBody =
+    body === undefined
+      ? undefined
+      : typeof FormData !== "undefined" && body instanceof FormData
+        ? body
+        : JSON.stringify(body);
 
   let res: Response | null = null;
   let lastError: unknown;
@@ -409,4 +415,35 @@ export async function apiRequest<T>(
 
   const data = (await res.json()) as T;
   return { data, etag };
+}
+
+export async function apiDownloadBlob(
+  path: string,
+  options?: { query?: QueryParams; accept?: string; signal?: AbortSignal },
+): Promise<{ blob: Blob; fileName: string | null }> {
+  const token = await getAccessToken();
+  const headers = new Headers();
+  if (options?.accept) {
+    headers.set("Accept", options.accept);
+  }
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const url = resolveRequestUrl(getApiBaseUrl(), path, options?.query);
+  const res = await fetch(url, {
+    method: "GET",
+    headers,
+    signal: options?.signal,
+  });
+  if (!res.ok) {
+    const retryAfter = parseRetryAfter(res.headers.get("Retry-After"));
+    const error = new ApiError(res.status, await parseProblem(res), retryAfter);
+    onProblemHandler?.(error);
+    throw error;
+  }
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const match = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition);
+  const fileName = match ? decodeURIComponent(match[1].replace(/"/g, "").trim()) : null;
+  const blob = await res.blob();
+  return { blob, fileName };
 }

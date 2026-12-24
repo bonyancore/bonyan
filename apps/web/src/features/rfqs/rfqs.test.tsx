@@ -171,7 +171,7 @@ const sampleRfq: RfqDetails = {
     },
   ],
   purchaseOrderId: "po-123",
-  sourcePurchaseRequestId: "pr-1",
+  sourcePurchaseRequestId: "req-1",
 };
 
 describe("RfqDetail", () => {
