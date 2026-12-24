@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { Link } from "@/i18n/navigation";
 import { Reveal } from "@/components/motion/reveal";
 import { Card, Overline } from "@/components/ui/card";
-import { Sparkline } from "./sparkline";
+const Sparkline = dynamic(() => import("./sparkline").then((m) => m.Sparkline), {
+  ssr: false,
+});
 
 type KpiTileProps = {
   label: string;

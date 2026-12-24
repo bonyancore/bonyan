@@ -62,6 +62,7 @@
     "selectProject": "اختر مشروعاً",
     "searchPlaceholder": "ابحث أو اكتب أمراً…",
     "searchLabel": "بحث",
+    "commandNoResults": "لا توجد وجهات مطابقة",
     "code": "الرمز",
     "date": "التاريخ",
     "online": "متصل",

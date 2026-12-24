@@ -1,19 +1,21 @@
 :root {
-  --cc-sidebar: #0B192C;
-  --cc-accent: #E6CA6A;
-  --cc-accent-strong: #FFD700;
-  --cc-bg: #F4F4F4;
-  --cc-bg-alt: #FAF9F5;
+  --cc-sidebar: #0F1E2D;
+  --cc-accent: #FFC20E;
+  --cc-accent-strong: #FFC20E;
+  --cc-bg: #E9E8E4;
+  --cc-bg-alt: #F4F4F4;
   --cc-surface: #FFFFFF;
-  --cc-border: #E5E5E5;
-  --cc-text: #1A1A1A;
-  --cc-text-muted: #666666;
-  --cc-success: #22C55E;
-  --cc-warning: #DA9B6C;
-  --cc-danger: #EA3533;
-  --cc-info: #0B192C;
-  --cc-radius-sm: 6px;
-  --cc-radius-md: 8px;
-  --cc-radius-lg: 12px;
-  --cc-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --cc-border: #DAD8D2;
+  --cc-text: #14202B;
+  --cc-text-muted: #5A6672;
+  --cc-success: #2E7D4F;
+  --cc-warning: #B45309;
+  --cc-danger: #B3261E;
+  --cc-info: #0F766E;
+  --cc-waiting: #5B5F8F;
+  --cc-radius-sm: 4px;
+  --cc-radius-md: 6px;
+  --cc-radius-lg: 8px;
+  --cc-font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --cc-font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
 }

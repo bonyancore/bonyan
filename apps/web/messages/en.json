@@ -62,6 +62,7 @@
     "selectProject": "Select project",
     "searchPlaceholder": "Search or type a command…",
     "searchLabel": "Search",
+    "commandNoResults": "No matching destinations",
     "code": "Code",
     "date": "Date",
     "online": "Online",

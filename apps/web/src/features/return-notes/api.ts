@@ -50,7 +50,7 @@ export async function listReturnNotes(
     query: params,
     signal,
   });
-  const data = res.data as unknown as ReturnNoteListPage | undefined;
+  const data = res.data as ReturnNoteListPage | undefined;
   return data ?? { items: [], page: params.page ?? 1, pageSize: params.pageSize ?? 50, totalCount: 0 };
 }
 

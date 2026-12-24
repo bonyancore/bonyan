@@ -116,7 +116,7 @@ export async function logoutWithBff(
 
 export async function fetchCurrentUser(): Promise<CurrentUser> {
   const res = await openapiRequest("/api/v1/platform/auth/me", "get");
-  const raw = res.data as unknown as Partial<CurrentUser> | undefined;
+  const raw = res.data as Partial<CurrentUser> | undefined;
   return normalizeUserProfile(raw);
 }
 
@@ -126,7 +126,7 @@ export async function fetchMyPermissions(
   const res = await openapiRequest("/api/v1/platform/me/permissions", "get", {
     query: projectId ? { projectId } : undefined,
   });
-  const raw = res.data as unknown as Partial<MePermissionsResponse> | undefined;
+  const raw = res.data as Partial<MePermissionsResponse> | undefined;
   return {
     userId: raw?.userId ?? "",
     tenantId: raw?.tenantId ?? "",

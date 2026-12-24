@@ -29,6 +29,7 @@ import {
 export function DocumentsView() {
   const t = useTranslations("documents");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -275,7 +276,7 @@ export function DocumentsView() {
         {listQuery.isLoading ? (
           <Card className="h-44 animate-pulse" />
         ) : listQuery.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(listQuery.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => listQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(listQuery.error))}</InfoBanner>
         ) : items.length === 0 ? (
           <EmptyState icon={<FileText className="h-6 w-6" />} title={t("emptyTitle")} />
         ) : (
@@ -321,7 +322,7 @@ export function DocumentsView() {
               ) : detailQuery.isLoading ? (
                 <Card className="h-32 animate-pulse" />
               ) : detailQuery.isError ? (
-                <InfoBanner tone="danger">{tErrors(resolveErrorKey(detailQuery.error))}</InfoBanner>
+                <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => detailQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(detailQuery.error))}</InfoBanner>
               ) : detail ? (
                 <>
                   <Overline>

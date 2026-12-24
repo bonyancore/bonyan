@@ -8,6 +8,7 @@ import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/field";
+import { Button } from "@/components/ui/button";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { PageHeader } from "@/components/shell/page-header";
@@ -24,6 +25,7 @@ export function CashForecastView() {
   const t = useTranslations("cashForecast");
   const tNav = useTranslations("nav");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -143,7 +145,7 @@ export function CashForecastView() {
         {forecastQuery.isLoading ? (
           <Card className="h-44 animate-pulse" />
         ) : forecastQuery.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(forecastQuery.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => forecastQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(forecastQuery.error))}</InfoBanner>
         ) : forecast ? (
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

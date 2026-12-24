@@ -30,8 +30,12 @@ import {
 } from "@/features/reporting/queries";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatDateValue } from "@/lib/format";
+import dynamic from "next/dynamic";
 import { Link } from "@/i18n/navigation";
-import { CashFlowChart } from "./cash-flow-chart";
+const CashFlowChart = dynamic(() => import("./cash-flow-chart").then((m) => m.CashFlowChart), {
+  ssr: false,
+  loading: () => <div className="h-48 animate-pulse rounded bg-sand-200" />,
+});
 import { PackageProgress } from "./package-progress";
 import {
   attentionPackages,

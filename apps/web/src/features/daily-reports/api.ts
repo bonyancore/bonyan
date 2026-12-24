@@ -46,7 +46,7 @@ export async function editDailyReport(
     body,
     ifMatch,
   });
-  return res.data as unknown as DailyReport;
+  return res.data as DailyReport;
 }
 
 export async function submitDailyReport(id: string, ifMatch: string): Promise<DailyReport> {

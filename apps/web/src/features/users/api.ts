@@ -19,7 +19,7 @@ export interface UserListItemDto {
 
 export async function listUsers(signal?: AbortSignal): Promise<UserListItemDto[]> {
   const res = await openapiRequest("/api/v1/platform/users", "get", { signal });
-  const raw = res.data as unknown as UserListItemDto[] | { items?: UserListItemDto[] } | undefined;
+  const raw = res.data as UserListItemDto[] | { items?: UserListItemDto[] } | undefined;
   if (Array.isArray(raw)) return raw;
   return Array.isArray(raw?.items) ? raw.items : [];
 }

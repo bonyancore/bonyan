@@ -57,6 +57,8 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [issueOpen, setIssueOpen] = useState(false);
   const [amendOpen, setAmendOpen] = useState(false);
   const [amendReason, setAmendReason] = useState("");
   const [actionError, setActionError] = useState<unknown>(null);
@@ -367,7 +369,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
             <Button
               size="sm"
               disabled={submitMutation.isPending}
-              onClick={() => handle(() => submitMutation.mutateAsync({ id: order.id, ifMatch: etagFor(order.rowVersion) }))}
+              onClick={() => setSubmitOpen(true)}
             >
               {submitMutation.isPending ? t("submitting") : t("submit")}
             </Button>
@@ -376,7 +378,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
             <Button
               size="sm"
               disabled={issueMutation.isPending}
-              onClick={() => handle(() => issueMutation.mutateAsync({ id: order.id, ifMatch: etagFor(order.rowVersion) }))}
+              onClick={() => setIssueOpen(true)}
             >
               {issueMutation.isPending ? t("issuing") : t("issue")}
             </Button>
@@ -651,6 +653,36 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
           <Textarea id="amend-reason" value={amendReason} onChange={(e) => setAmendReason(e.target.value)} />
         </Field>
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={submitOpen}
+        onOpenChange={setSubmitOpen}
+        title={t("submit")}
+        confirmLabel={submitMutation.isPending ? t("submitting") : t("submit")}
+        cancelLabel={t("cancel")}
+        loading={submitMutation.isPending}
+        onConfirm={() =>
+          handle(async () => {
+            await submitMutation.mutateAsync({ id: order.id, ifMatch: etagFor(order.rowVersion) });
+            setSubmitOpen(false);
+          })
+        }
+      />
+
+      <ConfirmDialog
+        open={issueOpen}
+        onOpenChange={setIssueOpen}
+        title={t("issue")}
+        confirmLabel={issueMutation.isPending ? t("issuing") : t("issue")}
+        cancelLabel={t("cancel")}
+        loading={issueMutation.isPending}
+        onConfirm={() =>
+          handle(async () => {
+            await issueMutation.mutateAsync({ id: order.id, ifMatch: etagFor(order.rowVersion) });
+            setIssueOpen(false);
+          })
+        }
+      />
 
       <ConfirmDialog
         open={cancelOpen}

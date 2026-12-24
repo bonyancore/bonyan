@@ -32,6 +32,7 @@ function payableSourceHref(p: Payable): string | null {
 export function PayablesView() {
   const t = useTranslations("cashPayables");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -208,7 +209,7 @@ export function PayablesView() {
             ))}
           </div>
         ) : query.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(query.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => query.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(query.error))}</InfoBanner>
         ) : rows.length === 0 ? (
           <EmptyState title={t("noRows")} />
         ) : (

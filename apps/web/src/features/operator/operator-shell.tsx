@@ -203,7 +203,7 @@ export function OperatorShell({ children }: { children: ReactNode }) {
 
       <Dialog.Root open={reauthOpen} onOpenChange={setReauthOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-ink-950/40 backdrop-blur-[1px]" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-ink-950/40" />
           <Dialog.Content className="fixed start-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-card p-6 text-card-foreground shadow-lg outline-none rtl:translate-x-1/2">
             <Dialog.Title className="text-h2 text-foreground">{t("reauthTitle")}</Dialog.Title>
             <Dialog.Description className="mt-1 text-caption text-muted-foreground">

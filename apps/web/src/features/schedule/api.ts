@@ -93,7 +93,7 @@ export async function calculateSchedule(scheduleId: string, ifMatch: string): Pr
     pathParams: { scheduleId },
     ifMatch,
   });
-  return res.data as unknown as Schedule;
+  return res.data as Schedule;
 }
 
 export async function createActivity(
@@ -144,7 +144,7 @@ export async function listBaselines(
     pathParams: { projectId },
     signal,
   });
-  return (res.data as unknown as Baseline[]) ?? [];
+  return (res.data as Baseline[]) ?? [];
 }
 
 export async function createBaseline(
@@ -159,7 +159,7 @@ export async function createBaseline(
       reasonCategory: null,
     },
   });
-  return res.data as unknown as Baseline;
+  return res.data as Baseline;
 }
 
 export async function refreshBaseline(baselineId: string, ifMatch: string): Promise<Baseline> {
@@ -167,7 +167,7 @@ export async function refreshBaseline(baselineId: string, ifMatch: string): Prom
     pathParams: { baselineId },
     ifMatch,
   });
-  return res.data as unknown as Baseline;
+  return res.data as Baseline;
 }
 
 export async function approveBaseline(
@@ -180,7 +180,7 @@ export async function approveBaseline(
     body: { changeReason },
     ifMatch,
   });
-  return res.data as unknown as Baseline;
+  return res.data as Baseline;
 }
 
 export async function cancelBaseline(baselineId: string, ifMatch: string): Promise<Baseline> {
@@ -188,5 +188,5 @@ export async function cancelBaseline(baselineId: string, ifMatch: string): Promi
     pathParams: { baselineId },
     ifMatch,
   });
-  return res.data as unknown as Baseline;
+  return res.data as Baseline;
 }

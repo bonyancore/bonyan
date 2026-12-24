@@ -13,9 +13,9 @@ export function Reveal({ children, delay = 0, className }: RevealProps) {
   return (
     <m.div
       className={className}
-      initial={{ opacity: 0, y: 14 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ type: "spring", stiffness: 260, damping: 26, delay }}
+      transition={{ type: "tween", duration: 0.18, ease: "easeOut", delay }}
     >
       {children}
     </m.div>

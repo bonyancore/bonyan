@@ -35,6 +35,7 @@ import {
 export function ScheduleView() {
   const t = useTranslations("schedule");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -183,7 +184,7 @@ export function ScheduleView() {
             ) : null}
           </Card>
         ) : scheduleQuery.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(scheduleQuery.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => scheduleQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(scheduleQuery.error))}</InfoBanner>
         ) : schedule ? (
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

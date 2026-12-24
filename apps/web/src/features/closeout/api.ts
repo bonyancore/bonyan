@@ -23,5 +23,5 @@ export async function getPunchItem(id: string, signal?: AbortSignal): Promise<Pu
     pathParams: { id },
     signal,
   });
-  return res.data as unknown as PunchItemDetail;
+  return res.data as PunchItemDetail;
 }

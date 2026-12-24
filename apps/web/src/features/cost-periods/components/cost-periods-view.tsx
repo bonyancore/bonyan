@@ -30,6 +30,7 @@ import { resolveErrorKey } from "@/lib/api/errors";
 export function CostPeriodsView() {
   const t = useTranslations("costPeriods");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -148,7 +149,7 @@ export function CostPeriodsView() {
           ))}
         </div>
       ) : periodsQuery.isError ? (
-        <InfoBanner tone="danger">{tErrors(resolveErrorKey(periodsQuery.error))}</InfoBanner>
+        <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => periodsQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(periodsQuery.error))}</InfoBanner>
       ) : periods.length === 0 ? (
         <EmptyState title={t("noPeriods")} />
       ) : (
@@ -191,7 +192,7 @@ export function CostPeriodsView() {
             ) : detailQuery.isLoading ? (
               <Card className="h-32 animate-pulse" />
             ) : detailQuery.isError ? (
-              <InfoBanner tone="danger">{tErrors(resolveErrorKey(detailQuery.error))}</InfoBanner>
+              <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => detailQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(detailQuery.error))}</InfoBanner>
             ) : detailQuery.data ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">

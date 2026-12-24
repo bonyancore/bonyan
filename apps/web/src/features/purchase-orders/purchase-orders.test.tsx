@@ -267,6 +267,21 @@ describe("Purchase Orders screens", () => {
     expect(html).toContain('role="alert"');
   });
 
+  it("renders no submit or issue action once the order is issued", () => {
+    mockState.permissions = [
+      "procurement.purchase_order.view",
+      "procurement.purchase_order.create",
+      "procurement.purchase_order.issue",
+    ];
+    mockState.detailError = null;
+    mockState.detail = order({ status: "issued" });
+
+    const html = renderApp(<PurchaseOrderDetail orderId="po-1" />, "en");
+    expect(html).toContain("PO-1071");
+    expect(html).not.toContain(">Submit<");
+    expect(html).not.toContain(">Issue<");
+  });
+
   it("renders Arabic labels for the same order", () => {
     mockState.permissions = ["procurement.purchase_order.view", "procurement.purchase_order.create"];
     mockState.detailError = null;

@@ -44,6 +44,7 @@ function sourceHrefFor(entry: LedgerEntry): string | null {
 export function CostLedgerView() {
   const t = useTranslations("costLedger");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -138,7 +139,7 @@ export function CostLedgerView() {
               <Card className="h-16 animate-pulse" />
             </div>
           ) : summaryQuery.isError ? (
-            <InfoBanner tone="danger">{tErrors(resolveErrorKey(summaryQuery.error))}</InfoBanner>
+            <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => summaryQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(summaryQuery.error))}</InfoBanner>
           ) : summaryQuery.data ? (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -298,7 +299,7 @@ export function CostLedgerView() {
               ))}
             </div>
           ) : listQuery.isError ? (
-            <InfoBanner tone="danger">{tErrors(resolveErrorKey(listQuery.error))}</InfoBanner>
+            <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => listQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(listQuery.error))}</InfoBanner>
           ) : entries.length === 0 ? (
             <EmptyState title={t("noEntries")} />
           ) : (
@@ -418,7 +419,7 @@ export function CostLedgerView() {
               ))}
             </div>
           ) : unallocatedQuery.isError ? (
-            <InfoBanner tone="danger">{tErrors(resolveErrorKey(unallocatedQuery.error))}</InfoBanner>
+            <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => unallocatedQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(unallocatedQuery.error))}</InfoBanner>
           ) : (unallocatedQuery.data?.rows ?? []).length === 0 ? (
             <EmptyState title={t("noUnallocated")} />
           ) : (
