@@ -4,7 +4,9 @@ using System.Threading.Tasks;
 using System.Security.Claims;
 using Construction.Api;
 using Construction.Api.Tenancy;
+using Construction.Api.Users;
 using Construction.Kernel.Tenancy;
+using Construction.Kernel.Users;
 using Construction.Messaging;
 using Construction.Modules;
 using Construction.Platform.Core.Application.Outbox;
@@ -22,6 +24,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, ClaimsPrincipalTenantContext>();
+builder.Services.AddScoped<IUserContext, ClaimsPrincipalUserContext>();
 builder.Services.AddSingleton<AsyncLocalTenantContext>();
 builder.Services.AddSingleton<ITenantSetter>(sp => sp.GetRequiredService<AsyncLocalTenantContext>());
 
@@ -45,6 +48,23 @@ builder.Services.AddAuthentication(options =>
         DevHeaderAuthenticationHandler.SchemeName,
         _ => { });
 
+static Task ValidateSingleGuidSubjectClaim(
+    Microsoft.AspNetCore.Authentication.JwtBearer.TokenValidatedContext context,
+    string failureMessage)
+{
+    var subjectClaims = context.Principal?.FindAll("sub").ToList();
+    if (subjectClaims is null
+        || subjectClaims.Count != 1
+        || string.IsNullOrWhiteSpace(subjectClaims[0].Value)
+        || !Guid.TryParse(subjectClaims[0].Value, out var subjectId)
+        || subjectId == Guid.Empty)
+    {
+        context.Fail(failureMessage);
+    }
+
+    return Task.CompletedTask;
+}
+
 builder.Services.AddOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>(Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme)
     .Configure<Microsoft.Extensions.Options.IOptions<Construction.Platform.Infrastructure.Identity.IdentityOptions>, Microsoft.Extensions.Hosting.IHostEnvironment>(
         (jwtOptions, identityOptionsAccessor, env) =>
@@ -63,6 +83,12 @@ builder.Services.AddOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBea
                 ValidAudience = identityOptions.Audience,
                 ValidateLifetime = true,
                 ClockSkew = TimeSpan.Zero
+            };
+            jwtOptions.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
+            {
+                OnTokenValidated = context => ValidateSingleGuidSubjectClaim(
+                    context,
+                    "Invalid or missing subject ('sub') claim.")
             };
         });
 
@@ -84,6 +110,12 @@ builder.Services.AddOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBea
                 ValidAudience = Construction.Platform.Infrastructure.Operators.OperatorJwtDefaults.Audience,
                 ValidateLifetime = true,
                 ClockSkew = TimeSpan.Zero
+            };
+            jwtOptions.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
+            {
+                OnTokenValidated = context => ValidateSingleGuidSubjectClaim(
+                    context,
+                    "Invalid or missing operator subject ('sub') claim.")
             };
         });
 

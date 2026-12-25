@@ -144,13 +144,13 @@ public sealed class LivePostgreSqlProjectMembershipTests : IAsyncLifetime
     private async Task InitializeOnExistingPostgresAsync(string serverConnStr)
     {
         _localServerConnStr = serverConnStr;
-        _localTempDbName = "bonyan_plt108_" + Guid.NewGuid().ToString("N")[..12];
+        _localTempDbName = ValidateTempDbName("bonyan_plt108_" + Guid.NewGuid().ToString("N")[..12]);
 
         await using (var conn = new NpgsqlConnection(serverConnStr))
         {
             await conn.OpenAsync();
             await using var cmd = conn.CreateCommand();
-            cmd.CommandText = $"CREATE DATABASE \"{_localTempDbName}\";";
+            cmd.CommandText = string.Concat("CREATE DATABASE \"", _localTempDbName, "\";");
             await cmd.ExecuteNonQueryAsync();
         }
 
@@ -169,16 +169,35 @@ public sealed class LivePostgreSqlProjectMembershipTests : IAsyncLifetime
 
         if (!string.IsNullOrEmpty(_localTempDbName) && !string.IsNullOrEmpty(_localServerConnStr))
         {
+            var safeDbName = ValidateTempDbName(_localTempDbName);
             NpgsqlConnection.ClearAllPools();
             await using var conn = new NpgsqlConnection(_localServerConnStr);
             await conn.OpenAsync();
-            await using var cmd = conn.CreateCommand();
-            cmd.CommandText = $"""
-                SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{_localTempDbName}' AND pid <> pg_backend_pid();
-                DROP DATABASE IF EXISTS "{_localTempDbName}";
-                """;
-            await cmd.ExecuteNonQueryAsync();
+            await using (var terminateCmd = conn.CreateCommand())
+            {
+                terminateCmd.CommandText = """
+                    SELECT pg_terminate_backend(pid)
+                    FROM pg_stat_activity
+                    WHERE datname = @dbName AND pid <> pg_backend_pid();
+                    """;
+                terminateCmd.Parameters.AddWithValue("dbName", safeDbName);
+                await terminateCmd.ExecuteNonQueryAsync();
+            }
+
+            await using var dropCmd = conn.CreateCommand();
+            dropCmd.CommandText = string.Concat("DROP DATABASE IF EXISTS \"", safeDbName, "\";");
+            await dropCmd.ExecuteNonQueryAsync();
         }
+    }
+
+    private static string ValidateTempDbName(string name)
+    {
+        if (string.IsNullOrEmpty(name) || !name.All(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
+        {
+            throw new InvalidOperationException($"Unsafe temporary database identifier: '{name}'.");
+        }
+
+        return name;
     }
 
     private static PlatformDbContext CreateDbContext(NpgsqlDataSource ds, ITenantContext tenantContext)
@@ -370,7 +389,7 @@ public sealed class LivePostgreSqlProjectMembershipTests : IAsyncLifetime
         tenantCtx.SetTenant(TenantId.From(tenantA));
         var memberProjectCtx = new ProjectContext(
             db, authCtx, tenantCtx, tenantCtx,
-            new FixedUserContext(memberA), new HttpContextAccessor(), clock);
+            new FixedUserContext(memberA), clock);
         var postDeleteAccess = await memberProjectCtx.EnsureAccessAsync(projectA, isWrite: false);
         Assert.True(postDeleteAccess.IsFailure);
         Assert.Equal(PlatformErrorCodes.NotFound, postDeleteAccess.Error.Code);
@@ -400,7 +419,7 @@ public sealed class LivePostgreSqlProjectMembershipTests : IAsyncLifetime
         // Fresh request-scoped IProjectContext sees reactivated membership immediately
         var reactivatedProjectCtx = new ProjectContext(
             db, authCtx, tenantCtx, tenantCtx,
-            new FixedUserContext(memberA), new HttpContextAccessor(), clock);
+            new FixedUserContext(memberA), clock);
         Assert.True((await reactivatedProjectCtx.EnsureAccessAsync(projectA, isWrite: true)).IsSuccess);
 
         // 8. Creator seeding idempotency

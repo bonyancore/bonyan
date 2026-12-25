@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Kernel.Users;
@@ -6,7 +5,6 @@ using Construction.Platform.Contracts;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Application.Identity;
 using Construction.Platform.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace Construction.Platform.Infrastructure.Identity;
@@ -24,7 +22,6 @@ public sealed class ProjectContext : IProjectContext
     private readonly ITenantContext _tenantContext;
     private readonly ITenantSetter _tenantSetter;
     private readonly IUserContext _userContext;
-    private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IClock _clock;
 
     private VisibleProjectsResult? _cachedVisibleProjects;
@@ -35,7 +32,6 @@ public sealed class ProjectContext : IProjectContext
         ITenantContext tenantContext,
         ITenantSetter tenantSetter,
         IUserContext userContext,
-        IHttpContextAccessor httpContextAccessor,
         IClock clock)
     {
         ArgumentNullException.ThrowIfNull(db);
@@ -43,7 +39,6 @@ public sealed class ProjectContext : IProjectContext
         ArgumentNullException.ThrowIfNull(tenantContext);
         ArgumentNullException.ThrowIfNull(tenantSetter);
         ArgumentNullException.ThrowIfNull(userContext);
-        ArgumentNullException.ThrowIfNull(httpContextAccessor);
         ArgumentNullException.ThrowIfNull(clock);
 
         _db = db;
@@ -51,7 +46,6 @@ public sealed class ProjectContext : IProjectContext
         _tenantContext = tenantContext;
         _tenantSetter = tenantSetter;
         _userContext = userContext;
-        _httpContextAccessor = httpContextAccessor;
         _clock = clock;
     }
 
@@ -215,27 +209,9 @@ public sealed class ProjectContext : IProjectContext
     private bool TryResolveTenantAndUser(out Guid tenantId, out Guid userId)
     {
         tenantId = _tenantContext.HasTenant ? _tenantContext.Current.Value : Guid.Empty;
-        userId = _userContext.UserId ?? Guid.Empty;
-
-        var principal = _httpContextAccessor.HttpContext?.User;
-        if (principal?.Identity?.IsAuthenticated == true)
-        {
-            if (tenantId == Guid.Empty
-                && Guid.TryParse(principal.FindFirstValue("tid"), out var claimTenantId))
-            {
-                tenantId = claimTenantId;
-            }
-
-            if (userId == Guid.Empty)
-            {
-                var rawUserId = principal.FindFirstValue(ClaimTypes.NameIdentifier)
-                    ?? principal.FindFirstValue("sub");
-                if (Guid.TryParse(rawUserId, out var claimUserId))
-                {
-                    userId = claimUserId;
-                }
-            }
-        }
+        userId = _userContext.IsAuthenticated && _userContext.UserId.HasValue
+            ? _userContext.UserId.Value
+            : Guid.Empty;
 
         return tenantId != Guid.Empty && userId != Guid.Empty;
     }

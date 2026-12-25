@@ -68,7 +68,7 @@ public sealed class ProjectMembershipTests
             badLimits,
             null,
             Ids.New(),
-            DateTimeOffset.UtcNow));
+            new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero)));
     }
 
     [Fact]
@@ -108,16 +108,17 @@ public sealed class ProjectMembershipTests
     public void ProjectMember_IsActiveOn_EnforcesInclusiveEndDate_AndImmediateYesterdayRevocation()
     {
         var today = new DateOnly(2026, 12, 4);
+        var fixedNow = new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
         var member = ProjectMember.Create(
             Ids.New(), TenantId.New(), Ids.New(), Ids.New(),
-            [], null, null, Ids.New(), DateTimeOffset.UtcNow);
+            [], null, null, Ids.New(), fixedNow);
 
         Assert.True(member.IsActiveOn(today));
 
-        member.EndMembership(today, DateTimeOffset.UtcNow);
+        member.EndMembership(today, fixedNow);
         Assert.True(member.IsActiveOn(today)); // ended_on == today is still active through end of day
 
-        member.EndMembership(today.AddDays(-1), DateTimeOffset.UtcNow);
+        member.EndMembership(today.AddDays(-1), fixedNow);
         Assert.False(member.IsActiveOn(today)); // immediate DELETE sets ended_on = today - 1 => immediately inactive
     }
 
@@ -171,7 +172,7 @@ public sealed class ProjectMembershipTests
         // Regular member context
         var regularCtx = new ProjectContext(
             db, authContext, tenantContext, tenantContext,
-            new FixedUserContext(userId), new HttpContextAccessor(), clock);
+            new FixedUserContext(userId), clock);
 
         Assert.True((await regularCtx.EnsureAccessAsync(projectA, isWrite: false)).IsSuccess);
         Assert.True((await regularCtx.EnsureAccessAsync(projectA, isWrite: true)).IsSuccess);
@@ -194,7 +195,7 @@ public sealed class ProjectMembershipTests
         // view_all user context (not a member of projectB): READ allowed, WRITE denied with 404!
         var viewAllCtx = new ProjectContext(
             db, authContext, tenantContext, tenantContext,
-            new FixedUserContext(viewAllUserId), new HttpContextAccessor(), clock);
+            new FixedUserContext(viewAllUserId), clock);
 
         Assert.True((await viewAllCtx.EnsureAccessAsync(projectB, isWrite: false)).IsSuccess);
         var viewAllWrite = await viewAllCtx.EnsureAccessAsync(projectB, isWrite: true);
@@ -349,7 +350,7 @@ public sealed class ProjectMembershipTests
 
         var memberCtx = new ProjectContext(
             db, auth, tenantContext, tenantContext,
-            new FixedUserContext(userId), new HttpContextAccessor(), clock);
+            new FixedUserContext(userId), clock);
 
         // 1. On Project A (narrowed to site_engineer): project_manager-only permission is FORBIDDEN (403)
         var projectAManage = await memberCtx.EnsureAccessAsync(projectA, isWrite: true, "core.project.manage");
@@ -368,7 +369,7 @@ public sealed class ProjectMembershipTests
         // 5. view_all non-member: read ALLOWED, write DENIED with 404 (not bypassed!)
         var viewAllCtx = new ProjectContext(
             db, auth, tenantContext, tenantContext,
-            new FixedUserContext(viewAllUserId), new HttpContextAccessor(), clock);
+            new FixedUserContext(viewAllUserId), clock);
 
         Assert.True((await viewAllCtx.EnsureAccessAsync(projectA, isWrite: false, "core.project.view")).IsSuccess);
         var viewAllWrite = await viewAllCtx.EnsureAccessAsync(projectA, isWrite: true, "core.project.manage");
