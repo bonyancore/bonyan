@@ -7374,6 +7374,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/planning/site-requests/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CompleteSiteRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planning/progress-entries": {
         parameters: {
             query?: never;
@@ -8783,6 +8799,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/variations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List variation orders across accessible contracts */
+        get: operations["ListVariations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/variations/{id}": {
         parameters: {
             query?: never;
@@ -8852,6 +8885,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/closeout/punch-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List closeout punch items for a project */
+        get: operations["ListPunchItems"];
+        put?: never;
+        /** Raise a closeout punch item */
+        post: operations["RaisePunchItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/closeout/punch-items/{id}": {
         parameters: {
             query?: never;
@@ -8869,23 +8920,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/closeout/punch-items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Raise a closeout punch item */
-        post: operations["RaisePunchItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/closeout/punch-items/{id}/close": {
         parameters: {
             query?: never;
@@ -8897,6 +8931,23 @@ export interface paths {
         put?: never;
         /** Close a closeout punch item */
         post: operations["ClosePunchItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/closeout/handover-packages/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete a closeout handover package */
+        post: operations["CompleteHandoverPackage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9324,6 +9375,19 @@ export interface components {
             recentActivity: components["schemas"]["PortfolioActivityDto"][];
             /** Format: date-time */
             generatedAt: string;
+        };
+        CompleteHandoverRequest: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            contractId: null | string;
+            handoverType: string;
+            /** Format: date */
+            handoverCompletedOn: string;
+            /** Format: int32 */
+            openCriticalCount: number | string;
+            /** Format: int32 */
+            openCount: number | string;
         };
         CompleteTaskRequest: {
             note: null | string;
@@ -10458,6 +10522,24 @@ export interface components {
             /** Format: date-time */
             takenAt?: null | string;
             gpsJson?: null | string;
+        };
+        HandoverPackageDto: {
+            /** Format: uuid */
+            id: string;
+            packageNo: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            contractId: null | string;
+            handoverType: string;
+            /** Format: date */
+            handoverCompletedOn: string;
+            /** Format: int32 */
+            openCriticalCount: number | string;
+            /** Format: int32 */
+            openCount: number | string;
+            /** Format: date-time */
+            createdAt: string;
         };
         /** Format: binary */
         IFormFile: string;
@@ -21279,6 +21361,26 @@ export interface operations {
             };
         };
     };
+    CompleteSiteRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListProgressEntries: {
         parameters: {
             query: {
@@ -23540,6 +23642,27 @@ export interface operations {
             };
         };
     };
+    ListVariations: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                "filter[status]"?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetVariation: {
         parameters: {
             query?: never;
@@ -23652,13 +23775,15 @@ export interface operations {
             };
         };
     };
-    GetPunchItem: {
+    ListPunchItems: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
+            query: {
+                projectId: string;
+                status?: string;
+                phase?: string;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -23669,7 +23794,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PunchItemDto"];
+                    "application/json": components["schemas"]["PunchItemDto"][];
                 };
             };
         };
@@ -23689,6 +23814,28 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchItemDto"];
+                };
+            };
+        };
+    };
+    GetPunchItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23720,6 +23867,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PunchItemDto"];
+                };
+            };
+        };
+    };
+    CompleteHandoverPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteHandoverRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverPackageDto"];
                 };
             };
         };

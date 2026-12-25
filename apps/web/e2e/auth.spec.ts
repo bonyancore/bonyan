@@ -24,6 +24,7 @@ async function mockAuthEndpoints(page: Page, options?: { refreshStatus?: number 
     await route.fulfill({
       status: 200,
       contentType: "application/json",
+      headers: { "Set-Cookie": "bonyan_rt=mem-refresh-token-1; Path=/; HttpOnly; SameSite=Lax" },
       body: JSON.stringify({
         accessToken: "mem-access-token-1",
         expiresIn: 900,
@@ -44,6 +45,7 @@ async function mockAuthEndpoints(page: Page, options?: { refreshStatus?: number 
     await route.fulfill({
       status: 200,
       contentType: "application/json",
+      headers: { "Set-Cookie": "bonyan_rt=mem-refresh-token-2; Path=/; HttpOnly; SameSite=Lax" },
       body: JSON.stringify({
         accessToken: "mem-access-token-2",
         expiresIn: 900,

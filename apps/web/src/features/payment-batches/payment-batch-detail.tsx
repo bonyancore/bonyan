@@ -17,6 +17,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { resolveErrorKey } from "@/lib/api/errors";
 import {
+  downloadPaymentBatchBankFile,
   getPaymentBatch,
   executePayment,
   failPayment,
@@ -33,6 +34,8 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
   const qc = useQueryClient();
   const canView = useCan(PERMISSIONS.PAYMENT_BATCH_VIEW);
   const canExecute = useCan(PERMISSIONS.PAYMENT_BATCH_EXECUTE);
+  const canRelease = useCan(PERMISSIONS.PAYMENT_BATCH_RELEASE);
+  const [bankFileLoading, setBankFileLoading] = useState(false);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: tenantQueryKey(tenantId, "payment-batch", batchId),
@@ -189,6 +192,37 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
         {data.approvedAt ? <p className="text-caption text-muted-foreground">{t("approvedAt")}: {new Date(data.approvedAt).toLocaleString()}</p> : null}
         {data.releasedAt ? <p className="text-caption text-muted-foreground">{t("releasedAt")}: {new Date(data.releasedAt).toLocaleString()}</p> : null}
         {data.cancelReason ? <p className="text-caption text-danger">{data.cancelReason}</p> : null}
+        {canRelease &&
+        ["approved", "released", "executed"].includes(data.status.toLowerCase()) ? (
+          <div className="pt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={bankFileLoading}
+              onClick={async () => {
+                setBankFileLoading(true);
+                setActionError(null);
+                try {
+                  const { blob, fileName } = await downloadPaymentBatchBankFile(batchId);
+                  const url = URL.createObjectURL(blob);
+                  const anchor = document.createElement("a");
+                  anchor.href = url;
+                  anchor.download = fileName ?? `${data.batchNumber}-bank-file.csv`;
+                  document.body.appendChild(anchor);
+                  anchor.click();
+                  anchor.remove();
+                  URL.revokeObjectURL(url);
+                } catch (err) {
+                  setActionError(tErrors(resolveErrorKey(err)));
+                } finally {
+                  setBankFileLoading(false);
+                }
+              }}
+            >
+              {bankFileLoading ? t("exportingBankFile") : t("exportBankFile")}
+            </Button>
+          </div>
+        ) : null}
       </Card>
       {payments.length === 0 ? (
         <EmptyState title={t("noPayments")} />

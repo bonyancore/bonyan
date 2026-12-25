@@ -44,6 +44,7 @@ function statusTone(status: string): "neutral" | "info" | "ok" | "warn" {
 export function DailyReportsView() {
   const t = useTranslations("dailyReports");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -151,7 +152,7 @@ export function DailyReportsView() {
         {query.isLoading ? (
           <Card className="h-40 animate-pulse" />
         ) : query.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(query.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => query.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(query.error))}</InfoBanner>
         ) : reports.length === 0 ? (
           <EmptyState title={t("noReports")} />
         ) : (

@@ -9,6 +9,10 @@ import {
 export type OpenApiPaths = paths;
 export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
 
+export type AllowedHttpMethod<P extends keyof OpenApiPaths> = {
+  [M in HttpMethod]: OpenApiPaths[P][M] extends Record<string, unknown> ? M : never;
+}[HttpMethod];
+
 type OperationFor<P extends keyof OpenApiPaths, M extends HttpMethod> =
   OpenApiPaths[P][M] extends Record<string, unknown> ? OpenApiPaths[P][M] : never;
 
@@ -78,7 +82,7 @@ function interpolatePath(
  */
 export function openapiRequest<
   P extends keyof OpenApiPaths,
-  M extends HttpMethod,
+  M extends AllowedHttpMethod<P>,
 >(
   path: P,
   method: M,

@@ -29,7 +29,7 @@ export function LocaleSwitcher({ className }: { className?: string }) {
             className={cn(
               "rounded-sm px-3.5 py-1.5 text-[13.5px] font-medium text-ink-700 transition-colors",
               active
-                ? "bg-white font-semibold text-foreground shadow-[0_0_0_1px_#c6c4bd]"
+                ? "bg-card font-semibold text-foreground shadow-hair"
                 : "hover:text-foreground",
             )}
           >

@@ -87,7 +87,7 @@ export async function listFilesByEntity(
 }
 
 export async function getFileDownloadUrl(fileId: string): Promise<FileDownloadResponse> {
-  const res = await openapiRequest("/api/v1/platform/files/{id}/download", "get", {
+  const res = await openapiRequest("/api/v1/platform/files/{id}/download", "post", {
     pathParams: { id: fileId },
   });
   return res.data as unknown as FileDownloadResponse;

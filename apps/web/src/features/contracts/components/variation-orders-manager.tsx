@@ -1,11 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { AlertTriangle, Inbox } from "lucide-react";
+import { AlertTriangle, Inbox, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Field, Input, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
@@ -13,21 +17,56 @@ import { PERMISSIONS } from "@/features/authorization";
 import { useCan } from "@/features/authorization/hooks/use-can";
 import { formatCurrency, formatDateValue } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { createVariation } from "../api";
+import { contractKeys } from "../keys";
 import { useContract, useContractVariations } from "../queries";
 
 const STATUSES = ["draft", "submitted", "approved", "rejected"] as const;
 
 export function VariationOrdersManager({ contractId }: { contractId: string }) {
   const t = useTranslations("contracts");
+  const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const nav = useTranslations("nav");
   const locale = useLocale();
+  const qc = useQueryClient();
   const { user } = useAuth();
+  const tenantId = user?.tenantId;
   const numerals = user?.numerals ?? null;
   const canView = useCan(PERMISSIONS.CONTRACTS_VARIATION_VIEW);
+  const canManage = useCan(PERMISSIONS.CONTRACTS_VARIATION_MANAGE);
   const [statusFilter, setStatusFilter] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [voTitle, setVoTitle] = useState("");
+  const [voType, setVoType] = useState("addition");
+  const [voAmount, setVoAmount] = useState("");
+  const [voDays, setVoDays] = useState("");
+  const [voDesc, setVoDesc] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
   const contractQuery = useContract(contractId);
   const query = useContractVariations(contractId, statusFilter || undefined);
+
+  const createMutation = useMutation({
+    mutationFn: () =>
+      createVariation(contractId, {
+        title: voTitle.trim(),
+        description: voDesc.trim() || null,
+        variationType: voType,
+        estimatedAmount: Number(voAmount) || 0,
+        timeImpactDays: voDays.trim() ? Number(voDays) : null,
+      }),
+    onSuccess: () => {
+      setCreateOpen(false);
+      setVoTitle("");
+      setVoType("addition");
+      setVoAmount("");
+      setVoDays("");
+      setVoDesc("");
+      setActionError(null);
+      void qc.invalidateQueries({ queryKey: contractKeys.variations(tenantId, contractId) });
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
 
   const variants = useMemo(() => query.data?.items ?? [], [query.data]);
   const currency = contractQuery.data?.currency ?? variants[0]?.currency ?? "";
@@ -52,7 +91,65 @@ export function VariationOrdersManager({ contractId }: { contractId: string }) {
           { label: contractQuery.data?.contractNumber ?? contractId, href: `/contracts/${contractId}` },
           { label: t("variationsTitle") },
         ]}
+        actions={
+          canManage ? (
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-4" aria-hidden />
+              {t("createVariation")}
+            </Button>
+          ) : null
+        }
       />
+      {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
+      <ConfirmDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title={t("createVariationTitle")}
+        confirmLabel={t("createVariation")}
+        cancelLabel={tCommon("cancel")}
+        loading={createMutation.isPending}
+        disabled={!voTitle.trim() || !voAmount.trim()}
+        onConfirm={() => createMutation.mutate()}
+      >
+        <div className="space-y-3">
+          <Field id="vo-create-title" label={t("titleField")} required>
+            <Input id="vo-create-title" value={voTitle} onChange={(e) => setVoTitle(e.target.value)} />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="vo-create-type" label={t("variationType")}>
+              <select
+                id="vo-create-type"
+                value={voType}
+                onChange={(e) => setVoType(e.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-card px-3 text-ui"
+              >
+                <option value="addition">addition</option>
+                <option value="omission">omission</option>
+                <option value="modification">modification</option>
+              </select>
+            </Field>
+            <Field id="vo-create-amount" label={t("estimatedAmount")} required>
+              <Input
+                id="vo-create-amount"
+                type="number"
+                value={voAmount}
+                onChange={(e) => setVoAmount(e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field id="vo-create-days" label={t("timeImpactDays")}>
+            <Input
+              id="vo-create-days"
+              type="number"
+              value={voDays}
+              onChange={(e) => setVoDays(e.target.value)}
+            />
+          </Field>
+          <Field id="vo-create-desc" label={t("description")}>
+            <Textarea id="vo-create-desc" value={voDesc} onChange={(e) => setVoDesc(e.target.value)} />
+          </Field>
+        </div>
+      </ConfirmDialog>
       <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">

@@ -284,7 +284,7 @@ test.describe("Purchase orders", () => {
     for (const shot of shots) {
       await page.setViewportSize({ width: shot.width, height: shot.height });
       await page.goto(`${shot.path}/${ORDER_ID}`);
-      await expect(page.getByRole("cell", { name: "Cement bags" })).toBeVisible();
+      await expect(page.locator("text=Cement bags >> visible=true").first()).toBeVisible();
       await page.screenshot({ path: `/tmp/proc-shots/detail-${shot.name}.png`, fullPage: true });
     }
   });

@@ -30,6 +30,7 @@ vi.mock("./queries", () => ({
   useRegisterDocument: () => ({ mutate: vi.fn(), isPending: false }),
   useAddDocumentRevision: () => ({ mutate: vi.fn(), isPending: false }),
   useRecordDocumentDecision: () => ({ mutate: vi.fn(), isPending: false }),
+  useVoidDocument: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/features/authorization", async (importOriginal) => {

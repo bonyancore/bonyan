@@ -98,3 +98,63 @@ export function getLedgerUnallocated(projectId: string, periodId?: string, signa
     signal,
   });
 }
+
+export interface PostingSuspenseItem {
+  id: string;
+  projectId?: string | null;
+  sourceType?: string | null;
+  sourceId?: string | null;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  status?: string | null;
+  createdAt?: string | null;
+}
+
+export async function createManualAccrual(body: {
+  projectId: string;
+  workPackageId: string | null;
+  costCodeId: string | null;
+  amount: number;
+  currency: string;
+  fxRate: number | null;
+  postingDate: string;
+  reason: string;
+}): Promise<LedgerEntry> {
+  const res = await openapiRequest("/api/v1/cost/ledger/manual-accruals", "post", {
+    body,
+  });
+  return res.data as unknown as LedgerEntry;
+}
+
+export async function reclassifyLedgerEntry(
+  id: string,
+  body: {
+    targetWorkPackageId: string | null;
+    targetCostCodeId: string | null;
+    reason: string;
+  },
+): Promise<LedgerEntry> {
+  const res = await openapiRequest("/api/v1/cost/ledger/{id}/reclassify", "post", {
+    pathParams: { id },
+    body,
+  });
+  return res.data as unknown as LedgerEntry;
+}
+
+export async function listPostingSuspense(
+  projectId?: string,
+  signal?: AbortSignal,
+): Promise<PostingSuspenseItem[]> {
+  const res = await openapiRequest("/api/v1/cost/posting-suspense", "get", {
+    query: projectId ? ({ projectId } as never) : undefined,
+    signal,
+  });
+  const raw = res.data as unknown as PostingSuspenseItem[] | { items?: PostingSuspenseItem[] } | undefined;
+  return Array.isArray(raw) ? raw : (raw?.items ?? []);
+}
+
+export async function replayPostingSuspense(id: string): Promise<void> {
+  await openapiRequest("/api/v1/cost/posting-suspense/{id}/replay", "post", {
+    pathParams: { id },
+  });
+}

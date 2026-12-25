@@ -14,6 +14,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: [
+      "src/config/**/*.test.ts",
       "src/lib/**/*.test.ts",
       "src/content/**/*.test.ts",
       "src/components/**/*.test.ts",

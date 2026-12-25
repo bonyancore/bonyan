@@ -1,3 +1,4 @@
+import { apiRequest } from "@/lib/api/client";
 import { openapiRequest } from "@/lib/api/openapi";
 
 export interface ContractSummary {
@@ -439,6 +440,23 @@ export interface VariationOrderListResponse {
   approvedTotalAmount: number | null;
 }
 
+export async function listAllVariations(
+  params?: { projectId?: string; status?: string },
+  signal?: AbortSignal,
+): Promise<VariationOrderListResponse> {
+  const res = await openapiRequest("/api/v1/variations", "get", {
+    query: {
+      projectId: params?.projectId,
+      "filter[status]": params?.status,
+    },
+    signal,
+  });
+  const data = (res.data as unknown) as VariationOrderListResponse | VariationOrder[] | null;
+  if (Array.isArray(data)) return { items: data, pendingExposureAmount: null, approvedTotalAmount: null };
+  if (data && Array.isArray(data.items)) return data;
+  return { items: [], pendingExposureAmount: null, approvedTotalAmount: null };
+}
+
 export async function listContractVariations(
   contractId: string,
   params?: { status?: string },
@@ -459,6 +477,80 @@ export async function getVariation(id: string, signal?: AbortSignal): Promise<Va
   const res = await openapiRequest("/api/v1/variations/{id}", "get", {
     pathParams: { id },
     signal,
+  });
+  return res.data as unknown as VariationOrder;
+}
+
+export async function createVariation(
+  contractId: string,
+  body: {
+    title: string;
+    description: string | null;
+    variationType: string;
+    estimatedAmount: number;
+    timeImpactDays?: number | null;
+    boqItemId?: string | null;
+    referenceDoc?: string | null;
+  },
+): Promise<VariationOrder> {
+  const res = await openapiRequest("/api/v1/contracts/{contractId}/variations", "post", {
+    pathParams: { contractId },
+    body,
+  });
+  return res.data as unknown as VariationOrder;
+}
+
+export async function updateVariation(
+  id: string,
+  body: {
+    title?: string | null;
+    description?: string | null;
+    variationType?: string | null;
+    estimatedAmount?: number | null;
+    timeImpactDays?: number | null;
+    boqItemId?: string | null;
+    referenceDoc?: string | null;
+  },
+  ifMatch: string,
+): Promise<VariationOrder> {
+  const res = await openapiRequest("/api/v1/variations/{id}", "patch", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as VariationOrder;
+}
+
+export async function submitVariation(id: string, ifMatch: string): Promise<VariationOrder> {
+  const res = await openapiRequest("/api/v1/variations/{id}/submit", "post", {
+    pathParams: { id },
+    ifMatch,
+  });
+  return res.data as unknown as VariationOrder;
+}
+
+export async function approveVariation(
+  id: string,
+  body: { approvedAmount?: number | null; reason?: string | null },
+  ifMatch: string,
+): Promise<VariationOrder> {
+  const res = await openapiRequest("/api/v1/variations/{id}/approve", "post", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as VariationOrder;
+}
+
+export async function rejectVariation(
+  id: string,
+  body: { reason: string },
+  ifMatch: string,
+): Promise<VariationOrder> {
+  const res = await openapiRequest("/api/v1/variations/{id}/reject", "post", {
+    pathParams: { id },
+    body,
+    ifMatch,
   });
   return res.data as unknown as VariationOrder;
 }
@@ -1079,4 +1171,171 @@ export async function getGuarantee(id: string, signal?: AbortSignal): Promise<Gu
     signal,
   });
   return res.data as unknown as GuaranteeDetail;
+}
+
+export async function listGuarantees(
+  params?: { contractId?: string; projectId?: string; status?: string },
+  signal?: AbortSignal,
+): Promise<GuaranteeDetail[]> {
+  const res = await openapiRequest("/api/v1/guarantees", "get", {
+    query: params as never,
+    signal,
+  });
+  const raw = res.data as unknown as GuaranteeDetail[] | { items?: GuaranteeDetail[] } | undefined;
+  return Array.isArray(raw) ? raw : (raw?.items ?? []);
+}
+
+export async function createGuarantee(body: {
+  contractId: string;
+  guaranteeType: string;
+  bankPartyId: string;
+  bankRef: string;
+  amount: number;
+  issueDate: string;
+  expiryDate: string;
+  reducesWithAdvance?: boolean;
+}): Promise<GuaranteeDetail> {
+  const res = await openapiRequest("/api/v1/guarantees", "post", {
+    body: {
+      ...body,
+      reducesWithAdvance: body.reducesWithAdvance ?? false,
+    },
+  });
+  return res.data as unknown as GuaranteeDetail;
+}
+
+export async function createContract(body: {
+  projectId: string;
+  clientPartyId: string;
+  title: string;
+  contractType: string;
+  currency: string;
+  externalRef?: string | null;
+  version: {
+    contractValue?: number;
+    startDate?: string;
+    completionDate?: string;
+  };
+}): Promise<ContractDetail> {
+  const res = await openapiRequest("/api/v1/contracts", "post", {
+    body,
+  });
+  return res.data as unknown as ContractDetail;
+}
+
+export async function createBoqItem(
+  contractId: string,
+  body: {
+    itemNo: string;
+    kind: string;
+    descriptionAr: string | null;
+    descriptionEn: string | null;
+    unitCode: string | null;
+    originalQty: number;
+    originalRate: number;
+    parentId?: string | null;
+    workPackageId?: string | null;
+    costCodeId?: string | null;
+    sortOrder?: number;
+  },
+): Promise<BoqItem> {
+  const res = await openapiRequest("/api/v1/contracts/{contractId}/boq-items", "post", {
+    pathParams: { contractId },
+    body: {
+      ...body,
+      sortOrder: body.sortOrder ?? 0,
+    },
+  });
+  return res.data as unknown as BoqItem;
+}
+
+export async function updateBoqItem(
+  contractId: string,
+  itemId: string,
+  body: {
+    descriptionAr: string | null;
+    descriptionEn: string | null;
+    unitCode: string | null;
+    originalQty: number;
+    originalRate: number;
+    parentId?: string | null;
+    workPackageId?: string | null;
+    costCodeId?: string | null;
+    sortOrder?: number;
+  },
+): Promise<BoqItem> {
+  const res = await openapiRequest("/api/v1/contracts/{contractId}/boq-items/{itemId}", "patch", {
+    pathParams: { contractId, itemId },
+    body: {
+      ...body,
+      sortOrder: body.sortOrder ?? 0,
+    },
+  });
+  return res.data as unknown as BoqItem;
+}
+
+export async function deleteBoqItem(contractId: string, itemId: string): Promise<void> {
+  await openapiRequest("/api/v1/contracts/{contractId}/boq-items/{itemId}", "delete", {
+    pathParams: { contractId, itemId },
+  });
+}
+
+export interface BoqImportBatch {
+  id?: string;
+  batchId?: string;
+  status?: string | null;
+  totalRows?: number | null;
+  validRows?: number | null;
+  errorCount?: number | null;
+  fileName?: string | null;
+}
+
+export interface BoqImportPreview {
+  batchId?: string;
+  status?: string | null;
+  totalRows?: number | null;
+  rowCount?: number | null;
+  validRows?: number | null;
+  errorCount?: number | null;
+  errors?: { rowNumber?: number | null; message?: string | null }[] | null;
+  issues?: { rowNumber?: number | null; message?: string | null }[] | null;
+}
+
+export async function uploadBoqImport(
+  contractId: string,
+  file: File,
+): Promise<BoqImportBatch> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await apiRequest<BoqImportBatch>(
+    `/api/v1/contracts/${encodeURIComponent(contractId)}/boq-imports`,
+    {
+      method: "POST",
+      body: formData,
+    },
+  );
+  return (res.data as unknown as BoqImportBatch) ?? {};
+}
+
+export async function previewBoqImport(
+  contractId: string,
+  batchId: string,
+): Promise<BoqImportPreview> {
+  const res = await openapiRequest(
+    "/api/v1/contracts/{contractId}/boq-imports/{batchId}/preview",
+    "get",
+    { pathParams: { contractId, batchId } },
+  );
+  return (res.data as unknown as BoqImportPreview) ?? {};
+}
+
+export async function commitBoqImport(
+  contractId: string,
+  batchId: string,
+): Promise<void> {
+  await openapiRequest(
+    "/api/v1/contracts/{contractId}/boq-imports/{batchId}/commit",
+    "post",
+    { pathParams: { contractId, batchId } },
+  );
 }

@@ -19,6 +19,21 @@ public static class PunchItemEndpoints
             .WithTags("Closeout Punch Items")
             .WithMetadata(new ModuleCodeEndpointMetadata("closeout"));
 
+        group.MapGet("", async (
+            HttpContext context,
+            IPunchItemService service,
+            Guid projectId,
+            string? status,
+            string? phase,
+            CancellationToken ct) =>
+        {
+            var result = await service.ListAsync(projectId, status, phase, ct).ConfigureAwait(false);
+            return result.IsSuccess ? Results.Ok(result.Value) : FromError(context, result.Error);
+        }).RequireAuthorization(CloseoutPermissions.View)
+            .WithName("ListPunchItems")
+            .Produces<IReadOnlyList<PunchItemDto>>()
+            .WithSummary("List closeout punch items for a project");
+
         group.MapGet("/{id:guid}", async (HttpContext context, IPunchItemService service, Guid id, CancellationToken ct) =>
         {
             var result = await service.GetAsync(id, ct).ConfigureAwait(false);

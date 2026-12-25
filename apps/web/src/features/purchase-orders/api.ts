@@ -1,4 +1,4 @@
-import type { ApiResponse } from "@/lib/api/client";
+import { apiDownloadBlob, apiRequest, type ApiResponse } from "@/lib/api/client";
 import { openapiRequest, type RequestBodyFor } from "@/lib/api/openapi";
 
 /**
@@ -111,17 +111,18 @@ export function listPurchaseOrders(
   params?: { supplierId?: string; status?: string; page?: number; pageSize?: number },
   signal?: AbortSignal,
 ): Promise<ApiResponse<PurchaseOrderListPage>> {
-  return openapiRequest("/api/v1/procurement/purchase-orders", "get", {
+  return apiRequest<PurchaseOrderListPage>("/api/v1/procurement/purchase-orders", {
+    method: "GET",
     query: { projectId, ...params },
     signal,
-  }) as unknown as Promise<ApiResponse<PurchaseOrderListPage>>;
+  });
 }
 
 export function getPurchaseOrder(id: string, signal?: AbortSignal): Promise<ApiResponse<PurchaseOrder>> {
-  return openapiRequest("/api/v1/procurement/purchase-orders/{id}", "get", {
-    pathParams: { id },
+  return apiRequest<PurchaseOrder>(`/api/v1/procurement/purchase-orders/${encodeURIComponent(id)}`, {
+    method: "GET",
     signal,
-  }) as unknown as Promise<ApiResponse<PurchaseOrder>>;
+  });
 }
 
 export function createPurchaseOrder(body: CreatePurchaseOrderBody) {
@@ -174,9 +175,53 @@ export function replacePurchaseOrderAmendment(
   });
 }
 
+export type ReplacePurchaseOrderDraftBody =
+  RequestBodyFor<"/api/v1/procurement/purchase-orders/{id}/draft", "put">;
+
+export function replacePurchaseOrderDraft(
+  id: string,
+  body: ReplacePurchaseOrderDraftBody,
+  ifMatch: string,
+) {
+  return openapiRequest("/api/v1/procurement/purchase-orders/{id}/draft", "put", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+}
+
 export function listSuppliers(status?: string, q?: string, signal?: AbortSignal): Promise<ApiResponse<SupplierSummary[]>> {
-  return openapiRequest("/api/v1/procurement/suppliers", "get", {
+  return apiRequest<SupplierSummary[]>("/api/v1/procurement/suppliers", {
+    method: "GET",
     query: { status, q },
     signal,
-  }) as unknown as Promise<ApiResponse<SupplierSummary[]>>;
+  });
+}
+
+export function acknowledgePurchaseOrder(id: string) {
+  return openapiRequest("/api/v1/procurement/purchase-orders/{id}/acknowledge", "post", {
+    pathParams: { id },
+  });
+}
+
+export type ShortClosePurchaseOrderBody =
+  RequestBodyFor<"/api/v1/procurement/purchase-orders/{id}/short-close", "post">;
+
+export function shortClosePurchaseOrder(
+  id: string,
+  body: ShortClosePurchaseOrderBody,
+  ifMatch: string,
+) {
+  return openapiRequest("/api/v1/procurement/purchase-orders/{id}/short-close", "post", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+}
+
+export function downloadPurchaseOrderPdf(id: string, lang: "ar" | "en") {
+  return apiDownloadBlob(`/api/v1/procurement/purchase-orders/${encodeURIComponent(id)}/pdf`, {
+    query: { lang },
+    accept: "application/pdf",
+  });
 }

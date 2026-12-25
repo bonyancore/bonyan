@@ -42,6 +42,7 @@ export function sourceHref(sourceType: string, sourceId: string): string | null 
 export function CostFinancialsView() {
   const t = useTranslations("costFinancials");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -153,7 +154,7 @@ export function CostFinancialsView() {
             {[0, 1, 2].map((i) => <Card key={i} className="h-16 animate-pulse" />)}
           </div>
         ) : query.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(query.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => query.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(query.error))}</InfoBanner>
         ) : (query.data?.rows ?? []).length === 0 ? (
           <EmptyState title={t("noRows")} />
         ) : (

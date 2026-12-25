@@ -206,7 +206,7 @@ export function RolesAdmin() {
 
       <Dialog.Root open={createOpen} onOpenChange={setCreateOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-ink-950/40 backdrop-blur-[1px]" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-ink-950/40" />
           <Dialog.Content className="fixed start-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-card p-6 text-card-foreground shadow-lg outline-none rtl:translate-x-1/2">
             <div className="flex items-start justify-between gap-4">
               <Dialog.Title className="text-h2 text-foreground">

@@ -21,7 +21,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
 
 /* --------------------------------------------------------------------------
    1. PRIMITIVES
@@ -46,6 +45,8 @@
   --color-sand-300: #dad8d2;
   --color-sand-400: #cfcdc6;
   --color-sand-500: #bdbbb4;
+
+  /* Interaction surfaces used by tables, segments and tracks */
   --color-hover: #e3e1db;
   --color-segment: #e0dfda;
   --color-track: #d8d6d0;
@@ -123,7 +124,7 @@
    2. SEMANTIC TOKENS (shadcn/ui contract)
    -------------------------------------------------------------------------- */
 :root {
-  --background: #F4F4F4;
+  --background: var(--color-sand-100);
   --foreground: var(--color-ink-900);
 
   --card: var(--color-white);
@@ -147,17 +148,17 @@
      WCAG 2.2 non-text contrast (3:1). Steel blue passes, so the ring is blue. */
   --ring: var(--color-steel-700);
 
-  /* Charts: validate for colour-blind safety before shipping dashboards */
+  /* Charts: darker variants chosen for accessible contrast on both card and canvas backgrounds. */
   --chart-1: var(--color-steel-700);
-  --chart-2: var(--color-info-700);
-  --chart-3: var(--color-warn-700);
-  --chart-4: var(--color-purple-600);
-  --chart-5: var(--color-ok-600);
+  --chart-2: var(--color-info-900);
+  --chart-3: var(--color-warn-900);
+  --chart-4: var(--color-purple-800);
+  --chart-5: var(--color-ok-800);
 
   /* Navigation rail (dark) */
-  --sidebar: #0B192C;
+  --sidebar: var(--color-ink-950);
   --sidebar-foreground: var(--color-ink-300);
-  --sidebar-primary: #E6CA6A;
+  --sidebar-primary: var(--color-amber-500);
   --sidebar-primary-foreground: var(--color-ink-950);
   --sidebar-accent: rgb(255 255 255 / 0.09);
   --sidebar-accent-foreground: var(--color-white);
@@ -267,6 +268,26 @@
 /* --------------------------------------------------------------------------
    4. BASE
    -------------------------------------------------------------------------- */
+@keyframes bonyan-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+@utility sk-shimmer {
+  background: linear-gradient(
+      90deg,
+      #e2e0da 0%,
+      #efeeea 40%,
+      #e2e0da 80%
+    )
+    0 0 / 300% 100%;
+  animation: bonyan-shimmer 1.6s ease-in-out infinite;
+}
+
 @layer base {
   /* Tailwind v4 defaults borders to currentColor and buttons to cursor:default. */
   *,

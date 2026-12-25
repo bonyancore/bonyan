@@ -27,6 +27,7 @@ import {
 export function EarnedValueView() {
   const t = useTranslations("earnedValue");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -168,7 +169,7 @@ export function EarnedValueView() {
         {evQuery.isLoading ? (
           <Card className="h-40 animate-pulse" />
         ) : evQuery.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(evQuery.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => evQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(evQuery.error))}</InfoBanner>
         ) : ev ? (
           <>
             {!canViewAmounts ? (
@@ -240,7 +241,7 @@ export function EarnedValueView() {
           {sCurveQuery.isLoading ? (
             <Card className="h-24 animate-pulse" />
           ) : sCurveQuery.isError ? (
-            <InfoBanner tone="danger">{tErrors(resolveErrorKey(sCurveQuery.error))}</InfoBanner>
+            <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => sCurveQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(sCurveQuery.error))}</InfoBanner>
           ) : (sCurveQuery.data?.points ?? []).length === 0 ? (
             <p className="text-caption text-muted-foreground">{t("noSCurve")}</p>
           ) : (

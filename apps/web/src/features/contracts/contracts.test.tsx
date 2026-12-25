@@ -66,6 +66,7 @@ vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
 
+import { ToastProvider } from "@/components/ui/toast";
 import { ContractsManager } from "./components/contracts-manager";
 import { ContractDetail } from "./components/contract-detail";
 
@@ -74,7 +75,7 @@ function render(node: React.ReactNode, locale: "en" | "ar" = "en") {
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <NextIntlClientProvider locale={locale} messages={locale === "ar" ? arMessages : enMessages}>
-        {node}
+        <ToastProvider>{node}</ToastProvider>
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );

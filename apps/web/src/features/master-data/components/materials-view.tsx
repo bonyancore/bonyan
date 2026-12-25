@@ -27,6 +27,7 @@ import { useMaterials } from "../queries";
 export function MaterialsView() {
   const t = useTranslations("masterDataMaterials");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const tenantId = user?.tenantId;
@@ -131,7 +132,7 @@ export function MaterialsView() {
         {query.isLoading ? (
           <Card className="h-44 animate-pulse" />
         ) : query.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(query.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => query.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(query.error))}</InfoBanner>
         ) : items.length === 0 ? (
           <EmptyState icon={<Boxes className="h-6 w-6" />} title={t("emptyTitle")} />
         ) : (

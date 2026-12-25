@@ -1,47 +1,109 @@
-## web
+# Bonyan web app
 
-Next.js app for tenant users, plus the supplier / subcontractor / client portals
-(same codebase, restricted routes, separate auth audience).
+Next.js 16 App Router frontend for tenant users, the platform operator console,
+and the supplier / subcontractor / client portals (same codebase, restricted
+routes, separate auth audience).
 
-Planned folders:
-- `src/app/` routes
-- `src/components/` shared UI
-- `src/features/` one folder per backend module (planning, procurement, cost, ...)
-- `src/lib/` API client (generated from `contracts/openapi/v1.json`), auth helpers
-- `src/i18n/` Arabic-first, RTL, loads `contracts/messages/*`
+Related docs:
 
+- `docs/AUTHORITATIVE_DESIGN.md` — visual source of truth
+- `docs/DESIGN_TOKEN_AUDIT.md` — Site Ledger token audit and design-system handover
+- `docs/FRONTEND_UX_ARCHITECTURE.md` — UX, module, auth, API, and state architecture
+- `docs/FRONTEND_QA_REPORT.md` — Phase 9 E2E, authorization, localization, and release evidence
+- `docs/FRONTEND_IMPLEMENTATION_PROGRESS.md` — phase-by-phase delivery history
+- `docs/FRONTEND_BACKEND_DEPENDENCIES.md` — endpoint/permission dependency matrix
 
-## Getting Started
+## Prerequisites
 
-First, run the development server:
+- Node.js 22+ and `pnpm` 10.x (`packageManager` is pinned in `package.json`)
+- A running Bonyan API host for real data, or network-boundary mocks (E2E specs do this)
+
+## Local development
+
+Install dependencies and start the dev server:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+cd apps/web
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`. The app redirects to `/en/login` or `/ar/login`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Environment:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `NEXT_PUBLIC_API_URL` — backend base URL (for example `http://localhost:5045`).
+  **Required in production builds**; `src/lib/api/config.ts` throws if it is
+  missing or invalid when `NODE_ENV=production`.
+- In development only, a missing `NEXT_PUBLIC_API_URL` falls back to
+  `http://localhost:5045`.
+- Auth cookies (`bonyan_rt`, operator `bonyan_op` / `__Host-bonyan_op`) are
+  read by `src/proxy.ts` (server-side redirects) and the `/api/auth/*` route
+  handlers. Never store access tokens in `localStorage`; tokens live in memory.
 
-## Learn More
+Start the API separately from the repository root (`.NET 10`); PostgreSQL is
+available through the repository `docker-compose.yml` (`postgres` service). See
+the repository root `README.md` and backend docs for connection strings and
+seeded users.
 
-To learn more about Next.js, take a look at the following resources:
+## Quality gates
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Run from `apps/web`:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+pnpm lint        # ESLint
+pnpm typecheck   # next typegen && tsc --noEmit
+pnpm test        # Vitest unit/component tests
+pnpm build       # production build
+```
 
-## Deploy on Vercel
+CI (`.github/workflows/web-contracts.yml`) verifies the OpenAPI contract,
+typecheck, lint, unit tests, production build, and the Playwright suite.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## OpenAPI contract generation
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The TypeScript contract (`contracts/openapi/v1.d.ts`) is generated from
+`contracts/openapi/v1.json` by `scripts/gen-contracts.sh` at the repository
+root:
+
+```bash
+bash scripts/gen-contracts.sh          # regenerate v1.d.ts from v1.json
+bash scripts/gen-contracts.sh --check  # fail if v1.d.ts drifts from v1.json
+```
+
+When the backend endpoints change, regenerate `contracts/openapi/v1.json` from
+the running API host first, then run the script and commit both files with the
+frontend changes. Do not hand-edit generated types.
+
+## End-to-end tests (Playwright)
+
+Start the web app (dev server or production build) first, then:
+
+```bash
+cd apps/web
+PLAYWRIGHT_BASE_URL=http://localhost:3000 pnpm exec playwright test
+```
+
+- Specs live in `e2e/` and mock the API at the network boundary
+  (`page.route("**/api/v1/**")`), so procurement, revenue, management, and
+  authorization journeys run without a backend. Shared helpers are in
+  `e2e/phase-9-helpers.ts`.
+- Live specs (`e2e/live-*.spec.ts`) are gated by `LIVE_BACKEND=1` and need a
+  running backend with seeded data.
+- Run one spec: `PLAYWRIGHT_BASE_URL=http://localhost:3000 pnpm exec playwright test e2e/phase-9-procurement-journey.spec.ts`
+- If the server is slow to compile on first load, run with `--workers=1`.
+- Phase 9 journey specs:
+  - `e2e/phase-9-procurement-journey.spec.ts`
+  - `e2e/phase-9-revenue-journey.spec.ts`
+  - `e2e/phase-9-management-journey.spec.ts`
+  - `e2e/phase-9-authorization.spec.ts`
+
+## Project layout
+
+- `src/app/[locale]/` — localized App Router routes (tenant app under `(app)`, operator console, login)
+- `src/components/` — shared shell, UI primitives, data display, i18n, motion
+- `src/features/` — one folder per backend module (procurement, contracts, reporting, auth, ...)
+- `src/lib/api/` — API clients (`apiRequest`, `openapiRequest`), error mapping, file helpers
+- `src/i18n/` and `messages/` — Arabic-first i18n and RTL setup
+- `e2e/` — Playwright specs and Phase 9 helpers
+- `docs/` — design system, QA, architecture, progress, and dependency docs

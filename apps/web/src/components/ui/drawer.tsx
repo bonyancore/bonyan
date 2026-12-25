@@ -34,7 +34,7 @@ export function Drawer({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink-950/40 backdrop-blur-[1px]" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink-950/40" />
         <Dialog.Content
           className={cn(
             "fixed inset-y-0 end-0 z-50 flex w-full flex-col bg-card text-card-foreground shadow-lg outline-none",

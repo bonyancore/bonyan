@@ -6,6 +6,7 @@ import {
   listDocuments,
   recordDocumentDecision,
   registerDocument,
+  voidDocument,
   type DocumentDetail,
 } from "./api";
 import { documentKeys } from "./keys";
@@ -76,6 +77,14 @@ export function useRecordDocumentDecision(projectId: string | undefined) {
       revisionId: string;
       body: Parameters<typeof recordDocumentDecision>[2];
     }) => recordDocumentDecision(id, revisionId, body),
+    onSuccess: apply,
+  });
+}
+
+export function useVoidDocument(projectId: string | undefined) {
+  const apply = useApplyDocumentUpdate(projectId);
+  return useMutation({
+    mutationFn: (id: string) => voidDocument(id),
     onSuccess: apply,
   });
 }

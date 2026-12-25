@@ -35,9 +35,12 @@ vi.mock("./queries", () => ({
   }),
   useSubmitPurchaseOrder: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useIssuePurchaseOrder: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useAcknowledgePurchaseOrder: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useShortClosePurchaseOrder: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useCancelPurchaseOrder: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useCreatePurchaseOrderAmendment: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useReplacePurchaseOrderAmendment: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useReplacePurchaseOrderDraft: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   useCreatePurchaseOrder: () => ({ mutate: vi.fn(), isPending: false }),
   useSuppliers: () => ({ data: { data: [] }, isLoading: false }),
 }));
@@ -265,6 +268,21 @@ describe("Purchase Orders screens", () => {
 
     const html = renderApp(<PurchaseOrderDetail orderId="po-404" />, "en");
     expect(html).toContain('role="alert"');
+  });
+
+  it("renders no submit or issue action once the order is issued", () => {
+    mockState.permissions = [
+      "procurement.purchase_order.view",
+      "procurement.purchase_order.create",
+      "procurement.purchase_order.issue",
+    ];
+    mockState.detailError = null;
+    mockState.detail = order({ status: "issued" });
+
+    const html = renderApp(<PurchaseOrderDetail orderId="po-1" />, "en");
+    expect(html).toContain("PO-1071");
+    expect(html).not.toContain(">Submit<");
+    expect(html).not.toContain(">Issue<");
   });
 
   it("renders Arabic labels for the same order", () => {

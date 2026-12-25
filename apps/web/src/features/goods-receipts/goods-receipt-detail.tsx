@@ -175,7 +175,7 @@ export function GoodsReceiptDetail({ id }: { id: string }) {
           <div className="space-y-1">
             {data.lines.map((l) => (
               <div key={l.id} className="space-y-1 rounded-md border border-border p-2 text-caption">
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <span>#{l.lineNo}</span>
                   <span>{l.deliveredQty}/{l.acceptedQty}/{l.rejectedQty}</span>
                   <span>{l.unitCode}</span>

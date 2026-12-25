@@ -85,7 +85,7 @@ export function ReturnNoteDetail({ id }: { id: string }) {
     );
   }
   if (query.isError) {
-    return <InfoBanner tone="danger">{tErrors(resolveErrorKey(query.error))}</InfoBanner>;
+    return <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => query.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(query.error))}</InfoBanner>;
   }
   if (!data) return <EmptyState title={t("noData")} />;
 

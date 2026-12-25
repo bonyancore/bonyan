@@ -14,9 +14,13 @@ import { useProjectMembers } from "@/features/project-members/queries";
 import type { Locale } from "@/i18n/locales";
 import { resolveErrorKey } from "@/lib/api/errors";
 import type { TaskSummaryDto } from "./api";
+import { Plus } from "lucide-react";
 import { Board } from "./board";
+import { CalendarView } from "./calendar-view";
+import { CreateTaskModal } from "./create-task-modal";
 import { kindFrom } from "./files";
 import { ListView } from "./list-view";
+import { TableView } from "./table-view";
 import {
   buildBoard,
   dueTone,
@@ -67,6 +71,7 @@ export function TasksView() {
   const deferredSearch = useDeferredValue(search);
   const [view, setView] = useState<View>("board");
   const [openId, setOpenId] = useState<string>();
+  const [createOpen, setCreateOpen] = useState(false);
 
   const listQuery = useTaskList(
     activeProjectId,
@@ -265,7 +270,23 @@ export function TasksView() {
     <>
       <PageHeader
         title={nav("tasks")}
-        actions={<Chip tone="primary">{t("dueToday", { count: dueToday })}</Chip>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip tone="primary">{t("dueToday", { count: dueToday })}</Chip>
+            {tenantId ? (
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="size-4" aria-hidden />
+                {t("create.button")}
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+      <CreateTaskModal
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        projectId={activeProjectId ?? null}
+        members={members}
       />
       <div className="flex flex-col gap-4">
         <Toolbar
@@ -321,6 +342,10 @@ export function TasksView() {
             onCancel={cancelTask}
             onAttach={addAttachments}
           />
+        ) : view === "table" ? (
+          <TableView board={board} cards={cards} onOpen={setOpenId} />
+        ) : view === "calendar" ? (
+          <CalendarView items={items} cards={cards} onOpen={setOpenId} />
         ) : (
           <ListView board={board} counts={counts} cards={cards} onOpen={setOpenId} />
         )}

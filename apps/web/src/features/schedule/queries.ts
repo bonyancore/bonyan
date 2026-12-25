@@ -7,9 +7,15 @@ import {
   createActivity,
   createBaseline,
   createProjectSchedule,
+  deleteActivity,
+  freezeSchedule,
   getProjectSchedule,
+  importSchedule,
   listBaselines,
   refreshBaseline,
+  unfreezeSchedule,
+  updateActivity,
+  type UpdateActivityInput,
 } from "./api";
 import { scheduleKeys } from "./keys";
 
@@ -117,6 +123,65 @@ export function useCancelBaseline(projectId: string | undefined) {
   return useMutation({
     mutationFn: ({ baselineId, ifMatch }: { baselineId: string; ifMatch: string }) =>
       cancelBaseline(baselineId, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useFreezeSchedule(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({ scheduleId, ifMatch }: { scheduleId: string; ifMatch: string }) =>
+      freezeSchedule(scheduleId, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUnfreezeSchedule(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({ scheduleId, ifMatch }: { scheduleId: string; ifMatch: string }) =>
+      unfreezeSchedule(scheduleId, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useImportSchedule(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({
+      scheduleId,
+      csv,
+      ifMatch,
+    }: {
+      scheduleId: string;
+      csv: string;
+      ifMatch: string;
+    }) => importSchedule(scheduleId, { csv }, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateActivity(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({
+      activityId,
+      body,
+      ifMatch,
+    }: {
+      activityId: string;
+      body: UpdateActivityInput;
+      ifMatch: string;
+    }) => updateActivity(activityId, body, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteActivity(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({ activityId, ifMatch }: { activityId: string; ifMatch: string }) =>
+      deleteActivity(activityId, ifMatch),
     onSuccess: invalidate,
   });
 }

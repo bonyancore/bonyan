@@ -26,6 +26,7 @@ import {
   useRoleDetail,
   useSetRoleLimits,
   useSetRolePermissions,
+  useUpdateRole,
 } from "./queries";
 
 const PLAN_RANK: Record<string, number> = {
@@ -142,9 +143,14 @@ function RoleEditorContent({
 
   const setPermissions = useSetRolePermissions(role.id);
   const setLimits = useSetRoleLimits(role.id);
+  const updateRoleMutation = useUpdateRole(role.id);
   const removeRole = useDeleteRole();
 
   const [tab, setTab] = useState<"permissions" | "limits" | "users">("permissions");
+  const [editMetaOpen, setEditMetaOpen] = useState(false);
+  const [editNameAr, setEditNameAr] = useState(role.nameAr);
+  const [editNameEn, setEditNameEn] = useState(role.nameEn);
+  const [editDesc, setEditDesc] = useState(role.description ?? "");
   const [search, setSearch] = useState("");
   const [reason, setReason] = useState("");
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -313,18 +319,79 @@ function RoleEditorContent({
             {t("usersTab")}
           </Button>
         </div>
-
         {editable ? (
-          <Button
-            size="sm"
-            variant="danger"
-            onClick={() => setConfirmDeleteOpen(true)}
-          >
-            <Trash2 className="size-3.5" aria-hidden />
-            {t("deleteRole")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setEditNameAr(role.nameAr);
+                setEditNameEn(role.nameEn);
+                setEditDesc(role.description ?? "");
+                setEditMetaOpen(true);
+              }}
+            >
+              {t("editDetails")}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => setConfirmDeleteOpen(true)}
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+              {t("deleteRole")}
+            </Button>
+          </div>
         ) : null}
       </div>
+
+      <ConfirmDialog
+        open={editMetaOpen}
+        onOpenChange={setEditMetaOpen}
+        title={t("editDetailsTitle")}
+        confirmLabel={tCommon("save")}
+        cancelLabel={tCommon("cancel")}
+        loading={updateRoleMutation.isPending}
+        disabled={!editNameAr.trim()}
+        onConfirm={async () => {
+          setErrorMsg(null);
+          try {
+            await updateRoleMutation.mutateAsync({
+              nameAr: editNameAr.trim(),
+              nameEn: editNameEn.trim() || editNameAr.trim(),
+              description: editDesc.trim() || null,
+            });
+            setEditMetaOpen(false);
+          } catch (err) {
+            setErrorMsg(tErrors(resolveErrorKey(err)));
+          }
+        }}
+      >
+        <div className="space-y-3">
+          <Field id="role-edit-name-ar" label={t("nameArLabel")} required>
+            <Input
+              id="role-edit-name-ar"
+              value={editNameAr}
+              onChange={(e) => setEditNameAr(e.target.value)}
+            />
+          </Field>
+          <Field id="role-edit-name-en" label={t("nameEnLabel")}>
+            <Input
+              id="role-edit-name-en"
+              dir="ltr"
+              value={editNameEn}
+              onChange={(e) => setEditNameEn(e.target.value)}
+            />
+          </Field>
+          <Field id="role-edit-desc" label={t("descriptionLabel")}>
+            <Textarea
+              id="role-edit-desc"
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+            />
+          </Field>
+        </div>
+      </ConfirmDialog>
 
       {tab === "permissions" ? (
         <div className="space-y-4">

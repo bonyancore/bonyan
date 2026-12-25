@@ -1,3 +1,4 @@
+import { apiDownloadBlob } from "@/lib/api/client";
 import { openapiRequest } from "@/lib/api/openapi";
 
 export interface PaymentBatchSummary {
@@ -149,4 +150,10 @@ export async function reversePayment(batchId: string, paymentId: string, reason:
     body: { reason },
   });
   return res.data as unknown as PaymentBatchDetail;
+}
+
+export function downloadPaymentBatchBankFile(id: string) {
+  return apiDownloadBlob(`/api/v1/procurement/payment-batches/${encodeURIComponent(id)}/bank-file`, {
+    accept: "text/csv",
+  });
 }

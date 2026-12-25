@@ -208,3 +208,63 @@ export async function updateSupplierInvoice(
   });
   return res.data as unknown as SupplierInvoiceSummary;
 }
+
+export async function getSupplierInvoiceMatchResult(
+  id: string,
+  signal?: AbortSignal,
+): Promise<SupplierInvoiceLineDetail[]> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/match-result", "get", {
+    pathParams: { id },
+    signal,
+  });
+  return (res.data as unknown as SupplierInvoiceLineDetail[]) ?? [];
+}
+
+export async function acceptSupplierInvoiceVariance(
+  id: string,
+  note: string,
+): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/accept-variance", "post", {
+    pathParams: { id },
+    body: { note },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
+export async function resolveSupplierInvoiceDispute(
+  id: string,
+  resolution: string,
+): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/resolve-dispute", "post", {
+    pathParams: { id },
+    body: { resolution },
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
+export type SupplierInvoiceAdjustmentBody = RequestBodyFor<
+  "/api/v1/procurement/supplier-invoices/{id}/credit-notes",
+  "post"
+>;
+
+export async function createSupplierInvoiceCreditNote(
+  id: string,
+  body: SupplierInvoiceAdjustmentBody,
+): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/credit-notes", "post", {
+    pathParams: { id },
+    body,
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}
+
+export async function createSupplierInvoiceDebitNote(
+  id: string,
+  body: SupplierInvoiceAdjustmentBody,
+): Promise<SupplierInvoiceSummary> {
+  const res = await openapiRequest("/api/v1/procurement/supplier-invoices/{id}/debit-notes", "post", {
+    pathParams: { id },
+    body,
+  });
+  return res.data as unknown as SupplierInvoiceSummary;
+}

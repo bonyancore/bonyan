@@ -8,7 +8,14 @@ export interface DataTableColumn<T> {
   key: string;
   header: React.ReactNode;
   align?: "start" | "center" | "end";
+  sortable?: boolean;
+  sortKey?: string;
   render: (row: T) => React.ReactNode;
+}
+
+export interface DataTableSort {
+  key: string;
+  direction: "asc" | "desc";
 }
 
 export interface DataTableProps<T> {
@@ -21,12 +28,22 @@ export interface DataTableProps<T> {
   emptyState?: React.ReactNode;
   caption?: string;
   className?: string;
+  density?: "compact" | "comfortable";
+  sort?: DataTableSort | null;
+  onSort?: (key: string) => void;
+  rowActions?: (row: T) => React.ReactNode;
+  actionsHeader?: React.ReactNode;
 }
 
 const ALIGN_CLASSES: Record<"start" | "center" | "end", string> = {
   start: "text-start",
   center: "text-center",
   end: "text-end",
+};
+
+const DENSITY_CLASSES: Record<"compact" | "comfortable", string> = {
+  compact: "px-3 py-2",
+  comfortable: "px-4 py-3",
 };
 
 export function DataTable<T>({
@@ -39,8 +56,14 @@ export function DataTable<T>({
   emptyState,
   caption,
   className,
+  density = "comfortable",
+  sort,
+  onSort,
+  rowActions,
+  actionsHeader,
 }: DataTableProps<T>) {
   const rowRefs = React.useRef<(HTMLTableRowElement | null)[]>([]);
+  const cellPad = DENSITY_CLASSES[density];
 
   if (!loading && rows.length === 0 && emptyState) {
     return <>{emptyState}</>;
@@ -59,33 +82,60 @@ export function DataTable<T>({
     }
   };
 
+  const allColumns = rowActions
+    ? [...columns, { key: "__actions__", header: actionsHeader ?? null, align: "end" as const, render: () => null }]
+    : columns;
+
   return (
     <Card className={cn("overflow-hidden", className)}>
       <div className="max-h-[70vh] overflow-auto">
         <table className="w-full border-collapse text-start text-ui">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
-          <thead className="sticky top-0 z-10 border-b-2 border-ink-900 bg-card/95 backdrop-blur-[2px]">
+          <thead className="sticky top-0 z-10 border-b-2 border-ink-900 bg-card">
             <tr>
-              {columns.map((col) => (
-                <th
-                  key={col.key}
-                  scope="col"
-                  className={cn(
-                    "px-4 py-3 text-overline font-semibold text-ink-600",
-                    ALIGN_CLASSES[col.align ?? "start"],
-                  )}
-                >
-                  {col.header}
-                </th>
-              ))}
+              {allColumns.map((col) => {
+                const isActions = col.key === "__actions__";
+                const sortable = !isActions && col.sortable;
+                const colSortKey = col.sortKey ?? col.key;
+                const isActive = sort?.key === colSortKey;
+                return (
+                  <th
+                    key={col.key}
+                    scope="col"
+                    aria-sort={sortable && isActive ? (sort?.direction === "asc" ? "ascending" : "descending") : sortable ? "none" : undefined}
+                    className={cn(
+                      cellPad,
+                      "text-overline font-semibold text-ink-600",
+                      ALIGN_CLASSES[col.align ?? "start"],
+                    )}
+                  >
+                    {sortable && onSort ? (
+                      <button
+                        type="button"
+                        onClick={() => onSort(colSortKey)}
+                        className="inline-flex items-center gap-1 hover:text-ink-900"
+                      >
+                        {col.header}
+                        <span aria-hidden className="text-ink-300">
+                          {isActive ? (sort?.direction === "asc" ? "↑" : "↓") : "↕"}
+                        </span>
+                      </button>
+                    ) : isActions ? (
+                      actionsHeader ?? null
+                    ) : (
+                      col.header
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {loading
               ? Array.from({ length: skeletonCount }).map((_, idx) => (
                   <tr key={`skeleton-${idx}`}>
-                    {columns.map((col) => (
-                      <td key={col.key} className="px-4 py-3">
+                    {allColumns.map((col) => (
+                      <td key={col.key} className={cn(cellPad)}>
                         <div className="h-4 w-24 animate-pulse rounded bg-sand-200" />
                       </td>
                     ))}
@@ -114,11 +164,14 @@ export function DataTable<T>({
                       {columns.map((col) => (
                         <td
                           key={col.key}
-                          className={cn("px-4 py-3", ALIGN_CLASSES[col.align ?? "start"])}
+                          className={cn(cellPad, ALIGN_CLASSES[col.align ?? "start"])}
                         >
                           {col.render(row)}
                         </td>
                       ))}
+                      {rowActions ? (
+                        <td className={cn(cellPad, "text-end")}>{rowActions(row)}</td>
+                      ) : null}
                     </tr>
                   );
                 })}

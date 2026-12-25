@@ -80,7 +80,7 @@ export async function searchAuditLog(
     },
     signal,
   });
-  const raw = res.data as unknown as Partial<AuditSearchPageDto> | undefined;
+  const raw = res.data as Partial<AuditSearchPageDto> | undefined;
   return {
     items: Array.isArray(raw?.items) ? raw.items : [],
     hasMore: Boolean(raw?.hasMore),
@@ -109,7 +109,7 @@ export async function fetchRecordAuditHistory(
       signal,
     },
   );
-  const raw = res.data as unknown as Partial<AuditSearchPageDto> | undefined;
+  const raw = res.data as Partial<AuditSearchPageDto> | undefined;
   return {
     items: Array.isArray(raw?.items) ? raw.items : [],
     hasMore: Boolean(raw?.hasMore),

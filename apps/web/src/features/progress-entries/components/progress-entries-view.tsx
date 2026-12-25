@@ -43,6 +43,7 @@ function progressTone(status: string): "neutral" | "info" | "ok" | "danger" {
 export function ProgressEntriesView() {
   const t = useTranslations("progressEntries");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -312,7 +313,7 @@ export function ProgressEntriesView() {
         {activeQuery.isLoading ? (
           <Card className="h-40 animate-pulse" />
         ) : activeQuery.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(activeQuery.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => activeQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(activeQuery.error))}</InfoBanner>
         ) : rows.length === 0 ? (
           <EmptyState title={t("noEntries")} />
         ) : (
