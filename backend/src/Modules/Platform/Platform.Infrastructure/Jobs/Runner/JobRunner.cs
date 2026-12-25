@@ -198,16 +198,16 @@ public sealed class JobRunner
         string trigger,
         string status,
         string? errorCode = null) => new()
-    {
-        Id = Guid.CreateVersion7(),
-        TenantId = tenantId.Value,
-        Job = job.JobName,
-        RunKey = runKey,
-        Trigger = trigger,
-        Queue = job.Queue,
-        StartedAt = _clock.UtcNow,
-        Status = status,
-        ErrorCode = errorCode,
-        Attempts = 1
-    };
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = tenantId.Value,
+            Job = job.JobName,
+            RunKey = runKey,
+            Trigger = trigger,
+            Queue = job.Queue,
+            StartedAt = _clock.UtcNow,
+            Status = status,
+            ErrorCode = errorCode,
+            Attempts = 1
+        };
 }

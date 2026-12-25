@@ -117,11 +117,12 @@ public sealed class LivePostgreSqlUserContextTests : IAsyncLifetime
     private async Task InitializeOnExistingPostgresAsync(string serverConnStr)
     {
         _localServerConnStr = serverConnStr;
-        _localTempDbName = $"bonyan_plt114_{Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant()}";
+        _localTempDbName = ValidateTempDbName(
+            "bonyan_plt114_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant());
         await using var conn = new NpgsqlConnection(serverConnStr);
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"CREATE DATABASE \"{_localTempDbName}\";";
+        cmd.CommandText = string.Concat("CREATE DATABASE \"", _localTempDbName, "\";");
         await cmd.ExecuteNonQueryAsync();
         _adminConnStr = new NpgsqlConnectionStringBuilder(serverConnStr) { Database = _localTempDbName }.ConnectionString;
     }
@@ -136,18 +137,20 @@ public sealed class LivePostgreSqlUserContextTests : IAsyncLifetime
         {
             try
             {
+                var safeDbName = ValidateTempDbName(_localTempDbName);
                 await using var conn = new NpgsqlConnection(_localServerConnStr);
                 await conn.OpenAsync();
                 await using var terminate = conn.CreateCommand();
-                terminate.CommandText = $"""
+                terminate.CommandText = """
                     SELECT pg_terminate_backend(pid)
                     FROM pg_stat_activity
-                    WHERE datname = '{_localTempDbName}' AND pid <> pg_backend_pid();
+                    WHERE datname = @dbName AND pid <> pg_backend_pid();
                     """;
+                terminate.Parameters.AddWithValue("dbName", safeDbName);
                 await terminate.ExecuteNonQueryAsync();
 
                 await using var drop = conn.CreateCommand();
-                drop.CommandText = $"DROP DATABASE IF EXISTS \"{_localTempDbName}\";";
+                drop.CommandText = string.Concat("DROP DATABASE IF EXISTS \"", safeDbName, "\";");
                 await drop.ExecuteNonQueryAsync();
             }
             catch
@@ -155,6 +158,16 @@ public sealed class LivePostgreSqlUserContextTests : IAsyncLifetime
                 // Best-effort cleanup of temp database.
             }
         }
+    }
+
+    private static string ValidateTempDbName(string name)
+    {
+        if (string.IsNullOrEmpty(name) || !name.All(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
+        {
+            throw new InvalidOperationException($"Unsafe temporary database identifier: '{name}'.");
+        }
+
+        return name;
     }
 
     [Fact]

@@ -68,7 +68,7 @@ public sealed class ProjectMembershipTests
             badLimits,
             null,
             Ids.New(),
-            DateTimeOffset.UtcNow));
+            new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero)));
     }
 
     [Fact]
@@ -108,16 +108,17 @@ public sealed class ProjectMembershipTests
     public void ProjectMember_IsActiveOn_EnforcesInclusiveEndDate_AndImmediateYesterdayRevocation()
     {
         var today = new DateOnly(2026, 12, 4);
+        var fixedNow = new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
         var member = ProjectMember.Create(
             Ids.New(), TenantId.New(), Ids.New(), Ids.New(),
-            [], null, null, Ids.New(), DateTimeOffset.UtcNow);
+            [], null, null, Ids.New(), fixedNow);
 
         Assert.True(member.IsActiveOn(today));
 
-        member.EndMembership(today, DateTimeOffset.UtcNow);
+        member.EndMembership(today, fixedNow);
         Assert.True(member.IsActiveOn(today)); // ended_on == today is still active through end of day
 
-        member.EndMembership(today.AddDays(-1), DateTimeOffset.UtcNow);
+        member.EndMembership(today.AddDays(-1), fixedNow);
         Assert.False(member.IsActiveOn(today)); // immediate DELETE sets ended_on = today - 1 => immediately inactive
     }
 

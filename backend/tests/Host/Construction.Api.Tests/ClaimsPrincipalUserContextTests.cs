@@ -356,17 +356,18 @@ public sealed class ClaimsPrincipalUserContextTests
 
         await jwtOptions.Events.OnTokenValidated(tokenValidatedContext);
 
+        var authResult = tokenValidatedContext is { Result: var r } ? r : null;
         if (expectedSucceeded)
         {
-            Assert.Null(tokenValidatedContext.Result);
+            Assert.Null(authResult);
         }
         else
         {
             var expectedMessage = isOperator
                 ? "Invalid or missing operator subject ('sub') claim."
                 : "Invalid or missing subject ('sub') claim.";
-            Assert.NotNull(tokenValidatedContext.Result?.Failure);
-            Assert.Equal(expectedMessage, tokenValidatedContext.Result!.Failure!.Message);
+            Assert.NotNull(authResult?.Failure);
+            Assert.Equal(expectedMessage, authResult!.Failure!.Message);
         }
     }
 
