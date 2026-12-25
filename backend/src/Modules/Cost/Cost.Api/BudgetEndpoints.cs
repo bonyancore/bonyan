@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using Construction.Cost.Contracts;
+using Construction.Cost.Core.Application;
 using Construction.Cost.Core.Application.Budgets;
 using Construction.Kernel;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Application.Identity;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
@@ -23,11 +25,20 @@ public static class BudgetEndpoints
 
         group.MapGet("", async (
                 HttpContext httpContext,
+                IProjectContext projects,
                 IBudgetService service,
                 IAuthorizationContext authorization,
                 Guid projectId,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, projectId, isWrite: false, CostPermissions.BudgetView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var includeAmounts = await CanViewAmountsAsync(
                     httpContext, authorization, cancellationToken).ConfigureAwait(false);
 
@@ -47,11 +58,22 @@ public static class BudgetEndpoints
 
         group.MapGet("/{id:guid}", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 IBudgetService service,
                 IAuthorizationContext authorization,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetBudgetProjectIdAsync(id, ct),
+                    isWrite: false, CostPermissions.BudgetView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var includeAmounts = await CanViewAmountsAsync(
                     httpContext, authorization, cancellationToken).ConfigureAwait(false);
 
@@ -72,6 +94,7 @@ public static class BudgetEndpoints
 
         group.MapPost("", async (
                 HttpContext httpContext,
+                IProjectContext projects,
                 IBudgetService service,
                 CreateBudgetRequest request,
                 CancellationToken cancellationToken) =>
@@ -79,6 +102,14 @@ public static class BudgetEndpoints
                 if (!TryGetActor(httpContext.User, out var actorId))
                 {
                     return Results.Forbid();
+                }
+
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, request.ProjectId, isWrite: true, CostPermissions.BudgetCreate, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var result = await service.CreateAsync(actorId, request, cancellationToken)
@@ -100,6 +131,8 @@ public static class BudgetEndpoints
 
         group.MapPost("/{id:guid}/versions", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 IBudgetService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -114,6 +147,23 @@ public static class BudgetEndpoints
                 if (!CostApiIfMatch.TryRead(ifMatch, required: false, out _, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var sourceDenied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetBudgetProjectIdAsync(id, ct),
+                    isWrite: true, CostPermissions.BudgetCreate, cancellationToken)
+                    .ConfigureAwait(false);
+                if (sourceDenied is not null)
+                {
+                    return sourceDenied;
+                }
+
+                var targetDenied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, request.ProjectId, isWrite: true, CostPermissions.BudgetCreate, cancellationToken)
+                    .ConfigureAwait(false);
+                if (targetDenied is not null)
+                {
+                    return targetDenied;
                 }
 
                 var result = await service.CreateVersionAsync(actorId, id, request, cancellationToken)
@@ -134,6 +184,8 @@ public static class BudgetEndpoints
 
         group.MapPut("/{id:guid}/lines", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 IBudgetService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -148,6 +200,15 @@ public static class BudgetEndpoints
                 if (!CostApiIfMatch.TryRead(ifMatch, required: true, out var expected, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetBudgetProjectIdAsync(id, ct),
+                    isWrite: true, CostPermissions.BudgetUpdate, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var result = await service.ReplaceLinesAsync(id, actorId, expected, request, cancellationToken)
@@ -167,6 +228,8 @@ public static class BudgetEndpoints
 
         group.MapDelete("/{id:guid}/lines/{lineId:guid}", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 IBudgetService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -176,6 +239,15 @@ public static class BudgetEndpoints
                 if (!CostApiIfMatch.TryRead(ifMatch, required: true, out var expected, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetBudgetProjectIdAsync(id, ct),
+                    isWrite: true, CostPermissions.BudgetUpdate, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var result = await service.RemoveLineAsync(id, lineId, expected, cancellationToken)
@@ -194,6 +266,8 @@ public static class BudgetEndpoints
 
         group.MapPost("/{id:guid}/submit", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 IBudgetService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -207,6 +281,15 @@ public static class BudgetEndpoints
                 if (!CostApiIfMatch.TryRead(ifMatch, required: false, out var expected, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetBudgetProjectIdAsync(id, ct),
+                    isWrite: true, CostPermissions.BudgetSubmit, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var result = await service.SubmitAsync(id, actorId, expected, cancellationToken)
@@ -225,6 +308,8 @@ public static class BudgetEndpoints
 
         group.MapPost("/{id:guid}/cancel", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 IBudgetService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -233,6 +318,15 @@ public static class BudgetEndpoints
                 if (!CostApiIfMatch.TryRead(ifMatch, required: true, out var expected, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetBudgetProjectIdAsync(id, ct),
+                    isWrite: true, CostPermissions.BudgetCancel, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var result = await service.CancelAsync(id, expected, cancellationToken)

@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using Construction.Cost.Contracts;
+using Construction.Cost.Core.Application;
 using Construction.Cost.Core.Application.Periods;
 using Construction.Kernel;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
 using Construction.Web.Errors;
 using Construction.Web.ETag;
 using Construction.Web.Idempotency;
@@ -26,11 +28,20 @@ public static class PeriodEndpoints
             .WithMetadata(new ModuleCodeEndpointMetadata("cost"));
 
         group.MapGet("", async (
+                IProjectContext projects,
                 ICostPeriodService service,
                 Guid projectId,
                 int? year,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, projectId, isWrite: false, CostPermissions.PeriodView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var result = await service.ListAsync(projectId, year, cancellationToken)
                     .ConfigureAwait(false);
 
@@ -45,10 +56,21 @@ public static class PeriodEndpoints
 
         group.MapGet("/{id:guid}", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 ICostPeriodService service,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetPeriodProjectIdAsync(id, ct),
+                    isWrite: false, CostPermissions.PeriodView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var result = await service.GetAsync(id, cancellationToken).ConfigureAwait(false);
 
                 return result.IsSuccess
@@ -63,6 +85,7 @@ public static class PeriodEndpoints
 
         group.MapPost("", async (
                 HttpContext httpContext,
+                IProjectContext projects,
                 ICostPeriodService service,
                 CreatePeriodRequest request,
                 CancellationToken cancellationToken) =>
@@ -70,6 +93,14 @@ public static class PeriodEndpoints
                 if (!TryGetActor(httpContext.User, out var actorId))
                 {
                     return Results.Forbid();
+                }
+
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, request.ProjectId, isWrite: true, CostPermissions.PeriodPrepare, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var result = await service.GetOrCreateAsync(
@@ -89,6 +120,8 @@ public static class PeriodEndpoints
 
         group.MapPost("/{id:guid}/prepare", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 ICostPeriodService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -102,6 +135,15 @@ public static class PeriodEndpoints
                 if (!CostApiIfMatch.TryRead(ifMatch, required: false, out var expected, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetPeriodProjectIdAsync(id, ct),
+                    isWrite: true, CostPermissions.PeriodPrepare, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var result = await service.PrepareAsync(id, actorId, expected, cancellationToken)
@@ -120,6 +162,8 @@ public static class PeriodEndpoints
 
         group.MapPost("/{id:guid}/close", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 ICostPeriodService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -133,6 +177,15 @@ public static class PeriodEndpoints
                 if (!CostApiIfMatch.TryRead(ifMatch, required: true, out var expected, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetPeriodProjectIdAsync(id, ct),
+                    isWrite: true, CostPermissions.PeriodClose, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var result = await service.CloseAsync(id, actorId, expected, cancellationToken)
@@ -152,6 +205,8 @@ public static class PeriodEndpoints
 
         group.MapPost("/{id:guid}/reopen", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 ICostPeriodService service,
                 IIfMatchAccessor ifMatch,
                 Guid id,
@@ -166,6 +221,15 @@ public static class PeriodEndpoints
                 if (!CostApiIfMatch.TryRead(ifMatch, required: true, out var expected, out var ifMatchError))
                 {
                     return ifMatchError!;
+                }
+
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetPeriodProjectIdAsync(id, ct),
+                    isWrite: true, CostPermissions.PeriodReopen, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var result = await service.ReopenAsync(

@@ -45,7 +45,8 @@ public sealed record LedgerQuery(
     DateOnly? From,
     DateOnly? To,
     int Limit,
-    string? Cursor);
+    string? Cursor,
+    IReadOnlySet<Guid>? VisibleProjectIds = null);
 
 public sealed record LedgerEntryDto(
     Guid Id,

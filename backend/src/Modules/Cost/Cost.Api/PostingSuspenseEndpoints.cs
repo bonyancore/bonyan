@@ -1,8 +1,10 @@
 using Construction.Cost.Contracts;
 using Construction.Cost.Contracts.Ledger;
+using Construction.Cost.Core.Application;
 using Construction.Cost.Core.Application.Ledger;
 using Construction.Kernel;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
 using Construction.Web.Errors;
 using Construction.Web.Idempotency;
 using Microsoft.AspNetCore.Builder;
@@ -23,11 +25,20 @@ public static class PostingSuspenseEndpoints
             .WithMetadata(new ModuleCodeEndpointMetadata("cost"));
 
         group.MapGet("", async (
+                IProjectContext projects,
                 ICostLedgerOperationsService service,
                 Guid projectId,
                 Guid? periodId,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, projectId, isWrite: false, CostPermissions.LedgerView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var result = await service.ListSuspenseAsync(projectId, periodId, cancellationToken)
                     .ConfigureAwait(false);
 
@@ -41,11 +52,34 @@ public static class PostingSuspenseEndpoints
             .WithDescription("Returns closed-period postings parked in cost.posting_suspense for review. Requires cost.ledger.view.");
 
         group.MapPost("/{id:guid}/replay", async (
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 ICostLedgerOperationsService service,
                 Guid id,
                 ReplaySuspenseRequest? request,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetPostingSuspenseProjectIdAsync(id, ct),
+                    isWrite: true, CostPermissions.PeriodPrepare, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
+                if (request?.TargetPeriodId is { } targetPeriodId && targetPeriodId != Guid.Empty)
+                {
+                    var targetDenied = await CostProjectAccess.EnsureResourceAsync(
+                        projects, ct => scopeReader.GetPeriodProjectIdAsync(targetPeriodId, ct),
+                        isWrite: true, CostPermissions.PeriodPrepare, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (targetDenied is not null)
+                    {
+                        return targetDenied;
+                    }
+                }
+
                 var result = await service.ReplaySuspenseAsync(
                     id,
                     request ?? new ReplaySuspenseRequest(),

@@ -1,9 +1,11 @@
 using System.Security.Claims;
 using Construction.Cost.Contracts;
 using Construction.Cost.Contracts.EarnedValue;
+using Construction.Cost.Core.Application;
 using Construction.Cost.Core.Application.EarnedValue;
 using Construction.Kernel;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Application.Identity;
 using Construction.Web.Errors;
 using Construction.Web.Idempotency;
@@ -29,6 +31,7 @@ public static class EarnedValueEndpoints
 
         group.MapGet("", async (
                 HttpContext httpContext,
+                IProjectContext projects,
                 IEarnedValueService service,
                 IAuthorizationContext authorization,
                 IClock clock,
@@ -37,6 +40,14 @@ public static class EarnedValueEndpoints
                 Guid? workPackageId,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, projectId, isWrite: false, CostPermissions.BudgetView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var includeAmounts = await CanViewAmountsAsync(httpContext, authorization, cancellationToken)
                     .ConfigureAwait(false);
 
@@ -60,6 +71,7 @@ public static class EarnedValueEndpoints
 
         group.MapGet("/s-curve", async (
                 HttpContext httpContext,
+                IProjectContext projects,
                 IEarnedValueService service,
                 IAuthorizationContext authorization,
                 IClock clock,
@@ -69,6 +81,14 @@ public static class EarnedValueEndpoints
                 Guid? workPackageId,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, projectId, isWrite: false, CostPermissions.BudgetView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var includeAmounts = await CanViewAmountsAsync(httpContext, authorization, cancellationToken)
                     .ConfigureAwait(false);
 
@@ -90,6 +110,7 @@ public static class EarnedValueEndpoints
 
         group.MapPost("/snapshots", async (
                 HttpContext httpContext,
+                IProjectContext projects,
                 IEarnedValueService service,
                 EarnedValueQuery request,
                 CancellationToken cancellationToken) =>
@@ -97,6 +118,14 @@ public static class EarnedValueEndpoints
                 if (!TryGetActor(httpContext.User, out var actorId))
                 {
                     return Results.Forbid();
+                }
+
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, request.ProjectId, isWrite: true, CostPermissions.BudgetView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var result = await service.CreateSnapshotAsync(request, actorId, cancellationToken)
@@ -115,11 +144,22 @@ public static class EarnedValueEndpoints
 
         group.MapGet("/snapshots/{id:guid}", async (
                 HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 IEarnedValueService service,
                 IAuthorizationContext authorization,
                 Guid id,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetEarnedValueSnapshotProjectIdAsync(id, ct),
+                    isWrite: false, CostPermissions.BudgetView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var includeAmounts = await CanViewAmountsAsync(httpContext, authorization, cancellationToken)
                     .ConfigureAwait(false);
 
@@ -137,12 +177,21 @@ public static class EarnedValueEndpoints
 
         group.MapGet("/snapshots", async (
                 HttpContext httpContext,
+                IProjectContext projects,
                 IEarnedValueService service,
                 IAuthorizationContext authorization,
                 Guid projectId,
                 Guid? workPackageId,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, projectId, isWrite: false, CostPermissions.BudgetView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var includeAmounts = await CanViewAmountsAsync(httpContext, authorization, cancellationToken)
                     .ConfigureAwait(false);
 
