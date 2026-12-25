@@ -1,6 +1,9 @@
 using Construction.Kernel.Tenancy;
+using Construction.Kernel.Users;
 using Construction.Kernel;
 using Construction.Persistence;
+using Construction.Platform.Contracts.Entitlements;
+using Construction.Platform.Contracts.Operators;
 
 namespace Construction.Platform.Infrastructure.Jobs.Outbox;
 
@@ -15,24 +18,39 @@ public delegate Task OutboxMessageDeliveryHandler(OutboxMessage message, Cancell
 /// </summary>
 public sealed class OutboxDispatcher
 {
+    /// <summary>
+    /// Event types published exclusively by platform operators (<c>platform.operator_users</c>).
+    /// Their <c>ActorId</c> belongs to the operator identity namespace, not tenant <c>platform.users</c>,
+    /// so Worker delivery runs them in system scope to prevent misattributing an operator ID as a tenant
+    /// user (<c>actor_type='user'</c>), while keeping <c>envelope.ActorId</c> intact for consumers.
+    /// </summary>
+    private static readonly HashSet<string> OperatorOnlyEventTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        PlanChangedEvent.EventTypeName,
+        EntitlementChangedEvent.EventTypeName
+    };
+
     private readonly IOutboxRepository _repository;
     private readonly ITenantSetter _tenantSetter;
     private readonly OutboxMessageDeliveryHandler _deliveryHandler;
     private readonly string _workerId;
     private readonly IClock _clock;
+    private readonly IUserContextSetter? _userContextSetter;
 
     public OutboxDispatcher(
         IOutboxRepository repository,
         ITenantSetter tenantSetter,
         OutboxMessageDeliveryHandler deliveryHandler,
         string? workerId = null,
-        IClock? clock = null)
+        IClock? clock = null,
+        IUserContextSetter? userContextSetter = null)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _tenantSetter = tenantSetter ?? throw new ArgumentNullException(nameof(tenantSetter));
         _deliveryHandler = deliveryHandler ?? throw new ArgumentNullException(nameof(deliveryHandler));
         _workerId = workerId ?? $"worker-{Guid.NewGuid():N}";
         _clock = clock ?? new SystemClock();
+        _userContextSetter = userContextSetter;
     }
 
     /// <summary>
@@ -62,6 +80,15 @@ public sealed class OutboxDispatcher
             {
                 // S2: Set ambient tenant context from the envelope/message tenantId
                 using var tenantScope = _tenantSetter.BeginScope(new TenantId(message.TenantId));
+
+                // PLT-114 / D5: Set ambient actor context from the trusted envelope ActorId.
+                // Operator-only events run in system scope so operator IDs are never attributed as tenant users.
+                // Invalid Guid.Empty actors throw inside BeginScope and route through retry/dead-letter handling.
+                using var actorScope = _userContextSetter is null
+                    ? null
+                    : OperatorOnlyEventTypes.Contains(message.Type)
+                        ? _userContextSetter.BeginSystemScope()
+                        : _userContextSetter.BeginScope(message.ActorId);
 
                 // Deliver to consumer(s)
                 await _deliveryHandler(message, cancellationToken).ConfigureAwait(false);

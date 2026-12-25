@@ -1,5 +1,6 @@
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Kernel.Users;
 using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Core.Domain.Jobs;
 
@@ -16,19 +17,22 @@ public sealed class JobRunner
     private readonly ITenantSetter _tenantSetter;
     private readonly ITenantJobEnablement _enablement;
     private readonly IClock _clock;
+    private readonly IUserContextSetter? _userContextSetter;
 
     public JobRunner(
         IJobRunStore runStore,
         IJobLock jobLock,
         ITenantSetter tenantSetter,
         ITenantJobEnablement enablement,
-        IClock? clock = null)
+        IClock? clock = null,
+        IUserContextSetter? userContextSetter = null)
     {
         _runStore = runStore ?? throw new ArgumentNullException(nameof(runStore));
         _jobLock = jobLock ?? throw new ArgumentNullException(nameof(jobLock));
         _tenantSetter = tenantSetter ?? throw new ArgumentNullException(nameof(tenantSetter));
         _enablement = enablement ?? throw new ArgumentNullException(nameof(enablement));
         _clock = clock ?? new SystemClock();
+        _userContextSetter = userContextSetter;
     }
 
     /// <summary>
@@ -121,6 +125,7 @@ public sealed class JobRunner
         }
 
         using var tenantScope = _tenantSetter.BeginScope(tenantId);
+        using var actorScope = _userContextSetter?.BeginSystemScope();
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (job.Timeout > TimeSpan.Zero)
         {

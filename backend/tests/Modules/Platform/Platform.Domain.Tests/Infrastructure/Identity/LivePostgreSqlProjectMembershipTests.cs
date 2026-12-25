@@ -370,7 +370,7 @@ public sealed class LivePostgreSqlProjectMembershipTests : IAsyncLifetime
         tenantCtx.SetTenant(TenantId.From(tenantA));
         var memberProjectCtx = new ProjectContext(
             db, authCtx, tenantCtx, tenantCtx,
-            new FixedUserContext(memberA), new HttpContextAccessor(), clock);
+            new FixedUserContext(memberA), clock);
         var postDeleteAccess = await memberProjectCtx.EnsureAccessAsync(projectA, isWrite: false);
         Assert.True(postDeleteAccess.IsFailure);
         Assert.Equal(PlatformErrorCodes.NotFound, postDeleteAccess.Error.Code);
@@ -400,7 +400,7 @@ public sealed class LivePostgreSqlProjectMembershipTests : IAsyncLifetime
         // Fresh request-scoped IProjectContext sees reactivated membership immediately
         var reactivatedProjectCtx = new ProjectContext(
             db, authCtx, tenantCtx, tenantCtx,
-            new FixedUserContext(memberA), new HttpContextAccessor(), clock);
+            new FixedUserContext(memberA), clock);
         Assert.True((await reactivatedProjectCtx.EnsureAccessAsync(projectA, isWrite: true)).IsSuccess);
 
         // 8. Creator seeding idempotency

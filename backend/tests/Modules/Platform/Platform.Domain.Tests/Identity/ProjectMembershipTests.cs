@@ -171,7 +171,7 @@ public sealed class ProjectMembershipTests
         // Regular member context
         var regularCtx = new ProjectContext(
             db, authContext, tenantContext, tenantContext,
-            new FixedUserContext(userId), new HttpContextAccessor(), clock);
+            new FixedUserContext(userId), clock);
 
         Assert.True((await regularCtx.EnsureAccessAsync(projectA, isWrite: false)).IsSuccess);
         Assert.True((await regularCtx.EnsureAccessAsync(projectA, isWrite: true)).IsSuccess);
@@ -194,7 +194,7 @@ public sealed class ProjectMembershipTests
         // view_all user context (not a member of projectB): READ allowed, WRITE denied with 404!
         var viewAllCtx = new ProjectContext(
             db, authContext, tenantContext, tenantContext,
-            new FixedUserContext(viewAllUserId), new HttpContextAccessor(), clock);
+            new FixedUserContext(viewAllUserId), clock);
 
         Assert.True((await viewAllCtx.EnsureAccessAsync(projectB, isWrite: false)).IsSuccess);
         var viewAllWrite = await viewAllCtx.EnsureAccessAsync(projectB, isWrite: true);
@@ -349,7 +349,7 @@ public sealed class ProjectMembershipTests
 
         var memberCtx = new ProjectContext(
             db, auth, tenantContext, tenantContext,
-            new FixedUserContext(userId), new HttpContextAccessor(), clock);
+            new FixedUserContext(userId), clock);
 
         // 1. On Project A (narrowed to site_engineer): project_manager-only permission is FORBIDDEN (403)
         var projectAManage = await memberCtx.EnsureAccessAsync(projectA, isWrite: true, "core.project.manage");
@@ -368,7 +368,7 @@ public sealed class ProjectMembershipTests
         // 5. view_all non-member: read ALLOWED, write DENIED with 404 (not bypassed!)
         var viewAllCtx = new ProjectContext(
             db, auth, tenantContext, tenantContext,
-            new FixedUserContext(viewAllUserId), new HttpContextAccessor(), clock);
+            new FixedUserContext(viewAllUserId), clock);
 
         Assert.True((await viewAllCtx.EnsureAccessAsync(projectA, isWrite: false, "core.project.view")).IsSuccess);
         var viewAllWrite = await viewAllCtx.EnsureAccessAsync(projectA, isWrite: true, "core.project.manage");
