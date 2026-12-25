@@ -1,4 +1,6 @@
+using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Platform.Infrastructure.Jobs.Runner;
 using Construction.Platform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -6,28 +8,70 @@ using Microsoft.EntityFrameworkCore;
 namespace Construction.Worker;
 
 /// <summary>
-/// Polls registered jobs and runs them per active tenant (tenant timezone reserved for cron evaluation).
+/// Schedules registered jobs per queue on independent loops (PLT-212 / PLT-231 / PLT-235).
+/// Each queue tracks its next due instant using <see cref="CronSchedule"/> (Cronos) so slow jobs in
+/// one queue never block other queues, and missed windows catch up per <see cref="IJob.CatchUpPolicy"/>.
 /// </summary>
 public sealed class JobSchedulerHostedService(
     JobCatalog catalog,
     JobRunner runner,
     IServiceScopeFactory scopeFactory,
-    ILogger<JobSchedulerHostedService> logger) : BackgroundService
+    ILogger<JobSchedulerHostedService> logger,
+    IClock? clock = null) : BackgroundService
 {
+    private static readonly TimeSpan MinDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MaxDelay = TimeSpan.FromSeconds(30);
+    private readonly IClock _clock = clock ?? new SystemClock();
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (catalog.Jobs.Count == 0)
+        {
+            return;
+        }
+
+        var queues = catalog.Jobs
+            .GroupBy(j => j.Queue, StringComparer.Ordinal)
+            .Select(g => (Queue: g.Key, Jobs: (IReadOnlyList<IJob>)g.ToList()))
+            .ToList();
+
+        var loops = queues
+            .Select(q => RunQueueLoopAsync(q.Queue, q.Jobs, stoppingToken))
+            .ToArray();
+
+        await Task.WhenAll(loops).ConfigureAwait(false);
+    }
+
+    private async Task RunQueueLoopAsync(
+        string queue,
+        IReadOnlyList<IJob> jobs,
+        CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
+            var delay = MaxDelay;
             try
             {
-                await TickAsync(stoppingToken).ConfigureAwait(false);
+                delay = await TickQueueAsync(jobs, stoppingToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Job scheduler tick failed");
+                logger.LogError(ex, "Job scheduler queue {Queue} tick failed", queue);
             }
 
-            await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken).ConfigureAwait(false);
+            if (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+
+            try
+            {
+                await Task.Delay(delay, stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
         }
     }
 
@@ -38,13 +82,29 @@ public sealed class JobSchedulerHostedService(
             return;
         }
 
+        var queues = catalog.Jobs
+            .GroupBy(j => j.Queue, StringComparer.Ordinal)
+            .Select(g => (IReadOnlyList<IJob>)g.ToList())
+            .ToList();
+
+        await Task.WhenAll(queues.Select(jobs => TickQueueAsync(jobs, cancellationToken)))
+            .ConfigureAwait(false);
+    }
+
+    internal async Task<TimeSpan> TickQueueAsync(
+        IReadOnlyList<IJob> jobs,
+        CancellationToken cancellationToken)
+    {
+        if (jobs.Count == 0)
+        {
+            return MaxDelay;
+        }
+
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetService<PlatformDbContext>();
-        List<(Guid Id, string? TimeZone)> tenants;
-
         if (db is null)
         {
-            return;
+            return MaxDelay;
         }
 
         var tenantRows = await db.Tenants
@@ -54,33 +114,56 @@ public sealed class JobSchedulerHostedService(
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        tenants = tenantRows.Select(t => (t.Id, (string?)t.TimeZone)).ToList();
+        var now = _clock.UtcNow;
+        DateTimeOffset? earliestNext = null;
 
-        foreach (var (tenantId, tz) in tenants)
+        foreach (var tenant in tenantRows)
         {
-            foreach (var job in catalog.Jobs)
+            var tz = (string?)tenant.TimeZone;
+            foreach (var job in jobs)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    // Cron is evaluated in the tenant's time zone; a window runs at most once.
-                    await runner.TryRunScheduledAsync(job, new TenantId(tenantId), tz, cancellationToken)
+                    // Cron is evaluated in the tenant's time zone with bounded catch-up; a window runs at most once.
+                    await runner.TryRunScheduledAsync(job, new TenantId(tenant.Id), tz, cancellationToken)
                         .ConfigureAwait(false);
+
+                    if (job.Cron is not null)
+                    {
+                        var next = CronSchedule.Parse(job.Cron).GetNextOccurrence(now, tz);
+                        if (next.HasValue && (earliestNext is null || next.Value < earliestNext.Value))
+                        {
+                            earliestNext = next.Value;
+                        }
+                    }
                 }
                 catch (NotSupportedException ex)
                 {
-                    // Only "M H * * *" is supported; a bad expression must not kill the tick.
                     logger.LogError(
                         ex,
-                        "Job {Job} has an unsupported cron expression {Cron}",
+                        "Job {Job} has an invalid cron expression {Cron}",
                         job.JobName,
                         job.Cron);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    logger.LogError(ex, "Job {Job} failed for tenant {TenantId}", job.JobName, tenantId);
+                    logger.LogError(ex, "Job {Job} failed for tenant {TenantId}", job.JobName, tenant.Id);
                 }
             }
         }
+
+        if (earliestNext is null)
+        {
+            return MaxDelay;
+        }
+
+        var wait = earliestNext.Value - _clock.UtcNow;
+        if (wait < MinDelay)
+        {
+            return MinDelay;
+        }
+
+        return wait > MaxDelay ? MaxDelay : wait;
     }
 }
