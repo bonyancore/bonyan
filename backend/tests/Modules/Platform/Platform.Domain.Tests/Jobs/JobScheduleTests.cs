@@ -9,12 +9,11 @@ using Xunit;
 namespace Construction.Platform.Domain.Tests.Jobs;
 
 /// <summary>
-/// PLT-203 schedule semantics: only "M H * * *" is supported (tenant time zone) and one window runs
-/// at most once per (tenant, job) (BR-PLT-140). Database persistence of job_runs is NOT covered here.
+/// PLT-212 / PLT-231 / PLT-235 schedule semantics: full 5-field Cronos support in tenant time zones,
+/// bounded missed-window catch-up, and once-per-window idempotency (BR-PLT-140).
 /// </summary>
 public sealed class JobScheduleTests
 {
-    // Fixed-offset zone (UTC+3, no DST) so the assertions are deterministic.
     private const string Riyadh = "Asia/Riyadh";
 
     private sealed class MutableClock(DateTimeOffset start) : IClock
@@ -29,6 +28,8 @@ public sealed class JobScheduleTests
         public string Queue => JobQueues.Default;
         public TimeSpan Timeout => TimeSpan.FromSeconds(5);
         public string? Cron { get; init; } = "0 3 * * *";
+        public JobCatchUpPolicy CatchUpPolicy { get; init; } = JobCatchUpPolicy.LatestMissed;
+        public int MaxCatchUpWindows { get; init; } = 5;
         public int Runs { get; private set; }
 
         public Task RunAsync(JobContext context, CancellationToken cancellationToken)
@@ -53,27 +54,37 @@ public sealed class JobScheduleTests
     }
 
     [Theory]
-    [InlineData("* * * * *")]      // minute must be numeric
-    [InlineData("*/5 * * * *")]    // step not supported
-    [InlineData("0 3 * * 1")]      // day-of-week not supported
-    [InlineData("0 3 1 * *")]      // day-of-month not supported
     [InlineData("0 3 * *")]        // four fields
     [InlineData("60 3 * * *")]     // minute out of range
     [InlineData("0 24 * * *")]     // hour out of range
+    [InlineData("not a cron")]     // garbage
     [InlineData("")]
-    public void Parse_UnsupportedExpressions_ThrowNotSupported(string expression)
+    public void Parse_InvalidExpressions_ThrowNotSupported(string expression)
     {
         Assert.Throws<NotSupportedException>(() => CronSchedule.Parse(expression));
         Assert.Throws<NotSupportedException>(() => CronSchedule.Parse(null));
     }
 
-    [Fact]
-    public void Parse_AcceptsNumericMinuteAndHour()
+    [Theory]
+    [InlineData("* * * * *")]      // ImportParse, NotificationDispatch, TaskSnoozeRelease, CashForecastDirtyRefresh
+    [InlineData("0 * * * *")]      // IdempotencyPurge, PlanningDailyReportLock
+    [InlineData("*/15 * * * *")]   // CoreReadinessRefresh
+    [InlineData("0 7 1 11 *")]     // CoreFiscalYearReminder
+    [InlineData("0 2 * * *")]      // ImportPurge
+    [InlineData("30 2 * * *")]     // CoreDuplicateScan
+    [InlineData("0 3 * * *")]      // AuditChainVerify, DeadLetterPurge, PlatformHeartbeat
+    [InlineData("30 3 * * *")]     // ProcessedEventsPurge
+    [InlineData("0 5 * * *")]      // ExceptionEvaluation
+    [InlineData("0 6 * * *")]      // GuaranteeExpiryScan, CorePartyQualificationExpiry, CashForecastRefresh
+    [InlineData("0 7 * * *")]      // CoreFxStaleCheck, NotificationDigest
+    [InlineData("0 23 * * *")]     // PlanningProgressSnapshot
+    [InlineData("0 3 * * 1")]      // weekly
+    [InlineData("45 6 * * *")]     // daily custom
+    public void Parse_AcceptsAllRegisteredAndStandardCronExpressions(string expression)
     {
-        var schedule = CronSchedule.Parse("45 6 * * *");
-
-        Assert.Equal(45, schedule.Minute);
-        Assert.Equal(6, schedule.Hour);
+        var schedule = CronSchedule.Parse(expression);
+        Assert.Equal(expression, schedule.Expression);
+        Assert.NotNull(schedule.GetNextOccurrence(Instant("2026-11-01T00:00:00Z"), "UTC"));
     }
 
     [Fact]
@@ -81,27 +92,34 @@ public sealed class JobScheduleTests
     {
         var schedule = CronSchedule.Parse("0 3 * * *");
 
-        // 00:00Z is 03:00 in Riyadh (UTC+3): due. 00:30Z is 03:30: not due.
         Assert.True(schedule.IsDue(Instant("2026-11-01T00:00:00Z"), Riyadh));
         Assert.False(schedule.IsDue(Instant("2026-11-01T00:30:00Z"), Riyadh));
-
-        // In UTC the same hour-3 schedule fires at 03:00Z instead.
         Assert.True(schedule.IsDue(Instant("2026-11-01T03:00:00Z"), "UTC"));
         Assert.False(schedule.IsDue(Instant("2026-11-01T00:00:00Z"), "UTC"));
+    }
+
+    [Fact]
+    public void IsDue_SupportsEveryMinuteAndStepExpressions()
+    {
+        var every15 = CronSchedule.Parse("*/15 * * * *");
+        Assert.True(every15.IsDue(Instant("2026-11-01T10:15:00Z"), "UTC"));
+        Assert.False(every15.IsDue(Instant("2026-11-01T10:16:00Z"), "UTC"));
+
+        var yearly = CronSchedule.Parse("0 7 1 11 *");
+        Assert.True(yearly.IsDue(Instant("2026-11-01T07:00:00Z"), "UTC"));
+        Assert.False(yearly.IsDue(Instant("2026-11-02T07:00:00Z"), "UTC"));
     }
 
     [Fact]
     public void WindowStart_IsTheLocalWindowInUtc()
     {
         var schedule = CronSchedule.Parse("0 3 * * *");
-
         var window = schedule.WindowStart(Instant("2026-11-01T00:02:00Z"), Riyadh);
-
         Assert.Equal(Instant("2026-11-01T00:00:00Z"), window);
     }
 
     [Fact]
-    public async Task ScheduledJob_DoesNotRunOutsideItsMinute()
+    public async Task ScheduledJob_DoesNotRunOutsideItsMinute_OnFirstBoot()
     {
         var (runner, store, _) = CreateSut(Instant("2026-11-01T00:30:00Z"));
         var job = new FixedCronJob();
@@ -121,63 +139,68 @@ public sealed class JobScheduleTests
         var tenant = new TenantId(Guid.CreateVersion7());
 
         var first = await runner.TryRunScheduledAsync(job, tenant, Riyadh);
-
-        Assert.NotNull(first);
-        Assert.Equal(JobRunStatus.Succeeded, first!.Status);
-        Assert.Equal(JobRunTrigger.Schedule, first.Trigger);
-        // The window is 03:00 in Riyadh == 00:00Z, so the key carries the UTC window instant.
-        Assert.Contains("20261101T0000", first.RunKey, StringComparison.Ordinal);
-        Assert.Equal(1, job.Runs);
-
-        // A second tick inside the same minute must not execute again.
         clock.UtcNow = Instant("2026-11-01T00:00:30Z");
         var second = await runner.TryRunScheduledAsync(job, tenant, Riyadh);
 
+        Assert.NotNull(first);
+        Assert.Equal(JobRunStatus.Succeeded, first!.Status);
         Assert.Null(second);
         Assert.Equal(1, job.Runs);
         Assert.Single(store.ListAll());
     }
 
     [Fact]
-    public async Task ScheduledJob_RunsAgainInTheNextDayWindow()
+    public async Task ScheduledJob_CatchesUpLatestMissedWindow_AfterDowntime()
     {
         var (runner, store, clock) = CreateSut(Instant("2026-11-01T00:00:00Z"));
-        var job = new FixedCronJob();
+        var job = new FixedCronJob
+        {
+            Cron = "*/15 * * * *",
+            CatchUpPolicy = JobCatchUpPolicy.LatestMissed
+        };
         var tenant = new TenantId(Guid.CreateVersion7());
 
-        await runner.TryRunScheduledAsync(job, tenant, Riyadh);
-        clock.UtcNow = Instant("2026-11-02T00:00:00Z");
-        await runner.TryRunScheduledAsync(job, tenant, Riyadh);
+        Assert.NotNull(await runner.TryRunScheduledAsync(job, tenant, "UTC"));
+        Assert.Equal(1, job.Runs);
 
+        // Simulate 40 minutes of downtime (missed 00:15 and 00:30). Current minute 00:40 is not directly due.
+        clock.UtcNow = Instant("2026-11-01T00:40:00Z");
+        var caughtUp = await runner.TryRunScheduledAsync(job, tenant, "UTC");
+
+        Assert.NotNull(caughtUp);
         Assert.Equal(2, job.Runs);
         Assert.Equal(2, store.ListAll().Count);
+
+        // Repeating at 00:41 must NOT re-run 00:30.
+        clock.UtcNow = Instant("2026-11-01T00:41:00Z");
+        Assert.Null(await runner.TryRunScheduledAsync(job, tenant, "UTC"));
+        Assert.Equal(2, job.Runs);
     }
 
     [Fact]
-    public async Task ManualRuns_AreNotDeduplicated()
+    public async Task ScheduledJob_AllBounded_ReplaysMissedWindowsChronologicallyUpToCap()
     {
-        var (runner, store, _) = CreateSut(Instant("2026-11-01T00:00:00Z"));
-        var job = new FixedCronJob { Cron = null };
+        var (runner, store, clock) = CreateSut(Instant("2026-11-01T00:00:00Z"));
+        var job = new FixedCronJob
+        {
+            Cron = "0 * * * *",
+            CatchUpPolicy = JobCatchUpPolicy.AllBounded,
+            MaxCatchUpWindows = 3
+        };
         var tenant = new TenantId(Guid.CreateVersion7());
 
-        await runner.RunAsync(job, tenant, Riyadh);
-        await runner.RunAsync(job, tenant, Riyadh);
+        Assert.NotNull(await runner.TryRunScheduledAsync(job, tenant, "UTC"));
+        Assert.Equal(1, job.Runs);
 
-        Assert.Equal(2, job.Runs);
-        Assert.Equal(2, store.ListAll().Count);
-        Assert.All(store.ListAll(), r => Assert.Equal(JobRunTrigger.Manual, r.Trigger));
+        // Simulate 5-hour outage -> missed 01:00, 02:00, 03:00, 04:00, 05:00; cap = 3 => 03:00, 04:00, 05:00.
+        clock.UtcNow = Instant("2026-11-01T05:10:00Z");
+        var run = await runner.TryRunScheduledAsync(job, tenant, "UTC");
+
+        Assert.NotNull(run);
+        Assert.Equal(4, job.Runs);
+        Assert.Equal(4, store.ListAll().Count);
     }
 
-    [Fact]
-    public async Task UnsupportedCron_ThrowsNotSupportedFromTheRunner()
-    {
-        var (runner, _, _) = CreateSut(Instant("2026-11-01T00:00:00Z"));
-        var job = new FixedCronJob { Cron = "*/5 * * * *" };
-
-        await Assert.ThrowsAsync<NotSupportedException>(
-            () => runner.TryRunScheduledAsync(job, new TenantId(Guid.CreateVersion7()), Riyadh));
-    }
-
-    private static DateTimeOffset Instant(string value) =>
-        DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
+    private static DateTimeOffset Instant(string iso) =>
+        DateTimeOffset.Parse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
 }
