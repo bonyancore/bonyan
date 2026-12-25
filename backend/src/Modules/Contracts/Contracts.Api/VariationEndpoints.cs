@@ -61,6 +61,25 @@ public static class VariationEndpoints
         var group = endpoints.MapGroup("/api/v1/variations")
             .WithTags("Variations");
 
+        group.MapGet("", async (
+                HttpContext httpContext,
+                IVariationService service,
+                IAuthorizationService authorizationService,
+                [FromQuery] Guid? projectId,
+                [FromQuery(Name = "filter[status]")] string? status,
+                CancellationToken ct) =>
+            {
+                if (!ContractsApiIfMatch.TryGetActor(httpContext.User, out var actorId))
+                    return Results.Forbid();
+
+                var includeAmounts = await ContractsApiIfMatch.CanViewAmountsAsync(httpContext, authorizationService).ConfigureAwait(false);
+                var result = await service.ListAllAsync(actorId, projectId, status, includeAmounts, ct).ConfigureAwait(false);
+                return result.IsSuccess ? Results.Ok(result.Value) : ContractsApiIfMatch.FromError(result.Error);
+            })
+            .RequireAuthorization(ContractsPermissions.VariationView)
+            .WithName("ListVariations")
+            .WithSummary("List variation orders across accessible contracts");
+
         group.MapGet("/{id:guid}", async (
                 HttpContext httpContext,
                 IVariationService service,

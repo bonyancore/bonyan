@@ -7,6 +7,7 @@ import { uploadPlatformFile } from "@/lib/api/files";
 import {
   cancelTask,
   completeTask,
+  createTask,
   createTaskComment,
   deleteTaskComment,
   editTaskComment,
@@ -14,6 +15,7 @@ import {
   resumeTask,
   snoozeTask,
   startTask,
+  type CreateTaskRequest,
   type TaskCommentDto,
   type TaskSummaryDto,
 } from "./api";
@@ -46,6 +48,19 @@ function updateTaskInPages(data: TaskListPages | undefined, updated: TaskSummary
     };
   });
   return found ? { ...data, pages } : data;
+}
+
+export function useCreateTask() {
+  const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
+  const qc = useQueryClient();
+  const listPrefix = tenantQueryKey(tenantId, "tasks", "list");
+
+  return useMutation<TaskSummaryDto, unknown, CreateTaskRequest>({
+    mutationFn: (body) => createTask(body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: listPrefix });
+    },
+  });
 }
 
 export function useMoveTask() {

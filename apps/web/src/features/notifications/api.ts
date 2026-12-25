@@ -74,7 +74,7 @@ export async function fetchNotificationInbox(params?: {
       includeArchived: params?.includeArchived,
     },
   });
-  const raw = res.data as unknown as Partial<NotificationInboxPage> | undefined;
+  const raw = res.data as Partial<NotificationInboxPage> | undefined;
   return {
     items: Array.isArray(raw?.items) ? raw.items : [],
     hasMore: Boolean(raw?.hasMore),
@@ -88,7 +88,7 @@ export async function fetchUnreadNotificationCount(): Promise<number> {
     "/api/v1/platform/notifications/inbox/unread-count",
     "get",
   );
-  const raw = res.data as unknown as { count?: number; unreadCount?: number } | number | undefined;
+  const raw = res.data as { count?: number; unreadCount?: number } | number | undefined;
   if (typeof raw === "number") return raw;
   return raw?.unreadCount ?? raw?.count ?? 0;
 }

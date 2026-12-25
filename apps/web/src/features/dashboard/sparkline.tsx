@@ -1,9 +1,7 @@
 "use client";
 
-import { useId } from "react";
 import * as m from "motion/react-m";
 import { curveMonotoneX } from "@visx/curve";
-import { LinearGradient } from "@visx/gradient";
 import { ParentSize } from "@visx/responsive";
 import { scaleLinear } from "@visx/scale";
 import { AreaClosed, LinePath } from "@visx/shape";
@@ -12,7 +10,6 @@ import { useDirection } from "@/hooks/use-direction";
 type Size = { width: number; height: number };
 
 function Spark({ values, width, height }: Size & { values: number[] }) {
-  const id = useId();
   const rtl = useDirection() === "rtl";
   if (values.length === 0) {
     return null;
@@ -31,20 +28,14 @@ function Spark({ values, width, height }: Size & { values: number[] }) {
 
   return (
     <svg width={width} height={height} aria-hidden>
-      <LinearGradient
-        id={id}
-        from="var(--primary)"
-        to="var(--primary)"
-        fromOpacity={0.22}
-        toOpacity={0}
-      />
       <AreaClosed
         data={data}
         x={(d) => d.x}
         y={(d) => d.y}
         yScale={y}
         curve={curveMonotoneX}
-        fill={`url(#${id})`}
+        fill="var(--primary)"
+        fillOpacity={0.14}
       />
       <LinePath
         data={data}

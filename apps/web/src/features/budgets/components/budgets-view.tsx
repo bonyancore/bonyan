@@ -36,6 +36,7 @@ import { resolveErrorKey } from "@/lib/api/errors";
 export function BudgetsView() {
   const t = useTranslations("budgets");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -164,7 +165,7 @@ export function BudgetsView() {
           ))}
         </div>
       ) : budgetsQuery.isError ? (
-        <InfoBanner tone="danger">{tErrors(resolveErrorKey(budgetsQuery.error))}</InfoBanner>
+        <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => budgetsQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(budgetsQuery.error))}</InfoBanner>
       ) : budgets.length === 0 ? (
         <EmptyState title={t("noBudgets")} />
       ) : (
@@ -212,7 +213,7 @@ export function BudgetsView() {
             ) : detailQuery.isLoading ? (
               <Card className="h-32 animate-pulse" />
             ) : detailQuery.isError ? (
-              <InfoBanner tone="danger">{tErrors(resolveErrorKey(detailQuery.error))}</InfoBanner>
+              <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => detailQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(detailQuery.error))}</InfoBanner>
             ) : detail ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">

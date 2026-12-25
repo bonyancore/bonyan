@@ -1,9 +1,8 @@
 "use client";
 
-import { useId, useState, type PointerEvent } from "react";
+import { useState, type PointerEvent } from "react";
 import * as m from "motion/react-m";
 import { curveMonotoneX } from "@visx/curve";
-import { LinearGradient } from "@visx/gradient";
 import { Group } from "@visx/group";
 import { ParentSize } from "@visx/responsive";
 import { scaleLinear, scalePoint } from "@visx/scale";
@@ -21,7 +20,6 @@ type Point = {
 type Size = { width: number; height: number };
 
 function Chart({ points, width, height }: Size & { points: Point[] }) {
-  const id = useId();
   const t = useTranslations("dashboard.cashFlow");
   const format = useFormatter();
   const rtl = useDirection() === "rtl";
@@ -66,14 +64,7 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
   return (
     <div className="relative" style={{ width, height }}>
       <svg width={width} height={height} role="img" aria-label={t("unit")}>
-        <LinearGradient
-          id={id}
-          from="var(--primary)"
-          to="var(--primary)"
-          fromOpacity={0.2}
-          toOpacity={0}
-        />
-        <Group left={left} top={margin.top}>
+          <Group left={left} top={margin.top}>
           {y.ticks(4).map((tick) => (
             <g key={tick} transform={`translate(0,${y(tick)})`}>
               <line
@@ -114,7 +105,8 @@ function Chart({ points, width, height }: Size & { points: Point[] }) {
               y={(p) => y(p.value)}
               yScale={y}
               curve={curveMonotoneX}
-              fill={`url(#${id})`}
+              fill="var(--primary)"
+              fillOpacity={0.12}
             />
             <LinePath
               data={done}

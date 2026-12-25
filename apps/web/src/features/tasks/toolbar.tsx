@@ -1,16 +1,18 @@
 "use client";
 
-import { Columns3, List } from "lucide-react";
+import { Calendar, Columns3, List, Table2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { modules, type Module } from "./types";
 
 export type Filter = Module | "all";
-export type View = "board" | "list";
+export type View = "board" | "list" | "table" | "calendar";
 
 const views = [
   { key: "board", icon: Columns3 },
   { key: "list", icon: List },
+  { key: "table", icon: Table2 },
+  { key: "calendar", icon: Calendar },
 ] as const;
 
 const segment = "inline-flex h-8 items-center gap-2 rounded-md px-3 text-ui font-semibold transition-colors";

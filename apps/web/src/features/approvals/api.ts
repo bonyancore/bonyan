@@ -16,7 +16,7 @@ export async function listApprovalPolicies(
   const res = await openapiRequest("/api/v1/platform/approvals/policies", "get", {
     signal,
   });
-  const raw = res.data as unknown as { items?: ApprovalPolicyDto[] } | ApprovalPolicyDto[] | undefined;
+  const raw = res.data as { items?: ApprovalPolicyDto[] } | ApprovalPolicyDto[] | undefined;
   if (Array.isArray(raw)) {
     return raw;
   }
@@ -57,7 +57,7 @@ export async function listApprovalBacklog(
     query: params,
     signal,
   });
-  return (res.data as unknown as ApprovalBacklogRowDto[]) ?? [];
+  return (res.data as ApprovalBacklogRowDto[]) ?? [];
 }
 
 export interface ApprovalInboxItem {
@@ -84,7 +84,7 @@ export async function listApprovalInbox(
     "/api/v1/platform/approvals/inbox",
     { signal },
   );
-  const raw = res.data as unknown as ApprovalInboxItem[] | { items?: ApprovalInboxItem[] } | undefined;
+  const raw = res.data as ApprovalInboxItem[] | { items?: ApprovalInboxItem[] } | undefined;
   if (Array.isArray(raw)) {
     return raw;
   }
@@ -108,7 +108,7 @@ export async function listApprovalDecisions(
     pathParams: { id },
     signal,
   });
-  return (res.data as unknown as ApprovalDecisionItem[]) ?? [];
+  return (res.data as ApprovalDecisionItem[]) ?? [];
 }
 
 export async function getApprovalInstance(

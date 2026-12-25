@@ -44,6 +44,8 @@ export const PERMISSIONS = {
   SUPPLIER_INVOICE_POST: "procurement.supplier_invoice.post",
   SUPPLIER_INVOICE_HOLD: "procurement.supplier_invoice.hold",
   SUPPLIER_INVOICE_REJECT: "procurement.supplier_invoice.reject",
+  SUPPLIER_INVOICE_ACCEPT_VARIANCE: "procurement.supplier_invoice.accept_variance",
+  SUPPLIER_INVOICE_RESOLVE_DISPUTE: "procurement.supplier_invoice.resolve_dispute",
   PAYMENT_BATCH_VIEW: "procurement.payment_batch.view",
   PAYMENT_BATCH_CREATE: "procurement.payment_batch.create",
   PAYMENT_BATCH_RELEASE: "procurement.payment_batch.release",
@@ -160,6 +162,8 @@ export const PERMISSIONS = {
   CONTRACTS_VARIATION_VIEW: "contracts.variation.view",
   CONTRACTS_VARIATION_MANAGE: "contracts.variation.manage",
   CONTRACTS_VARIATION_APPROVE: "contracts.variation.approve",
+  CORE_COMPANY_VIEW: "core.company.view",
+  CORE_COMPANY_MANAGE: "core.company.manage",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

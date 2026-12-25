@@ -8,6 +8,7 @@ import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/field";
+import { Button } from "@/components/ui/button";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { PageHeader } from "@/components/shell/page-header";
@@ -17,25 +18,61 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { useActiveProject } from "@/features/projects/active-project";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatCurrency, formatDateValue, formatNumber } from "@/lib/format";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Field } from "@/components/ui/field";
+import { tenantQueryKey } from "@/features/tenancy";
+import { getForecastSettings, updateForecastSettings } from "../api";
 import { useCashForecast, usePayables, useReceivables } from "../queries";
 import { CashNav } from "./cash-nav";
+import { CashForecastExtras } from "./cash-forecast-extras";
 
 export function CashForecastView() {
   const t = useTranslations("cashForecast");
   const tNav = useTranslations("nav");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
   const { activeProject, activeProjectId } = useActiveProject();
 
   const canView = useCan(PERMISSIONS.CASH_FORECAST_VIEW);
+  const canPlan = useCan(PERMISSIONS.CASH_PAYABLE_PLAN);
   const canViewPayables = useCan(PERMISSIONS.CASH_PAYABLE_VIEW);
   const canViewReceivables = useCan(PERMISSIONS.CASH_RECEIVABLE_VIEW);
+  const qc = useQueryClient();
+  const tenantId = user?.tenantId;
 
   const [weeks, setWeeks] = useState<number>(13);
   const [floorAmount, setFloorAmount] = useState<string>("0");
   const [expandedWeeks, setExpandedWeeks] = useState<Set<number>>(new Set());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [openingBalanceAmount, setOpeningBalanceAmount] = useState("0");
+  const [openingBalanceDate, setOpeningBalanceDate] = useState("");
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+
+  const settingsQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "cash-forecast-settings"),
+    queryFn: ({ signal }) => getForecastSettings(signal),
+    enabled: Boolean(tenantId && canView),
+  });
+
+  const saveSettingsMutation = useMutation({
+    mutationFn: () =>
+      updateForecastSettings({
+        openingBalanceAmount: Number(openingBalanceAmount) || 0,
+        currency: currency || null,
+        openingBalanceDate: openingBalanceDate.trim() || null,
+      }),
+    onSuccess: () => {
+      setSettingsOpen(false);
+      setSettingsError(null);
+      void qc.invalidateQueries({ queryKey: tenantQueryKey(tenantId, "cash-forecast-settings") });
+      void forecastQuery.refetch();
+    },
+    onError: (err) => setSettingsError(tErrors(resolveErrorKey(err))),
+  });
 
   const parsedFloor = Number(floorAmount);
   const forecastQuery = useCashForecast({
@@ -99,7 +136,57 @@ export function CashForecastView() {
   return (
     <>
       <CashNav />
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          canPlan ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setOpeningBalanceAmount(String(settingsQuery.data?.openingBalanceAmount ?? 0));
+                setOpeningBalanceDate(settingsQuery.data?.openingBalanceDate ?? "");
+                setSettingsError(null);
+                setSettingsOpen(true);
+              }}
+            >
+              {t("settingsButton")}
+            </Button>
+          ) : null
+        }
+      />
+
+      <ConfirmDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        title={t("settingsTitle")}
+        confirmLabel={tCommon("save")}
+        cancelLabel={tCommon("cancel")}
+        loading={saveSettingsMutation.isPending}
+        onConfirm={() => saveSettingsMutation.mutate()}
+      >
+        <div className="space-y-3">
+          {settingsError ? <InfoBanner tone="danger">{settingsError}</InfoBanner> : null}
+          <Field id="fs-opening-balance" label={t("openingBalanceAmount")} required>
+            <Input
+              id="fs-opening-balance"
+              type="number"
+              className="num"
+              value={openingBalanceAmount}
+              onChange={(e) => setOpeningBalanceAmount(e.target.value)}
+            />
+          </Field>
+          <Field id="fs-opening-date" label={t("openingBalanceDate")}>
+            <Input
+              id="fs-opening-date"
+              type="date"
+              value={openingBalanceDate}
+              onChange={(e) => setOpeningBalanceDate(e.target.value)}
+            />
+          </Field>
+        </div>
+      </ConfirmDialog>
 
       <div className="space-y-4">
         <Card className="flex flex-wrap items-end gap-3 p-4">
@@ -143,7 +230,7 @@ export function CashForecastView() {
         {forecastQuery.isLoading ? (
           <Card className="h-44 animate-pulse" />
         ) : forecastQuery.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(forecastQuery.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => forecastQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(forecastQuery.error))}</InfoBanner>
         ) : forecast ? (
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -404,6 +491,12 @@ export function CashForecastView() {
                 </table>
               </div>
             </Card>
+
+            <CashForecastExtras
+              projectId={activeProjectId}
+              currency={currency}
+              canPlan={canPlan}
+            />
           </>
         ) : null}
       </div>

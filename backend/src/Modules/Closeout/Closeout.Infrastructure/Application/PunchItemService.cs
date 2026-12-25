@@ -20,6 +20,46 @@ internal sealed class PunchItemService(
     private static readonly HashSet<string> Severities = ["low", "medium", "high"];
     private static readonly HashSet<string> Phases = ["pre_handover", "dlp", "final_inspection"];
 
+    public async Task<Result<IReadOnlyList<PunchItemDto>>> ListAsync(
+        Guid projectId,
+        string? status = null,
+        string? phase = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!tenantContext.HasTenant || projectId == Guid.Empty)
+        {
+            return Result.Failure<IReadOnlyList<PunchItemDto>>(InputInvalid());
+        }
+
+        var access = await projects.EnsureAccessAsync(
+            projectId, false, CloseoutPermissions.View, cancellationToken).ConfigureAwait(false);
+        if (access.IsFailure)
+        {
+            return Result.Failure<IReadOnlyList<PunchItemDto>>(access.Error);
+        }
+
+        var query = db.PunchItems.AsNoTracking().Where(x => x.ProjectId == projectId);
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalizedStatus = status.Trim().ToLowerInvariant();
+            query = query.Where(x => x.Status == normalizedStatus);
+        }
+
+        if (!string.IsNullOrWhiteSpace(phase))
+        {
+            var normalizedPhase = phase.Trim().ToLowerInvariant();
+            query = query.Where(x => x.Phase == normalizedPhase);
+        }
+
+        var rows = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenBy(x => x.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return Result.Success<IReadOnlyList<PunchItemDto>>(rows.Select(ToDto).ToArray());
+    }
+
     public async Task<Result<PunchItemDto>> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var punch = await db.PunchItems.FirstOrDefaultAsync(x => x.Id == id, cancellationToken).ConfigureAwait(false);

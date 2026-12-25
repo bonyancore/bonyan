@@ -58,7 +58,7 @@ export function FinancialMetric({
       >
         {empty ? (
           <span className="flex flex-wrap items-baseline gap-2">
-            <span aria-hidden className="num text-ink-300">
+            <span aria-hidden className="num text-muted-foreground">
               —
             </span>
             <span className="text-caption font-normal text-muted-foreground">

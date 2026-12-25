@@ -9840,33 +9840,6 @@
     },
     "/api/v1/core/materials/{id}/approve": {
       "post": {
-    "/api/v1/core/fiscal-years/{id}": {
-      "delete": {
-        "tags": [
-          "Core Settings & Finance"
-        ],
-        "summary": "Delete an unused fiscal year",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-permission": "core.fiscal_calendar.manage"
-      }
-    },
-    "/api/v1/core/exchange-rates": {
-      "get": {
         "tags": [
           "Core Materials"
         ],
@@ -10020,32 +9993,6 @@
       }
     },
     "/api/v1/core/company-settings": {
-    "/api/v1/core/exchange-rates/{id}": {
-      "delete": {
-        "tags": [
-          "Core Settings & Finance"
-        ],
-        "summary": "Delete an exchange rate entry",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-permission": "core.exchange_rate.manage"
-      }
-    },
-    "/api/v1/core/holidays": {
       "get": {
         "tags": [
           "Core Settings & Finance"
@@ -10147,54 +10094,6 @@
       }
     },
     "/api/v1/core/tax-codes": {
-    "/api/v1/core/reference-usage": {
-      "get": {
-        "tags": [
-          "Core Settings & Finance"
-        ],
-        "summary": "Check cross-module reference usage for a Core entity",
-        "parameters": [
-          {
-            "name": "entityType",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "entityId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-permission": "core.project.view"
-      }
-    },
-    "/api/v1/core/lookups": {
-      "get": {
-        "tags": [
-          "Core Settings & Finance"
-        ],
-        "summary": "List lightweight Core lookup values for dropdowns",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-permission": "core.project.view"
-      }
-    },
-    "/api/v1/cost/budgets": {
       "get": {
         "tags": [
           "Core Settings & Finance"
@@ -10270,6 +10169,29 @@
           },
           "required": true
         },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.tax_code.manage"
+      },
+      "delete": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Delete an unused tax code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -10445,6 +10367,31 @@
         "x-permission": "core.fiscal_calendar.view"
       }
     },
+    "/api/v1/core/fiscal-years/{id}": {
+      "delete": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Delete an unused fiscal year",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.fiscal_calendar.manage"
+      }
+    },
     "/api/v1/core/exchange-rates": {
       "get": {
         "tags": [
@@ -10607,6 +10554,31 @@
         "x-permission": "core.exchange_rate.view"
       }
     },
+    "/api/v1/core/exchange-rates/{id}": {
+      "delete": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Delete an exchange rate entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.exchange_rate.manage"
+      }
+    },
     "/api/v1/core/holidays": {
       "get": {
         "tags": [
@@ -10717,6 +10689,53 @@
           }
         },
         "x-permission": "core.calendar.manage"
+      }
+    },
+    "/api/v1/core/reference-usage": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "Check cross-module reference usage for a Core entity",
+        "parameters": [
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.project.view"
+      }
+    },
+    "/api/v1/core/lookups": {
+      "get": {
+        "tags": [
+          "Core Settings & Finance"
+        ],
+        "summary": "List lightweight Core lookup values for dropdowns",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "core.project.view"
       }
     },
     "/api/v1/cost/budgets": {
@@ -11113,8 +11132,6 @@
         "summary": "Reopen a closed period with a reason",
         "description": "Reopens the latest closed period of the project. A reason is mandatory. Requires cost.period.reopen and If-Match.",
         "operationId": "ReopenCostPeriod",
-        "summary": "List receivable collection history",
-        "operationId": "GetReceivableHistory",
         "parameters": [
           {
             "name": "id",
@@ -12457,8 +12474,6 @@
     },
     "/api/v1/cash/cheques/{id}/deposit": {
       "post": {
-    "/api/v1/cash/planned-items/{id}": {
-      "get": {
         "tags": [
           "Cash Cheques"
         ],
@@ -13045,60 +13060,6 @@
         "x-permission": "cash.planned_item.manage"
       }
     },
-    "/api/v1/planning/projects/{projectId}/progress-curve": {
-      "get": {
-        "tags": [
-          "Planning Progress"
-        ],
-        "summary": "Daily planned, reported and verified progress curve",
-        "operationId": "GetProgressCurve",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ProgressCurvePointDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/planning/projects/{projectId}/settings": {
     "/api/v1/cash/planned-items/{id}": {
       "get": {
         "tags": [
@@ -14555,50 +14516,6 @@
     },
     "/api/v1/planning/site-requests/{id}/reject": {
       "post": {
-    "/api/v1/planning/projects/{projectId}/progress-curve": {
-      "get": {
-        "tags": [
-          "Planning Progress"
-        ],
-        "summary": "Daily planned, reported and verified progress curve",
-        "operationId": "GetProgressCurve",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-permission": "planning.progress.view"
-      }
-    },
-    "/api/v1/reporting/projects/{projectId}/dashboard": {
-      "get": {
         "tags": [
           "Planning Site Requests"
         ],
@@ -14700,6 +14617,31 @@
           }
         },
         "x-permission": "planning.site_request.create"
+      }
+    },
+    "/api/v1/planning/site-requests/{id}/complete": {
+      "post": {
+        "tags": [
+          "Planning Site Requests"
+        ],
+        "operationId": "CompleteSiteRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "planning.site_request.confirm"
       }
     },
     "/api/v1/planning/progress-entries": {
@@ -15062,6 +15004,48 @@
         "x-permission": "planning.schedule.manage"
       }
     },
+    "/api/v1/planning/projects/{projectId}/progress-curve": {
+      "get": {
+        "tags": [
+          "Planning Progress"
+        ],
+        "summary": "Daily planned, reported and verified progress curve",
+        "operationId": "GetProgressCurve",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "planning.progress.view"
+      }
+    },
     "/api/v1/reporting/projects/{projectId}/dashboard": {
       "get": {
         "tags": [
@@ -15388,7 +15372,6 @@
       }
     },
     "/api/v1/reporting/exceptions/{id}/snooze": {
-    "/api/v1/docs/documents/{id}/revisions": {
       "post": {
         "tags": [
           "Reporting"
@@ -15487,32 +15470,6 @@
       }
     },
     "/api/v1/reporting/projects/{projectId}/exception-rules": {
-    "/api/v1/docs/documents/{id}/void": {
-      "post": {
-        "tags": [
-          "Docs Documents"
-        ],
-        "operationId": "VoidDocument",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-permission": "docs.document.update"
-      }
-    },
-    "/api/v1/contracts": {
       "get": {
         "tags": [
           "Reporting"
@@ -15876,30 +15833,6 @@
         "x-permission": "docs.document.view"
       }
     },
-    "/api/v1/docs/documents/{id}/void": {
-      "post": {
-        "tags": [
-          "Docs Documents"
-        ],
-        "operationId": "VoidDocument",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/v1/docs/documents/{id}/revisions": {
       "post": {
         "tags": [
@@ -15977,6 +15910,31 @@
           }
         },
         "x-permission": "docs.document.record_decision"
+      }
+    },
+    "/api/v1/docs/documents/{id}/void": {
+      "post": {
+        "tags": [
+          "Docs Documents"
+        ],
+        "operationId": "VoidDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "docs.document.update"
       }
     },
     "/api/v1/contracts": {
@@ -18293,6 +18251,38 @@
         "x-permission": "contracts.guarantee.manage"
       }
     },
+    "/api/v1/variations": {
+      "get": {
+        "tags": [
+          "Variations"
+        ],
+        "summary": "List variation orders across accessible contracts",
+        "operationId": "ListVariations",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "filter[status]",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "contracts.variation.view"
+      }
+    },
     "/api/v1/variations/{id}": {
       "get": {
         "tags": [
@@ -18451,6 +18441,86 @@
         "x-permission": "contracts.variation.approve"
       }
     },
+    "/api/v1/closeout/punch-items": {
+      "get": {
+        "tags": [
+          "Closeout Punch Items"
+        ],
+        "summary": "List closeout punch items for a project",
+        "operationId": "ListPunchItems",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phase",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PunchItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "closeout.punch_item.view"
+      },
+      "post": {
+        "tags": [
+          "Closeout Punch Items"
+        ],
+        "summary": "Raise a closeout punch item",
+        "operationId": "RaisePunchItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RaisePunchItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchItemDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "closeout.punch_item.manage"
+      }
+    },
     "/api/v1/closeout/punch-items/{id}": {
       "get": {
         "tags": [
@@ -18482,38 +18552,6 @@
           }
         },
         "x-permission": "closeout.punch_item.view"
-      }
-    },
-    "/api/v1/closeout/punch-items": {
-      "post": {
-        "tags": [
-          "Closeout Punch Items"
-        ],
-        "summary": "Raise a closeout punch item",
-        "operationId": "RaisePunchItem",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RaisePunchItemRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PunchItemDto"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "closeout.punch_item.manage"
       }
     },
     "/api/v1/closeout/punch-items/{id}/close": {
@@ -18557,6 +18595,38 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PunchItemDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "closeout.punch_item.manage"
+      }
+    },
+    "/api/v1/closeout/handover-packages/complete": {
+      "post": {
+        "tags": [
+          "Closeout Handover Packages"
+        ],
+        "summary": "Complete a closeout handover package",
+        "operationId": "CompleteHandoverPackage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteHandoverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverPackageDto"
                 }
               }
             }
@@ -20245,6 +20315,53 @@
           "generatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CompleteHandoverRequest": {
+        "required": [
+          "projectId",
+          "contractId",
+          "handoverType",
+          "handoverCompletedOn",
+          "openCriticalCount",
+          "openCount"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "handoverType": {
+            "type": "string"
+          },
+          "handoverCompletedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "openCriticalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "openCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -24678,6 +24795,67 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "HandoverPackageDto": {
+        "required": [
+          "id",
+          "packageNo",
+          "projectId",
+          "contractId",
+          "handoverType",
+          "handoverCompletedOn",
+          "openCriticalCount",
+          "openCount",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packageNo": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "handoverType": {
+            "type": "string"
+          },
+          "handoverCompletedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "openCriticalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "openCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -30902,6 +31080,9 @@
     },
     {
       "name": "Closeout Punch Items"
+    },
+    {
+      "name": "Closeout Handover Packages"
     }
   ]
 }

@@ -230,7 +230,7 @@ export default function CompanyPortfolioView() {
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left">
+              <tr className="text-start">
                 <th className="p-2">{t("projectCode")}</th>
                 <th className="p-2">{t("projectName")}</th>
                 <th className="p-2">{t("client")}</th>

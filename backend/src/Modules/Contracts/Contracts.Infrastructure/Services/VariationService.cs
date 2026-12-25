@@ -20,6 +20,73 @@ public sealed class VariationService(
     IProjectVisibilityService projectVisibility,
     TimeProvider timeProvider) : IVariationService
 {
+    public async Task<Result<VariationOrderListResponse>> ListAllAsync(
+        Guid actorId,
+        Guid? projectId,
+        string? status,
+        bool includeAmounts,
+        CancellationToken ct = default)
+    {
+        if (!tenantContext.HasTenant)
+            return Result.Failure<VariationOrderListResponse>(TenantRequired());
+
+        var vis = await projectVisibility.GetVisibilityAsync(tenantContext.Current.Value, actorId, ct).ConfigureAwait(false);
+        if (projectId.HasValue && projectId.Value != Guid.Empty && !vis.CanAccess(projectId.Value))
+            return Result.Failure<VariationOrderListResponse>(ProjectDenied());
+
+        var contractsQuery = db.Contracts.AsNoTracking();
+        if (projectId.HasValue && projectId.Value != Guid.Empty)
+        {
+            contractsQuery = contractsQuery.Where(c => c.ProjectId == projectId.Value);
+        }
+
+        var contracts = await contractsQuery
+            .Select(c => new { c.Id, c.ProjectId })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        var allowedContractIds = contracts
+            .Where(c => vis.CanAccess(c.ProjectId))
+            .Select(c => c.Id)
+            .ToHashSet();
+
+        if (allowedContractIds.Count == 0)
+        {
+            return Result.Success(new VariationOrderListResponse([], includeAmounts ? 0m : null, includeAmounts ? 0m : null));
+        }
+
+        var query = db.VariationOrders.AsNoTracking().Where(v => allowedContractIds.Contains(v.ContractId));
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            VariationOrderStatus parsedStatus;
+            try
+            {
+                parsedStatus = VariationOrderEnumExtensions.ParseStatus(status);
+            }
+            catch (DomainRuleViolation ex)
+            {
+                return Result.Failure<VariationOrderListResponse>(Error.Validation(ex.Code, ex.Message));
+            }
+            query = query.Where(v => v.Status == parsedStatus);
+        }
+
+        var rows = await query
+            .OrderByDescending(v => v.CreatedAt)
+            .ThenBy(v => v.Id)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        var items = rows.Select(r => ToDto(r, includeAmounts)).ToArray();
+        decimal? pendingExposure = includeAmounts
+            ? rows.Where(r => r.Status == VariationOrderStatus.Submitted).Sum(r => r.EstimatedAmount)
+            : null;
+        decimal? approvedTotal = includeAmounts
+            ? rows.Where(r => r.Status == VariationOrderStatus.Approved).Sum(r => r.ApprovedAmount ?? 0m)
+            : null;
+
+        return Result.Success(new VariationOrderListResponse(items, pendingExposure, approvedTotal));
+    }
+
     public async Task<Result<VariationOrderListResponse>> ListAsync(
         Guid actorId,
         Guid contractId,

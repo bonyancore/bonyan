@@ -266,7 +266,7 @@ export function Board({
         {snooze && (
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-40 bg-ink-950/40" />
-            <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-card p-6 shadow-hover">
+            <Dialog.Content className="fixed start-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-card p-6 shadow-hover rtl:translate-x-1/2">
               <Dialog.Title className="text-h2 font-semibold">
                 {t("snooze.title")}
               </Dialog.Title>

@@ -41,8 +41,31 @@ export function normalizeUserProfile(raw: Partial<CurrentUser> | null | undefine
   };
 }
 
+export interface AcceptInvitationInput {
+  token: string;
+  password: string;
+  fullNameAr?: string | null;
+  fullNameEn?: string | null;
+  phone?: string | null;
+}
+
 export async function loginWithBff(input: LoginRequest): Promise<AuthTokenResponse> {
   const res = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(input),
+  });
+  const payload = await parseJsonResponse<AuthTokenResponse>(res);
+  return {
+    ...payload,
+    user: payload.user ? normalizeUserProfile(payload.user) : null,
+  };
+}
+
+export async function acceptInvitationWithBff(
+  input: AcceptInvitationInput,
+): Promise<AuthTokenResponse> {
+  const res = await fetch("/api/auth/invitations/accept", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(input),
@@ -116,7 +139,7 @@ export async function logoutWithBff(
 
 export async function fetchCurrentUser(): Promise<CurrentUser> {
   const res = await openapiRequest("/api/v1/platform/auth/me", "get");
-  const raw = res.data as unknown as Partial<CurrentUser> | undefined;
+  const raw = res.data as Partial<CurrentUser> | undefined;
   return normalizeUserProfile(raw);
 }
 
@@ -126,7 +149,7 @@ export async function fetchMyPermissions(
   const res = await openapiRequest("/api/v1/platform/me/permissions", "get", {
     query: projectId ? { projectId } : undefined,
   });
-  const raw = res.data as unknown as Partial<MePermissionsResponse> | undefined;
+  const raw = res.data as Partial<MePermissionsResponse> | undefined;
   return {
     userId: raw?.userId ?? "",
     tenantId: raw?.tenantId ?? "",

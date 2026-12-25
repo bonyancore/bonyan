@@ -1,9 +1,24 @@
 import { expect, test } from "@playwright/test";
+import {
+  PROJECT,
+  PROJECT_ID,
+  installActiveProject,
+  makeUser,
+  mockApi,
+  mockSession,
+  signIn,
+} from "./phase-9-helpers";
 
 test.describe("Notifications and RBAC", () => {
   test("notifications paginate, mark read, and roll back preference save on error", async ({
     page,
   }) => {
+    const user = makeUser(["core.project.view"]);
+    await mockSession(page, { user });
+    await mockApi(page, { user, projects: [PROJECT] });
+    await installActiveProject(page, PROJECT_ID);
+    await signIn(page, user.email);
+
     await page.route("**/api/v1/platform/notifications/inbox**", async (route) => {
       await route.fulfill({
         status: 200,
@@ -13,6 +28,8 @@ test.describe("Notifications and RBAC", () => {
             {
               id: "n-1",
               category: "approval",
+              title: "New approval request",
+              body: "Please review",
               titleAr: "طلب اعتماد جديد",
               titleEn: "New approval request",
               bodyAr: "يرجى المراجعة",
@@ -44,6 +61,7 @@ test.describe("Notifications and RBAC", () => {
 
     await page.goto("/en/system/notifications");
     await expect(page).toHaveURL(/\/en\/system\/notifications/);
+    await expect(page.getByText("New approval request").first()).toBeVisible();
   });
 
   test("shows forbidden state when user lacks permission", async ({ page }) => {

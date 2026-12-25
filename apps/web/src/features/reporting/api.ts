@@ -60,7 +60,7 @@ export async function listReportingExceptions(
     query: params,
     signal,
   });
-  return (res.data as unknown as ReportingException[]) ?? [];
+  return (res.data as ReportingException[]) ?? [];
 }
 
 export async function acknowledgeReportingException(
@@ -71,7 +71,7 @@ export async function acknowledgeReportingException(
     pathParams: { id },
     ifMatch: String(rowVersion),
   });
-  return res.data as unknown as ReportingException;
+  return res.data as ReportingException;
 }
 
 export async function dismissReportingException(
@@ -84,7 +84,7 @@ export async function dismissReportingException(
     ifMatch: String(rowVersion),
     body: { reason: reason ?? null },
   });
-  return res.data as unknown as ReportingException;
+  return res.data as ReportingException;
 }
 
 export async function snoozeReportingException(
@@ -98,7 +98,7 @@ export async function snoozeReportingException(
     ifMatch: String(rowVersion),
     body: { until, reason: reason ?? null },
   });
-  return res.data as unknown as ReportingException;
+  return res.data as ReportingException;
 }
 
 export interface ProjectDashboard {
@@ -163,7 +163,7 @@ export async function getProjectDashboard(projectId: string, signal?: AbortSigna
     pathParams: { projectId },
     signal,
   });
-  return res.data as unknown as ProjectDashboard;
+  return res.data as ProjectDashboard;
 }
 
 export async function getTradeScorecard(projectId: string, signal?: AbortSignal): Promise<TradeScorecardRow[]> {
@@ -171,7 +171,7 @@ export async function getTradeScorecard(projectId: string, signal?: AbortSignal)
     pathParams: { projectId },
     signal,
   });
-  return (res.data as unknown as TradeScorecardRow[]) ?? [];
+  return (res.data as TradeScorecardRow[]) ?? [];
 }
 
 export interface ReportingExceptionSummary {
@@ -200,7 +200,7 @@ export async function getCompanyPortfolio(
     query: params,
     signal,
   });
-  return res.data as unknown as CompanyPortfolio;
+  return res.data as CompanyPortfolio;
 }
 
 export async function getReportingExceptionSummary(
@@ -211,7 +211,7 @@ export async function getReportingExceptionSummary(
     query: params,
     signal,
   });
-  return (res.data as unknown as ReportingExceptionSummary[]) ?? [];
+  return (res.data as ReportingExceptionSummary[]) ?? [];
 }
 
 export async function getReportingException(id: string, signal?: AbortSignal): Promise<ReportingException> {
@@ -219,7 +219,7 @@ export async function getReportingException(id: string, signal?: AbortSignal): P
     pathParams: { id },
     signal,
   });
-  return res.data as unknown as ReportingException;
+  return res.data as ReportingException;
 }
 
 export async function getTradeScorecardRow(projectId: string, workPackageId: string, signal?: AbortSignal): Promise<TradeScorecardRow> {
@@ -227,7 +227,7 @@ export async function getTradeScorecardRow(projectId: string, workPackageId: str
     pathParams: { projectId, workPackageId },
     signal,
   });
-  return res.data as unknown as TradeScorecardRow;
+  return res.data as TradeScorecardRow;
 }
 
 export interface ProjectExceptionRule {
@@ -255,7 +255,7 @@ export async function getProjectExceptionRules(projectId: string, signal?: Abort
     pathParams: { projectId },
     signal,
   });
-  return (res.data as unknown as ProjectExceptionRule[]) ?? [];
+  return (res.data as ProjectExceptionRule[]) ?? [];
 }
 
 export async function updateProjectExceptionRules(
@@ -268,5 +268,5 @@ export async function updateProjectExceptionRules(
     body: { rules },
     signal,
   });
-  return (res.data as unknown as ProjectExceptionRule[]) ?? [];
+  return (res.data as ProjectExceptionRule[]) ?? [];
 }

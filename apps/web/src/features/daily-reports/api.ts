@@ -41,7 +41,7 @@ export async function editDailyReport(
   body: { weather: string | null; manpowerTotal: number; workStopped: boolean; summaryNote: string | null },
   ifMatch: string,
 ): Promise<DailyReport> {
-  const res = await openapiRequest("/api/v1/planning/daily-reports/{id}", "put", {
+  const res = await openapiRequest("/api/v1/planning/daily-reports/{id}", "patch", {
     pathParams: { id },
     body,
     ifMatch,

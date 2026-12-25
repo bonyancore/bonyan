@@ -5,6 +5,13 @@ namespace Construction.Contracts.Core.Application;
 
 public interface IVariationService
 {
+    Task<Result<VariationOrderListResponse>> ListAllAsync(
+        Guid actorId,
+        Guid? projectId,
+        string? status,
+        bool includeAmounts,
+        CancellationToken ct = default);
+
     Task<Result<VariationOrderListResponse>> ListAsync(
         Guid actorId,
         Guid contractId,

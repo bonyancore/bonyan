@@ -76,7 +76,7 @@ export interface UserRoleAssignmentDto {
 
 export async function fetchRoles(signal?: AbortSignal): Promise<RoleSummary[]> {
   const res = await openapiRequest("/api/v1/platform/roles", "get", { signal });
-  const raw = res.data as unknown as RoleSummary[] | { items?: RoleSummary[] } | undefined;
+  const raw = res.data as RoleSummary[] | { items?: RoleSummary[] } | undefined;
   if (Array.isArray(raw)) return raw;
   return Array.isArray(raw?.items) ? raw.items : [];
 }
@@ -98,13 +98,25 @@ export async function fetchPermissionsCatalogue(
   const res = await openapiRequest("/api/v1/platform/permissions", "get", {
     signal,
   });
-  const raw = res.data as unknown as PermissionItem[] | { items?: PermissionItem[] } | undefined;
+  const raw = res.data as PermissionItem[] | { items?: PermissionItem[] } | undefined;
   if (Array.isArray(raw)) return raw;
   return Array.isArray(raw?.items) ? raw.items : [];
 }
 
 export async function createRole(body: CreateRoleRequest): Promise<RoleSummary> {
   const res = await openapiRequest("/api/v1/platform/roles", "post", {
+    body,
+    idempotent: true,
+  });
+  return res.data as unknown as RoleSummary;
+}
+
+export async function updateRole(
+  id: string,
+  body: UpdateRoleRequest,
+): Promise<RoleSummary> {
+  const res = await openapiRequest("/api/v1/platform/roles/{id}", "patch", {
+    pathParams: { id },
     body,
     idempotent: true,
   });

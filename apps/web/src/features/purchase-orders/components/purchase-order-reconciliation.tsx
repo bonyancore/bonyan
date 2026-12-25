@@ -25,6 +25,7 @@ import { currentVersion } from "../model";
 export function PurchaseOrderReconciliation({ orderId }: { orderId: string }) {
   const t = useTranslations("purchaseOrders");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const nav = useTranslations("nav");
   const locale = useLocale();
   const router = useRouter();
@@ -150,7 +151,7 @@ export function PurchaseOrderReconciliation({ orderId }: { orderId: string }) {
     return (
       <>
         <ProcurementNav />
-        <InfoBanner tone="danger">{tErrors(resolveErrorKey(poQuery.error))}</InfoBanner>
+        <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => poQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(poQuery.error))}</InfoBanner>
       </>
     );
   }

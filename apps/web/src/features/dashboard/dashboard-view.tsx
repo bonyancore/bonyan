@@ -30,8 +30,12 @@ import {
 } from "@/features/reporting/queries";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatDateValue } from "@/lib/format";
+import dynamic from "next/dynamic";
 import { Link } from "@/i18n/navigation";
-import { CashFlowChart } from "./cash-flow-chart";
+const CashFlowChart = dynamic(() => import("./cash-flow-chart").then((m) => m.CashFlowChart), {
+  ssr: false,
+  loading: () => <div className="h-48 animate-pulse rounded bg-sand-200" />,
+});
 import { PackageProgress } from "./package-progress";
 import {
   attentionPackages,
@@ -63,7 +67,7 @@ export default function HomePage() {
   const tErrors = useTranslations("errors");
   const format = useFormatter();
   const locale = useLocale();
-  const { activeProject, activeProjectId } = useActiveProject();
+  const { activeProject, activeProjectId, projects = [] } = useActiveProject();
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
   const canProjectView = useCan("core.project.view");
   const canCostBudgetView = useCan(PERMISSIONS.COST_BUDGET_VIEW);
@@ -295,6 +299,123 @@ export default function HomePage() {
           { label: activeProject?.nameEn ?? activeProject?.nameAr ?? t("title") },
         ]}
       />
+
+      {(() => {
+        const focusItems: Array<{
+          key: string;
+          title: string;
+          subtitle: string;
+          cta: string;
+          href: string;
+        }> = [];
+        if (approvalsOpen && approvalsOpen > 0 && canAccessDestination("/system/approvals")) {
+          focusItems.push({
+            key: "approvals",
+            title: t("calm.approvalsTitle", { count: approvalsOpen }),
+            subtitle: t("attention.overdue", { count: approvalsOverdue }),
+            cta: t("calm.reviewAndApprove"),
+            href: "/system/approvals",
+          });
+        }
+        if (totalExceptions && totalExceptions > 0 && canAccessDestination("/reporting/exceptions")) {
+          focusItems.push({
+            key: "exceptions",
+            title: t("calm.exceptionsTitle", { count: totalExceptions }),
+            subtitle: t("attention.exceptionsCount", { count: totalExceptions }),
+            cta: t("calm.openExceptions"),
+            href: "/reporting/exceptions",
+          });
+        }
+        if ((data.tradesLate > 0 || data.tradesAtRisk > 0) && canAccessDestination(`/projects/${activeProjectId}/work-packages`)) {
+          focusItems.push({
+            key: "trades",
+            title: t("calm.tradesTitle", { count: data.tradesLate + data.tradesAtRisk }),
+            subtitle: `${t("strip.tradesLate")}: ${data.tradesLate} · ${t("strip.tradesAtRisk")}: ${data.tradesAtRisk}`,
+            cta: t("calm.openTrades"),
+            href: `/projects/${activeProjectId}/work-packages`,
+          });
+        }
+        const projectList = projects.length > 0 ? projects.slice(0, 3) : activeProject ? [activeProject] : [];
+
+        return (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+            <Card className="p-5 pb-2" aria-label={t("calm.needsYouTitle")}>
+              <div className="mb-2 flex items-center gap-2.5">
+                <h2 className="text-h2 font-semibold text-foreground">{t("calm.needsYouTitle")}</h2>
+                <span className="num rounded-sm bg-sand-200 px-2 py-0.5 text-xs font-semibold text-ink-700">
+                  {focusItems.length}
+                </span>
+                <span className="ms-auto hidden text-caption text-muted-foreground sm:inline">
+                  {t("calm.needsYouSubtitle")}
+                </span>
+              </div>
+              {focusItems.length === 0 ? (
+                <p className="border-t py-4 text-caption text-muted-foreground">{t("calm.allClear")}</p>
+              ) : (
+                <div>
+                  {focusItems.map((item, idx) => (
+                    <div
+                      key={item.key}
+                      className={`grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 py-3.5 ${
+                        idx === 0 ? "border-t-2 border-ink-900" : "border-t border-border"
+                      }`}
+                    >
+                      <span
+                        className={`num text-2xl font-semibold leading-none ${
+                          idx === 0 ? "text-primary" : "text-ink-600"
+                        }`}
+                      >
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-ui font-semibold text-foreground">{item.title}</p>
+                        <p className="truncate text-caption text-ink-700">{item.subtitle}</p>
+                      </div>
+                      <Link
+                        href={item.href}
+                        className={`inline-flex h-9 items-center rounded-md px-3.5 text-caption font-semibold whitespace-nowrap transition-colors ${
+                          idx === 0
+                            ? "bg-primary text-primary-foreground hover:bg-steel-900"
+                            : "border border-primary text-primary hover:bg-accent"
+                        }`}
+                      >
+                        {item.cta}
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card className="p-5" aria-label={t("calm.myProjectsTitle")}>
+              <div className="mb-2 flex items-center gap-2.5">
+                <h2 className="text-h2 font-semibold text-foreground">{t("calm.myProjectsTitle")}</h2>
+                {canAccessDestination("/projects") ? (
+                  <Link href="/projects" className="ms-auto text-caption font-semibold text-primary hover:underline">
+                    {t("calm.viewAll")}
+                  </Link>
+                ) : null}
+              </div>
+              <div className="divide-y">
+                {projectList.map((proj) => (
+                  <Link
+                    key={proj.id}
+                    href={`/projects/${proj.id}`}
+                    className="flex items-center gap-3 py-3 transition-colors hover:bg-hover"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-ui font-semibold text-foreground">
+                        {locale === "ar" ? proj.nameAr : (proj.nameEn ?? proj.nameAr)}
+                      </p>
+                      <p className="num text-caption text-ink-600">{proj.code ?? ""}</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          </div>
+        );
+      })()}
 
       {/* Command strip: project identity, progress against plan, and trade health. */}
       <section

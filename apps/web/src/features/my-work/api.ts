@@ -11,7 +11,7 @@ export interface MyWorkResponse {
 
 export async function getMyWork(signal?: AbortSignal): Promise<MyWorkResponse> {
   const res = await apiRequest<MyWorkResponse>("/api/v1/platform/my-work", { signal });
-  const raw = res.data as unknown as Partial<MyWorkResponse> | undefined;
+  const raw = res.data as Partial<MyWorkResponse> | undefined;
   return {
     approvals: Array.isArray(raw?.approvals) ? raw.approvals : [],
     exceptions: Array.isArray(raw?.exceptions) ? raw.exceptions : [],

@@ -6,6 +6,7 @@ import { Download, FileText, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
@@ -24,11 +25,13 @@ import {
   useDocuments,
   useRecordDocumentDecision,
   useRegisterDocument,
+  useVoidDocument,
 } from "../queries";
 
 export function DocumentsView() {
   const t = useTranslations("documents");
   const tErrors = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const { user } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -59,6 +62,7 @@ export function DocumentsView() {
   const [newRevFileId, setNewRevFileId] = useState("");
   const [decisionCode, setDecisionCode] = useState("approved");
   const [decisionNote, setDecisionNote] = useState("");
+  const [voidOpen, setVoidOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const listQuery = useDocuments(activeProjectId ?? undefined, statusFilter || undefined);
@@ -66,6 +70,7 @@ export function DocumentsView() {
   const registerMutation = useRegisterDocument(activeProjectId ?? undefined);
   const revisionMutation = useAddDocumentRevision(activeProjectId ?? undefined);
   const decisionMutation = useRecordDocumentDecision(activeProjectId ?? undefined);
+  const voidMutation = useVoidDocument(activeProjectId ?? undefined);
 
   const items = useMemo(() => {
     const raw = listQuery.data ?? [];
@@ -275,7 +280,7 @@ export function DocumentsView() {
         {listQuery.isLoading ? (
           <Card className="h-44 animate-pulse" />
         ) : listQuery.isError ? (
-          <InfoBanner tone="danger">{tErrors(resolveErrorKey(listQuery.error))}</InfoBanner>
+          <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => listQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(listQuery.error))}</InfoBanner>
         ) : items.length === 0 ? (
           <EmptyState icon={<FileText className="h-6 w-6" />} title={t("emptyTitle")} />
         ) : (
@@ -321,12 +326,43 @@ export function DocumentsView() {
               ) : detailQuery.isLoading ? (
                 <Card className="h-32 animate-pulse" />
               ) : detailQuery.isError ? (
-                <InfoBanner tone="danger">{tErrors(resolveErrorKey(detailQuery.error))}</InfoBanner>
+                <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => detailQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(detailQuery.error))}</InfoBanner>
               ) : detail ? (
                 <>
-                  <Overline>
-                    {locale === "ar" ? detail.titleAr : detail.titleEn || detail.titleAr}
-                  </Overline>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Overline>
+                      {locale === "ar" ? detail.titleAr : detail.titleEn || detail.titleAr}
+                    </Overline>
+                    {canUpdate && detail.status.toLowerCase() !== "voided" ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={voidMutation.isPending}
+                        onClick={() => setVoidOpen(true)}
+                      >
+                        {t("voidAction")}
+                      </Button>
+                    ) : null}
+                  </div>
+                  <ConfirmDialog
+                    open={voidOpen}
+                    onOpenChange={setVoidOpen}
+                    title={t("voidConfirmTitle")}
+                    description={t("voidConfirmBody")}
+                    confirmLabel={t("voidAction")}
+                    cancelLabel={tCommon("cancel")}
+                    tone="danger"
+                    loading={voidMutation.isPending}
+                    onConfirm={async () => {
+                      try {
+                        await voidMutation.mutateAsync(detail.id);
+                        setVoidOpen(false);
+                        setActionError(null);
+                      } catch (err) {
+                        setActionError(tErrors(resolveErrorKey(err)));
+                      }
+                    }}
+                  />
                   <div className="grid grid-cols-2 gap-2 text-ui">
                     <span className="text-muted-foreground">{t("documentType")}</span>
                     <span>{detail.documentTypeCode}</span>

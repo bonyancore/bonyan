@@ -10,11 +10,11 @@ import { useActiveProject } from "@/features/projects/active-project";
 import type { Locale } from "@/i18n/locales";
 import { cn } from "@/lib/utils";
 import { OnlineStatus } from "./online-status";
-import { SearchBox } from "./search-box";
+import { CommandMenu } from "./command-menu";
 import { useAuth } from "@/features/auth/auth-provider";
 import { getUserDisplayName } from "@/features/auth/store";
 
-const segment = "flex flex-col justify-center border-e px-3 py-1.5 sm:px-5";
+const segment = "flex flex-col justify-center border-e px-3 py-1.5 sm:px-4";
 const label = "text-micro font-medium text-ink-600";
 const value = "text-sm font-semibold";
 
@@ -56,7 +56,7 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
 
   return (
     <header className="flex min-h-14 items-stretch border-b bg-card">
-      <div className={cn(segment, "relative min-w-0 flex-1 items-start text-start transition-colors hover:bg-accent lg:flex-none")}>
+      <div className={cn(segment, "relative min-w-0 flex-1 items-start text-start sm:max-w-52 sm:flex-none lg:max-w-72")}>
         <span className={label}>{t("project")}</span>
         {projects.length > 1 ? (
           <div className="relative flex items-center gap-1">
@@ -66,7 +66,7 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
               onChange={(e) => setActiveProjectId(e.target.value)}
               className={cn(
                 value,
-                "cursor-pointer appearance-none bg-transparent pe-5 outline-none",
+                "max-w-full cursor-pointer appearance-none truncate bg-transparent pe-5 outline-none",
               )}
             >
               {projects.map((p) => (
@@ -82,26 +82,29 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
             />
           </div>
         ) : (
-          <span className={cn(value, "flex items-center gap-1")}>{activeName}</span>
+          <span className={cn(value, "flex min-w-0 items-center gap-1 truncate")}>{activeName}</span>
         )}
       </div>
-      <SearchBox className={cn(segment, "hidden sm:flex")} />
-      <span className="flex-1" />
-      <div className={cn(segment, "hidden lg:flex")}>
+      <CommandMenu
+        className={cn(
+          "hidden min-w-0 flex-1 items-center border-e px-3 py-1.5 transition-colors hover:bg-hover sm:flex sm:px-4",
+        )}
+      />
+      <div className={cn(segment, "hidden shrink-0 lg:flex")}>
         <span className={label}>{t("code")}</span>
         <span className={cn(value, "num")}>{activeProject?.code ?? "—"}</span>
       </div>
-      <div className={cn(segment, "hidden sm:flex")}>
+      <div className={cn(segment, "hidden shrink-0 lg:flex")}>
         <span className={label}>{t("date")}</span>
         {dateSlot}
       </div>
-      <div className={cn(segment, "hidden xl:flex")}>
+      <div className={cn(segment, "hidden shrink-0 xl:flex")}>
         <OnlineStatus />
       </div>
-      <div className="flex items-center gap-2 px-3">
+      <div className="flex shrink-0 items-center border-e px-3">
         <NotificationBell />
       </div>
-      <div ref={profileRef} className="relative flex items-center px-3">
+      <div ref={profileRef} className="relative flex shrink-0 items-center border-e px-2">
         <button
           type="button"
           aria-haspopup="menu"
@@ -110,7 +113,7 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
           className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-hover"
         >
           <User size={16} aria-hidden />
-          <span className="hidden sm:inline">{displayName || user?.email}</span>
+          <span className="hidden max-w-40 truncate lg:inline">{displayName || user?.email}</span>
           <ChevronDown size={14} aria-hidden />
         </button>
         {profileOpen ? (
@@ -133,7 +136,7 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
           </div>
         ) : null}
       </div>
-      <div className="flex items-center px-3 sm:px-5">
+      <div className="flex shrink-0 items-center px-3">
         <LocaleSwitcher />
       </div>
     </header>

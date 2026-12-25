@@ -2,9 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Field, Input, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Button } from "@/components/ui/button";
 import { tenantQueryKey } from "@/features/tenancy";
@@ -12,7 +14,15 @@ import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { useMemo, useState } from "react";
-import { getSupplierInvoice, type SupplierInvoiceDetail } from "./api";
+import {
+  acceptSupplierInvoiceVariance,
+  createSupplierInvoiceCreditNote,
+  createSupplierInvoiceDebitNote,
+  getSupplierInvoice,
+  getSupplierInvoiceMatchResult,
+  resolveSupplierInvoiceDispute,
+  type SupplierInvoiceDetail,
+} from "./api";
 import { getPurchaseOrder } from "@/features/purchase-orders/api";
 import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
 import { listGoodsReceipts } from "@/features/goods-receipts/api";
@@ -26,13 +36,85 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
   const canView = useCan(PERMISSIONS.SUPPLIER_INVOICE_VIEW);
   const canEdit = useCan(PERMISSIONS.SUPPLIER_INVOICE_CREATE);
+  const canAcceptVariance = useCan(PERMISSIONS.SUPPLIER_INVOICE_ACCEPT_VARIANCE);
+  const canResolveDispute = useCan(PERMISSIONS.SUPPLIER_INVOICE_RESOLVE_DISPUTE);
   const [editing, setEditing] = useState(false);
+  const [varianceOpen, setVarianceOpen] = useState(false);
+  const [varianceNote, setVarianceNote] = useState("");
+  const [resolveOpen, setResolveOpen] = useState(false);
+  const [resolutionNote, setResolutionNote] = useState("");
+  const [adjustmentKind, setAdjustmentKind] = useState<"credit" | "debit" | null>(null);
+  const [adjustmentNo, setAdjustmentNo] = useState("");
+  const [adjustmentComment, setAdjustmentComment] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: tenantQueryKey(tenantId, "supplier-invoice", id),
     queryFn: ({ signal }) => getSupplierInvoice(id, signal),
     enabled: Boolean(tenantId && id && canView),
     staleTime: 30 * 1000,
+  });
+
+  const matchResultQuery = useQuery({
+    queryKey: tenantQueryKey(tenantId, "supplier-invoice-match-result", id),
+    queryFn: ({ signal }) => getSupplierInvoiceMatchResult(id, signal),
+    enabled: Boolean(tenantId && id && canView),
+    staleTime: 30 * 1000,
+  });
+
+  const acceptVarianceMutation = useMutation({
+    mutationFn: () => acceptSupplierInvoiceVariance(id, varianceNote.trim()),
+    onSuccess: () => {
+      setVarianceOpen(false);
+      setVarianceNote("");
+      setActionError(null);
+      void refetch();
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const resolveDisputeMutation = useMutation({
+    mutationFn: () => resolveSupplierInvoiceDispute(id, resolutionNote.trim()),
+    onSuccess: () => {
+      setResolveOpen(false);
+      setResolutionNote("");
+      setActionError(null);
+      void refetch();
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const adjustmentMutation = useMutation({
+    mutationFn: () => {
+      if (!data || !adjustmentKind) throw new Error("Missing invoice");
+      const payload = {
+        supplierInvoiceNumber: adjustmentNo.trim(),
+        invoiceDate: new Date().toISOString().slice(0, 10),
+        comment: adjustmentComment.trim() || null,
+        withholdingRatePct: 0,
+        stampAmount: 0,
+        lines: data.lines.map((l) => ({
+          purchaseOrderLineId: l.purchaseOrderLineId,
+          purchaseOrderLineNo: l.purchaseOrderLineNo,
+          description: l.description,
+          quantity: l.quantity,
+          unitCode: l.unitCode,
+          unitPrice: l.unitPrice,
+          taxRatePct: l.taxRatePct,
+        })),
+      };
+      return adjustmentKind === "credit"
+        ? createSupplierInvoiceCreditNote(id, payload)
+        : createSupplierInvoiceDebitNote(id, payload);
+    },
+    onSuccess: () => {
+      setAdjustmentKind(null);
+      setAdjustmentNo("");
+      setAdjustmentComment("");
+      setActionError(null);
+      void refetch();
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
   const grListQuery = useQuery({
@@ -185,19 +267,65 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
             {t("viewApproval")}
           </Link>
         ) : null}
-        {canEdit && (data.status === "draft" || data.status === "match_exception") ? (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            {tCommon("edit")}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2 pt-2">
+          {canEdit && (data.status === "draft" || data.status === "match_exception") ? (
+            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+              {tCommon("edit")}
+            </Button>
+          ) : null}
+          {canAcceptVariance && data.status === "match_exception" ? (
+            <Button size="sm" variant="outline" onClick={() => setVarianceOpen(true)}>
+              {t("acceptVariance")}
+            </Button>
+          ) : null}
+          {canResolveDispute && data.status === "disputed" ? (
+            <Button size="sm" variant="outline" onClick={() => setResolveOpen(true)}>
+              {t("resolveDispute")}
+            </Button>
+          ) : null}
+          {canEdit && (data.status === "posted" || data.status === "approved") ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setAdjustmentNo("");
+                  setAdjustmentComment("");
+                  setAdjustmentKind("credit");
+                }}
+              >
+                {t("creditNote")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setAdjustmentNo("");
+                  setAdjustmentComment("");
+                  setAdjustmentKind("debit");
+                }}
+              >
+                {t("debitNote")}
+              </Button>
+            </>
+          ) : null}
+        </div>
+        {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
       </Card>
       <Card className="p-4">
-        <p className="mb-2 text-ui font-medium">{t("lines")}</p>
-        {data.lines.length === 0 ? (
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-ui font-medium">{t("lines")}</p>
+          {matchResultQuery.data ? (
+            <span className="num text-caption text-muted-foreground">
+              {matchResultQuery.data.length}
+            </span>
+          ) : null}
+        </div>
+        {(matchResultQuery.data?.length ? matchResultQuery.data : data.lines).length === 0 ? (
           <EmptyState title={t("noData")} />
         ) : (
           <div className="space-y-2">
-            {data.lines.map((l) => {
+            {(matchResultQuery.data?.length ? matchResultQuery.data : data.lines).map((l) => {
               const matched = l.matchResult === "matched" || l.matchResult === "auto_matched";
               const varianceTone =
                 l.amountVariance === 0
@@ -265,6 +393,65 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
           </div>
         </Card>
       ) : null}
+
+      <ConfirmDialog
+        open={varianceOpen}
+        onOpenChange={setVarianceOpen}
+        title={t("acceptVarianceTitle")}
+        confirmLabel={t("acceptVariance")}
+        cancelLabel={tCommon("cancel")}
+        loading={acceptVarianceMutation.isPending}
+        disabled={!varianceNote.trim()}
+        onConfirm={() => acceptVarianceMutation.mutate()}
+      >
+        <Field id="variance-note" label={t("reviewNote")} required>
+          <Textarea id="variance-note" value={varianceNote} onChange={(e) => setVarianceNote(e.target.value)} />
+        </Field>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={resolveOpen}
+        onOpenChange={setResolveOpen}
+        title={t("resolveDisputeTitle")}
+        confirmLabel={t("resolveDispute")}
+        cancelLabel={tCommon("cancel")}
+        loading={resolveDisputeMutation.isPending}
+        disabled={!resolutionNote.trim()}
+        onConfirm={() => resolveDisputeMutation.mutate()}
+      >
+        <Field id="resolution-note" label={t("resolutionNote")} required>
+          <Textarea id="resolution-note" value={resolutionNote} onChange={(e) => setResolutionNote(e.target.value)} />
+        </Field>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(adjustmentKind)}
+        onOpenChange={(open) => !open && setAdjustmentKind(null)}
+        title={adjustmentKind === "credit" ? t("creditNoteTitle") : t("debitNoteTitle")}
+        confirmLabel={adjustmentKind === "credit" ? t("creditNote") : t("debitNote")}
+        cancelLabel={tCommon("cancel")}
+        loading={adjustmentMutation.isPending}
+        disabled={!adjustmentNo.trim()}
+        onConfirm={() => adjustmentMutation.mutate()}
+      >
+        <div className="space-y-3">
+          <Field id="adj-number" label={t("adjustmentNumber")} required>
+            <Input
+              id="adj-number"
+              dir="ltr"
+              value={adjustmentNo}
+              onChange={(e) => setAdjustmentNo(e.target.value)}
+            />
+          </Field>
+          <Field id="adj-comment" label={t("reviewNote")}>
+            <Textarea
+              id="adj-comment"
+              value={adjustmentComment}
+              onChange={(e) => setAdjustmentComment(e.target.value)}
+            />
+          </Field>
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }
