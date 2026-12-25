@@ -1,4 +1,5 @@
 using Construction.Kernel.Tenancy;
+using Construction.Kernel.Users;
 using Construction.Platform.Infrastructure.Jobs.Outbox;
 using Construction.Platform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,7 @@ public sealed class OutboxDispatcherHostedService(
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var tenantSetter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
+                var userContextSetter = scope.ServiceProvider.GetRequiredService<IUserContextSetter>();
                 var repo = scope.ServiceProvider.GetService<IOutboxRepository>();
                 var registry = scope.ServiceProvider.GetService<IOutboxConsumerRegistry>();
 
@@ -50,7 +52,8 @@ public sealed class OutboxDispatcherHostedService(
                     repo,
                     tenantSetter,
                     handler,
-                    workerId: Environment.MachineName);
+                    workerId: Environment.MachineName,
+                    userContextSetter: userContextSetter);
 
                 await dispatcher.ProcessBatchAsync(cancellationToken: stoppingToken).ConfigureAwait(false);
             }
