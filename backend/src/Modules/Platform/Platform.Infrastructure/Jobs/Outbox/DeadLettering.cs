@@ -16,6 +16,7 @@ public static class DeadLettering
             Npgsql.NpgsqlException => "database",
             System.Net.Http.HttpRequestException or TimeoutException => "network",
             System.Text.Json.JsonException => "serialization",
+            UnknownOutboxEventTypeException => "unregistered",
             _ => "application"
         };
 

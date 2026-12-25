@@ -50,11 +50,14 @@ public sealed class CompositeOutboxConsumerRegistry : IOutboxConsumerRegistry
             if (_logger.IsEnabled(LogLevel.Warning))
             {
                 _logger.LogWarning(
-                    "Outbox event type '{EventType}' (MessageId: {MessageId}) has no registered payload type. Skipping delivery.",
+                    "Outbox event type '{EventType}' (MessageId: {MessageId}) has no registered payload type. Dead-lettering.",
                     message.Type,
                     message.Id);
             }
-            return;
+            throw new UnknownOutboxEventTypeException(
+                message.Type,
+                message.Id,
+                $"Outbox event type '{message.Type}' (MessageId: {message.Id}) has no registered payload type.");
         }
 
         object? payload;
@@ -80,11 +83,14 @@ public sealed class CompositeOutboxConsumerRegistry : IOutboxConsumerRegistry
             if (_logger.IsEnabled(LogLevel.Warning))
             {
                 _logger.LogWarning(
-                    "Deserialized payload for event type '{EventType}' (MessageId: {MessageId}) was null. Skipping delivery.",
+                    "Deserialized payload for event type '{EventType}' (MessageId: {MessageId}) was null. Dead-lettering.",
                     message.Type,
                     message.Id);
             }
-            return;
+            throw new UnknownOutboxEventTypeException(
+                message.Type,
+                message.Id,
+                $"Deserialized payload for outbox event type '{message.Type}' (MessageId: {message.Id}) was null.");
         }
 
         // Invoke generic dispatcher method via reflection
