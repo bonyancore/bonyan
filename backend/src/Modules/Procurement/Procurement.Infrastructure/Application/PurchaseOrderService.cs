@@ -188,14 +188,15 @@ internal sealed class PurchaseOrderService(
             return Result.Failure<PurchaseOrderDetails>(validation);
         }
 
+        var version = ToVersionInput(request);
         return await MutateAsync(
             actorId,
             purchaseOrderId,
             expectedVersion,
-            order =>
+            async order =>
             {
-                order.ReplaceDraftVersion(ToVersionInput(request), actorId, clock.UtcNow);
-                return Task.CompletedTask;
+                await EnsureVersionWithinRequestAsync(order, version, cancellationToken).ConfigureAwait(false);
+                order.ReplaceDraftVersion(version, actorId, clock.UtcNow);
             },
             cancellationToken).ConfigureAwait(false);
     }
@@ -349,14 +350,15 @@ internal sealed class PurchaseOrderService(
             return Result.Failure<PurchaseOrderDetails>(validation);
         }
 
+        var version = ToVersionInput(request);
         return await MutateAsync(
             actorId,
             purchaseOrderId,
             expectedVersion,
-            order =>
+            async order =>
             {
-                order.ReplaceAmendment(ToVersionInput(request), actorId, clock.UtcNow);
-                return Task.CompletedTask;
+                await EnsureVersionWithinRequestAsync(order, version, cancellationToken).ConfigureAwait(false);
+                order.ReplaceAmendment(version, actorId, clock.UtcNow);
             },
             cancellationToken).ConfigureAwait(false);
     }
@@ -529,12 +531,10 @@ internal sealed class PurchaseOrderService(
             .ToArray();
         foreach (var itemId in lineIds)
         {
-            var item = request.Items.FirstOrDefault(candidate => candidate.Id == itemId);
-            if (item is null)
-                continue;
-            if (item.Status is PurchaseRequestItemStatus.InSourcing or PurchaseRequestItemStatus.AwaitingReview
-                or PurchaseRequestItemStatus.Ordered or PurchaseRequestItemStatus.PartlyDelivered)
-                request.CreateItemPurchaseOrderDraft(itemId);
+            if (request.Items.All(candidate => candidate.Id != itemId))
+                throw new DomainRuleViolation("procurement.purchase_order_source_line_not_found",
+                    "A PO line references a request line outside the selected purchase request.");
+            request.CreateItemPurchaseOrderDraft(itemId);
         }
     }
 
@@ -556,8 +556,11 @@ internal sealed class PurchaseOrderService(
                 .Where(line => line.PurchaseRequestLineId == item.Id)
                 .Sum(line => line.Quantity);
             var delta = orderedQuantity - item.OrderedQuantity.Amount;
-            if (delta > 0m && item.Status == PurchaseRequestItemStatus.PoDraft)
-                request.RecordItemOrder(item.Id, new Quantity(delta, item.RequestedQuantity.Unit));
+            if (delta <= 0m)
+                continue;
+            if (item.Status != PurchaseRequestItemStatus.PoDraft)
+                request.CreateItemPurchaseOrderDraft(item.Id);
+            request.RecordItemOrder(item.Id, new Quantity(delta, item.RequestedQuantity.Unit));
         }
     }
 
@@ -664,6 +667,8 @@ internal sealed class PurchaseOrderService(
                     "Every PO line from a purchase request must reference one distinct request line and no quote line.");
             }
 
+            var committed = await PurchaseRequestCommitments.GetCommittedQuantitiesAsync(
+                db, sourceLines.Keys.ToArray(), excludePurchaseOrderId: null, cancellationToken).ConfigureAwait(false);
             foreach (var poLine in poLines)
             {
                 if (!sourceLines.TryGetValue(poLine.PurchaseRequestLineId!.Value, out var sourceLine))
@@ -673,16 +678,29 @@ internal sealed class PurchaseOrderService(
                         "A PO line references a request line outside the selected purchase request.");
                 }
 
-                var remaining = sourceLine.RequestedQuantity.Amount - sourceLine.OrderedQuantity.Amount;
+                var routeError = ValidateRequestLineRoute(sourceLine);
+                if (routeError is not null)
+                {
+                    return routeError;
+                }
+
                 if (sourceLine.WorkPackageId != poLine.WorkPackageId ||
                     sourceLine.CostCodeId != poLine.CostCodeId ||
                     sourceLine.MaterialId != poLine.MaterialId ||
                     !string.Equals(sourceLine.RequestedQuantity.Unit, poLine.UnitCode, StringComparison.OrdinalIgnoreCase) ||
-                    poLine.Quantity <= 0m || poLine.Quantity > remaining)
+                    poLine.Quantity <= 0m)
                 {
                     return Error.Validation(
                         "procurement.purchase_order_exceeds_request",
                         "PO line project coding, material, unit or quantity does not match the remaining approved request line.");
+                }
+
+                var used = Math.Max(committed.GetValueOrDefault(sourceLine.Id), sourceLine.OrderedQuantity.Amount);
+                if (poLine.Quantity > sourceLine.RequestedQuantity.Amount - used)
+                {
+                    return Error.Validation(
+                        "procurement.purchase_order_exceeds_request",
+                        "The purchase order quantity, together with other open purchase orders, exceeds the requested request quantity.");
                 }
             }
 
@@ -766,7 +784,173 @@ internal sealed class PurchaseOrderService(
             }
         }
 
+        var requestedLineIds = rfq.Lines.Select(line => line.PurchaseRequestLineId).Distinct().ToArray();
+        var requestLines = await db.PurchaseRequestLines
+            .AsNoTracking()
+            .Where(item => requestedLineIds.Contains(item.Id))
+            .ToDictionaryAsync(item => item.Id, cancellationToken)
+            .ConfigureAwait(false);
+        var committedQuantities = await PurchaseRequestCommitments.GetCommittedQuantitiesAsync(
+            db, requestedLineIds, excludePurchaseOrderId: null, cancellationToken).ConfigureAwait(false);
+        foreach (var poLine in request.Version.Lines)
+        {
+            var rfqLine = rfqLines[selectedQuoteLines[poLine.QuoteLineId!.Value].RfqLineId];
+            if (!requestLines.TryGetValue(rfqLine.PurchaseRequestLineId, out var requestLine))
+            {
+                return Error.Conflict(
+                    "procurement.purchase_request_not_found",
+                    "The request line behind the awarded quote was not found in this tenant.");
+            }
+
+            if (requestLine.SourcingRoute != SourcingRoute.ManualRfq)
+            {
+                return Error.Conflict(
+                    "procurement.purchase_order_sourcing_route_mismatch",
+                    "Only a manual-RFQ request line can create an awarded-RFQ purchase order.");
+            }
+
+            var routeError = ValidateRequestLineRoute(requestLine);
+            if (routeError is not null)
+            {
+                return routeError;
+            }
+
+            var used = Math.Max(committedQuantities.GetValueOrDefault(requestLine.Id), requestLine.OrderedQuantity.Amount);
+            if (poLine.Quantity > requestLine.RequestedQuantity.Amount - used)
+            {
+                return Error.Validation(
+                    "procurement.purchase_order_exceeds_request",
+                    "The awarded purchase order quantity, together with other open purchase orders, exceeds the requested request quantity.");
+            }
+        }
+
         return null;
+    }
+
+    private static Error? ValidateRequestLineRoute(PurchaseRequestItem sourceLine, bool allowPurchaseOrderDraft = false)
+    {
+        if (sourceLine.SourcingRoute == SourcingRoute.FrameworkCallOff)
+        {
+            return Error.Validation(
+                "procurement.sourcing_route_unsupported",
+                "Framework call-off sourcing is not supported yet.");
+        }
+
+        if (sourceLine.SourcingRoute == SourcingRoute.AutoSourcing)
+        {
+            return Error.Conflict(
+                "procurement.purchase_order_sourcing_route_mismatch",
+                "Auto-sourcing request lines are not ordered through a manual purchase-order draft.");
+        }
+
+        if (sourceLine.Status == PurchaseRequestItemStatus.InSourcing &&
+            sourceLine.SourcingRoute != SourcingRoute.DirectPo)
+        {
+            return Error.Conflict(
+                "procurement.purchase_order_sourcing_route_mismatch",
+                "A purchase-request line still in sourcing can create a purchase order only when its route is direct_po.");
+        }
+
+        if (sourceLine.Status == PurchaseRequestItemStatus.AwaitingReview &&
+            sourceLine.SourcingRoute != SourcingRoute.ManualRfq)
+        {
+            return Error.Conflict(
+                "procurement.purchase_order_sourcing_route_mismatch",
+                "Only a reviewed manual-RFQ line can create a purchase order.");
+        }
+
+        var allowedStatus = allowPurchaseOrderDraft
+            ? sourceLine.Status is PurchaseRequestItemStatus.InSourcing or PurchaseRequestItemStatus.AwaitingReview
+                or PurchaseRequestItemStatus.PoDraft or PurchaseRequestItemStatus.Ordered or PurchaseRequestItemStatus.PartlyDelivered
+            : sourceLine.Status is PurchaseRequestItemStatus.InSourcing or PurchaseRequestItemStatus.AwaitingReview
+                or PurchaseRequestItemStatus.Ordered or PurchaseRequestItemStatus.PartlyDelivered;
+        if (!allowedStatus)
+        {
+            return Error.Conflict(
+                "procurement.purchase_order_request_line_not_ready",
+                "The purchase-request line is not ready for a purchase order.");
+        }
+
+        if (sourceLine.Status is PurchaseRequestItemStatus.Ordered or PurchaseRequestItemStatus.PartlyDelivered &&
+            sourceLine.OrderedQuantity.Amount >= sourceLine.RequestedQuantity.Amount)
+        {
+            return Error.Conflict(
+                "procurement.purchase_order_request_line_not_ready",
+                "The purchase-request line has no remaining quantity.");
+        }
+
+        return null;
+    }
+
+    private async Task EnsureVersionWithinRequestAsync(
+        PurchaseOrder order,
+        PurchaseOrderVersionInput version,
+        CancellationToken cancellationToken)
+    {
+        var lineIds = version.Lines
+            .Where(line => line.PurchaseRequestLineId.HasValue)
+            .Select(line => line.PurchaseRequestLineId!.Value)
+            .Distinct()
+            .ToArray();
+        if (lineIds.Length == 0)
+            return;
+
+        var requestLines = await db.PurchaseRequestLines
+            .AsNoTracking()
+            .Where(item => lineIds.Contains(item.Id))
+            .ToDictionaryAsync(item => item.Id, cancellationToken)
+            .ConfigureAwait(false);
+        var committedByOthers = await PurchaseRequestCommitments.GetCommittedQuantitiesAsync(
+            db, lineIds, excludePurchaseOrderId: order.Id, cancellationToken).ConfigureAwait(false);
+        var ownRecorded = new Dictionary<Guid, decimal>();
+        if (order.Status is not (PurchaseOrderStatus.Draft or PurchaseOrderStatus.PendingApproval or PurchaseOrderStatus.Cancelled))
+        {
+            foreach (var currentLine in order.CurrentVersion.Lines.Where(line => line.PurchaseRequestLineId.HasValue))
+            {
+                var currentLineId = currentLine.PurchaseRequestLineId!.Value;
+                ownRecorded[currentLineId] = ownRecorded.GetValueOrDefault(currentLineId) + currentLine.Quantity;
+            }
+        }
+
+        foreach (var line in version.Lines.Where(line => line.PurchaseRequestLineId.HasValue))
+        {
+            var lineId = line.PurchaseRequestLineId!.Value;
+            if (!requestLines.TryGetValue(lineId, out var source))
+            {
+                throw new DomainRuleViolation("procurement.purchase_order_source_line_not_found",
+                    "A PO line references a missing purchase-request line.");
+            }
+
+            if (order.SourcePurchaseRequestId is Guid sourceRequestId && source.PurchaseRequestId != sourceRequestId)
+            {
+                throw new DomainRuleViolation("procurement.purchase_order_source_line_not_found",
+                    "A PO line references a request line outside the selected purchase request.");
+            }
+
+            if (order.Origin is PurchaseOrderOrigin.PurchaseRequest or PurchaseOrderOrigin.RfqAward)
+            {
+                if (order.Origin == PurchaseOrderOrigin.RfqAward && source.SourcingRoute != SourcingRoute.ManualRfq)
+                {
+                    throw new DomainRuleViolation("procurement.purchase_order_sourcing_route_mismatch",
+                        "Only a manual-RFQ request line can stay on an awarded-RFQ purchase order.");
+                }
+
+                var routeError = ValidateRequestLineRoute(source, allowPurchaseOrderDraft: true);
+                if (routeError is not null)
+                {
+                    throw new DomainRuleViolation(routeError.Code, routeError.Message);
+                }
+            }
+
+            var usedByOthers = Math.Max(
+                committedByOthers.GetValueOrDefault(lineId),
+                Math.Max(0m, source.OrderedQuantity.Amount - ownRecorded.GetValueOrDefault(lineId)));
+            if (line.Quantity <= 0m || line.Quantity > source.RequestedQuantity.Amount - usedByOthers)
+            {
+                throw new DomainRuleViolation("procurement.purchase_order_exceeds_request",
+                    "The purchase order quantity, together with other open purchase orders, exceeds the requested request quantity.");
+            }
+        }
     }
 
     private static Error? ValidateVersion(PurchaseOrderVersionRequest? request)

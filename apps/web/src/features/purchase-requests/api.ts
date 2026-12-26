@@ -24,6 +24,7 @@ export interface PurchaseRequestLineDetails {
   /** Omitted by the backend when the caller is not authorized to see pricing. */
   estimatedUnitPrice: number | null;
   zoneId: string | null;
+  sourcingRoute?: string | null;
 }
 
 export interface PurchaseRequestAttachment {

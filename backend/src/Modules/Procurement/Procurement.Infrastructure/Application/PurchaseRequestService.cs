@@ -74,6 +74,7 @@ internal sealed class PurchaseRequestService(
 
             foreach (var line in request.Lines)
             {
+                var sourcingRoute = ParseSourcingRoute(line.SourcingRoute);
                 var item = PurchaseRequestItem.CreateManual(
                     Guid.CreateVersion7(),
                     line.MaterialId,
@@ -83,7 +84,8 @@ internal sealed class PurchaseRequestService(
                     line.CostCodeId,
                     line.NeededByDate,
                     line.EstimatedUnitPrice,
-                    line.ZoneId);
+                    line.ZoneId,
+                    sourcingRoute);
                 aggregate.AddItem(item);
             }
 
@@ -372,6 +374,12 @@ internal sealed class PurchaseRequestService(
                 return Result.Failure<PurchaseRequestDetails>(Error.Validation(
                     "procurement.purchase_request_line_invalid", "Each line must include valid item, quantity, unit, work package, cost code, needed-by date, and estimate values."));
             }
+
+            if (!TryParseSourcingRoute(line.SourcingRoute, out _))
+            {
+                return Result.Failure<PurchaseRequestDetails>(Error.Validation(
+                    "procurement.sourcing_route_invalid", "Sourcing route must be auto_sourcing, manual_rfq, direct_po, or framework_call_off."));
+            }
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken)
@@ -417,6 +425,7 @@ internal sealed class PurchaseRequestService(
             aggregate.ClearItems();
             foreach (var line in request.Lines)
             {
+                var sourcingRoute = ParseSourcingRoute(line.SourcingRoute);
                 var item = PurchaseRequestItem.CreateManual(
                     Guid.CreateVersion7(),
                     line.MaterialId,
@@ -426,7 +435,8 @@ internal sealed class PurchaseRequestService(
                     line.CostCodeId,
                     line.NeededByDate,
                     line.EstimatedUnitPrice,
-                    line.ZoneId);
+                    line.ZoneId,
+                    sourcingRoute);
                 aggregate.AddItem(item);
             }
 
@@ -579,6 +589,12 @@ internal sealed class PurchaseRequestService(
                 return Error.Validation(
                     "procurement.purchase_request_line_invalid", "Each line must include valid item, quantity, unit, work package, cost code, needed-by date, and estimate values.");
             }
+
+            if (!TryParseSourcingRoute(line.SourcingRoute, out _))
+            {
+                return Error.Validation(
+                    "procurement.sourcing_route_invalid", "Sourcing route must be auto_sourcing, manual_rfq, direct_po, or framework_call_off.");
+            }
         }
 
         return null;
@@ -596,7 +612,8 @@ internal sealed class PurchaseRequestService(
             item.RequestedQuantity.Unit,
             item.NeededByDate,
             includePrices ? item.EstimatedUnitPrice : null,
-            item.ZoneId)).ToArray();
+            item.ZoneId,
+            ToSnakeCase(item.SourcingRoute.ToString()))).ToArray();
 
         return new PurchaseRequestDetails(
             request.Id,
@@ -633,6 +650,36 @@ internal sealed class PurchaseRequestService(
         request.Items.Count == 0 ? null : request.Items.Min(item => item.NeededByDate),
         request.Items.FirstOrDefault()?.WorkPackageId,
         request.Items.FirstOrDefault()?.CostCodeId);
+
+    private static SourcingRoute? ParseSourcingRoute(string? value) =>
+        TryParseSourcingRoute(value, out var route)
+            ? route
+            : throw new DomainRuleViolation("procurement.sourcing_route_invalid",
+                "Sourcing route must be auto_sourcing, manual_rfq, direct_po, or framework_call_off.");
+
+    private static bool TryParseSourcingRoute(string? value, out SourcingRoute? route)
+    {
+        route = null;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return true;
+        }
+
+        var trimmed = value.Trim();
+        if (!Enum.TryParse<SourcingRoute>(trimmed, ignoreCase: true, out var parsed) ||
+            !Enum.IsDefined(parsed))
+        {
+            var normalized = ToPascalCase(trimmed);
+            if (!Enum.TryParse<SourcingRoute>(normalized, ignoreCase: true, out parsed) ||
+                !Enum.IsDefined(parsed))
+            {
+                return false;
+            }
+        }
+
+        route = parsed;
+        return true;
+    }
 
     private static string ToPascalCase(string? value)
     {

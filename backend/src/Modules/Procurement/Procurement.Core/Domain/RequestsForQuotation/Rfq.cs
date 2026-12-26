@@ -147,6 +147,7 @@ public sealed class Rfq : ITenantScopedEntity, IAuditableEntity, IConcurrencyVer
         var invitation = GetInvitation(quote.SupplierId);
         if (Quotes.Any(existing => existing.SupplierId == quote.SupplierId && existing.IsCurrent))
             throw new DomainRuleViolation("procurement.quote_exists_use_revise", "A quote already exists for this supplier; create a revision instead.");
+        EnsureQuoteMatchesRfq(quote);
         if (now > DeadlineAt && !mayCaptureLate)
             throw new DomainRuleViolation("procurement.rfq_closed_late_capture_denied", "The deadline passed and late capture is not permitted.");
         if (now > DeadlineAt)
@@ -168,6 +169,7 @@ public sealed class Rfq : ITenantScopedEntity, IAuditableEntity, IConcurrencyVer
             revised.RfqId != Id || revised.TenantId != TenantId || revised.RevisionNo != previous.RevisionNo + 1 ||
             revised.SupersedesId != previous.Id)
             throw new DomainRuleViolation("procurement.quote_revision_invalid", "A quote revision must belong to this RFQ and increment the revision number.");
+        EnsureQuoteMatchesRfq(revised);
         if (now > DeadlineAt && !mayCaptureLate)
             throw new DomainRuleViolation("procurement.rfq_closed_late_capture_denied", "The deadline passed and late capture is not permitted.");
 
@@ -281,6 +283,18 @@ public sealed class Rfq : ITenantScopedEntity, IAuditableEntity, IConcurrencyVer
 
     private RfqInvitation GetInvitation(Guid supplierId) => Invitations.SingleOrDefault(invitation => invitation.SupplierId == supplierId)
         ?? throw new DomainRuleViolation("procurement.rfq_supplier_not_invited", "The supplier was not invited to this RFQ.");
+
+    private void EnsureQuoteMatchesRfq(Quote quote)
+    {
+        var lines = Lines.ToDictionary(line => line.Id);
+        foreach (var line in quote.Lines)
+        {
+            if (!lines.TryGetValue(line.RfqLineId, out var rfqLine))
+                throw new DomainRuleViolation("procurement.quote_line_rfq_mismatch", "A quote line must reference an RFQ line.");
+            if (line.Quantity <= 0m || line.Quantity > rfqLine.Quantity)
+                throw new DomainRuleViolation("procurement.quote_line_exceeds_rfq", "A quote line quantity cannot exceed its RFQ line quantity.");
+        }
+    }
 
     private void EnsureDraft()
     {
