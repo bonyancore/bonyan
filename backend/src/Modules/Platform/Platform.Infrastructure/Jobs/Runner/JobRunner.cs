@@ -1,4 +1,5 @@
 using Construction.Kernel;
+using Construction.Platform.Infrastructure.Observability;
 using Construction.Kernel.Tenancy;
 using Construction.Kernel.Users;
 using Construction.Platform.Contracts.Jobs;
@@ -18,6 +19,7 @@ public sealed class JobRunner
     private readonly ITenantJobEnablement _enablement;
     private readonly IClock _clock;
     private readonly IUserContextSetter? _userContextSetter;
+    private readonly TimeProvider _timeProvider;
 
     public JobRunner(
         IJobRunStore runStore,
@@ -25,7 +27,8 @@ public sealed class JobRunner
         ITenantSetter tenantSetter,
         ITenantJobEnablement enablement,
         IClock? clock = null,
-        IUserContextSetter? userContextSetter = null)
+        IUserContextSetter? userContextSetter = null,
+        TimeProvider? timeProvider = null)
     {
         _runStore = runStore ?? throw new ArgumentNullException(nameof(runStore));
         _jobLock = jobLock ?? throw new ArgumentNullException(nameof(jobLock));
@@ -33,6 +36,7 @@ public sealed class JobRunner
         _enablement = enablement ?? throw new ArgumentNullException(nameof(enablement));
         _clock = clock ?? new SystemClock();
         _userContextSetter = userContextSetter;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -133,6 +137,7 @@ public sealed class JobRunner
         }
 
         var context = new JobContext(tenantId, run.Id, _clock, timeZoneId);
+        var startedAt = _timeProvider.GetTimestamp();
 
         try
         {
@@ -154,6 +159,14 @@ public sealed class JobRunner
         {
             run.FinishedAt = _clock.UtcNow;
             await _runStore.UpdateAsync(run, CancellationToken.None).ConfigureAwait(false);
+
+            var status = run.Status switch
+            {
+                JobRunStatus.Succeeded => "succeeded",
+                JobRunStatus.TimedOut => "timed_out",
+                _ => "failed"
+            };
+            PlatformTelemetry.RecordJobResult(job.JobName, status, _timeProvider.GetElapsedTime(startedAt));
         }
 
         return run;
@@ -177,6 +190,7 @@ public sealed class JobRunner
             errorCode);
         skipped.FinishedAt = _clock.UtcNow;
         await _runStore.TryInsertAsync(skipped, cancellationToken).ConfigureAwait(false);
+        PlatformTelemetry.RecordJobResult(job.JobName, JobRunStatus.Skipped, TimeSpan.Zero);
         return skipped;
     }
 

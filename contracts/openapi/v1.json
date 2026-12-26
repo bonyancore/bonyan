@@ -50,6 +50,36 @@
         "x-permission": "anonymous"
       }
     },
+    "/health/live": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Process liveness probe",
+        "operationId": "HealthLive",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "anonymous"
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness probe: PostgreSQL connectivity",
+        "operationId": "HealthReady",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "anonymous"
+      }
+    },
     "/api/v1/platform/my-work": {
       "get": {
         "tags": [

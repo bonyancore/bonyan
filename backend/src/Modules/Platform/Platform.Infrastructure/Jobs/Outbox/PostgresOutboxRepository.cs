@@ -229,11 +229,11 @@ public sealed class PostgresOutboxRepository : IOutboxRepository
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = $@"
             SELECT
-                COALESCE(EXTRACT(EPOCH FROM (now() - MIN(occurred_at))), 0) AS lag_seconds,
-                COUNT(*) AS pending_count,
-                COALESCE(SUM(attempts), 0) AS total_attempts
-            FROM {_tableName}
-            WHERE dispatched_at IS NULL AND dead_at IS NULL;";
+                COALESCE(EXTRACT(EPOCH FROM (now() - MIN(occurred_at) FILTER (WHERE dispatched_at IS NULL AND dead_at IS NULL))), 0) AS lag_seconds,
+                COUNT(*) FILTER (WHERE dispatched_at IS NULL AND dead_at IS NULL) AS pending_count,
+                COALESCE(SUM(attempts) FILTER (WHERE dispatched_at IS NULL AND dead_at IS NULL), 0) AS total_attempts,
+                COUNT(*) FILTER (WHERE dead_at IS NOT NULL) AS dead_count
+            FROM {_tableName};";
 
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -241,10 +241,11 @@ public sealed class PostgresOutboxRepository : IOutboxRepository
             var lag = Convert.ToDouble(reader["lag_seconds"], CultureInfo.InvariantCulture);
             var pending = Convert.ToInt64(reader["pending_count"], CultureInfo.InvariantCulture);
             var attempts = Convert.ToInt64(reader["total_attempts"], CultureInfo.InvariantCulture);
-            return new OutboxMetrics(Math.Max(0, lag), pending, attempts);
+            var dead = Convert.ToInt64(reader["dead_count"], CultureInfo.InvariantCulture);
+            return new OutboxMetrics(Math.Max(0, lag), pending, attempts, dead);
         }
 
-        return new OutboxMetrics(0, 0, 0);
+        return new OutboxMetrics(0, 0, 0, 0);
     }
 
     public async Task<int> PurgeDispatchedAsync(

@@ -3,6 +3,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Security.Claims;
 using Construction.Api;
+using Construction.Api.Health;
+using Construction.Api.Observability;
 using Construction.Api.Tenancy;
 using Construction.Api.Users;
 using Construction.Kernel.Tenancy;
@@ -21,6 +23,20 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(options =>
+    {
+        options.IncludeScopes = true;
+        options.UseUtcTimestamp = true;
+        options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+    });
+}
+
+builder.Services.AddApiObservability(builder.Configuration);
+builder.Services.AddSingleton<IDatabaseReadinessCheck, PostgresDatabaseReadinessCheck>();
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, ClaimsPrincipalTenantContext>();
@@ -167,7 +183,7 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials()
-              .WithExposedHeaders("ETag");
+              .WithExposedHeaders("ETag", "X-Correlation-ID");
     });
 });
 
@@ -193,6 +209,7 @@ Construction.Platform.Infrastructure.Entitlements.EventConsumerModuleCodeValidat
     builder.Services,
     app.Services);
 
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseWebExceptionHandler();
 app.UseCors("WebClient");
 
@@ -200,6 +217,7 @@ app.UseCors("WebClient");
 // the partition key reads HttpContext.User, which is empty until authentication has populated it.
 // Limiting before authorization also rejects an abusive caller before permission checks run.
 app.UseAuthentication();
+app.UseMiddleware<TenantLogScopeMiddleware>();
 app.UseRateLimiter();
 app.UseMiddleware<Construction.Platform.Infrastructure.Middleware.TenantSuspensionMiddleware>();
 app.UseMiddleware<Construction.Platform.Infrastructure.Middleware.EntitlementGateMiddleware>();
@@ -294,6 +312,21 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
    .WithTags("Health")
    .WithMetadata(new ModuleCodeEndpointMetadata("platform"))
    .WithName("Health");
+
+app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }))
+   .WithTags("Health")
+   .WithMetadata(new ModuleCodeEndpointMetadata("platform"))
+   .WithName("HealthLive")
+   .WithSummary("Process liveness probe");
+
+app.MapGet("/health/ready", async (IDatabaseReadinessCheck readiness, CancellationToken cancellationToken) =>
+       await readiness.IsReadyAsync(cancellationToken)
+           ? Results.Ok(new { status = "ready" })
+           : Results.Json(new { status = "not_ready" }, statusCode: StatusCodes.Status503ServiceUnavailable))
+   .WithTags("Health")
+   .WithMetadata(new ModuleCodeEndpointMetadata("platform"))
+   .WithName("HealthReady")
+   .WithSummary("Readiness probe: PostgreSQL connectivity");
 
 // Aggregated work queue for the current user (Phase 7).
 app.MapGet("/api/v1/platform/my-work", async (
