@@ -619,8 +619,8 @@ export interface paths {
         get: operations["ListApprovalPolicies"];
         put?: never;
         /**
-         * Create an approval policy with exactly one step
-         * @description Overlapping policies with equal specificity and priority are rejected. Requires platform.approval_policy.manage.
+         * Create an approval policy with ordered multi-step rules
+         * @description Steps support any, all and n_of rule modes; limit_amount activates additional steps at higher amounts. Overlapping policies with equal specificity and priority are rejected. Requires platform.approval_policy.manage.
          */
         post: operations["CreateApprovalPolicy"];
         delete?: never;
@@ -9483,6 +9483,10 @@ export interface components {
             approverIds: string[];
             /** Format: double */
             limitAmount: null | number | string;
+            /** @default any */
+            ruleMode: string;
+            /** Format: int32 */
+            nOf?: null | number | string;
         };
         CreateBankAccountRequest: {
             bankName: string;
