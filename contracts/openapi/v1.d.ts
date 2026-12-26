@@ -1205,6 +1205,98 @@ export interface paths {
         patch: operations["UpdateTaskComment"];
         trace?: never;
     };
+    "/api/v1/platform/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search across accessible records in the authenticated tenant
+         * @description Tenant-scoped, permission- and project-visibility-filtered global search across registered modules. Queries shorter than 2 characters return an empty result.
+         */
+        get: operations["GlobalSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's personal and tenant-shared saved views
+         * @description Tenant-scoped; returns personal views owned by the caller and shared views within the same tenant, optionally filtered by module and viewKey.
+         */
+        get: operations["ListSavedViews"];
+        put?: never;
+        /**
+         * Create a saved view
+         * @description Creates a personal or tenant-shared saved view scoped by module and viewKey.
+         */
+        post: operations["CreateSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/saved-views/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a saved view by ID
+         * @description Accessible to the view owner or any tenant user when isShared is true.
+         */
+        get: operations["GetSavedView"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an owned saved view
+         * @description Only the saved view owner may delete it.
+         */
+        delete: operations["DeleteSavedView"];
+        options?: never;
+        head?: never;
+        /**
+         * Update an owned saved view
+         * @description Updates name, state JSON, sharing flag, or default status. Only the view owner may modify it.
+         */
+        patch: operations["UpdateSavedView"];
+        trace?: never;
+    };
+    "/api/v1/platform/saved-views/{id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Toggle default status on an owned saved view
+         * @description Marks or clears the caller's default view for the view's module and viewKey.
+         */
+        post: operations["SetSavedViewDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/auth/login": {
         parameters: {
             query?: never;
@@ -10076,6 +10168,16 @@ export interface components {
             cloneFrom?: null | string;
             reason?: null | string;
         };
+        CreateSavedViewRequest: {
+            module: string;
+            viewKey: string;
+            name: string;
+            state: components["schemas"]["JsonElement"];
+            /** @default false */
+            isShared: boolean;
+            /** @default false */
+            isDefault: boolean;
+        };
         CreateScheduleRequest: {
             name: string;
             /** Format: date */
@@ -10513,6 +10615,16 @@ export interface components {
             roof: boolean;
             namePattern?: null | string;
         };
+        GlobalSearchResult: {
+            query: string;
+            items: components["schemas"]["SearchHit"][];
+            countsByModule: {
+                [key: string]: number | string;
+            };
+            /** Format: int32 */
+            totalCount: number | string;
+            truncated: boolean;
+        };
         GoodsReceiptAttachmentRequest: {
             /** Format: uuid */
             fileId: string;
@@ -10568,6 +10680,7 @@ export interface components {
             roleCodes?: null | string[];
             projects?: null | components["schemas"]["InviteProjectAssignmentInput"][];
         };
+        JsonElement: unknown;
         KpiTrendsDto: {
             /** Format: uuid */
             projectId: string;
@@ -11217,6 +11330,28 @@ export interface components {
         RunSeedRequest: {
             seedName?: null | string;
         };
+        SavedViewDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            module: string;
+            viewKey: string;
+            name: string;
+            state: components["schemas"]["JsonElement"];
+            isShared: boolean;
+            isDefault: boolean;
+            isOwner: boolean;
+            /** Format: int32 */
+            rowVersion: number | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SavedViewListResponse: {
+            items: components["schemas"]["SavedViewDto"][];
+        };
         ScheduleDto: {
             /** Format: uuid */
             id: string;
@@ -11236,6 +11371,20 @@ export interface components {
             activities: components["schemas"]["ActivityDto"][];
             dependencies: components["schemas"]["ActivityDependencyDto"][];
         };
+        SearchHit: {
+            module: string;
+            entityType: string;
+            /** Format: uuid */
+            entityId: string;
+            title: string;
+            subtitle: null | string;
+            code: null | string;
+            link: string;
+            /** Format: uuid */
+            projectId?: null | string;
+            /** Format: date-time */
+            updatedAt?: null | string;
+        };
         SetPartyTradeScopesRequest: {
             tradeIds: string[];
         };
@@ -11245,6 +11394,10 @@ export interface components {
         SetRolePermissionsRequest: {
             permissions: components["schemas"]["RolePermissionGrantInput"][];
             reason?: null | string;
+        };
+        SetSavedViewDefaultRequest: {
+            /** @default true */
+            isDefault: boolean;
         };
         SettleCommitmentRequest: {
             /** Format: double */
@@ -11837,6 +11990,12 @@ export interface components {
             nameAr?: null | string;
             nameEn?: null | string;
             description?: null | string;
+        };
+        UpdateSavedViewRequest: {
+            name?: null | string;
+            state?: unknown;
+            isShared?: null | boolean;
+            isDefault?: null | boolean;
         };
         UpdateScheduleRequest: {
             name: string;
@@ -13508,6 +13667,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskCommentDto"];
+                };
+            };
+        };
+    };
+    GlobalSearch: {
+        parameters: {
+            query?: {
+                q?: string;
+                module?: string;
+                projectId?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlobalSearchResult"];
+                };
+            };
+        };
+    };
+    ListSavedViews: {
+        parameters: {
+            query?: {
+                module?: string;
+                viewKey?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewListResponse"];
+                };
+            };
+        };
+    };
+    CreateSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSavedViewRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+        };
+    };
+    GetSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+        };
+    };
+    DeleteSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSavedViewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+        };
+    };
+    SetSavedViewDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["SetSavedViewDefaultRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewDto"];
                 };
             };
         };

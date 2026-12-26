@@ -69,7 +69,8 @@ public sealed record TenantSeedData(
     Guid TaskCommentId,
     Guid ReturnNoteId,
     Guid GuaranteeId,
-    Guid PunchItemId);
+    Guid PunchItemId,
+    Guid SavedViewId);
 
 public sealed record TenantSeedContext(
     TenantSeedData TenantA,
@@ -176,6 +177,7 @@ public sealed record TenantSeedContext(
             platform.TaskCommentId,
             pcc.ReturnNoteId,
             contracts.GuaranteeId,
-            closeout.PunchItemId);
+            closeout.PunchItemId,
+            platform.SavedViewId);
     }
 }

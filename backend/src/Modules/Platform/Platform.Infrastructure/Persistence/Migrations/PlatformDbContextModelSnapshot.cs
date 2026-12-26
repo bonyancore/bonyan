@@ -1854,6 +1854,96 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Platform.Core.Domain.SavedViews.SavedView", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_default");
+
+                    b.Property<bool>("IsShared")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_shared");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("module");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("StateJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("state_json")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("ViewKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("view_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_saved_views");
+
+                    b.HasIndex("TenantId", "Module", "ViewKey")
+                        .HasDatabaseName("ix_saved_views_tenant_shared_scope")
+                        .HasFilter("is_shared = true");
+
+                    b.HasIndex("TenantId", "UserId", "Module", "ViewKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_saved_views_user_default")
+                        .HasFilter("is_default = true");
+
+                    b.ToTable("saved_views", "platform", t =>
+                        {
+                            t.HasCheckConstraint("ck_saved_views_module_nonempty", "char_length(btrim(module)) > 0");
+
+                            t.HasCheckConstraint("ck_saved_views_name_nonempty", "char_length(btrim(name)) > 0");
+
+                            t.HasCheckConstraint("ck_saved_views_state_object", "jsonb_typeof(state_json) = 'object'");
+
+                            t.HasCheckConstraint("ck_saved_views_view_key_nonempty", "char_length(btrim(view_key)) > 0");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Platform.Core.Domain.Tenancy.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2099,6 +2189,17 @@ namespace Construction.Platform.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_operator_role_assignments_operator_users_operator_user_id");
+                });
+
+            modelBuilder.Entity("Construction.Platform.Core.Domain.SavedViews.SavedView", b =>
+                {
+                    b.HasOne("Construction.Platform.Core.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_views_users_tenant_id_user_id");
                 });
 
             modelBuilder.Entity("Construction.Platform.Core.Domain.Tenancy.Tenant", b =>

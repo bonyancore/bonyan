@@ -25,7 +25,8 @@ public sealed record PlatformSeedResult(
     Guid DeadOutboxId,
     Guid AuditLogId,
     Guid TaskId,
-    Guid TaskCommentId);
+    Guid TaskCommentId,
+    Guid SavedViewId);
 
 public static class PlatformTenantSeeder
 {
@@ -57,6 +58,7 @@ public static class PlatformTenantSeeder
         var auditLogId = Guid.NewGuid();
         var taskId = Guid.NewGuid();
         var taskCommentId = Guid.NewGuid();
+        var savedViewId = Guid.NewGuid();
 
         // Assign real system business roles to the test actor via platform.user_roles instead of
         // mutating the system tenant_admin role (preserving Spec 01 §2 / BR-PLT-14 compliance).
@@ -255,6 +257,11 @@ public static class PlatformTenantSeeder
                     (id, tenant_id, entity_type, entity_id, author_id, body, visibility, row_version, created_at)
                 VALUES
                     (@taskCommentId, @tid, 'platform.task', @taskId, @admin, @marker, 'internal', 1, now());
+
+                INSERT INTO platform.saved_views
+                    (id, tenant_id, user_id, module, view_key, name, state_json, is_shared, is_default, row_version, created_at, updated_at)
+                VALUES
+                    (@savedViewId, @tid, @admin, 'platform', 'tasks.board', @marker, '{"filter":"open"}'::jsonb, false, true, 1, now(), now());
                 """,
                 adminConn);
 
@@ -291,6 +298,7 @@ public static class PlatformTenantSeeder
             cmd.Parameters.AddWithValue("marker", marker);
             cmd.Parameters.AddWithValue("taskId", taskId);
             cmd.Parameters.AddWithValue("taskCommentId", taskCommentId);
+            cmd.Parameters.AddWithValue("savedViewId", savedViewId);
             cmd.Parameters.AddWithValue("taskNumber", $"TSK-{marker}");
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -312,7 +320,8 @@ public static class PlatformTenantSeeder
             deadOutboxId,
             auditLogId,
             taskId,
-            taskCommentId);
+            taskCommentId,
+            savedViewId);
     }
 
     public static async Task<(Guid ProjectMemberId, Guid ProjectMemberAuditLogId)> SeedProjectMemberAsync(

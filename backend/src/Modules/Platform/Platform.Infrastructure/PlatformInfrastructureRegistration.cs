@@ -326,6 +326,19 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<Construction.Platform.Contracts.Identity.IProjectVisibilityService,
             Identity.ProjectVisibilityService>();
 
+        // PLT-217 / PLT-223, PLT-226/227/228: Global search, saved views, and Hijri calendar helper.
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<Construction.Platform.Contracts.Localization.HijriDateHelper>(
+            sp => new Construction.Platform.Contracts.Localization.HijriDateHelper(sp.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton<Construction.Platform.Contracts.Localization.IHijriCalendar>(
+            sp => sp.GetRequiredService<Construction.Platform.Contracts.Localization.HijriDateHelper>());
+        services.AddScoped<Construction.Platform.Contracts.Search.IGlobalSearchService, Search.GlobalSearchService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<
+            Construction.Platform.Contracts.Search.ISearchProvider,
+            Search.PlatformSearchProvider>());
+        services.AddScoped<Construction.Platform.Core.Application.SavedViews.ISavedViewService,
+            SavedViews.PostgresSavedViewService>();
+
         return services;
     }
 

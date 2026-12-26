@@ -444,7 +444,8 @@ public sealed class MigrationUpgradeSafetyTests(ITestOutputHelper output)
                     "20261217130000_AddCoreE1Permissions",
                     "20261218120000_AddPlatformTasks",
                     "20261221120000_ExtendPlatformTasks",
-                    "20261223080000_AddCloseoutPermissions"
+                    "20261223080000_AddCloseoutPermissions",
+                    "20261226152645_AddSavedViews"
                 ],
                 newlyAppliedPlatform);
             Assert.Equal(

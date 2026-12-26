@@ -2212,6 +2212,286 @@
         "x-permission": "platform.comment.create"
       }
     },
+    "/api/v1/platform/search": {
+      "get": {
+        "tags": [
+          "Platform Search"
+        ],
+        "summary": "Search across accessible records in the authenticated tenant",
+        "description": "Tenant-scoped, permission- and project-visibility-filtered global search across registered modules. Queries shorter than 2 characters return an empty result.",
+        "operationId": "GlobalSearch",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "module",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlobalSearchResult"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/saved-views": {
+      "get": {
+        "tags": [
+          "Platform Saved Views"
+        ],
+        "summary": "List the caller's personal and tenant-shared saved views",
+        "description": "Tenant-scoped; returns personal views owned by the caller and shared views within the same tenant, optionally filtered by module and viewKey.",
+        "operationId": "ListSavedViews",
+        "parameters": [
+          {
+            "name": "module",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "viewKey",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedViewListResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      },
+      "post": {
+        "tags": [
+          "Platform Saved Views"
+        ],
+        "summary": "Create a saved view",
+        "description": "Creates a personal or tenant-shared saved view scoped by module and viewKey.",
+        "operationId": "CreateSavedView",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSavedViewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedViewDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/saved-views/{id}": {
+      "get": {
+        "tags": [
+          "Platform Saved Views"
+        ],
+        "summary": "Get a saved view by ID",
+        "description": "Accessible to the view owner or any tenant user when isShared is true.",
+        "operationId": "GetSavedView",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedViewDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      },
+      "patch": {
+        "tags": [
+          "Platform Saved Views"
+        ],
+        "summary": "Update an owned saved view",
+        "description": "Updates name, state JSON, sharing flag, or default status. Only the view owner may modify it.",
+        "operationId": "UpdateSavedView",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSavedViewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedViewDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      },
+      "delete": {
+        "tags": [
+          "Platform Saved Views"
+        ],
+        "summary": "Delete an owned saved view",
+        "description": "Only the saved view owner may delete it.",
+        "operationId": "DeleteSavedView",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
+    "/api/v1/platform/saved-views/{id}/default": {
+      "post": {
+        "tags": [
+          "Platform Saved Views"
+        ],
+        "summary": "Toggle default status on an owned saved view",
+        "description": "Marks or clears the caller's default view for the view's module and viewKey.",
+        "operationId": "SetSavedViewDefault",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SetSavedViewDefaultRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedViewDto"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "authenticated"
+      }
+    },
     "/api/v1/platform/auth/login": {
       "post": {
         "tags": [
@@ -23036,6 +23316,37 @@
           }
         }
       },
+      "CreateSavedViewRequest": {
+        "required": [
+          "module",
+          "viewKey",
+          "name",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string"
+          },
+          "viewKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "isShared": {
+            "type": "boolean",
+            "default": false
+          },
+          "isDefault": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "CreateScheduleRequest": {
         "required": [
           "name",
@@ -24759,6 +25070,49 @@
           }
         }
       },
+      "GlobalSearchResult": {
+        "required": [
+          "query",
+          "items",
+          "countsByModule",
+          "totalCount",
+          "truncated"
+        ],
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            }
+          },
+          "countsByModule": {
+            "type": "object",
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
       "GoodsReceiptAttachmentRequest": {
         "required": [
           "fileId",
@@ -24974,6 +25328,7 @@
           }
         }
       },
+      "JsonElement": { },
       "KpiTrendsDto": {
         "required": [
           "projectId",
@@ -27575,6 +27930,84 @@
           }
         }
       },
+      "SavedViewDto": {
+        "required": [
+          "id",
+          "userId",
+          "module",
+          "viewKey",
+          "name",
+          "state",
+          "isShared",
+          "isDefault",
+          "isOwner",
+          "rowVersion",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "module": {
+            "type": "string"
+          },
+          "viewKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "isShared": {
+            "type": "boolean"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SavedViewListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedViewDto"
+            }
+          }
+        }
+      },
       "ScheduleDto": {
         "required": [
           "id",
@@ -27645,6 +28078,62 @@
           }
         }
       },
+      "SearchHit": {
+        "required": [
+          "module",
+          "entityType",
+          "entityId",
+          "title",
+          "subtitle",
+          "code",
+          "link"
+        ],
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "link": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "SetPartyTradeScopesRequest": {
         "required": [
           "tradeIds"
@@ -27691,6 +28180,15 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SetSavedViewDefaultRequest": {
+        "type": "object",
+        "properties": {
+          "isDefault": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -30259,6 +30757,30 @@
           }
         }
       },
+      "UpdateSavedViewRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": { },
+          "isShared": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "isDefault": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "UpdateScheduleRequest": {
         "required": [
           "name",
@@ -30918,6 +31440,12 @@
     },
     {
       "name": "Platform Tasks"
+    },
+    {
+      "name": "Platform Search"
+    },
+    {
+      "name": "Platform Saved Views"
     },
     {
       "name": "Platform Users"

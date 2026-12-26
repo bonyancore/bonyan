@@ -215,6 +215,9 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/platform/tasks", "ListTasks", "Platform", EndpointClassification.TenantScopedUserRead),
         new("GET", "/api/v1/platform/tasks/{id:guid}", "GetTask", "Platform", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/platform/tasks/{id:guid}/comments", "ListTaskComments", "Platform", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/platform/search", "GlobalSearch", "Platform", EndpointClassification.TenantScopedUserRead),
+        new("GET", "/api/v1/platform/saved-views", "ListSavedViews", "Platform", EndpointClassification.TenantScopedUserRead),
+        new("GET", "/api/v1/platform/saved-views/{id:guid}", "GetSavedView", "Platform", EndpointClassification.TenantScopedSingleRead),
 
         // Procurement (19)
         new("GET", "/api/v1/procurement/purchase-orders/{id:guid}/pdf", "PurchaseOrderPdf", "Procurement", EndpointClassification.TenantScopedSingleRead),

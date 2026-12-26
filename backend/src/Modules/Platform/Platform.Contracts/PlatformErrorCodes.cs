@@ -141,6 +141,15 @@ public static class PlatformErrorCodes
     // Identity & Password Policy (PLT-106, Spec 01 §6.1 BR-PLT-06)
     public const string PasswordPolicy = "platform.password_policy";
 
+    // Global Search & Saved Views (PLT-217 / PLT-223, PLT-226/227)
+    public const string SearchQueryInvalid = "platform.search_query_invalid";
+    public const string SearchLimitInvalid = "platform.search_limit_invalid";
+    public const string SavedViewNotFound = "platform.saved_view_not_found";
+    public const string SavedViewForbidden = "platform.saved_view_forbidden";
+    public const string SavedViewValidationFailed = "platform.saved_view_validation_failed";
+    public const string SavedViewPayloadInvalid = "platform.saved_view_payload_invalid";
+    public const string SavedViewNameTaken = "platform.saved_view_name_taken";
+
     public static readonly IReadOnlyDictionary<string, (string En, string Ar)> Messages =
         new Dictionary<string, (string En, string Ar)>
         {
@@ -468,7 +477,29 @@ public static class PlatformErrorCodes
                 "فشل إرسال بريد الدعوة. أعد محاولة التجهيز لإعادة الإرسال."),
             [PasswordPolicy] = (
                 "The password does not meet the security policy requirements.",
-                "كلمة المرور لا تستوفي متطلبات سياسة الأمان.")
+                "كلمة المرور لا تستوفي متطلبات سياسة الأمان."),
+
+            [SearchQueryInvalid] = (
+                "The search query is invalid or exceeds the maximum length.",
+                "استعلام البحث غير صالح أو يتجاوز الحد الأقصى للطول."),
+            [SearchLimitInvalid] = (
+                "The search result limit per provider must be between 1 and 20.",
+                "يجب أن يكون حد نتائج البحث لكل وحدة بين 1 و20."),
+            [SavedViewNotFound] = (
+                "The saved view was not found.",
+                "العرض المحفوظ غير موجود."),
+            [SavedViewForbidden] = (
+                "You do not have permission to access or modify this saved view.",
+                "ليس لديك صلاحية للوصول إلى هذا العرض المحفوظ أو تعديله."),
+            [SavedViewValidationFailed] = (
+                "Some saved view fields are invalid.",
+                "بعض حقول العرض المحفوظ غير صالحة."),
+            [SavedViewPayloadInvalid] = (
+                "The saved view state payload must be a valid JSON object within the size limit.",
+                "يجب أن تكون بيانات حالة العرض المحفوظ كائن JSON صالحاً ضمن الحد المسموح."),
+            [SavedViewNameTaken] = (
+                "A saved view with this name already exists in this view scope.",
+                "يوجد عرض محفوظ بهذا الاسم مسبقاً في هذا النطاق.")
         };
 
     public static string English(string code) =>

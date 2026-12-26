@@ -602,6 +602,18 @@ public sealed class ApiTenantIsolationTests(
         new("/api/v1/platform/outbox/lag", IsolationKind.ListOrAggregateOwn,
             _ => "/api/v1/platform/outbox/lag",
             (_, _) => "/api/v1/platform/outbox/lag"),
+        new("/api/v1/platform/search", IsolationKind.UserSpecific,
+            t => $"/api/v1/platform/search?q={Uri.EscapeDataString(t.Marker)}",
+            (a, b) => $"/api/v1/platform/search?q={Uri.EscapeDataString(b.Marker)}",
+            t => t.TaskId),
+        new("/api/v1/platform/saved-views", IsolationKind.UserSpecific,
+            _ => "/api/v1/platform/saved-views",
+            (_, _) => "/api/v1/platform/saved-views",
+            t => t.SavedViewId),
+        new("/api/v1/platform/saved-views/{id:guid}", IsolationKind.SingleResource,
+            t => $"/api/v1/platform/saved-views/{t.SavedViewId}",
+            (a, _) => $"/api/v1/platform/saved-views/{a.SavedViewId}",
+            t => t.SavedViewId),
 
         // Procurement (19)
         new("/api/v1/procurement/purchase-orders/{id:guid}/pdf", IsolationKind.SingleResource,
@@ -1016,7 +1028,8 @@ public sealed class ApiTenantIsolationTests(
             t.PaymentApplicationId.ToString(),
             t.CertificateId.ToString(),
             t.TaskId.ToString(),
-            t.TaskCommentId.ToString()
+            t.TaskCommentId.ToString(),
+            t.SavedViewId.ToString()
         }
         .Where(s => !string.IsNullOrWhiteSpace(s))
         .Distinct(StringComparer.OrdinalIgnoreCase)

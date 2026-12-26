@@ -6,6 +6,7 @@ using Construction.Platform.Core.Domain.Imports;
 using Construction.Platform.Core.Domain.Jobs;
 using Construction.Platform.Core.Domain.Messaging;
 using Construction.Platform.Core.Domain.Operators;
+using Construction.Platform.Core.Domain.SavedViews;
 using Construction.Platform.Core.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -44,6 +45,7 @@ public sealed class PlatformDbContext(
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
     public DbSet<ImportRow> ImportRows => Set<ImportRow>();
     public DbSet<ImportRowError> ImportRowErrors => Set<ImportRowError>();
+    public DbSet<SavedView> SavedViews => Set<SavedView>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
