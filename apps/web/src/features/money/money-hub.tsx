@@ -7,7 +7,7 @@ import { MoneyNav } from "@/components/shell/money-nav";
 import { PageHeader } from "@/components/shell/page-header";
 import { Board, type BoardColumnConfig } from "@/components/ui/board";
 import { Card } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
+import { StatusChip } from "@/components/ui/status-chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { BoardSkeleton } from "@/components/ui/skeleton";
@@ -23,6 +23,7 @@ import { useReceivables } from "@/features/cash/queries";
 import { tenantQueryKey } from "@/features/tenancy";
 import { Link } from "@/i18n/navigation";
 import { formatCurrency } from "@/lib/format";
+import { stateForPaymentApplicationStatus, stateForVariationStatus } from "@/lib/status-maps";
 
 function norm(status: string | null | undefined): string {
   return (status ?? "").toLowerCase().replace(/_/g, "");
@@ -161,16 +162,12 @@ export function MoneyHub() {
             columns={columns}
             getItemKey={(app) => app.id}
             renderItem={(app, colId) => {
-              const tone =
-                colId === "paid"
-                  ? "ok"
-                  : colId === "certified"
-                    ? "info"
-                    : colId === "submitted"
-                      ? "primary"
-                      : colId === "review"
-                        ? "warn"
-                        : "neutral";
+              const state =
+                colId === "paid" || colId === "certified"
+                  ? "completed"
+                  : colId === "submitted" || colId === "review"
+                    ? "waiting"
+                    : stateForPaymentApplicationStatus(app.status);
               const amount = app.certifiedPayable ?? app.payableAmount ?? app.netAmount ?? app.grossAmount;
               return (
                 <Link
@@ -181,7 +178,7 @@ export function MoneyHub() {
                     <span className="num text-xs font-semibold text-ink-700">
                       {app.applicationNumber}
                     </span>
-                    <Chip tone={tone}>{app.status}</Chip>
+                    <StatusChip state={state}>{app.status}</StatusChip>
                   </div>
                   <p className="num text-caption text-ink-700">
                     {amount != null
@@ -217,9 +214,9 @@ export function MoneyHub() {
                           {formatCurrency(v.estimatedAmount, v.currency, { locale, numerals })}
                         </span>
                       ) : null}
-                      <Chip tone={norm(v.status) === "approved" ? "ok" : norm(v.status) === "rejected" ? "danger" : "warn"}>
+                      <StatusChip state={stateForVariationStatus(v.status)}>
                         {v.status}
-                      </Chip>
+                      </StatusChip>
                     </div>
                   </li>
                 ))}

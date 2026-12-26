@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { getPurchaseOrder } from "@/features/purchase-orders/api";
 import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
+import { RecordHistoryLink } from "@/features/audit/record-history-link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -127,6 +128,9 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap justify-end">
+        <RecordHistoryLink entityType="procurement.payment_batch" entityId={batchId} />
+      </div>
       <ProcurementJourney
         stages={[
           {

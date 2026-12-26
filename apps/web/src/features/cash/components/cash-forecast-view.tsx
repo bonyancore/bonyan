@@ -26,6 +26,7 @@ import { getForecastSettings, updateForecastSettings } from "../api";
 import { useCashForecast, usePayables, useReceivables } from "../queries";
 import { CashNav } from "./cash-nav";
 import { CashForecastExtras } from "./cash-forecast-extras";
+import { CashForecastChart } from "./cash-forecast-chart";
 
 export function CashForecastView() {
   const t = useTranslations("cashForecast");
@@ -54,13 +55,13 @@ export function CashForecastView() {
 
   const settingsQuery = useQuery({
     queryKey: tenantQueryKey(tenantId, "cash-forecast-settings"),
-    queryFn: ({ signal }) => getForecastSettings(signal),
-    enabled: Boolean(tenantId && canView),
+    queryFn: ({ signal }) => getForecastSettings(activeProjectId!, signal),
+    enabled: Boolean(tenantId && canView && activeProjectId),
   });
 
   const saveSettingsMutation = useMutation({
     mutationFn: () =>
-      updateForecastSettings({
+      updateForecastSettings(activeProjectId!, {
         openingBalanceAmount: Number(openingBalanceAmount) || 0,
         currency: currency || null,
         openingBalanceDate: openingBalanceDate.trim() || null,
@@ -331,6 +332,25 @@ export function CashForecastView() {
                 </ul>
               </Card>
             ) : null}
+
+            <Card className="p-4">
+              <CashForecastChart
+                points={forecast.positions.map((pos) => ({
+                  weekNumber: pos.weekNumber,
+                  weekLabel: `W${pos.weekNumber}`,
+                  openingBalance: pos.openingBalance,
+                  expectedInflows: pos.expectedInflows,
+                  expectedOutflows: pos.expectedOutflows,
+                  closingBalance: pos.closingBalance,
+                  isShortfall: pos.isShortfall,
+                }))}
+                currency={currency}
+                floorAmount={Number.isFinite(parsedFloor) ? parsedFloor : 0}
+                formatMoney={(v) => formatCurrency(v, currency, { locale, numerals })}
+                formatAxisMoney={(v) => formatNumber(v, { locale, numerals, maximumFractionDigits: 0 })}
+                loading={forecastQuery.isLoading}
+              />
+            </Card>
 
             <Card className="overflow-hidden">
               <div className="overflow-x-auto">

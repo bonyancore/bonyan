@@ -417,7 +417,7 @@ export function RetentionWorkspace({ contractId }: { contractId: string }) {
                       <td className="px-4 py-3 text-muted-foreground">{money(item.releasedAmount)}</td>
                       <td className="px-4 py-3 text-muted-foreground">{money(item.releasableAmount)}</td>
                       <td className="px-4 py-3">
-                        <div className={item.gateMet ? "text-success-900" : "text-danger-900"}>
+                        <div className={item.gateMet ? "text-ok-800" : "text-danger-900"}>
                           {item.gateMet ? t("gateMet") : t("gateNotMet")}
                         </div>
                         {!item.gateMet ? (

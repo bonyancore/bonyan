@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/shell/page-header";
 import { Board, type BoardColumnConfig } from "@/components/ui/board";
-import { Chip } from "@/components/ui/chip";
+import { StatusChip } from "@/components/ui/status-chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { BoardSkeleton } from "@/components/ui/skeleton";
@@ -16,6 +16,7 @@ import { getProjectSchedule, type Activity } from "@/features/schedule/api";
 import { SiteNav } from "@/features/site-requests/components/site-nav";
 import { tenantQueryKey } from "@/features/tenancy";
 import { Link } from "@/i18n/navigation";
+import type { SemanticState } from "@/lib/status";
 
 export function SiteBoard() {
   const t = useTranslations("siteBoard");
@@ -100,11 +101,19 @@ export function SiteBoard() {
             ariaLabel={tHome("title")}
             columns={columns}
             getItemKey={(activity) => activity.id}
-            renderItem={(activity) => {
+            renderItem={(activity, colId) => {
               const title =
                 locale === "ar"
                   ? (activity.nameAr ?? activity.nameEn ?? activity.activityCode)
                   : (activity.nameEn ?? activity.nameAr ?? activity.activityCode);
+              const columnState: SemanticState =
+                colId === "done"
+                  ? "attention"
+                  : colId === "today"
+                    ? "waiting"
+                    : colId === "inProgress"
+                      ? "inProgress"
+                      : "neutral";
               return (
                 <Link
                   href="/site/schedule"
@@ -114,13 +123,9 @@ export function SiteBoard() {
                     <span className="num text-xs font-semibold text-ink-700">
                       {activity.activityCode}
                     </span>
-                    {activity.isCritical ? (
-                      <Chip tone="danger">{t("critical")}</Chip>
-                    ) : (
-                      <Chip tone="neutral" marker={false}>
-                        <span className="num">{activity.durationDays}d</span>
-                      </Chip>
-                    )}
+                    <StatusChip state={activity.isCritical ? "blocked" : columnState}>
+                      {activity.isCritical ? t("critical") : `${activity.durationDays}d`}
+                    </StatusChip>
                   </div>
                   <p className="truncate text-ui font-semibold text-foreground">{title}</p>
                   <p className="num text-caption text-ink-700">

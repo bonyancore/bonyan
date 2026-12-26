@@ -1,5 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { AlertTriangle, CheckCircle2, CircleDot, Clock, XCircle } from "lucide-react";
+import { toneForState, type SemanticState } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
@@ -35,14 +36,17 @@ const TONE_ICONS = {
 export interface StatusBadgeProps {
   label: string;
   tone?: StatusBadgeTone;
+  /** Canonical semantic state; when set it overrides `tone`. */
+  state?: SemanticState;
   className?: string;
 }
 
 /** Status with an icon and text label, so meaning never depends on colour alone. */
-export function StatusBadge({ label, tone = "neutral", className }: StatusBadgeProps) {
-  const Icon = TONE_ICONS[tone];
+export function StatusBadge({ label, tone, state, className }: StatusBadgeProps) {
+  const resolvedTone: StatusBadgeTone = state ? toneForState(state) : (tone ?? "neutral");
+  const Icon = TONE_ICONS[resolvedTone];
   return (
-    <span className={cn(badgeVariants({ tone }), className)}>
+    <span className={cn(badgeVariants({ tone: resolvedTone }), className)} data-state={state}>
       <Icon aria-hidden className="size-3.5 shrink-0" />
       {label}
     </span>

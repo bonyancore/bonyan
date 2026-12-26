@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link } from "@/i18n/navigation";
 import { StatusBadge } from "@/components/data-display/status-badge";
 import { Button } from "@/components/ui/button";
+import type { SemanticState } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 export interface RecordHeaderAction {
@@ -17,6 +18,8 @@ export interface RecordHeaderProps {
   title: string;
   status?: string;
   statusLabel?: string;
+  /** Semantic state for the status badge (preferred over raw status colour). */
+  state?: SemanticState;
   project?: string;
   owner?: string;
   dates?: { label: string; value: string }[];
@@ -29,6 +32,7 @@ export function RecordHeader({
   title,
   status,
   statusLabel,
+  state,
   project,
   owner,
   dates,
@@ -45,7 +49,7 @@ export function RecordHeader({
           <h1 className="text-h1 text-foreground">{title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
             {status ? (
-              <StatusBadge label={statusLabel ?? status} />
+              <StatusBadge state={state} label={statusLabel ?? status} />
             ) : null}
             {project ? <span>Project: {project}</span> : null}
             {owner ? <span>Owner: {owner}</span> : null}

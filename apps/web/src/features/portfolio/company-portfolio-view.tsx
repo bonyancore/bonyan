@@ -10,6 +10,7 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { Button } from "@/components/ui/button";
 import { useCompanyPortfolio } from "@/features/reporting/queries";
 import { useCan } from "@/features/authorization/hooks/use-can";
+import { cn } from "@/lib/utils";
 import { PERMISSIONS } from "@/features/authorization";
 
 export default function CompanyPortfolioView() {
@@ -140,25 +141,68 @@ export default function CompanyPortfolioView() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label={t("totalProjects")} value={summary.totalProjects} />
-        <StatTile label={t("activeProjects")} value={summary.activeProjects} />
-        <StatTile label={t("completedProjects")} value={summary.completedProjects} />
+        <StatTile label={t("activeProjects")} value={summary.activeProjects} tone="ok" />
         <StatTile label={t("delayedProjects")} value={summary.delayedProjects} tone="warn" />
-        <StatTile label={t("attentionProjects")} value={summary.attentionProjects} />
+        <StatTile label={t("attentionProjects")} value={summary.attentionProjects} tone="warn" />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatTile label={t("completedProjects")} value={summary.completedProjects} />
         <StatTile label={t("pendingApprovals")} value={summary.pendingApprovals} />
         <StatTile label={t("openExceptions")} value={summary.openExceptions} />
         <StatTile label={t("criticalExceptions")} value={summary.criticalExceptions} tone="danger" />
       </div>
 
-      <Card className="p-4">
-        <Overline>{t("projectHealth")}</Overline>
-        <div className="mt-2 flex gap-6">
-          <span>{t("healthy")}: {health.healthy}</span>
-          <span>{t("attention")}: {health.attention}</span>
-          <span>{t("critical")}: {health.critical}</span>
-          <span>{t("notAssessed")}: {health.notAssessed}</span>
+      <Card className="space-y-3 p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <Overline>{t("projectHealth")}</Overline>
+          <Link href="/projects" className="text-caption font-medium text-primary hover:underline">
+            {t("viewProjects")}
+          </Link>
         </div>
+        {(() => {
+          const segments = [
+            { key: "healthy", label: t("healthy"), count: Number(health.healthy) || 0, className: "bg-ok-600" },
+            { key: "attention", label: t("attention"), count: Number(health.attention) || 0, className: "bg-warn-700" },
+            { key: "critical", label: t("critical"), count: Number(health.critical) || 0, className: "bg-danger-700" },
+            { key: "notAssessed", label: t("notAssessed"), count: Number(health.notAssessed) || 0, className: "bg-sand-400" },
+          ];
+          const total = segments.reduce((sum, s) => sum + s.count, 0);
+          return (
+            <>
+              <div
+                role="img"
+                aria-label={segments
+                  .map((s) => `${s.label}: ${s.count}`)
+                  .join(", ")}
+                className="flex h-2.5 w-full overflow-hidden rounded-full bg-sand-100"
+              >
+                {total > 0
+                  ? segments.map((s) =>
+                      s.count > 0 ? (
+                        <span
+                          key={s.key}
+                          className={s.className}
+                          style={{ width: `${(s.count / total) * 100}%` }}
+                        />
+                      ) : null,
+                    )
+                  : null}
+              </div>
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {segments.map((s) => (
+                  <li key={s.key} className="flex items-center gap-2 text-ui">
+                    <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", s.className)} />
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.label}</span>
+                    <span className="num font-semibold text-foreground">{s.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          );
+        })()}
       </Card>
 
       {finance ? (

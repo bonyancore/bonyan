@@ -31,12 +31,25 @@ export type NavGroup =
 
 export type RouteStatus = "ready" | "partial" | "development";
 
+/** Design-acceptance state, separate from product readiness (plan Phase 0). */
+export type DesignStatus =
+  | "not-reviewed"
+  | "review-needed"
+  | "in-progress"
+  | "matched"
+  | "blocked-by-backend"
+  | "deferred";
+
 export interface RouteNode {
   id: string;
   path: string;
   labelKey: string;
   parent?: string;
   status: RouteStatus;
+  /** Visual/design acceptance against the artboards. Defaults to `not-reviewed`. */
+  designStatus?: DesignStatus;
+  /** Backend capability this screen still needs, when known. */
+  backendDependency?: string;
   permission?: PermissionCode | readonly PermissionCode[];
   moduleCode?: string;
   icon?: LucideIcon;
@@ -109,11 +122,11 @@ export const systemTabs: readonly SystemTabConfig[] = [
 ];
 
 export const routeRegistry: readonly RouteNode[] = [
-  { id: "home", path: "/dashboard", labelKey: "home", status: "partial", icon: House, missing: ["AI draft card (no backend)"] },
+  { id: "home", path: "/dashboard", labelKey: "home", status: "partial", designStatus: "in-progress", icon: House, backendDependency: "AI draft endpoint", missing: ["AI draft card (no backend)"] },
   { id: "tasks", path: "/tasks", labelKey: "tasks", status: "ready", icon: ListChecks },
   { id: "portfolio", path: "/portfolio", labelKey: "portfolio", status: "ready", moduleCode: "reporting", icon: BarChart3 },
 
-  { id: "procurement", path: "/procurement", labelKey: "procurement", status: "ready", moduleCode: "procurement", icon: ShoppingBag },
+  { id: "procurement", path: "/procurement", labelKey: "procurement", status: "ready", designStatus: "in-progress", moduleCode: "procurement", icon: ShoppingBag },
   { id: "procurement-requests", path: "/procurement/purchase-requests", labelKey: "purchaseRequests", parent: "procurement", status: "ready", moduleCode: "procurement" },
   { id: "procurement-request-detail", path: "/procurement/purchase-requests/[id]", labelKey: "record", parent: "procurement-requests", status: "ready", moduleCode: "procurement" },
   { id: "procurement-rfqs", path: "/procurement/rfqs", labelKey: "rfqs", parent: "procurement", status: "ready", moduleCode: "procurement" },
@@ -128,8 +141,8 @@ export const routeRegistry: readonly RouteNode[] = [
   { id: "procurement-invoice-detail", path: "/procurement/supplier-invoices/[id]", labelKey: "record", parent: "procurement-invoices", status: "ready", moduleCode: "procurement" },
   { id: "procurement-batches", path: "/procurement/payment-batches", labelKey: "paymentBatches", parent: "procurement", status: "ready", moduleCode: "procurement" },
   { id: "procurement-suppliers", path: "/procurement/suppliers", labelKey: "suppliers", parent: "procurement", status: "ready", moduleCode: "procurement" },
-  { id: "procurement-sourcing", path: "/procurement/sourcing", labelKey: "sourcing", parent: "procurement", status: "development", moduleCode: "procurement" },
-  { id: "procurement-price-book", path: "/procurement/price-book", labelKey: "priceBook", parent: "procurement", status: "development", moduleCode: "procurement" },
+  { id: "procurement-sourcing", path: "/procurement/sourcing", labelKey: "sourcing", parent: "procurement", status: "development", designStatus: "deferred", moduleCode: "procurement", backendDependency: "Sourcing run endpoints" },
+  { id: "procurement-price-book", path: "/procurement/price-book", labelKey: "priceBook", parent: "procurement", status: "development", designStatus: "deferred", moduleCode: "procurement", backendDependency: "Price-book endpoints" },
 
   { id: "site", path: "/site", labelKey: "site", status: "ready", moduleCode: "planning", icon: HardHat },
   { id: "site-requests", path: "/site/requests", labelKey: "siteRequests", parent: "site", status: "ready", moduleCode: "planning" },
@@ -159,7 +172,7 @@ export const routeRegistry: readonly RouteNode[] = [
   { id: "payment-applications", path: "/contracts/payment-applications", labelKey: "paymentApplications", parent: "contracts", status: "ready", moduleCode: "contracts" },
   { id: "payment-application-detail", path: "/contracts/payment-applications/[id]", labelKey: "record", parent: "payment-applications", status: "ready", moduleCode: "contracts" },
 
-  { id: "documents", path: "/documents", labelKey: "documents", status: "partial", moduleCode: "docs", icon: ShieldCheck, missing: ["RFI & transmittals (no backend)"] },
+  { id: "documents", path: "/documents", labelKey: "documents", status: "partial", designStatus: "blocked-by-backend", moduleCode: "docs", icon: ShieldCheck, backendDependency: "RFI & transmittal endpoints", missing: ["RFI & transmittals (no backend)"] },
   { id: "reporting", path: "/reporting/exceptions", labelKey: "reporting", status: "ready", moduleCode: "reporting", icon: BarChart3 },
 
   { id: "projects", path: "/projects", labelKey: "projects", status: "ready", icon: LayoutGrid },
@@ -184,7 +197,7 @@ export const routeRegistry: readonly RouteNode[] = [
   { id: "master-data-units", path: "/units", labelKey: "units", parent: "system", status: "ready" },
   { id: "master-data-cost-codes", path: "/cost-codes", labelKey: "costCodes", parent: "system", status: "ready" },
   { id: "system-build-status", path: "/system/build-status", labelKey: "buildStatus", parent: "system", status: "ready", permission: [PERMISSIONS.ROLE_VIEW, PERMISSIONS.USER_VIEW] },
-  { id: "system-automation", path: "/system/automation", labelKey: "automation", parent: "system", status: "development" },
+  { id: "system-automation", path: "/system/automation", labelKey: "automation", parent: "system", status: "development", designStatus: "deferred", backendDependency: "Automation rules endpoints" },
 ];
 
 export const isActive = (pathname: string, href: string) =>

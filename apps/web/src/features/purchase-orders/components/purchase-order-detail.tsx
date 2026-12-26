@@ -38,6 +38,8 @@ import {
 } from "../status";
 import { ProcurementNav } from "./procurement-nav";
 import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
+import { RecordHistoryLink } from "@/features/audit/record-history-link";
+import { stateForPurchaseOrderStatus } from "@/lib/status-maps";
 
 export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const t = useTranslations("purchaseOrders");
@@ -183,7 +185,8 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
           { label: order.poNumber },
         ]}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <RecordHistoryLink entityType="procurement.purchase_order" entityId={orderId} />
             <Button variant="ghost" size="sm" onClick={() => router.push(`/procurement/purchase-orders/${orderId}/reconciliation`)}>
               {t("reconciliationTitle")}
             </Button>
@@ -296,7 +299,12 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
           </div>
           <div>
             <Overline>{t("status")}</Overline>
-            <StatusChip tone={poStatusTone(order.status)}>{t(poStatusLabelKey(order.status))}</StatusChip>
+            <StatusChip
+              tone={poStatusTone(order.status)}
+              state={stateForPurchaseOrderStatus(order.status)}
+            >
+              {t(poStatusLabelKey(order.status))}
+            </StatusChip>
           </div>
           {order.approvalInstanceId ? (
             <div>

@@ -14,7 +14,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function BuildStatusPage() {
   return (
-    <RequirePermission permission={[PERMISSIONS.ROLE_VIEW, PERMISSIONS.USER_VIEW]}>
+    <RequirePermission
+      permission={[PERMISSIONS.ROLE_VIEW, PERMISSIONS.USER_VIEW]}
+    >
       <SystemTabsNav />
       <BuildStatusView />
     </RequirePermission>
