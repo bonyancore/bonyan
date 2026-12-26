@@ -1,6 +1,8 @@
 using Construction.Docs.Core.Application;
 using Construction.Docs.Infrastructure.Application;
+using Construction.Docs.Infrastructure.Outbox;
 using Construction.Docs.Infrastructure.Persistence;
+using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +29,7 @@ public static class DocsInfrastructureRegistration
                 sp.GetRequiredService<TenantSessionInterceptor>(),
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
         services.AddScoped<IDocumentService, DocumentService>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IOutboxEventTypeRegistration, DocsOutboxEventTypeRegistration>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<
             Construction.Platform.Contracts.Tasks.ITaskSourceTitleProvider,
             Tasks.DocsTaskSourceTitleProvider>());

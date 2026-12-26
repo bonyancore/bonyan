@@ -34,6 +34,12 @@ public sealed class Receivable
     public DateOnly? ReceivedDate { get; private set; }
     public decimal? ReceivedAmountBase { get; private set; }
 
+    /// <summary>CSH-207: a receivable is written off only after an approved write-off request.</summary>
+    public bool WrittenOff { get; private set; }
+    public DateOnly? WrittenOffDate { get; private set; }
+    public decimal? WrittenOffAmountBase { get; private set; }
+    public string? WriteOffReason { get; private set; }
+
     public string? Notes { get; private set; }
 
     // Spec 00 §3.2 audit columns
@@ -127,6 +133,51 @@ public sealed class Receivable
         ReceivedDate = receivedDate;
         Received = total >= AmountBase;
         UpdatedAt = clock.UtcNow;
+        UpdatedBy = updatedBy;
+        RowVersion++;
+    }
+
+    /// <summary>CSH-207: applies an approved expected-date override and returns the previous date.</summary>
+    public DateOnly OverrideExpectedDate(DateOnly newExpectedDate, Guid updatedBy, DateTimeOffset now)
+    {
+        if (Received)
+            throw new DomainRuleViolation(CashErrorCodes.ReceivableAlreadyReceived, CashErrorCodes.English(CashErrorCodes.ReceivableAlreadyReceived));
+        if (WrittenOff)
+            throw new DomainRuleViolation(CashErrorCodes.ReceivableAlreadyWrittenOff, CashErrorCodes.English(CashErrorCodes.ReceivableAlreadyWrittenOff));
+        if (newExpectedDate == ExpectedDate)
+            throw new DomainRuleViolation(
+                CashErrorCodes.ReceivableOverrideDateUnchanged,
+                CashErrorCodes.English(CashErrorCodes.ReceivableOverrideDateUnchanged));
+
+        var previous = ExpectedDate;
+        ExpectedDate = newExpectedDate;
+        UpdatedAt = now;
+        UpdatedBy = updatedBy;
+        RowVersion++;
+        return previous;
+    }
+
+    /// <summary>CSH-207: applies a write-off only after the shared approval workflow approves it.</summary>
+    public void ApplyWriteOff(DateOnly writtenOffDate, decimal amountBase, string reason, Guid updatedBy, DateTimeOffset now)
+    {
+        if (WrittenOff)
+            throw new DomainRuleViolation(CashErrorCodes.ReceivableWriteOffAlreadyExecuted, CashErrorCodes.English(CashErrorCodes.ReceivableWriteOffAlreadyExecuted));
+        if (Received)
+            throw new DomainRuleViolation(CashErrorCodes.ReceivableAlreadyReceived, CashErrorCodes.English(CashErrorCodes.ReceivableAlreadyReceived));
+        if (amountBase <= 0m)
+            throw new DomainRuleViolation(CashErrorCodes.ReceivableWriteOffInvalidAmount, CashErrorCodes.English(CashErrorCodes.ReceivableWriteOffInvalidAmount));
+
+        var outstanding = AmountBase - (ReceivedAmountBase ?? 0m);
+        if (amountBase > outstanding)
+            throw new DomainRuleViolation(CashErrorCodes.ReceivableWriteOffExceedsOutstanding, CashErrorCodes.English(CashErrorCodes.ReceivableWriteOffExceedsOutstanding));
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new DomainRuleViolation(CashErrorCodes.ReceivableWriteOffReasonRequired, CashErrorCodes.English(CashErrorCodes.ReceivableWriteOffReasonRequired));
+
+        WrittenOff = true;
+        WrittenOffDate = writtenOffDate;
+        WrittenOffAmountBase = amountBase;
+        WriteOffReason = reason.Trim();
+        UpdatedAt = now;
         UpdatedBy = updatedBy;
         RowVersion++;
     }

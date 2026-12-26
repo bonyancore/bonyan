@@ -30,8 +30,11 @@ public static class FileAdapterReadinessRule
             return true;
         }
 
+        // Fail-closed placeholders and Development-only adapters must never report as production-ready.
+        // FakeFileAccessChecker silently allows all access and is only registered in Development (Program.cs).
         return storage is not UnavailableObjectStorage
             && scanner is not UnavailableFileScanner
-            && access is not DenyAllFileAccessChecker;
+            && access is not DenyAllFileAccessChecker
+            && access is not FakeFileAccessChecker;
     }
 }

@@ -1,4 +1,5 @@
 using Construction.Kernel;
+using Construction.Platform.Infrastructure.Observability;
 using Construction.Kernel.Tenancy;
 using Construction.Kernel.Users;
 using Construction.Platform.Contracts.Jobs;
@@ -18,6 +19,7 @@ public sealed class JobRunner
     private readonly ITenantJobEnablement _enablement;
     private readonly IClock _clock;
     private readonly IUserContextSetter? _userContextSetter;
+    private readonly TimeProvider _timeProvider;
 
     public JobRunner(
         IJobRunStore runStore,
@@ -25,7 +27,8 @@ public sealed class JobRunner
         ITenantSetter tenantSetter,
         ITenantJobEnablement enablement,
         IClock? clock = null,
-        IUserContextSetter? userContextSetter = null)
+        IUserContextSetter? userContextSetter = null,
+        TimeProvider? timeProvider = null)
     {
         _runStore = runStore ?? throw new ArgumentNullException(nameof(runStore));
         _jobLock = jobLock ?? throw new ArgumentNullException(nameof(jobLock));
@@ -33,11 +36,13 @@ public sealed class JobRunner
         _enablement = enablement ?? throw new ArgumentNullException(nameof(enablement));
         _clock = clock ?? new SystemClock();
         _userContextSetter = userContextSetter;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
-    /// Runs a job because a scheduler tick decided it is due. Returns <c>null</c> when the job is not
-    /// due in the tenant's time zone or its window already ran (so no row is written for every tick).
+    /// Runs a job because a scheduler tick decided one or more windows are due (including bounded
+    /// catch-up after downtime or long runs per <see cref="IJob.CatchUpPolicy"/>). Returns <c>null</c>
+    /// when no window is due in the tenant's time zone or every due window already ran.
     /// </summary>
     public async Task<JobRun?> TryRunScheduledAsync(
         IJob job,
@@ -55,20 +60,63 @@ public sealed class JobRunner
 
         var schedule = CronSchedule.Parse(job.Cron);
         var now = _clock.UtcNow;
-        if (!schedule.IsDue(now, timeZoneId))
-        {
-            return null;
-        }
-
-        var runKey = WindowKey(job, tenantId, schedule.WindowStart(now, timeZoneId));
-        if (await _runStore.ExistsForWindowAsync(tenantId.Value, job.JobName, runKey, cancellationToken)
-                .ConfigureAwait(false))
-        {
-            return null;
-        }
-
-        return await ExecuteAsync(job, tenantId, timeZoneId, runKey, JobRunTrigger.Schedule, cancellationToken)
+        var windows = await ResolveDueWindowsAsync(job, schedule, tenantId, timeZoneId, now, cancellationToken)
             .ConfigureAwait(false);
+
+        if (windows.Count == 0)
+        {
+            return null;
+        }
+
+        JobRun? lastRun = null;
+        foreach (var window in windows)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var runKey = WindowKey(job, tenantId, window);
+            if (await _runStore.ExistsForWindowAsync(tenantId.Value, job.JobName, runKey, cancellationToken)
+                    .ConfigureAwait(false))
+            {
+                continue;
+            }
+
+            lastRun = await ExecuteAsync(job, tenantId, timeZoneId, runKey, JobRunTrigger.Schedule, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return lastRun;
+    }
+
+    private async Task<IReadOnlyList<DateTimeOffset>> ResolveDueWindowsAsync(
+        IJob job,
+        CronSchedule schedule,
+        TenantId tenantId,
+        string? timeZoneId,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+    {
+        if (job.CatchUpPolicy == JobCatchUpPolicy.SkipMissed)
+        {
+            return schedule.IsDue(nowUtc, timeZoneId)
+                ? [schedule.WindowStart(nowUtc, timeZoneId)]
+                : [];
+        }
+
+        var lastWindow = await _runStore
+            .GetLastScheduledWindowAsync(tenantId.Value, job.JobName, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (lastWindow is null)
+        {
+            return schedule.IsDue(nowUtc, timeZoneId)
+                ? [schedule.WindowStart(nowUtc, timeZoneId)]
+                : [];
+        }
+
+        var maxWindows = job.CatchUpPolicy == JobCatchUpPolicy.AllBounded
+            ? Math.Max(1, job.MaxCatchUpWindows)
+            : 1;
+
+        return schedule.GetMissedOccurrences(lastWindow.Value, nowUtc, timeZoneId, maxWindows);
     }
 
     /// <summary>Runs a job immediately (manual trigger, retry or an on-demand job).</summary>
@@ -133,6 +181,7 @@ public sealed class JobRunner
         }
 
         var context = new JobContext(tenantId, run.Id, _clock, timeZoneId);
+        var startedAt = _timeProvider.GetTimestamp();
 
         try
         {
@@ -154,6 +203,14 @@ public sealed class JobRunner
         {
             run.FinishedAt = _clock.UtcNow;
             await _runStore.UpdateAsync(run, CancellationToken.None).ConfigureAwait(false);
+
+            var status = run.Status switch
+            {
+                JobRunStatus.Succeeded => "succeeded",
+                JobRunStatus.TimedOut => "timed_out",
+                _ => "failed"
+            };
+            PlatformTelemetry.RecordJobResult(job.JobName, status, _timeProvider.GetElapsedTime(startedAt));
         }
 
         return run;
@@ -177,6 +234,7 @@ public sealed class JobRunner
             errorCode);
         skipped.FinishedAt = _clock.UtcNow;
         await _runStore.TryInsertAsync(skipped, cancellationToken).ConfigureAwait(false);
+        PlatformTelemetry.RecordJobResult(job.JobName, JobRunStatus.Skipped, TimeSpan.Zero);
         return skipped;
     }
 
