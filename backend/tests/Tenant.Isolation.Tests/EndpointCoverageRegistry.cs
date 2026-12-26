@@ -60,8 +60,10 @@ public static class EndpointCoverageRegistry
 {
     public static IReadOnlyList<EndpointRegistryEntry> Entries { get; } =
     [
-        // Host (2)
+        // Host (4)
         new("GET", "/health", "Health", "Host", EndpointClassification.GlobalOrPublic, "Anonymous host liveness probe"),
+        new("GET", "/health/live", "HealthLive", "Host", EndpointClassification.GlobalOrPublic, "Anonymous host liveness probe"),
+        new("GET", "/health/ready", "HealthReady", "Host", EndpointClassification.GlobalOrPublic, "Anonymous host readiness probe"),
         new("GET", "/openapi/{documentname}.json", "HTTP: GET /openapi/{documentName}.json", "Host", EndpointClassification.GlobalOrPublic, "Development-only OpenAPI specification document"),
 
         // Cash (6)

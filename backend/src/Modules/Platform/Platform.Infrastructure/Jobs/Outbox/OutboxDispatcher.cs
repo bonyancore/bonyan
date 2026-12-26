@@ -1,9 +1,13 @@
+using System.Diagnostics;
+using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Kernel.Users;
-using Construction.Kernel;
 using Construction.Persistence;
 using Construction.Platform.Contracts.Entitlements;
 using Construction.Platform.Contracts.Operators;
+using Construction.Platform.Infrastructure.Observability;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Construction.Platform.Infrastructure.Jobs.Outbox;
 
@@ -36,6 +40,7 @@ public sealed class OutboxDispatcher
     private readonly string _workerId;
     private readonly IClock _clock;
     private readonly IUserContextSetter? _userContextSetter;
+    private readonly ILogger<OutboxDispatcher> _logger;
 
     public OutboxDispatcher(
         IOutboxRepository repository,
@@ -43,7 +48,8 @@ public sealed class OutboxDispatcher
         OutboxMessageDeliveryHandler deliveryHandler,
         string? workerId = null,
         IClock? clock = null,
-        IUserContextSetter? userContextSetter = null)
+        IUserContextSetter? userContextSetter = null,
+        ILogger<OutboxDispatcher>? logger = null)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _tenantSetter = tenantSetter ?? throw new ArgumentNullException(nameof(tenantSetter));
@@ -51,6 +57,7 @@ public sealed class OutboxDispatcher
         _workerId = workerId ?? $"worker-{Guid.NewGuid():N}";
         _clock = clock ?? new SystemClock();
         _userContextSetter = userContextSetter;
+        _logger = logger ?? NullLogger<OutboxDispatcher>.Instance;
     }
 
     /// <summary>
@@ -68,6 +75,7 @@ public sealed class OutboxDispatcher
         var batch = await _repository.ClaimBatchAsync(batchSize, _workerId, lease, cancellationToken).ConfigureAwait(false);
         if (batch.Count == 0)
         {
+            await RecordMetricsAsync(cancellationToken).ConfigureAwait(false);
             return 0;
         }
 
@@ -75,6 +83,21 @@ public sealed class OutboxDispatcher
         foreach (var message in batch)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            var correlationId = message.CorrelationId == Guid.Empty ? message.Id : message.CorrelationId;
+            using var activity = PlatformTelemetry.ActivitySource.StartActivity("outbox.dispatch", ActivityKind.Consumer);
+            activity?.SetTag(Correlation.CorrelationIdKey, correlationId.ToString("D"));
+            activity?.SetTag(Correlation.TenantIdKey, message.TenantId.ToString("D"));
+            activity?.SetTag("outbox.message_id", message.Id.ToString("D"));
+            activity?.SetTag("outbox.event_type", message.Type);
+
+            using var logScope = _logger.BeginScope(new Dictionary<string, object>
+            {
+                [Correlation.CorrelationIdKey] = correlationId.ToString("D"),
+                [Correlation.TenantIdKey] = message.TenantId.ToString("D"),
+                ["outbox.message_id"] = message.Id.ToString("D"),
+                ["outbox.event_type"] = message.Type
+            });
 
             try
             {
@@ -105,6 +128,16 @@ public sealed class OutboxDispatcher
                 var nextAttemptAt = failedAt.Add(nextDelay);
                 var (category, errorClass, summary) = DeadLettering.Summarise(exception);
 
+                activity?.SetStatus(ActivityStatusCode.Error, errorClass);
+
+                _logger.LogWarning(
+                    "Outbox message delivery failed. EventType={EventType} MessageId={MessageId} Attempt={Attempt} Dead={IsDead} ErrorClass={ErrorClass}",
+                    message.Type,
+                    message.Id,
+                    nextAttempt,
+                    isDead,
+                    errorClass);
+
                 await _repository.MarkFailedAsync(
                     message,
                     nextAttempt,
@@ -118,6 +151,7 @@ public sealed class OutboxDispatcher
             }
         }
 
+        await RecordMetricsAsync(cancellationToken).ConfigureAwait(false);
         return batch.Count;
     }
 
@@ -141,5 +175,24 @@ public sealed class OutboxDispatcher
             5 => (TimeSpan.FromHours(2), true),
             _ => (TimeSpan.FromHours(2), true)
         };
+    }
+
+    private async Task RecordMetricsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var metrics = await _repository.GetMetricsAsync(cancellationToken).ConfigureAwait(false);
+            PlatformTelemetry.RecordOutboxMetrics(metrics);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                var errorClass = exception.GetType().Name;
+                _logger.LogDebug(
+                    "Outbox metrics refresh failed. ErrorClass={ErrorClass}",
+                    errorClass);
+            }
+        }
     }
 }

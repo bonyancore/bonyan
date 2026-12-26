@@ -167,16 +167,18 @@ public sealed class InMemoryOutboxRepository : IOutboxRepository
                 .Where(m => m.DispatchedAt == null && m.DeadAt == null)
                 .ToList();
 
+            var deadCount = _messages.LongCount(m => m.DeadAt != null);
+
             if (pending.Count == 0)
             {
-                return Task.FromResult(new OutboxMetrics(0, 0, 0));
+                return Task.FromResult(new OutboxMetrics(0, 0, 0, deadCount));
             }
 
             var oldest = pending.Min(m => m.OccurredAt);
             var lag = Math.Max(0, (now - oldest).TotalSeconds);
             var attempts = pending.Sum(m => (long)m.Attempts);
 
-            return Task.FromResult(new OutboxMetrics(lag, pending.Count, attempts));
+            return Task.FromResult(new OutboxMetrics(lag, pending.Count, attempts, deadCount));
         }
     }
 

@@ -338,6 +338,7 @@ public static class PlatformInfrastructureRegistration
     {
         var moduleOptions = BindModuleOptions(config);
         services.AddSingleton(moduleOptions);
+        services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IClock>(_ => new SystemClock(TimeProvider.System));
         // Note: PLT-203 gap — DictionaryTenantJobEnablement is non-persistent;
         // replace with database-backed enablement when tenant job configuration table is added.

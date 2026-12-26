@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
 using Construction.Kernel;
@@ -46,6 +47,8 @@ public sealed class EfOutboxWriter : IOutbox
         var tenantId = _tenantContext.HasTenant
             ? _tenantContext.Current.Value
             : throw new InvalidOperationException("Cannot publish outbox event: no ambient tenant context.");
+
+        correlationId ??= ResolveAmbientCorrelationId();
 
         var envelope = EventEnvelope<TEvent>.Create(
             payload: evt,
@@ -108,6 +111,20 @@ public sealed class EfOutboxWriter : IOutbox
     {
         Publish(envelope);
         return Task.CompletedTask;
+    }
+
+    private static Guid? ResolveAmbientCorrelationId()
+    {
+        var activity = Activity.Current;
+        if (activity is null)
+        {
+            return null;
+        }
+
+        var raw = activity.GetBaggageItem(Correlation.CorrelationIdKey)
+            ?? activity.GetTagItem(Correlation.CorrelationIdKey) as string;
+
+        return Guid.TryParse(raw, out var id) && id != Guid.Empty ? id : null;
     }
 
     private static (string AggregateType, Guid AggregateId, long AggregateVersion) ExtractAggregateInfo<T>(
