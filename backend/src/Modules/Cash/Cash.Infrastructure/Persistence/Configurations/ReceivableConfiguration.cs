@@ -26,6 +26,10 @@ internal sealed class ReceivableConfiguration : IEntityTypeConfiguration<Receiva
         builder.Property(x => x.Received).HasColumnName("received").IsRequired();
         builder.Property(x => x.ReceivedDate).HasColumnName("received_date").IsRequired(false);
         builder.Property(x => x.ReceivedAmountBase).HasColumnName("received_amount_base").HasColumnType("numeric(18,4)").IsRequired(false);
+        builder.Property(x => x.WrittenOff).HasColumnName("written_off").HasDefaultValue(false).IsRequired();
+        builder.Property(x => x.WrittenOffDate).HasColumnName("written_off_date").HasColumnType("date");
+        builder.Property(x => x.WrittenOffAmountBase).HasColumnName("written_off_amount_base").HasColumnType("numeric(18,4)");
+        builder.Property(x => x.WriteOffReason).HasColumnName("write_off_reason").HasMaxLength(2000);
         builder.Property(x => x.Notes).HasColumnName("notes").IsRequired(false).HasMaxLength(2000);
         builder.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
