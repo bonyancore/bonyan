@@ -229,15 +229,9 @@ export function VariationOrdersManager({ contractId }: { contractId: string }) {
                       <td className="px-3 py-2">{v.title}</td>
                       <td className="px-3 py-2 text-muted-foreground">{v.variationType}</td>
                       <td className="px-3 py-2 text-muted-foreground">{v.status}</td>
-                      <td className="num px-3 py-2">
-                        {v.estimatedAmount != null ? formatCurrency(v.estimatedAmount, v.currency, { locale, numerals }) : "—"}
-                      </td>
-                      <td className="num px-3 py-2">
-                        {v.approvedAmount != null ? formatCurrency(v.approvedAmount, v.currency, { locale, numerals }) : "—"}
-                      </td>
-                      <td className="num px-3 py-2 text-muted-foreground">
-                        {v.decidedAt ? formatDateValue(v.decidedAt, { locale, numerals, dateStyle: "short" }) : "—"}
-                      </td>
+                      <td className="px-3 py-2"><span className="num">{v.estimatedAmount != null ? formatCurrency(v.estimatedAmount, v.currency, { locale, numerals }) : "—"}</span></td>
+                      <td className="px-3 py-2"><span className="num">{v.approvedAmount != null ? formatCurrency(v.approvedAmount, v.currency, { locale, numerals }) : "—"}</span></td>
+                      <td className="px-3 py-2 text-muted-foreground"><span className="num">{v.decidedAt ? formatDateValue(v.decidedAt, { locale, numerals, dateStyle: "short" }) : "—"}</span></td>
                     </tr>
                   ))}
                 </tbody>

@@ -175,7 +175,7 @@ export function CostPeriodsView() {
                       <td className="px-3 py-2">{p.year}</td>
                       <td className="px-3 py-2">{p.month}</td>
                       <td className="px-3 py-2">{p.status}</td>
-                      <td className="num px-3 py-2">{p.snapshotVersion}</td>
+                      <td className="px-3 py-2"><span className="num">{p.snapshotVersion}</span></td>
                     </tr>
                   ))}
                 </tbody>

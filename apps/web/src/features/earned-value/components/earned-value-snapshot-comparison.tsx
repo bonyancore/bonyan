@@ -182,11 +182,9 @@ export function EarnedValueSnapshotComparison({
                   <th scope="row" className="px-3 py-2 text-start font-normal text-foreground">
                     {t(row.key)}
                   </th>
-                  <td className="num px-3 py-2 text-muted-foreground">{formatValue(row, row.from)}</td>
-                  <td className="num px-3 py-2 text-foreground">{formatValue(row, row.to)}</td>
-                  <td className="num px-3 py-2 font-medium text-foreground">
-                    <span dir="ltr">{delta}</span>
-                  </td>
+                  <td className="px-3 py-2 text-muted-foreground"><span className="num">{formatValue(row, row.from)}</span></td>
+                  <td className="px-3 py-2 text-foreground"><span className="num">{formatValue(row, row.to)}</span></td>
+                  <td className="px-3 py-2 font-medium text-foreground"><span className="num"><span dir="ltr">{delta}</span></span></td>
                 </tr>
               );
             })}

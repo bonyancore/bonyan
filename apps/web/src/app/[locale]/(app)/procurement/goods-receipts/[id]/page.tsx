@@ -16,7 +16,7 @@ export default async function GoodsReceiptDetailPage({ params }: PageProps<"/[lo
       <ProcurementNav />
       <PageHeader
         title={t("goodsReceiptsTitle")}
-        subtitle={id}
+        subtitle={undefined}
         breadcrumbs={[
           { label: nav("home"), href: "/dashboard" },
           { label: nav("procurement"), href: "/procurement" },

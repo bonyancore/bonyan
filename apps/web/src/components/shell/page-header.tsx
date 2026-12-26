@@ -1,14 +1,11 @@
 import type { ReactNode } from "react";
-import { Breadcrumbs, type BreadcrumbItem } from "./breadcrumbs";
+import type { BreadcrumbItem } from "./breadcrumbs";
 
 type PageHeaderProps = {
   title: string;
   subtitle?: string;
-  /** Record/project code shown next to the title (monospaced, LTR-isolated). */
   code?: string;
-  /** Period / "as of" context shown under the title. */
   period?: string;
-  /** Optional status badge node shown next to the title. */
   status?: ReactNode;
   action?: ReactNode;
   actions?: ReactNode;
@@ -23,14 +20,10 @@ export function PageHeader({
   status,
   action,
   actions,
-  breadcrumbs,
 }: PageHeaderProps) {
   const trailing = action ?? actions;
   return (
     <div className="flex flex-col gap-2">
-      {breadcrumbs && breadcrumbs.length > 0 ? (
-        <Breadcrumbs items={breadcrumbs} />
-      ) : null}
       <div className="flex flex-wrap items-end gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">

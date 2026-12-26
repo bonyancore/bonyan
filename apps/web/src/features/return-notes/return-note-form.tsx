@@ -209,9 +209,9 @@ export function ReturnNoteForm({
                 return (
                   <tr key={row.goodsReceiptLineId} className="border-b border-border last:border-0">
                     <td className="px-2 py-2">#{row.lineNo}</td>
-                    <td className="num px-2 py-2">{row.acceptedQty}</td>
+                    <td className="px-2 py-2"><span className="num">{row.acceptedQty}</span></td>
                     <td className="px-2 py-2">{row.unitCode}</td>
-                    <td className="num px-2 py-2">{row.unitPrice}</td>
+                    <td className="px-2 py-2"><span className="num">{row.unitPrice}</span></td>
                     <td className="px-2 py-2">
                       <Input
                         className="h-8 w-28"

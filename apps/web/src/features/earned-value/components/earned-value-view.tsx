@@ -294,13 +294,11 @@ export function EarnedValueView() {
                 <tbody>
                   {(snapshotsQuery.data ?? []).map((snap) => (
                     <tr key={snap.id} className="border-b border-border/60 last:border-0">
-                      <td className="num px-3 py-2 text-foreground">
-                        {formatDateValue(snap.statusDate, { locale, numerals })}
-                      </td>
-                      <td className="num px-3 py-2">{moneyOrUnavailable(snap.ev)}</td>
-                      <td className="num px-3 py-2">{moneyOrUnavailable(snap.accruedCost)}</td>
-                      <td className="num px-3 py-2">{indexOrUnavailable(snap.cpi)}</td>
-                      <td className="num px-3 py-2">{indexOrUnavailable(snap.spi)}</td>
+                      <td className="px-3 py-2 text-foreground"><span className="num">{formatDateValue(snap.statusDate, { locale, numerals })}</span></td>
+                      <td className="px-3 py-2"><span className="num">{moneyOrUnavailable(snap.ev)}</span></td>
+                      <td className="px-3 py-2"><span className="num">{moneyOrUnavailable(snap.accruedCost)}</span></td>
+                      <td className="px-3 py-2"><span className="num">{indexOrUnavailable(snap.cpi)}</span></td>
+                      <td className="px-3 py-2"><span className="num">{indexOrUnavailable(snap.spi)}</span></td>
                     </tr>
                   ))}
                 </tbody>

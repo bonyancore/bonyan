@@ -158,7 +158,7 @@ export function CashForecastExtras({ projectId, currency, canPlan }: CashForecas
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card className="space-y-3 p-4">
+      <Card className="min-w-0 space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
           <Overline>{t("commitmentsTitle")}</Overline>
           {canPlan ? (
@@ -201,12 +201,8 @@ export function CashForecastExtras({ projectId, currency, canPlan }: CashForecas
                         <div className="num text-caption text-muted-foreground">{c.referenceNumber}</div>
                       ) : null}
                     </td>
-                    <td className="num py-2 pe-2 text-caption text-muted-foreground">
-                      {formatDateValue(c.expectedDate, { locale, numerals })}
-                    </td>
-                    <td className="num py-2 pe-2">
-                      {formatCurrency(c.amount, c.currency || currency, { locale, numerals })}
-                    </td>
+                    <td className="py-2 pe-2 text-caption text-muted-foreground"><span className="num">{formatDateValue(c.expectedDate, { locale, numerals })}</span></td>
+                    <td className="py-2 pe-2"><span className="num">{formatCurrency(c.amount, c.currency || currency, { locale, numerals })}</span></td>
                     <td className="py-2 pe-2">
                       <StatusChip
                         tone={c.status === "settled" ? "ok" : c.status === "cancelled" ? "neutral" : "info"}
@@ -246,7 +242,7 @@ export function CashForecastExtras({ projectId, currency, canPlan }: CashForecas
         )}
       </Card>
 
-      <Card className="space-y-3 p-4">
+      <Card className="min-w-0 space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
           <Overline>{t("plannedItemsTitle")}</Overline>
           {canPlan ? (
@@ -289,12 +285,8 @@ export function CashForecastExtras({ projectId, currency, canPlan }: CashForecas
                         {item.direction} · {item.category}
                       </div>
                     </td>
-                    <td className="num py-2 pe-2 text-caption text-muted-foreground">
-                      {formatDateValue(item.expectedDate, { locale, numerals })}
-                    </td>
-                    <td className="num py-2 pe-2">
-                      {formatCurrency(item.amount, item.currency || currency, { locale, numerals })}
-                    </td>
+                    <td className="py-2 pe-2 text-caption text-muted-foreground"><span className="num">{formatDateValue(item.expectedDate, { locale, numerals })}</span></td>
+                    <td className="py-2 pe-2"><span className="num">{formatCurrency(item.amount, item.currency || currency, { locale, numerals })}</span></td>
                     <td className="py-2 pe-2">
                       <StatusChip
                         tone={item.status === "realized" ? "ok" : item.status === "cancelled" ? "neutral" : "info"}

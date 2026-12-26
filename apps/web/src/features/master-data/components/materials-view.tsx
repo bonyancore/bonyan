@@ -151,7 +151,7 @@ export function MaterialsView() {
                 <tbody>
                   {items.map((m) => (
                     <tr key={m.id} className="border-b border-border/60 last:border-0">
-                      <td className="num px-3 py-2 font-medium text-foreground">{m.code}</td>
+                      <td className="px-3 py-2 font-medium text-foreground"><span className="num">{m.code}</span></td>
                       <td className="px-3 py-2 text-foreground">
                         {locale === "ar" ? m.nameAr || m.nameEn : m.nameEn || m.nameAr}
                       </td>

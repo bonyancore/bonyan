@@ -341,6 +341,7 @@ export function TasksView() {
             onReassign={reassignTask}
             onCancel={cancelTask}
             onAttach={addAttachments}
+            onQuickAdd={() => setCreateOpen(true)}
           />
         ) : view === "table" ? (
           <TableView board={board} cards={cards} onOpen={setOpenId} />

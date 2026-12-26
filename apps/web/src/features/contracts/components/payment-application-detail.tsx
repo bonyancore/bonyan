@@ -5,8 +5,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, Overline } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { InfoBanner } from "@/components/ui/info-banner";
+import { KpiRow } from "@/components/ui/kpi-row";
+import { RecordStatus } from "@/components/ui/record-status";
+import { StatTile } from "@/components/ui/stat-tile";
+import { WorkflowStepper, type WorkflowStep } from "@/components/ui/workflow-stepper";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
 import { PERMISSIONS } from "@/features/authorization";
@@ -889,7 +894,6 @@ function LifecycleActions({
 export function PaymentApplicationDetail({ id }: { id: string }) {
   const t = useTranslations("contracts");
   const tErrors = useTranslations("errors");
-  const nav = useTranslations("nav");
   const locale = useLocale();
   const { user, can } = useAuth();
   const numerals = user?.numerals ?? null;
@@ -953,17 +957,42 @@ export function PaymentApplicationDetail({ id }: { id: string }) {
     return { id: line.id, label };
   });
 
+  const overBoqCount = lines.filter((line) => line.overBoq).length;
+  const unverifiedCount = lines.filter((line) => !line.progressVerified).length;
+  const payableValue = app.certifiedPayable ?? app.payableAmount ?? app.netAmount ?? app.grossAmount;
+  const stageOrder = ["draft", "pending_review", "submitted", "certified", "collected"];
+  const currentStageIndex = (() => {
+    if (app.status === "collected") return 4;
+    if (app.status === "certified" || app.status === "invoiced" || app.status === "partially_collected") return 3;
+    if (app.status === "submitted") return 2;
+    if (app.status === "pending_review" || app.status === "returned") return 1;
+    return 0;
+  })();
+  const lifecycleSteps: WorkflowStep[] = [
+    { id: "draft", label: t("stepDraft") },
+    { id: "review", label: t("stepReview") },
+    { id: "client", label: t("stepClient") },
+    { id: "certified", label: t("stepCertified") },
+    { id: "paid", label: t("stepPaid") },
+  ].map((step, idx) => ({
+    id: stageOrder[idx] ?? step.id,
+    label: step.label,
+    state:
+      idx < currentStageIndex
+        ? "completed"
+        : idx === currentStageIndex
+          ? app.status === "returned"
+            ? "blocked"
+            : "current"
+          : "upcoming",
+  }));
+
   return (
     <>
       <PageHeader
         title={app.applicationNumber}
-        subtitle={`${app.status} · ${date(app.periodStart)} - ${date(app.periodEnd)}`}
-        breadcrumbs={[
-          { label: nav("home"), href: "/dashboard" },
-          { label: t("title"), href: "/contracts" },
-          { label: t("paymentApplicationsTitle"), href: "/contracts/payment-applications" },
-          { label: app.applicationNumber },
-        ]}
+        subtitle={`${date(app.periodStart)} - ${date(app.periodEnd)}`}
+        status={<RecordStatus domain="paymentApplication" value={app.status} />}
         actions={
           <Button size="sm" variant="outline" onClick={() => router.push("/contracts/payment-applications")}>
             {t("backToPaymentApplications")}
@@ -972,6 +1001,24 @@ export function PaymentApplicationDetail({ id }: { id: string }) {
       />
 
       <div className="space-y-4">
+        <KpiRow>
+          <StatTile label={t("periodWorkTotal")} value={money(app.periodWorkTotal)} />
+          <StatTile label={t("retentionAmount")} value={money(app.retentionAmount)} />
+          <StatTile label={t("vatAmount")} value={money(app.vatAmount)} />
+          <StatTile label={t("payableAmount")} value={money(payableValue)} tone="ok" />
+        </KpiRow>
+
+        {overBoqCount > 0 || unverifiedCount > 0 ? (
+          <InfoBanner tone="warn">
+            {t("attentionLinesBanner", { overBoq: overBoqCount, unverified: unverifiedCount })}
+          </InfoBanner>
+        ) : null}
+
+        <Card className="space-y-3 p-4">
+          <Overline>{t("lifecycleTitle")}</Overline>
+          <WorkflowStepper steps={lifecycleSteps} orientation="vertical" />
+        </Card>
+
         {isFrozen ? (
           <Card className="space-y-2 p-4">
             <div className="text-ui font-medium">{t("applicationSnapshot")}</div>

@@ -194,12 +194,10 @@ export function BudgetsView() {
                       </td>
                       <td className="px-3 py-2">{b.status}</td>
                       <td className="px-3 py-2">{b.isCurrent ? t("yes") : t("no")}</td>
-                      <td className="num px-3 py-2">
-                        {b.totalAmount === null || b.totalAmount === undefined
+                      <td className="px-3 py-2"><span className="num">{b.totalAmount === null || b.totalAmount === undefined
                           ? "—"
-                          : formatCurrency(b.totalAmount, b.currency, { locale, numerals })}
-                      </td>
-                      <td className="num px-3 py-2">{b.lineCount}</td>
+                          : formatCurrency(b.totalAmount, b.currency, { locale, numerals })}</span></td>
+                      <td className="px-3 py-2"><span className="num">{b.lineCount}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -374,11 +372,9 @@ export function BudgetsView() {
                           </td>
                           {[line.material, line.labour, line.subcontract, line.equipment, line.other, line.totalAmount].map(
                             (amount, idx) => (
-                              <td key={idx} className="num px-3 py-2">
-                                {amount === null || amount === undefined
+                              <td key={idx} className="px-3 py-2"><span className="num">{amount === null || amount === undefined
                                   ? "—"
-                                  : formatCurrency(amount, detail.currency, { locale, numerals })}
-                              </td>
+                                  : formatCurrency(amount, detail.currency, { locale, numerals })}</span></td>
                             ),
                           )}
                           {canUpdate && detail.status === "draft" ? (

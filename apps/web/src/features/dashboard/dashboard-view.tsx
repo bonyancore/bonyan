@@ -125,7 +125,7 @@ export default function HomePage() {
     staleTime: 30 * 1000,
   });
 
-  const exceptionRows = exceptionSummaryQuery.data ?? [];
+  const exceptionRows = Array.isArray(exceptionSummaryQuery.data) ? exceptionSummaryQuery.data : [];
   const totalExceptions = exceptionSummaryQuery.isSuccess
     ? exceptionRows.reduce((sum, e) => sum + e.count, 0)
     : null;
@@ -768,7 +768,7 @@ export default function HomePage() {
                         style={{ width: `${(pipeline.counts[key] / pipelineMax) * 100}%` }}
                       />
                     </span>
-                    <span className="num w-6 text-end text-ui font-semibold">
+                    <span className="num min-w-10 shrink-0 text-end text-ui font-semibold">
                       {pipeline.counts[key]}
                     </span>
                   </li>

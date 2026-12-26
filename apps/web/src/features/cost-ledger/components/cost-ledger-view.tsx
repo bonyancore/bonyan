@@ -373,10 +373,8 @@ export function CostLedgerView() {
                         <tr key={idx} className="border-b border-border last:border-0">
                           <td className="px-3 py-2">{row.category ?? "—"}</td>
                           <td className="px-3 py-2">{row.measure}</td>
-                          <td className="num px-3 py-2">
-                            {formatCurrency(row.amountBase, currency, { locale, numerals })}
-                          </td>
-                          <td className="num px-3 py-2">{row.entryCount}</td>
+                          <td className="px-3 py-2"><span className="num">{formatCurrency(row.amountBase, currency, { locale, numerals })}</span></td>
+                          <td className="px-3 py-2"><span className="num">{row.entryCount}</span></td>
                         </tr>
                       ))}
                     </tbody>
@@ -524,9 +522,7 @@ export function CostLedgerView() {
                             e.sourceType
                           )}
                         </td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(e.amountBase, currency, { locale, numerals })}
-                        </td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(e.amountBase, currency, { locale, numerals })}</span></td>
                       </tr>
                     ))}
                   </tbody>
@@ -643,10 +639,8 @@ export function CostLedgerView() {
                     <tr key={idx} className="border-b border-border last:border-0">
                       <td className="px-3 py-2">{row.costCategory ?? "—"}</td>
                       <td className="px-3 py-2">{row.measure}</td>
-                      <td className="num px-3 py-2">
-                        {formatCurrency(row.amountBase, currency, { locale, numerals })}
-                      </td>
-                      <td className="num px-3 py-2">{row.entryCount}</td>
+                      <td className="px-3 py-2"><span className="num">{formatCurrency(row.amountBase, currency, { locale, numerals })}</span></td>
+                      <td className="px-3 py-2"><span className="num">{row.entryCount}</span></td>
                     </tr>
                   ))}
                 </tbody>

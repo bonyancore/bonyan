@@ -11,6 +11,8 @@ import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
+import { StatusChip } from "@/components/ui/status-chip";
+import { ViewSwitch, usePersistedView } from "@/components/ui/view-switch";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/shell/page-header";
 import { PERMISSIONS } from "@/features/authorization";
@@ -28,6 +30,15 @@ import { useContracts } from "../queries";
 
 const STATUSES = ["draft", "signed", "active", "suspended", "completed", "terminated", "closed"] as const;
 const CONTRACT_TYPES = ["lump_sum", "remeasured", "unit_rate", "cost_plus"] as const;
+const VIEW_OPTIONS = ["board", "table"] as const;
+
+function daysUntil(isoDate: string | null | undefined): number | null {
+  if (!isoDate) return null;
+  const target = Date.parse(`${isoDate.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(target)) return null;
+  const now = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+  return Math.round((target - now) / (24 * 60 * 60 * 1000));
+}
 
 export function ContractsManager() {
   const t = useTranslations("contracts");
@@ -42,6 +53,7 @@ export function ContractsManager() {
   const numerals = user?.numerals ?? null;
   const { activeProject, activeProjectId } = useActiveProject();
 
+  const [view, setView] = usePersistedView("contracts-manager", VIEW_OPTIONS, "table");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [createOpen, setCreateOpen] = useState(false);
   const [clientPartyId, setClientPartyId] = useState("");
@@ -66,8 +78,8 @@ export function ContractsManager() {
   });
 
   const parties = useMemo(() => {
-    const raw = (partiesQuery.data as { data?: PartySummary[] } | undefined)?.data ?? [];
-    return raw as PartySummary[];
+    const raw = (partiesQuery.data as { data?: PartySummary[] } | undefined)?.data;
+    return Array.isArray(raw) ? raw : [];
   }, [partiesQuery.data]);
 
   const createMutation = useMutation({
@@ -135,6 +147,15 @@ export function ContractsManager() {
         breadcrumbs={[{ label: nav("home"), href: "/dashboard" }, { label: t("title") }]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <ViewSwitch
+              ariaLabel={t("viewLabel")}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "board", label: t("viewCards") },
+                { value: "table", label: t("viewTable") },
+              ]}
+            />
             {can(PERMISSIONS.CONTRACTS_PAYMENT_APPLICATION_VIEW) ? (
               <Button size="sm" variant="outline" onClick={() => router.push("/contracts/payment-applications")}>{t("openPaymentApplications")}</Button>
             ) : null}
@@ -275,6 +296,32 @@ export function ContractsManager() {
           </Card>
         ) : items.length === 0 ? (
           <EmptyState icon={<Inbox className="h-6 w-6" />} title={t("emptyTitle")} description={t("emptyBody")} />
+        ) : view === "board" ? (
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {items.map((item: ContractSummary) => (
+              <Link
+                key={item.id}
+                href={`/contracts/${item.id}`}
+                className="flex flex-col gap-2 rounded-md border border-border bg-card p-4 transition-shadow hover:shadow-hover"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="num text-caption font-semibold text-ink-700">{item.contractNumber}</span>
+                  <StatusChip tone={item.status === "active" || item.status === "signed" ? "ok" : item.status === "terminated" ? "danger" : "neutral"}>
+                    {item.status}
+                  </StatusChip>
+                </div>
+                <p className="text-ui font-semibold text-foreground">{item.title}</p>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-caption text-muted-foreground">
+                  <span className="num font-medium text-foreground">
+                    {item.currentContractValue !== null ? formatCurrency(item.currentContractValue, item.currency, { locale, numerals }) : "—"}
+                  </span>
+                  <span className="num">
+                    {item.signedDate ? formatDateValue(item.signedDate, { locale, numerals, dateStyle: "short" }) : "—"}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
         ) : (
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
@@ -329,6 +376,15 @@ export function ContractsManager() {
                       {g.amount != null ? formatCurrency(g.amount, g.currency ?? "", { locale, numerals }) : "—"}
                     </span>
                     <span className="num text-caption text-ink-600">{g.expiryDate}</span>
+                    {(() => {
+                      const days = daysUntil(g.expiryDate);
+                      if (days == null) return null;
+                      return (
+                        <StatusChip tone={days < 0 ? "danger" : days <= 30 ? "warn" : "info"}>
+                          {days < 0 ? t("guaranteeExpired") : t("guaranteeDaysLeft", { days })}
+                        </StatusChip>
+                      );
+                    })()}
                   </div>
                 </li>
               ))}

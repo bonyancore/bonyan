@@ -42,7 +42,7 @@ export function TableView({ board, cards, onOpen }: TableViewProps) {
               onClick={() => onOpen(id)}
               className="cursor-pointer border-b last:border-b-0 hover:bg-hover"
             >
-              <td className="num px-4 py-3 text-xs font-semibold text-ink-700">{card.code}</td>
+              <td className="px-4 py-3 text-xs font-semibold text-ink-700"><span className="num">{card.code}</span></td>
               <td className="px-4 py-3 font-medium text-foreground">{card.title}</td>
               <td className="px-4 py-3">
                 <Chip tone={columnTones[column]}>{t(`columns.${column}`)}</Chip>

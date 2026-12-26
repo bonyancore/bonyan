@@ -379,9 +379,7 @@ export function ReceivablesView() {
                           )}
                           <div className="text-caption text-muted-foreground">{r.sourceId}</div>
                         </td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(r.amountBase, rowCurrency, { locale, numerals })}
-                        </td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(r.amountBase, rowCurrency, { locale, numerals })}</span></td>
                         <td className="px-3 py-2 text-muted-foreground">
                           {formatNumber(r.probabilityPct, { locale, numerals })}% ({r.confidence})
                         </td>
@@ -395,9 +393,7 @@ export function ReceivablesView() {
                             </div>
                           ) : null}
                         </td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(outstanding, rowCurrency, { locale, numerals })}
-                        </td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(outstanding, rowCurrency, { locale, numerals })}</span></td>
                         <td className="px-3 py-2">
                           <StatusChip tone={r.received ? "ok" : isOverdue ? "danger" : "info"}>
                             {r.received ? t("received") : t("open")}

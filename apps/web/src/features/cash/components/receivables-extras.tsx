@@ -147,7 +147,7 @@ export function ReceivablesExtras({ projectId, currency, canManage }: Receivable
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card className="space-y-3 p-4">
+      <Card className="min-w-0 space-y-3 p-4">
         <Overline>{t("agingTitle")}</Overline>
         {agingQuery.isLoading ? (
           <Card className="h-32 animate-pulse" />
@@ -183,7 +183,7 @@ export function ReceivablesExtras({ projectId, currency, canManage }: Receivable
         )}
       </Card>
 
-      <Card className="space-y-3 p-4">
+      <Card className="min-w-0 space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
           <Overline>{t("chequesTitle")}</Overline>
           {canManage ? (
@@ -220,17 +220,11 @@ export function ReceivablesExtras({ projectId, currency, canManage }: Receivable
               <tbody>
                 {cheques.map((c) => (
                   <tr key={c.id} className="border-b border-border/60 last:border-0">
-                    <td className="num py-2 pe-2">
-                      <div className="font-medium text-foreground">{c.chequeNumber}</div>
-                      <div className="text-caption text-muted-foreground">{c.bankName}</div>
-                    </td>
+                    <td className="py-2 pe-2"><span className="num"><div className="font-medium text-foreground">{c.chequeNumber}</div>
+                      <div className="text-caption text-muted-foreground">{c.bankName}</div></span></td>
                     <td className="py-2 pe-2 text-foreground">{c.counterpartyName}</td>
-                    <td className="num py-2 pe-2 text-caption text-muted-foreground">
-                      {formatDateValue(c.dueDate, { locale, numerals })}
-                    </td>
-                    <td className="num py-2 pe-2">
-                      {formatCurrency(c.amount, c.currency || currency, { locale, numerals })}
-                    </td>
+                    <td className="py-2 pe-2 text-caption text-muted-foreground"><span className="num">{formatDateValue(c.dueDate, { locale, numerals })}</span></td>
+                    <td className="py-2 pe-2"><span className="num">{formatCurrency(c.amount, c.currency || currency, { locale, numerals })}</span></td>
                     <td className="py-2 pe-2">
                       <StatusChip
                         tone={

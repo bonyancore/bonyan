@@ -5,12 +5,13 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ExternalLink, X } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Progress } from "@/components/ui/kanban-card";
 import { Link } from "@/i18n/navigation";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { formatDateValue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { TaskSummaryDto } from "./api";
 import { AttachmentsSection } from "./attachments-section";
@@ -64,6 +65,7 @@ export function TaskModal({
   onCancel,
 }: TaskModalProps) {
   const t = useTranslations("tasks");
+  const locale = useLocale();
   const tErrors = useTranslations("errors");
   const nav = useTranslations("nav");
   const taskId = task?.id ?? "";
@@ -255,7 +257,7 @@ export function TaskModal({
                         )}
                         {detail.snoozedUntil && (
                           <Field label={t("drawer.snoozedUntil")}>
-                            <span className="num">{new Date(detail.snoozedUntil).toLocaleString()}</span>
+                            <span className="num">{formatDateValue(detail.snoozedUntil, { locale })}</span>
                           </Field>
                         )}
                         {detail.source && (
