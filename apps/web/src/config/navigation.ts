@@ -198,6 +198,19 @@ export const routeRegistry: readonly RouteNode[] = [
   { id: "master-data-cost-codes", path: "/cost-codes", labelKey: "costCodes", parent: "system", status: "ready" },
   { id: "system-build-status", path: "/system/build-status", labelKey: "buildStatus", parent: "system", status: "ready", permission: [PERMISSIONS.ROLE_VIEW, PERMISSIONS.USER_VIEW] },
   { id: "system-automation", path: "/system/automation", labelKey: "automation", parent: "system", status: "development", designStatus: "deferred", backendDependency: "Automation rules endpoints" },
+  { id: "estimating", path: "/estimating", labelKey: "estimating", parent: "projects", status: "development", designStatus: "deferred", backendDependency: "Estimating endpoints" },
+  { id: "tenders", path: "/tenders", labelKey: "tenders", parent: "projects", status: "development", designStatus: "deferred", backendDependency: "Tendering endpoints" },
+  { id: "subcontracts", path: "/site/subcontractors", labelKey: "subcontractors", parent: "site", status: "development", designStatus: "deferred", backendDependency: "Subcontract endpoints" },
+  { id: "site-weekly", path: "/site/weekly-plan", labelKey: "weeklyPlan", parent: "site", status: "development", designStatus: "deferred", backendDependency: "Weekly plan endpoints" },
+  { id: "quality-hub", path: "/quality", labelKey: "quality", status: "development", designStatus: "deferred", backendDependency: "Quality inspection endpoints" },
+  { id: "safety-hub", path: "/quality/safety", labelKey: "safety", parent: "quality-hub", status: "development", designStatus: "deferred", backendDependency: "Safety incident endpoints" },
+  { id: "warranty-hub", path: "/quality/warranty", labelKey: "warranty", parent: "quality-hub", status: "development", designStatus: "deferred", backendDependency: "Warranty endpoints" },
+  { id: "claims", path: "/money/claims", labelKey: "claims", parent: "money", status: "development", designStatus: "deferred", backendDependency: "Claims endpoints" },
+  { id: "cycles", path: "/reporting/cycles", labelKey: "cycles", parent: "reporting", status: "development", designStatus: "deferred", backendDependency: "Cycle endpoints" },
+  { id: "review", path: "/reporting/review", labelKey: "review", parent: "reporting", status: "development", designStatus: "deferred", backendDependency: "Review endpoints" },
+  { id: "reports", path: "/reporting/reports", labelKey: "reports", parent: "reporting", status: "development", designStatus: "deferred", backendDependency: "Report builder endpoints" },
+  { id: "portal-client", path: "/portal/client", labelKey: "portalClient", status: "development", designStatus: "deferred", backendDependency: "Client portal endpoints" },
+  { id: "portal-supplier", path: "/portal/supplier", labelKey: "portalSupplier", status: "development", designStatus: "deferred", backendDependency: "Supplier portal endpoints" },
 ];
 
 export const isActive = (pathname: string, href: string) =>

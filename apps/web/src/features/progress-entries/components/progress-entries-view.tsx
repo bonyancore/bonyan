@@ -333,21 +333,13 @@ export function ProgressEntriesView() {
                 <tbody>
                   {rows.map((entry) => (
                     <tr key={entry.id} className="border-b border-border last:border-0">
-                      <td className="num px-3 py-2 font-medium text-foreground">
-                        {entry.entryNo}
-                      </td>
-                      <td className="num px-3 py-2 text-muted-foreground">
-                        {formatDateValue(entry.entryDate, { locale, numerals })}
-                      </td>
-                      <td className="num px-3 py-2">
-                        {formatNumber(entry.reportedPct, { locale, numerals })}%
-                        {entry.quantityDone != null ? ` (${entry.quantityDone} ${entry.unitCode ?? ""})` : ""}
-                      </td>
-                      <td className="num px-3 py-2">
-                        {entry.verifiedPct != null
+                      <td className="px-3 py-2 font-medium text-foreground"><span className="num">{entry.entryNo}</span></td>
+                      <td className="px-3 py-2 text-muted-foreground"><span className="num">{formatDateValue(entry.entryDate, { locale, numerals })}</span></td>
+                      <td className="px-3 py-2"><span className="num">{formatNumber(entry.reportedPct, { locale, numerals })}%
+                        {entry.quantityDone != null ? ` (${entry.quantityDone} ${entry.unitCode ?? ""})` : ""}</span></td>
+                      <td className="px-3 py-2"><span className="num">{entry.verifiedPct != null
                           ? `${formatNumber(entry.verifiedPct, { locale, numerals })}%`
-                          : t("pendingVerification")}
-                      </td>
+                          : t("pendingVerification")}</span></td>
                       <td className="px-3 py-2">
                         <StatusChip tone={progressTone(entry.status)}>{entry.status}</StatusChip>
                         {entry.reason ? (

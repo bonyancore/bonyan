@@ -3,11 +3,13 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { ActionCard } from "@/components/ui/action-card";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Button } from "@/components/ui/button";
 import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
@@ -316,6 +318,56 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
         </div>
         {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
       </Card>
+      <div className="grid gap-3 md:grid-cols-3">
+        <ActionCard
+          chipTone="warn"
+          chipLabel={t("acceptVariance")}
+          title={t("actionAcceptTitle")}
+          description={t("actionAcceptBody")}
+          action={
+            canAcceptVariance && data.status === "match_exception" ? (
+              <Button size="sm" variant="outline" onClick={() => setVarianceOpen(true)}>
+                {t("acceptVariance")}
+              </Button>
+            ) : undefined
+          }
+        />
+        <ActionCard
+          chipTone="info"
+          chipLabel={t("creditNote")}
+          title={t("actionCreditTitle")}
+          description={t("actionCreditBody")}
+          action={
+            canEdit && (data.status === "posted" || data.status === "approved") ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setAdjustmentNo("");
+                  setAdjustmentComment("");
+                  setAdjustmentKind("credit");
+                }}
+              >
+                {t("creditNote")}
+              </Button>
+            ) : undefined
+          }
+        />
+        <ActionCard
+          chipTone="danger"
+          chipLabel={t("resolveDispute")}
+          title={t("actionDisputeTitle")}
+          description={t("actionDisputeBody")}
+          action={
+            canResolveDispute && data.status === "disputed" ? (
+              <Button size="sm" variant="outline" onClick={() => setResolveOpen(true)}>
+                {t("resolveDispute")}
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+
       <Card className="p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-ui font-medium">{t("lines")}</p>
@@ -346,7 +398,7 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
                   <span className="text-muted-foreground">
                     {l.quantity} × {l.unitPrice}
                   </span>
-                  <span className={matched ? "text-ok-800" : "text-warn-900"}>{l.matchResult}</span>
+                  <StatusChip tone={matched ? "ok" : "warn"}>{l.matchResult}</StatusChip>
                   <span className={varianceTone}>
                     {t("variance")}: {l.amountVariance}
                     {l.priceVariancePct !== null ? ` (${l.priceVariancePct}%)` : ""}

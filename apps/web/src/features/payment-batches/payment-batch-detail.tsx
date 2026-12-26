@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { getPurchaseOrder } from "@/features/purchase-orders/api";
 import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
@@ -17,6 +17,7 @@ import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { formatDateValue } from "@/lib/format";
 import {
   downloadPaymentBatchBankFile,
   getPaymentBatch,
@@ -31,6 +32,8 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
   const t = useTranslations("procurementHome");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
+  const locale = useLocale();
+  const numerals = useAuthStore((s) => s.user?.numerals ?? null);
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
   const qc = useQueryClient();
   const canView = useCan(PERMISSIONS.PAYMENT_BATCH_VIEW);
@@ -192,9 +195,9 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
             {t("viewApproval")}
           </Link>
         ) : null}
-        {data.submittedAt ? <p className="text-caption text-muted-foreground">{t("submittedAt")}: {new Date(data.submittedAt).toLocaleString()}</p> : null}
-        {data.approvedAt ? <p className="text-caption text-muted-foreground">{t("approvedAt")}: {new Date(data.approvedAt).toLocaleString()}</p> : null}
-        {data.releasedAt ? <p className="text-caption text-muted-foreground">{t("releasedAt")}: {new Date(data.releasedAt).toLocaleString()}</p> : null}
+        {data.submittedAt ? <p className="text-caption text-muted-foreground">{t("submittedAt")}: {formatDateValue(data.submittedAt, { locale, numerals })}</p> : null}
+        {data.approvedAt ? <p className="text-caption text-muted-foreground">{t("approvedAt")}: {formatDateValue(data.approvedAt, { locale, numerals })}</p> : null}
+        {data.releasedAt ? <p className="text-caption text-muted-foreground">{t("releasedAt")}: {formatDateValue(data.releasedAt, { locale, numerals })}</p> : null}
         {data.cancelReason ? <p className="text-caption text-danger">{data.cancelReason}</p> : null}
         {canRelease &&
         ["approved", "released", "executed"].includes(data.status.toLowerCase()) ? (

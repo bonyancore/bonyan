@@ -16,7 +16,7 @@ export default async function SupplierInvoiceDetailPage({ params }: PageProps<"/
       <ProcurementNav />
       <PageHeader
         title={t("supplierInvoicesTitle")}
-        subtitle={id}
+        subtitle={undefined}
         breadcrumbs={[
           { label: nav("home"), href: "/dashboard" },
           { label: nav("procurement"), href: "/procurement" },

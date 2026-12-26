@@ -426,9 +426,7 @@ export function ScheduleView() {
                   <tbody>
                     {schedule.activities.map((act) => (
                       <tr key={act.id} className="border-b border-border/60 last:border-0">
-                        <td className="num px-3 py-2 font-medium text-foreground">
-                          {act.activityCode}
-                        </td>
+                        <td className="px-3 py-2 font-medium text-foreground"><span className="num">{act.activityCode}</span></td>
                         <td className="px-3 py-2 text-foreground">
                           {(locale === "ar" ? act.nameAr ?? act.nameEn : act.nameEn ?? act.nameAr) ??
                             "—"}
@@ -443,18 +441,14 @@ export function ScheduleView() {
                             </Chip>
                           ) : null}
                         </td>
-                        <td className="num px-3 py-2">{act.durationDays}</td>
-                        <td className="num px-3 py-2 text-muted-foreground">
-                          {act.earlyStart
+                        <td className="px-3 py-2"><span className="num">{act.durationDays}</span></td>
+                        <td className="px-3 py-2 text-muted-foreground"><span className="num">{act.earlyStart
                             ? formatDateValue(act.earlyStart, { locale, numerals })
-                            : "—"}
-                        </td>
-                        <td className="num px-3 py-2 text-muted-foreground">
-                          {act.earlyFinish
+                            : "—"}</span></td>
+                        <td className="px-3 py-2 text-muted-foreground"><span className="num">{act.earlyFinish
                             ? formatDateValue(act.earlyFinish, { locale, numerals })
-                            : "—"}
-                        </td>
-                        <td className="num px-3 py-2">{act.totalFloatDays ?? "—"}</td>
+                            : "—"}</span></td>
+                        <td className="px-3 py-2"><span className="num">{act.totalFloatDays ?? "—"}</span></td>
                         {canManageActivity ? (
                           <td className="px-3 py-2 text-end">
                             <Button

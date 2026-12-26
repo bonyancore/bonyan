@@ -4,6 +4,7 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useDroppable } from "@dnd-kit/react";
 import { useTranslations } from "next-intl";
+import { Plus } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
 import { COLUMN_TYPE, ITEM_TYPE } from "./dnd";
@@ -18,9 +19,10 @@ type ColumnProps = {
   order: number;
   locked: boolean;
   onOpen: (id: string) => void;
+  onQuickAdd?: () => void;
 };
 
-export function Column({ id, ids, count, cards, order, locked, onOpen }: ColumnProps) {
+export function Column({ id, ids, count, cards, order, locked, onOpen, onQuickAdd }: ColumnProps) {
   const t = useTranslations("tasks");
   const { ref, isDropTarget } = useDroppable({ id, type: COLUMN_TYPE, accept: ITEM_TYPE });
   const name = t(`columns.${id}`);
@@ -37,7 +39,7 @@ export function Column({ id, ids, count, cards, order, locked, onOpen }: ColumnP
         isDropTarget && "bg-accent",
       )}
     >
-      <header className="flex items-center gap-2 px-2 py-1.5">
+      <header className="flex items-center gap-2 border-b-2 border-ink-900 px-2 py-1.5">
         <h2 className="text-ui font-semibold">{name}</h2>
         <Chip tone={columnTones[id]} className="ms-auto overflow-hidden">
           <AnimatePresence mode="popLayout" initial={false}>
@@ -62,6 +64,16 @@ export function Column({ id, ids, count, cards, order, locked, onOpen }: ColumnP
           <p className="m-auto text-caption text-ink-600">{t("board.empty")}</p>
         )}
       </div>
+      {onQuickAdd && !locked ? (
+        <button
+          type="button"
+          onClick={onQuickAdd}
+          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-sand-400 text-caption font-medium text-ink-600 transition-colors hover:border-primary hover:bg-card hover:text-primary"
+        >
+          <Plus className="size-3.5" aria-hidden />
+          {t("create.button")}
+        </button>
+      ) : null}
     </m.section>
   );
 }

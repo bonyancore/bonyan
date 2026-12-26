@@ -10,6 +10,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Select } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
+import { KpiRow } from "@/components/ui/kpi-row";
+import { StatTile } from "@/components/ui/stat-tile";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/shell/page-header";
@@ -125,6 +127,24 @@ export function DocumentsView() {
 
       <div className="space-y-4">
         {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
+
+        <KpiRow>
+          <StatTile label={t("kpiTotal")} value={String(items.length)} />
+          <StatTile
+            label={t("kpiActive")}
+            value={String(items.filter((d) => d.status === "approved" || d.status === "active").length)}
+            tone="ok"
+          />
+          <StatTile
+            label={t("kpiPending")}
+            value={String(items.filter((d) => d.status === "in_review" || d.status === "submitted" || d.status === "draft").length)}
+            tone="warn"
+          />
+          <StatTile
+            label={t("kpiVoid")}
+            value={String(items.filter((d) => d.status === "void" || d.status === "superseded").length)}
+          />
+        </KpiRow>
 
         {registerOpen ? (
           <Card className="space-y-3 border-s-4 border-primary p-4">
@@ -307,7 +327,7 @@ export function DocumentsView() {
                           {locale === "ar" ? doc.titleAr : doc.titleEn || doc.titleAr}
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">{doc.documentTypeCode}</td>
-                        <td className="num px-3 py-2">{doc.currentRevisionLabel ?? "—"}</td>
+                        <td className="px-3 py-2"><span className="num">{doc.currentRevisionLabel ?? "—"}</span></td>
                         <td className="px-3 py-2">
                           <StatusChip tone={doc.status === "active" ? "ok" : "neutral"}>
                             {doc.status}

@@ -221,11 +221,11 @@ export function PurchaseOrderReconciliation({ orderId }: { orderId: string }) {
               <tbody>
                 {ver.lines.map((line) => (
                   <tr key={line.id} className="border-b border-border last:border-0">
-                    <td className="num px-3 py-2">{line.lineNo}</td>
+                    <td className="px-3 py-2"><span className="num">{line.lineNo}</span></td>
                     <td className="px-3 py-2">{line.description}</td>
-                    <td className="num px-3 py-2">{line.quantity} {line.unitCode}</td>
-                    <td className="num px-3 py-2">{receivedByLine.get(line.id) ?? 0}</td>
-                    <td className="num px-3 py-2">{invoicedByLine.get(line.id) ?? 0}</td>
+                    <td className="px-3 py-2"><span className="num">{line.quantity} {line.unitCode}</span></td>
+                    <td className="px-3 py-2"><span className="num">{receivedByLine.get(line.id) ?? 0}</span></td>
+                    <td className="px-3 py-2"><span className="num">{invoicedByLine.get(line.id) ?? 0}</span></td>
                   </tr>
                 ))}
               </tbody>

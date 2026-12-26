@@ -16,7 +16,7 @@ import { useModuleReadOnly } from "@/features/entitlements";
 import { useUserDirectory } from "@/features/users/use-user-directory";
 import { ApiError } from "@/lib/api/client";
 import { resolveErrorKey } from "@/lib/api/errors";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDateValue } from "@/lib/format";
 import { useDecideApproval } from "./mutations";
 import { sourceHrefForApproval } from "./approvals-queue";
 import { getApprovalStatusMeta, getRecordTypeLabel } from "./policy-sentence";
@@ -214,7 +214,7 @@ export function ApprovalDecision({ instanceId }: { instanceId: string }) {
                   {" · "}
                   {resolveUserName(d.actorId)}
                   {" · "}
-                  {new Date(d.decidedAt).toLocaleString()}
+                  {formatDateValue(d.decidedAt, { locale, numerals })}
                   {d.comment ? ` — ${d.comment}` : ""}
                 </li>
               ))}

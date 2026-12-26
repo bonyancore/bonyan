@@ -430,13 +430,9 @@ export function PayablesView() {
                           ) : null}
                         </td>
                         <td className="px-3 py-2">{p.sourceType}</td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(p.amountBase, rowCurrency, { locale, numerals })}
-                        </td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(outstanding, rowCurrency, { locale, numerals })}
-                        </td>
-                        <td className="num px-3 py-2">{p.priority}</td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(p.amountBase, rowCurrency, { locale, numerals })}</span></td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(outstanding, rowCurrency, { locale, numerals })}</span></td>
+                        <td className="px-3 py-2"><span className="num">{p.priority}</span></td>
                         <td className="px-3 py-2">
                           <StatusChip tone={p.paid ? "ok" : isOverdue ? "danger" : "info"}>
                             {p.paid ? t("paid") : t("open")}

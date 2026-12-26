@@ -175,15 +175,9 @@ export function DailyReportsView() {
                         onClick={() => selectReport(r)}
                         className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${activeReport?.id === r.id ? "bg-hover" : ""}`}
                       >
-                        <td className="num px-3 py-2 font-medium text-foreground">
-                          {r.reportNo}
-                        </td>
-                        <td className="num px-3 py-2 text-muted-foreground">
-                          {formatDateValue(r.reportDate, { locale, numerals })}
-                        </td>
-                        <td className="num px-3 py-2">
-                          {formatNumber(r.manpowerTotal, { locale, numerals })}
-                        </td>
+                        <td className="px-3 py-2 font-medium text-foreground"><span className="num">{r.reportNo}</span></td>
+                        <td className="px-3 py-2 text-muted-foreground"><span className="num">{formatDateValue(r.reportDate, { locale, numerals })}</span></td>
+                        <td className="px-3 py-2"><span className="num">{formatNumber(r.manpowerTotal, { locale, numerals })}</span></td>
                         <td className="px-3 py-2">
                           <div className="flex flex-wrap items-center gap-1">
                             <StatusChip tone={statusTone(r.status)}>{r.status}</StatusChip>

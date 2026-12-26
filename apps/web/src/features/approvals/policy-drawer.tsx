@@ -265,6 +265,7 @@ function PolicyDrawerForm({
             approverSource: approverRole,
             approverIds: [],
             limitAmount: limitAmount.trim() ? Number(limitAmount) : null,
+            ruleMode: "any",
           },
         ],
       });

@@ -13,6 +13,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { tenantQueryKey } from "@/features/tenancy";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { formatDateValue } from "@/lib/format";
 import {
   listReportingExceptions,
   acknowledgeReportingException,
@@ -160,8 +161,8 @@ export function ReportingExceptionsList() {
                   {e.workPackageId ? ` · ${e.workPackageId}` : ""}
                 </p>
                 <p className="text-caption text-muted-foreground">
-                  {t("firstSeen")}: {new Date(e.firstSeenAt).toLocaleString()} · {t("lastSeen")}:{" "}
-                  {new Date(e.lastSeenAt).toLocaleString()}
+                  {t("firstSeen")}: {formatDateValue(e.firstSeenAt, { locale })} · {t("lastSeen")}:{" "}
+                  {formatDateValue(e.lastSeenAt, { locale })}
                   {e.snoozedUntil ? ` · ${t("snoozedUntil")}: ${e.snoozedUntil}` : ""}
                 </p>
                 {href ? (
@@ -288,7 +289,7 @@ export function ReportingExceptionsList() {
                 {historyId === e.id ? (
                   <div className="rounded-md border border-border bg-muted/30 p-3 text-caption">
                     <p>
-                      {t("resolvedAt")}: {e.resolvedAt ? new Date(e.resolvedAt).toLocaleString() : "—"}
+                      {t("resolvedAt")}: {e.resolvedAt ? formatDateValue(e.resolvedAt, { locale }) : "—"}
                     </p>
                     <p>
                       {t("resolvedReason")}: {e.resolvedReason ?? "—"}

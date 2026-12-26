@@ -206,24 +206,16 @@ export function RfqsManager() {
                     className="cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-hover"
                     onClick={() => openRfq(rfq)}
                   >
-                    <td className="num px-4 py-3 font-medium text-foreground">
-                      {rfq.rfqNumber}
-                    </td>
+                    <td className="px-4 py-3 font-medium text-foreground"><span className="num">{rfq.rfqNumber}</span></td>
                     <td className="px-4 py-3 text-foreground">{rfq.title}</td>
                     <td className="px-4 py-3">
                       <StatusChip tone={rfqStatusTone(rfq.status)}>
                         {t(rfqStatusLabelKey(rfq.status))}
                       </StatusChip>
                     </td>
-                    <td className="num px-4 py-3 text-muted-foreground">
-                      {formatDateValue(rfq.deadlineAt, { locale, numerals })}
-                    </td>
-                    <td className="num px-4 py-3 text-muted-foreground">
-                      {rfq.invitations.length}
-                    </td>
-                    <td className="num px-4 py-3 text-muted-foreground">
-                      {currentQuotes(rfq).length}
-                    </td>
+                    <td className="px-4 py-3 text-muted-foreground"><span className="num">{formatDateValue(rfq.deadlineAt, { locale, numerals })}</span></td>
+                    <td className="px-4 py-3 text-muted-foreground"><span className="num">{rfq.invitations.length}</span></td>
+                    <td className="px-4 py-3 text-muted-foreground"><span className="num">{currentQuotes(rfq).length}</span></td>
                     <td
                       className="px-4 py-3"
                       onClick={(e) => e.stopPropagation()}

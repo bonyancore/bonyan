@@ -3,15 +3,19 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
+import { Plus } from "lucide-react";
 import { MoneyNav } from "@/components/shell/money-nav";
 import { PageHeader } from "@/components/shell/page-header";
 import { Board, type BoardColumnConfig } from "@/components/ui/board";
 import { Card } from "@/components/ui/card";
-import { StatusChip } from "@/components/ui/status-chip";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { KpiRow } from "@/components/ui/kpi-row";
+import { RecordStatus } from "@/components/ui/record-status";
 import { BoardSkeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ui/stat-tile";
+import { ViewSwitch, usePersistedView } from "@/components/ui/view-switch";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useActiveProject } from "@/features/projects/active-project";
 import {
@@ -23,7 +27,8 @@ import { useReceivables } from "@/features/cash/queries";
 import { tenantQueryKey } from "@/features/tenancy";
 import { Link } from "@/i18n/navigation";
 import { formatCurrency } from "@/lib/format";
-import { stateForPaymentApplicationStatus, stateForVariationStatus } from "@/lib/status-maps";
+
+const VIEW_OPTIONS = ["board", "list"] as const;
 
 function norm(status: string | null | undefined): string {
   return (status ?? "").toLowerCase().replace(/_/g, "");
@@ -37,6 +42,8 @@ export function MoneyHub() {
   const numerals = user?.numerals ?? null;
   const { activeProject } = useActiveProject();
   const projectId = activeProject?.id;
+
+  const [view, setView] = usePersistedView("money-hub", VIEW_OPTIONS, "board");
 
   const appsQuery = useQuery({
     queryKey: tenantQueryKey(tenantId, "money-hub-apps", projectId ?? ""),
@@ -115,10 +122,68 @@ export function MoneyHub() {
     ];
   }, [apps, t]);
 
+  const tableColumns = React.useMemo<DataTableColumn<PaymentApplicationSummary>[]>(
+    () => [
+      {
+        key: "number",
+        header: t("colNumber"),
+        numeric: true,
+        render: (app) => (
+          <Link
+            href={`/contracts/payment-applications/${app.id}`}
+            className="text-primary hover:underline"
+          >
+            {app.applicationNumber}
+          </Link>
+        ),
+      },
+      {
+        key: "status",
+        header: t("colStatus"),
+        render: (app) => <RecordStatus domain="paymentApplication" value={app.status} />,
+      },
+      {
+        key: "amount",
+        header: t("colAmount"),
+        numeric: true,
+        render: (app) => {
+          const amount = app.certifiedPayable ?? app.payableAmount ?? app.netAmount ?? app.grossAmount;
+          return amount != null
+            ? formatCurrency(amount, app.currency, { locale, numerals })
+            : "—";
+        },
+      },
+    ],
+    [locale, numerals, t],
+  );
+
   return (
     <>
       <MoneyNav />
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ViewSwitch
+              ariaLabel={t("viewLabel")}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "board", label: t("viewBoard") },
+                { value: "list", label: t("viewList") },
+              ]}
+            />
+            <Link
+              href="/contracts/payment-applications"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-ui font-semibold text-primary-foreground transition-colors hover:bg-steel-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Plus className="size-4" aria-hidden />
+              {t("newApplication")}
+            </Link>
+          </div>
+        }
+      />
 
       {!projectId ? (
         <EmptyState title={t("noProjectTitle")} description={t("noProjectBody")} />
@@ -134,7 +199,7 @@ export function MoneyHub() {
         />
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiRow>
             <StatTile
               label={t("tileAwaitingCollection")}
               value={formatCurrency(awaitingCollection, currency, { locale, numerals })}
@@ -155,40 +220,43 @@ export function MoneyHub() {
               label={t("tileTotalApps")}
               value={String(apps.length)}
             />
-          </div>
+          </KpiRow>
 
-          <Board
-            ariaLabel={t("title")}
-            columns={columns}
-            getItemKey={(app) => app.id}
-            renderItem={(app, colId) => {
-              const state =
-                colId === "paid" || colId === "certified"
-                  ? "completed"
-                  : colId === "submitted" || colId === "review"
-                    ? "waiting"
-                    : stateForPaymentApplicationStatus(app.status);
-              const amount = app.certifiedPayable ?? app.payableAmount ?? app.netAmount ?? app.grossAmount;
-              return (
-                <Link
-                  href={`/contracts/payment-applications/${app.id}`}
-                  className="flex flex-col gap-2 rounded-md bg-card p-3.5 shadow-hair transition-shadow hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="num text-xs font-semibold text-ink-700">
-                      {app.applicationNumber}
-                    </span>
-                    <StatusChip state={state}>{app.status}</StatusChip>
-                  </div>
-                  <p className="num text-caption text-ink-700">
-                    {amount != null
-                      ? formatCurrency(amount, app.currency, { locale, numerals })
-                      : "—"}
-                  </p>
-                </Link>
-              );
-            }}
-          />
+          {view === "list" ? (
+            <DataTable
+              columns={tableColumns}
+              rows={apps}
+              getRowKey={(app) => app.id}
+              emptyState={<EmptyState title={t("emptyColumn")} />}
+            />
+          ) : (
+            <Board
+              ariaLabel={t("title")}
+              columns={columns}
+              getItemKey={(app) => app.id}
+              renderItem={(app) => {
+                const amount = app.certifiedPayable ?? app.payableAmount ?? app.netAmount ?? app.grossAmount;
+                return (
+                  <Link
+                    href={`/contracts/payment-applications/${app.id}`}
+                    className="flex flex-col gap-2 rounded-md bg-card p-3.5 shadow-hair transition-shadow hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="num text-xs font-semibold text-ink-700">
+                        {app.applicationNumber}
+                      </span>
+                      <RecordStatus domain="paymentApplication" value={app.status} />
+                    </div>
+                    <p className="num text-caption text-ink-700">
+                      {amount != null
+                        ? formatCurrency(amount, app.currency, { locale, numerals })
+                        : "—"}
+                    </p>
+                  </Link>
+                );
+              }}
+            />
+          )}
 
           {variations.length > 0 ? (
             <Card className="space-y-3 p-5">
@@ -214,9 +282,7 @@ export function MoneyHub() {
                           {formatCurrency(v.estimatedAmount, v.currency, { locale, numerals })}
                         </span>
                       ) : null}
-                      <StatusChip state={stateForVariationStatus(v.status)}>
-                        {v.status}
-                      </StatusChip>
+                      <RecordStatus domain="variation" value={v.status} />
                     </div>
                   </li>
                 ))}

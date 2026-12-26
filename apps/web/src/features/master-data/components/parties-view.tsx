@@ -281,7 +281,7 @@ export function PartiesView() {
                 <tbody>
                   {items.map((p) => (
                     <tr key={p.id} className="border-b border-border/60 last:border-0">
-                      <td className="num px-3 py-2 font-medium text-foreground">{p.partyNo}</td>
+                      <td className="px-3 py-2 font-medium text-foreground"><span className="num">{p.partyNo}</span></td>
                       <td className="px-3 py-2 text-foreground">
                         {(locale === "ar" ? p.nameAr ?? p.nameEn : p.nameEn ?? p.nameAr) ?? p.partyNo}
                       </td>

@@ -380,24 +380,18 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
                   const lineTotal = purchaseRequestLineTotal(line);
                   return (
                     <tr key={line.id} className="border-b border-border last:border-0">
-                      <td className="num px-3 py-2">{idx + 1}</td>
+                      <td className="px-3 py-2"><span className="num">{idx + 1}</span></td>
                       <td className="px-3 py-2">{line.itemDescription}</td>
-                      <td className="num px-3 py-2">
-                        {line.quantity} {line.unitCode}
-                      </td>
-                      <td className="num px-3 py-2">
-                        {line.estimatedUnitPrice === null || line.estimatedUnitPrice === undefined
+                      <td className="px-3 py-2"><span className="num">{line.quantity} {line.unitCode}</span></td>
+                      <td className="px-3 py-2"><span className="num">{line.estimatedUnitPrice === null || line.estimatedUnitPrice === undefined
                           ? "—"
-                          : formatCurrency(line.estimatedUnitPrice, currency || "USD", { locale, numerals })}
-                      </td>
+                          : formatCurrency(line.estimatedUnitPrice, currency || "USD", { locale, numerals })}</span></td>
                       <td className="px-3 py-2">
                         {line.neededByDate ? formatDateValue(line.neededByDate, { locale, numerals }) : "—"}
                       </td>
-                      <td className="num px-3 py-2">
-                        {lineTotal === null
+                      <td className="px-3 py-2"><span className="num">{lineTotal === null
                           ? "—"
-                          : formatCurrency(lineTotal, currency || "USD", { locale, numerals })}
-                      </td>
+                          : formatCurrency(lineTotal, currency || "USD", { locale, numerals })}</span></td>
                     </tr>
                   );
                 })}

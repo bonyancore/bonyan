@@ -482,9 +482,7 @@ export function RfqDetail({ rfqId }: { rfqId: string }) {
               {rfq.lines.map((line) => (
                 <tr key={line.id} className="border-b border-border/60 last:border-0">
                   <td className="px-3 py-2 text-foreground">{line.description}</td>
-                  <td className="num px-3 py-2 text-foreground">
-                    {formatNumber(line.quantity, { locale, numerals })}
-                  </td>
+                  <td className="px-3 py-2 text-foreground"><span className="num">{formatNumber(line.quantity, { locale, numerals })}</span></td>
                   <td className="px-3 py-2 text-muted-foreground">{line.unitCode}</td>
                 </tr>
               ))}
@@ -520,11 +518,9 @@ export function RfqDetail({ rfqId }: { rfqId: string }) {
                       {t(invitationStatusLabelKey(inv.status))}
                     </StatusChip>
                   </td>
-                  <td className="num px-3 py-2 text-muted-foreground">
-                    {inv.respondedAt
+                  <td className="px-3 py-2 text-muted-foreground"><span className="num">{inv.respondedAt
                       ? formatDateValue(inv.respondedAt, { locale, numerals })
-                      : "—"}
-                  </td>
+                      : "—"}</span></td>
                   <td className="px-3 py-2 text-end">
                     {canCaptureQuote(rfq.status) && canCapture ? (
                       <Button
@@ -733,29 +729,21 @@ export function RfqDetail({ rfqId }: { rfqId: string }) {
                     : null;
                   return (
                     <tr key={row.quoteId} className="border-b border-border/60 last:border-0">
-                      <td className="num px-3 py-2 font-medium text-foreground">
-                        {row.rank ?? "—"}
-                      </td>
+                      <td className="px-3 py-2 font-medium text-foreground"><span className="num">{row.rank ?? "—"}</span></td>
                       <td className="px-3 py-2 text-foreground">
                         {quote ? supplierLabel(quote.supplierId) : row.quoteId.slice(0, 8)}
                       </td>
-                      <td className="num px-3 py-2 text-foreground">
-                        {canViewPrices
+                      <td className="px-3 py-2 text-foreground"><span className="num">{canViewPrices
                           ? formatCurrency(
                               row.effectiveAmount,
                               quote?.currency || "SAR",
                               { locale, numerals },
                             )
-                          : "—"}
-                      </td>
-                      <td className="num px-3 py-2 text-muted-foreground">
-                        {row.leadTimeDays}
-                      </td>
-                      <td className="num px-3 py-2 text-foreground">
-                        {row.totalScore !== null
+                          : "—"}</span></td>
+                      <td className="px-3 py-2 text-muted-foreground"><span className="num">{row.leadTimeDays}</span></td>
+                      <td className="px-3 py-2 text-foreground"><span className="num">{row.totalScore !== null
                           ? formatNumber(row.totalScore, { locale, numerals })
-                          : "—"}
-                      </td>
+                          : "—"}</span></td>
                       <td className="px-3 py-2 text-caption text-muted-foreground">
                         {exclKey ? (
                           <Chip tone="danger" marker={false}>

@@ -9,6 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Textarea } from "@/components/ui/field";
+import { KpiRow } from "@/components/ui/kpi-row";
+import { RecordStatus } from "@/components/ui/record-status";
+import { StatTile } from "@/components/ui/stat-tile";
+import { WorkflowStepper, type WorkflowStep } from "@/components/ui/workflow-stepper";
 import { PageHeader } from "@/components/shell/page-header";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Chip } from "@/components/ui/chip";
@@ -55,7 +59,8 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const order = query.data?.data as PurchaseOrder | undefined;
   const projectQuery = useProjectDetails(order?.projectId);
   const suppliersQuery = useSuppliers();
-  const supplier = suppliersQuery.data?.data?.find((s) => s.partyId === order?.supplierId);
+  const supplierList = Array.isArray(suppliersQuery.data?.data) ? suppliersQuery.data.data : [];
+  const supplier = supplierList.find((s) => s.partyId === order?.supplierId);
   const supplierName = supplier?.nameEn ?? supplier?.nameAr ?? null;
 
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -499,7 +504,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
               <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
                 <div className="flex items-center gap-2">
                   <span className="text-ui font-medium text-foreground">{inv.supplierInvoiceNumber}</span>
-                  <StatusChip tone="neutral">{inv.status}</StatusChip>
+                  <RecordStatus domain="supplierInvoice" value={inv.status} />
                 </div>
                 <Link href={`/procurement/supplier-invoices/${inv.id}`} className="text-ui font-medium text-primary hover:underline">
                   {t("viewSupplierInvoice")}
@@ -511,25 +516,86 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
       ) : null}
 
       {ver ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Card className="p-4">
-            <Overline>{t("total")}</Overline>
-            <p className="num text-h2 font-semibold text-foreground">{formatCurrency(ver.totalAmount, ver.currency, { locale, numerals })}</p>
-          </Card>
-          <Card className="p-4">
-            <Overline>{t("subtotal")}</Overline>
-            <p className="num text-h2 font-semibold text-foreground">{formatCurrency(ver.subtotalAmount, ver.currency, { locale, numerals })}</p>
-          </Card>
-          <Card className="p-4">
-            <Overline>{t("vat")}</Overline>
-            <p className="num text-h2 font-semibold text-foreground">{formatCurrency(ver.vatAmount, ver.currency, { locale, numerals })}</p>
-          </Card>
-          <Card className="p-4">
-            <Overline>{t("budget")}</Overline>
-            <Chip tone={budgetDecisionTone(ver.budgetDecision)}>{t(budgetDecisionLabelKey(ver.budgetDecision))}</Chip>
-          </Card>
-        </div>
+        <KpiRow>
+          <StatTile
+            label={t("total")}
+            value={formatCurrency(ver.totalAmount, ver.currency, { locale, numerals })}
+          />
+          <StatTile
+            label={t("subtotal")}
+            value={formatCurrency(ver.subtotalAmount, ver.currency, { locale, numerals })}
+          />
+          <StatTile
+            label={t("vat")}
+            value={formatCurrency(ver.vatAmount, ver.currency, { locale, numerals })}
+          />
+          <StatTile
+            label={t("budget")}
+            value={<Chip tone={budgetDecisionTone(ver.budgetDecision)}>{t(budgetDecisionLabelKey(ver.budgetDecision))}</Chip>}
+          />
+        </KpiRow>
       ) : null}
+
+      <Card className="space-y-3 p-4">
+        <Overline>{t("shipmentStepperTitle")}</Overline>
+        <WorkflowStepper
+          orientation="vertical"
+          steps={([
+            {
+              id: "pr",
+              label: t("stepPurchaseRequest"),
+              state: order.sourcePurchaseRequestId ? "completed" : "not-applicable",
+              hint: order.sourcePurchaseRequestId ? order.sourcePurchaseRequestId.slice(0, 8) : undefined,
+            },
+            {
+              id: "rfq",
+              label: t("stepRfq"),
+              state: order.sourceRfqId ? "completed" : "not-applicable",
+              hint: order.sourceRfqId ? order.sourceRfqId.slice(0, 8) : undefined,
+            },
+            {
+              id: "po",
+              label: t("stepPurchaseOrder"),
+              state:
+                order.status === "issued" || order.status === "closed"
+                  ? "completed"
+                  : order.status === "cancelled"
+                    ? "blocked"
+                    : "current",
+              hint: order.poNumber,
+            },
+            {
+              id: "gr",
+              label: t("stepGoodsReceipt"),
+              state:
+                (goodsReceiptsQuery.data?.items?.length ?? 0) > 0
+                  ? order.status === "closed"
+                    ? "completed"
+                    : "current"
+                  : "upcoming",
+              hint: goodsReceiptsQuery.data?.items?.length
+                ? String(goodsReceiptsQuery.data.items.length)
+                : undefined,
+            },
+            {
+              id: "inv",
+              label: t("stepSupplierInvoice"),
+              state: (supplierInvoicesQuery.data?.items?.length ?? 0) > 0 ? "completed" : "upcoming",
+              hint: supplierInvoicesQuery.data?.items?.length
+                ? String(supplierInvoicesQuery.data.items.length)
+                : undefined,
+            },
+            {
+              id: "pay",
+              label: t("stepPayment"),
+              state: (paymentBatchesQuery.data?.length ?? 0) > 0 ? "completed" : "upcoming",
+              hint: paymentBatchesQuery.data?.length
+                ? String(paymentBatchesQuery.data.length)
+                : undefined,
+            },
+          ] as WorkflowStep[])}
+        />
+      </Card>
 
       {pend ? (
         <PurchaseOrderAmendmentPanel
@@ -551,7 +617,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
               <div key={batch.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
                 <div className="flex items-center gap-2">
                   <span className="text-ui font-medium text-foreground">{batch.batchNumber}</span>
-                  <StatusChip tone="neutral">{batch.status}</StatusChip>
+                  <RecordStatus domain="paymentBatch" value={batch.status} />
                 </div>
                 <Link href={`/procurement/payment-batches/${batch.id}`} className="text-ui font-medium text-primary hover:underline">
                   {t("viewPaymentBatch")}
@@ -591,25 +657,21 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
               <tbody>
                 {ver.lines.map((line) => (
                   <tr key={line.id} className="border-b border-border last:border-0">
-                    <td className="num px-3 py-2">{line.lineNo}</td>
+                    <td className="px-3 py-2"><span className="num">{line.lineNo}</span></td>
                     <td className="px-3 py-2">{line.description}</td>
-                    <td className="num px-3 py-2">{line.quantity} {line.unitCode}</td>
-                    <td className="num px-3 py-2">{formatCurrency(line.unitPrice, ver.currency, { locale, numerals })}</td>
-                    <td className="num px-3 py-2">{formatCurrency(line.lineAmount, ver.currency, { locale, numerals })}</td>
-                    <td className="num px-3 py-2">
-                      {(() => {
+                    <td className="px-3 py-2"><span className="num">{line.quantity} {line.unitCode}</span></td>
+                    <td className="px-3 py-2"><span className="num">{formatCurrency(line.unitPrice, ver.currency, { locale, numerals })}</span></td>
+                    <td className="px-3 py-2"><span className="num">{formatCurrency(line.lineAmount, ver.currency, { locale, numerals })}</span></td>
+                    <td className="px-3 py-2"><span className="num">{(() => {
                         const r = receivedByLine.get(line.id);
                         if (!r) return "—";
                         return `${r.accepted}/${r.rejected}`;
-                      })()}
-                    </td>
-                    <td className="num px-3 py-2">
-                      {(() => {
+                      })()}</span></td>
+                    <td className="px-3 py-2"><span className="num">{(() => {
                         const r = receivedByLine.get(line.id);
                         const remaining = Math.max(0, line.quantity - (r?.accepted ?? 0));
                         return remaining;
-                      })()}
-                    </td>
+                      })()}</span></td>
                     <td className="px-3 py-2">{formatDateValue(line.neededByDate, { locale, numerals })}</td>
                   </tr>
                 ))}

@@ -53,6 +53,7 @@ type BoardProps = {
   onAttach: (taskId: string, files: File[]) => Promise<void>;
   onReassign: (taskId: string, rowVersion: number, assigneeId: string) => Promise<void>;
   onCancel: (taskId: string, rowVersion: number) => Promise<void>;
+  onQuickAdd?: () => void;
 };
 
 type SnoozePrompt = {
@@ -83,6 +84,7 @@ export function Board({
   onAttach,
   onReassign,
   onCancel,
+  onQuickAdd,
 }: BoardProps) {
   const t = useTranslations("tasks");
   const tErrors = useTranslations("errors");
@@ -233,6 +235,7 @@ export function Board({
               order={order}
               locked={locked}
               onOpen={onOpen}
+              onQuickAdd={onQuickAdd}
             />
           ))}
         </div>

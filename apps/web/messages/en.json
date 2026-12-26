@@ -64,7 +64,19 @@
     "buildStatus": "Build status",
     "automation": "Automation",
     "company": "Company",
-    "more": "More"
+    "more": "More",
+    "estimating": "Estimating",
+    "tenders": "Tenders",
+    "subcontractors": "Subcontractors",
+    "weeklyPlan": "Weekly plan",
+    "safety": "Safety",
+    "warranty": "Warranty",
+    "claims": "Claims",
+    "cycles": "Cycles",
+    "review": "Review",
+    "reports": "Reports",
+    "portalClient": "Client portal",
+    "portalSupplier": "Supplier portal"
   },
   "buildStatus": {
     "pageTitle": "Build status",
@@ -803,7 +815,8 @@
       "comment_not_found": "The comment was not found.",
       "comment_invalid": "The comment is invalid. Enter 1 to 4000 characters.",
       "comment_forbidden": "Only the comment author or a comment moderator can do this.",
-      "comment_edit_window_closed": "The 15-minute edit window for this comment has closed."
+      "comment_edit_window_closed": "The 15-minute edit window for this comment has closed.",
+      "approval_duplicate_vote": "You have already voted on this approval step."
     },
     "planning": {
       "site_request_invalid": "The request is not valid. Check the work package, dates and currency.",
@@ -2013,7 +2026,15 @@
     "colInvoice": "Awaiting invoice",
     "emptyColumn": "No items",
     "cardPrTitle": "Purchase request",
-    "cardRfqTitle": "RFQ"
+    "cardRfqTitle": "RFQ",
+    "viewLabel": "View",
+    "viewBoard": "Board",
+    "viewList": "List",
+    "colCode": "Code",
+    "colTitle": "Title",
+    "colStatus": "Status",
+    "colMeta": "Amount / Date",
+    "openRecord": "Open full record"
   },
   "procurementHome": {
     "title": "Procurement",
@@ -2165,7 +2186,13 @@
     "creditNoteTitle": "Create credit note",
     "debitNote": "Debit note",
     "debitNoteTitle": "Create debit note",
-    "adjustmentNumber": "Supplier note number"
+    "adjustmentNumber": "Supplier note number",
+    "actionAcceptTitle": "Accept variance",
+    "actionAcceptBody": "Approve match differences within tolerance to continue posting.",
+    "actionCreditTitle": "Request credit note",
+    "actionCreditBody": "Issue a credit or debit note against a posted or approved invoice.",
+    "actionDisputeTitle": "Resolve dispute",
+    "actionDisputeBody": "Close an open dispute after verifying receipt and invoice terms."
   },
   "purchaseRequests": {
     "title": "Purchase requests",
@@ -2418,7 +2445,14 @@
     "editDraft": "Edit draft",
     "editDraftTitle": "Edit purchase order draft",
     "saveDraft": "Save draft",
-    "savingDraft": "Saving..."
+    "savingDraft": "Saving...",
+    "shipmentStepperTitle": "Order lifecycle",
+    "stepPurchaseRequest": "Purchase request",
+    "stepRfq": "RFQ",
+    "stepPurchaseOrder": "Purchase order",
+    "stepGoodsReceipt": "Goods receipt",
+    "stepSupplierInvoice": "Supplier invoice",
+    "stepPayment": "Payment"
   },
   "suppliers": {
     "title": "Suppliers",
@@ -2756,7 +2790,16 @@
     "realize": "Realize",
     "plannedItemCreatedOk": "Planned item added",
     "plannedItemRealizedOk": "Planned item realized",
-    "plannedItemCancelledOk": "Planned item cancelled"
+    "plannedItemCancelledOk": "Planned item cancelled",
+    "actionGapTitle": "Cash gap review",
+    "actionGapHealthy": "No shortfall weeks within the current horizon.",
+    "actionAssumptionsTitle": "Forecast assumptions",
+    "actionScenarioTag": "Under development",
+    "actionScenarioTitle": "Delay scenario",
+    "actionScenarioBody": "Scenario simulation is not yet available from the backend API.",
+    "weeklyDetailTitle": "Weekly breakdown",
+    "showTable": "Show table",
+    "hideTable": "Hide table"
   },
   "siteNav": {
     "tabsLabel": "Site & planning sections",
@@ -2912,7 +2955,10 @@
     "deleteActivity": "Delete activity",
     "confirmDeleteActivity": "Confirm delete",
     "activityUpdatedOk": "Activity updated",
-    "activityDeletedOk": "Activity deleted"
+    "activityDeletedOk": "Activity deleted",
+    "ganttBaseline": "Baseline",
+    "ganttZoomMonth": "Month",
+    "ganttZoomWeek": "Week"
   },
   "masterDataMaterials": {
     "unsupportedNote": "Merge and full audit history are not available in this release.",
@@ -3024,7 +3070,11 @@
     "revisionAddedOk": "Revision added.",
     "voidAction": "Void document",
     "voidConfirmTitle": "Void this document?",
-    "voidConfirmBody": "The document will be marked as voided and can no longer receive new approvals."
+    "voidConfirmBody": "The document will be marked as voided and can no longer receive new approvals.",
+    "kpiTotal": "Total documents",
+    "kpiActive": "Approved / Active",
+    "kpiPending": "In review / Draft",
+    "kpiVoid": "Void / Superseded"
   },
   "portfolio": {
     "title": "Company Command Center",
@@ -3243,7 +3293,7 @@
     "revision": "Revision",
     "grossAmount": "Gross amount",
     "netAmount": "Net amount",
-    "payableAmount": "Payable amount",
+    "payableAmount": "Payable",
     "submittedAt": "Submitted at",
     "expectedCertification": "Expected certification",
     "nextAction": "Outstanding action",
@@ -3329,7 +3379,7 @@
     "openMeasurementSheet": "Open measurement sheet",
     "backendAmountsTitle": "Amounts calculated by backend",
     "backendAmountsNote": "Amounts and retention come from the backend. The browser does not calculate certification or retention.",
-    "periodWorkTotal": "Period work total",
+    "periodWorkTotal": "Period work",
     "variationTotal": "Variations total",
     "cumulativeWorkToDate": "Cumulative work to date",
     "previousCertifiedGross": "Previous certified gross",
@@ -3646,7 +3696,21 @@
     "boqImportPreviewReady": "Preview ready — confirm to commit rows into the contract BOQ.",
     "boqImportRowsCount": "Rows detected: {count}",
     "boqImportIssuesCount": "Validation issues: {count}",
-    "boqImportCommittedOk": "BOQ import committed"
+    "boqImportCommittedOk": "BOQ import committed",
+    "retentionAmount": "Retention",
+    "vatAmount": "VAT",
+    "lifecycleTitle": "Application lifecycle",
+    "stepDraft": "Draft",
+    "stepReview": "Internal review",
+    "stepClient": "With client",
+    "stepCertified": "Certified",
+    "stepPaid": "Paid",
+    "attentionLinesBanner": "Lines requiring attention — over BOQ: {overBoq}, unverified progress: {unverified}.",
+    "viewLabel": "View",
+    "viewCards": "Cards",
+    "viewTable": "Table",
+    "guaranteeExpired": "Expired",
+    "guaranteeDaysLeft": "{days}d left"
   },
   "costFinancials": {
     "title": "Cost Financials",
@@ -3680,7 +3744,12 @@
     "noSourcesBody": "No ledger entries exist for this row yet.",
     "openLedger": "Open cost ledger",
     "openCashForecast": "Open cash forecast",
-    "entriesCount": "{count} entries"
+    "entriesCount": "{count} entries",
+    "viewLabel": "View",
+    "viewSummary": "By variance",
+    "viewTable": "Table",
+    "closePeriodLink": "Close period",
+    "tradesByVariance": "Trades by variance (worst first)"
   },
   "closeout": {
     "loading": "Loading...",
@@ -3742,7 +3811,14 @@
     "colPaid": "Paid",
     "emptyColumn": "No applications",
     "tilePendingVariations": "Pending variations",
-    "variationsTitle": "Variation orders"
+    "variationsTitle": "Variation orders",
+    "viewLabel": "View",
+    "viewBoard": "Board",
+    "viewList": "List",
+    "colNumber": "Number",
+    "colStatus": "Status",
+    "colAmount": "Amount",
+    "newApplication": "New application"
   },
   "tradeDetail": {
     "title": "Trade detail",
@@ -3789,7 +3865,18 @@
     "closeoutDevBody": "The backend does not yet provide a list endpoint for punch items. Individual items remain accessible by direct link.",
     "closeoutPlanList": "Project-wide punch item register",
     "closeoutPlanCreate": "Raise and close punch items from the board",
-    "closeoutPlanHandover": "Complete handover packages"
+    "closeoutPlanHandover": "Complete handover packages",
+    "viewLabel": "View",
+    "viewBoard": "Board",
+    "viewList": "List",
+    "filterAll": "All",
+    "filterPinned": "Pinned",
+    "criticalBanner": "{count} critical path activities require attention.",
+    "colCode": "Code",
+    "colActivity": "Activity",
+    "colDates": "Dates",
+    "colDuration": "Duration",
+    "colStatus": "Status"
   },
   "companySettings": {
     "title": "Company settings",
@@ -3816,5 +3903,121 @@
     "active": "Active",
     "inactive": "Inactive",
     "empty": "No records yet."
+  },
+  "status": {
+    "project": {
+      "draft": "Draft",
+      "setup": "Setup",
+      "active": "Active",
+      "on_hold": "On hold",
+      "closing": "Closing",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "purchaseOrder": {
+      "draft": "Draft",
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "issued": "Issued",
+      "acknowledged": "Acknowledged",
+      "partly_received": "Partly received",
+      "received": "Received",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "purchaseRequest": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "converted": "Converted",
+      "ordered": "Ordered",
+      "cancelled": "Cancelled"
+    },
+    "rfq": {
+      "draft": "Draft",
+      "sent": "Sent",
+      "closed": "Closed",
+      "awarded": "Awarded",
+      "cancelled": "Cancelled"
+    },
+    "supplierInvoice": {
+      "draft": "Draft",
+      "received": "Received",
+      "submitted": "Submitted",
+      "pending_review": "Pending review",
+      "matched": "Matched",
+      "approved": "Approved",
+      "disputed": "Disputed",
+      "rejected": "Rejected",
+      "paid": "Paid",
+      "cancelled": "Cancelled"
+    },
+    "paymentBatch": {
+      "draft": "Draft",
+      "prepared": "Prepared",
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "executed": "Executed",
+      "failed": "Failed",
+      "reversed": "Reversed",
+      "cancelled": "Cancelled"
+    },
+    "siteRequest": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "confirmed": "Confirmed",
+      "cancelled": "Cancelled"
+    },
+    "progressEntry": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "verified": "Verified",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "approval": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "returned": "Returned",
+      "cancelled": "Cancelled"
+    },
+    "variation": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    },
+    "baseline": {
+      "draft": "Draft",
+      "approved": "Approved",
+      "cancelled": "Cancelled"
+    },
+    "paymentApplication": {
+      "draft": "Draft",
+      "pending_review": "Pending review",
+      "returned": "Returned",
+      "submitted": "Submitted",
+      "certified": "Certified",
+      "invoiced": "Invoiced",
+      "partially_collected": "Partially collected",
+      "collected": "Collected",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    },
+    "exception": {
+      "open": "Open",
+      "acknowledged": "Acknowledged",
+      "snoozed": "Snoozed",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    }
   }
 }
