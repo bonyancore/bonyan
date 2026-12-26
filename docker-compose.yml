@@ -19,5 +19,21 @@ services:
       timeout: 3s
       retries: 10
 
+  clamav:
+    image: clamav/clamav:stable
+    container_name: bonyan-clamav
+    profiles: ["clamav"]
+    ports:
+      - "3310:3310"
+    volumes:
+      - clamav_db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
 volumes:
   pgdata:
+  clamav_db:

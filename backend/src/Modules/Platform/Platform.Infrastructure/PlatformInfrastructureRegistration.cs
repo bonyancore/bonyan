@@ -233,10 +233,33 @@ public static class PlatformInfrastructureRegistration
             services.TryAddSingleton<Construction.Platform.Core.Application.Files.IObjectStorage,
                 Construction.Platform.Infrastructure.Files.UnavailableObjectStorage>();
         }
-        services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileScanner,
-            Construction.Platform.Infrastructure.Files.UnavailableFileScanner>();
+        var scannerProvider = config[Files.ClamAvOptions.ProviderSectionKey];
+        if (string.Equals(scannerProvider, Files.ClamAvOptions.ProviderName, StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddOptions<Files.ClamAvOptions>()
+                .Bind(config.GetSection(Files.ClamAvOptions.SectionName))
+                .ValidateDataAnnotations()
+                .Validate(o => !string.IsNullOrWhiteSpace(o.Host),
+                    "Files:ClamAV:Host is required when Files:Scanner:Provider is 'ClamAV'.")
+                .Validate(o => o.Port is >= 1 and <= 65535,
+                    "Files:ClamAV:Port must be between 1 and 65535.")
+                .Validate(o => o.TimeoutSeconds is >= 1 and <= 300,
+                    "Files:ClamAV:TimeoutSeconds must be between 1 and 300.")
+                .Validate(o => o.MaxStreamBytes > 0,
+                    "Files:ClamAV:MaxStreamBytes must be positive.")
+                .Validate(o => o.ChunkSizeBytes is >= 1024 and <= 1024 * 1024,
+                    "Files:ClamAV:ChunkSizeBytes must be between 1024 and 1048576.")
+                .ValidateOnStart();
+            services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileScanner,
+                Construction.Platform.Infrastructure.Files.ClamAvFileScanner>();
+        }
+        else
+        {
+            services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileScanner,
+                Construction.Platform.Infrastructure.Files.UnavailableFileScanner>();
+        }
         services.TryAddSingleton<Construction.Platform.Core.Application.Files.IFileAccessChecker,
-            Construction.Platform.Infrastructure.Files.DenyAllFileAccessChecker>();
+            Construction.Platform.Infrastructure.Files.PostgresFileAccessChecker>();
         services.AddOptions<Files.FileAdapterReadiness>()
             .Configure<IHostEnvironment,
                 Construction.Platform.Core.Application.Files.IObjectStorage,
