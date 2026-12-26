@@ -1,8 +1,10 @@
 using Construction.Cost.Contracts;
 using Construction.Cost.Contracts.Ledger;
+using Construction.Cost.Core.Application;
 using Construction.Cost.Core.Application.Ledger;
 using Construction.Kernel;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
 using Construction.Web.Errors;
 using Construction.Web.Idempotency;
 using Microsoft.AspNetCore.Builder;
@@ -25,6 +27,7 @@ public static class LedgerEndpoints
             .WithMetadata(new ModuleCodeEndpointMetadata("cost"));
 
         group.MapGet("", async (
+                IProjectContext projects,
                 ILedgerReader reader,
                 Guid? projectId,
                 Guid? workPackageId,
@@ -37,6 +40,32 @@ public static class LedgerEndpoints
                 string? cursor,
                 CancellationToken cancellationToken) =>
             {
+                IReadOnlySet<Guid>? visibleProjectIds = null;
+                if (projectId is { } explicitProjectId && explicitProjectId != Guid.Empty)
+                {
+                    var denied = await CostProjectAccess.EnsureProjectAsync(
+                        projects, explicitProjectId, isWrite: false, CostPermissions.LedgerView, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (denied is not null)
+                    {
+                        return denied;
+                    }
+                }
+                else
+                {
+                    var visible = await projects.GetVisibleProjectsAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                    if (!visible.HasViewAll)
+                    {
+                        if (visible.ProjectIds.Count == 0)
+                        {
+                            return Results.Ok(new LedgerEntryPage([], null));
+                        }
+
+                        visibleProjectIds = visible.ProjectIds;
+                    }
+                }
+
                 CostMeasure? parsedMeasure = null;
 
                 if (!string.IsNullOrWhiteSpace(measure))
@@ -62,7 +91,8 @@ public static class LedgerEndpoints
                             from,
                             to,
                             limit ?? 50,
-                            cursor),
+                            cursor,
+                            visibleProjectIds),
                         cancellationToken).ConfigureAwait(false);
 
                     return Results.Ok(page);
@@ -80,6 +110,7 @@ public static class LedgerEndpoints
                 "cursor with at most 200 rows. Requires cost.ledger.view.");
 
         group.MapGet("/summary", async (
+                IProjectContext projects,
                 ILedgerReader reader,
                 Guid projectId,
                 Guid? periodId,
@@ -89,6 +120,14 @@ public static class LedgerEndpoints
                 {
                     return FromError(Error.Validation(
                         CostErrorCodes.LedgerProjectRequired, "cost.error.ledger_project_required"));
+                }
+
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, projectId, isWrite: false, CostPermissions.LedgerView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var summary = await reader.SummaryAsync(projectId, periodId, cancellationToken)
@@ -105,6 +144,7 @@ public static class LedgerEndpoints
                 "Requires cost.ledger.view.");
 
         group.MapGet("/unallocated", async (
+                IProjectContext projects,
                 ILedgerReader reader,
                 Guid projectId,
                 Guid? periodId,
@@ -114,6 +154,14 @@ public static class LedgerEndpoints
                 {
                     return FromError(Error.Validation(
                         CostErrorCodes.LedgerProjectRequired, "cost.error.ledger_project_required"));
+                }
+
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, projectId, isWrite: false, CostPermissions.LedgerView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
                 }
 
                 var unallocated = await reader.UnallocatedAsync(projectId, periodId, cancellationToken)
@@ -130,10 +178,19 @@ public static class LedgerEndpoints
                 "Requires cost.ledger.view.");
 
         group.MapPost("/manual-accruals", async (
+                IProjectContext projects,
                 ICostLedgerOperationsService service,
                 ManualAccrualRequest request,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureProjectAsync(
+                    projects, request.ProjectId, isWrite: true, CostPermissions.PeriodPrepare, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var result = await service.CreateManualAccrualAsync(request, cancellationToken)
                     .ConfigureAwait(false);
 
@@ -148,11 +205,22 @@ public static class LedgerEndpoints
             .WithDescription("Posts a manual accrual into the cost ledger with mandatory reason. Requires cost.period.prepare.");
 
         group.MapPost("/{id:guid}/reclassify", async (
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
                 ICostLedgerOperationsService service,
                 Guid id,
                 ReclassifyEntryRequest request,
                 CancellationToken cancellationToken) =>
             {
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetLedgerEntryProjectIdAsync(id, ct),
+                    isWrite: true, CostPermissions.PeriodPrepare, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null)
+                {
+                    return denied;
+                }
+
                 var result = await service.ReclassifyEntryAsync(id, request, cancellationToken)
                     .ConfigureAwait(false);
 

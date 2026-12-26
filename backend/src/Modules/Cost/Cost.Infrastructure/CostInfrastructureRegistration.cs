@@ -136,6 +136,10 @@ public static class CostInfrastructureRegistration
         services.AddScoped<Construction.Cost.Core.Application.Ledger.ICostLedgerOperationsService,
             Ledger.CostLedgerOperationsService>();
 
+        // CST-207: project-scope lookups for IProjectContext enforcement across all Cost.Api endpoints.
+        services.AddScoped<Construction.Cost.Core.Application.ICostProjectScopeReader,
+            Persistence.CostProjectScopeReader>();
+
         // CST-204: earned value reads the approved budget, the accrued ledger and verified progress.
         services.AddScoped<Construction.Cost.Core.Application.EarnedValue.IEarnedValueService,
             EarnedValue.EarnedValueService>();

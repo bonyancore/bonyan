@@ -34,6 +34,10 @@ internal sealed class LedgerReader(
         {
             rows = rows.Where(e => e.ProjectId == projectId);
         }
+        else if (query.VisibleProjectIds is { } visibleProjectIds)
+        {
+            rows = rows.Where(e => visibleProjectIds.Contains(e.ProjectId));
+        }
 
         if (query.WorkPackageId is { } workPackageId)
         {
