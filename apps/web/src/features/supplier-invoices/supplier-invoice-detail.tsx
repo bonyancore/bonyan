@@ -25,6 +25,7 @@ import {
 } from "./api";
 import { getPurchaseOrder } from "@/features/purchase-orders/api";
 import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
+import { RecordHistoryLink } from "@/features/audit/record-history-link";
 import { listGoodsReceipts } from "@/features/goods-receipts/api";
 import { listPaymentBatches, getPaymentBatch } from "@/features/payment-batches/api";
 import { SupplierInvoiceCreateForm } from "./supplier-invoice-create-form";
@@ -177,6 +178,9 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap justify-end">
+        <RecordHistoryLink entityType="procurement.supplier_invoice" entityId={id} />
+      </div>
       <ProcurementJourney
         stages={[
           {

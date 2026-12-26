@@ -21,7 +21,7 @@ public sealed class AddProgressVerificationPhotosAndSnapshots : Migration
                 ADD CONSTRAINT ck_planning_settings_photo_threshold
                 CHECK (photo_required_min_delta_pct BETWEEN 0 AND 100);
             ALTER TABLE planning.progress_entries
-                ADD COLUMN photo_file_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
+                ADD COLUMN photo_file_ids_json JSONB NOT NULL DEFAULT '[]'::jsonb;
             ALTER TABLE planning.progress_entries
                 ADD COLUMN auto_verified BOOLEAN NOT NULL DEFAULT FALSE;
             """);
@@ -65,7 +65,7 @@ public sealed class AddProgressVerificationPhotosAndSnapshots : Migration
         migrationBuilder.DropTable("progress_snapshots", PlanningDbContext.Schema);
         migrationBuilder.Sql("""
             ALTER TABLE planning.progress_entries DROP COLUMN IF EXISTS auto_verified;
-            ALTER TABLE planning.progress_entries DROP COLUMN IF EXISTS photo_file_ids;
+            ALTER TABLE planning.progress_entries DROP COLUMN IF EXISTS photo_file_ids_json;
             ALTER TABLE planning.planning_settings DROP CONSTRAINT IF EXISTS ck_planning_settings_photo_threshold;
             ALTER TABLE planning.planning_settings DROP COLUMN IF EXISTS photo_required_min_delta_pct;
             ALTER TABLE planning.planning_settings DROP COLUMN IF EXISTS photo_required_for_progress;

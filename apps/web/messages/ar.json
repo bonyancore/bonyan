@@ -383,11 +383,15 @@
     },
     "cashFlow": {
       "title": "التدفق النقدي",
+      "errorTitle": "تعذر تحميل مخطط التدفق النقدي",
       "planned": "المخطط",
       "actual": "الفعلي",
       "point": "{month}: المخطط {planned}، الفعلي {actual}",
       "unit": "تراكمي، بالمليون جنيه",
-      "noData": "لا توجد بيانات تدفق نقدي بعد."
+      "noData": "لا توجد بيانات تدفق نقدي بعد.",
+      "ariaLabel": "الرصيد الختامي للتدفق النقدي حسب الأسبوع",
+      "weekColumn": "الأسبوع",
+      "valueColumn": "الرصيد الختامي"
     },
     "packages": {
       "title": "التقدم حسب الحزمة",
@@ -1326,7 +1330,8 @@
     "userAgentLabel": "المتصفح",
     "correlationLabel": "معرّف التتبع",
     "chainSeqLabel": "تسلسل السلسلة",
-    "recordHistory": "سجل التدقيق"
+    "recordHistory": "سجل التدقيق",
+    "olderEvents": "عرض {count} أحداث أقدم"
   },
   "zones": {
     "title": "النطاقات والمناطق",
@@ -2647,7 +2652,31 @@
     "sCurveTitle": "منحنى S",
     "noSCurve": "لا توجد نقاط لمنحنى S في هذا النطاق.",
     "snapshotsTitle": "اللقطات المحفوظة",
-    "noSnapshots": "لم يتم حفظ أي لقطات بعد."
+    "noSnapshots": "لم يتم حفظ أي لقطات بعد.",
+    "compareTitle": "مقارنة اللقطات",
+    "compareNote": "التغيّر هو قيمة اللقطة الأحدث ناقص قيمة اللقطة الأقدم. عبارة غير متاح تعني أن القيمة مفقودة.",
+    "compareNeedsTwo": "احفظ لقطتين على الأقل لمقارنتهما.",
+    "compareFrom": "اللقطة الأقدم",
+    "compareTo": "اللقطة الأحدث",
+    "compareMetric": "المؤشر",
+    "compareChange": "التغيّر",
+    "noChange": "لا تغيير",
+    "pointsShort": "نقطة",
+    "pvShort": "PV",
+    "evShort": "EV",
+    "acShort": "AC",
+    "sCurveSubtitle": "القيمة المخططة والمكتسبة والتكلفة الفعلية عبر الزمن ({currency}).",
+    "sCurveFormulaNote": "الصيغة: {formulaVersion}. الخط المتقطع مخطّط (PV) والخطوط المتصلة فعلية (EV و AC).",
+    "sCurveAria": "منحنى القيمة المكتسبة: القيمة المخططة والمكتسبة والتكلفة الفعلية عبر الزمن",
+    "sCurveErrorTitle": "تعذر تحميل منحنى S",
+    "interpretationTitle": "قراءة الأداء",
+    "interpretationNote": "المؤشر 1.00 يعني الأداء حسب الخطة. أقل من 1.00 تأخر، و0.95 أو أقل يستوجب إجراء.",
+    "costPerformance": "أداء التكلفة",
+    "schedulePerformance": "أداء الجدول",
+    "costAhead": "أقل من الميزانية بمقدار {value}.",
+    "costBehind": "أعلى من الميزانية بمقدار {value}.",
+    "scheduleAhead": "متقدم على الخطة بمقدار {value}.",
+    "scheduleBehind": "متأخر عن الخطة بمقدار {value}."
   },
   "cashNav": {
     "tabsLabel": "أقسام إدارة النقد",
@@ -2683,6 +2712,14 @@
     "status": "الحالة",
     "shortfall": "عجز",
     "healthy": "سليم",
+    "chartTitle": "الوضع النقدي الأسبوعي",
+    "chartSubtitle": "الرصيد الختامي المتوقع بعملة {currency}",
+    "chartMinimumNote": "أدنى أسبوع متوقع: {week} برصيد {amount}.",
+    "flowsChartTitle": "التدفقات الداخلة والخارجة الأسبوعية المتوقعة",
+    "flowsChartAria": "مخطط أعمدة مجمّع للتدفقات النقدية الداخلة والخارجة الأسبوعية المتوقعة",
+    "chartAria": "الرصيد النقدي الختامي الأسبوعي مع تمييز أدنى أسبوع",
+    "chartErrorTitle": "تعذر تحميل التوقعات النقدية",
+    "noForecast": "لا توجد بيانات توقعات نقدية بعد.",
     "explanationTitle": "مدخلات التوقع",
     "openingBalanceSource": "مصدر الرصيد الافتتاحي",
     "conservativeMinBalance": "أدنى رصيد تحفظي",
@@ -2842,6 +2879,12 @@
     "ganttRegular": "نشاط",
     "ganttToday": "اليوم",
     "ganttUnscheduled": "غير مجدول",
+    "ganttPredecessors": "الأنشطة السابقة",
+    "ganttSuccessors": "الأنشطة اللاحقة",
+    "ganttDependencies": "{count, plural, one {# تبعية} other {# تبعيات}}",
+    "ganttDependencyLine": "سهم التبعية",
+    "ganttNote": "الأشرطة تعرض التواريخ المخططة أو المحسوبة من الجدول الزمني. أسهم التبعية تأتي من الروابط المحفوظة وتتبع نوع التبعية (FS، SS، FF، SF). لا تعرض الأسهم فترة التأخير وتتجاوز الأنشطة بلا تواريخ. لا تحمل الأنشطة تقدماً فعلياً أو تواريخ خط أساس بعد، لذا لا تُرسم.",
+    "ganttTableToggle": "عرض جدول الأنشطة",
     "statusActive": "نشط",
     "statusFrozen": "مجمّد",
     "freezeSchedule": "تجميد",
@@ -3724,6 +3767,9 @@
     "linkOrders": "أوامر الشراء",
     "linkProgress": "تقدم الأعمال",
     "linkDocuments": "المستندات"
+  },
+  "procurementJourney": {
+    "title": "رحلة المشتريات"
   },
   "siteBoard": {
     "noProjectTitle": "لا يوجد مشروع نشط",

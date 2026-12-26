@@ -184,17 +184,29 @@ export interface ForecastSettings {
   openingBalanceDate?: string | null;
 }
 
-export async function getForecastSettings(signal?: AbortSignal): Promise<ForecastSettings> {
-  const res = await openapiRequest("/api/v1/cash/forecast/settings", "get", { signal });
+export async function getForecastSettings(
+  projectId: string,
+  signal?: AbortSignal,
+): Promise<ForecastSettings> {
+  const res = await openapiRequest("/api/v1/cash/forecast/settings", "get", {
+    query: { projectId },
+    signal,
+  });
   return (res.data as unknown as ForecastSettings) ?? { openingBalanceAmount: 0 };
 }
 
-export async function updateForecastSettings(body: {
-  openingBalanceAmount: number;
-  currency?: string | null;
-  openingBalanceDate?: string | null;
-}): Promise<ForecastSettings> {
-  const res = await openapiRequest("/api/v1/cash/forecast/settings", "put", { body });
+export async function updateForecastSettings(
+  projectId: string,
+  body: {
+    openingBalanceAmount: number;
+    currency?: string | null;
+    openingBalanceDate?: string | null;
+  },
+): Promise<ForecastSettings> {
+  const res = await openapiRequest("/api/v1/cash/forecast/settings", "put", {
+    query: { projectId },
+    body,
+  });
   return (res.data as unknown as ForecastSettings) ?? body;
 }
 

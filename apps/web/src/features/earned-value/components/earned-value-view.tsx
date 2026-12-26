@@ -23,6 +23,9 @@ import {
   useEarnedValueSCurve,
   useEarnedValueSnapshots,
 } from "../queries";
+import { EarnedValueInterpretation } from "./earned-value-interpretation";
+import { EarnedValueSCurveChart } from "./earned-value-s-curve";
+import { EarnedValueSnapshotComparison } from "./earned-value-snapshot-comparison";
 
 export function EarnedValueView() {
   const t = useTranslations("earnedValue");
@@ -217,6 +220,15 @@ export function EarnedValueView() {
               </Card>
             </div>
 
+            <EarnedValueInterpretation
+              cpi={ev.cpi}
+              spi={ev.spi}
+              cv={ev.cv}
+              sv={ev.sv}
+              formatIndex={indexOrUnavailable}
+              formatMoney={moneyOrUnavailable}
+            />
+
             <Card className="grid gap-3 p-4 sm:grid-cols-3">
               <div>
                 <Overline>{t("plannedPercent")}</Overline>
@@ -236,40 +248,29 @@ export function EarnedValueView() {
           </>
         ) : null}
 
-        <Card className="space-y-3 p-5">
-          <Overline>{t("sCurveTitle")}</Overline>
-          {sCurveQuery.isLoading ? (
-            <Card className="h-24 animate-pulse" />
-          ) : sCurveQuery.isError ? (
-            <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => sCurveQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(sCurveQuery.error))}</InfoBanner>
-          ) : (sCurveQuery.data?.points ?? []).length === 0 ? (
-            <p className="text-caption text-muted-foreground">{t("noSCurve")}</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-start text-ui">
-                <thead>
-                  <tr className="border-b border-border text-caption text-muted-foreground">
-                    <th className="px-3 py-2 text-start font-medium">{t("statusDate")}</th>
-                    <th className="px-3 py-2 text-start font-medium">{t("pv")}</th>
-                    <th className="px-3 py-2 text-start font-medium">{t("ev")}</th>
-                    <th className="px-3 py-2 text-start font-medium">{t("ac")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sCurveQuery.data!.points.map((pt) => (
-                    <tr key={pt.statusDate} className="border-b border-border/60 last:border-0">
-                      <td className="num px-3 py-2 text-muted-foreground">
-                        {formatDateValue(pt.statusDate, { locale, numerals })}
-                      </td>
-                      <td className="num px-3 py-2">{moneyOrUnavailable(pt.pv)}</td>
-                      <td className="num px-3 py-2">{moneyOrUnavailable(pt.ev)}</td>
-                      <td className="num px-3 py-2">{moneyOrUnavailable(pt.ac)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+        <Card className="p-5">
+          <EarnedValueSCurveChart
+            points={(sCurveQuery.data?.points ?? []).map((pt) => ({
+              statusDate: pt.statusDate,
+              label: formatDateValue(pt.statusDate, { locale, numerals, dateStyle: "short" }),
+              pv: pt.pv,
+              ev: pt.ev,
+              ac: pt.ac,
+            }))}
+            formatMoney={(v) => formatCurrency(v, currency, { locale, numerals })}
+            formatAxisMoney={(v) =>
+              `${formatNumber(v, { locale, numerals })}${currency ? ` ${currency}` : ""}`
+            }
+            currency={currency}
+            formulaVersion={sCurveQuery.data?.formulaVersion}
+            loading={sCurveQuery.isLoading}
+            error={
+              sCurveQuery.isError
+                ? tErrors(resolveErrorKey(sCurveQuery.error))
+                : undefined
+            }
+            onRetry={() => sCurveQuery.refetch()}
+          />
         </Card>
 
         <Card className="space-y-3 p-5">
@@ -307,6 +308,20 @@ export function EarnedValueView() {
             </div>
           )}
         </Card>
+
+        {(snapshotsQuery.data ?? []).length > 0 ? (
+          <EarnedValueSnapshotComparison
+            snapshots={snapshotsQuery.data ?? []}
+            dateLabel={(statusDate) => formatDateValue(statusDate, { locale, numerals })}
+            formatMoney={moneyOrUnavailable}
+            formatIndex={indexOrUnavailable}
+            formatPercent={pctOrUnavailable}
+            formatNumber={(value) =>
+              formatNumber(value, { locale, numerals, maximumFractionDigits: 1 })
+            }
+            pointsSuffix={t("pointsShort")}
+          />
+        ) : null}
       </div>
     </>
   );

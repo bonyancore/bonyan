@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export interface ErrorStateProps extends React.HTMLAttributes<HTMLDivElement> {
   title?: string;
-  description?: string;
+  description?: React.ReactNode;
   onRetry?: () => void;
   retryLabel?: string;
 }

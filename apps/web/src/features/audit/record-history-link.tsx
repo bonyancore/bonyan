@@ -7,11 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoBanner } from "@/components/ui/info-banner";
-import { StatusChip } from "@/components/ui/status-chip";
+import { WorkflowTimeline } from "@/components/ui/workflow-timeline";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useUserDirectory } from "@/features/users/use-user-directory";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { stateForAuditAction } from "@/lib/status-maps";
 import { useRecordAuditHistory } from "./queries";
+
+const VISIBLE_EVENTS = 10;
 
 export function RecordHistoryLink({
   entityType,
@@ -41,6 +44,19 @@ export function RecordHistoryLink({
     [data],
   );
 
+  const events = useMemo(
+    () =>
+      items.map((item) => ({
+        id: item.id,
+        timestamp: item.at.slice(0, 19).replace("T", " "),
+        title: item.action,
+        actor: item.userId ? resolveUserName(item.userId) : item.actorType,
+        detail: item.reason ?? undefined,
+        state: stateForAuditAction(item.action),
+      })),
+    [items, resolveUserName],
+  );
+
   if (!canViewRecord) {
     return null;
   }
@@ -67,29 +83,17 @@ export function RecordHistoryLink({
           </div>
         ) : isError ? (
           <InfoBanner tone="danger">{tErrors(resolveErrorKey(error))}</InfoBanner>
-        ) : items.length === 0 ? (
+        ) : events.length === 0 ? (
           <EmptyState title={t("emptyTitle")} description={t("emptyDescription")} />
         ) : (
-          <div className="space-y-3">
-            {items.map((item) => (
-              <div
-                key={item.id}
-                className="space-y-2 rounded-md border border-border p-3 text-caption"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <StatusChip tone="primary">{item.action}</StatusChip>
-                  <span className="num text-muted-foreground">
-                    {item.at.slice(0, 19).replace("T", " ")}
-                  </span>
-                </div>
-                <div className="font-medium text-foreground">
-                  {item.userId ? resolveUserName(item.userId) : item.actorType}
-                </div>
-                {item.reason ? (
-                  <div className="text-muted-foreground">{item.reason}</div>
-                ) : null}
-              </div>
-            ))}
+          <div className="space-y-4">
+            <WorkflowTimeline
+              events={events}
+              maxVisible={VISIBLE_EVENTS}
+              olderLabel={t("olderEvents", {
+                count: Math.max(0, events.length - VISIBLE_EVENTS),
+              })}
+            />
             {hasNextPage ? (
               <Button variant="outline" onClick={() => fetchNextPage()}>
                 {t("loadMore")}

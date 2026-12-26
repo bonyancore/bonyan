@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Board, type BoardColumnConfig } from "@/components/ui/board";
-import { Chip } from "@/components/ui/chip";
+import { StatusChip } from "@/components/ui/status-chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { BoardSkeleton } from "@/components/ui/skeleton";
@@ -19,6 +19,12 @@ import { listRfqs, type RfqDetails } from "@/features/rfqs/api";
 import { listPurchaseOrders, type PurchaseOrder } from "@/features/purchase-orders/api";
 import { useSuppliers } from "@/features/purchase-orders/queries";
 import { formatCurrency } from "@/lib/format";
+import {
+  stateForPurchaseOrderStatus,
+  stateForPurchaseRequestStatus,
+  stateForRfqStatus,
+} from "@/lib/status-maps";
+import type { SemanticState } from "@/lib/status";
 import { tenantQueryKey } from "@/features/tenancy";
 import { ProcurementNav } from "./procurement-nav";
 
@@ -29,7 +35,7 @@ interface BoardCardItem {
   meta: string;
   href: string;
   statusLabel: string;
-  tone: "neutral" | "primary" | "ok" | "warn" | "danger" | "info";
+  state: SemanticState;
 }
 
 function normStatus(value: string | null | undefined): string {
@@ -92,8 +98,8 @@ export function ProcurementBoard() {
             ? formatCurrency(pr.estimatedAmount, pr.currency, { locale, numerals })
             : pr.neededByDate ?? "—",
         href: `/procurement/purchase-requests/${pr.id}`,
-        statusLabel: pr.status,
-        tone: normStatus(pr.status) === "approved" ? "ok" : "primary",
+        statusLabel: pr.status.replace(/_/g, " "),
+        state: stateForPurchaseRequestStatus(pr.status),
       }));
 
     const rfqCards: BoardCardItem[] = rfqs
@@ -104,11 +110,11 @@ export function ProcurementBoard() {
         title: rfq.title || t("cardRfqTitle"),
         meta: rfq.needByDate ?? rfq.deadlineAt.slice(0, 10),
         href: `/procurement/rfqs/${rfq.id}`,
-        statusLabel: rfq.status,
-        tone: normStatus(rfq.status) === "closed" ? "info" : "warn",
+        statusLabel: rfq.status.replace(/_/g, " "),
+        state: stateForRfqStatus(rfq.status),
       }));
 
-    const mapPoCard = (po: PurchaseOrder, tone: BoardCardItem["tone"]): BoardCardItem => {
+    const mapPoCard = (po: PurchaseOrder): BoardCardItem => {
       const latest = po.versions.find((v) => v.versionNo === po.currentVersionNo) ?? po.versions[0];
       const supplier = supplierMap.get(po.supplierId) ?? po.supplierId.slice(0, 8);
       return {
@@ -119,22 +125,22 @@ export function ProcurementBoard() {
           ? formatCurrency(latest.totalAmount, latest.currency, { locale, numerals })
           : "—",
         href: `/procurement/purchase-orders/${po.id}`,
-        statusLabel: po.status,
-        tone,
+        statusLabel: po.status.replace(/_/g, " "),
+        state: stateForPurchaseOrderStatus(po.status),
       };
     };
 
     const approvalCards = pos
       .filter((po) => normStatus(po.status) === "pendingapproval")
-      .map((po) => mapPoCard(po, "warn"));
+      .map((po) => mapPoCard(po));
 
     const deliveryCards = pos
       .filter((po) => ["issued", "acknowledged", "partlyreceived"].includes(normStatus(po.status)))
-      .map((po) => mapPoCard(po, "primary"));
+      .map((po) => mapPoCard(po));
 
     const invoiceCards = pos
       .filter((po) => normStatus(po.status) === "received")
-      .map((po) => mapPoCard(po, "ok"));
+      .map((po) => mapPoCard(po));
 
     return [
       { id: "requests", title: t("colRequests"), tone: "primary", items: requestCards, emptyText: t("emptyColumn") },
@@ -182,11 +188,12 @@ export function ProcurementBoard() {
         />
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <StatTile label={t("colRequests")} value={String(totalCounts[0] ?? 0)} />
             <StatTile label={t("colRfqs")} value={String(totalCounts[1] ?? 0)} />
-            <StatTile label={t("colApprovals")} value={String(totalCounts[2] ?? 0)} />
+            <StatTile label={t("colApprovals")} value={String(totalCounts[2] ?? 0)} tone="warn" />
             <StatTile label={t("colDelivery")} value={String(totalCounts[3] ?? 0)} />
+            <StatTile label={t("colInvoice")} value={String(totalCounts[4] ?? 0)} tone="ok" />
           </div>
 
           <Board
@@ -200,7 +207,7 @@ export function ProcurementBoard() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="num text-xs font-semibold text-ink-700">{item.code}</span>
-                  <Chip tone={item.tone}>{item.statusLabel}</Chip>
+                  <StatusChip state={item.state}>{item.statusLabel}</StatusChip>
                 </div>
                 <p className="truncate text-ui font-semibold text-foreground">{item.title}</p>
                 <p className="num text-caption text-ink-700">{item.meta}</p>

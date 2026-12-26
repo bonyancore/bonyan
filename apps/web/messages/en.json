@@ -383,11 +383,15 @@
     },
     "cashFlow": {
       "title": "Cash flow",
+      "errorTitle": "Could not load the cash-flow chart",
       "planned": "Planned",
       "actual": "Actual",
       "point": "{month}: planned {planned}, actual {actual}",
       "unit": "Cumulative, EGP millions",
-      "noData": "No cash-flow data yet."
+      "noData": "No cash-flow data yet.",
+      "ariaLabel": "Cash-flow closing balance by week",
+      "weekColumn": "Week",
+      "valueColumn": "Closing balance"
     },
     "packages": {
       "title": "Progress by package",
@@ -1326,7 +1330,8 @@
     "userAgentLabel": "User agent",
     "correlationLabel": "Correlation ID",
     "chainSeqLabel": "Chain sequence",
-    "recordHistory": "Audit history"
+    "recordHistory": "Audit history",
+    "olderEvents": "Show {count} older events"
   },
   "zones": {
     "title": "Zones & Floors",
@@ -2647,7 +2652,31 @@
     "sCurveTitle": "S-Curve",
     "noSCurve": "No S-curve points available for this range.",
     "snapshotsTitle": "Saved snapshots",
-    "noSnapshots": "No snapshots captured yet."
+    "noSnapshots": "No snapshots captured yet.",
+    "compareTitle": "Compare snapshots",
+    "compareNote": "Change is the newer snapshot minus the older snapshot. Unavailable means a value is missing.",
+    "compareNeedsTwo": "Save at least two snapshots to compare them.",
+    "compareFrom": "Older snapshot",
+    "compareTo": "Newer snapshot",
+    "compareMetric": "Metric",
+    "compareChange": "Change",
+    "noChange": "No change",
+    "pointsShort": "pt",
+    "pvShort": "PV",
+    "evShort": "EV",
+    "acShort": "AC",
+    "sCurveSubtitle": "Planned, earned, and actual cost over time ({currency}).",
+    "sCurveFormulaNote": "Formula: {formulaVersion}. Dashed line is planned (PV); solid lines are actual (EV, AC).",
+    "sCurveAria": "Earned value S-curve: planned value, earned value, and actual cost over time",
+    "sCurveErrorTitle": "Could not load the S-curve",
+    "interpretationTitle": "Performance reading",
+    "interpretationNote": "An index of 1.00 is on plan. Below 1.00 is behind; 0.95 or lower needs action.",
+    "costPerformance": "Cost performance",
+    "schedulePerformance": "Schedule performance",
+    "costAhead": "Under budget by {value}.",
+    "costBehind": "Over budget by {value}.",
+    "scheduleAhead": "Ahead of plan by {value}.",
+    "scheduleBehind": "Behind plan by {value}."
   },
   "cashNav": {
     "tabsLabel": "Cash management sections",
@@ -2683,6 +2712,14 @@
     "status": "Status",
     "shortfall": "Shortfall",
     "healthy": "Healthy",
+    "chartTitle": "Weekly cash position",
+    "chartSubtitle": "Projected closing balance in {currency}",
+    "chartMinimumNote": "Lowest projected week: {week} at {amount}.",
+    "flowsChartTitle": "Expected weekly inflows and outflows",
+    "flowsChartAria": "Grouped bar chart of expected weekly cash inflows and outflows",
+    "chartAria": "Weekly closing cash balance, with the lowest week highlighted",
+    "chartErrorTitle": "Could not load the cash forecast",
+    "noForecast": "No cash forecast data yet.",
     "explanationTitle": "Forecast inputs",
     "openingBalanceSource": "Opening balance source",
     "conservativeMinBalance": "Conservative minimum balance",
@@ -2842,6 +2879,12 @@
     "ganttRegular": "Activity",
     "ganttToday": "Today",
     "ganttUnscheduled": "Not scheduled",
+    "ganttPredecessors": "Predecessors",
+    "ganttSuccessors": "Successors",
+    "ganttDependencies": "{count, plural, one {# dependency} other {# dependencies}}",
+    "ganttDependencyLine": "Dependency arrow",
+    "ganttNote": "Bars show the planned or calculated dates from the schedule. Dependency arrows come from the saved links and follow the dependency type (FS, SS, FF, SF). Arrows show no lag and skip activities without dates. Activities do not carry actual progress or baseline dates yet, so those are not drawn.",
+    "ganttTableToggle": "Show activity table",
     "statusActive": "Active",
     "statusFrozen": "Frozen",
     "freezeSchedule": "Freeze",
@@ -3724,6 +3767,9 @@
     "linkOrders": "Orders",
     "linkProgress": "Progress",
     "linkDocuments": "Documents"
+  },
+  "procurementJourney": {
+    "title": "Procurement journey"
   },
   "siteBoard": {
     "noProjectTitle": "No active project",

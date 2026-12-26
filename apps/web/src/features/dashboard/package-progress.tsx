@@ -33,17 +33,13 @@ export function PackageProgress({
           {item.actual === null ? (
             <p className="text-caption text-muted-foreground">{unavailableLabel}</p>
           ) : (
-            <div className="relative">
-              <Progress value={clampPercent(item.actual)} />
-              {item.planned !== null ? (
-                <i
-                  role="img"
-                  aria-label={`${plannedLabel} ${Math.round(item.planned)}%`}
-                  className="absolute -inset-y-1 w-0.5 rounded-full bg-ink-950"
-                  style={{ insetInlineStart: `${clampPercent(item.planned)}%` }}
-                />
-              ) : null}
-            </div>
+            <Progress
+              value={clampPercent(item.actual)}
+              planned={item.planned === null ? null : clampPercent(item.planned)}
+              label={`${Math.round(item.actual)}% · ${plannedLabel} ${
+                item.planned === null ? "—" : `${Math.round(item.planned)}%`
+              }`}
+            />
           )}
           {item.cpi != null || item.spi != null ? (
             <div className="flex flex-wrap gap-2 text-caption text-muted-foreground">

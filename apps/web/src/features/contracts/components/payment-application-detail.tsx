@@ -13,6 +13,7 @@ import { PERMISSIONS } from "@/features/authorization";
 import { formatCurrency, formatDateValue, formatNumber } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
 import type { PaymentApplicationDetail as PaymentApplicationDetailDto } from "../api";
+import { RecordHistoryLink } from "@/features/audit/record-history-link";
 import { RevenueJourney } from "./revenue-journey";
 import {
   useBoqItems,
@@ -1219,6 +1220,10 @@ export function PaymentApplicationDetail({ id }: { id: string }) {
             <p className="mt-3 text-caption text-muted-foreground">{t("receivableNotLinked")}</p>
           )}
         </Card>
+
+        <div className="flex flex-wrap justify-end gap-2">
+          <RecordHistoryLink entityType="contracts.payment_application" entityId={app.id} />
+        </div>
 
         <RevenueJourney
           contractId={app.contractId}

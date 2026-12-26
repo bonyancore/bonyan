@@ -887,10 +887,6 @@ export default function HomePage() {
         </Card>
 
         <Card className="flex h-full flex-col gap-4 p-5">
-          <div>
-            <Overline className="mb-0.5">{t("cashFlow.title")}</Overline>
-            <p className="text-caption text-ink-600">{t("cashFlow.unit")}</p>
-          </div>
           {cashForecastQuery.isLoading ? (
             <div className="h-48 animate-pulse rounded bg-sand-200" />
           ) : cashForecastQuery.isError ? (
