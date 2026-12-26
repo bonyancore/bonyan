@@ -11,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
 using Xunit;
 
 namespace Construction.Platform.Integration.Tests.Files;
@@ -35,9 +36,10 @@ public sealed class PostgresFileAccessCheckerPostgresTests(PlatformPostgresFixtu
         var endedMemberA = Guid.CreateVersion7();
         var memberB = Guid.CreateVersion7();
         var projectA = Guid.CreateVersion7();
+        var projectB = Guid.CreateVersion7();
         var now = DateTimeOffset.UtcNow;
 
-        await SeedAsync(tenantA, tenantB, memberA, nonMemberA, endedMemberA, memberB, projectA, now);
+        await SeedAsync(tenantA, tenantB, memberA, nonMemberA, endedMemberA, memberB, projectA, projectB, now);
 
         using var provider = BuildAppRoleProvider();
         var checker = provider.GetRequiredService<IFileAccessChecker>();
@@ -48,6 +50,7 @@ public sealed class PostgresFileAccessCheckerPostgresTests(PlatformPostgresFixtu
         Assert.False(await checker.CanReadLinkedRecordAsync(tenantA, "project", projectA, endedMemberA));
         Assert.False(await checker.CanReadLinkedRecordAsync(tenantA, "project", projectA, memberB));
         Assert.False(await checker.CanReadLinkedRecordAsync(tenantB, "project", projectA, memberB));
+        Assert.True(await checker.CanReadLinkedRecordAsync(tenantB, "project", projectB, memberB));
         Assert.False(await checker.CanReadLinkedRecordAsync(tenantB, "project", projectA, memberA));
         Assert.False(await checker.CanReadLinkedRecordAsync(tenantA, "unknown.entity", projectA, memberA));
     }
@@ -60,11 +63,22 @@ public sealed class PostgresFileAccessCheckerPostgresTests(PlatformPostgresFixtu
         Guid endedMemberA,
         Guid memberB,
         Guid projectA,
+        Guid projectB,
         DateTimeOffset now)
     {
+        await using (var bootstrapConn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await bootstrapConn.OpenAsync();
+            await using var cmd = bootstrapConn.CreateCommand();
+            cmd.CommandText = "CREATE EXTENSION IF NOT EXISTS citext SCHEMA public;";
+            await cmd.ExecuteNonQueryAsync();
+            await bootstrapConn.ReloadTypesAsync();
+        }
+
+        await using var dataSource = new NpgsqlDataSourceBuilder(fixture.AdminConnectionString).Build();
         var adminOptions = new DbContextOptionsBuilder<PlatformDbContext>()
             .UseNpgsql(
-                fixture.AdminConnectionString,
+                dataSource,
                 n => n.MigrationsHistoryTable("__ef_migrations_history", PlatformDbContext.Schema))
             .UseSnakeCaseNamingConvention()
             .Options;
@@ -90,7 +104,7 @@ public sealed class PostgresFileAccessCheckerPostgresTests(PlatformPostgresFixtu
             ProjectMember.Create(Guid.CreateVersion7(), ta, projectA, memberA, null, null, null, memberA, now, endedOn: null),
             ProjectMember.Create(Guid.CreateVersion7(), ta, projectA, endedMemberA, null, null, null, memberA, now,
                 endedOn: DateOnly.FromDateTime(now.UtcDateTime).AddDays(-1)),
-            ProjectMember.Create(Guid.CreateVersion7(), tb, projectA, memberB, null, null, null, memberB, now, endedOn: null));
+            ProjectMember.Create(Guid.CreateVersion7(), tb, projectB, memberB, null, null, null, memberB, now, endedOn: null));
         await db.SaveChangesAsync();
     }
 
