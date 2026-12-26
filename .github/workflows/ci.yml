@@ -1,7 +1,8 @@
 name: CI
 
-# Builds the solution and runs the Cost suites against a real PostgreSQL, which is the only way the
-# ledger, earned-value and RLS behaviour is proven. Slow suites outside Cost are not run here yet.
+# Builds the solution with warnings as errors and runs every fast unit/domain test project
+# (no live PostgreSQL). The Cost integration suite runs against a real PostgreSQL, which is
+# the only way the ledger, earned-value and RLS behaviour is proven. Other DB suites are Stage 2.
 on:
   pull_request:
     branches: [main]
@@ -62,13 +63,28 @@ jobs:
       - name: Restore
         run: dotnet restore backend/Construction.sln
 
-      - name: Build
-        run: dotnet build backend/Construction.sln --no-restore
+      - name: Build with warnings as errors
+        run: dotnet build backend/Construction.sln --no-restore -warnaserror
 
-      - name: Cost domain tests
-        run: >
-          dotnet test backend/tests/Modules/Cost/Cost.Domain.Tests --no-build
-          --logger "trx;LogFileName=cost-domain.trx"
+      - name: Unit and domain tests (fast, no PostgreSQL)
+        run: |
+          set -euo pipefail
+          for project in \
+            backend/tests/Architecture.Tests \
+            backend/tests/Host/Construction.Api.Tests \
+            backend/tests/Modules/Cash/Cash.Domain.Tests \
+            backend/tests/Modules/Contracts/Contracts.Domain.Tests \
+            backend/tests/Modules/Core/Core.Domain.Tests \
+            backend/tests/Modules/Cost/Cost.Domain.Tests \
+            backend/tests/Modules/Planning/Planning.Domain.Tests \
+            backend/tests/Modules/Procurement/Procurement.Domain.Tests \
+            backend/tests/Modules/Reporting/Reporting.Domain.Tests \
+            backend/tests/Shared/Construction.Kernel.Tests \
+            backend/tests/Shared/Construction.Modules.Tests \
+            backend/tests/Shared/Construction.Web.Tests; do
+            dotnet test "$project" --no-build \
+              --logger "trx;LogFileName=$(basename "$project").trx"
+          done
 
       - name: Cost integration tests (real PostgreSQL)
         run: >
