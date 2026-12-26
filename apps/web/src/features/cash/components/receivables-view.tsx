@@ -21,6 +21,7 @@ import { formatCurrency, formatDateValue, formatNumber } from "@/lib/format";
 import type { Receivable } from "../api";
 import { useMarkReceivableReceived, useReceivableHistory, useReceivables } from "../queries";
 import { CashNav } from "./cash-nav";
+import { ReceivableActionsPanel } from "./receivable-actions-panel";
 import { ReceivablesExtras } from "./receivables-extras";
 
 function receivableSourceHref(r: Receivable): string | null {
@@ -379,9 +380,7 @@ export function ReceivablesView() {
                           )}
                           <div className="text-caption text-muted-foreground">{r.sourceId}</div>
                         </td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(r.amountBase, rowCurrency, { locale, numerals })}
-                        </td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(r.amountBase, rowCurrency, { locale, numerals })}</span></td>
                         <td className="px-3 py-2 text-muted-foreground">
                           {formatNumber(r.probabilityPct, { locale, numerals })}% ({r.confidence})
                         </td>
@@ -395,9 +394,7 @@ export function ReceivablesView() {
                             </div>
                           ) : null}
                         </td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(outstanding, rowCurrency, { locale, numerals })}
-                        </td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(outstanding, rowCurrency, { locale, numerals })}</span></td>
                         <td className="px-3 py-2">
                           <StatusChip tone={r.received ? "ok" : isOverdue ? "danger" : "info"}>
                             {r.received ? t("received") : t("open")}
@@ -506,6 +503,14 @@ export function ReceivablesView() {
               )}
             </div>
           </Card>
+        ) : null}
+
+        {selected ? (
+          <ReceivableActionsPanel
+            receivable={selected}
+            canManage={canManage}
+            onUpdated={() => void query.refetch()}
+          />
         ) : null}
 
         <ReceivablesExtras

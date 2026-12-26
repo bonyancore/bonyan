@@ -62,6 +62,32 @@ public sealed class InMemoryJobRunStore : IJobRunStore
         }
     }
 
+    public Task<DateTimeOffset?> GetLastScheduledWindowAsync(
+        Guid tenantId,
+        string job,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var latest = _runs
+                .Where(r =>
+                    r.TenantId == tenantId &&
+                    string.Equals(r.Job, job, StringComparison.Ordinal) &&
+                    string.Equals(r.Trigger, JobRunTrigger.Schedule, StringComparison.Ordinal) &&
+                    r.Status != JobRunStatus.Skipped)
+                .OrderByDescending(r => r.StartedAt)
+                .FirstOrDefault();
+
+            if (latest is null)
+            {
+                return Task.FromResult<DateTimeOffset?>(null);
+            }
+
+            return Task.FromResult<DateTimeOffset?>(
+                JobRunKeyParser.TryParseWindowUtc(latest.RunKey) ?? latest.StartedAt);
+        }
+    }
+
     public IReadOnlyList<JobRun> ListAll()
     {
         lock (_lock)

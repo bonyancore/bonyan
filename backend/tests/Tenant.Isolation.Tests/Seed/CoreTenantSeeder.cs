@@ -265,18 +265,24 @@ public static class CoreTenantSeeder
                 """
                 INSERT INTO core.tax_codes
                     (id, tenant_id, code, name_ar, name_en, tax_type, applies_to, is_recoverable, is_default, is_active, created_at, created_by, updated_at, updated_by)
-                VALUES
-                    (@tid0, @tid, 'VAT14', 'ضريبة القيمة المضافة', 'VAT 14%', 'vat', 'both', true, false, true, now(), @actor, now(), @actor);
+                SELECT @tid0, @tid, 'VAT14', 'ضريبة القيمة المضافة', 'VAT 14%', 'vat', 'both', true, false, true, now(), @actor, now(), @actor
+                WHERE NOT EXISTS (SELECT 1 FROM core.tax_codes WHERE tenant_id = @tid AND code = 'VAT14');
 
                 INSERT INTO core.tax_code_rates
                     (id, tenant_id, tax_code_id, rate_percent, effective_from, effective_to, created_at, created_by, updated_at, updated_by)
-                VALUES
-                    (@rateId, @tid, @tid0, 14, DATE '2026-01-01', NULL, now(), @actor, now(), @actor);
+                SELECT @rateId, @tid, tc.id, 14, DATE '2026-01-01', NULL, now(), @actor, now(), @actor
+                FROM core.tax_codes tc
+                WHERE tc.tenant_id = @tid AND tc.code = 'VAT14'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM core.tax_code_rates r
+                      WHERE r.tenant_id = @tid AND r.tax_code_id = tc.id);
 
                 INSERT INTO core.exchange_rates
                     (id, tenant_id, from_currency, to_currency, rate_type, rate, rate_date, valid_to_date, source_kind, reference, project_id, created_at, created_by, updated_at, updated_by)
-                VALUES
-                    (@fxId, @tid, 'USD', 'EGP', 'spot', 48.5, DATE '2026-06-01', NULL, 'manual', NULL, NULL, now(), @actor, now(), @actor);
+                SELECT @fxId, @tid, 'USD', 'EGP', 'spot', 48.5, DATE '2026-06-01', NULL, 'manual', NULL, NULL, now(), @actor, now(), @actor
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM core.exchange_rates
+                    WHERE tenant_id = @tid AND from_currency = 'USD' AND to_currency = 'EGP' AND rate_type = 'spot' AND rate_date = DATE '2026-06-01');
                 """,
                 adminConn))
             {

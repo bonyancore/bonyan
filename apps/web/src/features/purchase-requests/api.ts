@@ -24,6 +24,7 @@ export interface PurchaseRequestLineDetails {
   /** Omitted by the backend when the caller is not authorized to see pricing. */
   estimatedUnitPrice: number | null;
   zoneId: string | null;
+  sourcingRoute?: string | null;
 }
 
 export interface PurchaseRequestAttachment {
@@ -55,6 +56,7 @@ export interface PurchaseRequestDetails {
   estimatedAmount: number | null;
   approvalInstanceId: string | null;
   budgetStatus: string | null;
+  sourcingRoute?: string | null;
   rejectionReason: string | null;
   rowVersion: number;
   lines: PurchaseRequestLineDetails[];
@@ -155,6 +157,18 @@ export async function updatePurchaseRequest(
     "/api/v1/procurement/purchase-requests/{id}",
     "patch",
     { pathParams: { id }, body },
+  );
+  return res.data as unknown as PurchaseRequestDetails;
+}
+
+export async function cancelPurchaseRequest(
+  id: string,
+  reason: string,
+): Promise<PurchaseRequestDetails> {
+  const res = await openapiRequest(
+    "/api/v1/procurement/purchase-requests/{id}/cancel",
+    "post",
+    { pathParams: { id }, body: { reason } },
   );
   return res.data as unknown as PurchaseRequestDetails;
 }

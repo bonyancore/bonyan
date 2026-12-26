@@ -64,7 +64,19 @@
     "buildStatus": "حالة البناء",
     "automation": "الأتمتة",
     "company": "الشركة",
-    "more": "المزيد"
+    "more": "المزيد",
+    "estimating": "التسعير والتقدير",
+    "tenders": "المناقصات",
+    "subcontractors": "مقاولو الباطن",
+    "weeklyPlan": "الخطة الأسبوعية",
+    "safety": "السلامة",
+    "warranty": "الضمان",
+    "claims": "المطالبات",
+    "cycles": "الدورات",
+    "review": "المراجعة",
+    "reports": "التقارير",
+    "portalClient": "بوابة العميل",
+    "portalSupplier": "بوابة المورد"
   },
   "buildStatus": {
     "pageTitle": "حالة البناء",
@@ -121,7 +133,26 @@
     "partiesHint": "إدارة العملاء والموردين والمقاولين من الباطن والاستشاريين.",
     "documentsLink": "مستندات المشروع",
     "documentsHint": "تسجيل المستندات ورفع المراجعات وتوثيق قرارات الاعتماد.",
-    "company": "الشركة"
+    "company": "الشركة",
+    "adminConsoleTitle": "البيانات المرجعية وإدارة المنصة",
+    "adminCurrencies": "العملات",
+    "adminTaxCodes": "أكواد الضرائب",
+    "adminExchangeRates": "أسعار الصرف",
+    "adminHolidays": "العطلات",
+    "adminUnits": "الوحدات",
+    "adminTrades": "البنود",
+    "adminNumberSeries": "تسلسلات الترقيم",
+    "adminFailedEvents": "الأحداث الفاشلة",
+    "adminCode": "الرمز",
+    "adminNameEn": "الاسم (إنجليزي)",
+    "adminNameAr": "الاسم (عربي)",
+    "adminFormat": "الصيغة",
+    "adminPadding": "عدد الخانات",
+    "adminReason": "السبب",
+    "adminReplay": "إعادة تشغيل",
+    "adminDiscard": "تجاهل",
+    "adminNoFailedEvents": "لا توجد أحداث فاشلة في قائمة الانتظار.",
+    "adminSavedOk": "تم الحفظ."
   },
   "topbar": {
     "project": "المشروع",
@@ -383,11 +414,15 @@
     },
     "cashFlow": {
       "title": "التدفق النقدي",
+      "errorTitle": "تعذر تحميل مخطط التدفق النقدي",
       "planned": "المخطط",
       "actual": "الفعلي",
       "point": "{month}: المخطط {planned}، الفعلي {actual}",
       "unit": "تراكمي، بالمليون جنيه",
-      "noData": "لا توجد بيانات تدفق نقدي بعد."
+      "noData": "لا توجد بيانات تدفق نقدي بعد.",
+      "ariaLabel": "الرصيد الختامي للتدفق النقدي حسب الأسبوع",
+      "weekColumn": "الأسبوع",
+      "valueColumn": "الرصيد الختامي"
     },
     "packages": {
       "title": "التقدم حسب الحزمة",
@@ -799,7 +834,8 @@
       "comment_not_found": "التعليق غير موجود.",
       "comment_invalid": "التعليق غير صالح. أدخل من 1 إلى 4000 حرف.",
       "comment_forbidden": "يمكن لكاتب التعليق أو مشرف التعليقات فقط تنفيذ هذا الإجراء.",
-      "comment_edit_window_closed": "انتهت مدة التعديل البالغة 15 دقيقة لهذا التعليق."
+      "comment_edit_window_closed": "انتهت مدة التعديل البالغة 15 دقيقة لهذا التعليق.",
+      "approval_duplicate_vote": "لقد قمت بالتصويت على خطوة الاعتماد هذه بالفعل."
     },
     "planning": {
       "site_request_invalid": "الطلب غير صالح. تحقق من حزمة العمل والتواريخ والعملة.",
@@ -1071,7 +1107,10 @@
     "filterRecordType": "تصفية حسب نوع السجل",
     "allRecordTypes": "جميع أنواع السجلات",
     "overdueOnly": "المتأخرة فقط",
-    "viewSource": "عرض السجل المصدر"
+    "viewSource": "عرض السجل المصدر",
+    "waitingForApprover": "بانتظار {name}",
+    "approve": "اعتماد",
+    "reject": "رفض"
   },
   "operator": {
     "consoleTitle": "مشرف بنيان",
@@ -1326,7 +1365,8 @@
     "userAgentLabel": "المتصفح",
     "correlationLabel": "معرّف التتبع",
     "chainSeqLabel": "تسلسل السلسلة",
-    "recordHistory": "سجل التدقيق"
+    "recordHistory": "سجل التدقيق",
+    "olderEvents": "عرض {count} أحداث أقدم"
   },
   "zones": {
     "title": "النطاقات والمناطق",
@@ -1727,7 +1767,11 @@
     "validationItem": "اختر مادة أو اكتب وصفًا من 3 أحرف على الأقل",
     "validationLineDate": "لا يمكن أن يكون البند مطلوبًا قبل تاريخ الطلب",
     "conflict": "تم تعديل هذا الطلب في مكان آخر. تم تحميل أحدث نسخة — راجعها ثم أعد المحاولة.",
-    "submitBody": "التقديم يرسل الطلب إلى قائمة الاعتماد، ولا يمكن تعديله أثناء المراجعة."
+    "submitBody": "التقديم يرسل الطلب إلى قائمة الاعتماد، ولا يمكن تعديله أثناء المراجعة.",
+    "complete": "إكمال",
+    "completeTitle": "إكمال طلب الموقع",
+    "completeBody": "تحديد طلب الموقع المؤكد هذا كمكتمل.",
+    "completedOk": "تم إكمال طلب الموقع."
   },
   "siteHome": {
     "title": "الموقع",
@@ -1814,7 +1858,22 @@
     "chequeDeposit": "إيداع",
     "chequeClear": "تحصيل",
     "chequeBounce": "مرتجع",
-    "chequeCreatedOk": "تمت إضافة الشيك"
+    "chequeCreatedOk": "تمت إضافة الشيك",
+    "overrideDate": "تعديل التاريخ المتوقع",
+    "newExpectedDate": "التاريخ المتوقع الجديد",
+    "reason": "السبب",
+    "dateOverriddenOk": "تم تحديث التاريخ المتوقع.",
+    "followUps": "المتابعات",
+    "addFollowUp": "إضافة متابعة",
+    "followUpStatus": "الحالة",
+    "followUpNotes": "ملاحظات",
+    "nextFollowUpDate": "تاريخ المتابعة القادمة",
+    "followUpAddedOk": "تم تسجيل المتابعة.",
+    "writeOff": "شطب",
+    "writeOffAmount": "مبلغ الشطب",
+    "writeOffCreatedOk": "تم إنشاء طلب الشطب.",
+    "executeWriteOff": "تنفيذ الشطب",
+    "writeOffExecutedOk": "تم تنفيذ الشطب."
   },
   "cashPayables": {
     "title": "المدفوعات",
@@ -1864,7 +1923,43 @@
     "payDate": "تاريخ السداد",
     "reason": "السبب",
     "proposedOk": "تم اقتراح خطة السداد",
-    "plannedOk": "تم تأكيد خطة السداد"
+    "plannedOk": "تم تأكيد خطة السداد",
+    "payrollPlansTitle": "خطط الرواتب",
+    "addPayrollPlan": "إضافة خطة رواتب",
+    "category": "الفئة",
+    "label": "البيان",
+    "payDate": "تاريخ الصرف",
+    "headcount": "عدد الموظفين",
+    "approve": "اعتماد",
+    "markPaid": "تحديد كمدفوع",
+    "noPayrollPlans": "لا توجد خطط رواتب بعد.",
+    "bankTitle": "الحسابات البنكية والمطابقة",
+    "bankSubtitle": "إدارة الحسابات البنكية ومطابقة كشوف الحساب المستوردة.",
+    "bankAccounts": "الحسابات البنكية",
+    "addBankAccount": "إضافة حساب بنكي",
+    "bankName": "اسم البنك",
+    "accountName": "اسم الحساب",
+    "accountNo": "رقم الحساب",
+    "iban": "الآيبان",
+    "swift": "سويفت",
+    "branch": "الفرع",
+    "isPrimary": "حساب رئيسي",
+    "deactivate": "إيقاف",
+    "noBankAccounts": "لا توجد حسابات بنكية بعد.",
+    "bankStatements": "كشوف الحساب",
+    "importStatement": "استيراد كشف حساب",
+    "statementDate": "تاريخ الكشف",
+    "openingBalance": "الرصيد الافتتاحي",
+    "closingBalance": "الرصيد الختامي",
+    "csvContent": "محتوى CSV",
+    "autoMatch": "مطابقة تلقائية",
+    "autoMatchedOk": "تمت المطابقة التلقائية للكشف.",
+    "noStatements": "لا توجد كشوف حساب مستوردة بعد.",
+    "manualMatch": "مطابقة يدوية",
+    "manualMatchedOk": "تمت مطابقة سطر الكشف.",
+    "payableId": "معرّف المدفوع",
+    "receivableId": "معرّف المستحق",
+    "viewLines": "عرض السطور"
   },
   "costPeriods": {
     "title": "فترات التكلفة",
@@ -2008,7 +2103,15 @@
     "colInvoice": "بانتظار الفاتورة",
     "emptyColumn": "لا توجد عناصر",
     "cardPrTitle": "طلب شراء",
-    "cardRfqTitle": "طلب أسعار"
+    "cardRfqTitle": "طلب أسعار",
+    "viewLabel": "العرض",
+    "viewBoard": "لوحة",
+    "viewList": "قائمة",
+    "colCode": "الرمز",
+    "colTitle": "العنوان",
+    "colStatus": "الحالة",
+    "colMeta": "المبلغ / التاريخ",
+    "openRecord": "فتح السجل الكامل"
   },
   "procurementHome": {
     "title": "المشتريات",
@@ -2160,7 +2263,13 @@
     "creditNoteTitle": "إنشاء إشعار دائن",
     "debitNote": "إشعار مدين",
     "debitNoteTitle": "إنشاء إشعار مدين",
-    "adjustmentNumber": "رقم إشعار المورد"
+    "adjustmentNumber": "رقم إشعار المورد",
+    "actionAcceptTitle": "قبول الفرق",
+    "actionAcceptBody": "اعتماد فروق المطابقة ضمن هامش التفاوت لاستكمال الترحيل.",
+    "actionCreditTitle": "طلب إشعار دائن",
+    "actionCreditBody": "إصدار إشعار دائن أو مدين على فاتورة مرحّلة أو معتمدة.",
+    "actionDisputeTitle": "حل النزاع",
+    "actionDisputeBody": "إغلاق النزاع المفتوح بعد التحقق من الاستلام وشروط الفاتورة."
   },
   "purchaseRequests": {
     "title": "طلبات الشراء",
@@ -2267,7 +2376,14 @@
     "approvalNotSubmitted": "غير مُرسل",
     "pageInfo": "صفحة {page} من {total} (حجم {pageSize})",
     "previous": "السابق",
-    "next": "التالي"
+    "next": "التالي",
+    "cancelRequest": "إلغاء الطلب",
+    "cancelTitle": "إلغاء طلب الشراء",
+    "cancelBody": "أدخل سبب إلغاء طلب الشراء هذا.",
+    "cancelledOk": "تم إلغاء طلب الشراء.",
+    "reason": "السبب",
+    "reasonRequired": "السبب مطلوب.",
+    "sourcingRoute": "مسار التوريد"
   },
   "purchaseOrders": {
     "title": "أوامر الشراء",
@@ -2413,7 +2529,14 @@
     "editDraft": "تعديل المسودة",
     "editDraftTitle": "تعديل مسودة أمر الشراء",
     "saveDraft": "حفظ المسودة",
-    "savingDraft": "جارٍ الحفظ..."
+    "savingDraft": "جارٍ الحفظ...",
+    "shipmentStepperTitle": "دورة حياة أمر الشراء",
+    "stepPurchaseRequest": "طلب الشراء",
+    "stepRfq": "طلب عرض السعر",
+    "stepPurchaseOrder": "أمر الشراء",
+    "stepGoodsReceipt": "إشعار الاستلام",
+    "stepSupplierInvoice": "فاتورة المورد",
+    "stepPayment": "السداد"
   },
   "suppliers": {
     "title": "الموردون",
@@ -2647,12 +2770,37 @@
     "sCurveTitle": "منحنى S",
     "noSCurve": "لا توجد نقاط لمنحنى S في هذا النطاق.",
     "snapshotsTitle": "اللقطات المحفوظة",
-    "noSnapshots": "لم يتم حفظ أي لقطات بعد."
+    "noSnapshots": "لم يتم حفظ أي لقطات بعد.",
+    "compareTitle": "مقارنة اللقطات",
+    "compareNote": "التغيّر هو قيمة اللقطة الأحدث ناقص قيمة اللقطة الأقدم. عبارة غير متاح تعني أن القيمة مفقودة.",
+    "compareNeedsTwo": "احفظ لقطتين على الأقل لمقارنتهما.",
+    "compareFrom": "اللقطة الأقدم",
+    "compareTo": "اللقطة الأحدث",
+    "compareMetric": "المؤشر",
+    "compareChange": "التغيّر",
+    "noChange": "لا تغيير",
+    "pointsShort": "نقطة",
+    "pvShort": "PV",
+    "evShort": "EV",
+    "acShort": "AC",
+    "sCurveSubtitle": "القيمة المخططة والمكتسبة والتكلفة الفعلية عبر الزمن ({currency}).",
+    "sCurveFormulaNote": "الصيغة: {formulaVersion}. الخط المتقطع مخطّط (PV) والخطوط المتصلة فعلية (EV و AC).",
+    "sCurveAria": "منحنى القيمة المكتسبة: القيمة المخططة والمكتسبة والتكلفة الفعلية عبر الزمن",
+    "sCurveErrorTitle": "تعذر تحميل منحنى S",
+    "interpretationTitle": "قراءة الأداء",
+    "interpretationNote": "المؤشر 1.00 يعني الأداء حسب الخطة. أقل من 1.00 تأخر، و0.95 أو أقل يستوجب إجراء.",
+    "costPerformance": "أداء التكلفة",
+    "schedulePerformance": "أداء الجدول",
+    "costAhead": "أقل من الميزانية بمقدار {value}.",
+    "costBehind": "أعلى من الميزانية بمقدار {value}.",
+    "scheduleAhead": "متقدم على الخطة بمقدار {value}.",
+    "scheduleBehind": "متأخر عن الخطة بمقدار {value}."
   },
   "cashNav": {
     "tabsLabel": "أقسام إدارة النقد",
     "tabReceivables": "المتحصلات",
     "tabPayables": "المدفوعات",
+    "tabBank": "البنك",
     "tabForecast": "التوقعات النقدية"
   },
   "cashForecast": {
@@ -2683,6 +2831,14 @@
     "status": "الحالة",
     "shortfall": "عجز",
     "healthy": "سليم",
+    "chartTitle": "الوضع النقدي الأسبوعي",
+    "chartSubtitle": "الرصيد الختامي المتوقع بعملة {currency}",
+    "chartMinimumNote": "أدنى أسبوع متوقع: {week} برصيد {amount}.",
+    "flowsChartTitle": "التدفقات الداخلة والخارجة الأسبوعية المتوقعة",
+    "flowsChartAria": "مخطط أعمدة مجمّع للتدفقات النقدية الداخلة والخارجة الأسبوعية المتوقعة",
+    "chartAria": "الرصيد النقدي الختامي الأسبوعي مع تمييز أدنى أسبوع",
+    "chartErrorTitle": "تعذر تحميل التوقعات النقدية",
+    "noForecast": "لا توجد بيانات توقعات نقدية بعد.",
     "explanationTitle": "مدخلات التوقع",
     "openingBalanceSource": "مصدر الرصيد الافتتاحي",
     "conservativeMinBalance": "أدنى رصيد تحفظي",
@@ -2719,7 +2875,16 @@
     "realize": "تحقيق",
     "plannedItemCreatedOk": "تمت إضافة البند المخطط",
     "plannedItemRealizedOk": "تم تحقيق البند المخطط",
-    "plannedItemCancelledOk": "تم إلغاء البند المخطط"
+    "plannedItemCancelledOk": "تم إلغاء البند المخطط",
+    "actionGapTitle": "مراجعة فجوة السيولة",
+    "actionGapHealthy": "لا توجد أسابيع عجز ضمن الأفق الزمني الحالي.",
+    "actionAssumptionsTitle": "افتراضات التوقعات",
+    "actionScenarioTag": "قيد التطوير",
+    "actionScenarioTitle": "سيناريو التأخير",
+    "actionScenarioBody": "محاكاة السيناريوهات غير متوفرة بعد من واجهة البرمجة الخلفية.",
+    "weeklyDetailTitle": "التفاصيل الأسبوعية",
+    "showTable": "إظهار الجدول",
+    "hideTable": "إخفاء الجدول"
   },
   "siteNav": {
     "tabsLabel": "أقسام الموقع والتخطيط",
@@ -2757,7 +2922,9 @@
     "returnReport": "إرجاع",
     "returnedOk": "تم إرجاع التقرير للمراجعة.",
     "approveReview": "اعتماد المراجعة",
-    "reviewedOk": "تمت مراجعة التقرير اليومي."
+    "reviewedOk": "تمت مراجعة التقرير اليومي.",
+    "reopenReport": "إعادة فتح",
+    "reopenedOk": "تمت إعادة فتح التقرير اليومي."
   },
   "progressEntries": {
     "title": "تقدم الأعمال والتحقق",
@@ -2792,7 +2959,14 @@
     "status": "الحالة",
     "actions": "الإجراءات",
     "verify": "تحقق",
-    "reject": "رفض"
+    "reject": "رفض",
+    "bulkVerify": "اعتماد المحدد ({count})",
+    "bulkVerifiedOk": "تم اعتماد السجلات المحددة.",
+    "correct": "تصحيح",
+    "correctEntry": "تصحيح السجل {entryNo}",
+    "correctionReason": "سبب التصحيح",
+    "confirmCorrect": "حفظ التصحيح",
+    "correctedOk": "تم تصحيح سجل الإنجاز."
   },
   "schedule": {
     "title": "الجدول الزمني والخطوط الأساسية",
@@ -2842,6 +3016,12 @@
     "ganttRegular": "نشاط",
     "ganttToday": "اليوم",
     "ganttUnscheduled": "غير مجدول",
+    "ganttPredecessors": "الأنشطة السابقة",
+    "ganttSuccessors": "الأنشطة اللاحقة",
+    "ganttDependencies": "{count, plural, one {# تبعية} other {# تبعيات}}",
+    "ganttDependencyLine": "سهم التبعية",
+    "ganttNote": "الأشرطة تعرض التواريخ المخططة أو المحسوبة من الجدول الزمني. أسهم التبعية تأتي من الروابط المحفوظة وتتبع نوع التبعية (FS، SS، FF، SF). لا تعرض الأسهم فترة التأخير وتتجاوز الأنشطة بلا تواريخ. لا تحمل الأنشطة تقدماً فعلياً أو تواريخ خط أساس بعد، لذا لا تُرسم.",
+    "ganttTableToggle": "عرض جدول الأنشطة",
     "statusActive": "نشط",
     "statusFrozen": "مجمّد",
     "freezeSchedule": "تجميد",
@@ -2869,7 +3049,24 @@
     "deleteActivity": "حذف النشاط",
     "confirmDeleteActivity": "تأكيد الحذف",
     "activityUpdatedOk": "تم تحديث النشاط",
-    "activityDeletedOk": "تم حذف النشاط"
+    "activityDeletedOk": "تم حذف النشاط",
+    "ganttBaseline": "خط الأساس",
+    "ganttZoomMonth": "شهري",
+    "ganttZoomWeek": "أسبوعي",
+    "editSchedule": "تعديل الجدول",
+    "editScheduleTitle": "تعديل بيانات الجدول الزمني",
+    "dataDate": "تاريخ البيانات",
+    "scheduleUpdatedOk": "تم تحديث الجدول الزمني.",
+    "dependencies": "الاعتماديات",
+    "predecessor": "النشاط السابق",
+    "successor": "النشاط اللاحق",
+    "dependencyType": "النوع",
+    "lagDays": "التأخير (أيام)",
+    "addDependency": "إضافة اعتمادية",
+    "dependencyAddedOk": "تمت إضافة الاعتمادية.",
+    "dependencyDeletedOk": "تم حذف الاعتمادية.",
+    "noDependencies": "لا توجد اعتماديات مضافة بعد.",
+    "remove": "حذف"
   },
   "masterDataMaterials": {
     "unsupportedNote": "الدمج والسجل التدقيقي الكامل غير متوفرين في هذا الإصدار.",
@@ -2892,7 +3089,21 @@
     "reactivate": "إعادة تفعيل",
     "approvedOk": "تم اعتماد المادة.",
     "deactivatedOk": "تم تعطيل المادة.",
-    "reactivatedOk": "تمت إعادة تفعيل المادة."
+    "reactivatedOk": "تمت إعادة تفعيل المادة.",
+    "createMaterial": "مادة جديدة",
+    "createdOk": "تم إنشاء المادة.",
+    "editMaterial": "تعديل",
+    "updatedOk": "تم تحديث المادة.",
+    "categoryId": "معرّف التصنيف",
+    "nameAr": "الاسم (عربي)",
+    "nameEn": "الاسم (إنجليزي)",
+    "addAlias": "مرادف",
+    "aliasText": "نص المرادف",
+    "aliasAddedOk": "تمت إضافة المرادف.",
+    "merge": "دمج",
+    "targetMaterial": "المادة المستهدفة",
+    "reason": "السبب",
+    "mergedOk": "تم دمج المادة."
   },
   "masterDataParties": {
     "unsupportedNote": "الدمج والسجل التدقيقي الكامل غير متوفرين في هذا الإصدار.",
@@ -2934,7 +3145,29 @@
     "blockedOk": "تم حظر الطرف.",
     "unblockedOk": "تم رفع الحظر عن الطرف.",
     "deactivatedOk": "تم تعطيل الطرف.",
-    "reactivatedOk": "تمت إعادة تفعيل الطرف."
+    "reactivatedOk": "تمت إعادة تفعيل الطرف.",
+    "editParty": "تعديل",
+    "updatedOk": "تم تحديث الطرف.",
+    "city": "المدينة",
+    "governorate": "المحافظة",
+    "notes": "ملاحظات",
+    "addRole": "إضافة دور",
+    "roleAddedOk": "تمت إضافة الدور.",
+    "addContact": "جهة اتصال",
+    "fullName": "الاسم الكامل",
+    "email": "البريد الإلكتروني",
+    "phone": "الهاتف",
+    "contactAddedOk": "تمت إضافة جهة الاتصال.",
+    "addBankAccount": "بنك",
+    "bankName": "اسم البنك",
+    "accountName": "اسم الحساب",
+    "currency": "العملة",
+    "iban": "الآيبان",
+    "bankAddedOk": "تمت إضافة الحساب البنكي.",
+    "verifyBank": "توثيق البنك",
+    "bankAccountId": "معرّف الحساب البنكي",
+    "verificationMethod": "طريقة التوثيق",
+    "bankVerifiedOk": "تم توثيق الحساب البنكي."
   },
   "documents": {
     "title": "مستندات المشروع",
@@ -2981,7 +3214,17 @@
     "revisionAddedOk": "تمت إضافة المراجعة.",
     "voidAction": "إلغاء المستند",
     "voidConfirmTitle": "هل تريد إلغاء هذا المستند؟",
-    "voidConfirmBody": "سيتم وسم المستند كملغى ولن يقبل قرارات اعتماد جديدة."
+    "voidConfirmBody": "سيتم وسم المستند كملغى ولن يقبل قرارات اعتماد جديدة.",
+    "kpiTotal": "إجمالي المستندات",
+    "kpiActive": "معتمد / نشط",
+    "kpiPending": "قيد المراجعة / مسودة",
+    "kpiVoid": "ملغى / مستبدل",
+    "linkFile": "ربط ملف",
+    "deleteFile": "حذف ملف",
+    "fileLinkedOk": "تم ربط الملف.",
+    "fileDeletedOk": "تم حذف الملف.",
+    "entityType": "نوع السجل",
+    "entityId": "معرّف السجل"
   },
   "portfolio": {
     "title": "مركز قيادة الشركة",
@@ -3286,7 +3529,7 @@
     "openMeasurementSheet": "فتح كشف الحصر",
     "backendAmountsTitle": "المبالغ المحسوبة من الخادم",
     "backendAmountsNote": "تأتي المبالغ والاحتفاظ من الخادم. لا يحسب المتصفح الاعتماد أو الاحتفاظ.",
-    "periodWorkTotal": "إجمالي عمل الفترة",
+    "periodWorkTotal": "أعمال الفترة",
     "variationTotal": "إجمالي التغييرات",
     "cumulativeWorkToDate": "العمل التراكمي حتى تاريخه",
     "previousCertifiedGross": "إجمالي الاعتمادات السابقة",
@@ -3603,7 +3846,54 @@
     "boqImportPreviewReady": "المعاينة جاهزة — أكد لاعتماد الصفوف في جدول الكميات.",
     "boqImportRowsCount": "عدد الصفوف المكتشفة: {count}",
     "boqImportIssuesCount": "مشاكل التحقق: {count}",
-    "boqImportCommittedOk": "تم اعتماد استيراد جدول الكميات"
+    "boqImportCommittedOk": "تم اعتماد استيراد جدول الكميات",
+    "retentionAmount": "الاستقطاع",
+    "vatAmount": "ضريبة القيمة المضافة",
+    "lifecycleTitle": "دورة حياة المستخلص",
+    "stepDraft": "مسودة",
+    "stepReview": "المراجعة الداخلية",
+    "stepClient": "لدى العميل",
+    "stepCertified": "مصدّق",
+    "stepPaid": "مدفوع",
+    "attentionLinesBanner": "بنود تحتاج مراجعة — تتجاوز جدول الكميات: {overBoq}، تقدم غير موثق: {unverified}.",
+    "viewLabel": "العرض",
+    "viewCards": "بطاقات",
+    "viewTable": "جدول",
+    "guaranteeExpired": "منتهي",
+    "guaranteeDaysLeft": "متبقي {days} يوم",
+    "editContract": "تعديل العقد",
+    "editContractTitle": "تعديل بيانات العقد",
+    "saveChanges": "حفظ التغييرات",
+    "newAmendment": "ملحق جديد",
+    "newAmendmentTitle": "بدء ملحق تعديل للعقد",
+    "editVersion": "تعديل النسخة",
+    "editVersionTitle": "تعديل شروط النسخة المسودة",
+    "signVersion": "توقيع النسخة",
+    "signVersionTitle": "توقيع نسخة الملحق",
+    "defectsLiabilityMonths": "فترة الضمان (أشهر)",
+    "vatRatePct": "نسبة الضريبة (%)",
+    "editVariation": "تعديل أمر التغيير",
+    "editVariationTitle": "تعديل أمر التغيير المسودة",
+    "newGuarantee": "ضمان جديد",
+    "newGuaranteeTitle": "إنشاء ضمان بنكي",
+    "editGuarantee": "تعديل الضمان",
+    "editGuaranteeTitle": "تعديل الضمان",
+    "renewGuarantee": "تجديد",
+    "renewGuaranteeTitle": "تجديد الضمان",
+    "releaseGuarantee": "إفراج",
+    "releaseGuaranteeTitle": "الإفراج عن الضمان",
+    "callGuarantee": "تسييل",
+    "callGuaranteeTitle": "تسييل الضمان",
+    "selectContract": "اختر العقد",
+    "selectBankParty": "اختر البنك",
+    "reducesWithAdvance": "يتناقص مع استرداد الدفعة المقدمة",
+    "newExpiryDate": "تاريخ الانتهاء الجديد",
+    "newAmount": "المبلغ الجديد",
+    "newBankRef": "المرجع البنكي الجديد",
+    "fileId": "معرّف ملف المستند",
+    "note": "ملاحظة",
+    "reason": "السبب",
+    "actions": "الإجراءات"
   },
   "costFinancials": {
     "title": "الماليات التكلفية",
@@ -3637,7 +3927,12 @@
     "noSourcesBody": "لا توجد قيود دفتر لهذا الصف بعد.",
     "openLedger": "فتح دفتر التكاليف",
     "openCashForecast": "فتح توقع النقد",
-    "entriesCount": "{count} قيود"
+    "entriesCount": "{count} قيود",
+    "viewLabel": "العرض",
+    "viewSummary": "حسب الانحراف",
+    "viewTable": "جدول",
+    "closePeriodLink": "إغلاق الفترة",
+    "tradesByVariance": "البنود حسب الانحراف (الأكثر تجاوزاً أولاً)"
   },
   "closeout": {
     "loading": "جارٍ التحميل...",
@@ -3672,7 +3967,12 @@
     "emptyTitle": "لا توجد ملاحظات",
     "emptyBody": "لا توجد ملاحظات تطابق التصفية الحالية.",
     "actions": "إجراءات",
-    "closeAction": "إغلاق"
+    "closeAction": "إغلاق",
+    "completeHandover": "إكمال التسليم",
+    "completeHandoverTitle": "إكمال حزمة التسليم",
+    "handoverType": "نوع التسليم",
+    "handoverDate": "تاريخ الإكمال",
+    "handoverCompletedOk": "تم إكمال حزمة التسليم."
   },
   "moneyHub": {
     "title": "المال",
@@ -3699,7 +3999,14 @@
     "colPaid": "مدفوع",
     "emptyColumn": "لا توجد مستخلصات",
     "tilePendingVariations": "أوامر تغييرية معلّقة",
-    "variationsTitle": "الأوامر التغييرية"
+    "variationsTitle": "الأوامر التغييرية",
+    "viewLabel": "العرض",
+    "viewBoard": "لوحة",
+    "viewList": "قائمة",
+    "colNumber": "الرقم",
+    "colStatus": "الحالة",
+    "colAmount": "المبلغ",
+    "newApplication": "مستخلص جديد"
   },
   "tradeDetail": {
     "title": "تفاصيل البند",
@@ -3725,6 +4032,9 @@
     "linkProgress": "تقدم الأعمال",
     "linkDocuments": "المستندات"
   },
+  "procurementJourney": {
+    "title": "رحلة المشتريات"
+  },
   "siteBoard": {
     "noProjectTitle": "لا يوجد مشروع نشط",
     "noProjectBody": "اختر مشروعاً لعرض لوحة الموقع.",
@@ -3743,7 +4053,18 @@
     "closeoutDevBody": "لا يوفر الخادم بعد نقطة نهاية لعرض قائمة ملاحظات التسليم. يمكن فتح كل ملاحظة من رابطها المباشر.",
     "closeoutPlanList": "سجل ملاحظات التسليم للمشروع",
     "closeoutPlanCreate": "إضافة وإغلاق الملاحظات من اللوحة",
-    "closeoutPlanHandover": "إتمام حزم التسليم"
+    "closeoutPlanHandover": "إتمام حزم التسليم",
+    "viewLabel": "العرض",
+    "viewBoard": "لوحة",
+    "viewList": "قائمة",
+    "filterAll": "الكل",
+    "filterPinned": "مثبّت",
+    "criticalBanner": "يوجد {count} أنشطة على المسار الحرج تحتاج متابعة.",
+    "colCode": "الرمز",
+    "colActivity": "النشاط",
+    "colDates": "التواريخ",
+    "colDuration": "المدة",
+    "colStatus": "الحالة"
   },
   "companySettings": {
     "title": "إعدادات الشركة",
@@ -3770,5 +4091,121 @@
     "active": "نشط",
     "inactive": "غير نشط",
     "empty": "لا توجد سجلات بعد."
+  },
+  "status": {
+    "project": {
+      "draft": "مسودة",
+      "setup": "إعداد",
+      "active": "نشط",
+      "on_hold": "معلّق",
+      "closing": "جارٍ الإغلاق",
+      "closed": "مغلق",
+      "cancelled": "ملغى"
+    },
+    "purchaseOrder": {
+      "draft": "مسودة",
+      "pending_approval": "بانتظار الاعتماد",
+      "approved": "معتمد",
+      "issued": "صادر",
+      "acknowledged": "تم التأكيد",
+      "partly_received": "مستلم جزئياً",
+      "received": "مستلم",
+      "closed": "مغلق",
+      "cancelled": "ملغى"
+    },
+    "purchaseRequest": {
+      "draft": "مسودة",
+      "submitted": "مقدّم",
+      "pending_approval": "بانتظار الاعتماد",
+      "approved": "معتمد",
+      "rejected": "مرفوض",
+      "converted": "تم التحويل",
+      "ordered": "تم الطلب",
+      "cancelled": "ملغى"
+    },
+    "rfq": {
+      "draft": "مسودة",
+      "sent": "مُرسل",
+      "closed": "مغلق",
+      "awarded": "تمت الترسية",
+      "cancelled": "ملغى"
+    },
+    "supplierInvoice": {
+      "draft": "مسودة",
+      "received": "مستلمة",
+      "submitted": "مقدّمة",
+      "pending_review": "قيد المراجعة",
+      "matched": "مطابقة",
+      "approved": "معتمدة",
+      "disputed": "متنازع عليها",
+      "rejected": "مرفوضة",
+      "paid": "مدفوعة",
+      "cancelled": "ملغاة"
+    },
+    "paymentBatch": {
+      "draft": "مسودة",
+      "prepared": "مُعدة",
+      "pending_approval": "بانتظار الاعتماد",
+      "approved": "معتمدة",
+      "executed": "منفّذة",
+      "failed": "فشلت",
+      "reversed": "معكوسة",
+      "cancelled": "ملغاة"
+    },
+    "siteRequest": {
+      "draft": "مسودة",
+      "submitted": "مقدّم",
+      "pending_approval": "بانتظار الاعتماد",
+      "approved": "معتمد",
+      "rejected": "مرفوض",
+      "confirmed": "مؤكد",
+      "cancelled": "ملغى"
+    },
+    "progressEntry": {
+      "draft": "مسودة",
+      "submitted": "مقدّم",
+      "verified": "تم التحقق",
+      "approved": "معتمد",
+      "rejected": "مرفوض"
+    },
+    "approval": {
+      "pending": "قيد الانتظار",
+      "approved": "معتمد",
+      "rejected": "مرفوض",
+      "returned": "مُعاد",
+      "cancelled": "ملغى"
+    },
+    "variation": {
+      "draft": "مسودة",
+      "submitted": "مقدّم",
+      "pending_approval": "بانتظار الاعتماد",
+      "approved": "معتمد",
+      "rejected": "مرفوض",
+      "cancelled": "ملغى"
+    },
+    "baseline": {
+      "draft": "مسودة",
+      "approved": "معتمد",
+      "cancelled": "ملغى"
+    },
+    "paymentApplication": {
+      "draft": "مسودة",
+      "pending_review": "قيد المراجعة",
+      "returned": "مُعاد",
+      "submitted": "مقدّم",
+      "certified": "مصدّق",
+      "invoiced": "مفوتر",
+      "partially_collected": "محصّل جزئياً",
+      "collected": "محصّل",
+      "rejected": "مرفوض",
+      "cancelled": "ملغى"
+    },
+    "exception": {
+      "open": "مفتوح",
+      "acknowledged": "تم الاطلاع",
+      "snoozed": "مؤجل",
+      "resolved": "تم الحل",
+      "dismissed": "مرفوض"
+    }
   }
 }

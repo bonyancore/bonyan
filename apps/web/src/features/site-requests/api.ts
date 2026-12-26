@@ -156,3 +156,10 @@ export function cancelSiteRequest(id: string, body: SiteRequestDecisionBody, ifM
     ifMatch,
   });
 }
+
+export function completeSiteRequest(id: string, ifMatch: string) {
+  return openapiRequest("/api/v1/planning/site-requests/{id}/complete", "post", {
+    pathParams: { id },
+    ifMatch,
+  });
+}

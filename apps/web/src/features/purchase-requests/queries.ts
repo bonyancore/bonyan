@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
 import {
+  cancelPurchaseRequest,
   createPurchaseRequest,
   getPurchaseRequest,
   listPurchaseRequests,
@@ -74,6 +75,21 @@ export function useSubmitPurchaseRequest() {
     onSuccess: (updated, id) => {
       qc.setQueryData(purchaseRequestKeys.detail(tenantId, id), updated);
       qc.invalidateQueries({ queryKey: purchaseRequestKeys.detail(tenantId, id) });
+      qc.invalidateQueries({ queryKey: purchaseRequestKeys.approvalBacklog(tenantId) });
+    },
+  });
+}
+
+export function useCancelPurchaseRequest() {
+  const qc = useQueryClient();
+  const tenantId = useTenantId();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      cancelPurchaseRequest(id, reason),
+    onSuccess: (updated, { id }) => {
+      qc.setQueryData(purchaseRequestKeys.detail(tenantId, id), updated);
+      qc.invalidateQueries({ queryKey: purchaseRequestKeys.detail(tenantId, id) });
+      qc.invalidateQueries({ queryKey: purchaseRequestKeys.lists(tenantId) });
       qc.invalidateQueries({ queryKey: purchaseRequestKeys.approvalBacklog(tenantId) });
     },
   });

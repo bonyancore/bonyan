@@ -48,6 +48,7 @@ export const PLATFORM_ERROR_KEYS = {
   "platform.approval_not_found": "platform.approval_not_found",
   "platform.approval_already_decided": "platform.approval_already_decided",
   "platform.approval_self_approval_denied": "platform.approval_self_approval_denied",
+  "platform.approval_duplicate_vote": "platform.approval_duplicate_vote",
   "platform.approval_not_approver": "platform.approval_not_approver",
   "platform.approval_reason_required": "platform.approval_reason_required",
   "platform.approval_invalid_state": "platform.approval_invalid_state",

@@ -125,7 +125,7 @@ export default function HomePage() {
     staleTime: 30 * 1000,
   });
 
-  const exceptionRows = exceptionSummaryQuery.data ?? [];
+  const exceptionRows = Array.isArray(exceptionSummaryQuery.data) ? exceptionSummaryQuery.data : [];
   const totalExceptions = exceptionSummaryQuery.isSuccess
     ? exceptionRows.reduce((sum, e) => sum + e.count, 0)
     : null;
@@ -768,7 +768,7 @@ export default function HomePage() {
                         style={{ width: `${(pipeline.counts[key] / pipelineMax) * 100}%` }}
                       />
                     </span>
-                    <span className="num w-6 text-end text-ui font-semibold">
+                    <span className="num min-w-10 shrink-0 text-end text-ui font-semibold">
                       {pipeline.counts[key]}
                     </span>
                   </li>
@@ -887,10 +887,6 @@ export default function HomePage() {
         </Card>
 
         <Card className="flex h-full flex-col gap-4 p-5">
-          <div>
-            <Overline className="mb-0.5">{t("cashFlow.title")}</Overline>
-            <p className="text-caption text-ink-600">{t("cashFlow.unit")}</p>
-          </div>
           {cashForecastQuery.isLoading ? (
             <div className="h-48 animate-pulse rounded bg-sand-200" />
           ) : cashForecastQuery.isError ? (

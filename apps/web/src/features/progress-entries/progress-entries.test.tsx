@@ -31,6 +31,8 @@ vi.mock("./queries", () => ({
   useCreateProgressEntry: () => ({ mutate: vi.fn(), isPending: false }),
   useVerifyProgressEntry: () => ({ mutate: vi.fn(), isPending: false }),
   useRejectProgressEntry: () => ({ mutate: vi.fn(), isPending: false }),
+  useBulkVerifyProgressEntries: () => ({ mutate: vi.fn(), isPending: false }),
+  useCorrectProgressEntry: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/features/schedule/queries", () => ({

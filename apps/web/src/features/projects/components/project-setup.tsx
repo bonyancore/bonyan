@@ -5,8 +5,9 @@ import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/features/auth/auth-provider";
 import { CheckCircle2, Circle, RefreshCw, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, Overline } from "@/components/ui/card";
 import { StatusChip } from "@/components/ui/status-chip";
+import { WorkflowStepper, type WorkflowStep } from "@/components/ui/workflow-stepper";
 import { PageHeader } from "@/components/shell/page-header";
 import {
   useProjectReadiness,
@@ -131,7 +132,29 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
           ))}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          {steps.length > 0 ? (
+            <Card className="space-y-3 p-4">
+              <Overline>{t("title")}</Overline>
+              <WorkflowStepper
+                orientation="vertical"
+                steps={steps.map<WorkflowStep>((step) => ({
+                  id: step.stepKey,
+                  label: t.has(`stepDescriptions.${step.stepKey}` as never)
+                    ? t(`stepDescriptions.${step.stepKey}` as never)
+                    : step.stepKey,
+                  state:
+                    step.status === "complete"
+                      ? "completed"
+                      : step.status === "skipped"
+                        ? "not-applicable"
+                        : "current",
+                  hint: step.skipReason ?? undefined,
+                }))}
+              />
+            </Card>
+          ) : null}
+          <div className="space-y-3">
           {steps.map((step) => {
             const isCompleted = step.status === "complete";
             const isSkipped = step.status === "skipped";
@@ -194,6 +217,7 @@ export function ProjectSetupWorkspace({ projectId }: { projectId: string }) {
               </Card>
             );
           })}
+          </div>
         </div>
       )}
     </div>

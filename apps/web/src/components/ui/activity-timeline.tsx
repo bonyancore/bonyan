@@ -1,5 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import type { SemanticState } from "@/lib/status";
+import { WorkflowTimeline } from "./workflow-timeline";
 
 export interface ActivityItem {
   id: string;
@@ -7,6 +9,9 @@ export interface ActivityItem {
   actor?: string;
   action: string;
   target?: string;
+  state?: SemanticState;
+  href?: string;
+  linkLabel?: string;
 }
 
 export interface ActivityTimelineProps {
@@ -15,26 +20,28 @@ export interface ActivityTimelineProps {
   className?: string;
 }
 
+/**
+ * Activity list built on the canonical connected timeline rail (plan UX-004).
+ */
 export function ActivityTimeline({
   items,
   emptyLabel = "No activity yet.",
   className,
 }: ActivityTimelineProps) {
-  if (items.length === 0) {
-    return <p className={cn("text-caption text-muted-foreground", className)}>{emptyLabel}</p>;
-  }
   return (
-    <ol className={cn("space-y-2", className)}>
-      {items.map((it) => (
-        <li key={it.id} className="flex gap-3 text-caption">
-          <span className="num shrink-0 text-muted-foreground">{it.timestamp}</span>
-          <span className="min-w-0">
-            <span className="font-medium text-foreground">{it.actor ?? "System"}</span>{" "}
-            <span className="text-muted-foreground">{it.action}</span>
-            {it.target ? <span className="text-foreground"> {it.target}</span> : null}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <WorkflowTimeline
+      variant="compact"
+      emptyLabel={emptyLabel}
+      className={cn(className)}
+      events={items.map((it) => ({
+        id: it.id,
+        timestamp: it.timestamp,
+        title: `${it.actor ?? "System"} ${it.action}${it.target ? ` ${it.target}` : ""}`,
+        actor: undefined,
+        state: it.state,
+        href: it.href,
+        linkLabel: it.linkLabel,
+      }))}
+    />
   );
 }

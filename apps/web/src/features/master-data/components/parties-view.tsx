@@ -6,8 +6,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Building2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
@@ -16,12 +18,17 @@ import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useAuth } from "@/features/auth/auth-provider";
 import { resolveErrorKey } from "@/lib/api/errors";
 import {
+  addPartyBankAccount,
+  addPartyContact,
+  addPartyRole,
   approveParty,
   blockParty,
   createParty,
   deactivateParty,
   reactivateParty,
   unblockParty,
+  updateParty,
+  verifyPartyBankAccount,
   type PartySummary,
 } from "../api";
 import { masterDataKeys } from "../keys";
@@ -52,6 +59,31 @@ export function PartiesView() {
   const [nameAr, setNameAr] = useState("");
   const [roleCode, setRoleCode] = useState("customer");
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const [editTarget, setEditTarget] = useState<PartySummary | null>(null);
+  const [editNameEn, setEditNameEn] = useState("");
+  const [editNameAr, setEditNameAr] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editGov, setEditGov] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+
+  const [roleTarget, setRoleTarget] = useState<PartySummary | null>(null);
+  const [newRole, setNewRole] = useState("supplier");
+
+  const [contactTarget, setContactTarget] = useState<PartySummary | null>(null);
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+
+  const [bankTarget, setBankTarget] = useState<PartySummary | null>(null);
+  const [bankName, setBankName] = useState("");
+  const [bankAccountName, setBankAccountName] = useState("");
+  const [bankCurrency, setBankCurrency] = useState("SAR");
+  const [bankIban, setBankIban] = useState("");
+
+  const [verifyBankTarget, setVerifyBankTarget] = useState<PartySummary | null>(null);
+  const [verifyBankId, setVerifyBankId] = useState("");
+  const [verifyMethod, setVerifyMethod] = useState("micro_deposit");
 
   const query = useParties();
 
@@ -123,6 +155,87 @@ export function PartiesView() {
     onSuccess: () => {
       invalidate();
       push(t("reactivatedOk"), "ok");
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (p: PartySummary) =>
+      updateParty(
+        p.id,
+        {
+          nameEn: editNameEn.trim() || null,
+          nameAr: editNameAr.trim() || null,
+          city: editCity.trim() || null,
+          governorate: editGov.trim() || null,
+          notes: editNotes.trim() || null,
+        },
+        `"${p.rowVersion}"`,
+      ),
+    onSuccess: () => {
+      setEditTarget(null);
+      invalidate();
+      push(t("updatedOk"), "ok");
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const addRoleMutation = useMutation({
+    mutationFn: (p: PartySummary) => addPartyRole(p.id, newRole),
+    onSuccess: () => {
+      setRoleTarget(null);
+      invalidate();
+      push(t("roleAddedOk"), "ok");
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const addContactMutation = useMutation({
+    mutationFn: (p: PartySummary) =>
+      addPartyContact(p.id, {
+        fullName: contactName.trim(),
+        contactType: "primary",
+        isPrimary: true,
+        email: contactEmail.trim() || null,
+        phone: contactPhone.trim() || null,
+        language: locale,
+      }),
+    onSuccess: () => {
+      setContactTarget(null);
+      setContactName("");
+      setContactEmail("");
+      setContactPhone("");
+      push(t("contactAddedOk"), "ok");
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const addBankMutation = useMutation({
+    mutationFn: (p: PartySummary) =>
+      addPartyBankAccount(p.id, {
+        bankName: bankName.trim(),
+        accountName: bankAccountName.trim(),
+        currency: bankCurrency.trim() || "SAR",
+        iban: bankIban.trim() || null,
+        isPrimary: true,
+      }),
+    onSuccess: () => {
+      setBankTarget(null);
+      setBankName("");
+      setBankAccountName("");
+      setBankIban("");
+      push(t("bankAddedOk"), "ok");
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const verifyBankMutation = useMutation({
+    mutationFn: (p: PartySummary) =>
+      verifyPartyBankAccount(p.id, verifyBankId.trim(), verifyMethod),
+    onSuccess: () => {
+      setVerifyBankTarget(null);
+      setVerifyBankId("");
+      push(t("bankVerifiedOk"), "ok");
     },
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
@@ -281,7 +394,7 @@ export function PartiesView() {
                 <tbody>
                   {items.map((p) => (
                     <tr key={p.id} className="border-b border-border/60 last:border-0">
-                      <td className="num px-3 py-2 font-medium text-foreground">{p.partyNo}</td>
+                      <td className="px-3 py-2 font-medium text-foreground"><span className="num">{p.partyNo}</span></td>
                       <td className="px-3 py-2 text-foreground">
                         {(locale === "ar" ? p.nameAr ?? p.nameEn : p.nameEn ?? p.nameAr) ?? p.partyNo}
                       </td>
@@ -306,6 +419,36 @@ export function PartiesView() {
                       </td>
                       <td className="px-3 py-2 text-end">
                         <div className="flex justify-end gap-2">
+                          {canManage ? (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setEditNameEn(p.nameEn ?? "");
+                                  setEditNameAr(p.nameAr ?? "");
+                                  setEditCity(p.city ?? "");
+                                  setEditGov(p.governorate ?? "");
+                                  setEditNotes("");
+                                  setEditTarget(p);
+                                }}
+                              >
+                                {t("editParty")}
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => setRoleTarget(p)}>
+                                {t("addRole")}
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => setContactTarget(p)}>
+                                {t("addContact")}
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => setBankTarget(p)}>
+                                {t("addBankAccount")}
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => { setVerifyBankId(""); setVerifyBankTarget(p); }}>
+                                {t("verifyBank")}
+                              </Button>
+                            </>
+                          ) : null}
                           {canApprove && p.status === "draft" ? (
                             <Button
                               size="sm"
@@ -381,6 +524,136 @@ export function PartiesView() {
           </Card>
         )}
       </div>
+
+      <Drawer
+        open={Boolean(editTarget)}
+        onOpenChange={(open) => !open && setEditTarget(null)}
+        title={t("editParty")}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setEditTarget(null)}>
+              {tCommon("cancel")}
+            </Button>
+            <Button disabled={updateMutation.isPending} onClick={() => editTarget && updateMutation.mutate(editTarget)}>
+              {tCommon("save")}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <Field id="party-edit-en" label={t("nameEn")}>
+            <Input id="party-edit-en" value={editNameEn} onChange={(e) => setEditNameEn(e.target.value)} />
+          </Field>
+          <Field id="party-edit-ar" label={t("nameAr")}>
+            <Input id="party-edit-ar" value={editNameAr} onChange={(e) => setEditNameAr(e.target.value)} />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="party-edit-city" label={t("city")}>
+              <Input id="party-edit-city" value={editCity} onChange={(e) => setEditCity(e.target.value)} />
+            </Field>
+            <Field id="party-edit-gov" label={t("governorate")}>
+              <Input id="party-edit-gov" value={editGov} onChange={(e) => setEditGov(e.target.value)} />
+            </Field>
+          </div>
+          <Field id="party-edit-notes" label={t("notes")}>
+            <Textarea id="party-edit-notes" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
+          </Field>
+        </div>
+      </Drawer>
+
+      <ConfirmDialog
+        open={Boolean(roleTarget)}
+        onOpenChange={(open) => !open && setRoleTarget(null)}
+        title={t("addRole")}
+        confirmLabel={tCommon("save")}
+        cancelLabel={tCommon("cancel")}
+        loading={addRoleMutation.isPending}
+        onConfirm={() => roleTarget && addRoleMutation.mutate(roleTarget)}
+      >
+        <Field id="party-add-role" label={t("role")}>
+          <Select id="party-add-role" value={newRole} onChange={(e) => setNewRole(e.target.value)}>
+            <option value="customer">{t("roleCustomer")}</option>
+            <option value="supplier">{t("roleSupplier")}</option>
+            <option value="subcontractor">{t("roleSubcontractor")}</option>
+            <option value="consultant">{t("roleConsultant")}</option>
+          </Select>
+        </Field>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(contactTarget)}
+        onOpenChange={(open) => !open && setContactTarget(null)}
+        title={t("addContact")}
+        confirmLabel={tCommon("save")}
+        cancelLabel={tCommon("cancel")}
+        loading={addContactMutation.isPending}
+        disabled={!contactName.trim()}
+        onConfirm={() => contactTarget && addContactMutation.mutate(contactTarget)}
+      >
+        <div className="space-y-3">
+          <Field id="party-contact-name" label={t("fullName")} required>
+            <Input id="party-contact-name" value={contactName} onChange={(e) => setContactName(e.target.value)} />
+          </Field>
+          <Field id="party-contact-email" label={t("email")}>
+            <Input id="party-contact-email" dir="ltr" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+          </Field>
+          <Field id="party-contact-phone" label={t("phone")}>
+            <Input id="party-contact-phone" dir="ltr" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
+          </Field>
+        </div>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(bankTarget)}
+        onOpenChange={(open) => !open && setBankTarget(null)}
+        title={t("addBankAccount")}
+        confirmLabel={tCommon("save")}
+        cancelLabel={tCommon("cancel")}
+        loading={addBankMutation.isPending}
+        disabled={!bankName.trim() || !bankAccountName.trim()}
+        onConfirm={() => bankTarget && addBankMutation.mutate(bankTarget)}
+      >
+        <div className="space-y-3">
+          <Field id="party-bank-name" label={t("bankName")} required>
+            <Input id="party-bank-name" value={bankName} onChange={(e) => setBankName(e.target.value)} />
+          </Field>
+          <Field id="party-bank-acc" label={t("accountName")} required>
+            <Input id="party-bank-acc" value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="party-bank-curr" label={t("currency")}>
+              <Input id="party-bank-curr" dir="ltr" value={bankCurrency} onChange={(e) => setBankCurrency(e.target.value)} />
+            </Field>
+            <Field id="party-bank-iban" label={t("iban")}>
+              <Input id="party-bank-iban" dir="ltr" value={bankIban} onChange={(e) => setBankIban(e.target.value)} />
+            </Field>
+          </div>
+        </div>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(verifyBankTarget)}
+        onOpenChange={(open) => !open && setVerifyBankTarget(null)}
+        title={t("verifyBank")}
+        confirmLabel={t("verifyBank")}
+        cancelLabel={tCommon("cancel")}
+        loading={verifyBankMutation.isPending}
+        disabled={!verifyBankId.trim()}
+        onConfirm={() => verifyBankTarget && verifyBankMutation.mutate(verifyBankTarget)}
+      >
+        <div className="space-y-3">
+          <Field id="party-vbank-id" label={t("bankAccountId")} required>
+            <Input id="party-vbank-id" dir="ltr" value={verifyBankId} onChange={(e) => setVerifyBankId(e.target.value)} />
+          </Field>
+          <Field id="party-vbank-method" label={t("verificationMethod")}>
+            <Select id="party-vbank-method" value={verifyMethod} onChange={(e) => setVerifyMethod(e.target.value)}>
+              <option value="micro_deposit">micro_deposit</option>
+              <option value="bank_letter">bank_letter</option>
+              <option value="callback">callback</option>
+            </Select>
+          </Field>
+        </div>
+      </ConfirmDialog>
     </>
   );
 }

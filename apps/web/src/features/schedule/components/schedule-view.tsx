@@ -40,15 +40,18 @@ import {
   useCalculateSchedule,
   useCancelBaseline,
   useCreateActivity,
+  useCreateActivityDependency,
   useCreateBaseline,
   useCreateProjectSchedule,
   useDeleteActivity,
+  useDeleteActivityDependency,
   useFreezeSchedule,
   useImportSchedule,
   useProjectSchedule,
   useRefreshBaseline,
   useUnfreezeSchedule,
   useUpdateActivity,
+  useUpdateSchedule,
 } from "../queries";
 import { EditActivityDrawer } from "./edit-activity-drawer";
 import { GanttChart } from "./gantt-chart";
@@ -87,6 +90,14 @@ export function ScheduleView() {
   const [importOpen, setImportOpen] = useState(false);
   const [csvText, setCsvText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
+  const [editSchedOpen, setEditSchedOpen] = useState(false);
+  const [editSchedName, setEditSchedName] = useState("");
+  const [editSchedStart, setEditSchedStart] = useState("");
+  const [editSchedDataDate, setEditSchedDataDate] = useState("");
+  const [depPredId, setDepPredId] = useState("");
+  const [depSuccId, setDepSuccId] = useState("");
+  const [depType, setDepType] = useState("FS");
+  const [depLag, setDepLag] = useState("0");
 
   const scheduleQuery = useProjectSchedule(activeProjectId ?? undefined, canView);
   const baselinesQuery = useBaselines(
@@ -103,6 +114,9 @@ export function ScheduleView() {
   const createActMutation = useCreateActivity(activeProjectId ?? undefined);
   const updateActMutation = useUpdateActivity(activeProjectId ?? undefined);
   const deleteActMutation = useDeleteActivity(activeProjectId ?? undefined);
+  const updateSchedMutation = useUpdateSchedule(activeProjectId ?? undefined);
+  const createDepMutation = useCreateActivityDependency(activeProjectId ?? undefined);
+  const deleteDepMutation = useDeleteActivityDependency(activeProjectId ?? undefined);
   const createBaseMutation = useCreateBaseline(activeProjectId ?? undefined);
   const refreshBaseMutation = useRefreshBaseline(activeProjectId ?? undefined);
   const approveBaseMutation = useApproveBaseline(activeProjectId ?? undefined);
@@ -193,6 +207,20 @@ export function ScheduleView() {
                   <Lock className="h-4 w-4" aria-hidden />
                 )}
                 {isFrozen ? t("unfreezeSchedule") : t("freezeSchedule")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isFrozen}
+                onClick={() => {
+                  setEditSchedName(schedule.name);
+                  setEditSchedStart(schedule.startDate?.slice(0, 10) ?? "");
+                  setEditSchedDataDate(schedule.dataDate?.slice(0, 10) ?? "");
+                  setEditSchedOpen(true);
+                }}
+              >
+                <Pencil className="h-4 w-4" aria-hidden />
+                {t("editSchedule")}
               </Button>
               <Button
                 size="sm"
@@ -426,9 +454,7 @@ export function ScheduleView() {
                   <tbody>
                     {schedule.activities.map((act) => (
                       <tr key={act.id} className="border-b border-border/60 last:border-0">
-                        <td className="num px-3 py-2 font-medium text-foreground">
-                          {act.activityCode}
-                        </td>
+                        <td className="px-3 py-2 font-medium text-foreground"><span className="num">{act.activityCode}</span></td>
                         <td className="px-3 py-2 text-foreground">
                           {(locale === "ar" ? act.nameAr ?? act.nameEn : act.nameEn ?? act.nameAr) ??
                             "—"}
@@ -443,18 +469,14 @@ export function ScheduleView() {
                             </Chip>
                           ) : null}
                         </td>
-                        <td className="num px-3 py-2">{act.durationDays}</td>
-                        <td className="num px-3 py-2 text-muted-foreground">
-                          {act.earlyStart
+                        <td className="px-3 py-2"><span className="num">{act.durationDays}</span></td>
+                        <td className="px-3 py-2 text-muted-foreground"><span className="num">{act.earlyStart
                             ? formatDateValue(act.earlyStart, { locale, numerals })
-                            : "—"}
-                        </td>
-                        <td className="num px-3 py-2 text-muted-foreground">
-                          {act.earlyFinish
+                            : "—"}</span></td>
+                        <td className="px-3 py-2 text-muted-foreground"><span className="num">{act.earlyFinish
                             ? formatDateValue(act.earlyFinish, { locale, numerals })
-                            : "—"}
-                        </td>
-                        <td className="num px-3 py-2">{act.totalFloatDays ?? "—"}</td>
+                            : "—"}</span></td>
+                        <td className="px-3 py-2"><span className="num">{act.totalFloatDays ?? "—"}</span></td>
                         {canManageActivity ? (
                           <td className="px-3 py-2 text-end">
                             <Button
@@ -658,6 +680,182 @@ export function ScheduleView() {
           push(t("activityDeletedOk"), "ok");
         }}
       />
+
+      {schedule ? (
+        <Card className="mt-4 space-y-3 p-5">
+          <Overline>{t("dependencies")}</Overline>
+          {canManageActivity && !isFrozen && schedule.activities.length >= 2 ? (
+            <div className="flex flex-wrap items-end gap-3">
+              <Field id="dep-pred" label={t("predecessor")}>
+                <Select id="dep-pred" value={depPredId} onChange={(e) => setDepPredId(e.target.value)}>
+                  <option value="">—</option>
+                  {schedule.activities.map((a) => (
+                    <option key={a.id} value={a.id}>{a.activityCode} {locale === "ar" ? a.nameAr ?? a.nameEn ?? "" : a.nameEn ?? a.nameAr ?? ""}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="dep-succ" label={t("successor")}>
+                <Select id="dep-succ" value={depSuccId} onChange={(e) => setDepSuccId(e.target.value)}>
+                  <option value="">—</option>
+                  {schedule.activities.map((a) => (
+                    <option key={a.id} value={a.id}>{a.activityCode} {locale === "ar" ? a.nameAr ?? a.nameEn ?? "" : a.nameEn ?? a.nameAr ?? ""}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="dep-type" label={t("dependencyType")}>
+                <Select id="dep-type" value={depType} onChange={(e) => setDepType(e.target.value)}>
+                  <option value="FS">FS</option>
+                  <option value="SS">SS</option>
+                  <option value="FF">FF</option>
+                  <option value="SF">SF</option>
+                </Select>
+              </Field>
+              <Field id="dep-lag" label={t("lagDays")}>
+                <Input id="dep-lag" type="number" className="num w-24" value={depLag} onChange={(e) => setDepLag(e.target.value)} />
+              </Field>
+              <Button
+                size="sm"
+                disabled={!depPredId || !depSuccId || depPredId === depSuccId || createDepMutation.isPending}
+                onClick={() => {
+                  setActionError(null);
+                  createDepMutation.mutate(
+                    {
+                      successorActivityId: depSuccId,
+                      body: {
+                        predecessorActivityId: depPredId,
+                        type: depType,
+                        lagDays: Number(depLag) || 0,
+                      },
+                    },
+                    {
+                      onSuccess: () => {
+                        setDepPredId("");
+                        setDepSuccId("");
+                        setDepLag("0");
+                        push(t("dependencyAddedOk"), "ok");
+                      },
+                      onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                    },
+                  );
+                }}
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                {t("addDependency")}
+              </Button>
+            </div>
+          ) : null}
+
+          {schedule.dependencies.length === 0 ? (
+            <p className="text-caption text-muted-foreground">{t("noDependencies")}</p>
+          ) : (
+            <ul className="divide-y text-ui">
+              {schedule.dependencies.map((dep) => {
+                const pred = schedule.activities.find((a) => a.id === dep.predecessorActivityId);
+                const succ = schedule.activities.find((a) => a.id === dep.successorActivityId);
+                return (
+                  <li key={dep.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span>
+                      <span className="num font-medium">{pred?.activityCode ?? dep.predecessorActivityId.slice(0, 8)}</span>
+                      {" → "}
+                      <span className="num font-medium">{succ?.activityCode ?? dep.successorActivityId.slice(0, 8)}</span>
+                      <span className="ms-2 text-caption text-muted-foreground">
+                        {dep.type}{dep.lagDays ? ` +${dep.lagDays}d` : ""}
+                      </span>
+                    </span>
+                    {canManageActivity && !isFrozen ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={deleteDepMutation.isPending}
+                        onClick={() => {
+                          setActionError(null);
+                          deleteDepMutation.mutate(
+                            {
+                              scheduleId: schedule.id,
+                              dependencyId: dep.id,
+                              ifMatch: `"${schedule.rowVersion}"`,
+                            },
+                            {
+                              onSuccess: () => push(t("dependencyDeletedOk"), "ok"),
+                              onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                            },
+                          );
+                        }}
+                      >
+                        {t("remove")}
+                      </Button>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      ) : null}
+
+      {schedule ? (
+        <Dialog.Root open={editSchedOpen} onOpenChange={setEditSchedOpen}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-ink-950/40" />
+            <Dialog.Content className="fixed start-1/2 top-1/2 z-50 w-[min(92vw,480px)] -translate-x-1/2 -translate-y-1/2 rtl:translate-x-1/2 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg outline-none">
+              <div className="flex items-start justify-between gap-4">
+                <Dialog.Title className="text-h2 text-foreground">{t("editScheduleTitle")}</Dialog.Title>
+                <Dialog.Close
+                  aria-label={tCommon("cancel")}
+                  className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                >
+                  <X className="size-4" aria-hidden />
+                </Dialog.Close>
+              </div>
+              <div className="mt-4 space-y-3">
+                <Field id="edit-sched-name" label={t("scheduleName")} required>
+                  <Input id="edit-sched-name" value={editSchedName} onChange={(e) => setEditSchedName(e.target.value)} />
+                </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field id="edit-sched-start" label={t("startDate")}>
+                    <Input id="edit-sched-start" type="date" value={editSchedStart} onChange={(e) => setEditSchedStart(e.target.value)} />
+                  </Field>
+                  <Field id="edit-sched-data" label={t("dataDate")}>
+                    <Input id="edit-sched-data" type="date" value={editSchedDataDate} onChange={(e) => setEditSchedDataDate(e.target.value)} />
+                  </Field>
+                </div>
+              </div>
+              <div className="mt-5 flex items-center justify-end gap-2">
+                <Button size="sm" variant="outline" onClick={() => setEditSchedOpen(false)}>
+                  {tCommon("cancel")}
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={!editSchedName.trim() || updateSchedMutation.isPending}
+                  onClick={() => {
+                    setActionError(null);
+                    updateSchedMutation.mutate(
+                      {
+                        scheduleId: schedule.id,
+                        body: {
+                          name: editSchedName.trim(),
+                          startDate: editSchedStart || null,
+                          dataDate: editSchedDataDate || null,
+                        },
+                        ifMatch: `"${schedule.rowVersion}"`,
+                      },
+                      {
+                        onSuccess: () => {
+                          setEditSchedOpen(false);
+                          push(t("scheduleUpdatedOk"), "ok");
+                        },
+                        onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                      },
+                    );
+                  }}
+                >
+                  {t("editSchedule")}
+                </Button>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ) : null}
 
       {schedule ? (
         <Dialog.Root open={importOpen} onOpenChange={setImportOpen}>

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
 import {
+  bulkVerifyProgressEntries,
+  correctProgressEntry,
   createProgressEntry,
   listProgressEntries,
   listVerificationQueue,
@@ -78,6 +80,36 @@ export function useRejectProgressEntry(projectId: string | undefined) {
       reason: string;
       ifMatch: string;
     }) => rejectProgressEntry(id, reason, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useBulkVerifyProgressEntries(projectId: string | undefined) {
+  const invalidate = useInvalidateProgress(projectId);
+  return useMutation({
+    mutationFn: (ids: string[]) => bulkVerifyProgressEntries(ids),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCorrectProgressEntry(projectId: string | undefined) {
+  const invalidate = useInvalidateProgress(projectId);
+  return useMutation({
+    mutationFn: ({
+      id,
+      body,
+      ifMatch,
+    }: {
+      id: string;
+      body: {
+        entryDate: string | null;
+        quantityDone: number | null;
+        unitCode: string | null;
+        milestoneDone?: boolean | null;
+        reason: string;
+      };
+      ifMatch: string;
+    }) => correctProgressEntry(id, body, ifMatch),
     onSuccess: invalidate,
   });
 }

@@ -6,7 +6,9 @@ public sealed record ApprovalStepSpec(
     int Order,
     string ApproverSource,
     IReadOnlyList<Guid> ApproverIds,
-    decimal? LimitAmount);
+    decimal? LimitAmount,
+    string RuleMode = ApprovalRuleModes.Any,
+    int? NOf = null);
 
 /// <summary>Policy candidate as stored; the matcher is pure and independent of persistence.</summary>
 public sealed record ApprovalPolicyCandidate(

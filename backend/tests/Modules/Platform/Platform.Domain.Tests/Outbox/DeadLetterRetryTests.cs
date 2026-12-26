@@ -222,4 +222,138 @@ public sealed class DeadLetterRetryTests
             Assert.True(summary.Length <= 500, "The stored error summary must stay bounded.");
         }
     }
+
+    [Fact]
+    public void ErrorSummary_CategorisesUnknownOutboxEventTypeAsUnregistered()
+    {
+        var secretPayload = "sensitive-event-data";
+        var (category, errorClass, summary) = DeadLettering.Summarise(
+            new UnknownOutboxEventTypeException("docs.unknown.v1", Guid.CreateVersion7(), secretPayload));
+
+        Assert.Equal("unregistered", category);
+        Assert.Equal(nameof(UnknownOutboxEventTypeException), errorClass);
+        Assert.DoesNotContain(secretPayload, summary, StringComparison.Ordinal);
+        Assert.True(summary.Length <= 500);
+    }
+
+    [Fact]
+    public async Task UnknownEventType_DeadLettersImmediatelyOnAttemptOne()
+    {
+        var clock = new FixedClock();
+        var repo = new RecordingOutboxRepository(Msg(Guid.CreateVersion7()));
+        var message = repo.Message;
+        var dispatcher = new OutboxDispatcher(
+            repo,
+            new AsyncLocalTenantContext(),
+            (_, _) => throw new UnknownOutboxEventTypeException(message.Type, message.Id, "unregistered event"),
+            workerId: "w-dead",
+            clock: clock);
+
+        await dispatcher.ProcessBatchAsync();
+
+        var call = Assert.Single(repo.FailedCalls);
+        Assert.Equal(1, call.Attempts);
+        Assert.True(call.IsDead);
+        Assert.Equal("unregistered", call.ErrorCategory);
+        Assert.Equal(nameof(UnknownOutboxEventTypeException), call.ErrorClass);
+        Assert.Equal(clock.UtcNow, call.FailedAt);
+    }
+
+    [Fact]
+    public async Task MalformedJson_DeadLettersImmediatelyOnAttemptOne()
+    {
+        var clock = new FixedClock();
+        var repo = new RecordingOutboxRepository(Msg(Guid.CreateVersion7()));
+        var dispatcher = new OutboxDispatcher(
+            repo,
+            new AsyncLocalTenantContext(),
+            (_, _) => throw new JsonException("invalid json"),
+            workerId: "w-dead",
+            clock: clock);
+
+        await dispatcher.ProcessBatchAsync();
+
+        var call = Assert.Single(repo.FailedCalls);
+        Assert.Equal(1, call.Attempts);
+        Assert.True(call.IsDead);
+        Assert.Equal("serialization", call.ErrorCategory);
+        Assert.Equal(nameof(JsonException), call.ErrorClass);
+        Assert.Equal(clock.UtcNow, call.FailedAt);
+    }
+
+    [Fact]
+    public async Task TransientFailure_RetriesWithBackoffOnAttemptOne()
+    {
+        var clock = new FixedClock();
+        var repo = new RecordingOutboxRepository(Msg(Guid.CreateVersion7()));
+        var dispatcher = new OutboxDispatcher(
+            repo,
+            new AsyncLocalTenantContext(),
+            (_, _) => throw new TimeoutException("transient network glitch"),
+            workerId: "w-retry",
+            clock: clock);
+
+        await dispatcher.ProcessBatchAsync();
+
+        var call = Assert.Single(repo.FailedCalls);
+        Assert.Equal(1, call.Attempts);
+        Assert.False(call.IsDead);
+        Assert.Equal("network", call.ErrorCategory);
+        Assert.Equal(clock.UtcNow.AddSeconds(10), call.NextAttemptAt);
+    }
+
+    private sealed record FailedCall(
+        int Attempts,
+        DateTimeOffset FailedAt,
+        DateTimeOffset NextAttemptAt,
+        bool IsDead,
+        string ErrorClass,
+        string LastError,
+        string ErrorCategory);
+
+    private sealed class RecordingOutboxRepository(OutboxMessage message) : IOutboxRepository
+    {
+        private bool _claimed;
+        public OutboxMessage Message { get; } = message;
+        public List<FailedCall> FailedCalls { get; } = [];
+
+        public Task<IReadOnlyList<OutboxMessage>> ClaimBatchAsync(
+            int batchSize,
+            string workerId,
+            TimeSpan leaseDuration,
+            CancellationToken cancellationToken = default)
+        {
+            if (_claimed)
+            {
+                return Task.FromResult<IReadOnlyList<OutboxMessage>>([]);
+            }
+
+            _claimed = true;
+            return Task.FromResult<IReadOnlyList<OutboxMessage>>([Message]);
+        }
+
+        public Task MarkDispatchedAsync(Guid messageId, DateTimeOffset dispatchedAt, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Unexpected MarkDispatchedAsync call.");
+
+        public Task MarkFailedAsync(
+            OutboxMessage message,
+            int attempts,
+            DateTimeOffset failedAt,
+            DateTimeOffset nextAttemptAt,
+            bool isDead,
+            string errorClass,
+            string lastError,
+            string errorCategory,
+            CancellationToken cancellationToken = default)
+        {
+            FailedCalls.Add(new FailedCall(attempts, failedAt, nextAttemptAt, isDead, errorClass, lastError, errorCategory));
+            return Task.CompletedTask;
+        }
+
+        public Task<OutboxMetrics> GetMetricsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new OutboxMetrics(0, 0, 0));
+
+        public Task<int> PurgeDispatchedAsync(DateTimeOffset olderThan, int batchSize, CancellationToken cancellationToken = default) =>
+            Task.FromResult(0);
+    }
 }

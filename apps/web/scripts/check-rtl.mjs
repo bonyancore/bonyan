@@ -47,6 +47,10 @@ for (const file of walk(root)) {
       }
     }
   }
+  for (const m of src.matchAll(/<t[dh]\b[^>]*className="[^"]*\bnum\b[^"]*"/g)) {
+    const line = src.slice(0, m.index).split("\n").length;
+    problems.push(`${relative(root, file)}:${line}  "num" on table cell -> wrap cell content in <span className="num">`);
+  }
 }
 
 if (problems.length) {

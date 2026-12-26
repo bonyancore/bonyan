@@ -25,7 +25,7 @@ public sealed partial class RawSqlRlsIsolationTests(
 {
     private static readonly string[] ActiveModuleSchemas =
     [
-        "cash", "core", "cost", "docs", "planning", "platform", "procurement", "reporting"
+        "cash", "contracts", "core", "cost", "docs", "planning", "platform", "procurement", "reporting"
     ];
 
     private static readonly string[] RequiredBehaviorallySeededTables =
@@ -1511,5 +1511,113 @@ public sealed partial class RawSqlRlsIsolationTests(
         }
 
         return NormalizePredicate(expr) == "tenant_id is null";
+    }
+
+    [TenantIsolationFact]
+    public async Task Contracts_RevisionAndHistoryTables_Enforce_RawSql_Tenant_Isolation()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var revisionId = Guid.NewGuid();
+        var historyId = Guid.NewGuid();
+        var sheetId = Guid.NewGuid();
+        var applicationId = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 12, 26, 0, 0, 0, TimeSpan.Zero);
+
+        await using (var connA = await fixture.OpenAppConnectionAsync())
+        {
+            await using var txA = await connA.BeginTransactionAsync();
+            await using (var setTid = connA.CreateCommand())
+            {
+                setTid.Transaction = txA;
+                setTid.CommandText = "SELECT set_config('app.tenant_id', @tid, true);";
+                setTid.Parameters.AddWithValue("tid", tenantA.ToString());
+                await setTid.ExecuteNonQueryAsync();
+            }
+
+            await using (var insertRev = connA.CreateCommand())
+            {
+                insertRev.Transaction = txA;
+                insertRev.CommandText = """
+                    INSERT INTO contracts.measurement_sheet_revisions
+                        (id, tenant_id, sheet_id, action, occurred_at, created_at, updated_at)
+                    VALUES
+                        (@id, @tid, @sid, 'created', @now, @utcNow, @utcNow);
+                    """;
+                insertRev.Parameters.AddWithValue("id", revisionId);
+                insertRev.Parameters.AddWithValue("tid", tenantA);
+                insertRev.Parameters.AddWithValue("sid", sheetId);
+                insertRev.Parameters.AddWithValue("now", now);
+                insertRev.Parameters.AddWithValue("utcNow", now.UtcDateTime);
+                await insertRev.ExecuteNonQueryAsync();
+            }
+
+            await using (var insertHist = connA.CreateCommand())
+            {
+                insertHist.Transaction = txA;
+                insertHist.CommandText = """
+                    INSERT INTO contracts.payment_application_history
+                        (id, tenant_id, application_id, action, occurred_at, created_at, updated_at)
+                    VALUES
+                        (@id, @tid, @aid, 'created', @now, @utcNow, @utcNow);
+                    """;
+                insertHist.Parameters.AddWithValue("id", historyId);
+                insertHist.Parameters.AddWithValue("tid", tenantA);
+                insertHist.Parameters.AddWithValue("aid", applicationId);
+                insertHist.Parameters.AddWithValue("now", now);
+                insertHist.Parameters.AddWithValue("utcNow", now.UtcDateTime);
+                await insertHist.ExecuteNonQueryAsync();
+            }
+
+            await txA.CommitAsync();
+        }
+
+        await using (var connB = await fixture.OpenAppConnectionAsync())
+        {
+            await using var txB = await connB.BeginTransactionAsync();
+            await using (var setTid = connB.CreateCommand())
+            {
+                setTid.Transaction = txB;
+                setTid.CommandText = "SELECT set_config('app.tenant_id', @tid, true);";
+                setTid.Parameters.AddWithValue("tid", tenantB.ToString());
+                await setTid.ExecuteNonQueryAsync();
+            }
+
+            await using var cmdRevB = connB.CreateCommand();
+            cmdRevB.Transaction = txB;
+            cmdRevB.CommandText = "SELECT COUNT(*) FROM contracts.measurement_sheet_revisions WHERE id = @id;";
+            cmdRevB.Parameters.AddWithValue("id", revisionId);
+            Assert.Equal(0L, Convert.ToInt64(await cmdRevB.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
+
+            await using var cmdHistB = connB.CreateCommand();
+            cmdHistB.Transaction = txB;
+            cmdHistB.CommandText = "SELECT COUNT(*) FROM contracts.payment_application_history WHERE id = @id;";
+            cmdHistB.Parameters.AddWithValue("id", historyId);
+            Assert.Equal(0L, Convert.ToInt64(await cmdHistB.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        await using (var connARead = await fixture.OpenAppConnectionAsync())
+        {
+            await using var txARead = await connARead.BeginTransactionAsync();
+            await using (var setTid = connARead.CreateCommand())
+            {
+                setTid.Transaction = txARead;
+                setTid.CommandText = "SELECT set_config('app.tenant_id', @tid, true);";
+                setTid.Parameters.AddWithValue("tid", tenantA.ToString());
+                await setTid.ExecuteNonQueryAsync();
+            }
+
+            await using var cmdRevA = connARead.CreateCommand();
+            cmdRevA.Transaction = txARead;
+            cmdRevA.CommandText = "SELECT COUNT(*) FROM contracts.measurement_sheet_revisions WHERE id = @id;";
+            cmdRevA.Parameters.AddWithValue("id", revisionId);
+            Assert.Equal(1L, Convert.ToInt64(await cmdRevA.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
+
+            await using var cmdHistA = connARead.CreateCommand();
+            cmdHistA.Transaction = txARead;
+            cmdHistA.CommandText = "SELECT COUNT(*) FROM contracts.payment_application_history WHERE id = @id;";
+            cmdHistA.Parameters.AddWithValue("id", historyId);
+            Assert.Equal(1L, Convert.ToInt64(await cmdHistA.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
+        }
     }
 }

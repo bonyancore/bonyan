@@ -60,8 +60,10 @@ public static class EndpointCoverageRegistry
 {
     public static IReadOnlyList<EndpointRegistryEntry> Entries { get; } =
     [
-        // Host (2)
+        // Host (4)
         new("GET", "/health", "Health", "Host", EndpointClassification.GlobalOrPublic, "Anonymous host liveness probe"),
+        new("GET", "/health/live", "HealthLive", "Host", EndpointClassification.GlobalOrPublic, "Anonymous host liveness probe"),
+        new("GET", "/health/ready", "HealthReady", "Host", EndpointClassification.GlobalOrPublic, "Anonymous host readiness probe"),
         new("GET", "/openapi/{documentname}.json", "HTTP: GET /openapi/{documentName}.json", "Host", EndpointClassification.GlobalOrPublic, "Development-only OpenAPI specification document"),
 
         // Cash (6)
@@ -72,6 +74,12 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/cash/aging/payables", "GetPayablesAging", "Cash", EndpointClassification.TenantScopedAggregate),
         new("GET", "/api/v1/cash/bank-accounts", "ListCashBankAccounts", "Cash", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cash/bank-accounts/{id:guid}", "GetCashBankAccount", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/bank-statements", "ListCashBankStatements", "Cash", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/cash/bank-statements/{id:guid}", "GetCashBankStatement", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/bank-statements/{id:guid}/export", "ExportCashBankStatement", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/receivables/{receivableid:guid}/date-overrides", "ListReceivableDateOverrides", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/receivables/{receivableid:guid}/follow-ups", "ListReceivableFollowUps", "Cash", EndpointClassification.TenantScopedSingleRead),
+        new("GET", "/api/v1/cash/receivables/{receivableid:guid}/write-offs", "ListReceivableWriteOffs", "Cash", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/cash/cheques", "ListCashCheques", "Cash", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/cash/cheques/{id:guid}", "GetCashCheque", "Cash", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/cash/commitments", "ListCashCommitments", "Cash", EndpointClassification.TenantScopedList),

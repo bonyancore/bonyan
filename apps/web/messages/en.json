@@ -64,7 +64,19 @@
     "buildStatus": "Build status",
     "automation": "Automation",
     "company": "Company",
-    "more": "More"
+    "more": "More",
+    "estimating": "Estimating",
+    "tenders": "Tenders",
+    "subcontractors": "Subcontractors",
+    "weeklyPlan": "Weekly plan",
+    "safety": "Safety",
+    "warranty": "Warranty",
+    "claims": "Claims",
+    "cycles": "Cycles",
+    "review": "Review",
+    "reports": "Reports",
+    "portalClient": "Client portal",
+    "portalSupplier": "Supplier portal"
   },
   "buildStatus": {
     "pageTitle": "Build status",
@@ -121,7 +133,26 @@
     "partiesHint": "Manage customers, suppliers, subcontractors, and consultants.",
     "documentsLink": "Project documents",
     "documentsHint": "Register documents, upload revisions, and record review decisions.",
-    "company": "Company"
+    "company": "Company",
+    "adminConsoleTitle": "Reference data & platform administration",
+    "adminCurrencies": "Currencies",
+    "adminTaxCodes": "Tax codes",
+    "adminExchangeRates": "Exchange rates",
+    "adminHolidays": "Holidays",
+    "adminUnits": "Units",
+    "adminTrades": "Trades",
+    "adminNumberSeries": "Number series",
+    "adminFailedEvents": "Failed events",
+    "adminCode": "Code",
+    "adminNameEn": "Name (EN)",
+    "adminNameAr": "Name (AR)",
+    "adminFormat": "Format",
+    "adminPadding": "Padding",
+    "adminReason": "Reason",
+    "adminReplay": "Replay",
+    "adminDiscard": "Discard",
+    "adminNoFailedEvents": "No failed events in the dead-letter queue.",
+    "adminSavedOk": "Saved."
   },
   "topbar": {
     "project": "Project",
@@ -383,11 +414,15 @@
     },
     "cashFlow": {
       "title": "Cash flow",
+      "errorTitle": "Could not load the cash-flow chart",
       "planned": "Planned",
       "actual": "Actual",
       "point": "{month}: planned {planned}, actual {actual}",
       "unit": "Cumulative, EGP millions",
-      "noData": "No cash-flow data yet."
+      "noData": "No cash-flow data yet.",
+      "ariaLabel": "Cash-flow closing balance by week",
+      "weekColumn": "Week",
+      "valueColumn": "Closing balance"
     },
     "packages": {
       "title": "Progress by package",
@@ -799,7 +834,8 @@
       "comment_not_found": "The comment was not found.",
       "comment_invalid": "The comment is invalid. Enter 1 to 4000 characters.",
       "comment_forbidden": "Only the comment author or a comment moderator can do this.",
-      "comment_edit_window_closed": "The 15-minute edit window for this comment has closed."
+      "comment_edit_window_closed": "The 15-minute edit window for this comment has closed.",
+      "approval_duplicate_vote": "You have already voted on this approval step."
     },
     "planning": {
       "site_request_invalid": "The request is not valid. Check the work package, dates and currency.",
@@ -1071,7 +1107,10 @@
     "filterRecordType": "Filter by record type",
     "allRecordTypes": "All record types",
     "overdueOnly": "Overdue only",
-    "viewSource": "View source record"
+    "viewSource": "View source record",
+    "waitingForApprover": "Waiting for {name}",
+    "approve": "Approve",
+    "reject": "Reject"
   },
   "operator": {
     "consoleTitle": "Bonyan Operator",
@@ -1326,7 +1365,8 @@
     "userAgentLabel": "User agent",
     "correlationLabel": "Correlation ID",
     "chainSeqLabel": "Chain sequence",
-    "recordHistory": "Audit history"
+    "recordHistory": "Audit history",
+    "olderEvents": "Show {count} older events"
   },
   "zones": {
     "title": "Zones & Floors",
@@ -1727,7 +1767,11 @@
     "validationItem": "Select a material or describe the item in at least 3 characters",
     "validationLineDate": "A line cannot be needed before the request date",
     "conflict": "This request changed elsewhere. The latest version has been loaded — review it and try again.",
-    "submitBody": "Submitting sends this request to the approval queue. You cannot edit it while it is under review."
+    "submitBody": "Submitting sends this request to the approval queue. You cannot edit it while it is under review.",
+    "complete": "Complete",
+    "completeTitle": "Complete site request",
+    "completeBody": "Mark this confirmed site request as completed.",
+    "completedOk": "Site request marked as completed."
   },
   "siteHome": {
     "title": "Site",
@@ -1814,7 +1858,22 @@
     "chequeDeposit": "Deposit",
     "chequeClear": "Clear",
     "chequeBounce": "Bounce",
-    "chequeCreatedOk": "Cheque added"
+    "chequeCreatedOk": "Cheque added",
+    "overrideDate": "Override date",
+    "newExpectedDate": "New expected date",
+    "reason": "Reason",
+    "dateOverriddenOk": "Expected date updated.",
+    "followUps": "Follow-ups",
+    "addFollowUp": "Add follow-up",
+    "followUpStatus": "Status",
+    "followUpNotes": "Notes",
+    "nextFollowUpDate": "Next follow-up date",
+    "followUpAddedOk": "Follow-up logged.",
+    "writeOff": "Write-off",
+    "writeOffAmount": "Write-off amount",
+    "writeOffCreatedOk": "Write-off created.",
+    "executeWriteOff": "Execute write-off",
+    "writeOffExecutedOk": "Write-off executed."
   },
   "cashPayables": {
     "title": "Cash payables",
@@ -1864,7 +1923,43 @@
     "payDate": "Payment date",
     "reason": "Reason",
     "proposedOk": "Payable plan proposed",
-    "plannedOk": "Payable plan confirmed"
+    "plannedOk": "Payable plan confirmed",
+    "payrollPlansTitle": "Payroll plans",
+    "addPayrollPlan": "Add payroll plan",
+    "category": "Category",
+    "label": "Label",
+    "payDate": "Pay date",
+    "headcount": "Headcount",
+    "approve": "Approve",
+    "markPaid": "Mark paid",
+    "noPayrollPlans": "No payroll plans yet.",
+    "bankTitle": "Bank accounts & reconciliation",
+    "bankSubtitle": "Manage bank accounts and reconcile imported statements.",
+    "bankAccounts": "Bank accounts",
+    "addBankAccount": "Add bank account",
+    "bankName": "Bank name",
+    "accountName": "Account name",
+    "accountNo": "Account number",
+    "iban": "IBAN",
+    "swift": "SWIFT",
+    "branch": "Branch",
+    "isPrimary": "Primary account",
+    "deactivate": "Deactivate",
+    "noBankAccounts": "No bank accounts yet.",
+    "bankStatements": "Bank statements",
+    "importStatement": "Import statement",
+    "statementDate": "Statement date",
+    "openingBalance": "Opening balance",
+    "closingBalance": "Closing balance",
+    "csvContent": "CSV content",
+    "autoMatch": "Auto-match",
+    "autoMatchedOk": "Statement auto-match completed.",
+    "noStatements": "No statements imported yet.",
+    "manualMatch": "Manual match",
+    "manualMatchedOk": "Statement line matched.",
+    "payableId": "Payable ID",
+    "receivableId": "Receivable ID",
+    "viewLines": "View lines"
   },
   "costPeriods": {
     "title": "Cost periods",
@@ -2008,7 +2103,15 @@
     "colInvoice": "Awaiting invoice",
     "emptyColumn": "No items",
     "cardPrTitle": "Purchase request",
-    "cardRfqTitle": "RFQ"
+    "cardRfqTitle": "RFQ",
+    "viewLabel": "View",
+    "viewBoard": "Board",
+    "viewList": "List",
+    "colCode": "Code",
+    "colTitle": "Title",
+    "colStatus": "Status",
+    "colMeta": "Amount / Date",
+    "openRecord": "Open full record"
   },
   "procurementHome": {
     "title": "Procurement",
@@ -2160,7 +2263,13 @@
     "creditNoteTitle": "Create credit note",
     "debitNote": "Debit note",
     "debitNoteTitle": "Create debit note",
-    "adjustmentNumber": "Supplier note number"
+    "adjustmentNumber": "Supplier note number",
+    "actionAcceptTitle": "Accept variance",
+    "actionAcceptBody": "Approve match differences within tolerance to continue posting.",
+    "actionCreditTitle": "Request credit note",
+    "actionCreditBody": "Issue a credit or debit note against a posted or approved invoice.",
+    "actionDisputeTitle": "Resolve dispute",
+    "actionDisputeBody": "Close an open dispute after verifying receipt and invoice terms."
   },
   "purchaseRequests": {
     "title": "Purchase requests",
@@ -2267,7 +2376,14 @@
     "approvalNotSubmitted": "Not submitted",
     "pageInfo": "Page {page} of {total} (size {pageSize})",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "cancelRequest": "Cancel request",
+    "cancelTitle": "Cancel purchase request",
+    "cancelBody": "Provide a reason for cancelling this purchase request.",
+    "cancelledOk": "Purchase request cancelled.",
+    "reason": "Reason",
+    "reasonRequired": "A reason is required.",
+    "sourcingRoute": "Sourcing route"
   },
   "purchaseOrders": {
     "title": "Purchase Orders",
@@ -2413,7 +2529,14 @@
     "editDraft": "Edit draft",
     "editDraftTitle": "Edit purchase order draft",
     "saveDraft": "Save draft",
-    "savingDraft": "Saving..."
+    "savingDraft": "Saving...",
+    "shipmentStepperTitle": "Order lifecycle",
+    "stepPurchaseRequest": "Purchase request",
+    "stepRfq": "RFQ",
+    "stepPurchaseOrder": "Purchase order",
+    "stepGoodsReceipt": "Goods receipt",
+    "stepSupplierInvoice": "Supplier invoice",
+    "stepPayment": "Payment"
   },
   "suppliers": {
     "title": "Suppliers",
@@ -2647,12 +2770,37 @@
     "sCurveTitle": "S-Curve",
     "noSCurve": "No S-curve points available for this range.",
     "snapshotsTitle": "Saved snapshots",
-    "noSnapshots": "No snapshots captured yet."
+    "noSnapshots": "No snapshots captured yet.",
+    "compareTitle": "Compare snapshots",
+    "compareNote": "Change is the newer snapshot minus the older snapshot. Unavailable means a value is missing.",
+    "compareNeedsTwo": "Save at least two snapshots to compare them.",
+    "compareFrom": "Older snapshot",
+    "compareTo": "Newer snapshot",
+    "compareMetric": "Metric",
+    "compareChange": "Change",
+    "noChange": "No change",
+    "pointsShort": "pt",
+    "pvShort": "PV",
+    "evShort": "EV",
+    "acShort": "AC",
+    "sCurveSubtitle": "Planned, earned, and actual cost over time ({currency}).",
+    "sCurveFormulaNote": "Formula: {formulaVersion}. Dashed line is planned (PV); solid lines are actual (EV, AC).",
+    "sCurveAria": "Earned value S-curve: planned value, earned value, and actual cost over time",
+    "sCurveErrorTitle": "Could not load the S-curve",
+    "interpretationTitle": "Performance reading",
+    "interpretationNote": "An index of 1.00 is on plan. Below 1.00 is behind; 0.95 or lower needs action.",
+    "costPerformance": "Cost performance",
+    "schedulePerformance": "Schedule performance",
+    "costAhead": "Under budget by {value}.",
+    "costBehind": "Over budget by {value}.",
+    "scheduleAhead": "Ahead of plan by {value}.",
+    "scheduleBehind": "Behind plan by {value}."
   },
   "cashNav": {
     "tabsLabel": "Cash management sections",
     "tabReceivables": "Receivables",
     "tabPayables": "Payables",
+    "tabBank": "Bank",
     "tabForecast": "Cash forecast"
   },
   "cashForecast": {
@@ -2683,6 +2831,14 @@
     "status": "Status",
     "shortfall": "Shortfall",
     "healthy": "Healthy",
+    "chartTitle": "Weekly cash position",
+    "chartSubtitle": "Projected closing balance in {currency}",
+    "chartMinimumNote": "Lowest projected week: {week} at {amount}.",
+    "flowsChartTitle": "Expected weekly inflows and outflows",
+    "flowsChartAria": "Grouped bar chart of expected weekly cash inflows and outflows",
+    "chartAria": "Weekly closing cash balance, with the lowest week highlighted",
+    "chartErrorTitle": "Could not load the cash forecast",
+    "noForecast": "No cash forecast data yet.",
     "explanationTitle": "Forecast inputs",
     "openingBalanceSource": "Opening balance source",
     "conservativeMinBalance": "Conservative minimum balance",
@@ -2719,7 +2875,16 @@
     "realize": "Realize",
     "plannedItemCreatedOk": "Planned item added",
     "plannedItemRealizedOk": "Planned item realized",
-    "plannedItemCancelledOk": "Planned item cancelled"
+    "plannedItemCancelledOk": "Planned item cancelled",
+    "actionGapTitle": "Cash gap review",
+    "actionGapHealthy": "No shortfall weeks within the current horizon.",
+    "actionAssumptionsTitle": "Forecast assumptions",
+    "actionScenarioTag": "Under development",
+    "actionScenarioTitle": "Delay scenario",
+    "actionScenarioBody": "Scenario simulation is not yet available from the backend API.",
+    "weeklyDetailTitle": "Weekly breakdown",
+    "showTable": "Show table",
+    "hideTable": "Hide table"
   },
   "siteNav": {
     "tabsLabel": "Site & planning sections",
@@ -2757,7 +2922,9 @@
     "returnReport": "Return",
     "returnedOk": "Daily report returned for revision.",
     "approveReview": "Approve review",
-    "reviewedOk": "Daily report reviewed."
+    "reviewedOk": "Daily report reviewed.",
+    "reopenReport": "Reopen",
+    "reopenedOk": "Daily report reopened."
   },
   "progressEntries": {
     "title": "Progress & Verification",
@@ -2792,7 +2959,14 @@
     "status": "Status",
     "actions": "Actions",
     "verify": "Verify",
-    "reject": "Reject"
+    "reject": "Reject",
+    "bulkVerify": "Verify selected ({count})",
+    "bulkVerifiedOk": "Selected entries verified.",
+    "correct": "Correct",
+    "correctEntry": "Correct entry {entryNo}",
+    "correctionReason": "Correction reason",
+    "confirmCorrect": "Save correction",
+    "correctedOk": "Progress entry corrected."
   },
   "schedule": {
     "title": "Schedule & Baselines",
@@ -2842,6 +3016,12 @@
     "ganttRegular": "Activity",
     "ganttToday": "Today",
     "ganttUnscheduled": "Not scheduled",
+    "ganttPredecessors": "Predecessors",
+    "ganttSuccessors": "Successors",
+    "ganttDependencies": "{count, plural, one {# dependency} other {# dependencies}}",
+    "ganttDependencyLine": "Dependency arrow",
+    "ganttNote": "Bars show the planned or calculated dates from the schedule. Dependency arrows come from the saved links and follow the dependency type (FS, SS, FF, SF). Arrows show no lag and skip activities without dates. Activities do not carry actual progress or baseline dates yet, so those are not drawn.",
+    "ganttTableToggle": "Show activity table",
     "statusActive": "Active",
     "statusFrozen": "Frozen",
     "freezeSchedule": "Freeze",
@@ -2869,7 +3049,24 @@
     "deleteActivity": "Delete activity",
     "confirmDeleteActivity": "Confirm delete",
     "activityUpdatedOk": "Activity updated",
-    "activityDeletedOk": "Activity deleted"
+    "activityDeletedOk": "Activity deleted",
+    "ganttBaseline": "Baseline",
+    "ganttZoomMonth": "Month",
+    "ganttZoomWeek": "Week",
+    "editSchedule": "Edit schedule",
+    "editScheduleTitle": "Edit schedule details",
+    "dataDate": "Data date",
+    "scheduleUpdatedOk": "Schedule updated.",
+    "dependencies": "Dependencies",
+    "predecessor": "Predecessor",
+    "successor": "Successor",
+    "dependencyType": "Type",
+    "lagDays": "Lag (days)",
+    "addDependency": "Add dependency",
+    "dependencyAddedOk": "Dependency added.",
+    "dependencyDeletedOk": "Dependency removed.",
+    "noDependencies": "No dependencies linked yet.",
+    "remove": "Remove"
   },
   "masterDataMaterials": {
     "unsupportedNote": "Merge and full audit history are not available in this release.",
@@ -2892,7 +3089,21 @@
     "reactivate": "Reactivate",
     "approvedOk": "Material approved.",
     "deactivatedOk": "Material deactivated.",
-    "reactivatedOk": "Material reactivated."
+    "reactivatedOk": "Material reactivated.",
+    "createMaterial": "New material",
+    "createdOk": "Material created.",
+    "editMaterial": "Edit",
+    "updatedOk": "Material updated.",
+    "categoryId": "Category ID",
+    "nameAr": "Name (AR)",
+    "nameEn": "Name (EN)",
+    "addAlias": "Alias",
+    "aliasText": "Alias text",
+    "aliasAddedOk": "Alias added.",
+    "merge": "Merge",
+    "targetMaterial": "Target material",
+    "reason": "Reason",
+    "mergedOk": "Material merged."
   },
   "masterDataParties": {
     "unsupportedNote": "Merge and full audit history are not available in this release.",
@@ -2934,7 +3145,29 @@
     "blockedOk": "Party blocked.",
     "unblockedOk": "Party unblocked.",
     "deactivatedOk": "Party deactivated.",
-    "reactivatedOk": "Party reactivated."
+    "reactivatedOk": "Party reactivated.",
+    "editParty": "Edit",
+    "updatedOk": "Party updated.",
+    "city": "City",
+    "governorate": "Governorate",
+    "notes": "Notes",
+    "addRole": "Add role",
+    "roleAddedOk": "Role added.",
+    "addContact": "Contact",
+    "fullName": "Full name",
+    "email": "Email",
+    "phone": "Phone",
+    "contactAddedOk": "Contact added.",
+    "addBankAccount": "Bank",
+    "bankName": "Bank name",
+    "accountName": "Account name",
+    "currency": "Currency",
+    "iban": "IBAN",
+    "bankAddedOk": "Bank account added.",
+    "verifyBank": "Verify bank",
+    "bankAccountId": "Bank account ID",
+    "verificationMethod": "Verification method",
+    "bankVerifiedOk": "Bank account verified."
   },
   "documents": {
     "title": "Project Documents",
@@ -2981,7 +3214,17 @@
     "revisionAddedOk": "Revision added.",
     "voidAction": "Void document",
     "voidConfirmTitle": "Void this document?",
-    "voidConfirmBody": "The document will be marked as voided and can no longer receive new approvals."
+    "voidConfirmBody": "The document will be marked as voided and can no longer receive new approvals.",
+    "kpiTotal": "Total documents",
+    "kpiActive": "Approved / Active",
+    "kpiPending": "In review / Draft",
+    "kpiVoid": "Void / Superseded",
+    "linkFile": "Link file",
+    "deleteFile": "Delete file",
+    "fileLinkedOk": "File linked.",
+    "fileDeletedOk": "File deleted.",
+    "entityType": "Entity type",
+    "entityId": "Entity ID"
   },
   "portfolio": {
     "title": "Company Command Center",
@@ -3200,7 +3443,7 @@
     "revision": "Revision",
     "grossAmount": "Gross amount",
     "netAmount": "Net amount",
-    "payableAmount": "Payable amount",
+    "payableAmount": "Payable",
     "submittedAt": "Submitted at",
     "expectedCertification": "Expected certification",
     "nextAction": "Outstanding action",
@@ -3286,7 +3529,7 @@
     "openMeasurementSheet": "Open measurement sheet",
     "backendAmountsTitle": "Amounts calculated by backend",
     "backendAmountsNote": "Amounts and retention come from the backend. The browser does not calculate certification or retention.",
-    "periodWorkTotal": "Period work total",
+    "periodWorkTotal": "Period work",
     "variationTotal": "Variations total",
     "cumulativeWorkToDate": "Cumulative work to date",
     "previousCertifiedGross": "Previous certified gross",
@@ -3603,7 +3846,54 @@
     "boqImportPreviewReady": "Preview ready — confirm to commit rows into the contract BOQ.",
     "boqImportRowsCount": "Rows detected: {count}",
     "boqImportIssuesCount": "Validation issues: {count}",
-    "boqImportCommittedOk": "BOQ import committed"
+    "boqImportCommittedOk": "BOQ import committed",
+    "retentionAmount": "Retention",
+    "vatAmount": "VAT",
+    "lifecycleTitle": "Application lifecycle",
+    "stepDraft": "Draft",
+    "stepReview": "Internal review",
+    "stepClient": "With client",
+    "stepCertified": "Certified",
+    "stepPaid": "Paid",
+    "attentionLinesBanner": "Lines requiring attention — over BOQ: {overBoq}, unverified progress: {unverified}.",
+    "viewLabel": "View",
+    "viewCards": "Cards",
+    "viewTable": "Table",
+    "guaranteeExpired": "Expired",
+    "guaranteeDaysLeft": "{days}d left",
+    "editContract": "Edit contract",
+    "editContractTitle": "Edit contract header",
+    "saveChanges": "Save changes",
+    "newAmendment": "New amendment",
+    "newAmendmentTitle": "Start contract amendment",
+    "editVersion": "Edit version",
+    "editVersionTitle": "Edit draft version terms",
+    "signVersion": "Sign version",
+    "signVersionTitle": "Sign amendment version",
+    "defectsLiabilityMonths": "Defects liability (months)",
+    "vatRatePct": "VAT rate (%)",
+    "editVariation": "Edit variation",
+    "editVariationTitle": "Edit draft variation order",
+    "newGuarantee": "New guarantee",
+    "newGuaranteeTitle": "Create bank guarantee",
+    "editGuarantee": "Edit guarantee",
+    "editGuaranteeTitle": "Edit guarantee",
+    "renewGuarantee": "Renew",
+    "renewGuaranteeTitle": "Renew guarantee",
+    "releaseGuarantee": "Release",
+    "releaseGuaranteeTitle": "Release guarantee",
+    "callGuarantee": "Call",
+    "callGuaranteeTitle": "Call guarantee",
+    "selectContract": "Select contract",
+    "selectBankParty": "Select bank",
+    "reducesWithAdvance": "Reduces with advance recovery",
+    "newExpiryDate": "New expiry date",
+    "newAmount": "New amount",
+    "newBankRef": "New bank reference",
+    "fileId": "Evidence file ID",
+    "note": "Note",
+    "reason": "Reason",
+    "actions": "Actions"
   },
   "costFinancials": {
     "title": "Cost Financials",
@@ -3637,7 +3927,12 @@
     "noSourcesBody": "No ledger entries exist for this row yet.",
     "openLedger": "Open cost ledger",
     "openCashForecast": "Open cash forecast",
-    "entriesCount": "{count} entries"
+    "entriesCount": "{count} entries",
+    "viewLabel": "View",
+    "viewSummary": "By variance",
+    "viewTable": "Table",
+    "closePeriodLink": "Close period",
+    "tradesByVariance": "Trades by variance (worst first)"
   },
   "closeout": {
     "loading": "Loading...",
@@ -3672,7 +3967,12 @@
     "emptyTitle": "No punch items",
     "emptyBody": "No punch items match the current filter.",
     "actions": "Actions",
-    "closeAction": "Close"
+    "closeAction": "Close",
+    "completeHandover": "Complete handover",
+    "completeHandoverTitle": "Complete handover package",
+    "handoverType": "Handover type",
+    "handoverDate": "Completed date",
+    "handoverCompletedOk": "Handover package completed."
   },
   "moneyHub": {
     "title": "Money",
@@ -3699,7 +3999,14 @@
     "colPaid": "Paid",
     "emptyColumn": "No applications",
     "tilePendingVariations": "Pending variations",
-    "variationsTitle": "Variation orders"
+    "variationsTitle": "Variation orders",
+    "viewLabel": "View",
+    "viewBoard": "Board",
+    "viewList": "List",
+    "colNumber": "Number",
+    "colStatus": "Status",
+    "colAmount": "Amount",
+    "newApplication": "New application"
   },
   "tradeDetail": {
     "title": "Trade detail",
@@ -3725,6 +4032,9 @@
     "linkProgress": "Progress",
     "linkDocuments": "Documents"
   },
+  "procurementJourney": {
+    "title": "Procurement journey"
+  },
   "siteBoard": {
     "noProjectTitle": "No active project",
     "noProjectBody": "Select a project to view its site board.",
@@ -3743,7 +4053,18 @@
     "closeoutDevBody": "The backend does not yet provide a list endpoint for punch items. Individual items remain accessible by direct link.",
     "closeoutPlanList": "Project-wide punch item register",
     "closeoutPlanCreate": "Raise and close punch items from the board",
-    "closeoutPlanHandover": "Complete handover packages"
+    "closeoutPlanHandover": "Complete handover packages",
+    "viewLabel": "View",
+    "viewBoard": "Board",
+    "viewList": "List",
+    "filterAll": "All",
+    "filterPinned": "Pinned",
+    "criticalBanner": "{count} critical path activities require attention.",
+    "colCode": "Code",
+    "colActivity": "Activity",
+    "colDates": "Dates",
+    "colDuration": "Duration",
+    "colStatus": "Status"
   },
   "companySettings": {
     "title": "Company settings",
@@ -3770,5 +4091,121 @@
     "active": "Active",
     "inactive": "Inactive",
     "empty": "No records yet."
+  },
+  "status": {
+    "project": {
+      "draft": "Draft",
+      "setup": "Setup",
+      "active": "Active",
+      "on_hold": "On hold",
+      "closing": "Closing",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "purchaseOrder": {
+      "draft": "Draft",
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "issued": "Issued",
+      "acknowledged": "Acknowledged",
+      "partly_received": "Partly received",
+      "received": "Received",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "purchaseRequest": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "converted": "Converted",
+      "ordered": "Ordered",
+      "cancelled": "Cancelled"
+    },
+    "rfq": {
+      "draft": "Draft",
+      "sent": "Sent",
+      "closed": "Closed",
+      "awarded": "Awarded",
+      "cancelled": "Cancelled"
+    },
+    "supplierInvoice": {
+      "draft": "Draft",
+      "received": "Received",
+      "submitted": "Submitted",
+      "pending_review": "Pending review",
+      "matched": "Matched",
+      "approved": "Approved",
+      "disputed": "Disputed",
+      "rejected": "Rejected",
+      "paid": "Paid",
+      "cancelled": "Cancelled"
+    },
+    "paymentBatch": {
+      "draft": "Draft",
+      "prepared": "Prepared",
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "executed": "Executed",
+      "failed": "Failed",
+      "reversed": "Reversed",
+      "cancelled": "Cancelled"
+    },
+    "siteRequest": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "confirmed": "Confirmed",
+      "cancelled": "Cancelled"
+    },
+    "progressEntry": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "verified": "Verified",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "approval": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "returned": "Returned",
+      "cancelled": "Cancelled"
+    },
+    "variation": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    },
+    "baseline": {
+      "draft": "Draft",
+      "approved": "Approved",
+      "cancelled": "Cancelled"
+    },
+    "paymentApplication": {
+      "draft": "Draft",
+      "pending_review": "Pending review",
+      "returned": "Returned",
+      "submitted": "Submitted",
+      "certified": "Certified",
+      "invoiced": "Invoiced",
+      "partially_collected": "Partially collected",
+      "collected": "Collected",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    },
+    "exception": {
+      "open": "Open",
+      "acknowledged": "Acknowledged",
+      "snoozed": "Snoozed",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    }
   }
 }

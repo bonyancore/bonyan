@@ -208,11 +208,9 @@ export function ReturnNoteDetail({ id }: { id: string }) {
                     <td className="px-2 py-2 text-muted-foreground">
                       PO line #{line.purchaseOrderLineNo}
                     </td>
-                    <td className="num px-2 py-2">
-                      {line.quantity} {line.unitCode}
-                    </td>
-                    <td className="num px-2 py-2">{line.unitPrice}</td>
-                    <td className="num px-2 py-2">{line.lineAmount}</td>
+                    <td className="px-2 py-2"><span className="num">{line.quantity} {line.unitCode}</span></td>
+                    <td className="px-2 py-2"><span className="num">{line.unitPrice}</span></td>
+                    <td className="px-2 py-2"><span className="num">{line.lineAmount}</span></td>
                   </tr>
                 ))}
               </tbody>

@@ -24,8 +24,13 @@ import { Field } from "@/components/ui/field";
 import { tenantQueryKey } from "@/features/tenancy";
 import { getForecastSettings, updateForecastSettings } from "../api";
 import { useCashForecast, usePayables, useReceivables } from "../queries";
+import { ActionCard } from "@/components/ui/action-card";
+import { BarSeries } from "@/components/ui/bar-series";
+import { KpiRow } from "@/components/ui/kpi-row";
+import { StatTile } from "@/components/ui/stat-tile";
 import { CashNav } from "./cash-nav";
 import { CashForecastExtras } from "./cash-forecast-extras";
+import { CashForecastChart } from "./cash-forecast-chart";
 
 export function CashForecastView() {
   const t = useTranslations("cashForecast");
@@ -47,6 +52,7 @@ export function CashForecastView() {
   const [weeks, setWeeks] = useState<number>(13);
   const [floorAmount, setFloorAmount] = useState<string>("0");
   const [expandedWeeks, setExpandedWeeks] = useState<Set<number>>(new Set());
+  const [tableOpen, setTableOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [openingBalanceAmount, setOpeningBalanceAmount] = useState("0");
   const [openingBalanceDate, setOpeningBalanceDate] = useState("");
@@ -54,13 +60,13 @@ export function CashForecastView() {
 
   const settingsQuery = useQuery({
     queryKey: tenantQueryKey(tenantId, "cash-forecast-settings"),
-    queryFn: ({ signal }) => getForecastSettings(signal),
-    enabled: Boolean(tenantId && canView),
+    queryFn: ({ signal }) => getForecastSettings(activeProjectId!, signal),
+    enabled: Boolean(tenantId && canView && activeProjectId),
   });
 
   const saveSettingsMutation = useMutation({
     mutationFn: () =>
-      updateForecastSettings({
+      updateForecastSettings(activeProjectId!, {
         openingBalanceAmount: Number(openingBalanceAmount) || 0,
         currency: currency || null,
         openingBalanceDate: openingBalanceDate.trim() || null,
@@ -233,36 +239,63 @@ export function CashForecastView() {
           <InfoBanner tone="danger" action={<Button size="sm" variant="outline" onClick={() => forecastQuery.refetch()}>{tCommon("retry")}</Button>}>{tErrors(resolveErrorKey(forecastQuery.error))}</InfoBanner>
         ) : forecast ? (
           <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Card className="p-4">
-                <Overline>{t("openingBalance")}</Overline>
-                <p className="num text-h2 font-semibold text-foreground">
-                  {firstWeek
+            <KpiRow>
+              <StatTile
+                label={t("openingBalance")}
+                value={
+                  firstWeek
                     ? formatCurrency(firstWeek.openingBalance, currency, { locale, numerals })
-                    : "—"}
-                </p>
-              </Card>
-              <Card className="p-4">
-                <Overline>{t("closingProjected")}</Overline>
-                <p className="num text-h2 font-semibold text-foreground">
-                  {lastWeek
+                    : "—"
+                }
+              />
+              <StatTile
+                label={t("closingProjected")}
+                value={
+                  lastWeek
                     ? formatCurrency(lastWeek.closingBalance, currency, { locale, numerals })
-                    : "—"}
-                </p>
+                    : "—"
+                }
+                tone={lastWeek && lastWeek.closingBalance < 0 ? "danger" : "default"}
+              />
+              <StatTile
+                label={t("lowestBalance")}
+                value={formatCurrency(forecast.lowestBalance, currency, { locale, numerals })}
+                tone={forecast.lowestBalance < 0 ? "danger" : "default"}
+              />
+              <StatTile
+                label={t("deficitWeeks")}
+                value={formatNumber(forecast.deficitWeeks, { locale, numerals })}
+                tone={forecast.deficitWeeks > 0 ? "danger" : "ok"}
+              />
+            </KpiRow>
+
+            {forecast.positions.length > 0 ? (
+              <Card className="space-y-3 p-4">
+                <Overline>{t("closingProjected")}</Overline>
+                <BarSeries
+                  data={forecast.positions.map((pos) => ({
+                    id: String(pos.weekNumber),
+                    label: `W${pos.weekNumber}`,
+                    value: pos.closingBalance,
+                    negative: pos.isShortfall || pos.closingBalance < 0,
+                    meta: formatDateValue(pos.weekStarting, { locale, numerals }),
+                  }))}
+                  formatValue={(v) => formatCurrency(v, currency, { locale, numerals })}
+                  labelColumnHeader={t("week")}
+                  valueColumnHeader={t("closingBalance")}
+                  ariaLabel={t("closingProjected")}
+                  onBarClick={(datum) => {
+                    const weekNum = Number(datum.id);
+                    setExpandedWeeks((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(weekNum)) next.delete(weekNum);
+                      else next.add(weekNum);
+                      return next;
+                    });
+                  }}
+                />
               </Card>
-              <Card className="p-4">
-                <Overline>{t("lowestBalance")}</Overline>
-                <p className="num text-h2 font-semibold text-foreground">
-                  {formatCurrency(forecast.lowestBalance, currency, { locale, numerals })}
-                </p>
-              </Card>
-              <Card className="p-4">
-                <Overline>{t("deficitWeeks")}</Overline>
-                <p className="num text-h2 font-semibold text-foreground">
-                  {formatNumber(forecast.deficitWeeks, { locale, numerals })}
-                </p>
-              </Card>
-            </div>
+            ) : null}
 
             <Card className="space-y-2 p-4 text-caption">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -332,7 +365,87 @@ export function CashForecastView() {
               </Card>
             ) : null}
 
+            <Card className="p-4">
+              <CashForecastChart
+                points={forecast.positions.map((pos) => ({
+                  weekNumber: pos.weekNumber,
+                  weekLabel: `W${pos.weekNumber}`,
+                  openingBalance: pos.openingBalance,
+                  expectedInflows: pos.expectedInflows,
+                  expectedOutflows: pos.expectedOutflows,
+                  closingBalance: pos.closingBalance,
+                  isShortfall: pos.isShortfall,
+                }))}
+                currency={currency}
+                floorAmount={Number.isFinite(parsedFloor) ? parsedFloor : 0}
+                formatMoney={(v) => formatCurrency(v, currency, { locale, numerals })}
+                formatAxisMoney={(v) => formatNumber(v, { locale, numerals, maximumFractionDigits: 0 })}
+                loading={forecastQuery.isLoading}
+              />
+            </Card>
+
+            <div className="grid gap-3 md:grid-cols-3">
+              <ActionCard
+                chipTone={forecast.deficitWeeks > 0 ? "danger" : "ok"}
+                chipLabel={forecast.deficitWeeks > 0 ? t("shortfall") : t("healthy")}
+                title={t("actionGapTitle")}
+                description={
+                  forecast.deficitWeeks > 0
+                    ? t("alertDeficitWeeks", { count: forecast.deficitWeeks })
+                    : t("actionGapHealthy")
+                }
+                action={
+                  <Link
+                    href="/cash/payables"
+                    className="text-caption font-semibold text-primary hover:underline"
+                  >
+                    {t("reviewPayables")}
+                  </Link>
+                }
+              />
+              <ActionCard
+                chipTone="info"
+                chipLabel={t("settingsButton")}
+                title={t("actionAssumptionsTitle")}
+                description={`${t("openingBalanceSource")}: ${forecast.openingBalanceSource ?? "—"}`}
+                action={
+                  canPlan ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setOpeningBalanceAmount(String(settingsQuery.data?.openingBalanceAmount ?? 0));
+                        setOpeningBalanceDate(settingsQuery.data?.openingBalanceDate ?? "");
+                        setSettingsError(null);
+                        setSettingsOpen(true);
+                      }}
+                    >
+                      {t("settingsButton")}
+                    </Button>
+                  ) : undefined
+                }
+              />
+              <ActionCard
+                chipTone="ai"
+                chipLabel={t("actionScenarioTag")}
+                title={t("actionScenarioTitle")}
+                description={t("actionScenarioBody")}
+              />
+            </div>
+
             <Card className="overflow-hidden">
+              <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+                <Overline>{t("weeklyDetailTitle")}</Overline>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-expanded={tableOpen}
+                  onClick={() => setTableOpen((open) => !open)}
+                >
+                  {tableOpen ? t("hideTable") : t("showTable")}
+                </Button>
+              </div>
+              {tableOpen ? (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-ui">
                   <thead>
@@ -359,8 +472,7 @@ export function CashForecastView() {
                       return (
                       <Fragment key={pos.weekNumber}>
                       <tr className="border-b border-border/60 last:border-0">
-                        <td className="num px-3 py-2 font-medium text-foreground">
-                          <button
+                        <td className="px-3 py-2 font-medium text-foreground"><span className="num"><button
                             type="button"
                             className="inline-flex items-center gap-1 text-primary hover:underline"
                             onClick={() => {
@@ -374,23 +486,12 @@ export function CashForecastView() {
                             aria-expanded={isExpanded}
                           >
                             {isExpanded ? "▾" : "▸"} W{pos.weekNumber}
-                          </button>
-                        </td>
-                        <td className="num px-3 py-2 text-muted-foreground">
-                          {formatDateValue(pos.weekStarting, { locale, numerals })}
-                        </td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(pos.openingBalance, currency, { locale, numerals })}
-                        </td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(pos.expectedInflows, currency, { locale, numerals })}
-                        </td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(pos.expectedOutflows, currency, { locale, numerals })}
-                        </td>
-                        <td className="num px-3 py-2 font-medium">
-                          {formatCurrency(pos.closingBalance, currency, { locale, numerals })}
-                        </td>
+                          </button></span></td>
+                        <td className="px-3 py-2 text-muted-foreground"><span className="num">{formatDateValue(pos.weekStarting, { locale, numerals })}</span></td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(pos.openingBalance, currency, { locale, numerals })}</span></td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(pos.expectedInflows, currency, { locale, numerals })}</span></td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(pos.expectedOutflows, currency, { locale, numerals })}</span></td>
+                        <td className="px-3 py-2 font-medium"><span className="num">{formatCurrency(pos.closingBalance, currency, { locale, numerals })}</span></td>
                         <td className="px-3 py-2">
                           {pos.isShortfall ? (
                             <StatusChip tone="danger">{t("shortfall")}</StatusChip>
@@ -490,6 +591,7 @@ export function CashForecastView() {
                   </tbody>
                 </table>
               </div>
+              ) : null}
             </Card>
 
             <CashForecastExtras

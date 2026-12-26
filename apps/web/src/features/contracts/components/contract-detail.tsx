@@ -1,32 +1,63 @@
 "use client";
 
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Field, Input } from "@/components/ui/field";
+import { InfoBanner } from "@/components/ui/info-banner";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/features/auth/auth-provider";
 import { PERMISSIONS } from "@/features/authorization";
 import { formatCurrency, formatDateValue } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { updateContractHeader } from "../api";
+import { contractKeys } from "../keys";
 import { useContract, useContractVersions, useContractAction } from "../queries";
 import { RevenueJourney } from "./revenue-journey";
 
 export function ContractDetail({ id }: { id: string }) {
   const t = useTranslations("contracts");
+  const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
   const nav = useTranslations("nav");
   const locale = useLocale();
   const { user, can } = useAuth();
+  const tenantId = user?.tenantId;
   const numerals = user?.numerals ?? null;
   const router = useRouter();
+  const qc = useQueryClient();
   const query = useContract(id);
   const versionsQuery = useContractVersions(id);
   const actionMutation = useContractAction();
   const [reason, setReason] = useState("");
+  const [editOpen, setEditOpen] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editExternalRef, setEditExternalRef] = useState("");
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const editHeaderMutation = useMutation({
+    mutationFn: (rowVersion: number) =>
+      updateContractHeader(
+        id,
+        {
+          title: editTitle.trim(),
+          externalRef: editExternalRef.trim() || null,
+        },
+        String(rowVersion),
+      ),
+    onSuccess: () => {
+      setEditOpen(false);
+      setEditError(null);
+      void qc.invalidateQueries({ queryKey: contractKeys.detail(tenantId, id) });
+    },
+    onError: (err) => setEditError(tErrors(resolveErrorKey(err))),
+  });
 
   if (query.isLoading) {
     return <Card className="h-40 animate-pulse" />;
@@ -61,6 +92,20 @@ export function ContractDetail({ id }: { id: string }) {
         ]}
         actions={
           <div className="flex flex-wrap gap-2">
+            {can(PERMISSIONS.CONTRACTS_CONTRACT_UPDATE) && contract.status === "draft" ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setEditTitle(contract.title);
+                  setEditExternalRef(contract.externalRef ?? "");
+                  setEditError(null);
+                  setEditOpen(true);
+                }}
+              >
+                {t("editContract")}
+              </Button>
+            ) : null}
             {can(PERMISSIONS.CONTRACTS_CONTRACT_SIGN) && contract.status === "draft" ? (
               <Button size="sm" onClick={() => runAction("sign", { signedDate: new Date().toISOString().slice(0, 10) })}>
                 {t("sign")}
@@ -189,6 +234,43 @@ export function ContractDetail({ id }: { id: string }) {
           <input className="h-9 w-full rounded border px-2" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("actionReasonPlaceholder")} />
         </Card>
       ) : null}
+
+      <Drawer
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title={t("editContractTitle")}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setEditOpen(false)}>
+              {tCommon("cancel")}
+            </Button>
+            <Button
+              disabled={editHeaderMutation.isPending || !editTitle.trim()}
+              onClick={() => editHeaderMutation.mutate(contract.rowVersion)}
+            >
+              {t("saveChanges")}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          {editError ? <InfoBanner tone="danger">{editError}</InfoBanner> : null}
+          <Field id="contract-edit-title" label={t("titleField")} required>
+            <Input
+              id="contract-edit-title"
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+            />
+          </Field>
+          <Field id="contract-edit-ref" label={t("externalRef")}>
+            <Input
+              id="contract-edit-ref"
+              value={editExternalRef}
+              onChange={(e) => setEditExternalRef(e.target.value)}
+            />
+          </Field>
+        </div>
+      </Drawer>
     </>
   );
 }

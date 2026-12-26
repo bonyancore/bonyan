@@ -23,6 +23,7 @@ import {
   useCreateDailyReport,
   useDailyReports,
   useEditDailyReport,
+  useReopenDailyReport,
   useReturnDailyReport,
   useReviewDailyReport,
   useSubmitDailyReport,
@@ -70,6 +71,7 @@ export function DailyReportsView() {
   const submitMutation = useSubmitDailyReport(activeProjectId ?? undefined);
   const reviewMutation = useReviewDailyReport(activeProjectId ?? undefined);
   const returnMutation = useReturnDailyReport(activeProjectId ?? undefined);
+  const reopenMutation = useReopenDailyReport(activeProjectId ?? undefined);
 
   const selectReport = (r: DailyReport) => {
     setSelected(r);
@@ -175,15 +177,9 @@ export function DailyReportsView() {
                         onClick={() => selectReport(r)}
                         className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${activeReport?.id === r.id ? "bg-hover" : ""}`}
                       >
-                        <td className="num px-3 py-2 font-medium text-foreground">
-                          {r.reportNo}
-                        </td>
-                        <td className="num px-3 py-2 text-muted-foreground">
-                          {formatDateValue(r.reportDate, { locale, numerals })}
-                        </td>
-                        <td className="num px-3 py-2">
-                          {formatNumber(r.manpowerTotal, { locale, numerals })}
-                        </td>
+                        <td className="px-3 py-2 font-medium text-foreground"><span className="num">{r.reportNo}</span></td>
+                        <td className="px-3 py-2 text-muted-foreground"><span className="num">{formatDateValue(r.reportDate, { locale, numerals })}</span></td>
+                        <td className="px-3 py-2"><span className="num">{formatNumber(r.manpowerTotal, { locale, numerals })}</span></td>
                         <td className="px-3 py-2">
                           <div className="flex flex-wrap items-center gap-1">
                             <StatusChip tone={statusTone(r.status)}>{r.status}</StatusChip>
@@ -387,6 +383,46 @@ export function DailyReportsView() {
                           }}
                         >
                           {t("approveReview")}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {canReview &&
+                  (activeReport.status === "reviewed" || activeReport.status === "locked") ? (
+                    <div className="space-y-3 border-t border-border pt-3">
+                      <Field id="dr-reopen-note" label={t("reviewNote")}>
+                        <Input
+                          id="dr-reopen-note"
+                          value={reviewNote}
+                          onChange={(e) => setReviewNote(e.target.value)}
+                        />
+                      </Field>
+                      <div className="flex justify-end">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={reopenMutation.isPending}
+                          onClick={() => {
+                            setActionError(null);
+                            reopenMutation.mutate(
+                              {
+                                id: activeReport.id,
+                                note: reviewNote.trim() || null,
+                                ifMatch: `"${activeReport.rowVersion}"`,
+                              },
+                              {
+                                onSuccess: (updated) => {
+                                  selectReport(updated);
+                                  push(t("reopenedOk"), "ok");
+                                },
+                                onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                              },
+                            );
+                          }}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                          {t("reopenReport")}
                         </Button>
                       </div>
                     </div>

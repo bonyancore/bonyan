@@ -25,6 +25,7 @@ vi.mock("./queries", () => ({
     refetch: vi.fn(),
   }),
   useSubmitPurchaseRequest: () => ({ mutate: vi.fn(), isPending: false }),
+  useCancelPurchaseRequest: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/i18n/navigation", () => ({

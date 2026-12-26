@@ -8,6 +8,7 @@ export interface DataTableColumn<T> {
   key: string;
   header: React.ReactNode;
   align?: "start" | "center" | "end";
+  numeric?: boolean;
   sortable?: boolean;
   sortKey?: string;
   render: (row: T) => React.ReactNode;
@@ -166,7 +167,11 @@ export function DataTable<T>({
                           key={col.key}
                           className={cn(cellPad, ALIGN_CLASSES[col.align ?? "start"])}
                         >
-                          {col.render(row)}
+                          {col.numeric ? (
+                            <span className="num">{col.render(row)}</span>
+                          ) : (
+                            col.render(row)
+                          )}
                         </td>
                       ))}
                       {rowActions ? (

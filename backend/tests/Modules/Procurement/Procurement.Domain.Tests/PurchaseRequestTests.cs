@@ -377,4 +377,100 @@ public sealed class PurchaseRequestTests
         AssertViolation("kernel.unit_mismatch", () =>
             request.RecordItemReceipt(item.Id, new Quantity(1m, "KG")));
     }
+
+    [Fact]
+    public void CreateManual_WithExplicitSourcingRoute_KeepsRoute()
+    {
+        var item = PurchaseRequestItem.CreateManual(
+            Guid.CreateVersion7(), Guid.NewGuid(), "Cement", new Quantity(5m, "EA"),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), new DateOnly(2027, 1, 15),
+            sourcingRoute: SourcingRoute.DirectPo);
+
+        Assert.Equal(SourcingRoute.DirectPo, item.SourcingRoute);
+    }
+
+    [Fact]
+    public void CreateManual_WithAutoSourcingButNoMaterial_IsRejected()
+    {
+        AssertViolation("procurement.sourcing_route_invalid", () => PurchaseRequestItem.CreateManual(
+            Guid.CreateVersion7(), null, "Cement", new Quantity(5m, "EA"),
+            Guid.CreateVersion7(), Guid.CreateVersion7(), new DateOnly(2027, 1, 15),
+            sourcingRoute: SourcingRoute.AutoSourcing));
+    }
+
+    [Fact]
+    public void MarkAwaitingReview_OnDirectPoLine_IsRejectedWithoutChangingStatus()
+    {
+        var item = NewItem(route: SourcingRoute.DirectPo);
+        var request = Approve(Submit(NewRequest(item)));
+
+        AssertViolation("procurement.sourcing_route_mismatch", () =>
+            request.MarkItemAwaitingReview(item.Id));
+
+        Assert.Equal(PurchaseRequestItemStatus.InSourcing, item.Status);
+    }
+
+    [Fact]
+    public void MarkAwaitingReview_OnAutoSourcingLine_IsRejected()
+    {
+        var item = NewItem(autoSourcing: true);
+        var request = Approve(Submit(NewRequest(item)));
+
+        AssertViolation("procurement.sourcing_route_mismatch", () =>
+            request.MarkItemAwaitingReview(item.Id));
+
+        Assert.Equal(PurchaseRequestItemStatus.InSourcing, item.Status);
+    }
+
+    [Fact]
+    public void CreatePurchaseOrderDraft_OnManualRfqLineInSourcing_RequiresReview()
+    {
+        var item = NewItem(route: SourcingRoute.ManualRfq);
+        var request = Approve(Submit(NewRequest(item)));
+
+        AssertViolation("procurement.sourcing_route_mismatch", () =>
+            request.CreateItemPurchaseOrderDraft(item.Id));
+
+        Assert.Equal(PurchaseRequestItemStatus.InSourcing, item.Status);
+    }
+
+    [Fact]
+    public void CreatePurchaseOrderDraft_OnAutoSourcingLineInSourcing_IsRejected()
+    {
+        var item = NewItem(autoSourcing: true);
+        var request = Approve(Submit(NewRequest(item)));
+
+        AssertViolation("procurement.sourcing_route_mismatch", () =>
+            request.CreateItemPurchaseOrderDraft(item.Id));
+
+        Assert.Equal(PurchaseRequestItemStatus.InSourcing, item.Status);
+    }
+
+    [Fact]
+    public void CreatePurchaseOrderDraft_AfterManualRfqReview_IsAllowed()
+    {
+        var item = NewItem(route: SourcingRoute.ManualRfq);
+        var request = Approve(Submit(NewRequest(item)));
+        request.MarkItemAwaitingReview(item.Id);
+
+        request.CreateItemPurchaseOrderDraft(item.Id);
+
+        Assert.Equal(PurchaseRequestItemStatus.PoDraft, item.Status);
+    }
+
+    [Fact]
+    public void RecordOrder_AcrossTwoDrafts_CannotExceedRequestedQuantity()
+    {
+        var item = NewItem(route: SourcingRoute.DirectPo, quantity: 10m);
+        var request = Approve(Submit(NewRequest(item)));
+        request.CreateItemPurchaseOrderDraft(item.Id);
+        request.RecordItemOrder(item.Id, new Quantity(6m, "EA"));
+        request.CreateItemPurchaseOrderDraft(item.Id);
+
+        AssertViolation("procurement.purchase_request_quantity_invalid", () =>
+            request.RecordItemOrder(item.Id, new Quantity(5m, "EA")));
+
+        Assert.Equal(6m, item.OrderedQuantity.Amount);
+        Assert.Equal(PurchaseRequestItemStatus.PoDraft, item.Status);
+    }
 }

@@ -3,15 +3,20 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { Plus } from "lucide-react";
+import { ExternalLink, Plus } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Board, type BoardColumnConfig } from "@/components/ui/board";
-import { Chip } from "@/components/ui/chip";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { FilterChips } from "@/components/ui/filter-chips";
+import { RecordStatus, type RecordStatusDomain } from "@/components/ui/record-status";
 import { BoardSkeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ui/stat-tile";
+import { ViewSwitch, usePersistedView } from "@/components/ui/view-switch";
 import { Link } from "@/i18n/navigation";
+import { ApprovalBar } from "@/features/approvals/approval-bar";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useActiveProject } from "@/features/projects/active-project";
 import { listPurchaseRequests, type PurchaseRequestSummary } from "@/features/purchase-requests/api";
@@ -28,9 +33,12 @@ interface BoardCardItem {
   title: string;
   meta: string;
   href: string;
-  statusLabel: string;
-  tone: "neutral" | "primary" | "ok" | "warn" | "danger" | "info";
+  domain: RecordStatusDomain;
+  rawStatus: string;
+  approvalInstanceId?: string | null;
 }
+
+const VIEW_OPTIONS = ["board", "list"] as const;
 
 function normStatus(value: string | null | undefined): string {
   return (value ?? "").toLowerCase().replace(/_/g, "");
@@ -38,6 +46,7 @@ function normStatus(value: string | null | undefined): string {
 
 export function ProcurementBoard() {
   const t = useTranslations("procurementBoard");
+  const tCommon = useTranslations("common");
   const tHome = useTranslations("procurementHome");
   const locale = useLocale();
   const { user } = useAuth();
@@ -46,10 +55,15 @@ export function ProcurementBoard() {
   const { activeProject } = useActiveProject();
   const projectId = activeProject?.id;
 
+  const [view, setView] = usePersistedView("procurement-board", VIEW_OPTIONS, "board");
+  const [stageFilter, setStageFilter] = React.useState("all");
+  const [previewItem, setPreviewItem] = React.useState<BoardCardItem | null>(null);
+
   const suppliersQuery = useSuppliers();
   const supplierMap = React.useMemo(() => {
     const map = new Map<string, string>();
-    for (const s of suppliersQuery.data?.data ?? []) {
+    const suppliers = Array.isArray(suppliersQuery.data?.data) ? suppliersQuery.data.data : [];
+    for (const s of suppliers) {
       map.set(s.partyId, locale === "ar" ? (s.nameAr ?? s.nameEn ?? s.partyNo) : (s.nameEn ?? s.nameAr ?? s.partyNo));
     }
     return map;
@@ -92,8 +106,9 @@ export function ProcurementBoard() {
             ? formatCurrency(pr.estimatedAmount, pr.currency, { locale, numerals })
             : pr.neededByDate ?? "—",
         href: `/procurement/purchase-requests/${pr.id}`,
-        statusLabel: pr.status,
-        tone: normStatus(pr.status) === "approved" ? "ok" : "primary",
+        domain: "purchaseRequest" as const,
+        rawStatus: pr.status,
+        approvalInstanceId: pr.approvalInstanceId ?? null,
       }));
 
     const rfqCards: BoardCardItem[] = rfqs
@@ -104,11 +119,11 @@ export function ProcurementBoard() {
         title: rfq.title || t("cardRfqTitle"),
         meta: rfq.needByDate ?? rfq.deadlineAt.slice(0, 10),
         href: `/procurement/rfqs/${rfq.id}`,
-        statusLabel: rfq.status,
-        tone: normStatus(rfq.status) === "closed" ? "info" : "warn",
+        domain: "rfq" as const,
+        rawStatus: rfq.status,
       }));
 
-    const mapPoCard = (po: PurchaseOrder, tone: BoardCardItem["tone"]): BoardCardItem => {
+    const mapPoCard = (po: PurchaseOrder): BoardCardItem => {
       const latest = po.versions.find((v) => v.versionNo === po.currentVersionNo) ?? po.versions[0];
       const supplier = supplierMap.get(po.supplierId) ?? po.supplierId.slice(0, 8);
       return {
@@ -119,22 +134,22 @@ export function ProcurementBoard() {
           ? formatCurrency(latest.totalAmount, latest.currency, { locale, numerals })
           : "—",
         href: `/procurement/purchase-orders/${po.id}`,
-        statusLabel: po.status,
-        tone,
+        domain: "purchaseOrder" as const,
+        rawStatus: po.status,
       };
     };
 
     const approvalCards = pos
       .filter((po) => normStatus(po.status) === "pendingapproval")
-      .map((po) => mapPoCard(po, "warn"));
+      .map((po) => mapPoCard(po));
 
     const deliveryCards = pos
       .filter((po) => ["issued", "acknowledged", "partlyreceived"].includes(normStatus(po.status)))
-      .map((po) => mapPoCard(po, "primary"));
+      .map((po) => mapPoCard(po));
 
     const invoiceCards = pos
       .filter((po) => normStatus(po.status) === "received")
-      .map((po) => mapPoCard(po, "ok"));
+      .map((po) => mapPoCard(po));
 
     return [
       { id: "requests", title: t("colRequests"), tone: "primary", items: requestCards, emptyText: t("emptyColumn") },
@@ -145,9 +160,28 @@ export function ProcurementBoard() {
     ];
   }, [prsQuery.data, rfqsQuery.data, posQuery.data, supplierMap, t, locale, numerals]);
 
-  const totalCounts = React.useMemo(
-    () => columns.map((c) => c.items.length),
-    [columns],
+  const totalCounts = React.useMemo(() => columns.map((c) => c.items.length), [columns]);
+  const visibleColumns = React.useMemo(
+    () => (stageFilter === "all" ? columns : columns.filter((c) => c.id === stageFilter)),
+    [columns, stageFilter],
+  );
+  const flatRows = React.useMemo(
+    () => visibleColumns.flatMap((c) => c.items),
+    [visibleColumns],
+  );
+
+  const tableColumns = React.useMemo<DataTableColumn<BoardCardItem>[]>(
+    () => [
+      { key: "code", header: t("colCode"), numeric: true, render: (item) => item.code },
+      { key: "title", header: t("colTitle"), render: (item) => item.title },
+      {
+        key: "status",
+        header: t("colStatus"),
+        render: (item) => <RecordStatus domain={item.domain} value={item.rawStatus} />,
+      },
+      { key: "meta", header: t("colMeta"), numeric: true, render: (item) => item.meta },
+    ],
+    [t],
   );
 
   return (
@@ -157,13 +191,24 @@ export function ProcurementBoard() {
         title={tHome("title")}
         subtitle={tHome("subtitle")}
         actions={
-          <Link
-            href="/procurement/purchase-requests/new"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-ui font-semibold text-primary-foreground transition-colors hover:bg-steel-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <Plus className="size-4" aria-hidden />
-            {t("newRequest")}
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <ViewSwitch
+              ariaLabel={t("viewLabel")}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "board", label: t("viewBoard") },
+                { value: "list", label: t("viewList") },
+              ]}
+            />
+            <Link
+              href="/procurement/purchase-requests/new"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-ui font-semibold text-primary-foreground transition-colors hover:bg-steel-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Plus className="size-4" aria-hidden />
+              {t("newRequest")}
+            </Link>
+          </div>
         }
       />
 
@@ -182,33 +227,108 @@ export function ProcurementBoard() {
         />
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <StatTile label={t("colRequests")} value={String(totalCounts[0] ?? 0)} />
             <StatTile label={t("colRfqs")} value={String(totalCounts[1] ?? 0)} />
-            <StatTile label={t("colApprovals")} value={String(totalCounts[2] ?? 0)} />
+            <StatTile label={t("colApprovals")} value={String(totalCounts[2] ?? 0)} tone="warn" />
             <StatTile label={t("colDelivery")} value={String(totalCounts[3] ?? 0)} />
+            <StatTile label={t("colInvoice")} value={String(totalCounts[4] ?? 0)} tone="ok" />
           </div>
 
-          <Board
+          <FilterChips
+            value={stageFilter}
+            onChange={setStageFilter}
             ariaLabel={tHome("title")}
-            columns={columns}
-            getItemKey={(item) => item.id}
-            renderItem={(item) => (
-              <Link
-                href={item.href}
-                className="flex flex-col gap-2 rounded-md bg-card p-3.5 shadow-hair transition-shadow hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="num text-xs font-semibold text-ink-700">{item.code}</span>
-                  <Chip tone={item.tone}>{item.statusLabel}</Chip>
-                </div>
-                <p className="truncate text-ui font-semibold text-foreground">{item.title}</p>
-                <p className="num text-caption text-ink-700">{item.meta}</p>
-              </Link>
-            )}
+            items={[
+              { id: "all", label: tHome("title"), count: totalCounts.reduce((a, b) => a + b, 0), tone: "neutral" },
+              { id: "requests", label: t("colRequests"), count: totalCounts[0] ?? 0, tone: "primary" },
+              { id: "rfqs", label: t("colRfqs"), count: totalCounts[1] ?? 0, tone: "warn" },
+              { id: "approvals", label: t("colApprovals"), count: totalCounts[2] ?? 0, tone: "purple" },
+              { id: "delivery", label: t("colDelivery"), count: totalCounts[3] ?? 0, tone: "info" },
+              { id: "invoice", label: t("colInvoice"), count: totalCounts[4] ?? 0, tone: "ok" },
+            ]}
           />
+
+          {view === "list" ? (
+            <DataTable
+              columns={tableColumns}
+              rows={flatRows}
+              getRowKey={(item) => item.id}
+              onRowClick={(item) => setPreviewItem(item)}
+              emptyState={<EmptyState title={t("emptyColumn")} />}
+            />
+          ) : (
+            <Board
+              ariaLabel={tHome("title")}
+              columns={visibleColumns}
+              getItemKey={(item) => item.id}
+              renderItem={(item) => (
+                <button
+                  type="button"
+                  onClick={() => setPreviewItem(item)}
+                  className="flex w-full flex-col gap-2 rounded-md bg-card p-3.5 text-start shadow-hair transition-shadow hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="num text-xs font-semibold text-ink-700">{item.code}</span>
+                    <RecordStatus domain={item.domain} value={item.rawStatus} />
+                  </div>
+                  <p className="truncate text-ui font-semibold text-foreground">{item.title}</p>
+                  <p className="num text-caption text-ink-700">{item.meta}</p>
+                </button>
+              )}
+            />
+          )}
         </div>
       )}
+
+      <Drawer
+        open={Boolean(previewItem)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewItem(null);
+        }}
+        title={previewItem?.code ?? ""}
+        description={previewItem?.title}
+        closeLabel={tCommon("cancel")}
+        size="md"
+        footer={
+          previewItem ? (
+            <Link
+              href={previewItem.href}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-ui font-semibold text-primary-foreground transition-colors hover:bg-steel-900"
+            >
+              <ExternalLink className="size-4" aria-hidden />
+              {t("openRecord")}
+            </Link>
+          ) : null
+        }
+      >
+        {previewItem ? (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-caption text-muted-foreground">{t("colStatus")}</span>
+              <RecordStatus domain={previewItem.domain} value={previewItem.rawStatus} />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-caption text-muted-foreground">{t("colTitle")}</span>
+              <span className="text-ui font-medium text-foreground">{previewItem.title}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-caption text-muted-foreground">{t("colMeta")}</span>
+              <span className="num text-ui text-foreground">{previewItem.meta}</span>
+            </div>
+            {previewItem.approvalInstanceId ? (
+              <ApprovalBar
+                instanceId={previewItem.approvalInstanceId}
+                onDecided={() => {
+                  void prsQuery.refetch();
+                  void rfqsQuery.refetch();
+                  void posQuery.refetch();
+                }}
+              />
+            ) : null}
+          </div>
+        ) : null}
+      </Drawer>
     </>
   );
 }

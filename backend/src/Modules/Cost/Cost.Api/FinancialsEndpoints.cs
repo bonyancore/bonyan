@@ -2,6 +2,7 @@ using Construction.Cost.Contracts;
 using Construction.Cost.Contracts.Queries;
 using Construction.Kernel;
 using Construction.Modules;
+using Construction.Platform.Contracts.Identity;
 using Construction.Web.Errors;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -18,21 +19,23 @@ public static class FinancialsEndpoints
             .WithMetadata(new ModuleCodeEndpointMetadata("cost"));
 
         group.MapGet("/work-packages", (
+                IProjectContext projects,
                 ICostFinancialsQuery query,
                 Guid projectId,
                 DateOnly? asOf,
                 CancellationToken cancellationToken) =>
-                GetAsync(query, projectId, asOf, byCostCode: false, cancellationToken))
+                GetAsync(projects, query, projectId, asOf, byCostCode: false, cancellationToken))
             .RequireAuthorization(CostPermissions.LedgerView)
             .WithName("GetWorkPackageFinancials")
             .WithSummary("Read budget, ledger measures, earned value, and source records per work package");
 
         group.MapGet("/cost-codes", (
+                IProjectContext projects,
                 ICostFinancialsQuery query,
                 Guid projectId,
                 DateOnly? asOf,
                 CancellationToken cancellationToken) =>
-                GetAsync(query, projectId, asOf, byCostCode: true, cancellationToken))
+                GetAsync(projects, query, projectId, asOf, byCostCode: true, cancellationToken))
             .RequireAuthorization(CostPermissions.LedgerView)
             .WithName("GetCostCodeFinancials")
             .WithSummary("Read budget, ledger measures, and source records per cost code");
@@ -41,6 +44,7 @@ public static class FinancialsEndpoints
     }
 
     private static async Task<IResult> GetAsync(
+        IProjectContext projects,
         ICostFinancialsQuery query,
         Guid projectId,
         DateOnly? asOf,
@@ -51,6 +55,14 @@ public static class FinancialsEndpoints
         {
             return FromError(Error.Validation(
                 CostErrorCodes.LedgerProjectRequired, "cost.error.ledger_project_required"));
+        }
+
+        var denied = await CostProjectAccess.EnsureProjectAsync(
+            projects, projectId, isWrite: false, CostPermissions.LedgerView, cancellationToken)
+            .ConfigureAwait(false);
+        if (denied is not null)
+        {
+            return denied;
         }
 
         var view = await query.GetAsync(projectId, asOf, byCostCode, cancellationToken)

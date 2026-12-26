@@ -90,7 +90,7 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
 
     public static PurchaseRequestItem CreateManual(Guid id, Guid? materialId, string description,
         Quantity requestedQuantity, Guid workPackageId, Guid costCodeId, DateOnly neededByDate,
-        decimal? estimatedUnitPrice = null, Guid? zoneId = null)
+        decimal? estimatedUnitPrice = null, Guid? zoneId = null, SourcingRoute? sourcingRoute = null)
     {
         if (workPackageId == Guid.Empty || costCodeId == Guid.Empty || neededByDate == default)
             throw new DomainRuleViolation("procurement.purchase_request_line_details_invalid");
@@ -102,7 +102,7 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
             (estimatedUnitPrice.HasValue && decimal.Round(estimatedUnitPrice.Value, 4) != estimatedUnitPrice.Value))
             throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
 
-        var line = Create(id, materialId, description, requestedQuantity, materialSupportsAutoSourcing: false);
+        var line = Create(id, materialId, description, requestedQuantity, materialSupportsAutoSourcing: false, sourcingRoute);
         line.WorkPackageId = workPackageId;
         line.CostCodeId = costCodeId;
         line.ZoneId = zoneId;
@@ -122,7 +122,8 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
         Guid costCodeId,
         DateOnly neededByDate,
         decimal estimatedUnitPrice,
-        Guid? zoneId = null)
+        Guid? zoneId = null,
+        SourcingRoute? sourcingRoute = null)
     {
         if (workPackageId == Guid.Empty || costCodeId == Guid.Empty || neededByDate == default || zoneId == Guid.Empty)
             throw new DomainRuleViolation("procurement.purchase_request_line_details_invalid");
@@ -131,7 +132,7 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
         if (estimatedUnitPrice < 0m || estimatedUnitPrice > MaximumAmount || decimal.Round(estimatedUnitPrice, 4) != estimatedUnitPrice)
             throw new DomainRuleViolation("procurement.purchase_request_estimate_invalid");
 
-        var line = Create(id, materialId, description, requestedQuantity, materialSupportsAutoSourcing: false);
+        var line = Create(id, materialId, description, requestedQuantity, materialSupportsAutoSourcing: false, sourcingRoute);
         line.WorkPackageId = workPackageId;
         line.CostCodeId = costCodeId;
         line.ZoneId = zoneId;
@@ -161,14 +162,21 @@ public sealed class PurchaseRequestItem : ITenantScopedEntity, IAuditableEntity,
     internal void MarkAwaitingReview()
     {
         EnsureStatus(PurchaseRequestItemStatus.InSourcing);
+        if (SourcingRoute != global::Construction.Procurement.Core.Domain.PurchaseRequests.SourcingRoute.ManualRfq)
+            throw new DomainRuleViolation("procurement.sourcing_route_mismatch", "Only a manual-RFQ line can await quote review.");
         Status = PurchaseRequestItemStatus.AwaitingReview;
     }
 
     internal void CreatePurchaseOrderDraft()
     {
+        if (Status == PurchaseRequestItemStatus.InSourcing &&
+            SourcingRoute != global::Construction.Procurement.Core.Domain.PurchaseRequests.SourcingRoute.DirectPo)
+            throw new DomainRuleViolation("procurement.sourcing_route_mismatch", "A line in sourcing can create a purchase-order draft only on the direct-PO route.");
+
         var isDirectPo = Status == PurchaseRequestItemStatus.InSourcing
             && SourcingRoute == global::Construction.Procurement.Core.Domain.PurchaseRequests.SourcingRoute.DirectPo;
-        var isReviewed = Status == PurchaseRequestItemStatus.AwaitingReview;
+        var isReviewed = Status == PurchaseRequestItemStatus.AwaitingReview
+            && SourcingRoute == global::Construction.Procurement.Core.Domain.PurchaseRequests.SourcingRoute.ManualRfq;
         var hasRemainingQuantity = Status is PurchaseRequestItemStatus.Ordered or PurchaseRequestItemStatus.PartlyDelivered
             && OrderedQuantity.Amount < RequestedQuantity.Amount;
 

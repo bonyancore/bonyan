@@ -78,7 +78,7 @@ export function SupplierInvoiceCreateForm({ onDone, invoiceId }: { onDone: () =>
     staleTime: 30 * 1000,
   });
 
-  const issuedPos = (poList?.data?.items ?? []).filter((p) => p.status === "Issued" || p.status === "Approved");
+  const issuedPos = (poList?.data?.items ?? []).filter((p) => p.status === "issued" || p.status === "approved" || p.status === "acknowledged" || p.status === "partly_received" || p.status === "received");
   const currentVersion = poDetail?.data?.versions?.find((v) => v.versionNo === poDetail.data?.currentVersionNo);
 
   const filledForPo = useRef<string | null>(null);

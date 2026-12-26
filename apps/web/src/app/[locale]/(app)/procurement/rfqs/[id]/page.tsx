@@ -21,7 +21,7 @@ export default async function RfqDetailPage({
       <ProcurementNav />
       <PageHeader
         title={t("detailTitle")}
-        subtitle={id}
+        subtitle={undefined}
         breadcrumbs={[
           { label: nav("home"), href: "/dashboard" },
           { label: nav("procurement"), href: "/procurement" },

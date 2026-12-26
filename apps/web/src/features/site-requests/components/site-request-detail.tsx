@@ -22,6 +22,7 @@ import { listPurchaseRequests } from "@/features/purchase-requests/api";
 import { Link } from "@/i18n/navigation";
 import {
   canCancel,
+  canComplete,
   canDecide,
   canSubmit,
   etagFor,
@@ -30,6 +31,7 @@ import {
 } from "../model";
 import {
   useCancelSiteRequest,
+  useCompleteSiteRequest,
   useConfirmSiteRequest,
   useRejectSiteRequest,
   useReturnSiteRequest,
@@ -38,7 +40,7 @@ import {
 } from "../queries";
 import { priorityLabelKey, priorityTone, statusLabelKey, statusTone, typeLabelKey } from "../status";
 
-type DecisionKind = "submit" | "confirm" | "return" | "reject" | "cancel";
+type DecisionKind = "submit" | "confirm" | "return" | "reject" | "cancel" | "complete";
 
 export function SiteRequestDetail({ requestId }: { requestId: string }) {
   const t = useTranslations("siteRequests");
@@ -57,6 +59,7 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
   const returnMutation = useReturnSiteRequest(projectId);
   const rejectMutation = useRejectSiteRequest(projectId);
   const cancelMutation = useCancelSiteRequest(projectId);
+  const completeMutation = useCompleteSiteRequest(projectId);
 
   const [decision, setDecision] = useState<DecisionKind | null>(null);
   const [reason, setReason] = useState("");
@@ -156,6 +159,20 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
       return;
     }
 
+    if (decision === "complete") {
+      completeMutation.mutate(
+        { id: request.id, ifMatch },
+        {
+          onSuccess: () => {
+            push(t("completedOk"), "ok");
+            closeDecision();
+          },
+          onError: fail,
+        },
+      );
+      return;
+    }
+
     if (decision === "return" || decision === "reject" || decision === "cancel") {
       if (reason.trim().length === 0) {
         setReasonError(t("reasonRequired"));
@@ -185,7 +202,8 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
     confirmMutation.isPending ||
     returnMutation.isPending ||
     rejectMutation.isPending ||
-    cancelMutation.isPending;
+    cancelMutation.isPending ||
+    completeMutation.isPending;
 
   const decisionCopy: Record<DecisionKind, { title: string; body: string; confirm: string; tone: "primary" | "danger" }> = {
     submit: { title: t("submit"), body: t("submitBody"), confirm: t("submit"), tone: "primary" },
@@ -193,6 +211,7 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
     return: { title: t("returnTitle"), body: t("returnBody"), confirm: t("return"), tone: "primary" },
     reject: { title: t("rejectTitle"), body: t("rejectBody"), confirm: t("reject"), tone: "danger" },
     cancel: { title: t("cancelTitle"), body: t("cancelBody"), confirm: t("cancelRequest"), tone: "danger" },
+    complete: { title: t("completeTitle"), body: t("completeBody"), confirm: t("complete"), tone: "primary" },
   };
 
   const needsReason = decision === "return" || decision === "reject" || decision === "cancel";
@@ -237,6 +256,12 @@ export function SiteRequestDetail({ requestId }: { requestId: string }) {
                     {t("reject")}
                   </Button>
                 </>
+              ) : null}
+              {canConfirm && canComplete(request) ? (
+                <Button onClick={() => setDecision("complete")} disabled={pending}>
+                  <Check className="h-4 w-4" />
+                  {t("complete")}
+                </Button>
               ) : null}
               {canCreate && canCancel(request) ? (
                 <Button variant="ghost" onClick={() => setDecision("cancel")} disabled={pending}>

@@ -11,7 +11,7 @@ vi.mock("./api", () => ({
     batchNumber: "PB-1",
     projectId: "proj-1",
     currency: "SAR",
-    status: "Released",
+    status: "released",
     totalAmount: 1000,
     approvalInstanceId: "ap-1",
     submittedAt: "2026-12-18T10:00:00Z",
@@ -28,7 +28,7 @@ vi.mock("./api", () => ({
         amount: 1000,
         currency: "SAR",
         method: "BankTransfer",
-        status: "Released",
+        status: "released",
         bankAccountId: null,
         bankName: "Bank",
         accountName: "Acct",
@@ -75,6 +75,12 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
+vi.mock("@/features/approvals/approval-bar", () => ({
+  ApprovalBar: ({ instanceId }: { instanceId: string }) => (
+    <a href={`/system/approvals/instances/${instanceId}`}>Open approval</a>
+  ),
+}));
+
 import { PaymentBatchDetail } from "./payment-batch-detail";
 
 describe("PaymentBatchDetail", () => {
@@ -85,7 +91,7 @@ describe("PaymentBatchDetail", () => {
       batchNumber: "PB-1",
       projectId: "proj-1",
       currency: "SAR",
-      status: "Released",
+      status: "released",
       totalAmount: 1000,
       approvalInstanceId: "ap-1",
       submittedAt: "2026-12-18T10:00:00Z",
@@ -102,7 +108,7 @@ describe("PaymentBatchDetail", () => {
           amount: 1000,
           currency: "SAR",
           method: "BankTransfer",
-          status: "Released",
+          status: "released",
           bankAccountId: null,
           bankName: "Bank",
           accountName: "Acct",

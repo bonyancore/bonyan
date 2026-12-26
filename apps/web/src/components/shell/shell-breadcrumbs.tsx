@@ -3,10 +3,7 @@
 import * as React from "react";
 import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
-import {
-  getBreadcrumbsChain,
-  matchRouteNode,
-} from "@/config/navigation";
+import { getBreadcrumbsChain, matchRouteNode } from "@/config/navigation";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useAuth } from "@/features/auth/auth-provider";
 import { Breadcrumbs, type BreadcrumbItem } from "./breadcrumbs";
@@ -14,8 +11,9 @@ import { useCrumbLabels } from "./crumb-label-context";
 
 function isDynamicId(segment: string): boolean {
   return (
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment) ||
-    /^[0-9a-f]{24,}$/i.test(segment)
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      segment,
+    ) || /^[0-9a-f]{24,}$/i.test(segment)
   );
 }
 
@@ -38,7 +36,8 @@ export function ShellBreadcrumbs() {
   const items: BreadcrumbItem[] = chain.map((entry, idx) => {
     const isLast = idx === chain.length - 1;
     const isDynamic = entry.path.includes("[");
-    const dynamicValue = isDynamic && lastSegment ? labels[lastSegment] : undefined;
+    const dynamicValue =
+      isDynamic && lastSegment ? labels[lastSegment] : undefined;
 
     let label = dynamicValue;
     if (!label) {
@@ -60,8 +59,7 @@ export function ShellBreadcrumbs() {
       return perms.some((p) => can(p));
     })();
 
-    const href =
-      !isLast && !isDynamic && canAccess ? entry.path : undefined;
+    const href = !isLast && !isDynamic && canAccess ? entry.path : undefined;
 
     return { label, href };
   });

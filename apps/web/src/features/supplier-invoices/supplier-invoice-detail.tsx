@@ -3,11 +3,13 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { ActionCard } from "@/components/ui/action-card";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Button } from "@/components/ui/button";
 import { tenantQueryKey } from "@/features/tenancy";
 import { useAuthStore } from "@/features/auth/store";
@@ -16,15 +18,25 @@ import { resolveErrorKey } from "@/lib/api/errors";
 import { useMemo, useState } from "react";
 import {
   acceptSupplierInvoiceVariance,
+  approveSupplierInvoice,
+  cancelSupplierInvoice,
   createSupplierInvoiceCreditNote,
   createSupplierInvoiceDebitNote,
+  disputeSupplierInvoice,
   getSupplierInvoice,
   getSupplierInvoiceMatchResult,
+  holdSupplierInvoice,
+  postSupplierInvoice,
+  rejectSupplierInvoice,
+  releaseHoldSupplierInvoice,
+  rematchSupplierInvoice,
   resolveSupplierInvoiceDispute,
   type SupplierInvoiceDetail,
 } from "./api";
 import { getPurchaseOrder } from "@/features/purchase-orders/api";
 import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
+import { ApprovalBar } from "@/features/approvals/approval-bar";
+import { RecordHistoryLink } from "@/features/audit/record-history-link";
 import { listGoodsReceipts } from "@/features/goods-receipts/api";
 import { listPaymentBatches, getPaymentBatch } from "@/features/payment-batches/api";
 import { SupplierInvoiceCreateForm } from "./supplier-invoice-create-form";
@@ -36,6 +48,12 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
   const canView = useCan(PERMISSIONS.SUPPLIER_INVOICE_VIEW);
   const canEdit = useCan(PERMISSIONS.SUPPLIER_INVOICE_CREATE);
+  const canMatch = useCan(PERMISSIONS.SUPPLIER_INVOICE_MATCH);
+  const canApprove = useCan(PERMISSIONS.SUPPLIER_INVOICE_APPROVE);
+  const canPost = useCan(PERMISSIONS.SUPPLIER_INVOICE_POST);
+  const canHold = useCan(PERMISSIONS.SUPPLIER_INVOICE_HOLD);
+  const canDispute = useCan(PERMISSIONS.SUPPLIER_INVOICE_DISPUTE);
+  const canReject = useCan(PERMISSIONS.SUPPLIER_INVOICE_REJECT);
   const canAcceptVariance = useCan(PERMISSIONS.SUPPLIER_INVOICE_ACCEPT_VARIANCE);
   const canResolveDispute = useCan(PERMISSIONS.SUPPLIER_INVOICE_RESOLVE_DISPUTE);
   const [editing, setEditing] = useState(false);
@@ -43,6 +61,8 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
   const [varianceNote, setVarianceNote] = useState("");
   const [resolveOpen, setResolveOpen] = useState(false);
   const [resolutionNote, setResolutionNote] = useState("");
+  const [reasonKind, setReasonKind] = useState<"hold" | "dispute" | "reject" | "cancel" | null>(null);
+  const [reasonText, setReasonText] = useState("");
   const [adjustmentKind, setAdjustmentKind] = useState<"credit" | "debit" | null>(null);
   const [adjustmentNo, setAdjustmentNo] = useState("");
   const [adjustmentComment, setAdjustmentComment] = useState("");
@@ -78,6 +98,46 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
     onSuccess: () => {
       setResolveOpen(false);
       setResolutionNote("");
+      setActionError(null);
+      void refetch();
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const rematchMutation = useMutation({
+    mutationFn: () => rematchSupplierInvoice(id),
+    onSuccess: () => { setActionError(null); void refetch(); },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: () => approveSupplierInvoice(id),
+    onSuccess: () => { setActionError(null); void refetch(); },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const postMutation = useMutation({
+    mutationFn: () => postSupplierInvoice(id),
+    onSuccess: () => { setActionError(null); void refetch(); },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const releaseHoldMutation = useMutation({
+    mutationFn: () => releaseHoldSupplierInvoice(id),
+    onSuccess: () => { setActionError(null); void refetch(); },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const reasonMutation = useMutation({
+    mutationFn: () => {
+      if (reasonKind === "hold") return holdSupplierInvoice(id, reasonText.trim());
+      if (reasonKind === "dispute") return disputeSupplierInvoice(id, reasonText.trim());
+      if (reasonKind === "reject") return rejectSupplierInvoice(id, reasonText.trim());
+      return cancelSupplierInvoice(id, reasonText.trim());
+    },
+    onSuccess: () => {
+      setReasonKind(null);
+      setReasonText("");
       setActionError(null);
       void refetch();
     },
@@ -177,6 +237,9 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap justify-end">
+        <RecordHistoryLink entityType="procurement.supplier_invoice" entityId={id} />
+      </div>
       <ProcurementJourney
         stages={[
           {
@@ -260,20 +323,45 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
         {data.disputeReason ? <p className="text-caption text-danger">{data.disputeReason}</p> : null}
         {data.holdReason ? <p className="text-caption text-danger">{data.holdReason}</p> : null}
         {data.approvalInstanceId ? (
-          <Link
-            href={`/system/approvals/instances/${data.approvalInstanceId}`}
-            className="text-caption font-medium text-primary underline-offset-2 hover:underline"
-          >
-            {t("viewApproval")}
-          </Link>
+          <ApprovalBar instanceId={data.approvalInstanceId} onDecided={() => void refetch()} />
         ) : null}
         <div className="flex flex-wrap gap-2 pt-2">
-          {canEdit && (data.status === "draft" || data.status === "match_exception") ? (
+          {canEdit && (data.status === "draft" || data.status === "requires_review") ? (
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
               {tCommon("edit")}
             </Button>
           ) : null}
-          {canAcceptVariance && data.status === "match_exception" ? (
+          {canMatch && (data.status === "draft" || data.status === "requires_review" || data.status === "disputed") ? (
+            <Button size="sm" variant="outline" disabled={rematchMutation.isPending} onClick={() => rematchMutation.mutate()}>
+              {t("rematch")}
+            </Button>
+          ) : null}
+          {canApprove && data.status === "matched" ? (
+            <Button size="sm" disabled={approveMutation.isPending} onClick={() => approveMutation.mutate()}>
+              {t("approveForPayment")}
+            </Button>
+          ) : null}
+          {canPost && data.status === "approved" ? (
+            <Button size="sm" disabled={postMutation.isPending} onClick={() => postMutation.mutate()}>
+              {t("postInvoice")}
+            </Button>
+          ) : null}
+          {canHold && (data.status === "requires_review" || data.status === "matched") ? (
+            <Button size="sm" variant="outline" onClick={() => { setReasonText(""); setReasonKind("hold"); }}>
+              {t("hold")}
+            </Button>
+          ) : null}
+          {canHold && data.status === "on_hold" ? (
+            <Button size="sm" variant="outline" disabled={releaseHoldMutation.isPending} onClick={() => releaseHoldMutation.mutate()}>
+              {t("releaseHold")}
+            </Button>
+          ) : null}
+          {canDispute && ["requires_review", "matched", "approved", "posted"].includes(data.status) ? (
+            <Button size="sm" variant="outline" onClick={() => { setReasonText(""); setReasonKind("dispute"); }}>
+              {t("dispute")}
+            </Button>
+          ) : null}
+          {canAcceptVariance && data.status === "requires_review" ? (
             <Button size="sm" variant="outline" onClick={() => setVarianceOpen(true)}>
               {t("acceptVariance")}
             </Button>
@@ -281,6 +369,16 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
           {canResolveDispute && data.status === "disputed" ? (
             <Button size="sm" variant="outline" onClick={() => setResolveOpen(true)}>
               {t("resolveDispute")}
+            </Button>
+          ) : null}
+          {canReject && ["draft", "requires_review", "disputed", "on_hold"].includes(data.status) ? (
+            <Button size="sm" variant="outline" onClick={() => { setReasonText(""); setReasonKind("reject"); }}>
+              {t("reject")}
+            </Button>
+          ) : null}
+          {canReject && ["draft", "requires_review", "matched", "disputed", "on_hold", "approved"].includes(data.status) ? (
+            <Button size="sm" variant="ghost" onClick={() => { setReasonText(""); setReasonKind("cancel"); }}>
+              {tCommon("cancel")}
             </Button>
           ) : null}
           {canEdit && (data.status === "posted" || data.status === "approved") ? (
@@ -312,6 +410,56 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
         </div>
         {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
       </Card>
+      <div className="grid gap-3 md:grid-cols-3">
+        <ActionCard
+          chipTone="warn"
+          chipLabel={t("acceptVariance")}
+          title={t("actionAcceptTitle")}
+          description={t("actionAcceptBody")}
+          action={
+            canAcceptVariance && data.status === "requires_review" ? (
+              <Button size="sm" variant="outline" onClick={() => setVarianceOpen(true)}>
+                {t("acceptVariance")}
+              </Button>
+            ) : undefined
+          }
+        />
+        <ActionCard
+          chipTone="info"
+          chipLabel={t("creditNote")}
+          title={t("actionCreditTitle")}
+          description={t("actionCreditBody")}
+          action={
+            canEdit && (data.status === "posted" || data.status === "approved") ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setAdjustmentNo("");
+                  setAdjustmentComment("");
+                  setAdjustmentKind("credit");
+                }}
+              >
+                {t("creditNote")}
+              </Button>
+            ) : undefined
+          }
+        />
+        <ActionCard
+          chipTone="danger"
+          chipLabel={t("resolveDispute")}
+          title={t("actionDisputeTitle")}
+          description={t("actionDisputeBody")}
+          action={
+            canResolveDispute && data.status === "disputed" ? (
+              <Button size="sm" variant="outline" onClick={() => setResolveOpen(true)}>
+                {t("resolveDispute")}
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+
       <Card className="p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-ui font-medium">{t("lines")}</p>
@@ -342,7 +490,7 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
                   <span className="text-muted-foreground">
                     {l.quantity} × {l.unitPrice}
                   </span>
-                  <span className={matched ? "text-ok-800" : "text-warn-900"}>{l.matchResult}</span>
+                  <StatusChip tone={matched ? "ok" : "warn"}>{l.matchResult}</StatusChip>
                   <span className={varianceTone}>
                     {t("variance")}: {l.amountVariance}
                     {l.priceVariancePct !== null ? ` (${l.priceVariancePct}%)` : ""}
@@ -421,6 +569,21 @@ export function SupplierInvoiceDetail({ id }: { id: string }) {
       >
         <Field id="resolution-note" label={t("resolutionNote")} required>
           <Textarea id="resolution-note" value={resolutionNote} onChange={(e) => setResolutionNote(e.target.value)} />
+        </Field>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(reasonKind)}
+        onOpenChange={(open) => !open && setReasonKind(null)}
+        title={reasonKind === "hold" ? t("hold") : reasonKind === "dispute" ? t("dispute") : reasonKind === "reject" ? t("reject") : tCommon("cancel")}
+        confirmLabel={reasonKind === "hold" ? t("hold") : reasonKind === "dispute" ? t("dispute") : reasonKind === "reject" ? t("reject") : tCommon("cancel")}
+        cancelLabel={tCommon("cancel")}
+        loading={reasonMutation.isPending}
+        disabled={!reasonText.trim()}
+        onConfirm={() => reasonMutation.mutate()}
+      >
+        <Field id="si-reason" label={t("reason")} required>
+          <Textarea id="si-reason" value={reasonText} onChange={(e) => setReasonText(e.target.value)} />
         </Field>
       </ConfirmDialog>
 

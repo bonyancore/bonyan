@@ -143,3 +143,125 @@ export function reactivateParty(id: string, ifMatch: string) {
     ifMatch,
   });
 }
+
+export function createMaterial(body: {
+  categoryId: string;
+  nameAr: string;
+  nameEn: string;
+  baseUnitCode: string;
+  defaultPurchaseUnitCode?: string | null;
+}) {
+  return openapiRequest("/api/v1/core/materials", "post", { body });
+}
+
+export function updateMaterial(
+  id: string,
+  body: {
+    nameAr: string;
+    nameEn: string;
+    defaultPurchaseUnitCode?: string | null;
+  },
+  ifMatch: string,
+) {
+  return openapiRequest("/api/v1/core/materials/{id}", "patch", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+}
+
+export function addMaterialAlias(
+  id: string,
+  body: { aliasText: string; language?: string | null },
+) {
+  return openapiRequest("/api/v1/core/materials/{id}/aliases", "post", {
+    pathParams: { id },
+    body,
+  });
+}
+
+export function mergeMaterial(
+  id: string,
+  body: { targetMaterialId: string; reason: string },
+  ifMatch: string,
+) {
+  return openapiRequest("/api/v1/core/materials/{id}/merge", "post", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+}
+
+export function updateParty(
+  id: string,
+  body: {
+    nameAr?: string | null;
+    nameEn?: string | null;
+    city?: string | null;
+    governorate?: string | null;
+    defaultCurrency?: string | null;
+    paymentTermsDays?: number | null;
+    notes?: string | null;
+  },
+  ifMatch: string,
+) {
+  return openapiRequest("/api/v1/core/parties/{id}", "patch", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+}
+
+export function addPartyRole(id: string, role: string) {
+  return openapiRequest("/api/v1/core/parties/{id}/roles", "post", {
+    pathParams: { id },
+    body: { role },
+  });
+}
+
+export function addPartyContact(
+  id: string,
+  body: {
+    fullName: string;
+    contactType: string;
+    isPrimary: boolean;
+    jobTitle?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    language: string;
+  },
+) {
+  return openapiRequest("/api/v1/core/parties/{id}/contacts", "post", {
+    pathParams: { id },
+    body,
+  });
+}
+
+export function addPartyBankAccount(
+  id: string,
+  body: {
+    bankName: string;
+    accountName: string;
+    currency: string;
+    accountNo?: string | null;
+    iban?: string | null;
+    swift?: string | null;
+    isPrimary: boolean;
+  },
+) {
+  return openapiRequest("/api/v1/core/parties/{id}/bank-accounts", "post", {
+    pathParams: { id },
+    body,
+  });
+}
+
+export function verifyPartyBankAccount(
+  id: string,
+  bid: string,
+  verificationMethod: string,
+) {
+  return openapiRequest("/api/v1/core/parties/{id}/bank-accounts/{bid}/verify", "post", {
+    pathParams: { id, bid },
+    body: { verificationMethod },
+  });
+}

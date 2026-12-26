@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Card } from "@/components/ui/card";
 import { StatusChip } from "@/components/ui/status-chip";
+import { WorkflowTimeline } from "@/components/ui/workflow-timeline";
+import type { SemanticState } from "@/lib/status";
 import { useAuth } from "@/features/auth/auth-provider";
 import { PERMISSIONS } from "@/features/authorization";
 import { formatCurrency, formatDateValue } from "@/lib/format";
@@ -686,15 +688,19 @@ export function RevenueJourney({
         {events.length === 0 ? (
           <div className="text-caption text-muted-foreground">{t("journeyHistoryEmpty")}</div>
         ) : (
-          <ol className="space-y-1.5">
-            {events.map((event) => (
-              <li key={event.key} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-caption">
-                <span className="font-medium text-foreground">{event.label}</span>
-                {event.at ? <span className="text-muted-foreground">{date(event.at)}</span> : null}
-                {event.detail ? <span className="break-all text-muted-foreground">{event.detail}</span> : null}
-              </li>
-            ))}
-          </ol>
+          <WorkflowTimeline
+            events={events.map((event) => ({
+              id: event.key,
+              title: event.label,
+              timestamp: event.at ? date(event.at) : "",
+              detail: event.detail ?? undefined,
+              state: (event.key === "returned"
+                ? "blocked"
+                : event.key.startsWith("release-")
+                  ? "inProgress"
+                  : "completed") as SemanticState,
+            }))}
+          />
         )}
         <div className="mt-2 text-caption text-muted-foreground">{t("journeyHistoryNote")}</div>
       </div>

@@ -47,7 +47,7 @@ export function PaymentBatchCreateForm({ onDone }: { onDone: () => void }) {
   });
 
   const approvedInvoices = (invoices?.items ?? []).filter(
-    (i: { id: string; status: string; supplierInvoiceNumber: string }) => i.status === "Approved" || i.status === "Posted",
+    (i: { id: string; status: string; supplierInvoiceNumber: string }) => i.status === "approved" || i.status === "posted",
   );
 
   const updatePayment = (idx: number, patch: Partial<Payment>) => {

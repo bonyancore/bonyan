@@ -37,6 +37,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Process liveness probe */
+        get: operations["HealthLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Readiness probe: PostgreSQL connectivity */
+        get: operations["HealthReady"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/my-work": {
         parameters: {
             query?: never;
@@ -619,8 +653,8 @@ export interface paths {
         get: operations["ListApprovalPolicies"];
         put?: never;
         /**
-         * Create an approval policy with exactly one step
-         * @description Overlapping policies with equal specificity and priority are rejected. Requires platform.approval_policy.manage.
+         * Create an approval policy with ordered multi-step rules
+         * @description Steps support any, all and n_of rule modes; limit_amount activates additional steps at higher amounts. Overlapping policies with equal specificity and priority are rejected. Requires platform.approval_policy.manage.
          */
         post: operations["CreateApprovalPolicy"];
         delete?: never;
@@ -6874,6 +6908,197 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cash/receivables/{receivableId}/date-overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List expected-date override history for a receivable */
+        get: operations["ListReceivableDateOverrides"];
+        put?: never;
+        /** Override the expected date of a receivable and keep an audit history entry */
+        post: operations["CreateReceivableDateOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/receivables/{receivableId}/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List collection follow-up log entries for a receivable */
+        get: operations["ListReceivableFollowUps"];
+        put?: never;
+        /** Record a collection follow-up with status and next follow-up date */
+        post: operations["CreateReceivableFollowUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/receivables/{receivableId}/follow-ups/{followUpId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a collection follow-up log entry */
+        delete: operations["DeleteReceivableFollowUp"];
+        options?: never;
+        head?: never;
+        /** Update a collection follow-up status, notes or next follow-up date */
+        patch: operations["UpdateReceivableFollowUp"];
+        trace?: never;
+    };
+    "/api/v1/cash/receivables/{receivableId}/write-offs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List write-off requests for a receivable */
+        get: operations["ListReceivableWriteOffs"];
+        put?: never;
+        /** Submit a receivable write-off request to the shared approval workflow */
+        post: operations["CreateReceivableWriteOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/write-offs/{id}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Execute an approved write-off request (unapproved requests are rejected) */
+        post: operations["ExecuteReceivableWriteOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/bank-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List imported bank statements with reconciliation variance */
+        get: operations["ListCashBankStatements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/bank-statements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an imported bank statement, its lines and closing-balance variance */
+        get: operations["GetCashBankStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/bank-statements/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import a bank statement CSV and auto-match executed payables/receivables */
+        post: operations["ImportCashBankStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/bank-statements/{id}/auto-match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-run automatic matching of unmatched statement lines */
+        post: operations["AutoMatchCashBankStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/bank-statements/{id}/lines/{lineId}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manually match an unmatched statement line to one executed payable or receivable */
+        post: operations["ManualMatchCashBankStatementLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash/bank-statements/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export a bank statement as CSV or PDF */
+        get: operations["ExportCashBankStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planning/projects/{projectId}/schedule": {
         parameters: {
             query?: never;
@@ -9483,6 +9708,10 @@ export interface components {
             approverIds: string[];
             /** Format: double */
             limitAmount: null | number | string;
+            /** @default any */
+            ruleMode: string;
+            /** Format: int32 */
+            nOf?: null | number | string;
         };
         CreateBankAccountRequest: {
             bankName: string;
@@ -9998,6 +10227,17 @@ export interface components {
             /** Format: uuid */
             zoneId?: null | string;
         };
+        CreateReceivableDateOverrideRequest: {
+            /** Format: date */
+            newExpectedDate: string;
+            reason: string;
+        };
+        CreateReceivableFollowUpRequest: {
+            status?: null | string;
+            notes?: null | string;
+            /** Format: date */
+            nextFollowUpDate?: null | string;
+        };
         CreateReceivableRequest: {
             /** Format: uuid */
             projectId: string;
@@ -10016,6 +10256,12 @@ export interface components {
             notes: null | string;
             /** Format: uuid */
             sourceParentId?: null | string;
+        };
+        CreateReceivableWriteOffRequest: {
+            /** Format: double */
+            amountBase: null | number | string;
+            reason: string;
+            context?: null | string;
         };
         CreateReturnNoteLine: {
             /** Format: uuid */
@@ -10543,6 +10789,19 @@ export interface components {
         };
         /** Format: binary */
         IFormFile: string;
+        ImportBankStatementRequest: {
+            /** Format: uuid */
+            bankAccountId: string;
+            /** Format: date */
+            statementDate: string;
+            /** Format: double */
+            openingBalance: number | string;
+            /** Format: double */
+            closingBalance: number | string;
+            csvContent: string;
+            statementReference?: null | string;
+            fileName?: null | string;
+        };
         ImportScheduleRequest: {
             csv: string;
         };
@@ -10600,6 +10859,12 @@ export interface components {
             postingDate: string;
             reason: string;
             postingKey?: null | string;
+        };
+        ManualMatchBankStatementLineRequest: {
+            /** Format: uuid */
+            payableId?: null | string;
+            /** Format: uuid */
+            receivableId?: null | string;
         };
         MarkPaidRequest: {
             /** Format: date */
@@ -11826,6 +12091,14 @@ export interface components {
             priority?: null | string;
             notes?: null | string;
         };
+        UpdateReceivableFollowUpRequest: {
+            status?: null | string;
+            notes?: null | string;
+            /** Format: date */
+            nextFollowUpDate?: null | string;
+            /** @default false */
+            clearNextFollowUpDate: boolean;
+        };
         UpdateReturnNoteRequest: {
             /** Format: date */
             returnDate: string;
@@ -12020,6 +12293,42 @@ export interface operations {
         };
     };
     Health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HealthLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HealthReady: {
         parameters: {
             query?: never;
             header?: never;
@@ -20508,6 +20817,333 @@ export interface operations {
     CancelCashPaymentProposal: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListReceivableDateOverrides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receivableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateReceivableDateOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receivableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReceivableDateOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListReceivableFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receivableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateReceivableFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receivableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReceivableFollowUpRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeleteReceivableFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receivableId: string;
+                followUpId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateReceivableFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receivableId: string;
+                followUpId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReceivableFollowUpRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListReceivableWriteOffs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receivableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateReceivableWriteOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receivableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReceivableWriteOffRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExecuteReceivableWriteOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCashBankStatements: {
+        parameters: {
+            query?: {
+                bankAccountId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCashBankStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ImportCashBankStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportBankStatementRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AutoMatchCashBankStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ManualMatchCashBankStatementLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualMatchBankStatementLineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExportCashBankStatement: {
+        parameters: {
+            query?: {
+                format?: string;
+            };
             header?: never;
             path: {
                 id: string;

@@ -29,6 +29,7 @@ import {
 } from "../api";
 import { useMarkPayablePaid, usePayableHistory, usePayables } from "../queries";
 import { CashNav } from "./cash-nav";
+import { PayrollPlansPanel } from "./payroll-plans-panel";
 
 function payableSourceHref(p: Payable): string | null {
   if (p.sourceType === "supplier_invoice") {
@@ -430,13 +431,9 @@ export function PayablesView() {
                           ) : null}
                         </td>
                         <td className="px-3 py-2">{p.sourceType}</td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(p.amountBase, rowCurrency, { locale, numerals })}
-                        </td>
-                        <td className="num px-3 py-2">
-                          {formatCurrency(outstanding, rowCurrency, { locale, numerals })}
-                        </td>
-                        <td className="num px-3 py-2">{p.priority}</td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(p.amountBase, rowCurrency, { locale, numerals })}</span></td>
+                        <td className="px-3 py-2"><span className="num">{formatCurrency(outstanding, rowCurrency, { locale, numerals })}</span></td>
+                        <td className="px-3 py-2"><span className="num">{p.priority}</span></td>
                         <td className="px-3 py-2">
                           <StatusChip tone={p.paid ? "ok" : isOverdue ? "danger" : "info"}>
                             {p.paid ? t("paid") : t("open")}
@@ -555,6 +552,12 @@ export function PayablesView() {
             ) : null}
           </Card>
         ) : null}
+
+        <PayrollPlansPanel
+          projectId={activeProjectId ?? undefined}
+          currency={currency || rows[0]?.currency || "SAR"}
+          canManage={canPlan || canPropose}
+        />
       </div>
 
       <ConfirmDialog

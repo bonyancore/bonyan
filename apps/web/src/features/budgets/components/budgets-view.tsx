@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Calculator, Plus, Send, Trash2, XCircle } from "lucide-react";
-import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -29,6 +28,7 @@ import {
   useReplaceBudgetLines,
   useSubmitBudget,
 } from "../queries";
+import { ApprovalBar } from "@/features/approvals/approval-bar";
 import { CostNav } from "./cost-nav";
 import { formatCurrency } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
@@ -194,12 +194,10 @@ export function BudgetsView() {
                       </td>
                       <td className="px-3 py-2">{b.status}</td>
                       <td className="px-3 py-2">{b.isCurrent ? t("yes") : t("no")}</td>
-                      <td className="num px-3 py-2">
-                        {b.totalAmount === null || b.totalAmount === undefined
+                      <td className="px-3 py-2"><span className="num">{b.totalAmount === null || b.totalAmount === undefined
                           ? "—"
-                          : formatCurrency(b.totalAmount, b.currency, { locale, numerals })}
-                      </td>
-                      <td className="num px-3 py-2">{b.lineCount}</td>
+                          : formatCurrency(b.totalAmount, b.currency, { locale, numerals })}</span></td>
+                      <td className="px-3 py-2"><span className="num">{b.lineCount}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -220,12 +218,10 @@ export function BudgetsView() {
                   <Overline>{t("detail")}</Overline>
                   <div className="flex flex-wrap gap-2">
                     {detail.approvalInstanceId ? (
-                      <Link
-                        href={`/system/approvals/instances/${detail.approvalInstanceId}`}
-                        className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-caption font-medium text-primary hover:bg-hover"
-                      >
-                        {t("viewApproval")}
-                      </Link>
+                      <ApprovalBar
+                        instanceId={detail.approvalInstanceId}
+                        onDecided={() => void detailQuery.refetch()}
+                      />
                     ) : null}
                     {canSubmit && detail.status === "draft" ? (
                       <Button
@@ -374,11 +370,9 @@ export function BudgetsView() {
                           </td>
                           {[line.material, line.labour, line.subcontract, line.equipment, line.other, line.totalAmount].map(
                             (amount, idx) => (
-                              <td key={idx} className="num px-3 py-2">
-                                {amount === null || amount === undefined
+                              <td key={idx} className="px-3 py-2"><span className="num">{amount === null || amount === undefined
                                   ? "—"
-                                  : formatCurrency(amount, detail.currency, { locale, numerals })}
-                              </td>
+                                  : formatCurrency(amount, detail.currency, { locale, numerals })}</span></td>
                             ),
                           )}
                           {canUpdate && detail.status === "draft" ? (
