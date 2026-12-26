@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Calculator, Plus, Send, Trash2, XCircle } from "lucide-react";
-import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -29,6 +28,7 @@ import {
   useReplaceBudgetLines,
   useSubmitBudget,
 } from "../queries";
+import { ApprovalBar } from "@/features/approvals/approval-bar";
 import { CostNav } from "./cost-nav";
 import { formatCurrency } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
@@ -218,12 +218,10 @@ export function BudgetsView() {
                   <Overline>{t("detail")}</Overline>
                   <div className="flex flex-wrap gap-2">
                     {detail.approvalInstanceId ? (
-                      <Link
-                        href={`/system/approvals/instances/${detail.approvalInstanceId}`}
-                        className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-caption font-medium text-primary hover:bg-hover"
-                      >
-                        {t("viewApproval")}
-                      </Link>
+                      <ApprovalBar
+                        instanceId={detail.approvalInstanceId}
+                        onDecided={() => void detailQuery.refetch()}
+                      />
                     ) : null}
                     {canSubmit && detail.status === "draft" ? (
                       <Button

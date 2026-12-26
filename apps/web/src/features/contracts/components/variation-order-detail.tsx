@@ -7,6 +7,7 @@ import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Drawer } from "@/components/ui/drawer";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { PageHeader } from "@/components/shell/page-header";
@@ -15,7 +16,7 @@ import { PERMISSIONS } from "@/features/authorization";
 import { useCan } from "@/features/authorization/hooks/use-can";
 import { formatCurrency, formatDateValue } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
-import { approveVariation, rejectVariation, submitVariation } from "../api";
+import { approveVariation, rejectVariation, submitVariation, updateVariation } from "../api";
 import { contractKeys } from "../keys";
 import { useVariation } from "../queries";
 
@@ -35,6 +36,13 @@ export function VariationOrderDetail({ id }: { id: string }) {
   const query = useVariation(id);
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editType, setEditType] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editTimeImpact, setEditTimeImpact] = useState("");
+  const [editRefDoc, setEditRefDoc] = useState("");
   const [approveOpen, setApproveOpen] = useState(false);
   const [approvedAmount, setApprovedAmount] = useState("");
   const [approveReason, setApproveReason] = useState("");
@@ -53,6 +61,28 @@ export function VariationOrderDetail({ id }: { id: string }) {
   const submitMutation = useMutation({
     mutationFn: (rowVersion: number) => submitVariation(id, String(rowVersion)),
     onSuccess: () => {
+      setActionError(null);
+      invalidate();
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (rowVersion: number) =>
+      updateVariation(
+        id,
+        {
+          title: editTitle.trim() || null,
+          description: editDescription.trim() || null,
+          variationType: editType.trim() || null,
+          estimatedAmount: editAmount.trim() ? Number(editAmount) : null,
+          timeImpactDays: editTimeImpact.trim() ? Number(editTimeImpact) : null,
+          referenceDoc: editRefDoc.trim() || null,
+        },
+        String(rowVersion),
+      ),
+    onSuccess: () => {
+      setEditOpen(false);
       setActionError(null);
       invalidate();
     },
@@ -132,13 +162,30 @@ export function VariationOrderDetail({ id }: { id: string }) {
         actions={
           <div className="flex flex-wrap gap-2">
             {canManage && statusNorm === "draft" ? (
-              <Button
-                size="sm"
-                disabled={submitMutation.isPending}
-                onClick={() => submitMutation.mutate(v.rowVersion)}
-              >
-                {t("variationSubmit")}
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setEditTitle(v.title);
+                    setEditDescription(v.description ?? "");
+                    setEditType(v.variationType);
+                    setEditAmount(v.estimatedAmount != null ? String(v.estimatedAmount) : "");
+                    setEditTimeImpact(v.timeImpactDays != null ? String(v.timeImpactDays) : "");
+                    setEditRefDoc(v.referenceDoc ?? "");
+                    setEditOpen(true);
+                  }}
+                >
+                  {t("editVariation")}
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={submitMutation.isPending}
+                  onClick={() => submitMutation.mutate(v.rowVersion)}
+                >
+                  {t("variationSubmit")}
+                </Button>
+              </>
             ) : null}
             {canApprove && statusNorm === "submitted" ? (
               <>
@@ -220,6 +267,60 @@ export function VariationOrderDetail({ id }: { id: string }) {
           </div>
         ) : null}
       </Card>
+
+      <Drawer
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title={t("editVariationTitle")}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setEditOpen(false)}>
+              {tCommon("cancel")}
+            </Button>
+            <Button
+              disabled={updateMutation.isPending || !editTitle.trim()}
+              onClick={() => updateMutation.mutate(v.rowVersion)}
+            >
+              {t("saveChanges")}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <Field id="vo-edit-title" label={t("titleField")} required>
+            <Input id="vo-edit-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+          </Field>
+          <Field id="vo-edit-type" label={t("variationType")}>
+            <Input id="vo-edit-type" value={editType} onChange={(e) => setEditType(e.target.value)} />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="vo-edit-amount" label={t("estimatedAmount")}>
+              <Input
+                id="vo-edit-amount"
+                type="number"
+                className="num"
+                value={editAmount}
+                onChange={(e) => setEditAmount(e.target.value)}
+              />
+            </Field>
+            <Field id="vo-edit-days" label={t("timeImpactDays")}>
+              <Input
+                id="vo-edit-days"
+                type="number"
+                className="num"
+                value={editTimeImpact}
+                onChange={(e) => setEditTimeImpact(e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field id="vo-edit-ref" label={t("referenceDoc")}>
+            <Input id="vo-edit-ref" value={editRefDoc} onChange={(e) => setEditRefDoc(e.target.value)} />
+          </Field>
+          <Field id="vo-edit-desc" label={t("description")}>
+            <Textarea id="vo-edit-desc" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} />
+          </Field>
+        </div>
+      </Drawer>
 
       <ConfirmDialog
         open={approveOpen}

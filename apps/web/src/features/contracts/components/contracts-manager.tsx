@@ -24,7 +24,7 @@ import { tenantQueryKey } from "@/features/tenancy";
 import { Link } from "@/i18n/navigation";
 import { formatCurrency, formatDateValue } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
-import { createContract, listGuarantees, type ContractSummary } from "../api";
+import { createContract, createGuarantee, listGuarantees, type ContractSummary } from "../api";
 import { contractKeys } from "../keys";
 import { useContracts } from "../queries";
 
@@ -69,12 +69,46 @@ export function ContractsManager() {
   const query = useContracts(activeProjectId ?? undefined, statusFilter || undefined);
   const canCreate = can(PERMISSIONS.CONTRACTS_CONTRACT_CREATE);
   const canViewGuarantees = can(PERMISSIONS.CONTRACTS_GUARANTEE_VIEW);
+  const canManageGuarantees = can(PERMISSIONS.CONTRACTS_GUARANTEE_MANAGE);
   const partiesQuery = useParties();
   const tenantId = user?.tenantId;
   const guaranteesQuery = useQuery({
     queryKey: tenantQueryKey(tenantId, "guarantees", activeProjectId ?? ""),
     queryFn: ({ signal }) => listGuarantees({ projectId: activeProjectId ?? undefined }, signal),
     enabled: Boolean(tenantId && activeProjectId && canViewGuarantees),
+  });
+
+  const [guaranteeOpen, setGuaranteeOpen] = useState(false);
+  const [gContractId, setGContractId] = useState("");
+  const [gType, setGType] = useState("performance");
+  const [gBankPartyId, setGBankPartyId] = useState("");
+  const [gBankRef, setGBankRef] = useState("");
+  const [gAmount, setGAmount] = useState("");
+  const [gIssueDate, setGIssueDate] = useState(new Date().toISOString().slice(0, 10));
+  const [gExpiryDate, setGExpiryDate] = useState("");
+  const [gReduces, setGReduces] = useState(false);
+  const [gError, setGError] = useState<string | null>(null);
+
+  const createGuaranteeMutation = useMutation({
+    mutationFn: () =>
+      createGuarantee({
+        contractId: gContractId,
+        guaranteeType: gType,
+        bankPartyId: gBankPartyId,
+        bankRef: gBankRef.trim(),
+        amount: Number(gAmount),
+        issueDate: gIssueDate,
+        expiryDate: gExpiryDate,
+        reducesWithAdvance: gReduces,
+      }),
+    onSuccess: () => {
+      setGuaranteeOpen(false);
+      setGError(null);
+      setGBankRef("");
+      setGAmount("");
+      void guaranteesQuery.refetch();
+    },
+    onError: (err) => setGError(tErrors(resolveErrorKey(err))),
   });
 
   const parties = useMemo(() => {
@@ -353,12 +387,31 @@ export function ContractsManager() {
           </Card>
         )}
 
-        {canViewGuarantees && (guaranteesQuery.data?.length ?? 0) > 0 ? (
+        {canViewGuarantees ? (
           <Card className="space-y-3 p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-h2 font-semibold text-foreground">{t("guaranteesTitle")}</h2>
-              <span className="num text-caption text-ink-600">{guaranteesQuery.data?.length ?? 0}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-h2 font-semibold text-foreground">{t("guaranteesTitle")}</h2>
+                <span className="num text-caption text-ink-600">{guaranteesQuery.data?.length ?? 0}</span>
+              </div>
+              {canManageGuarantees ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setGContractId(items[0]?.id ?? "");
+                    setGError(null);
+                    setGuaranteeOpen(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                  {t("newGuarantee")}
+                </Button>
+              ) : null}
             </div>
+            {(guaranteesQuery.data?.length ?? 0) === 0 ? (
+              <p className="text-caption text-muted-foreground">{t("guaranteeNotFound")}</p>
+            ) : (
             <ul className="divide-y text-ui">
               {(guaranteesQuery.data ?? []).map((g) => (
                 <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -389,9 +442,87 @@ export function ContractsManager() {
                 </li>
               ))}
             </ul>
+            )}
           </Card>
         ) : null}
       </div>
+
+      <Drawer
+        open={guaranteeOpen}
+        onOpenChange={setGuaranteeOpen}
+        title={t("newGuaranteeTitle")}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setGuaranteeOpen(false)}>
+              {tCommon("cancel")}
+            </Button>
+            <Button
+              disabled={
+                createGuaranteeMutation.isPending ||
+                !gContractId ||
+                !gBankPartyId ||
+                !gBankRef.trim() ||
+                !gAmount ||
+                !gIssueDate ||
+                !gExpiryDate
+              }
+              onClick={() => createGuaranteeMutation.mutate()}
+            >
+              {t("newGuarantee")}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          {gError ? <InfoBanner tone="danger">{gError}</InfoBanner> : null}
+          <Field id="g-new-contract" label={t("selectContract")} required>
+            <Select id="g-new-contract" value={gContractId} onChange={(e) => setGContractId(e.target.value)}>
+              <option value="">{t("selectContract")}</option>
+              {items.map((c) => (
+                <option key={c.id} value={c.id}>{c.contractNumber} — {c.title}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="g-new-type" label={t("guaranteeType")}>
+            <Select id="g-new-type" value={gType} onChange={(e) => setGType(e.target.value)}>
+              <option value="performance">performance</option>
+              <option value="advance">advance</option>
+              <option value="bid">bid</option>
+              <option value="retention">retention</option>
+            </Select>
+          </Field>
+          <Field id="g-new-bank" label={t("selectBankParty")} required>
+            <Select id="g-new-bank" value={gBankPartyId} onChange={(e) => setGBankPartyId(e.target.value)}>
+              <option value="">{t("selectBankParty")}</option>
+              {parties.map((party) => (
+                <option key={party.id} value={party.id}>
+                  {(locale === "ar" ? party.nameAr ?? party.nameEn : party.nameEn ?? party.nameAr) ?? party.partyNo}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="g-new-ref" label={t("bankRef")} required>
+              <Input id="g-new-ref" value={gBankRef} onChange={(e) => setGBankRef(e.target.value)} />
+            </Field>
+            <Field id="g-new-amount" label={t("amount")} required>
+              <Input id="g-new-amount" type="number" className="num" value={gAmount} onChange={(e) => setGAmount(e.target.value)} />
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="g-new-issue" label={t("issueDate")} required>
+              <Input id="g-new-issue" type="date" value={gIssueDate} onChange={(e) => setGIssueDate(e.target.value)} />
+            </Field>
+            <Field id="g-new-expiry" label={t("expiryDate")} required>
+              <Input id="g-new-expiry" type="date" value={gExpiryDate} onChange={(e) => setGExpiryDate(e.target.value)} />
+            </Field>
+          </div>
+          <label className="flex items-center gap-2 text-ui">
+            <input type="checkbox" checked={gReduces} onChange={(e) => setGReduces(e.target.checked)} />
+            {t("reducesWithAdvance")}
+          </label>
+        </div>
+      </Drawer>
     </>
   );
 }

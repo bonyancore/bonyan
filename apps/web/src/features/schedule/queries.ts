@@ -5,9 +5,11 @@ import {
   calculateSchedule,
   cancelBaseline,
   createActivity,
+  createActivityDependency,
   createBaseline,
   createProjectSchedule,
   deleteActivity,
+  deleteActivityDependency,
   freezeSchedule,
   getProjectSchedule,
   importSchedule,
@@ -15,6 +17,7 @@ import {
   refreshBaseline,
   unfreezeSchedule,
   updateActivity,
+  updateSchedule,
   type UpdateActivityInput,
 } from "./api";
 import { scheduleKeys } from "./keys";
@@ -182,6 +185,52 @@ export function useDeleteActivity(projectId: string | undefined) {
   return useMutation({
     mutationFn: ({ activityId, ifMatch }: { activityId: string; ifMatch: string }) =>
       deleteActivity(activityId, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateSchedule(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({
+      scheduleId,
+      body,
+      ifMatch,
+    }: {
+      scheduleId: string;
+      body: { name: string; startDate: string | null; dataDate: string | null };
+      ifMatch: string;
+    }) => updateSchedule(scheduleId, body, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateActivityDependency(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({
+      successorActivityId,
+      body,
+    }: {
+      successorActivityId: string;
+      body: { predecessorActivityId: string; type: string; lagDays: number };
+    }) => createActivityDependency(successorActivityId, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteActivityDependency(projectId: string | undefined) {
+  const invalidate = useInvalidateSchedule(projectId);
+  return useMutation({
+    mutationFn: ({
+      scheduleId,
+      dependencyId,
+      ifMatch,
+    }: {
+      scheduleId: string;
+      dependencyId: string;
+      ifMatch: string;
+    }) => deleteActivityDependency(scheduleId, dependencyId, ifMatch),
     onSuccess: invalidate,
   });
 }

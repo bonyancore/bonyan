@@ -16,6 +16,7 @@ import { BoardSkeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ui/stat-tile";
 import { ViewSwitch, usePersistedView } from "@/components/ui/view-switch";
 import { Link } from "@/i18n/navigation";
+import { ApprovalBar } from "@/features/approvals/approval-bar";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useActiveProject } from "@/features/projects/active-project";
 import { listPurchaseRequests, type PurchaseRequestSummary } from "@/features/purchase-requests/api";
@@ -34,6 +35,7 @@ interface BoardCardItem {
   href: string;
   domain: RecordStatusDomain;
   rawStatus: string;
+  approvalInstanceId?: string | null;
 }
 
 const VIEW_OPTIONS = ["board", "list"] as const;
@@ -106,6 +108,7 @@ export function ProcurementBoard() {
         href: `/procurement/purchase-requests/${pr.id}`,
         domain: "purchaseRequest" as const,
         rawStatus: pr.status,
+        approvalInstanceId: pr.approvalInstanceId ?? null,
       }));
 
     const rfqCards: BoardCardItem[] = rfqs
@@ -313,6 +316,16 @@ export function ProcurementBoard() {
               <span className="text-caption text-muted-foreground">{t("colMeta")}</span>
               <span className="num text-ui text-foreground">{previewItem.meta}</span>
             </div>
+            {previewItem.approvalInstanceId ? (
+              <ApprovalBar
+                instanceId={previewItem.approvalInstanceId}
+                onDecided={() => {
+                  void prsQuery.refetch();
+                  void rfqsQuery.refetch();
+                  void posQuery.refetch();
+                }}
+              />
+            ) : null}
           </div>
         ) : null}
       </Drawer>

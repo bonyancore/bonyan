@@ -59,6 +59,11 @@ export function canSubmitPurchaseRequest(status: string): boolean {
   return status.toLowerCase() === "draft";
 }
 
+export function canCancelPurchaseRequest(status: string): boolean {
+  const normalized = status.toLowerCase();
+  return normalized === "draft" || normalized === "submitted" || normalized === "approved";
+}
+
 export type PurchaseRequestStatusLabelKey =
   | "statusDraft"
   | "statusSubmitted"

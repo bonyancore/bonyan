@@ -3,11 +3,13 @@
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Boxes } from "lucide-react";
+import { Boxes, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input, Select } from "@/components/ui/field";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
@@ -16,9 +18,13 @@ import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useAuth } from "@/features/auth/auth-provider";
 import { resolveErrorKey } from "@/lib/api/errors";
 import {
+  addMaterialAlias,
   approveMaterial,
+  createMaterial,
   deactivateMaterial,
+  mergeMaterial,
   reactivateMaterial,
+  updateMaterial,
   type MaterialSummary,
 } from "../api";
 import { masterDataKeys } from "../keys";
@@ -42,10 +48,89 @@ export function MaterialsView() {
   const [statusFilter, setStatusFilter] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const [createOpen, setCreateOpen] = useState(false);
+  const [categoryId, setCategoryId] = useState("");
+  const [nameAr, setNameAr] = useState("");
+  const [nameEn, setNameEn] = useState("");
+  const [baseUnitCode, setBaseUnitCode] = useState("PCS");
+
+  const [editTarget, setEditTarget] = useState<MaterialSummary | null>(null);
+  const [editNameAr, setEditNameAr] = useState("");
+  const [editNameEn, setEditNameEn] = useState("");
+
+  const [aliasTarget, setAliasTarget] = useState<MaterialSummary | null>(null);
+  const [aliasText, setAliasText] = useState("");
+
+  const [mergeTarget, setMergeTarget] = useState<MaterialSummary | null>(null);
+  const [mergeToId, setMergeToId] = useState("");
+  const [mergeReason, setMergeReason] = useState("");
+
   const query = useMaterials();
 
   const invalidate = () =>
     qc.invalidateQueries({ queryKey: masterDataKeys.materials(tenantId) });
+
+  const createMutation = useMutation({
+    mutationFn: () =>
+      createMaterial({
+        categoryId: categoryId.trim(),
+        nameAr: nameAr.trim(),
+        nameEn: nameEn.trim(),
+        baseUnitCode: baseUnitCode.trim(),
+      }),
+    onSuccess: () => {
+      setCreateOpen(false);
+      setCategoryId("");
+      setNameAr("");
+      setNameEn("");
+      invalidate();
+      push(t("createdOk"), "ok");
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (m: MaterialSummary) =>
+      updateMaterial(
+        m.id,
+        { nameAr: editNameAr.trim(), nameEn: editNameEn.trim() },
+        `"${m.rowVersion}"`,
+      ),
+    onSuccess: () => {
+      setEditTarget(null);
+      invalidate();
+      push(t("updatedOk"), "ok");
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const aliasMutation = useMutation({
+    mutationFn: (m: MaterialSummary) =>
+      addMaterialAlias(m.id, { aliasText: aliasText.trim() }),
+    onSuccess: () => {
+      setAliasTarget(null);
+      setAliasText("");
+      push(t("aliasAddedOk"), "ok");
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const mergeMutation = useMutation({
+    mutationFn: (m: MaterialSummary) =>
+      mergeMaterial(
+        m.id,
+        { targetMaterialId: mergeToId, reason: mergeReason.trim() },
+        `"${m.rowVersion}"`,
+      ),
+    onSuccess: () => {
+      setMergeTarget(null);
+      setMergeToId("");
+      setMergeReason("");
+      invalidate();
+      push(t("mergedOk"), "ok");
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
 
   const approveMutation = useMutation({
     mutationFn: ({ id, rowVersion }: { id: string; rowVersion: number }) =>
@@ -102,9 +187,19 @@ export function MaterialsView() {
 
   return (
     <>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          canManage ? (
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden />
+              {t("createMaterial")}
+            </Button>
+          ) : null
+        }
+      />
 
-      <InfoBanner tone="info">{t("unsupportedNote")}</InfoBanner>
       <div className="space-y-4">
         {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
 
@@ -170,7 +265,43 @@ export function MaterialsView() {
                         </StatusChip>
                       </td>
                       <td className="px-3 py-2 text-end">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {canManage ? (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setEditNameAr(m.nameAr);
+                                  setEditNameEn(m.nameEn);
+                                  setEditTarget(m);
+                                }}
+                              >
+                                {t("editMaterial")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setAliasText("");
+                                  setAliasTarget(m);
+                                }}
+                              >
+                                {t("addAlias")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setMergeToId("");
+                                  setMergeReason("");
+                                  setMergeTarget(m);
+                                }}
+                              >
+                                {t("merge")}
+                              </Button>
+                            </>
+                          ) : null}
                           {canApprove && m.status === "draft" ? (
                             <Button
                               size="sm"
@@ -220,6 +351,109 @@ export function MaterialsView() {
           </Card>
         )}
       </div>
+
+      <Drawer
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title={t("createMaterial")}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              {tCommon("cancel")}
+            </Button>
+            <Button
+              disabled={createMutation.isPending || !categoryId.trim() || !nameAr.trim() || !nameEn.trim() || !baseUnitCode.trim()}
+              onClick={() => createMutation.mutate()}
+            >
+              {tCommon("save")}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <Field id="mat-cat" label={t("categoryId")} required>
+            <Input id="mat-cat" dir="ltr" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} />
+          </Field>
+          <Field id="mat-name-en" label={t("nameEn")} required>
+            <Input id="mat-name-en" value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
+          </Field>
+          <Field id="mat-name-ar" label={t("nameAr")} required>
+            <Input id="mat-name-ar" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+          </Field>
+          <Field id="mat-unit" label={t("baseUnit")} required>
+            <Input id="mat-unit" dir="ltr" value={baseUnitCode} onChange={(e) => setBaseUnitCode(e.target.value)} />
+          </Field>
+        </div>
+      </Drawer>
+
+      <Drawer
+        open={Boolean(editTarget)}
+        onOpenChange={(open) => !open && setEditTarget(null)}
+        title={t("editMaterial")}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setEditTarget(null)}>
+              {tCommon("cancel")}
+            </Button>
+            <Button
+              disabled={updateMutation.isPending || !editNameAr.trim() || !editNameEn.trim()}
+              onClick={() => editTarget && updateMutation.mutate(editTarget)}
+            >
+              {tCommon("save")}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <Field id="mat-edit-en" label={t("nameEn")} required>
+            <Input id="mat-edit-en" value={editNameEn} onChange={(e) => setEditNameEn(e.target.value)} />
+          </Field>
+          <Field id="mat-edit-ar" label={t("nameAr")} required>
+            <Input id="mat-edit-ar" value={editNameAr} onChange={(e) => setEditNameAr(e.target.value)} />
+          </Field>
+        </div>
+      </Drawer>
+
+      <ConfirmDialog
+        open={Boolean(aliasTarget)}
+        onOpenChange={(open) => !open && setAliasTarget(null)}
+        title={t("addAlias")}
+        confirmLabel={tCommon("save")}
+        cancelLabel={tCommon("cancel")}
+        loading={aliasMutation.isPending}
+        disabled={!aliasText.trim()}
+        onConfirm={() => aliasTarget && aliasMutation.mutate(aliasTarget)}
+      >
+        <Field id="mat-alias" label={t("aliasText")} required>
+          <Input id="mat-alias" value={aliasText} onChange={(e) => setAliasText(e.target.value)} />
+        </Field>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(mergeTarget)}
+        onOpenChange={(open) => !open && setMergeTarget(null)}
+        title={t("merge")}
+        confirmLabel={t("merge")}
+        cancelLabel={tCommon("cancel")}
+        tone="danger"
+        loading={mergeMutation.isPending}
+        disabled={!mergeToId || !mergeReason.trim()}
+        onConfirm={() => mergeTarget && mergeMutation.mutate(mergeTarget)}
+      >
+        <div className="space-y-3">
+          <Field id="mat-merge-target" label={t("targetMaterial")} required>
+            <Select id="mat-merge-target" value={mergeToId} onChange={(e) => setMergeToId(e.target.value)}>
+              <option value="">—</option>
+              {items.filter((m) => m.id !== mergeTarget?.id).map((m) => (
+                <option key={m.id} value={m.id}>{m.code} — {locale === "ar" ? m.nameAr : m.nameEn}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="mat-merge-reason" label={t("reason")} required>
+            <Textarea id="mat-merge-reason" value={mergeReason} onChange={(e) => setMergeReason(e.target.value)} />
+          </Field>
+        </div>
+      </ConfirmDialog>
     </>
   );
 }

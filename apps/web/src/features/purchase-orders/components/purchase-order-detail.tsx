@@ -31,6 +31,7 @@ import { listPaymentBatches } from "@/features/payment-batches/api";
 
 import { canAmend, canCancel, canIssue, canReplaceAmendment, canSubmit, currentVersion, etagFor, pendingVersion } from "../model";
 import { useAcknowledgePurchaseOrder, usePurchaseOrder, useShortClosePurchaseOrder, useSubmitPurchaseOrder, useIssuePurchaseOrder, useCancelPurchaseOrder, useCreatePurchaseOrderAmendment } from "../queries";
+import { ApprovalBar } from "@/features/approvals/approval-bar";
 import { PurchaseOrderAmendmentPanel } from "./purchase-order-amendment-panel";
 import { PurchaseOrderDraftPanel } from "./purchase-order-draft-panel";
 import {
@@ -270,6 +271,10 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span role="alert">{actionErrorText}</span>
         </Card>
+      ) : null}
+
+      {order.approvalInstanceId ? (
+        <ApprovalBar instanceId={order.approvalInstanceId} onDecided={() => void query.refetch()} />
       ) : null}
 
       {order.status === "draft" && ver && canSubmitPermission ? (

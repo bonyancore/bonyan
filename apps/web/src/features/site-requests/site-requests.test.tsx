@@ -44,6 +44,7 @@ vi.mock("./queries", () => ({
   useRejectSiteRequest: () => ({ mutate: vi.fn(), isPending: false }),
   useReturnSiteRequest: () => ({ mutate: vi.fn(), isPending: false }),
   useCancelSiteRequest: () => ({ mutate: vi.fn(), isPending: false }),
+  useCompleteSiteRequest: () => ({ mutate: vi.fn(), isPending: false }),
   useCreateSiteRequest: () => ({ mutate: vi.fn(), isPending: false, resetIdempotencyKey: vi.fn() }),
 }));
 

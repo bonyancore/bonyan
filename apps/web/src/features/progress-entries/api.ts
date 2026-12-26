@@ -94,3 +94,36 @@ export async function rejectProgressEntry(
   });
   return res.data as unknown as ProgressEntry;
 }
+
+export async function bulkVerifyProgressEntries(ids: string[]): Promise<unknown> {
+  const res = await openapiRequest("/api/v1/planning/progress-entries/bulk-verify", "post", {
+    body: { ids },
+  });
+  return res.data;
+}
+
+export async function correctProgressEntry(
+  id: string,
+  body: {
+    entryDate: string | null;
+    quantityDone: number | null;
+    unitCode: string | null;
+    milestoneDone?: boolean | null;
+    reason: string;
+  },
+  ifMatch: string,
+): Promise<ProgressEntry> {
+  const res = await openapiRequest("/api/v1/planning/progress-entries/{id}/correct", "post", {
+    pathParams: { id },
+    body: {
+      entryDate: body.entryDate,
+      quantityDone: body.quantityDone,
+      unitCode: body.unitCode,
+      milestoneDone: body.milestoneDone ?? null,
+      stages: null,
+      reason: body.reason,
+    },
+    ifMatch,
+  });
+  return res.data as unknown as ProgressEntry;
+}

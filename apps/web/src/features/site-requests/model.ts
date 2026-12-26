@@ -29,6 +29,10 @@ export function canDecide(request: Pick<SiteRequest, "status">): boolean {
   return DECIDABLE_STATUSES.includes(request.status as SiteRequestStatus);
 }
 
+export function canComplete(request: Pick<SiteRequest, "status">): boolean {
+  return request.status === "confirmed";
+}
+
 /** ETag header value for the row version, matching `ETagHelper.ToETag` on the backend. */
 export function etagFor(rowVersion: number): string {
   return `"${rowVersion}"`;

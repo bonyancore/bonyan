@@ -24,6 +24,7 @@ import { Link } from "@/i18n/navigation";
 import { resolveErrorKey } from "@/lib/api/errors";
 import {
   closePunchItem,
+  completeHandoverPackage,
   listPunchItems,
   raisePunchItem,
   type PunchItemDetail,
@@ -51,6 +52,10 @@ export function CloseoutView() {
   const [phase, setPhase] = React.useState<(typeof PHASES)[number]>("pre_handover");
   const [isCritical, setIsCritical] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
+  const [handoverOpen, setHandoverOpen] = React.useState(false);
+  const [handoverType, setHandoverType] = React.useState("initial");
+  const [handoverDate, setHandoverDate] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [handoverSuccess, setHandoverSuccess] = React.useState(false);
 
   const queryKey = tenantQueryKey(tenantId, "closeout-punch-items", projectId ?? "", statusFilter);
 
@@ -103,6 +108,24 @@ export function CloseoutView() {
     onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
   });
 
+  const handoverMutation = useMutation({
+    mutationFn: () =>
+      completeHandoverPackage({
+        projectId: projectId!,
+        contractId: null,
+        handoverType,
+        handoverCompletedOn: handoverDate,
+        openCriticalCount: criticalOpenCount,
+        openCount,
+      }),
+    onSuccess: () => {
+      setHandoverOpen(false);
+      setActionError(null);
+      setHandoverSuccess(true);
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
   const items: PunchItemDetail[] = listQuery.data ?? [];
   const openCount = items.filter((i) => i.status === "open").length;
   const criticalOpenCount = items.filter((i) => i.status === "open" && i.isCritical).length;
@@ -116,15 +139,21 @@ export function CloseoutView() {
         subtitle={t("registerSubtitle")}
         actions={
           canManage && projectId ? (
-            <Button size="sm" onClick={() => setRaiseOpen(true)}>
-              <Plus className="size-4" aria-hidden />
-              {t("raisePunchItem")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => setHandoverOpen(true)}>
+                {t("completeHandover")}
+              </Button>
+              <Button size="sm" onClick={() => setRaiseOpen(true)}>
+                <Plus className="size-4" aria-hidden />
+                {t("raisePunchItem")}
+              </Button>
+            </div>
           ) : null
         }
       />
 
       {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
+      {handoverSuccess ? <InfoBanner tone="info">{t("handoverCompletedOk")}</InfoBanner> : null}
 
       {!projectId ? (
         <EmptyState title={t("noProjectTitle")} description={t("noProjectBody")} />
@@ -295,6 +324,40 @@ export function CloseoutView() {
             />
             <span>{t("critical")}</span>
           </label>
+        </div>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={handoverOpen}
+        onOpenChange={setHandoverOpen}
+        title={t("completeHandoverTitle")}
+        confirmLabel={t("completeHandover")}
+        cancelLabel={tCommon("cancel")}
+        loading={handoverMutation.isPending}
+        disabled={!handoverDate}
+        onConfirm={() => handoverMutation.mutate()}
+      >
+        <div className="space-y-3">
+          <Field id="handover-type" label={t("handoverType")}>
+            <select
+              id="handover-type"
+              value={handoverType}
+              onChange={(e) => setHandoverType(e.target.value)}
+              className="h-10 w-full rounded-md border border-input bg-card px-3 text-ui"
+            >
+              <option value="initial">initial</option>
+              <option value="final">final</option>
+              <option value="partial">partial</option>
+            </select>
+          </Field>
+          <Field id="handover-date" label={t("handoverDate")} required>
+            <Input
+              id="handover-date"
+              type="date"
+              value={handoverDate}
+              onChange={(e) => setHandoverDate(e.target.value)}
+            />
+          </Field>
         </div>
       </ConfirmDialog>
     </>

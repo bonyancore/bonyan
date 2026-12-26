@@ -97,7 +97,7 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip tone={projectStatusTone(project.status)}>{statusLabel}</StatusChip>
-            {canManage && project.status === "DRAFT" ? (
+            {canManage && project.status === "draft" ? (
               <Button
                 size="sm"
                 onClick={() => lifecycle.startSetup.mutate()}
@@ -106,7 +106,7 @@ export function ProjectDetails({ projectId }: { projectId: string }) {
                 {t("startSetup")}
               </Button>
             ) : null}
-            {canManage && !isEditing && project.status !== "CLOSED" && project.status !== "CANCELLED" ? (
+            {canManage && !isEditing && project.status !== "closed" && project.status !== "cancelled" ? (
               <Button size="sm" variant="outline" onClick={startEdit}>
                 {t("edit")}
               </Button>

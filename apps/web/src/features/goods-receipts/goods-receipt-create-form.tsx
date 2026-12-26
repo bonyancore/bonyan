@@ -52,7 +52,7 @@ export function GoodsReceiptCreateForm({ onDone }: { onDone: () => void }) {
     staleTime: 30 * 1000,
   });
 
-  const issuedPos = (poList?.data?.items ?? []).filter((p) => p.status === "Issued" || p.status === "Approved");
+  const issuedPos = (poList?.data?.items ?? []).filter((p) => p.status === "issued" || p.status === "approved" || p.status === "acknowledged" || p.status === "partly_received");
 
   const currentVersion = poDetail?.data?.versions?.find((v) => v.versionNo === poDetail.data?.currentVersionNo);
 

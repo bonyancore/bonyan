@@ -4,12 +4,15 @@ import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { ApprovalBar } from "@/features/approvals/approval-bar";
 import { RecordHeader } from "@/components/shell/record-header";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Field, Textarea } from "@/components/ui/field";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useToast } from "@/components/ui/toast";
 import { PERMISSIONS } from "@/features/authorization";
@@ -23,7 +26,9 @@ import { useProjectZones } from "@/features/zones/queries";
 import { resolveErrorKey } from "@/lib/api/errors";
 import { formatCurrency, formatDateValue } from "@/lib/format";
 import { uploadPlatformFile, getFileDownloadUrl } from "@/lib/api/files";
-import { canSubmitPurchaseRequest,
+import {
+  canCancelPurchaseRequest,
+  canSubmitPurchaseRequest,
   hasAnyUnpricedLine,
   purchaseRequestLineTotal,
   purchaseRequestStatusLabelKey,
@@ -33,7 +38,7 @@ import { listPurchaseOrders } from "@/features/purchase-orders/api";
 import { getSiteRequest } from "@/features/site-requests/api";
 import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
 import { rfqStatusLabelKey, rfqStatusTone } from "@/features/rfqs/model";
-import { usePurchaseRequest, useSubmitPurchaseRequest } from "../queries";
+import { useCancelPurchaseRequest, usePurchaseRequest, useSubmitPurchaseRequest } from "../queries";
 
 export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
   const t = useTranslations("purchaseRequests");
@@ -47,7 +52,11 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
 
   const query = usePurchaseRequest(requestId);
   const submitMutation = useSubmitPurchaseRequest();
+  const cancelMutation = useCancelPurchaseRequest();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelReasonError, setCancelReasonError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -134,6 +143,27 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
       onSuccess: () => push(t("submittedOk"), "ok"),
       onError: (error) => setActionError(tErrors(resolveErrorKey(error))),
     });
+  };
+
+  const handleCancel = () => {
+    const trimmed = cancelReason.trim();
+    if (!trimmed) {
+      setCancelReasonError(t("reasonRequired"));
+      return;
+    }
+    setActionError(null);
+    cancelMutation.mutate(
+      { id: request.id, reason: trimmed },
+      {
+        onSuccess: () => {
+          push(t("cancelledOk"), "ok");
+          setCancelOpen(false);
+          setCancelReason("");
+          setCancelReasonError(null);
+        },
+        onError: (error) => setActionError(tErrors(resolveErrorKey(error))),
+      },
+    );
   };
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -271,6 +301,12 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
               <p className="text-ui text-foreground">{request.budgetStatus}</p>
             </div>
           ) : null}
+          {request.sourcingRoute ? (
+            <div>
+              <Overline>{t("sourcingRoute")}</Overline>
+              <Chip tone="info" marker={false}>{request.sourcingRoute}</Chip>
+            </div>
+          ) : null}
           {request.estimatedAmount !== null ? (
             <div>
               <Overline>{t("estimatedAmount")}</Overline>
@@ -317,6 +353,10 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
           ) : null}
         </div>
 
+        {request.approvalInstanceId ? (
+          <ApprovalBar instanceId={request.approvalInstanceId} onDecided={() => void query.refetch()} />
+        ) : null}
+
         <div className="flex flex-wrap gap-2 pt-1">
           {request.approvalInstanceId ? (
             <Link
@@ -345,6 +385,20 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
           {canCreate && canSubmitPurchaseRequest(request.status) ? (
             <Button size="sm" disabled={submitMutation.isPending} onClick={handleSubmit}>
               {submitMutation.isPending ? t("submitting") : t("submit")}
+            </Button>
+          ) : null}
+          {canCreate && canCancelPurchaseRequest(request.status) ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={cancelMutation.isPending}
+              onClick={() => {
+                setCancelReason("");
+                setCancelReasonError(null);
+                setCancelOpen(true);
+              }}
+            >
+              {t("cancelRequest")}
             </Button>
           ) : null}
           {canCreateRfq && (request.status === "approved" || request.status === "partly_ordered") && request.lines.length > 0 ? (
@@ -487,6 +541,35 @@ export function PurchaseRequestDetail({ requestId }: { requestId: string }) {
           </ol>
         )}
       </Card>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={(open) => {
+          setCancelOpen(open);
+          if (!open) {
+            setCancelReason("");
+            setCancelReasonError(null);
+          }
+        }}
+        title={t("cancelTitle")}
+        description={t("cancelBody")}
+        confirmLabel={t("cancelRequest")}
+        cancelLabel={tCommon("cancel")}
+        tone="danger"
+        loading={cancelMutation.isPending}
+        onConfirm={handleCancel}
+      >
+        <Field id="purchase-request-cancel-reason" label={t("reason")} required error={cancelReasonError ?? undefined}>
+          <Textarea
+            id="purchase-request-cancel-reason"
+            value={cancelReason}
+            onChange={(event) => {
+              setCancelReason(event.target.value);
+              if (event.target.value.trim()) setCancelReasonError(null);
+            }}
+          />
+        </Field>
+      </ConfirmDialog>
     </div>
   );
 }

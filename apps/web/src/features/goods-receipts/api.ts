@@ -1,4 +1,5 @@
 import { openapiRequest } from "@/lib/api/openapi";
+import type { GoodsReceiptStatus } from "./status";
 
 export interface GoodsReceiptSummary {
   id: string;
@@ -6,7 +7,7 @@ export interface GoodsReceiptSummary {
   projectId: string;
   purchaseOrderId: string;
   supplierId: string;
-  status: string;
+  status: GoodsReceiptStatus;
   receiptDate: string;
   acceptedCount?: number;
 }
@@ -52,7 +53,7 @@ export interface GoodsReceiptDetail {
   purchaseOrderId: string;
   purchaseOrderVersionId: string;
   supplierId: string;
-  status: string;
+  status: GoodsReceiptStatus;
   receiptDate: string;
   deliveryNoteNo: string | null;
   vehicleRef: string | null;

@@ -21,6 +21,7 @@ import { formatCurrency, formatDateValue, formatNumber } from "@/lib/format";
 import type { Receivable } from "../api";
 import { useMarkReceivableReceived, useReceivableHistory, useReceivables } from "../queries";
 import { CashNav } from "./cash-nav";
+import { ReceivableActionsPanel } from "./receivable-actions-panel";
 import { ReceivablesExtras } from "./receivables-extras";
 
 function receivableSourceHref(r: Receivable): string | null {
@@ -502,6 +503,14 @@ export function ReceivablesView() {
               )}
             </div>
           </Card>
+        ) : null}
+
+        {selected ? (
+          <ReceivableActionsPanel
+            receivable={selected}
+            canManage={canManage}
+            onUpdated={() => void query.refetch()}
+          />
         ) : null}
 
         <ReceivablesExtras

@@ -99,7 +99,7 @@ export function ReturnNoteForm({
   const quantityFor = (goodsReceiptLineId: string) =>
     quantities[goodsReceiptLineId] ?? initialQuantities[goodsReceiptLineId] ?? 0;
 
-  const postedReceipts = (receiptsQuery.data?.items ?? []).filter((r) => r.status === "Posted");
+  const postedReceipts = (receiptsQuery.data?.items ?? []).filter((r) => r.status === "posted");
 
   const selectedLines = rows
     .map((row) => ({ ...row, quantity: quantityFor(row.goodsReceiptLineId) }))

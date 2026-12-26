@@ -82,3 +82,16 @@ export async function returnDailyReport(
   });
   return res.data as unknown as DailyReport;
 }
+
+export async function reopenDailyReport(
+  id: string,
+  note: string | null,
+  ifMatch: string,
+): Promise<DailyReport> {
+  const res = await openapiRequest("/api/v1/planning/daily-reports/{id}/reopen", "post", {
+    pathParams: { id },
+    body: { note },
+    ifMatch,
+  });
+  return res.data as unknown as DailyReport;
+}

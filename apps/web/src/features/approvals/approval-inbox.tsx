@@ -2,19 +2,20 @@
 
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@/i18n/navigation";
 import { Card } from "@/components/ui/card";
-
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Select } from "@/components/ui/field";
+import { Field, Select, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { tenantQueryKey } from "@/features/tenancy";
 import { resolveErrorKey } from "@/lib/api/errors";
-import { listApprovalInbox } from "./api";
+import { approveApprovalInstance, listApprovalInbox, rejectApprovalInstance } from "./api";
 import type { ApprovalInboxItem } from "./api";
 import { sourceHrefForApproval } from "./approvals-queue";
 
@@ -28,7 +29,35 @@ export function ApprovalInbox() {
   const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
   const numerals = useAuthStore((s) => s.user?.numerals ?? null);
   const canView = useCan(PERMISSIONS.APPROVAL_DECIDE);
+  const { push } = useToast();
   const [recordTypeFilter, setRecordTypeFilter] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<ApprovalInboxItem | null>(null);
+  const [rejectComment, setRejectComment] = useState("");
+
+  const approveMutation = useMutation({
+    mutationFn: (row: ApprovalInboxItem) =>
+      approveApprovalInstance(row.instanceId, row.rowVersion, { comment: null }),
+    onSuccess: () => {
+      setActionError(null);
+      push(t("approve"), "ok");
+      void refetch();
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: (row: ApprovalInboxItem) =>
+      rejectApprovalInstance(row.instanceId, row.rowVersion, { comment: rejectComment.trim() }),
+    onSuccess: () => {
+      setRejectTarget(null);
+      setRejectComment("");
+      setActionError(null);
+      push(t("reject"), "ok");
+      void refetch();
+    },
+    onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+  });
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: tenantQueryKey(tenantId, "approval-inbox"),
@@ -87,6 +116,7 @@ export function ApprovalInbox() {
           </Select>
         ) : null}
       </div>
+      {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }).map((_, idx) => (
@@ -125,7 +155,24 @@ export function ApprovalInbox() {
                   {t("waitingHours", { hours: Math.round(waitingHours(row.requestedAt)) })}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-3">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  disabled={approveMutation.isPending}
+                  onClick={() => approveMutation.mutate(row)}
+                >
+                  {t("approve")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setRejectComment("");
+                    setRejectTarget(row);
+                  }}
+                >
+                  {t("reject")}
+                </Button>
                 {sourceHrefForApproval(row.recordType, row.recordId) ? (
                   <Link
                     href={sourceHrefForApproval(row.recordType, row.recordId)!}
@@ -145,6 +192,26 @@ export function ApprovalInbox() {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(rejectTarget)}
+        onOpenChange={(open) => !open && setRejectTarget(null)}
+        title={t("reject")}
+        confirmLabel={t("reject")}
+        cancelLabel={tCommon("cancel")}
+        tone="danger"
+        loading={rejectMutation.isPending}
+        disabled={!rejectComment.trim()}
+        onConfirm={() => rejectTarget && rejectMutation.mutate(rejectTarget)}
+      >
+        <Field id="inbox-reject-reason" label={t("reject")} required>
+          <Textarea
+            id="inbox-reject-reason"
+            value={rejectComment}
+            onChange={(e) => setRejectComment(e.target.value)}
+          />
+        </Field>
+      </ConfirmDialog>
     </section>
   );
 }

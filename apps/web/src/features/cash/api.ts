@@ -452,3 +452,245 @@ export async function createPaymentProposal(body: {
 }): Promise<void> {
   await openapiRequest("/api/v1/cash/payment-proposals", "post", { body });
 }
+
+export interface ReceivableFollowUp {
+  id: string;
+  receivableId: string;
+  status: string | null;
+  notes: string | null;
+  nextFollowUpDate: string | null;
+  createdAt?: string;
+}
+
+export async function listReceivableFollowUps(
+  receivableId: string,
+  signal?: AbortSignal,
+): Promise<ReceivableFollowUp[]> {
+  const res = await openapiRequest("/api/v1/cash/receivables/{receivableId}/follow-ups", "get", {
+    pathParams: { receivableId },
+    signal,
+  });
+  const raw = res.data as unknown as ReceivableFollowUp[] | { items?: ReceivableFollowUp[] } | undefined;
+  return Array.isArray(raw) ? raw : (raw?.items ?? []);
+}
+
+export async function createReceivableFollowUp(
+  receivableId: string,
+  body: { status?: string | null; notes?: string | null; nextFollowUpDate?: string | null },
+): Promise<ReceivableFollowUp> {
+  const res = await openapiRequest("/api/v1/cash/receivables/{receivableId}/follow-ups", "post", {
+    pathParams: { receivableId },
+    body,
+  });
+  return res.data as unknown as ReceivableFollowUp;
+}
+
+export async function createReceivableDateOverride(
+  receivableId: string,
+  body: { newExpectedDate: string; reason: string },
+): Promise<unknown> {
+  const res = await openapiRequest("/api/v1/cash/receivables/{receivableId}/date-overrides", "post", {
+    pathParams: { receivableId },
+    body,
+  });
+  return res.data;
+}
+
+export interface ReceivableWriteOff {
+  id: string;
+  receivableId: string;
+  amountBase: number | null;
+  reason: string;
+  status?: string;
+}
+
+export async function createReceivableWriteOff(
+  receivableId: string,
+  body: { amountBase: number | null; reason: string; context?: string | null },
+): Promise<ReceivableWriteOff> {
+  const res = await openapiRequest("/api/v1/cash/receivables/{receivableId}/write-offs", "post", {
+    pathParams: { receivableId },
+    body,
+  });
+  return res.data as unknown as ReceivableWriteOff;
+}
+
+export async function executeReceivableWriteOff(id: string): Promise<unknown> {
+  const res = await openapiRequest("/api/v1/cash/write-offs/{id}/execute", "post", {
+    pathParams: { id },
+  });
+  return res.data;
+}
+
+export interface BankAccount {
+  id: string;
+  bankName: string;
+  accountName: string;
+  currency: string;
+  branch?: string | null;
+  accountNo?: string | null;
+  iban?: string | null;
+  swift?: string | null;
+  isPrimary?: boolean;
+  isActive?: boolean;
+  rowVersion?: number;
+}
+
+export async function listBankAccounts(signal?: AbortSignal): Promise<BankAccount[]> {
+  const res = await openapiRequest("/api/v1/cash/bank-accounts", "get", { signal });
+  const raw = res.data as unknown as BankAccount[] | { items?: BankAccount[] } | undefined;
+  return Array.isArray(raw) ? raw : (raw?.items ?? []);
+}
+
+export async function createBankAccount(body: {
+  bankName: string;
+  accountName: string;
+  currency: string;
+  branch?: string | null;
+  accountNo?: string | null;
+  iban?: string | null;
+  swift?: string | null;
+  isPrimary?: boolean;
+}): Promise<BankAccount> {
+  const res = await openapiRequest("/api/v1/cash/bank-accounts", "post", {
+    body: {
+      ...body,
+      isPrimary: body.isPrimary ?? false,
+    },
+  });
+  return res.data as unknown as BankAccount;
+}
+
+export async function deactivateBankAccount(id: string): Promise<void> {
+  await openapiRequest("/api/v1/cash/bank-accounts/{id}/deactivate", "post", {
+    pathParams: { id },
+  });
+}
+
+export interface BankStatementLine {
+  id: string;
+  transactionDate?: string;
+  description?: string | null;
+  amount?: number;
+  reference?: string | null;
+  matched?: boolean;
+  payableId?: string | null;
+  receivableId?: string | null;
+}
+
+export interface BankStatement {
+  id: string;
+  bankAccountId: string;
+  statementDate: string;
+  openingBalance: number;
+  closingBalance: number;
+  statementReference?: string | null;
+  fileName?: string | null;
+  status?: string;
+  lines?: BankStatementLine[] | null;
+}
+
+export async function listBankStatements(
+  bankAccountId?: string,
+  signal?: AbortSignal,
+): Promise<BankStatement[]> {
+  const res = await openapiRequest("/api/v1/cash/bank-statements", "get", {
+    query: bankAccountId ? ({ bankAccountId } as never) : undefined,
+    signal,
+  });
+  const raw = res.data as unknown as BankStatement[] | { items?: BankStatement[] } | undefined;
+  return Array.isArray(raw) ? raw : (raw?.items ?? []);
+}
+
+export async function getBankStatement(id: string, signal?: AbortSignal): Promise<BankStatement> {
+  const res = await openapiRequest("/api/v1/cash/bank-statements/{id}", "get", {
+    pathParams: { id },
+    signal,
+  });
+  return res.data as unknown as BankStatement;
+}
+
+export async function importBankStatement(body: {
+  bankAccountId: string;
+  statementDate: string;
+  openingBalance: number;
+  closingBalance: number;
+  csvContent: string;
+  statementReference?: string | null;
+  fileName?: string | null;
+}): Promise<BankStatement> {
+  const res = await openapiRequest("/api/v1/cash/bank-statements/import", "post", {
+    body,
+  });
+  return res.data as unknown as BankStatement;
+}
+
+export async function autoMatchBankStatement(id: string): Promise<unknown> {
+  const res = await openapiRequest("/api/v1/cash/bank-statements/{id}/auto-match", "post", {
+    pathParams: { id },
+  });
+  return res.data;
+}
+
+export async function manualMatchBankStatementLine(
+  id: string,
+  lineId: string,
+  body: { payableId?: string | null; receivableId?: string | null },
+): Promise<unknown> {
+  const res = await openapiRequest("/api/v1/cash/bank-statements/{id}/lines/{lineId}/match", "post", {
+    pathParams: { id, lineId },
+    body,
+  });
+  return res.data;
+}
+
+export interface PayrollPlan {
+  id: string;
+  category: string;
+  label: string;
+  payDate: string;
+  amount: number;
+  currency: string;
+  projectId?: string | null;
+  headcount?: number | null;
+  notes?: string | null;
+  status: string;
+}
+
+export async function listPayrollPlans(
+  projectId?: string,
+  signal?: AbortSignal,
+): Promise<PayrollPlan[]> {
+  const res = await openapiRequest("/api/v1/cash/payroll-plans", "get", {
+    query: projectId ? ({ projectId } as never) : undefined,
+    signal,
+  });
+  const raw = res.data as unknown as PayrollPlan[] | { items?: PayrollPlan[] } | undefined;
+  return Array.isArray(raw) ? raw : (raw?.items ?? []);
+}
+
+export async function createPayrollPlan(body: {
+  category: string;
+  label: string;
+  payDate: string;
+  amount: number;
+  currency: string;
+  projectId?: string | null;
+  headcount?: number | null;
+  notes?: string | null;
+}): Promise<PayrollPlan> {
+  const res = await openapiRequest("/api/v1/cash/payroll-plans", "post", { body });
+  return res.data as unknown as PayrollPlan;
+}
+
+export async function approvePayrollPlan(id: string): Promise<void> {
+  await openapiRequest("/api/v1/cash/payroll-plans/{id}/approve", "post", { pathParams: { id } });
+}
+
+export async function markPayrollPlanPaid(id: string): Promise<void> {
+  await openapiRequest("/api/v1/cash/payroll-plans/{id}/mark-paid", "post", { pathParams: { id } });
+}
+
+export async function cancelPayrollPlan(id: string): Promise<void> {
+  await openapiRequest("/api/v1/cash/payroll-plans/{id}/cancel", "post", { pathParams: { id } });
+}

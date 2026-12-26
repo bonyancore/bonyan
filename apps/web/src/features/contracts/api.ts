@@ -1339,3 +1339,150 @@ export async function commitBoqImport(
     { pathParams: { contractId, batchId } },
   );
 }
+
+export async function updateContractHeader(
+  id: string,
+  body: { title: string; externalRef?: string | null },
+  ifMatch?: string,
+): Promise<ContractDetail> {
+  const res = await openapiRequest("/api/v1/contracts/{id}", "patch", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as ContractDetail;
+}
+
+export async function startContractAmendment(
+  id: string,
+  body: { changeReason: string; fromVersionId?: string | null },
+): Promise<ContractVersion> {
+  const res = await openapiRequest("/api/v1/contracts/{id}/versions", "post", {
+    pathParams: { id },
+    body,
+  });
+  return res.data as unknown as ContractVersion;
+}
+
+export interface UpdateContractVersionInput {
+  contractValue: number;
+  startDate: string;
+  completionDate: string;
+  defectsLiabilityMonths: number;
+  paymentTermsDays: number;
+  applicationCycleDay: number | null;
+  advancePct: number;
+  advanceRecoveryPct: number;
+  retentionPct: number;
+  retentionCapPct: number | null;
+  vatTaxCodeId: string;
+  vatRatePct: number;
+  certificateRoundingScale: number;
+  latePenaltyPctPerWeek: number | null;
+  latePenaltyCapPct: number | null;
+  voCumulativeAlertPct: number;
+  termsJson?: string | null;
+}
+
+export async function updateContractVersion(
+  id: string,
+  versionId: string,
+  body: UpdateContractVersionInput,
+  ifMatch?: string,
+): Promise<ContractVersion> {
+  const res = await openapiRequest("/api/v1/contracts/{id}/versions/{versionId}", "put", {
+    pathParams: { id, versionId },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as ContractVersion;
+}
+
+export async function signContractAmendment(
+  id: string,
+  versionId: string,
+  body: { signedDate: string; boqMismatchAcknowledged?: boolean; boqMismatchReason?: string | null },
+): Promise<ContractDetail> {
+  const res = await openapiRequest("/api/v1/contracts/{id}/versions/{versionId}/sign", "post", {
+    pathParams: { id, versionId },
+    body: {
+      signedDate: body.signedDate,
+      boqMismatchAcknowledged: body.boqMismatchAcknowledged ?? false,
+      boqMismatchReason: body.boqMismatchReason ?? null,
+    },
+  });
+  return res.data as unknown as ContractDetail;
+}
+
+export async function updateGuarantee(
+  id: string,
+  body: {
+    bankPartyId?: string | null;
+    bankRef?: string | null;
+    amount?: number | null;
+    issueDate?: string | null;
+    expiryDate?: string | null;
+    reducesWithAdvance?: boolean | null;
+    fileId?: string | null;
+  },
+  ifMatch?: string,
+): Promise<GuaranteeDetail> {
+  const res = await openapiRequest("/api/v1/guarantees/{id}", "patch", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as GuaranteeDetail;
+}
+
+export async function renewGuarantee(
+  id: string,
+  body: {
+    newExpiryDate: string;
+    newAmount?: number | null;
+    newBankRef?: string | null;
+    fileId?: string | null;
+    note?: string | null;
+  },
+  ifMatch?: string,
+): Promise<GuaranteeDetail> {
+  const res = await openapiRequest("/api/v1/guarantees/{id}/renew", "post", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as GuaranteeDetail;
+}
+
+export async function releaseGuarantee(
+  id: string,
+  body: {
+    releaseDate: string;
+    fileId: string;
+    reason?: string | null;
+  },
+  ifMatch?: string,
+): Promise<GuaranteeDetail> {
+  const res = await openapiRequest("/api/v1/guarantees/{id}/release", "post", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as GuaranteeDetail;
+}
+
+export async function callGuarantee(
+  id: string,
+  body: {
+    reason: string;
+    fileId?: string | null;
+  },
+  ifMatch?: string,
+): Promise<GuaranteeDetail> {
+  const res = await openapiRequest("/api/v1/guarantees/{id}/call", "post", {
+    pathParams: { id },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as GuaranteeDetail;
+}
