@@ -98,9 +98,13 @@ public sealed class OutboxDispatcher
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
-                // Failure: calculate next attempt according to backoff schedule
+                // Unregistered event types and malformed JSON are non-transient: dead-letter immediately
+                // instead of burning 5 retry attempts.
                 var nextAttempt = message.Attempts + 1;
-                var (nextDelay, isDead) = CalculateBackoff(nextAttempt);
+                var immediateDeadLetter = exception is UnknownOutboxEventTypeException or System.Text.Json.JsonException;
+                var (nextDelay, isDead) = immediateDeadLetter
+                    ? (TimeSpan.Zero, true)
+                    : CalculateBackoff(nextAttempt);
                 var failedAt = _clock.UtcNow;
                 var nextAttemptAt = failedAt.Add(nextDelay);
                 var (category, errorClass, summary) = DeadLettering.Summarise(exception);
