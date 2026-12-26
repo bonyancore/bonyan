@@ -18,6 +18,7 @@ namespace Construction.Platform.Domain.Tests.Infrastructure.Approvals;
 /// NOSUPERUSER NOBYPASSRLS) with the <c>app.tenant_id</c> GUC. Covers any/all/n_of rules,
 /// limit_amount routing, duplicate votes, self-approval block and cross-tenant isolation.
 /// </summary>
+[Collection("PostgresApprovalTests")]
 public sealed class LivePostgreSqlMultiStepApprovalTests : IAsyncLifetime
 {
     private const string AppPassword = "app_dev_pw";

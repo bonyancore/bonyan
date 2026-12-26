@@ -15,4 +15,6 @@ public sealed record ApprovalOutcomeEvent(
 {
     public const string ApprovedEventType = "platform.approval.approved.v1";
     public const string RejectedEventType = "platform.approval.rejected.v1";
+    public const string ReturnedEventType = "platform.approval.returned.v1";
+    public const string CancelledEventType = "platform.approval.cancelled.v1";
 }

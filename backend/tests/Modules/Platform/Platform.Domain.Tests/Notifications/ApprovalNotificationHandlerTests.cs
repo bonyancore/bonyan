@@ -88,6 +88,48 @@ public sealed class ApprovalNotificationHandlerTests
     }
 
     [Fact]
+    public async Task Returned_and_cancelled_outcomes_do_not_use_decision_templates()
+    {
+        var (provider, captured, tenantContext) = Provider();
+        var handler = new ApprovalDecisionNotificationHandler(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            tenantContext,
+            NullLogger<ApprovalDecisionNotificationHandler>.Instance);
+
+        await handler.HandleAsync(DecisionEnvelope("returned"));
+        await handler.HandleAsync(DecisionEnvelope("cancelled"));
+
+        Assert.Empty(captured);
+    }
+
+    [Fact]
+    public async Task Overdue_notification_uses_reminder_and_escalation_templates()
+    {
+        var (provider, captured, tenantContext) = Provider();
+        var handler = new ApprovalOverdueNotificationHandler(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            tenantContext,
+            NullLogger<ApprovalOverdueNotificationHandler>.Instance);
+
+        await handler.HandleAsync(OverdueEnvelope("reminder"));
+        await handler.HandleAsync(OverdueEnvelope("escalation"));
+
+        Assert.Collection(
+            captured,
+            reminder =>
+            {
+                Assert.Equal("approval.reminder", reminder.TemplateCode);
+                Assert.Equal(ApproverA, Assert.Single(reminder.Recipients).UserId);
+                Assert.Equal("PO-2026-0007", reminder.Parameters["recordNumber"]);
+            },
+            escalation =>
+            {
+                Assert.Equal("approval.escalation", escalation.TemplateCode);
+                Assert.Equal(ApproverB, Assert.Single(escalation.Recipients).UserId);
+            });
+    }
+
+    [Fact]
     public async Task Decision_without_a_requester_is_skipped()
     {
         var (provider, captured, tenantContext) = Provider();
@@ -132,6 +174,14 @@ public sealed class ApprovalNotificationHandlerTests
     private static ApprovalRequestedEventV1 ApprovalRequested(params Guid[] approvers) => new(
         Instance, "PO", Guid.CreateVersion7(), "PO-2026-0007", "pending",
         1000m, "EGP", approvers, Requester);
+
+    private static EventEnvelope<ApprovalOverdueEventV1> OverdueEnvelope(string kind) => new(
+        Guid.CreateVersion7(), ApprovalOverdueEventV1.EventTypeName, DateTimeOffset.UtcNow,
+        Tenant, null, null, Guid.CreateVersion7(), null,
+        new ApprovalOverdueEventV1(
+            Instance, kind, Guid.CreateVersion7(), 1, "PO", Guid.CreateVersion7(), "PO-2026-0007",
+            1000m, "EGP", 48,
+            [kind == "reminder" ? ApproverA : ApproverB]));
 
     private sealed class RecordingSender(List<NotificationIntent> captured) : INotificationSender
     {

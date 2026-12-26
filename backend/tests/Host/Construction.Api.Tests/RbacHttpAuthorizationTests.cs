@@ -539,6 +539,24 @@ public sealed class RbacHttpAuthorizationTests : IClassFixture<WebApplicationFac
 
         public Task<Result<ApprovalPolicyDto>> CreatePolicyAsync(CreateApprovalPolicyRequest request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<Result<ApprovalInstanceDto>> ReturnAsync(Guid instanceId, string? reason, int expectedRowVersion, Guid actorId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<ApprovalInstanceDto>> ReassignAsync(Guid instanceId, Guid newApproverId, string? reason, int expectedRowVersion, Guid actorId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<ApprovalInstanceDto>> CancelAsync(Guid instanceId, string? reason, int expectedRowVersion, Guid actorId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<ApprovalDelegationDto>> CreateDelegationAsync(Guid delegatorId, CreateApprovalDelegationRequest request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<ApprovalDelegationDto>> ListDelegationsAsync(Guid actorId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ApprovalDelegationDto>>([]);
+
+        public Task<Result<ApprovalDelegationDto>> RevokeDelegationAsync(Guid delegationId, Guid actorId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class StubNotificationReader : INotificationReader

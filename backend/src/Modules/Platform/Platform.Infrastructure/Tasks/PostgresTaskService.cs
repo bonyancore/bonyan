@@ -1052,9 +1052,13 @@ public sealed class PostgresTaskService : ITaskService, ISystemTaskGateway
 
         var stepId = approvalInstanceId;
         await using (var step = Command(connection, transaction, """
-            SELECT id FROM platform.approval_steps
-            WHERE tenant_id = @tenantId AND instance_id = @instanceId
-            ORDER BY step_order ASC
+            SELECT st.id
+            FROM platform.approval_steps st
+            JOIN platform.approval_instances i
+              ON i.id = st.instance_id AND i.tenant_id = st.tenant_id
+            WHERE st.tenant_id = @tenantId AND st.instance_id = @instanceId
+              AND st.step_order = i.current_step
+            ORDER BY st.step_order ASC
             LIMIT 1;
             """))
         {

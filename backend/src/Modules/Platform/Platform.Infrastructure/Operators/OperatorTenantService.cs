@@ -15,6 +15,7 @@ using Construction.Platform.Core.Application.Operators;
 using Construction.Platform.Core.Domain.Entitlements;
 using Construction.Platform.Core.Domain.Identity;
 using Construction.Platform.Core.Domain.Tenancy;
+using Construction.Platform.Infrastructure.Approvals;
 using Construction.Platform.Infrastructure.Entitlements;
 using Construction.Platform.Infrastructure.Notifications;
 using Construction.Platform.Infrastructure.Persistence;
@@ -36,7 +37,8 @@ public sealed partial class OperatorTenantService(
     IServiceScopeFactory? scopeFactory = null,
     IEmailSender? emailSender = null,
     IOutbox? outbox = null,
-    IOptions<InvitationOptions>? invitationOptions = null)
+    IOptions<InvitationOptions>? invitationOptions = null,
+    DefaultApprovalPolicySeeder? defaultPolicySeeder = null)
     : IOperatorTenantService
 {
     public async Task<Result<CreateTenantResponse>> CreateTenantAsync(
@@ -268,6 +270,23 @@ public sealed partial class OperatorTenantService(
         else
         {
             await roleProvisioner.ProvisionTenantAsync(tenant.Id, cancellationToken).ConfigureAwait(false);
+        }
+
+        // PLT-216b: seed baseline approval policies idempotently after system roles exist.
+        if (defaultPolicySeeder is not null)
+        {
+            await defaultPolicySeeder.EnsureDefaultsAsync(tenant.Id, tenant.BaseCurrency, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else if (scopeFactory is not null)
+        {
+            await using var seedScope = scopeFactory.CreateAsyncScope();
+            var seeder = seedScope.ServiceProvider.GetService<DefaultApprovalPolicySeeder>();
+            if (seeder is not null)
+            {
+                await seeder.EnsureDefaultsAsync(tenant.Id, tenant.BaseCurrency, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
 
         // Step 3: Idempotently create initial invited tenant_admin user, role assignment, and invitation.

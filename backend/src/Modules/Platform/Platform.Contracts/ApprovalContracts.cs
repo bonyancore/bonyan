@@ -6,7 +6,9 @@ public sealed record ApprovalStepDto(
     IReadOnlyList<Guid> ApproverIds,
     decimal? LimitAmount,
     string RuleMode = "any",
-    int? NOf = null);
+    int? NOf = null,
+    int? TimeoutHours = null,
+    IReadOnlyList<Guid>? EscalationApproverIds = null);
 
 public sealed record ApprovalPolicyDto(
     Guid Id,
@@ -29,7 +31,9 @@ public sealed record CreateApprovalStepRequest(
     IReadOnlyList<Guid> ApproverIds,
     decimal? LimitAmount,
     string RuleMode = "any",
-    int? NOf = null);
+    int? NOf = null,
+    int? TimeoutHours = null,
+    IReadOnlyList<Guid>? EscalationApproverIds = null);
 
 public sealed record CreateApprovalPolicyRequest(
     string Code,
@@ -92,9 +96,42 @@ public sealed record ApprovalSimulationRequest(
     string? Trade,
     DateOnly? OnDate);
 
+public sealed record ApprovalSimulationStepDto(
+    int Order,
+    string RuleMode,
+    int? NOf,
+    decimal? LimitAmount,
+    string ApproverSource,
+    IReadOnlyList<Guid> ApproverIds,
+    IReadOnlyList<Guid> DelegateIds,
+    int? TimeoutHours = null);
+
 public sealed record ApprovalSimulationResponse(
     string? PolicyCode,
     int? PolicyVersion,
     decimal? Amount,
     IReadOnlyList<Guid> ApproverIds,
-    string? Message);
+    string? Message,
+    IReadOnlyList<ApprovalSimulationStepDto>? Steps = null);
+
+public sealed record ApprovalDelegationDto(
+    Guid Id,
+    Guid DelegatorId,
+    Guid DelegateId,
+    DateTimeOffset StartsAt,
+    DateTimeOffset? EndsAt,
+    string? Scope,
+    bool IsActive,
+    DateTimeOffset? RevokedAt,
+    Guid? RevokedBy,
+    DateTimeOffset CreatedAt);
+
+public sealed record CreateApprovalDelegationRequest(
+    Guid DelegateId,
+    DateTimeOffset StartsAt,
+    DateTimeOffset? EndsAt = null,
+    string? Scope = null);
+
+public sealed record ApprovalActionReasonRequest(string? Reason);
+
+public sealed record ApprovalReassignRequest(Guid ApproverId, string? Reason);

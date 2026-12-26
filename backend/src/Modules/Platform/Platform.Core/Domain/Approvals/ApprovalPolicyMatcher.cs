@@ -8,7 +8,9 @@ public sealed record ApprovalStepSpec(
     IReadOnlyList<Guid> ApproverIds,
     decimal? LimitAmount,
     string RuleMode = ApprovalRuleModes.Any,
-    int? NOf = null);
+    int? NOf = null,
+    int? TimeoutHours = null,
+    IReadOnlyList<Guid>? EscalationApproverIds = null);
 
 /// <summary>Policy candidate as stored; the matcher is pure and independent of persistence.</summary>
 public sealed record ApprovalPolicyCandidate(

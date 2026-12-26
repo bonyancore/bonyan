@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ApprovalCancelledV1",
+  "description": "Emitted when an open approval instance is cancelled.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "recordType": {
+      "type": "string"
+    },
+    "recordId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string",
+      "const": "cancelled"
+    },
+    "amount": {
+      "type": "number"
+    },
+    "currency": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 3
+    },
+    "comment": {
+      "type": ["string", "null"]
+    },
+    "recordNumber": {
+      "type": ["string", "null"]
+    },
+    "requesterId": {
+      "type": ["string", "null"],
+      "format": "uuid"
+    }
+  },
+  "required": ["id", "recordType", "recordId", "status", "amount", "currency"],
+  "additionalProperties": false
+}
