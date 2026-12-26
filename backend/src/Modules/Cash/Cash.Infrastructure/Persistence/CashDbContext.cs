@@ -12,6 +12,11 @@ public sealed class CashDbContext(DbContextOptions<CashDbContext> options, ITena
 
     public DbSet<Receivable> Receivables => Set<Receivable>();
     public DbSet<ReceivableReceipt> ReceivableReceipts => Set<ReceivableReceipt>();
+    public DbSet<ReceivableDateOverride> ReceivableDateOverrides => Set<ReceivableDateOverride>();
+    public DbSet<ReceivableFollowUp> ReceivableFollowUps => Set<ReceivableFollowUp>();
+    public DbSet<ReceivableWriteOff> ReceivableWriteOffs => Set<ReceivableWriteOff>();
+    public DbSet<BankStatement> BankStatements => Set<BankStatement>();
+    public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
     public DbSet<Payable> Payables => Set<Payable>();
     public DbSet<ForecastSetting> ForecastSettings => Set<ForecastSetting>();
     public DbSet<ForecastDirtyState> ForecastDirtyStates => Set<ForecastDirtyState>();

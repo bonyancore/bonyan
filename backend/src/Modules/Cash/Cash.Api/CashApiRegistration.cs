@@ -30,6 +30,8 @@ public static class CashApiRegistration
         endpoints.MapPlannedCashItemEndpoints();
         endpoints.MapAgingEndpoints();
         endpoints.MapPaymentProposalEndpoints();
+        endpoints.MapReceivableDeltaEndpoints();
+        endpoints.MapBankStatementEndpoints();
         return endpoints;
     }
 

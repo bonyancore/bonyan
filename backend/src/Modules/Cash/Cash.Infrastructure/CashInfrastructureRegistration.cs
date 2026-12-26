@@ -26,6 +26,7 @@ public static class CashInfrastructureRegistration
         ArgumentNullException.ThrowIfNull(config);
 
         services.AddPersistenceInfrastructure();
+        services.TryAddSingleton(TimeProvider.System);
 
         services.AddDbContext<CashDbContext>((sp, o) => o
             .UseNpgsql(
@@ -50,6 +51,8 @@ public static class CashInfrastructureRegistration
         services.AddScoped<ICashForecastProjectDirectory, CashForecastProjectDirectory>();
         services.AddScoped<IForecastSettingsRepository, ForecastSettingsRepository>();
         services.AddScoped<ICashForecastService, CashForecastService>();
+        services.AddScoped<IReceivableDeltaService, ReceivableDeltaService>();
+        services.AddScoped<IBankStatementService, BankStatementService>();
         services.AddScoped<Construction.Cash.Contracts.ICashPortfolioQuery, Portfolio.CashPortfolioQuery>();
         services.AddScoped<
             Construction.Contracts.Contracts.IRetentionReleaseReceivableQuery,
@@ -95,6 +98,10 @@ public static class CashInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ReturnNoteCancelledV1>,
             ReturnNoteCancelledCashConsumer>());
+        // CSH-207: approval outcomes are the only path that applies a receivable write-off.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Platform.Contracts.ApprovalOutcomeEvent>,
+            CashApprovalOutcomeConsumer>());
 
         // CSH-202: outbound — register cash event types with the shared outbox dispatcher
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
