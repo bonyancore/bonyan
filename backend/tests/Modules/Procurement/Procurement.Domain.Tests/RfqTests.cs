@@ -151,10 +151,44 @@ public sealed class RfqTests
         Guid quoteId,
         Guid rfqLineId,
         int revisionNo = 1,
-        Guid? supersedesId = null) => Quote.Capture(
+        Guid? supersedesId = null,
+        decimal quantity = 100m) => Quote.Capture(
         quoteId, tenantId, "Q-001", rfqId, supplierId, null, QuoteChannel.Email, "EGP", 1m,
         DateOnly.FromDateTime(Now.UtcDateTime), DateOnly.FromDateTime(Now.UtcDateTime.AddDays(5)),
         30, 0m, 0m, 0m, 0m, 0m, false, null, null,
-        [new QuoteLineInput(rfqLineId, 100m, 100m, 0m, 14m, QuoteSpecMatch.Match, 2)],
+        [new QuoteLineInput(rfqLineId, quantity, 100m, 0m, 14m, QuoteSpecMatch.Match, 2)],
         revisionNo, supersedesId);
+
+    [Fact]
+    public void AddQuote_WithQuantityAboveRfqLine_IsRejectedWithoutAddingQuote()
+    {
+        var supplierId = Guid.NewGuid();
+        var rfq = CreateRfq(withLine: true);
+        rfq.AddInvitation(supplierId, "email");
+        rfq.Send(Guid.NewGuid(), Now);
+        var quote = CreateQuote(rfq.TenantId, rfq.Id, supplierId, Guid.NewGuid(), rfq.Lines[0].Id, quantity: 101m);
+
+        var error = Assert.Throws<DomainRuleViolation>(() =>
+            rfq.AddQuote(quote, rfq.DeadlineAt, mayCaptureLate: false));
+
+        Assert.Equal("procurement.quote_line_exceeds_rfq", error.Code);
+        Assert.Empty(rfq.Quotes);
+        Assert.Equal(RfqInvitationStatus.Invited, rfq.Invitations.Single().Status);
+    }
+
+    [Fact]
+    public void AddQuote_WithUnknownRfqLine_IsRejected()
+    {
+        var supplierId = Guid.NewGuid();
+        var rfq = CreateRfq(withLine: true);
+        rfq.AddInvitation(supplierId, "email");
+        rfq.Send(Guid.NewGuid(), Now);
+        var quote = CreateQuote(rfq.TenantId, rfq.Id, supplierId, Guid.NewGuid(), Guid.NewGuid());
+
+        var error = Assert.Throws<DomainRuleViolation>(() =>
+            rfq.AddQuote(quote, rfq.DeadlineAt, mayCaptureLate: false));
+
+        Assert.Equal("procurement.quote_line_rfq_mismatch", error.Code);
+        Assert.Empty(rfq.Quotes);
+    }
 }
