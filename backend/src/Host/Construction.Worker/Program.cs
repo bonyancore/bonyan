@@ -1,8 +1,22 @@
 using Construction.Platform.Infrastructure.Audit;
 using Construction.Platform.Infrastructure.Entitlements;
 using Construction.Worker;
+using Construction.Worker.Observability;
 
 var builder = Host.CreateApplicationBuilder(args);
+
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(options =>
+    {
+        options.IncludeScopes = true;
+        options.UseUtcTimestamp = true;
+        options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+    });
+}
+
+builder.Services.AddWorkerObservability(builder.Configuration);
 
 var backfillParse = AuditBackfillCli.ParseArgs(args);
 if (backfillParse.IsBackfillCommand)

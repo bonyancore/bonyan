@@ -125,6 +125,8 @@ public sealed class EndpointCoverageGuardTests
         var allowedGlobalOrPublicRoutes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "/health",
+            "/health/live",
+            "/health/ready",
             "/openapi/{documentname}.json",
             "/api/v1/platform/plans"
         };

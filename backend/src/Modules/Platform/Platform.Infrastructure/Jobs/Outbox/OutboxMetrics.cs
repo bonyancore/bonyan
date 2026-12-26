@@ -6,5 +6,6 @@ namespace Construction.Platform.Infrastructure.Jobs.Outbox;
 public sealed record OutboxMetrics(
     double LagSeconds,
     long PendingCount,
-    long TotalAttempts
+    long TotalAttempts,
+    long DeadCount = 0
 );
