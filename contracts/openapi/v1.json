@@ -13417,6 +13417,470 @@
         "x-permission": "cash.payment_proposal.manage"
       }
     },
+    "/api/v1/cash/receivables/{receivableId}/date-overrides": {
+      "get": {
+        "tags": [
+          "Cash Receivable Delta"
+        ],
+        "summary": "List expected-date override history for a receivable",
+        "operationId": "ListReceivableDateOverrides",
+        "parameters": [
+          {
+            "name": "receivableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.receivable.view"
+      },
+      "post": {
+        "tags": [
+          "Cash Receivable Delta"
+        ],
+        "summary": "Override the expected date of a receivable and keep an audit history entry",
+        "operationId": "CreateReceivableDateOverride",
+        "parameters": [
+          {
+            "name": "receivableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReceivableDateOverrideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.receivable.manage"
+      }
+    },
+    "/api/v1/cash/receivables/{receivableId}/follow-ups": {
+      "get": {
+        "tags": [
+          "Cash Receivable Delta"
+        ],
+        "summary": "List collection follow-up log entries for a receivable",
+        "operationId": "ListReceivableFollowUps",
+        "parameters": [
+          {
+            "name": "receivableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.receivable.view"
+      },
+      "post": {
+        "tags": [
+          "Cash Receivable Delta"
+        ],
+        "summary": "Record a collection follow-up with status and next follow-up date",
+        "operationId": "CreateReceivableFollowUp",
+        "parameters": [
+          {
+            "name": "receivableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReceivableFollowUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.receivable.manage"
+      }
+    },
+    "/api/v1/cash/receivables/{receivableId}/follow-ups/{followUpId}": {
+      "patch": {
+        "tags": [
+          "Cash Receivable Delta"
+        ],
+        "summary": "Update a collection follow-up status, notes or next follow-up date",
+        "operationId": "UpdateReceivableFollowUp",
+        "parameters": [
+          {
+            "name": "receivableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "followUpId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateReceivableFollowUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.receivable.manage"
+      },
+      "delete": {
+        "tags": [
+          "Cash Receivable Delta"
+        ],
+        "summary": "Delete a collection follow-up log entry",
+        "operationId": "DeleteReceivableFollowUp",
+        "parameters": [
+          {
+            "name": "receivableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "followUpId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.receivable.manage"
+      }
+    },
+    "/api/v1/cash/receivables/{receivableId}/write-offs": {
+      "get": {
+        "tags": [
+          "Cash Receivable Delta"
+        ],
+        "summary": "List write-off requests for a receivable",
+        "operationId": "ListReceivableWriteOffs",
+        "parameters": [
+          {
+            "name": "receivableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.receivable.view"
+      },
+      "post": {
+        "tags": [
+          "Cash Receivable Delta"
+        ],
+        "summary": "Submit a receivable write-off request to the shared approval workflow",
+        "operationId": "CreateReceivableWriteOff",
+        "parameters": [
+          {
+            "name": "receivableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReceivableWriteOffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.receivable.manage"
+      }
+    },
+    "/api/v1/cash/write-offs/{id}/execute": {
+      "post": {
+        "tags": [
+          "Cash Receivable Delta"
+        ],
+        "summary": "Execute an approved write-off request (unapproved requests are rejected)",
+        "operationId": "ExecuteReceivableWriteOff",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.receivable.manage"
+      }
+    },
+    "/api/v1/cash/bank-statements": {
+      "get": {
+        "tags": [
+          "Cash Bank Statements"
+        ],
+        "summary": "List imported bank statements with reconciliation variance",
+        "operationId": "ListCashBankStatements",
+        "parameters": [
+          {
+            "name": "bankAccountId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.bank_account.view"
+      }
+    },
+    "/api/v1/cash/bank-statements/{id}": {
+      "get": {
+        "tags": [
+          "Cash Bank Statements"
+        ],
+        "summary": "Get an imported bank statement, its lines and closing-balance variance",
+        "operationId": "GetCashBankStatement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.bank_account.view"
+      }
+    },
+    "/api/v1/cash/bank-statements/import": {
+      "post": {
+        "tags": [
+          "Cash Bank Statements"
+        ],
+        "summary": "Import a bank statement CSV and auto-match executed payables/receivables",
+        "operationId": "ImportCashBankStatement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBankStatementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.bank_account.manage"
+      }
+    },
+    "/api/v1/cash/bank-statements/{id}/auto-match": {
+      "post": {
+        "tags": [
+          "Cash Bank Statements"
+        ],
+        "summary": "Re-run automatic matching of unmatched statement lines",
+        "operationId": "AutoMatchCashBankStatement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.bank_account.manage"
+      }
+    },
+    "/api/v1/cash/bank-statements/{id}/lines/{lineId}/match": {
+      "post": {
+        "tags": [
+          "Cash Bank Statements"
+        ],
+        "summary": "Manually match an unmatched statement line to one executed payable or receivable",
+        "operationId": "ManualMatchCashBankStatementLine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualMatchBankStatementLineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.bank_account.manage"
+      }
+    },
+    "/api/v1/cash/bank-statements/{id}/export": {
+      "get": {
+        "tags": [
+          "Cash Bank Statements"
+        ],
+        "summary": "Export a bank statement as CSV or PDF",
+        "operationId": "ExportCashBankStatement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cash.bank_account.view"
+      }
+    },
     "/api/v1/planning/projects/{projectId}/schedule": {
       "get": {
         "tags": [
@@ -22738,6 +23202,46 @@
           }
         }
       },
+      "CreateReceivableDateOverrideRequest": {
+        "required": [
+          "newExpectedDate",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "newExpectedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateReceivableFollowUpRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextFollowUpDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "CreateReceivableRequest": {
         "required": [
           "projectId",
@@ -22806,6 +23310,33 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "CreateReceivableWriteOffRequest": {
+        "required": [
+          "amountBase",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "amountBase": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "context": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -24863,6 +25394,57 @@
         "type": "string",
         "format": "binary"
       },
+      "ImportBankStatementRequest": {
+        "required": [
+          "bankAccountId",
+          "statementDate",
+          "openingBalance",
+          "closingBalance",
+          "csvContent"
+        ],
+        "type": "object",
+        "properties": {
+          "bankAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "statementDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "openingBalance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "closingBalance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "csvContent": {
+            "type": "string"
+          },
+          "statementReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ImportScheduleRequest": {
         "required": [
           "csv"
@@ -25125,6 +25707,25 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ManualMatchBankStatementLineRequest": {
+        "type": "object",
+        "properties": {
+          "payableId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "receivableId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -30206,6 +30807,34 @@
           }
         }
       },
+      "UpdateReceivableFollowUpRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextFollowUpDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "clearNextFollowUpDate": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "UpdateReturnNoteRequest": {
         "required": [
           "returnDate",
@@ -31029,6 +31658,12 @@
     },
     {
       "name": "Cash Payment Proposals"
+    },
+    {
+      "name": "Cash Receivable Delta"
+    },
+    {
+      "name": "Cash Bank Statements"
     },
     {
       "name": "Planning Schedules"

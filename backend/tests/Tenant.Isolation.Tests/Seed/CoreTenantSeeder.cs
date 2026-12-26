@@ -266,12 +266,13 @@ public static class CoreTenantSeeder
                 INSERT INTO core.tax_codes
                     (id, tenant_id, code, name_ar, name_en, tax_type, applies_to, is_recoverable, is_default, is_active, created_at, created_by, updated_at, updated_by)
                 VALUES
-                    (@tid0, @tid, 'VAT14', 'ضريبة القيمة المضافة', 'VAT 14%', 'vat', 'both', true, false, true, now(), @actor, now(), @actor);
+                    (@tid0, @tid, 'VAT14', 'ضريبة القيمة المضافة', 'VAT 14%', 'vat', 'both', true, false, true, now(), @actor, now(), @actor)
+                ON CONFLICT DO NOTHING;
 
                 INSERT INTO core.tax_code_rates
                     (id, tenant_id, tax_code_id, rate_percent, effective_from, effective_to, created_at, created_by, updated_at, updated_by)
-                VALUES
-                    (@rateId, @tid, @tid0, 14, DATE '2026-01-01', NULL, now(), @actor, now(), @actor);
+                SELECT @rateId, @tid, @tid0, 14, DATE '2026-01-01', NULL, now(), @actor, now(), @actor
+                WHERE EXISTS (SELECT 1 FROM core.tax_codes WHERE id = @tid0);
 
                 INSERT INTO core.exchange_rates
                     (id, tenant_id, from_currency, to_currency, rate_type, rate, rate_date, valid_to_date, source_kind, reference, project_id, created_at, created_by, updated_at, updated_by)

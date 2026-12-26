@@ -119,6 +119,172 @@ namespace Construction.Cash.Infrastructure.Persistence.Migrations
                     b.ToTable("bank_accounts", "cash");
                 });
 
+            modelBuilder.Entity("Construction.Cash.Core.Domain.BankStatement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_account_id");
+
+                    b.Property<decimal>("ClosingBalance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("closing_balance");
+
+                    b.Property<decimal>("ComputedClosingBalance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("computed_closing_balance");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("file_name");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("imported_at");
+
+                    b.Property<Guid>("ImportedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("imported_by");
+
+                    b.Property<bool>("IsReconciled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_reconciled");
+
+                    b.Property<int>("LineCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_count");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("net_amount");
+
+                    b.Property<decimal>("OpeningBalance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("opening_balance");
+
+                    b.Property<DateOnly>("StatementDate")
+                        .HasColumnType("date")
+                        .HasColumnName("statement_date");
+
+                    b.Property<string>("StatementReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("statement_reference");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("Variance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("variance");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_statements");
+
+                    b.HasIndex("TenantId", "StatementReference")
+                        .HasDatabaseName("ix_bank_statements_tenant_reference");
+
+                    b.HasIndex("TenantId", "BankAccountId", "StatementDate")
+                        .HasDatabaseName("ix_bank_statements_tenant_account_date");
+
+                    b.ToTable("bank_statements", "cash");
+                });
+
+            modelBuilder.Entity("Construction.Cash.Core.Domain.BankStatementLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_number");
+
+                    b.Property<string>("MatchType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("match_type");
+
+                    b.Property<DateTimeOffset?>("MatchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("matched_at");
+
+                    b.Property<Guid?>("MatchedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("matched_by");
+
+                    b.Property<Guid?>("MatchedPayableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("matched_payable_id");
+
+                    b.Property<Guid?>("MatchedReceivableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("matched_receivable_id");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reference");
+
+                    b.Property<Guid>("StatementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("statement_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateOnly>("TransactionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("transaction_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_statement_lines");
+
+                    b.HasIndex("TenantId", "MatchedPayableId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bank_statement_lines_payable")
+                        .HasFilter("matched_payable_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "MatchedReceivableId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bank_statement_lines_receivable")
+                        .HasFilter("matched_receivable_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "StatementId", "LineNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bank_statement_lines_statement_number");
+
+                    b.ToTable("bank_statement_lines", "cash");
+                });
+
             modelBuilder.Entity("Construction.Cash.Core.Domain.Cheque", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1095,6 +1261,25 @@ namespace Construction.Cash.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<string>("WriteOffReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("write_off_reason");
+
+                    b.Property<bool>("WrittenOff")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("written_off");
+
+                    b.Property<decimal?>("WrittenOffAmountBase")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("written_off_amount_base");
+
+                    b.Property<DateOnly?>("WrittenOffDate")
+                        .HasColumnType("date")
+                        .HasColumnName("written_off_date");
+
                     b.HasKey("Id")
                         .HasName("pk_receivables");
 
@@ -1106,6 +1291,124 @@ namespace Construction.Cash.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("uq_receivables_tenant_source");
 
                     b.ToTable("receivables", "cash");
+                });
+
+            modelBuilder.Entity("Construction.Cash.Core.Domain.ReceivableDateOverride", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("NewExpectedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("new_expected_date");
+
+                    b.Property<DateOnly>("OldExpectedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("old_expected_date");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ReceivableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receivable_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_receivable_date_overrides");
+
+                    b.HasIndex("TenantId", "ReceivableId", "CreatedAt")
+                        .HasDatabaseName("ix_receivable_date_overrides_tenant_receivable_time");
+
+                    b.ToTable("receivable_date_overrides", "cash");
+                });
+
+            modelBuilder.Entity("Construction.Cash.Core.Domain.ReceivableFollowUp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly?>("NextFollowUpDate")
+                        .HasColumnType("date")
+                        .HasColumnName("next_follow_up_date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("ReceivableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receivable_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_receivable_follow_ups");
+
+                    b.HasIndex("TenantId", "NextFollowUpDate")
+                        .HasDatabaseName("ix_receivable_follow_ups_tenant_next_date");
+
+                    b.HasIndex("TenantId", "ReceivableId", "CreatedAt")
+                        .HasDatabaseName("ix_receivable_follow_ups_tenant_receivable_time");
+
+                    b.ToTable("receivable_follow_ups", "cash", t =>
+                        {
+                            t.HasCheckConstraint("ck_receivable_follow_ups_status", "status IN ('open','contacted','promised','resolved','cancelled')");
+                        });
                 });
 
             modelBuilder.Entity("Construction.Cash.Core.Domain.ReceivableReceipt", b =>
@@ -1155,6 +1458,102 @@ namespace Construction.Cash.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_receivable_receipts_tenant_receivable_time");
 
                     b.ToTable("receivable_receipts", "cash");
+                });
+
+            modelBuilder.Entity("Construction.Cash.Core.Domain.ReceivableWriteOff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AmountBase")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("amount_base");
+
+                    b.Property<Guid?>("ApprovalInstanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approval_instance_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionComment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("decision_comment");
+
+                    b.Property<DateTimeOffset?>("ExecutedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("executed_at");
+
+                    b.Property<Guid?>("ExecutedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("executed_by");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ReceivableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receivable_id");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_receivable_write_offs");
+
+                    b.HasIndex("TenantId", "ApprovalInstanceId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_receivable_write_offs_approval_instance")
+                        .HasFilter("approval_instance_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ReceivableId", "Status")
+                        .HasDatabaseName("ix_receivable_write_offs_tenant_receivable_status");
+
+                    b.ToTable("receivable_write_offs", "cash", t =>
+                        {
+                            t.HasCheckConstraint("ck_receivable_write_offs_status", "status IN ('pending','approved','rejected','executed')");
+                        });
                 });
 
             modelBuilder.Entity("Construction.Persistence.OutboxMessage", b =>

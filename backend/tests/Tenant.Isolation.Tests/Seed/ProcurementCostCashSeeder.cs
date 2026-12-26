@@ -25,6 +25,10 @@ public sealed record ProcurementCostCashSeedResult(
     Guid SupplierInvoiceId,
     Guid PaymentBatchId,
     Guid ReceivableId,
+    Guid DateOverrideId,
+    Guid FollowUpId,
+    Guid WriteOffId,
+    Guid BankStatementId,
     Guid PayableId,
     Guid CashBankAccountId,
     Guid ChequeId,
@@ -115,6 +119,11 @@ public static class ProcurementCostCashSeeder
         var siId = Guid.NewGuid();
         var pbId = Guid.NewGuid();
         var recId = Guid.NewGuid();
+        var dateOverrideId = Guid.NewGuid();
+        var followUpId = Guid.NewGuid();
+        var writeOffId = Guid.NewGuid();
+        var bankStatementId = Guid.NewGuid();
+        var bankStatementLineId = Guid.NewGuid();
         var payId = Guid.NewGuid();
         var cashBankAccountId = Guid.NewGuid();
         var chequeId = Guid.NewGuid();
@@ -232,6 +241,21 @@ public static class ProcurementCostCashSeeder
                 VALUES
                     (@recId, @tid, @pid, 'invoice', @recId, 1, CURRENT_DATE + 14, 2500.0000, 'EGP', 100, 'high', false, @actor, @actor);
 
+                INSERT INTO cash.receivable_date_overrides
+                    (id, tenant_id, project_id, receivable_id, old_expected_date, new_expected_date, reason, actor_id, created_at)
+                VALUES
+                    (@dateOverrideId, @tid, @pid, @recId, CURRENT_DATE + 14, CURRENT_DATE + 21, @marker, @actor, now());
+
+                INSERT INTO cash.receivable_follow_ups
+                    (id, tenant_id, project_id, receivable_id, status, notes, next_follow_up_date, created_by, created_at, updated_by, updated_at, row_version)
+                VALUES
+                    (@followUpId, @tid, @pid, @recId, 'open', @marker, CURRENT_DATE + 7, @actor, now(), @actor, now(), 0);
+
+                INSERT INTO cash.receivable_write_offs
+                    (id, tenant_id, project_id, receivable_id, amount_base, currency, reason, status, approval_instance_id, requested_by, requested_at, decided_by, decided_at, decision_comment, executed_by, executed_at, row_version)
+                VALUES
+                    (@writeOffId, @tid, @pid, @recId, 100.0000, 'EGP', @marker, 'pending', NULL, @actor, now(), NULL, NULL, NULL, NULL, NULL, 0);
+
                 INSERT INTO cash.payables
                     (id, tenant_id, project_id, source_type, source_id, source_version, due_date, amount_base, currency, priority, paid, created_by, updated_by)
                 VALUES
@@ -241,6 +265,16 @@ public static class ProcurementCostCashSeeder
                     (id, tenant_id, account_name, bank_name, currency, account_number, opening_balance, is_default, is_active, created_by, created_at, updated_by, updated_at)
                 VALUES
                     (@cashBankId, @tid, @acctName, @bankName, 'EGP', @cashBankNo, 0, false, true, @actor, now(), @actor, now());
+
+                INSERT INTO cash.bank_statements
+                    (id, tenant_id, bank_account_id, statement_reference, file_name, statement_date, currency, opening_balance, closing_balance, net_amount, computed_closing_balance, variance, is_reconciled, line_count, imported_by, imported_at)
+                VALUES
+                    (@bankStatementId, @tid, @cashBankId, @marker, 'statement.csv', CURRENT_DATE, 'EGP', 0, 100, 100, 100, 0, true, 1, @actor, now());
+
+                INSERT INTO cash.bank_statement_lines
+                    (id, tenant_id, statement_id, line_number, transaction_date, description, reference, amount, matched_payable_id, matched_receivable_id, match_type, matched_at, matched_by)
+                VALUES
+                    (@bankStatementLineId, @tid, @bankStatementId, 1, CURRENT_DATE, @marker, 'REF-1', 100, NULL, NULL, NULL, NULL, NULL);
 
                 INSERT INTO cash.cheques
                     (id, tenant_id, project_id, bank_account_id, direction, cheque_number, bank_name, counterparty_name, amount, currency, issue_date, due_date, status, created_by, created_at, updated_by, updated_at)
@@ -305,6 +339,11 @@ public static class ProcurementCostCashSeeder
             cmd.Parameters.AddWithValue("quoteLineId", Guid.NewGuid());
             cmd.Parameters.AddWithValue("quoteNo", $"QT-{marker}");
             cmd.Parameters.AddWithValue("recId", recId);
+            cmd.Parameters.AddWithValue("dateOverrideId", dateOverrideId);
+            cmd.Parameters.AddWithValue("followUpId", followUpId);
+            cmd.Parameters.AddWithValue("writeOffId", writeOffId);
+            cmd.Parameters.AddWithValue("bankStatementId", bankStatementId);
+            cmd.Parameters.AddWithValue("bankStatementLineId", bankStatementLineId);
             cmd.Parameters.AddWithValue("payId", payId);
             cmd.Parameters.AddWithValue("marker", marker);
             cmd.Parameters.AddWithValue("cashBankId", cashBankAccountId);
@@ -332,6 +371,10 @@ public static class ProcurementCostCashSeeder
             siId,
             pbId,
             recId,
+            dateOverrideId,
+            followUpId,
+            writeOffId,
+            bankStatementId,
             payId,
             cashBankAccountId,
             chequeId,
