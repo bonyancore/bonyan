@@ -11010,6 +11010,140 @@
         "x-permission": "cost.budget.cancel"
       }
     },
+    "/api/v1/cost/budgets/{id}/compare/{otherId}": {
+      "get": {
+        "tags": [
+          "Cost Budgets"
+        ],
+        "summary": "Compare two budget versions",
+        "description": "Line-by-line comparison of two budget versions. Requires cost.budget.view.",
+        "operationId": "CompareBudgets",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "otherId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cost.budget.view"
+      }
+    },
+    "/api/v1/cost/budgets/{budgetId}/transfers": {
+      "post": {
+        "tags": [
+          "Cost Budget Transfers"
+        ],
+        "summary": "Create a zero-sum budget transfer",
+        "description": "Applies a zero-sum transfer between budget lines of a draft budget. Requires cost.budget.update.",
+        "operationId": "CreateBudgetTransfer",
+        "parameters": [
+          {
+            "name": "budgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBudgetTransferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cost.budget.update"
+      },
+      "get": {
+        "tags": [
+          "Cost Budget Transfers"
+        ],
+        "summary": "List budget transfers for a budget",
+        "description": "Returns all transfers applied to a budget. Requires cost.budget.view.",
+        "operationId": "ListBudgetTransfers",
+        "parameters": [
+          {
+            "name": "budgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cost.budget.view"
+      }
+    },
+    "/api/v1/cost/budgets/{budgetId}/transfers/{transferId}": {
+      "get": {
+        "tags": [
+          "Cost Budget Transfers"
+        ],
+        "summary": "Get a budget transfer",
+        "description": "Returns one budget transfer with its line deltas. Requires cost.budget.view.",
+        "operationId": "GetBudgetTransfer",
+        "parameters": [
+          {
+            "name": "budgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "transferId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "cost.budget.view"
+      }
+    },
     "/api/v1/cost/periods": {
       "get": {
         "tags": [
@@ -20254,6 +20388,27 @@
           }
         }
       },
+      "BudgetTransferLineInput": {
+        "required": [
+          "budgetLineId",
+          "deltaAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "budgetLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deltaAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "BulkBudgetLinesRequest": {
         "required": [
           "lines"
@@ -21462,6 +21617,24 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateBudgetTransferRequest": {
+        "required": [
+          "lines",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetTransferLineInput"
+            }
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -31656,6 +31829,9 @@
     },
     {
       "name": "Cost Budgets"
+    },
+    {
+      "name": "Cost Budget Transfers"
     },
     {
       "name": "Cost Periods"

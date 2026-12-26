@@ -344,6 +344,36 @@ public static class BudgetEndpoints
             .WithSummary("Cancel a draft or a submitted budget")
             .WithDescription("Cancels a budget that has not been decided; a decided version is terminal. Requires cost.budget.cancel and If-Match.");
 
+        group.MapGet("/{id:guid}/compare/{otherId:guid}", async (
+                HttpContext httpContext,
+                IProjectContext projects,
+                ICostProjectScopeReader scopeReader,
+                IBudgetService service,
+                IAuthorizationContext authorization,
+                Guid id,
+                Guid otherId,
+                CancellationToken cancellationToken) =>
+            {
+                var denied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetBudgetProjectIdAsync(id, ct),
+                    isWrite: false, CostPermissions.BudgetView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (denied is not null) return denied;
+
+                var includeAmounts = await CanViewAmountsAsync(httpContext, authorization, cancellationToken).ConfigureAwait(false);
+
+                var result = await service.CompareAsync(id, otherId, includeAmounts, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return result.IsSuccess
+                    ? Results.Ok(result.Value)
+                    : FromError(result.Error);
+            })
+            .RequireAuthorization(CostPermissions.BudgetView)
+            .WithName("CompareBudgets")
+            .WithSummary("Compare two budget versions")
+            .WithDescription("Line-by-line comparison of two budget versions. Requires cost.budget.view.");
+
         return endpoints;
     }
 

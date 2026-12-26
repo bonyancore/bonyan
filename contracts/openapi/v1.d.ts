@@ -5835,6 +5835,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cost/budgets/{id}/compare/{otherId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare two budget versions
+         * @description Line-by-line comparison of two budget versions. Requires cost.budget.view.
+         */
+        get: operations["CompareBudgets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost/budgets/{budgetId}/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List budget transfers for a budget
+         * @description Returns all transfers applied to a budget. Requires cost.budget.view.
+         */
+        get: operations["ListBudgetTransfers"];
+        put?: never;
+        /**
+         * Create a zero-sum budget transfer
+         * @description Applies a zero-sum transfer between budget lines of a draft budget. Requires cost.budget.update.
+         */
+        post: operations["CreateBudgetTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost/budgets/{budgetId}/transfers/{transferId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a budget transfer
+         * @description Returns one budget transfer with its line deltas. Requires cost.budget.view.
+         */
+        get: operations["GetBudgetTransfer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cost/periods": {
         parameters: {
             query?: never;
@@ -9465,6 +9529,12 @@ export interface components {
             budgetUnitRate?: null | number | string;
             unitCode?: null | string;
         };
+        BudgetTransferLineInput: {
+            /** Format: uuid */
+            budgetLineId: string;
+            /** Format: double */
+            deltaAmount: number | string;
+        };
         BulkBudgetLinesRequest: {
             lines: components["schemas"]["BudgetLineInput"][];
             changeReason?: null | string;
@@ -9761,6 +9831,10 @@ export interface components {
             /** Format: uuid */
             supersedesId?: null | string;
             changeReason?: null | string;
+        };
+        CreateBudgetTransferRequest: {
+            lines: components["schemas"]["BudgetTransferLineInput"][];
+            reason: string;
         };
         CreateCategoryAttributeRequest: {
             attrKey: string;
@@ -19222,6 +19296,92 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CompareBudgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                otherId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListBudgetTransfers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateBudgetTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBudgetTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetBudgetTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budgetId: string;
+                transferId: string;
             };
             cookie?: never;
         };

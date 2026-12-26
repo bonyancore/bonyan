@@ -283,7 +283,14 @@ public sealed class ApiTenantIsolationTests(
             (a, _) => $"/api/v1/core/zones/{a.ZoneId}",
             t => t.ZoneId),
 
-        // Cost (11)
+        // Core extras
+        new("/api/v1/core/lookups", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/lookups",
+            (_, _) => "/api/v1/core/lookups"),
+        new("/api/v1/core/reference-usage", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/core/reference-usage",
+            (_, _) => "/api/v1/core/reference-usage"),
+        // Cost (14)
         new("/api/v1/cost/budgets", IsolationKind.ProjectScopedListOrAggregate,
             t => $"/api/v1/cost/budgets?projectId={t.ProjectId}",
             (a, _) => $"/api/v1/cost/budgets?projectId={a.ProjectId}",
@@ -292,6 +299,18 @@ public sealed class ApiTenantIsolationTests(
             t => $"/api/v1/cost/budgets/{t.BudgetId}",
             (a, _) => $"/api/v1/cost/budgets/{a.BudgetId}",
             t => t.BudgetId),
+        new("/api/v1/cost/budgets/{id:guid}/compare/{otherId:guid}", IsolationKind.SingleResource,
+            t => $"/api/v1/cost/budgets/{t.BudgetId}/compare/{t.BudgetId}",
+            (a, _) => $"/api/v1/cost/budgets/{a.BudgetId}/compare/{a.BudgetId}",
+            t => t.BudgetId),
+        new("/api/v1/cost/budgets/{budgetId:guid}/transfers", IsolationKind.SingleResource,
+            t => $"/api/v1/cost/budgets/{t.BudgetId}/transfers",
+            (a, _) => $"/api/v1/cost/budgets/{a.BudgetId}/transfers",
+            t => t.BudgetId),
+        new("/api/v1/cost/budgets/{budgetId:guid}/transfers/{transferId:guid}", IsolationKind.SingleResource,
+            t => $"/api/v1/cost/budgets/{t.BudgetId}/transfers/{t.BudgetTransferId}",
+            (a, _) => $"/api/v1/cost/budgets/{a.BudgetId}/transfers/{a.BudgetTransferId}",
+            t => t.BudgetTransferId),
         new("/api/v1/cost/earned-value", IsolationKind.ProjectScopedListOrAggregate,
             t => $"/api/v1/cost/earned-value?projectId={t.ProjectId}",
             (a, _) => $"/api/v1/cost/earned-value?projectId={a.ProjectId}"),
@@ -343,6 +362,9 @@ public sealed class ApiTenantIsolationTests(
             (a, _) => $"/api/v1/docs/documents/{a.DocumentId}",
             t => t.DocumentId),
 
+        new("/api/v1/variations", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/variations",
+            (a, _) => $"/api/v1/variations?projectId={a.ProjectId}"),
         // Contracts (15)
         new("/api/v1/contracts", IsolationKind.ListOrAggregateOwn,
             t => $"/api/v1/contracts?projectId={t.ProjectId}",
@@ -425,7 +447,11 @@ public sealed class ApiTenantIsolationTests(
             (a, _) => $"/api/v1/guarantees/{a.GuaranteeId}",
             t => t.GuaranteeId),
 
-        // Closeout (1)
+        // Closeout (2)
+        new("/api/v1/closeout/punch-items", IsolationKind.ListOrAggregateOwn,
+            _ => "/api/v1/closeout/punch-items",
+            (a, _) => $"/api/v1/closeout/punch-items?projectId={a.ProjectId}",
+            t => t.PunchItemId),
         new("/api/v1/closeout/punch-items/{id:guid}", IsolationKind.SingleResource,
             t => $"/api/v1/closeout/punch-items/{t.PunchItemId}",
             (a, _) => $"/api/v1/closeout/punch-items/{a.PunchItemId}",

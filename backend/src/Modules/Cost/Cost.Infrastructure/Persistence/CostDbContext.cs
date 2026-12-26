@@ -14,6 +14,7 @@ public sealed class CostDbContext(DbContextOptions<CostDbContext> options, ITena
     public const string Schema = "cost";
 
     public DbSet<CostBudget> Budgets => Set<CostBudget>();
+    public DbSet<CostBudgetTransfer> BudgetTransfers => Set<CostBudgetTransfer>();
     public DbSet<CostBudgetLine> BudgetLines => Set<CostBudgetLine>();
     public DbSet<CostPeriod> Periods => Set<CostPeriod>();
     public DbSet<PeriodSnapshot> PeriodSnapshots => Set<PeriodSnapshot>();

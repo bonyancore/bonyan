@@ -132,3 +132,5 @@ GET /operator/v1/tenants/{id}|summary|Pre-existing: add .WithSummary(...) in the
 POST /operator/v1/tenants/{id}/plan|summary|Pre-existing: add .WithSummary(...) in the owning module (baseline 2026-12-19)
 POST /operator/v1/tenants/{id}/plan/confirm-downgrade|summary|Pre-existing: add .WithSummary(...) in the owning module (baseline 2026-12-19)
 POST /operator/v1/tenants/{id}/retry-provisioning|summary|Pre-existing: add .WithSummary(...) in the owning module (baseline 2026-12-19)
+POST /api/v1/docs/documents/{id}/void|summary|Pre-existing: add .WithSummary(...) in the owning module (baseline 2026-12-19)
+POST /api/v1/planning/site-requests/{id}/complete|summary|Pre-existing: add .WithSummary(...) in the owning module (baseline 2026-12-19)

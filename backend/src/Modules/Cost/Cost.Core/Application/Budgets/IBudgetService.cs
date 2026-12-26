@@ -34,6 +34,9 @@ public interface IBudgetService
     Task<Result<BudgetDto>> SubmitAsync(
         Guid id, Guid actorId, uint? expectedRowVersion, CancellationToken cancellationToken = default);
 
+    Task<Result<BudgetCompareResultDto>> CompareAsync(
+        Guid fromId, Guid toId, bool includeAmounts, CancellationToken cancellationToken = default);
+
     Task<Result<BudgetDto>> CancelAsync(
         Guid id, uint? expectedRowVersion, CancellationToken cancellationToken = default);
 }

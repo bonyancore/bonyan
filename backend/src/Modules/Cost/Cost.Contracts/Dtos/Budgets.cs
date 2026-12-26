@@ -80,3 +80,41 @@ public sealed record UpdateBudgetRequest(
 public sealed record BulkBudgetLinesRequest(
     IReadOnlyList<BudgetLineInput> Lines,
     string? ChangeReason = null);
+
+public sealed record BudgetCompareLineDto(
+    Guid WorkPackageId,
+    Guid CostCodeId,
+    decimal? BaseTotal,
+    decimal? OtherTotal,
+    decimal? Delta,
+    decimal? DeltaPercent,
+    string ChangeType);
+
+public sealed record BudgetCompareResultDto(
+    Guid BaseBudgetId,
+    Guid OtherBudgetId,
+    decimal? TotalDelta,
+    decimal? TotalDeltaPercent,
+    IReadOnlyList<BudgetCompareLineDto> Lines);
+
+public sealed record BudgetTransferLineDto(
+    Guid Id,
+    Guid BudgetLineId,
+    decimal DeltaAmount);
+
+public sealed record BudgetTransferDto(
+    Guid Id,
+    Guid BudgetId,
+    Guid ProjectId,
+    string Reason,
+    Guid CreatedBy,
+    DateTimeOffset CreatedAt,
+    IReadOnlyList<BudgetTransferLineDto> Lines);
+
+public sealed record BudgetTransferLineInput(
+    Guid BudgetLineId,
+    decimal DeltaAmount);
+
+public sealed record CreateBudgetTransferRequest(
+    IReadOnlyList<BudgetTransferLineInput> Lines,
+    string Reason);

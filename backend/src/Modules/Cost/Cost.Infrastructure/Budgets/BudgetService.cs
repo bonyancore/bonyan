@@ -391,6 +391,74 @@ internal sealed class BudgetService(
         return await SaveAsync(budget, cancellationToken).ConfigureAwait(false);
     }
 
+
+    public async Task<Result<BudgetCompareResultDto>> CompareAsync(
+        Guid fromId, Guid toId, bool includeAmounts, CancellationToken cancellationToken = default)
+    {
+        var from = await LoadAsync(fromId, cancellationToken).ConfigureAwait(false);
+        var to = await LoadAsync(toId, cancellationToken).ConfigureAwait(false);
+
+        if (from is null || to is null)
+        {
+            return Result.Failure<BudgetCompareResultDto>(NotFound());
+        }
+
+        var fromLines = from.Lines.ToDictionary(l => (l.WorkPackageId, l.CostCodeId));
+        var toLines = to.Lines.ToDictionary(l => (l.WorkPackageId, l.CostCodeId));
+
+        var keys = new HashSet<(Guid, Guid)>(fromLines.Keys);
+        keys.UnionWith(toLines.Keys);
+
+        var lines = new List<BudgetCompareLineDto>();
+        foreach (var key in keys)
+        {
+            var hasFrom = fromLines.TryGetValue(key, out var f);
+            var hasTo = toLines.TryGetValue(key, out var t);
+            var baseTotal = hasFrom ? (includeAmounts ? f!.TotalAmount : (decimal?)null) : (decimal?)null;
+            var otherTotal = hasTo ? (includeAmounts ? t!.TotalAmount : (decimal?)null) : (decimal?)null;
+
+            decimal? delta = null;
+            decimal? deltaPercent = null;
+            string changeType;
+            if (hasFrom && hasTo)
+            {
+                if (includeAmounts)
+                {
+                    delta = BudgetMath.Round4(t!.TotalAmount - f!.TotalAmount);
+                    deltaPercent = f.TotalAmount != 0m
+                        ? BudgetMath.Round4((delta.Value / f.TotalAmount) * 100m)
+                        : null;
+                }
+                changeType = (delta == 0m || !includeAmounts) ? "unchanged" : "changed";
+            }
+            else if (hasFrom)
+            {
+                changeType = "removed";
+                if (includeAmounts) { delta = -f!.TotalAmount; }
+            }
+            else
+            {
+                changeType = "added";
+                if (includeAmounts) { delta = t!.TotalAmount; }
+            }
+
+            lines.Add(new BudgetCompareLineDto(
+                key.Item1, key.Item2, baseTotal, otherTotal, delta, deltaPercent, changeType));
+        }
+
+        decimal? totalDelta = null;
+        decimal? totalDeltaPercent = null;
+        if (includeAmounts)
+        {
+            totalDelta = BudgetMath.Round4(to.TotalAmount - from.TotalAmount);
+            totalDeltaPercent = from.TotalAmount != 0m
+                ? BudgetMath.Round4((totalDelta.Value / from.TotalAmount) * 100m)
+                : null;
+        }
+
+        return Result.Success(new BudgetCompareResultDto(fromId, toId, totalDelta, totalDeltaPercent, lines));
+    }
+
     private async Task<Result<BudgetDto>> SaveAsync(CostBudget budget, CancellationToken cancellationToken)
     {
         try

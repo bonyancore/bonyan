@@ -243,6 +243,81 @@ namespace Construction.Cost.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Budgets.CostBudgetTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_budget_transfers");
+
+                    b.HasIndex("TenantId", "BudgetId")
+                        .HasDatabaseName("ix_budget_transfers_tenant_budget");
+
+                    b.ToTable("budget_transfers", "cost");
+                });
+
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Budgets.CostBudgetTransferLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BudgetLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_line_id");
+
+                    b.Property<decimal>("DeltaAmount")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("delta_amount");
+
+                    b.Property<Guid>("TransferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transfer_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_budget_transfer_lines");
+
+                    b.HasIndex("TransferId")
+                        .HasDatabaseName("ix_budget_transfer_lines_transfer");
+
+                    b.ToTable("budget_transfer_lines", "cost");
+                });
+
             modelBuilder.Entity("Construction.Cost.Core.Domain.EarnedValue.EarnedValueSnapshot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1051,7 +1126,22 @@ namespace Construction.Cost.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_budget_lines_budgets_tenant_id_budget_id");
                 });
 
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Budgets.CostBudgetTransferLine", b =>
+                {
+                    b.HasOne("Construction.Cost.Core.Domain.Budgets.CostBudgetTransfer", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("TransferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_budget_transfer_lines_budget_transfers_transfer_id");
+                });
+
             modelBuilder.Entity("Construction.Cost.Core.Domain.Budgets.CostBudget", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Budgets.CostBudgetTransfer", b =>
                 {
                     b.Navigation("Lines");
                 });

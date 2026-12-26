@@ -16,6 +16,7 @@ namespace Construction.Tenant.Isolation.Tests.Seed;
 
 public sealed record ProcurementCostCashSeedResult(
     Guid BudgetId,
+    Guid BudgetTransferId,
     Guid EarnedValueSnapshotId,
     Guid CostPeriodId,
     Guid PurchaseRequestId,
@@ -54,6 +55,7 @@ public static class ProcurementCostCashSeeder
         CancellationToken ct = default)
     {
         Guid budgetId = Guid.Empty;
+        Guid budgetTransferId = Guid.Empty;
         var earnedValueSnapshotId = Guid.NewGuid();
         Guid costPeriodId = Guid.Empty;
         var purchaseRequestId = Guid.NewGuid();
@@ -80,6 +82,18 @@ public static class ProcurementCostCashSeeder
 
         await fixture.InTenantScopeAsync(tenantId, async sp =>
         {
+        await fixture.InTenantScopeAsync(tenantId, async sp =>
+        {
+            var budgets = sp.GetRequiredService<IBudgetService>();
+            var current = Ok(await budgets.GetAsync(budgetId, ct));
+            var lineId = current.Lines[0].Id;
+            var transfers = sp.GetRequiredService<IBudgetTransferService>();
+            var tr = Ok(await transfers.CreateAsync(actorId, budgetId, new CreateBudgetTransferRequest(
+                [new BudgetTransferLineInput(lineId, 5000m), new BudgetTransferLineInput(lineId, -5000m)],
+                "seed transfer"), ct));
+            budgetTransferId = tr.Id;
+        });
+
             var periods = sp.GetRequiredService<ICostPeriodService>();
             var period = Ok(await periods.GetOrCreateAsync(projectId, 2026, 1, actorId, ct));
             costPeriodId = period.Id;
@@ -362,6 +376,7 @@ public static class ProcurementCostCashSeeder
 
         return new ProcurementCostCashSeedResult(
             budgetId,
+            budgetTransferId,
             earnedValueSnapshotId,
             costPeriodId,
             purchaseRequestId,

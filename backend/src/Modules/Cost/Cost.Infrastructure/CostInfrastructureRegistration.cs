@@ -86,6 +86,7 @@ public static class CostInfrastructureRegistration
                 sp.GetRequiredService<TenantTransactionInterceptor>()));
 
         services.AddScoped<IBudgetService, Budgets.BudgetService>();
+        services.AddScoped<IBudgetTransferService, Budgets.BudgetTransferService>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Planning.Contracts.Events.ScheduleBaselinedV1>, Outbox.ScheduleBaselinedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<

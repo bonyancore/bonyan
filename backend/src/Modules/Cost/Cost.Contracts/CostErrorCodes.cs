@@ -16,6 +16,15 @@ public static class CostErrorCodes
     public const string ReasonRequired = "cost.reason_required";
     public const string TooManyLines = "cost.budget_too_many_lines";
 
+    // Budget transfers (CST-208a)
+    public const string TransferNotFound = "cost.budget_transfer_not_found";
+    public const string TransferUnbalanced = "cost.budget_transfer_unbalanced";
+    public const string TransferInvalidAmount = "cost.budget_transfer_invalid_amount";
+    public const string TransferReasonRequired = "cost.transfer_reason_required";
+    public const string TransferLineNotFound = "cost.budget_transfer_line_not_found";
+    public const string TransferInsufficientLine = "cost.budget_transfer_insufficient_line";
+    public const string TransferBudgetNotEditable = "cost.budget_transfer_budget_not_editable";
+
     // Lines
     public const string LineInvalid = "cost.line_invalid";
     public const string LineDuplicate = "cost.line_duplicate";
@@ -203,7 +212,28 @@ public static class CostErrorCodes
                 "لا يمكن إعادة تصنيف قيد عكسي."),
             [PeriodHasParkedSuspense] = (
                 "The period cannot be closed while parked posting suspense entries exist.",
-                "لا يمكن إغلاق الفترة مع وجود قيود ترحيل معلقة.")
+                "لا يمكن إغلاق الفترة مع وجود قيود ترحيل معلقة."),
+            [TransferUnbalanced] = (
+                "The transfer is not zero-sum: the line deltas must add up to exactly zero.",
+                "التحويل غير متوازن: يجب أن يكون مجموع فروقات البنود صفراً بالضبط."),
+            [TransferInvalidAmount] = (
+                "A transfer line delta cannot be zero.",
+                "لا يمكن أن يكون فرق بند التحويل صفراً."),
+            [TransferReasonRequired] = (
+                "A reason is required for a budget transfer.",
+                "سبب تحويل الموازنة مطلوب."),
+            [TransferNotFound] = (
+                "The budget transfer was not found.",
+                "تحويل الموازنة غير موجود."),
+            [TransferLineNotFound] = (
+                "A budget transfer references an unknown budget line.",
+                "تحويل الموازنة يشير إلى بند موازنة غير معروف."),
+            [TransferInsufficientLine] = (
+                "A source line does not have enough budget to cover the transfer.",
+                "البند المصدري لا يملك موازنة كافية لتغطية التحويل."),
+            [TransferBudgetNotEditable] = (
+                "Transfers can only be applied to a draft budget.",
+                "لا يمكن تطبيق التحويل إلا على موازنة مسودة.")
         };
 
     public static string English(string code) =>
