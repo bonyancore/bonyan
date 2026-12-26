@@ -13,10 +13,12 @@ using Construction.Procurement.Infrastructure.Documents;
 using Construction.Procurement.Infrastructure.Outbox;
 using Construction.Procurement.Infrastructure.Persistence;
 using Construction.Procurement.Infrastructure.SiteRequests;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace Construction.Procurement.Infrastructure;
 
@@ -29,7 +31,12 @@ public static class ProcurementInfrastructureRegistration
         services.AddPersistenceInfrastructure();
         services.AddHttpContextAccessor();
         services.AddHttpClient("procurement.core_party_api");
-        services.AddScoped<ICorePartyApiClient, CorePartyApiClient>();
+        services.AddScoped<ICorePartyApiClient>(sp => new CorePartyApiClient(
+            sp.GetRequiredService<IHttpClientFactory>(),
+            sp.GetRequiredService<IHttpContextAccessor>(),
+            config,
+            sp.GetService<IHostEnvironment>(),
+            sp));
         services.AddScoped<Contracts.IProcurementDocumentGateway, ProcurementDocumentGateway>();
 
         services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();

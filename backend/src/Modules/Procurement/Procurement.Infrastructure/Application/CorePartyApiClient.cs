@@ -33,14 +33,14 @@ internal sealed class CorePartyApiClient : ICorePartyApiClient
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IConfiguration _configuration;
-    private readonly IHostEnvironment _environment;
+    private readonly IHostEnvironment? _environment;
     private readonly IServer? _server;
 
     public CorePartyApiClient(
         IHttpClientFactory httpClientFactory,
         IHttpContextAccessor httpContextAccessor,
         IConfiguration configuration,
-        IHostEnvironment environment,
+        IHostEnvironment? environment,
         IServiceProvider serviceProvider)
     {
         _httpClientFactory = httpClientFactory;
@@ -174,7 +174,7 @@ internal sealed class CorePartyApiClient : ICorePartyApiClient
             request.Headers.TryAddWithoutValidation("Authorization", inbound.Headers.Authorization.ToArray());
         }
 
-        if (_environment.IsDevelopment())
+        if (_environment?.IsDevelopment() == true)
         {
             foreach (var header in new[] { "X-Dev-UserId", "X-Dev-TenantId", "X-Dev-Permissions" })
             {

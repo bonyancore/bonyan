@@ -7,7 +7,7 @@ public sealed record CreatePurchaseRequest(
 public sealed record CreatePurchaseRequestLine(
     Guid WorkPackageId, Guid CostCodeId, Guid? MaterialId, string ItemDescription,
     decimal Quantity, string UnitCode, DateOnly NeededByDate, decimal? EstimatedUnitPrice = null,
-    Guid? ZoneId = null);
+    Guid? ZoneId = null, string? SourcingRoute = null);
 
 public sealed record PurchaseRequestAttachment(
     Guid Id, string FileName, string? Url, DateTimeOffset UploadedAt, Guid? UploadedBy);
@@ -46,4 +46,4 @@ public sealed record PurchaseRequestListPage(
 public sealed record PurchaseRequestLineDetails(
     Guid Id, Guid? WorkPackageId, Guid? CostCodeId, Guid? MaterialId, string ItemDescription,
     decimal Quantity, string UnitCode, DateOnly? NeededByDate, decimal? EstimatedUnitPrice,
-    Guid? ZoneId);
+    Guid? ZoneId, string? SourcingRoute = null);

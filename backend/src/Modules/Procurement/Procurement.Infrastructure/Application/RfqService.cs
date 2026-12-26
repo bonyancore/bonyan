@@ -55,6 +55,8 @@ internal sealed class RfqService(
         {
             if (!sourceLines.TryGetValue(line.PurchaseRequestLineId, out var source))
                 return Fail<RfqDetails>("rfq_request_line_not_found", "An RFQ line references a line outside the selected purchase request.");
+            if (source.SourcingRoute != SourcingRoute.ManualRfq)
+                return Fail<RfqDetails>("rfq_sourcing_route_mismatch", "Only manual-RFQ purchase-request lines can be sourced through an RFQ.");
             var remaining = source.RequestedQuantity.Amount - source.OrderedQuantity.Amount;
             if (source.WorkPackageId is not Guid workPackageId || source.CostCodeId is not Guid costCodeId ||
                 line.Quantity > remaining ||
@@ -270,13 +272,19 @@ internal sealed class RfqService(
             if (quote is null)
                 return NotFound<RfqDetails>("quote_not_found", "The current quote was not found.");
 
-            rfq.Award(actorId, request.QuoteId, request.Reason, request.OverrideReason, clock.UtcNow);
-            await MarkPurchaseRequestItemsAsync(rfq, awaitingReview: false, ct).ConfigureAwait(false);
-
             var orderDate = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
             var rfqLines = rfq.Lines.ToDictionary(line => line.Id);
             if (quote.Lines.Count != rfq.Lines.Count || quote.Lines.Any(line => !rfqLines.ContainsKey(line.RfqLineId)))
                 return Conflict<RfqDetails>("rfq_award_quote_incomplete", "The selected quote must cover every RFQ line before it can create a purchase order.");
+            var overOrder = await ValidateAwardQuantitiesAsync(rfq, quote, rfqLines, ct).ConfigureAwait(false);
+            if (overOrder is not null)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return Result.Failure<RfqDetails>(overOrder);
+            }
+
+            rfq.Award(actorId, request.QuoteId, request.Reason, request.OverrideReason, clock.UtcNow);
+            await LinkPurchaseRequestItemsToOrderDraftAsync(rfq, ct).ConfigureAwait(false);
 
             var poId = Guid.CreateVersion7();
             var poNumber = await platform.AllocateDocumentNumberAsync(
@@ -453,6 +461,9 @@ internal sealed class RfqService(
 
     private async Task MarkPurchaseRequestItemsAsync(Rfq rfq, bool awaitingReview, CancellationToken ct)
     {
+        if (!awaitingReview)
+            return;
+
         var lineIds = rfq.Lines.Select(line => line.PurchaseRequestLineId).Distinct().ToArray();
         if (lineIds.Length == 0)
             return;
@@ -465,12 +476,78 @@ internal sealed class RfqService(
         {
             foreach (var item in request.Items.Where(item => lineIds.Contains(item.Id)).ToArray())
             {
-                if (awaitingReview && item.Status == PurchaseRequestItemStatus.InSourcing)
+                if (item.Status == PurchaseRequestItemStatus.InSourcing)
                     request.MarkItemAwaitingReview(item.Id);
-                else if (!awaitingReview && item.Status == PurchaseRequestItemStatus.AwaitingReview)
-                    request.CreateItemPurchaseOrderDraft(item.Id);
             }
         }
+    }
+
+    private async Task LinkPurchaseRequestItemsToOrderDraftAsync(Rfq rfq, CancellationToken ct)
+    {
+        var lineIds = rfq.Lines.Select(line => line.PurchaseRequestLineId).Distinct().ToArray();
+        if (lineIds.Length == 0)
+            return;
+
+        var requests = await db.PurchaseRequests
+            .Include(request => request.Items)
+            .Where(request => request.Items.Any(item => lineIds.Contains(item.Id)))
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var request in requests)
+        {
+            foreach (var item in request.Items.Where(item => lineIds.Contains(item.Id)).ToArray())
+                request.CreateItemPurchaseOrderDraft(item.Id);
+        }
+    }
+
+    private async Task<Error?> ValidateAwardQuantitiesAsync(
+        Rfq rfq,
+        Quote quote,
+        Dictionary<Guid, RfqLine> rfqLines,
+        CancellationToken ct)
+    {
+        var quoteLines = quote.Lines.GroupBy(line => line.RfqLineId).ToDictionary(group => group.Key, group => group.First());
+        var requestLineIds = rfq.Lines.Select(line => line.PurchaseRequestLineId).Distinct().ToArray();
+        var requestLines = await db.PurchaseRequestLines
+            .AsNoTracking()
+            .Where(item => requestLineIds.Contains(item.Id))
+            .ToDictionaryAsync(item => item.Id, ct).ConfigureAwait(false);
+        var committed = await PurchaseRequestCommitments.GetCommittedQuantitiesAsync(
+            db, requestLineIds, excludePurchaseOrderId: null, ct).ConfigureAwait(false);
+
+        foreach (var rfqLine in rfq.Lines)
+        {
+            if (!quoteLines.TryGetValue(rfqLine.Id, out var quoteLine) ||
+                quoteLine.Quantity <= 0m || quoteLine.Quantity > rfqLines[rfqLine.Id].Quantity)
+            {
+                return Error.Validation(
+                    "procurement.rfq_award_exceeds_request",
+                    "The awarded quote quantity cannot exceed its RFQ line quantity.");
+            }
+
+            if (!requestLines.TryGetValue(rfqLine.PurchaseRequestLineId, out var source))
+            {
+                return Error.Conflict(
+                    "procurement.purchase_request_not_found",
+                    "The request line behind the awarded RFQ was not found in this tenant.");
+            }
+
+            if (source.SourcingRoute != SourcingRoute.ManualRfq)
+            {
+                return Error.Conflict(
+                    "procurement.rfq_sourcing_route_mismatch",
+                    "Only manual-RFQ purchase-request lines can be awarded through an RFQ.");
+            }
+
+            var used = Math.Max(committed.GetValueOrDefault(source.Id), source.OrderedQuantity.Amount);
+            if (quoteLine.Quantity > source.RequestedQuantity.Amount - used)
+            {
+                return Error.Validation(
+                    "procurement.rfq_award_exceeds_request",
+                    "The awarded quote, together with other open purchase orders, would order more than the requested request quantity.");
+            }
+        }
+
+        return null;
     }
 
     private IQueryable<Rfq> Query() => db.Rfqs
