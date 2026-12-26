@@ -4,7 +4,9 @@ public sealed record ApprovalStepDto(
     int Order,
     string ApproverSource,
     IReadOnlyList<Guid> ApproverIds,
-    decimal? LimitAmount);
+    decimal? LimitAmount,
+    string RuleMode = "any",
+    int? NOf = null);
 
 public sealed record ApprovalPolicyDto(
     Guid Id,
@@ -25,7 +27,9 @@ public sealed record ApprovalPolicyDto(
 public sealed record CreateApprovalStepRequest(
     string ApproverSource,
     IReadOnlyList<Guid> ApproverIds,
-    decimal? LimitAmount);
+    decimal? LimitAmount,
+    string RuleMode = "any",
+    int? NOf = null);
 
 public sealed record CreateApprovalPolicyRequest(
     string Code,
@@ -68,7 +72,9 @@ public sealed record ApprovalInstanceDto(
     int RowVersion,
     DateTimeOffset RequestedAt,
     IReadOnlyList<Guid> ApproverIds,
-    string? ActiveStepStatus);
+    string? ActiveStepStatus,
+    int CurrentStep = 1,
+    string? RecordNumber = null);
 
 public sealed record ApprovalDecisionDto(
     Guid Id,

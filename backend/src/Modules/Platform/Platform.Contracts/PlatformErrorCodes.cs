@@ -64,6 +64,7 @@ public static class PlatformErrorCodes
     public const string ApprovalNotFound = "platform.approval_not_found";
     public const string ApprovalAlreadyDecided = "platform.approval_already_decided";
     public const string ApprovalSelfApprovalDenied = "platform.approval_self_approval_denied";
+    public const string ApprovalDuplicateVote = "platform.approval_duplicate_vote";
     public const string ApprovalNotApprover = "platform.approval_not_approver";
     public const string ApprovalReasonRequired = "platform.approval_reason_required";
     public const string ApprovalInvalidState = "platform.approval_invalid_state";
@@ -259,6 +260,9 @@ public static class PlatformErrorCodes
             [ApprovalSelfApprovalDenied] = (
                 "A requester cannot approve their own request.",
                 "لا يمكن لمقدم الطلب الموافقة على طلبه."),
+            [ApprovalDuplicateVote] = (
+                "The current user has already voted on this approval step.",
+                "لقد قام المستخدم الحالي بالتصويت على خطوة الموافقة هذه مسبقاً."),
             [ApprovalNotApprover] = (
                 "The current user is not an approver for this step.",
                 "المستخدم الحالي ليس من المعتمدين لهذه الخطوة."),

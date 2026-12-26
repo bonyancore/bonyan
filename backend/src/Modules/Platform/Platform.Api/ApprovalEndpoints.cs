@@ -183,8 +183,8 @@ public static class ApprovalEndpoints
             })
             .RequireAuthorization(PolicyManagePermission)
             .WithName("CreateApprovalPolicy")
-            .WithSummary("Create an approval policy with exactly one step")
-            .WithDescription("Overlapping policies with equal specificity and priority are rejected. Requires platform.approval_policy.manage.");
+            .WithSummary("Create an approval policy with ordered multi-step rules")
+            .WithDescription("Steps support any, all and n_of rule modes; limit_amount activates additional steps at higher amounts. Overlapping policies with equal specificity and priority are rejected. Requires platform.approval_policy.manage.");
 
         return endpoints;
     }
