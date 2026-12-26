@@ -83,8 +83,8 @@ public sealed class CostProjectAccessHttpTests(CostPostgresFixture fixture)
             // BudgetEndpoints (8)
             (HttpMethod.Get, $"/api/v1/cost/budgets?projectId={seeded.ProjectB}", null, null),
             (HttpMethod.Get, $"/api/v1/cost/budgets/{seeded.BudgetB}", null, null),
-            (HttpMethod.Post, "/api/v1/cost/budgets", JsonContent.Create(new CreateBudgetRequest(seeded.ProjectB, null, [])), null),
-            (HttpMethod.Post, $"/api/v1/cost/budgets/{seeded.BudgetB}/versions", JsonContent.Create(new CreateBudgetRequest(seeded.ProjectB, "reason", [])), null),
+            (HttpMethod.Post, "/api/v1/cost/budgets", JsonContent.Create(new CreateBudgetRequest(seeded.ProjectB)), null),
+            (HttpMethod.Post, $"/api/v1/cost/budgets/{seeded.BudgetB}/versions", JsonContent.Create(new CreateBudgetRequest(seeded.ProjectB, seeded.BudgetB, "reason")), null),
             (HttpMethod.Put, $"/api/v1/cost/budgets/{seeded.BudgetB}/lines", JsonContent.Create(new BulkBudgetLinesRequest([])), "\"0\""),
             (HttpMethod.Delete, $"/api/v1/cost/budgets/{seeded.BudgetB}/lines/{Guid.NewGuid()}", null, "\"0\""),
             (HttpMethod.Post, $"/api/v1/cost/budgets/{seeded.BudgetB}/submit", null, null),
@@ -156,29 +156,32 @@ public sealed class CostProjectAccessHttpTests(CostPostgresFixture fixture)
 
         using (var scope = services.CreateScope())
         {
-            var setter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
             var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
-
             var tenant = Tenant.Create(tenantId, "t-" + tenantId.ToString("N")[..8], "شركة", "Company", "growth");
+            tenant.Activate();
             db.Tenants.Add(tenant);
             await db.SaveChangesAsync();
+        }
 
+        using (var scope = services.CreateScope())
+        {
+            var setter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
             using var tenantScope = setter.BeginScope(tenantIdVo);
-
-            db.TenantModuleEntitlements.Add(TenantModuleEntitlement.Create(
-                Guid.NewGuid(), tenantIdVo, "cost", EntitlementSource.Plan, "growth",
-                EntitlementStatus.Active, DateOnly.FromDateTime(now.UtcDateTime), null, now));
-            await db.SaveChangesAsync();
-
             var provisioned = await scope.ServiceProvider
                 .GetRequiredService<ITenantRoleProvisioner>()
                 .ProvisionTenantAsync(tenantId);
             Assert.NotNull(provisioned);
+        }
+
+        using (var scope = services.CreateScope())
+        {
+            var setter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
+            using var tenantScope = setter.BeginScope(tenantIdVo);
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
 
             var user = User.Create(userId, tenantIdVo, $"u-{userId:N}@acme.test", "مستخدم", "User");
             user.SetPassword("hashed_pw", now);
             db.Users.Add(user);
-            await db.SaveChangesAsync();
 
             // finance_controller holds cost.* permissions including budget/period/ledger (no view_all assumed).
             var role = await db.Roles.FirstAsync(r => r.TenantId == tenantIdVo && r.Code == "finance_controller");
@@ -188,8 +191,6 @@ public sealed class CostProjectAccessHttpTests(CostPostgresFixture fixture)
             db.ProjectMembers.Add(ProjectMember.Create(
                 Guid.NewGuid(), tenantIdVo, projectA, userId, null, null, null, userId, now));
 
-            await db.SaveChangesAsync();
-            tenant.Activate();
             await db.SaveChangesAsync();
         }
 
@@ -253,7 +254,11 @@ public sealed class CostProjectAccessHttpTests(CostPostgresFixture fixture)
         await using var db = new CostDbContext(options, tenantContext);
 
         var budgetId = Guid.CreateVersion7();
-        var budget = CostBudget.CreateDraft(budgetId, tenant, projectId, 1, "SAR", null, null, actorId);
+        var budget = CostBudget.CreateDraft(budgetId, tenant, projectId, "SAR");
+        budget.CreatedBy = actorId;
+        budget.UpdatedBy = actorId;
+        budget.CreatedAt = now.UtcDateTime;
+        budget.UpdatedAt = now.UtcDateTime;
         db.Budgets.Add(budget);
 
         var periodId = Guid.CreateVersion7();
