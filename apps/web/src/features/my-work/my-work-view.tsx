@@ -14,6 +14,7 @@ import { useAuthStore } from "@/features/auth/store";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { tenantQueryKey } from "@/features/tenancy";
 import { resolveErrorKey } from "@/lib/api/errors";
+import { formatDateValue } from "@/lib/format";
 import {
   type ApprovalInboxItem,
   approveApprovalInstance,
@@ -246,13 +247,13 @@ export function MyWorkView() {
         dueAt: item.dueAt,
         exceptionHistory: [
           item.acknowledgedBy
-            ? `acknowledged by ${item.acknowledgedBy}${item.acknowledgedAt ? ` at ${new Date(item.acknowledgedAt).toLocaleString()}` : ""}`
+            ? `acknowledged by ${item.acknowledgedBy}${item.acknowledgedAt ? ` at ${formatDateValue(item.acknowledgedAt, { locale })}` : ""}`
             : null,
           item.dismissedBy
             ? `dismissed by ${item.dismissedBy}${item.dismissedReason ? `: ${item.dismissedReason}` : ""}`
             : null,
           item.resolvedAt
-            ? `resolved${item.resolvedReason ? `: ${item.resolvedReason}` : ""} at ${new Date(item.resolvedAt).toLocaleString()}`
+            ? `resolved${item.resolvedReason ? `: ${item.resolvedReason}` : ""} at ${formatDateValue(item.resolvedAt, { locale })}`
             : null,
           item.snoozedUntil ? `snoozed until ${item.snoozedUntil}` : null,
         ]
@@ -567,7 +568,7 @@ export function MyWorkView() {
                     ) : null}
                     {item.dueAt ? (
                       <p className="text-caption text-muted-foreground">
-                        {tReporting("dueDateLabel")}: {new Date(item.dueAt).toLocaleString()}
+                        {tReporting("dueDateLabel")}: {formatDateValue(item.dueAt, { locale })}
                       </p>
                     ) : null}
                     {item.exceptionHistory ? (
@@ -580,7 +581,7 @@ export function MyWorkView() {
                     ) : null}
                     {item.createdAt ? (
                       <p className="text-caption text-muted-foreground">
-                        {new Date(item.createdAt).toLocaleString()}
+                        {formatDateValue(item.createdAt, { locale })}
                       </p>
                     ) : null}
                   </div>

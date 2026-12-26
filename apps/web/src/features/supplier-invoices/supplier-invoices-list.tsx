@@ -136,8 +136,8 @@ export function SupplierInvoicesList() {
           aria-label="Status"
         >
           <option value="">All statuses</option>
-          {["Draft","Matched","RequiresReview","Disputed","PendingApproval","Approved","Posted","OnHold","Rejected","Cancelled","Reversed"].map((s) => (
-            <option key={s} value={s}>{s}</option>
+          {["draft","matched","requires_review","disputed","pending_approval","approved","posted","on_hold","rejected","cancelled","reversed"].map((s) => (
+            <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
           ))}
         </Select>
         <Input
@@ -183,42 +183,42 @@ export function SupplierInvoicesList() {
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
-                {canMatch && r.status !== "Posted" && r.status !== "Cancelled" ? (
+                {canMatch && r.status !== "posted" && r.status !== "cancelled" ? (
                   <Button size="sm" variant="outline" disabled={rematchMutation.isPending} onClick={() => rematchMutation.mutate(r)}>
                     {t("rematch")}
                   </Button>
                 ) : null}
-                {canApprove && (r.status === "Matched" || r.status === "RequiresReview") ? (
+                {canApprove && (r.status === "matched" || r.status === "requires_review") ? (
                   <Button size="sm" variant="outline" disabled={approveMutation.isPending} onClick={() => approveMutation.mutate(r)}>
                     {t("approveForPayment")}
                   </Button>
                 ) : null}
-                {canPost && r.status === "Approved" ? (
+                {canPost && r.status === "approved" ? (
                   <Button size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => postMutation.mutate(r)}>
                     {t("postInvoice")}
                   </Button>
                 ) : null}
-                {canHold && r.status !== "Posted" && r.status !== "Cancelled" ? (
+                {canHold && r.status !== "posted" && r.status !== "cancelled" ? (
                   <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ row: r, kind: "hold" }); }}>
                     {t("hold")}
                   </Button>
                 ) : null}
-                {canHold && r.status === "OnHold" ? (
+                {canHold && r.status === "on_hold" ? (
                   <Button size="sm" variant="outline" disabled={releaseHoldMutation.isPending} onClick={() => releaseHoldMutation.mutate(r)}>
                     {t("releaseHold")}
                   </Button>
                 ) : null}
-                {canDispute && r.status !== "Posted" && r.status !== "Cancelled" ? (
+                {canDispute && r.status !== "posted" && r.status !== "cancelled" ? (
                   <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ row: r, kind: "dispute" }); }}>
                     {t("dispute")}
                   </Button>
                 ) : null}
-                {canReject && r.status !== "Posted" && r.status !== "Cancelled" ? (
+                {canReject && r.status !== "posted" && r.status !== "cancelled" ? (
                   <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ row: r, kind: "reject" }); }}>
                     {t("reject")}
                   </Button>
                 ) : null}
-                {canReject && r.status !== "Posted" && r.status !== "Cancelled" ? (
+                {canReject && r.status !== "posted" && r.status !== "cancelled" ? (
                   <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ row: r, kind: "cancel" }); }}>
                     {tCommon("cancel")}
                   </Button>

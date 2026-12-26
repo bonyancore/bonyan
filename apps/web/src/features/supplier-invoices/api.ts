@@ -1,4 +1,5 @@
 import { openapiRequest, type RequestBodyFor } from "@/lib/api/openapi";
+import type { SupplierInvoiceStatus } from "./status";
 
 export interface SupplierInvoiceSummary {
   id: string;
@@ -11,7 +12,7 @@ export interface SupplierInvoiceSummary {
   currency: string;
   totalAmount: number;
   amountPaid: number;
-  status: string;
+  status: SupplierInvoiceStatus;
 }
 
 export interface SupplierInvoiceListPage {
@@ -60,7 +61,7 @@ export interface SupplierInvoiceDetail {
   deductionAmount: number;
   totalAmount: number;
   amountPaid: number;
-  status: string;
+  status: SupplierInvoiceStatus;
   disputeReason: string | null;
   holdReason: string | null;
   approvalInstanceId: string | null;

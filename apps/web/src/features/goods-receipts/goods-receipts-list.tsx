@@ -135,17 +135,17 @@ export function GoodsReceiptsList() {
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">
-                {canPost && r.status === "Draft" ? (
+                {canPost && r.status === "draft" ? (
                   <Button size="sm" variant="outline" disabled={postMutation.isPending} onClick={() => postMutation.mutate(r)}>
                     {t("post")}
                   </Button>
                 ) : null}
-                {canEdit && r.status === "Draft" ? (
+                {canEdit && r.status === "draft" ? (
                   <Button size="sm" variant="outline" disabled={discardMutation.isPending} onClick={() => discardMutation.mutate(r)}>
                     {t("discard")}
                   </Button>
                 ) : null}
-                {canReverse && r.status === "Posted" ? (
+                {canReverse && r.status === "posted" ? (
                   <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget(r); }}>
                     {t("reverse")}
                   </Button>

@@ -20,6 +20,8 @@ import { resolveErrorKey } from "@/lib/api/errors";
 import { formatDateValue, formatNumber } from "@/lib/format";
 import type { ProgressEntry } from "../api";
 import {
+  useBulkVerifyProgressEntries,
+  useCorrectProgressEntry,
   useCreateProgressEntry,
   useProgressEntries,
   useProgressVerificationQueue,
@@ -64,6 +66,12 @@ export function ProgressEntriesView() {
   const [verifiedQty, setVerifiedQty] = useState("");
   const [rejectTarget, setRejectTarget] = useState<ProgressEntry | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [correctTarget, setCorrectTarget] = useState<ProgressEntry | null>(null);
+  const [correctDate, setCorrectDate] = useState("");
+  const [correctQty, setCorrectQty] = useState("");
+  const [correctUnit, setCorrectUnit] = useState("");
+  const [correctReason, setCorrectReason] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const entriesQuery = useProgressEntries(activeProjectId ?? undefined);
@@ -78,6 +86,8 @@ export function ProgressEntriesView() {
   const createMutation = useCreateProgressEntry(activeProjectId ?? undefined);
   const verifyMutation = useVerifyProgressEntry(activeProjectId ?? undefined);
   const rejectMutation = useRejectProgressEntry(activeProjectId ?? undefined);
+  const bulkVerifyMutation = useBulkVerifyProgressEntries(activeProjectId ?? undefined);
+  const correctMutation = useCorrectProgressEntry(activeProjectId ?? undefined);
 
   const activityLabels = useMemo(() => {
     const map = new Map<string, string>();
@@ -310,6 +320,82 @@ export function ProgressEntriesView() {
           </Card>
         ) : null}
 
+        {correctTarget ? (
+          <Card className="space-y-3 border-s-4 border-primary p-4">
+            <Overline>{t("correctEntry", { entryNo: correctTarget.entryNo })}</Overline>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <Field id="pe-correct-date" label={t("entryDate")}>
+                <Input id="pe-correct-date" type="date" value={correctDate} onChange={(e) => setCorrectDate(e.target.value)} />
+              </Field>
+              <Field id="pe-correct-qty" label={t("quantityDone")}>
+                <Input id="pe-correct-qty" type="number" step="any" min="0" value={correctQty} onChange={(e) => setCorrectQty(e.target.value)} />
+              </Field>
+              <Field id="pe-correct-unit" label={t("unitCode")}>
+                <Input id="pe-correct-unit" value={correctUnit} onChange={(e) => setCorrectUnit(e.target.value)} />
+              </Field>
+              <Field id="pe-correct-reason" label={t("correctionReason")} required>
+                <Input id="pe-correct-reason" value={correctReason} onChange={(e) => setCorrectReason(e.target.value)} />
+              </Field>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setCorrectTarget(null)}>
+                {t("cancel")}
+              </Button>
+              <Button
+                size="sm"
+                disabled={!correctReason.trim() || correctMutation.isPending}
+                onClick={() => {
+                  setActionError(null);
+                  correctMutation.mutate(
+                    {
+                      id: correctTarget.id,
+                      body: {
+                        entryDate: correctDate || null,
+                        quantityDone: correctQty ? Number(correctQty) : null,
+                        unitCode: correctUnit.trim() || null,
+                        reason: correctReason.trim(),
+                      },
+                      ifMatch: `"${correctTarget.rowVersion}"`,
+                    },
+                    {
+                      onSuccess: () => {
+                        setCorrectTarget(null);
+                        setCorrectReason("");
+                        push(t("correctedOk"), "ok");
+                      },
+                      onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                    },
+                  );
+                }}
+              >
+                {t("confirmCorrect")}
+              </Button>
+            </div>
+          </Card>
+        ) : null}
+
+        {canVerify && tab === "queue" && selectedIds.length > 0 ? (
+          <div className="flex items-center justify-end">
+            <Button
+              size="sm"
+              disabled={bulkVerifyMutation.isPending}
+              onClick={() => {
+                setActionError(null);
+                bulkVerifyMutation.mutate(selectedIds, {
+                  onSuccess: () => {
+                    setSelectedIds([]);
+                    push(t("bulkVerifiedOk"), "ok");
+                  },
+                  onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                });
+              }}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+              {t("bulkVerify", { count: selectedIds.length })}
+            </Button>
+          </div>
+        ) : null}
+
         {activeQuery.isLoading ? (
           <Card className="h-40 animate-pulse" />
         ) : activeQuery.isError ? (
@@ -322,6 +408,7 @@ export function ProgressEntriesView() {
               <table className="w-full border-collapse text-ui">
                 <thead>
                   <tr className="border-b border-border text-start text-caption text-muted-foreground">
+                    {canVerify && tab === "queue" ? <th className="w-10 px-3 py-2 text-start" /> : null}
                     <th className="px-3 py-2 text-start font-medium">{t("entryNo")}</th>
                     <th className="px-3 py-2 text-start font-medium">{t("entryDate")}</th>
                     <th className="px-3 py-2 text-start font-medium">{t("reportedPct")}</th>
@@ -333,6 +420,21 @@ export function ProgressEntriesView() {
                 <tbody>
                   {rows.map((entry) => (
                     <tr key={entry.id} className="border-b border-border last:border-0">
+                      {canVerify && tab === "queue" ? (
+                        <td className="px-3 py-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(entry.id)}
+                            onChange={(e) => {
+                              setSelectedIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, entry.id]
+                                  : prev.filter((id) => id !== entry.id),
+                              );
+                            }}
+                          />
+                        </td>
+                      ) : null}
                       <td className="px-3 py-2 font-medium text-foreground"><span className="num">{entry.entryNo}</span></td>
                       <td className="px-3 py-2 text-muted-foreground"><span className="num">{formatDateValue(entry.entryDate, { locale, numerals })}</span></td>
                       <td className="px-3 py-2"><span className="num">{formatNumber(entry.reportedPct, { locale, numerals })}%
@@ -347,36 +449,57 @@ export function ProgressEntriesView() {
                         ) : null}
                       </td>
                       <td className="px-3 py-2">
-                        {canVerify && entry.status === "submitted" ? (
-                          <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
+                          {canVerify && entry.status === "submitted" ? (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setVerifyTarget(entry);
+                                  setVerifiedQty(
+                                    entry.quantityDone != null ? String(entry.quantityDone) : "",
+                                  );
+                                  setRejectTarget(null);
+                                  setCorrectTarget(null);
+                                }}
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                                {t("verify")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setRejectTarget(entry);
+                                  setRejectReason("");
+                                  setVerifyTarget(null);
+                                  setCorrectTarget(null);
+                                }}
+                              >
+                                <XCircle className="h-3.5 w-3.5" aria-hidden />
+                                {t("reject")}
+                              </Button>
+                            </>
+                          ) : null}
+                          {canCreate && (entry.status === "verified" || entry.status === "rejected" || entry.status === "submitted") ? (
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => {
-                                setVerifyTarget(entry);
-                                setVerifiedQty(
-                                  entry.quantityDone != null ? String(entry.quantityDone) : "",
-                                );
+                                setCorrectTarget(entry);
+                                setCorrectDate(entry.entryDate?.slice(0, 10) ?? "");
+                                setCorrectQty(entry.quantityDone != null ? String(entry.quantityDone) : "");
+                                setCorrectUnit(entry.unitCode ?? "");
+                                setCorrectReason("");
+                                setVerifyTarget(null);
                                 setRejectTarget(null);
                               }}
                             >
-                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-                              {t("verify")}
+                              {t("correct")}
                             </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setRejectTarget(entry);
-                                setRejectReason("");
-                                setVerifyTarget(null);
-                              }}
-                            >
-                              <XCircle className="h-3.5 w-3.5" aria-hidden />
-                              {t("reject")}
-                            </Button>
-                          </div>
-                        ) : null}
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   ))}

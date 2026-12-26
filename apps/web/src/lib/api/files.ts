@@ -92,3 +92,29 @@ export async function getFileDownloadUrl(fileId: string): Promise<FileDownloadRe
   });
   return res.data as unknown as FileDownloadResponse;
 }
+
+export async function deletePlatformFile(fileId: string): Promise<void> {
+  await openapiRequest("/api/v1/platform/files/{id}", "delete", {
+    pathParams: { id: fileId },
+  });
+}
+
+export async function linkPlatformFile(
+  fileId: string,
+  body: {
+    entityType: string;
+    entityId: string;
+    linkRole?: string | null;
+    caption?: string | null;
+  },
+): Promise<void> {
+  await openapiRequest("/api/v1/platform/files/{id}/links", "post", {
+    pathParams: { id: fileId },
+    body: {
+      entityType: body.entityType,
+      entityId: body.entityId,
+      linkRole: body.linkRole ?? null,
+      caption: body.caption ?? null,
+    },
+  });
+}

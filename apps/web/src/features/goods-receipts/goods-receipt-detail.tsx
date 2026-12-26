@@ -131,7 +131,7 @@ export function GoodsReceiptDetail({ id }: { id: string }) {
             label: "Goods receipt",
             href: `/procurement/goods-receipts/${id}`,
             recordLabel: data.grnNumber ?? id.slice(0, 8),
-            status: data.status === "Posted" ? "completed" : data.status === "Reversed" ? "blocked" : "in_progress",
+            status: data.status === "posted" ? "completed" : data.status === "reversed" ? "blocked" : "in_progress",
           },
           {
             key: "supplier-invoice",

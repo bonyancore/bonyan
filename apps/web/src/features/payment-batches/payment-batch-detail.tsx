@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { getPurchaseOrder } from "@/features/purchase-orders/api";
 import { ProcurementJourney } from "@/features/procurement-journey/procurement-journey";
+import { ApprovalBar } from "@/features/approvals/approval-bar";
 import { RecordHistoryLink } from "@/features/audit/record-history-link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -188,12 +189,7 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
           {data.status} · {data.currency} {data.totalAmount}
         </p>
         {data.approvalInstanceId ? (
-          <Link
-            href={`/system/approvals/instances/${data.approvalInstanceId}`}
-            className="text-caption font-medium text-primary underline-offset-2 hover:underline"
-          >
-            {t("viewApproval")}
-          </Link>
+          <ApprovalBar instanceId={data.approvalInstanceId} onDecided={() => void refetch()} />
         ) : null}
         {data.submittedAt ? <p className="text-caption text-muted-foreground">{t("submittedAt")}: {formatDateValue(data.submittedAt, { locale, numerals })}</p> : null}
         {data.approvedAt ? <p className="text-caption text-muted-foreground">{t("approvedAt")}: {formatDateValue(data.approvedAt, { locale, numerals })}</p> : null}
@@ -253,7 +249,7 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
                   {p.reversalReason ? <p className="text-caption text-danger">{p.reversalReason}</p> : null}
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  {canExecute && p.status === "Released" ? (
+                  {canExecute && p.status === "released" ? (
                     <>
                       <Button size="sm" variant="outline" onClick={() => { setExecutedDate(new Date().toISOString().slice(0, 10)); setBankReference(""); setExecuteTarget(p); }}>
                         {t("execute")}
@@ -263,7 +259,7 @@ export function PaymentBatchDetail({ batchId }: { batchId: string }) {
                       </Button>
                     </>
                   ) : null}
-                  {canExecute && p.status === "Executed" ? (
+                  {canExecute && p.status === "executed" ? (
                     <Button size="sm" variant="outline" onClick={() => { setReason(""); setReasonTarget({ payment: p, action: "reverse" }); }}>
                       {t("reverse")}
                     </Button>

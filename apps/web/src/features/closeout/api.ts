@@ -62,3 +62,17 @@ export async function closePunchItem(id: string): Promise<PunchItemDetail> {
   });
   return res.data as unknown as PunchItemDetail;
 }
+
+export async function completeHandoverPackage(body: {
+  projectId: string;
+  contractId: string | null;
+  handoverType: string;
+  handoverCompletedOn: string;
+  openCriticalCount: number;
+  openCount: number;
+}): Promise<unknown> {
+  const res = await openapiRequest("/api/v1/closeout/handover-packages/complete", "post", {
+    body,
+  });
+  return res.data;
+}

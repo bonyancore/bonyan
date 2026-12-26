@@ -1,12 +1,13 @@
 import { apiDownloadBlob } from "@/lib/api/client";
 import { openapiRequest } from "@/lib/api/openapi";
+import type { PaymentBatchStatus, PaymentStatus } from "./status";
 
 export interface PaymentBatchSummary {
   id: string;
   batchNumber: string;
   projectId: string;
   currency: string;
-  status: string;
+  status: PaymentBatchStatus;
   totalAmount: number;
   approvalInstanceId: string | null;
   submittedAt: string | null;
@@ -33,7 +34,7 @@ export interface PaymentSummary {
   amount: number;
   currency: string;
   method: string;
-  status: string;
+  status: PaymentStatus;
   bankAccountId: string | null;
   bankName: string | null;
   accountName: string | null;

@@ -29,6 +29,7 @@ import {
 } from "../api";
 import { useMarkPayablePaid, usePayableHistory, usePayables } from "../queries";
 import { CashNav } from "./cash-nav";
+import { PayrollPlansPanel } from "./payroll-plans-panel";
 
 function payableSourceHref(p: Payable): string | null {
   if (p.sourceType === "supplier_invoice") {
@@ -551,6 +552,12 @@ export function PayablesView() {
             ) : null}
           </Card>
         ) : null}
+
+        <PayrollPlansPanel
+          projectId={activeProjectId ?? undefined}
+          currency={currency || rows[0]?.currency || "SAR"}
+          canManage={canPlan || canPropose}
+        />
       </div>
 
       <ConfirmDialog

@@ -13,6 +13,7 @@ export function CashNav() {
     { href: "/cash/forecast", label: t("tabForecast") },
     { href: "/cash/receivables", label: t("tabReceivables") },
     { href: "/cash/payables", label: t("tabPayables") },
+    { href: "/cash/bank", label: t("tabBank") },
   ];
 
   return (

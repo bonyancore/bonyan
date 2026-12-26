@@ -23,6 +23,7 @@ import {
   useCreateDailyReport,
   useDailyReports,
   useEditDailyReport,
+  useReopenDailyReport,
   useReturnDailyReport,
   useReviewDailyReport,
   useSubmitDailyReport,
@@ -70,6 +71,7 @@ export function DailyReportsView() {
   const submitMutation = useSubmitDailyReport(activeProjectId ?? undefined);
   const reviewMutation = useReviewDailyReport(activeProjectId ?? undefined);
   const returnMutation = useReturnDailyReport(activeProjectId ?? undefined);
+  const reopenMutation = useReopenDailyReport(activeProjectId ?? undefined);
 
   const selectReport = (r: DailyReport) => {
     setSelected(r);
@@ -381,6 +383,46 @@ export function DailyReportsView() {
                           }}
                         >
                           {t("approveReview")}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {canReview &&
+                  (activeReport.status === "reviewed" || activeReport.status === "locked") ? (
+                    <div className="space-y-3 border-t border-border pt-3">
+                      <Field id="dr-reopen-note" label={t("reviewNote")}>
+                        <Input
+                          id="dr-reopen-note"
+                          value={reviewNote}
+                          onChange={(e) => setReviewNote(e.target.value)}
+                        />
+                      </Field>
+                      <div className="flex justify-end">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={reopenMutation.isPending}
+                          onClick={() => {
+                            setActionError(null);
+                            reopenMutation.mutate(
+                              {
+                                id: activeReport.id,
+                                note: reviewNote.trim() || null,
+                                ifMatch: `"${activeReport.rowVersion}"`,
+                              },
+                              {
+                                onSuccess: (updated) => {
+                                  selectReport(updated);
+                                  push(t("reopenedOk"), "ok");
+                                },
+                                onError: (err) => setActionError(tErrors(resolveErrorKey(err))),
+                              },
+                            );
+                          }}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                          {t("reopenReport")}
                         </Button>
                       </div>
                     </div>

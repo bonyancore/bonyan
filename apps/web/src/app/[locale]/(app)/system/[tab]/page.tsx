@@ -14,6 +14,7 @@ import { RequirePermission } from "@/features/auth/guard";
 import { NotificationsInbox } from "@/features/notifications/notifications-inbox";
 import { RolesAdmin } from "@/features/roles/roles-admin";
 import { UserRolesAdmin } from "@/features/roles/user-roles-admin";
+import { AdminReferenceView } from "@/features/system/admin-reference-view";
 import { UsersAdmin } from "@/features/users/users-admin";
 
 export const instant = false;
@@ -202,6 +203,7 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
             </Card>
           </Link>
         </div>
+        <AdminReferenceView />
       </>
     );
   }

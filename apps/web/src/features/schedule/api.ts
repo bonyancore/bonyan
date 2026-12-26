@@ -251,3 +251,46 @@ export async function deleteActivity(activityId: string, ifMatch: string): Promi
     ifMatch,
   });
 }
+
+export async function updateSchedule(
+  scheduleId: string,
+  body: { name: string; startDate: string | null; dataDate: string | null },
+  ifMatch: string,
+): Promise<Schedule> {
+  const res = await openapiRequest("/api/v1/planning/schedules/{scheduleId}", "patch", {
+    pathParams: { scheduleId },
+    body,
+    ifMatch,
+  });
+  return res.data as unknown as Schedule;
+}
+
+export async function createActivityDependency(
+  successorActivityId: string,
+  body: { predecessorActivityId: string; type: string; lagDays: number },
+): Promise<ActivityDependency> {
+  const res = await openapiRequest(
+    "/api/v1/planning/activities/{successorActivityId}/dependencies",
+    "post",
+    {
+      pathParams: { successorActivityId },
+      body,
+    },
+  );
+  return res.data as unknown as ActivityDependency;
+}
+
+export async function deleteActivityDependency(
+  scheduleId: string,
+  dependencyId: string,
+  ifMatch: string,
+): Promise<void> {
+  await openapiRequest(
+    "/api/v1/planning/schedules/{scheduleId}/dependencies/{dependencyId}",
+    "delete",
+    {
+      pathParams: { scheduleId, dependencyId },
+      ifMatch,
+    },
+  );
+}

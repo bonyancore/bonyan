@@ -121,8 +121,8 @@ export function PaymentBatchesList() {
           aria-label="Status"
         >
           <option value="">All statuses</option>
-          {["Draft","PendingApproval","Approved","Released","PartlyExecuted","Executed","Cancelled"].map((s) => (
-            <option key={s} value={s}>{s}</option>
+          {["draft","pending_approval","approved","released","partly_executed","executed","cancelled"].map((s) => (
+            <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
           ))}
         </Select>
         <Select
@@ -194,7 +194,7 @@ export function PaymentBatchesList() {
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">
-                {canCreate && r.status === "Draft" ? (
+                {canCreate && r.status === "draft" ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -204,7 +204,7 @@ export function PaymentBatchesList() {
                     {t("submit")}
                   </Button>
                 ) : null}
-                {canRelease && r.status === "Approved" ? (
+                {canRelease && r.status === "approved" ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -214,7 +214,7 @@ export function PaymentBatchesList() {
                     {t("release")}
                   </Button>
                 ) : null}
-                {canCancel && r.status !== "Executed" && r.status !== "Cancelled" ? (
+                {canCancel && r.status !== "executed" && r.status !== "cancelled" ? (
                   <Button
                     size="sm"
                     variant="outline"

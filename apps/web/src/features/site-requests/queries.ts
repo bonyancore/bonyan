@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
 import {
+  completeSiteRequest,
   cancelSiteRequest,
   confirmSiteRequest,
   createSiteRequest,
@@ -145,6 +146,16 @@ export function useCancelSiteRequest(projectId: string) {
       body: SiteRequestDecisionBody;
       ifMatch: string;
     }) => cancelSiteRequest(id, body, ifMatch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCompleteSiteRequest(projectId: string) {
+  const invalidate = useInvalidateSiteRequests(projectId);
+
+  return useMutation({
+    mutationFn: ({ id, ifMatch }: { id: string; ifMatch: string }) =>
+      completeSiteRequest(id, ifMatch),
     onSuccess: invalidate,
   });
 }

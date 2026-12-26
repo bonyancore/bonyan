@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Download, FileText, Plus } from "lucide-react";
+import { Download, FileText, Link2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, Overline } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -19,7 +19,12 @@ import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useActiveProject } from "@/features/projects/active-project";
 import { resolveErrorKey } from "@/lib/api/errors";
-import { getFileDownloadUrl, uploadPlatformFile } from "@/lib/api/files";
+import {
+  deletePlatformFile,
+  getFileDownloadUrl,
+  linkPlatformFile,
+  uploadPlatformFile,
+} from "@/lib/api/files";
 import { formatDateValue } from "@/lib/format";
 import {
   useAddDocumentRevision,
@@ -65,6 +70,11 @@ export function DocumentsView() {
   const [decisionCode, setDecisionCode] = useState("approved");
   const [decisionNote, setDecisionNote] = useState("");
   const [voidOpen, setVoidOpen] = useState(false);
+  const [linkFileId, setLinkFileId] = useState<string | null>(null);
+  const [linkEntityType, setLinkEntityType] = useState("");
+  const [linkEntityId, setLinkEntityId] = useState("");
+  const [deleteFileId, setDeleteFileId] = useState<string | null>(null);
+  const [fileBusy, setFileBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const listQuery = useDocuments(activeProjectId ?? undefined, statusFilter || undefined);
@@ -416,23 +426,49 @@ export function DocumentsView() {
                               {rev.decisionCode ?? rev.status}
                             </StatusChip>
                           </div>
-                          {canDownload ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={async () => {
-                                try {
-                                  const res = await getFileDownloadUrl(rev.fileId);
-                                  window.open(res.url, "_blank", "noopener,noreferrer");
-                                } catch (err) {
-                                  setActionError(tErrors(resolveErrorKey(err)));
-                                }
-                              }}
-                            >
-                              <Download className="h-3.5 w-3.5" aria-hidden />
-                              {t("download")}
-                            </Button>
-                          ) : null}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {canDownload ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={async () => {
+                                  try {
+                                    const res = await getFileDownloadUrl(rev.fileId);
+                                    window.open(res.url, "_blank", "noopener,noreferrer");
+                                  } catch (err) {
+                                    setActionError(tErrors(resolveErrorKey(err)));
+                                  }
+                                }}
+                              >
+                                <Download className="h-3.5 w-3.5" aria-hidden />
+                                {t("download")}
+                              </Button>
+                            ) : null}
+                            {canUpdate ? (
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setLinkEntityType("");
+                                    setLinkEntityId("");
+                                    setLinkFileId(rev.fileId);
+                                  }}
+                                >
+                                  <Link2 className="h-3.5 w-3.5" aria-hidden />
+                                  {t("linkFile")}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setDeleteFileId(rev.fileId)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                                  {t("deleteFile")}
+                                </Button>
+                              </>
+                            ) : null}
+                          </div>
                         </div>
                         <p className="text-caption text-muted-foreground">
                           {formatDateValue(rev.receivedDate, { locale, numerals })}
@@ -577,6 +613,67 @@ export function DocumentsView() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(linkFileId)}
+        onOpenChange={(open) => !open && setLinkFileId(null)}
+        title={t("linkFile")}
+        confirmLabel={tCommon("save")}
+        cancelLabel={tCommon("cancel")}
+        loading={fileBusy}
+        disabled={!linkEntityType.trim() || !linkEntityId.trim()}
+        onConfirm={async () => {
+          if (!linkFileId) return;
+          setFileBusy(true);
+          try {
+            await linkPlatformFile(linkFileId, {
+              entityType: linkEntityType.trim(),
+              entityId: linkEntityId.trim(),
+            });
+            setLinkFileId(null);
+            setActionError(null);
+            push(t("fileLinkedOk"), "ok");
+          } catch (err) {
+            setActionError(tErrors(resolveErrorKey(err)));
+          } finally {
+            setFileBusy(false);
+          }
+        }}
+      >
+        <div className="space-y-3">
+          <Field id="doc-link-type" label={t("entityType")} required>
+            <Input id="doc-link-type" dir="ltr" value={linkEntityType} onChange={(e) => setLinkEntityType(e.target.value)} />
+          </Field>
+          <Field id="doc-link-id" label={t("entityId")} required>
+            <Input id="doc-link-id" dir="ltr" value={linkEntityId} onChange={(e) => setLinkEntityId(e.target.value)} />
+          </Field>
+        </div>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteFileId)}
+        onOpenChange={(open) => !open && setDeleteFileId(null)}
+        title={t("deleteFile")}
+        confirmLabel={t("deleteFile")}
+        cancelLabel={tCommon("cancel")}
+        tone="danger"
+        loading={fileBusy}
+        onConfirm={async () => {
+          if (!deleteFileId) return;
+          setFileBusy(true);
+          try {
+            await deletePlatformFile(deleteFileId);
+            setDeleteFileId(null);
+            setActionError(null);
+            push(t("fileDeletedOk"), "ok");
+            void detailQuery.refetch();
+          } catch (err) {
+            setActionError(tErrors(resolveErrorKey(err)));
+          } finally {
+            setFileBusy(false);
+          }
+        }}
+      />
     </>
   );
 }
