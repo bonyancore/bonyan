@@ -193,6 +193,7 @@ public static class EndpointCoverageRegistry
         new("GET", "/api/v1/platform/approvals/instances/{id:guid}", "GetApprovalInstance", "Platform", EndpointClassification.TenantScopedSingleRead),
         new("GET", "/api/v1/platform/approvals/policies", "ListApprovalPolicies", "Platform", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/platform/approvals/inbox", "ListApprovalInbox", "Platform", EndpointClassification.TenantScopedList),
+        new("GET", "/api/v1/platform/approvals/delegations", "ListApprovalDelegations", "Platform", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/platform/my-work", "GetMyWork", "Platform", EndpointClassification.TenantScopedUserRead),
         new("GET", "/api/v1/platform/approvals/instances/{id:guid}/decisions", "ListApprovalDecisions", "Platform", EndpointClassification.TenantScopedList),
         new("GET", "/api/v1/platform/files/{id:guid}", "GetFileMetadata", "Platform", EndpointClassification.TenantScopedSingleRead),

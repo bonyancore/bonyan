@@ -55,4 +55,40 @@ public interface IApprovalService
     Task<Result<ApprovalPolicyDto>> CreatePolicyAsync(
         CreateApprovalPolicyRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<Result<ApprovalInstanceDto>> ReturnAsync(
+        Guid instanceId,
+        string? reason,
+        int expectedRowVersion,
+        Guid actorId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<ApprovalInstanceDto>> ReassignAsync(
+        Guid instanceId,
+        Guid newApproverId,
+        string? reason,
+        int expectedRowVersion,
+        Guid actorId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<ApprovalInstanceDto>> CancelAsync(
+        Guid instanceId,
+        string? reason,
+        int expectedRowVersion,
+        Guid actorId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<ApprovalDelegationDto>> CreateDelegationAsync(
+        Guid delegatorId,
+        CreateApprovalDelegationRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ApprovalDelegationDto>> ListDelegationsAsync(
+        Guid actorId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<ApprovalDelegationDto>> RevokeDelegationAsync(
+        Guid delegationId,
+        Guid actorId,
+        CancellationToken cancellationToken = default);
 }

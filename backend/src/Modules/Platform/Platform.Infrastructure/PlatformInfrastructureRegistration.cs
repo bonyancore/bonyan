@@ -35,6 +35,7 @@ public static class PlatformInfrastructureRegistration
         // dead-letter admin service and the outbox dispatcher both resolve it on the API path; the
         // Worker path (AddPlatformWorkerJobs) adds the same service, so TryAdd keeps one descriptor.
         services.TryAddSingleton<IClock>(_ => new SystemClock(TimeProvider.System));
+        services.TryAddSingleton(TimeProvider.System);
 
         // PLT-106 Identity & Authentication configuration and services
         services.AddOptions<Identity.IdentityOptions>()
@@ -184,6 +185,10 @@ public static class PlatformInfrastructureRegistration
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
         services.AddScoped<IPendingApprovalQuery>(
             sp => sp.GetRequiredService<Approvals.PostgresApprovalService>());
+        services.AddScoped<Approvals.DefaultApprovalPolicySeeder>();
+        services.AddScoped<Approvals.ApprovalEscalationProcessor>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IOutboxEventTypeRegistration, Approvals.ApprovalOutboxEventTypeRegistration>());
         // PLT-220: Platform Tasks inbox, lifecycle, comments, watchers and approval projection.
         services.AddScoped<Tasks.PostgresTaskService>();
         services.AddScoped<Construction.Platform.Core.Application.Tasks.ITaskService>(
@@ -354,6 +359,7 @@ public static class PlatformInfrastructureRegistration
         services.AddHostedService<Imports.ImportTypeSynchronizer>();
         services.AddSingleton<IJob, AuditChainVerifyJob>();
         services.AddSingleton<IJob, TaskSnoozeReleaseJob>();
+        services.AddSingleton<IJob, ApprovalEscalationJob>();
 
         // PLT-220: approval request/outcome projection into Platform tasks.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
@@ -374,6 +380,9 @@ public static class PlatformInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Platform.Contracts.ApprovalOutcomeEvent>,
             Notifications.ApprovalDecisionNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Approvals.ApprovalOverdueEventV1>,
+            Notifications.ApprovalOverdueNotificationHandler>());
 
         // PLT-209 Phase 5: only the Platform events that exist today. Suspension and provisioning
         // events have no producer yet and are a D1 follow-up.
@@ -442,9 +451,14 @@ public static class PlatformInfrastructureRegistration
             typeof(AuditChainBrokenEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.ApprovedEventType, typeof(ApprovalOutcomeEvent));
         registry.RegisterEventType(ApprovalOutcomeEvent.RejectedEventType, typeof(ApprovalOutcomeEvent));
+        registry.RegisterEventType(ApprovalOutcomeEvent.ReturnedEventType, typeof(ApprovalOutcomeEvent));
+        registry.RegisterEventType(ApprovalOutcomeEvent.CancelledEventType, typeof(ApprovalOutcomeEvent));
         registry.RegisterEventType(
             Approvals.ApprovalRequestedEventV1.EventTypeName,
             typeof(Approvals.ApprovalRequestedEventV1));
+        registry.RegisterEventType(
+            Approvals.ApprovalOverdueEventV1.EventTypeName,
+            typeof(Approvals.ApprovalOverdueEventV1));
         registry.RegisterEventType(
             Construction.Platform.Contracts.Operators.UserInvitedEvent.EventTypeName,
             typeof(Construction.Platform.Contracts.Operators.UserInvitedEvent));

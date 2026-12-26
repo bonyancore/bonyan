@@ -94,6 +94,14 @@ public sealed class ApprovalDecisionNotificationHandler(
             return;
         }
 
+        // PLT-216b: returned and cancelled outcomes are not approval decisions and must not use
+        // the approved/rejected requester templates.
+        if (!string.Equals(payload.Status, "approved", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(payload.Status, "rejected", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
         var approved = string.Equals(payload.Status, "approved", StringComparison.OrdinalIgnoreCase);
         var intent = new NotificationIntent(
             IntentId: envelope.EventId,
@@ -105,6 +113,65 @@ public sealed class ApprovalDecisionNotificationHandler(
                 ["recordNumber"] = payload.RecordNumber ?? payload.RecordId.ToString(),
                 ["amount"] = payload.Amount,
                 ["currency"] = payload.Currency
+            },
+            Link: $"/system/approvals/instances/{payload.Id}",
+            EntityType: "approval_instance",
+            EntityId: payload.Id,
+            ProjectId: envelope.ProjectId,
+            Priority: "high",
+            ModuleCode: "platform");
+
+        await NotificationEnqueueSupport.SendAsync(
+            scopeFactory, tenantSetter, logger, envelope.TenantId, intent, cancellationToken)
+            .ConfigureAwait(false);
+    }
+}
+
+/// <summary>PLT-216b: notifies approvers (or escalation approvers) about an overdue step.</summary>
+public sealed class ApprovalOverdueNotificationHandler(
+    IServiceScopeFactory scopeFactory,
+    ITenantSetter tenantSetter,
+    ILogger<ApprovalOverdueNotificationHandler> logger) : IEventHandler<ApprovalOverdueEventV1>
+{
+    public string ModuleCode => "platform";
+
+    public async Task HandleAsync(
+        EventEnvelope<ApprovalOverdueEventV1> envelope,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+
+        var payload = envelope.Payload;
+        if (payload is null || payload.ApproverIds is null || payload.ApproverIds.Count == 0)
+        {
+            return;
+        }
+
+        var recipients = payload.ApproverIds
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .Select(id => new NotificationRecipient(id))
+            .ToArray();
+        if (recipients.Length == 0)
+        {
+            return;
+        }
+
+        var templateCode = string.Equals(payload.Kind, ApprovalOverdueEventV1.EscalationKind, StringComparison.OrdinalIgnoreCase)
+            ? ApprovalOverdueEventV1.EscalationTemplateCode
+            : ApprovalOverdueEventV1.ReminderTemplateCode;
+        var intent = new NotificationIntent(
+            IntentId: envelope.EventId,
+            TemplateCode: templateCode,
+            Recipients: recipients,
+            Parameters: new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["recordType"] = payload.RecordType,
+                ["recordNumber"] = payload.RecordNumber,
+                ["amount"] = payload.Amount,
+                ["currency"] = payload.Currency,
+                ["overdueHours"] = payload.OverdueHours,
+                ["stepOrder"] = payload.StepOrder
             },
             Link: $"/system/approvals/instances/{payload.Id}",
             EntityType: "approval_instance",

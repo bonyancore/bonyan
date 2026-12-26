@@ -6,6 +6,7 @@ using Construction.Kernel;
 using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Approvals;
+using Construction.Platform.Core.Application.Audit;
 using Construction.Platform.Core.Domain.Approvals;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -27,13 +28,15 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
     private readonly ITenantContext _tenantContext;
     private readonly IApproverDirectory _directory;
     private readonly TimeProvider _clock;
+    private readonly IAuditLog? _auditLog;
     private readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
     public PostgresApprovalService(
         IConfiguration configuration,
         ITenantContext tenantContext,
         IApproverDirectory directory,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        IAuditLog? auditLog = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         _connectionString = configuration.GetConnectionString("Default")
@@ -41,6 +44,7 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
         _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
         _directory = directory ?? throw new ArgumentNullException(nameof(directory));
         _clock = clock ?? TimeProvider.System;
+        _auditLog = auditLog;
     }
 
     private sealed record RoutedStep(int Order, ApprovalStepSpec Spec, string RuleMode, int? NOf, Guid[] ApproverIds);
@@ -54,6 +58,8 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
         Guid[] ApproverIds);
 
     private sealed record NextStepRow(Guid Id, int Order, Guid[] ApproverIds);
+
+    private sealed record DelegationLink(Guid DelegatorId, Guid DelegateId, string? Scope);
 
     public async Task<Result<ApprovalInstanceDto>> RequestAsync(
         CreateApprovalRequestRequest request,
@@ -196,14 +202,17 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
                 await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            var requestedAt = _clock.GetUtcNow();
             foreach (var step in routed)
             {
                 var stepStatus = step.Order == 1 ? "pending" : "waiting";
                 await using var insertStep = Command(connection, transaction, """
                     INSERT INTO platform.approval_steps
-                        (id, tenant_id, instance_id, step_order, status, approver_ids, rule_mode, n_of)
+                        (id, tenant_id, instance_id, step_order, status, approver_ids, rule_mode, n_of,
+                         timeout_hours, escalation_approver_ids, activated_at)
                     VALUES
-                        (@id, @tenantId, @instanceId, @order, @status, @approvers, @ruleMode, @nOf);
+                        (@id, @tenantId, @instanceId, @order, @status, @approvers, @ruleMode, @nOf,
+                         @timeoutHours, @escalationApprovers, @activatedAt);
                     """);
                 Add(insertStep, "id", Guid.CreateVersion7());
                 Add(insertStep, "tenantId", tenantId);
@@ -213,6 +222,9 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
                 AddApprovers(insertStep, step.ApproverIds);
                 Add(insertStep, "ruleMode", step.RuleMode);
                 Add(insertStep, "nOf", (object?)step.NOf ?? DBNull.Value);
+                Add(insertStep, "timeoutHours", (object?)step.Spec.TimeoutHours ?? DBNull.Value);
+                AddNullableApprovers(insertStep, "escalationApprovers", step.Spec.EscalationApproverIds?.ToArray());
+                Add(insertStep, "activatedAt", stepStatus == "pending" ? requestedAt : DBNull.Value);
                 await insertStep.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
@@ -437,14 +449,6 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
             return Result.Failure<ApprovalInstanceDto>(SelfApprovalDenied());
         }
 
-        if (!instance.ApproverIds.Contains(actorId))
-        {
-            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-            return Result.Failure<ApprovalInstanceDto>(Error.Forbidden(
-                PlatformErrorCodes.ApprovalNotApprover,
-                PlatformErrorCodes.English(PlatformErrorCodes.ApprovalNotApprover)));
-        }
-
         var activeStep = await LoadActiveStepAsync(
             connection, transaction, tenantId, instanceId, instance.CurrentStep, cancellationToken)
             .ConfigureAwait(false);
@@ -455,12 +459,20 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
             return Result.Failure<ApprovalInstanceDto>(AlreadyDecided());
         }
 
-        if (!activeStep.ApproverIds.Contains(actorId))
+        var now = _clock.GetUtcNow();
+        var isDirectApprover = activeStep.ApproverIds.Contains(actorId);
+        if (!isDirectApprover)
         {
-            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-            return Result.Failure<ApprovalInstanceDto>(Error.Forbidden(
-                PlatformErrorCodes.ApprovalNotApprover,
-                PlatformErrorCodes.English(PlatformErrorCodes.ApprovalNotApprover)));
+            var delegatedFrom = await FindActiveDelegatorAsync(
+                connection, transaction, tenantId, actorId, activeStep.ApproverIds,
+                instance.RecordType, now, cancellationToken).ConfigureAwait(false);
+            if (delegatedFrom is null)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Failure<ApprovalInstanceDto>(Error.Forbidden(
+                    PlatformErrorCodes.ApprovalNotApprover,
+                    PlatformErrorCodes.English(PlatformErrorCodes.ApprovalNotApprover)));
+            }
         }
 
         if (await HasVotedAsync(connection, transaction, tenantId, activeStep.Id, actorId, cancellationToken)
@@ -469,8 +481,6 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
             await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
             return Result.Failure<ApprovalInstanceDto>(DuplicateVote());
         }
-
-        var now = _clock.GetUtcNow();
         var action = approve ? "approve" : "reject";
         try
         {
@@ -575,9 +585,13 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
                 {
                     await ExecuteAsync(connection, transaction, """
                         UPDATE platform.approval_steps
-                        SET status = 'pending'
+                        SET status = 'pending', activated_at = @now
                         WHERE id = @nextId AND status = 'waiting';
-                        """, cmd => Add(cmd, "nextId", nextStep.Id), cancellationToken).ConfigureAwait(false);
+                        """, cmd =>
+                    {
+                        Add(cmd, "nextId", nextStep.Id);
+                        Add(cmd, "now", now);
+                    }, cancellationToken).ConfigureAwait(false);
 
                     await ExecuteAsync(connection, transaction, """
                         UPDATE platform.approval_instances
@@ -624,18 +638,624 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
         return Result.Success(updated!);
     }
 
+    public async Task<Result<ApprovalInstanceDto>> ReturnAsync(
+        Guid instanceId,
+        string? reason,
+        int expectedRowVersion,
+        Guid actorId,
+        CancellationToken cancellationToken = default)
+    {
+        if (actorId == Guid.Empty)
+        {
+            return Result.Failure<ApprovalInstanceDto>(Error.Unauthorized(
+                PlatformErrorCodes.ApprovalNotApprover, "An authenticated user is required."));
+        }
+
+        var validation = ValidateActionReason(reason);
+        if (validation is not null)
+        {
+            return Result.Failure<ApprovalInstanceDto>(validation);
+        }
+
+        var tenantId = CurrentTenant();
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var instance = await LoadInstanceAsync(
+            connection, transaction, instanceId, forUpdate: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (instance is null)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(NotFound());
+        }
+
+        if (!string.Equals(instance.Status, "pending", StringComparison.Ordinal))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(InvalidStateConflict());
+        }
+
+        if (instance.RowVersion != expectedRowVersion)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(Error.PreconditionFailed(
+                PlatformErrorCodes.PreconditionFailed,
+                PlatformErrorCodes.English(PlatformErrorCodes.PreconditionFailed)));
+        }
+
+        if (instance.RequestedBy == actorId)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(SelfApprovalDenied());
+        }
+
+        var now = _clock.GetUtcNow();
+        var activeStep = await LoadActiveStepAsync(
+            connection, transaction, tenantId, instanceId, instance.CurrentStep, cancellationToken)
+            .ConfigureAwait(false);
+        if (activeStep is null || !string.Equals(activeStep.Status, "pending", StringComparison.Ordinal))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(InvalidStateConflict());
+        }
+
+        if (!await IsEligibleActorAsync(
+                connection, transaction, tenantId, actorId, activeStep.ApproverIds, instance.RecordType, now, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(Error.Forbidden(
+                PlatformErrorCodes.ApprovalNotApprover,
+                PlatformErrorCodes.English(PlatformErrorCodes.ApprovalNotApprover)));
+        }
+
+        if (await CountStepVotesAsync(connection, transaction, tenantId, activeStep.Id, cancellationToken)
+                .ConfigureAwait(false) > 0)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(InvalidStateConflict());
+        }
+
+        await using (var decision = Command(connection, transaction, """
+            INSERT INTO platform.approval_decisions
+                (id, tenant_id, instance_id, step_id, actor_id, action, comment, decided_at)
+            VALUES (@id, @tenantId, @instanceId, @stepId, @actorId, 'return', @comment, @now);
+            """))
+        {
+            Add(decision, "id", Guid.CreateVersion7());
+            Add(decision, "tenantId", tenantId);
+            Add(decision, "instanceId", instanceId);
+            Add(decision, "stepId", activeStep.Id);
+            Add(decision, "actorId", actorId);
+            Add(decision, "comment", reason!.Trim());
+            Add(decision, "now", now);
+            await decision.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await ExecuteAsync(connection, transaction, """
+            UPDATE platform.approval_steps
+            SET status = 'returned', decided_by = @actorId, decided_at = @now, comment = @comment
+            WHERE id = @stepId;
+            """, cmd =>
+        {
+            Add(cmd, "actorId", actorId);
+            Add(cmd, "now", now);
+            Add(cmd, "comment", reason.Trim());
+            Add(cmd, "stepId", activeStep.Id);
+        }, cancellationToken).ConfigureAwait(false);
+
+        await ExecuteAsync(connection, transaction, """
+            UPDATE platform.approval_steps
+            SET status = 'cancelled'
+            WHERE tenant_id = @tenantId AND instance_id = @instanceId AND status = 'waiting';
+            """, cmd =>
+        {
+            Add(cmd, "tenantId", tenantId);
+            Add(cmd, "instanceId", instanceId);
+        }, cancellationToken).ConfigureAwait(false);
+
+        await ExecuteAsync(connection, transaction, """
+            UPDATE platform.approval_instances
+            SET status = 'returned', decided_at = @now, decided_by = @actorId,
+                row_version = row_version + 1
+            WHERE id = @id;
+            """, cmd =>
+        {
+            Add(cmd, "now", now);
+            Add(cmd, "actorId", actorId);
+            Add(cmd, "id", instanceId);
+        }, cancellationToken).ConfigureAwait(false);
+
+        await PublishAsync(
+            connection, transaction, ApprovalOutcomeEvent.ReturnedEventType, instanceId, tenantId,
+            RequestSnapshot(instance), actorId, "returned", [], instance.RequestedBy, cancellationToken, reason.Trim())
+            .ConfigureAwait(false);
+
+        await WriteAuditAsync(
+            connection, transaction, tenantId, actorId, "approval_instance", instanceId,
+            "approval.returned",
+            new { status = instance.Status, stepOrder = activeStep.Order },
+            new { status = "returned", stepOrder = activeStep.Order, reason = reason.Trim() },
+            reason.Trim(), cancellationToken).ConfigureAwait(false);
+
+        var updated = await LoadInstanceAsync(connection, transaction, instanceId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success(updated!);
+    }
+
+    public async Task<Result<ApprovalInstanceDto>> ReassignAsync(
+        Guid instanceId,
+        Guid newApproverId,
+        string? reason,
+        int expectedRowVersion,
+        Guid actorId,
+        CancellationToken cancellationToken = default)
+    {
+        if (actorId == Guid.Empty)
+        {
+            return Result.Failure<ApprovalInstanceDto>(Error.Unauthorized(
+                PlatformErrorCodes.ApprovalNotApprover, "An authenticated user is required."));
+        }
+
+        var validation = ValidateActionReason(reason);
+        if (validation is not null)
+        {
+            return Result.Failure<ApprovalInstanceDto>(validation);
+        }
+
+        if (newApproverId == Guid.Empty)
+        {
+            return Result.Failure<ApprovalInstanceDto>(InvalidStateValidation("A new approver is required."));
+        }
+
+        var tenantId = CurrentTenant();
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var instance = await LoadInstanceAsync(
+            connection, transaction, instanceId, forUpdate: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (instance is null)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(NotFound());
+        }
+
+        if (!string.Equals(instance.Status, "pending", StringComparison.Ordinal))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(InvalidStateConflict());
+        }
+
+        if (instance.RowVersion != expectedRowVersion)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(Error.PreconditionFailed(
+                PlatformErrorCodes.PreconditionFailed,
+                PlatformErrorCodes.English(PlatformErrorCodes.PreconditionFailed)));
+        }
+
+        if (instance.RequestedBy == actorId)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(SelfApprovalDenied());
+        }
+
+        if (newApproverId == instance.RequestedBy)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(SelfApprovalDenied());
+        }
+
+        var now = _clock.GetUtcNow();
+        var activeStep = await LoadActiveStepAsync(
+            connection, transaction, tenantId, instanceId, instance.CurrentStep, cancellationToken)
+            .ConfigureAwait(false);
+        if (activeStep is null || !string.Equals(activeStep.Status, "pending", StringComparison.Ordinal))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(InvalidStateConflict());
+        }
+
+        if (!await IsEligibleActorAsync(
+                connection, transaction, tenantId, actorId, activeStep.ApproverIds, instance.RecordType, now, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(Error.Forbidden(
+                PlatformErrorCodes.ApprovalNotApprover,
+                PlatformErrorCodes.English(PlatformErrorCodes.ApprovalNotApprover)));
+        }
+
+        if (newApproverId == actorId)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(InvalidStateConflict());
+        }
+
+        if (await CountStepVotesAsync(connection, transaction, tenantId, activeStep.Id, cancellationToken)
+                .ConfigureAwait(false) > 0)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(InvalidStateConflict());
+        }
+
+        await using (var decision = Command(connection, transaction, """
+            INSERT INTO platform.approval_decisions
+                (id, tenant_id, instance_id, step_id, actor_id, action, comment, decided_at)
+            VALUES (@id, @tenantId, @instanceId, @stepId, @actorId, 'reassign', @comment, @now);
+            """))
+        {
+            Add(decision, "id", Guid.CreateVersion7());
+            Add(decision, "tenantId", tenantId);
+            Add(decision, "instanceId", instanceId);
+            Add(decision, "stepId", activeStep.Id);
+            Add(decision, "actorId", actorId);
+            Add(decision, "comment", reason!.Trim());
+            Add(decision, "now", now);
+            await decision.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await using (var updateStep = Command(connection, transaction, """
+            UPDATE platform.approval_steps
+            SET approver_ids = @approvers,
+                rule_mode = 'any',
+                n_of = NULL,
+                activated_at = @now,
+                reminded_at = NULL,
+                escalated_at = NULL
+            WHERE id = @stepId;
+            """))
+        {
+            AddApprovers(updateStep, [newApproverId]);
+            Add(updateStep, "now", now);
+            Add(updateStep, "stepId", activeStep.Id);
+            await updateStep.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await ExecuteAsync(connection, transaction, """
+            UPDATE platform.approval_instances
+            SET row_version = row_version + 1
+            WHERE id = @id;
+            """, cmd => Add(cmd, "id", instanceId), cancellationToken).ConfigureAwait(false);
+
+        await PublishAsync(
+            connection, transaction, ApprovalRequestedEventV1.EventTypeName, instanceId, tenantId,
+            RequestSnapshot(instance), actorId, "pending", [newApproverId], instance.RequestedBy,
+            cancellationToken).ConfigureAwait(false);
+
+        await WriteAuditAsync(
+            connection, transaction, tenantId, actorId, "approval_instance", instanceId,
+            "approval.reassigned",
+            new { approverIds = activeStep.ApproverIds, stepOrder = activeStep.Order },
+            new { approverIds = new[] { newApproverId }, stepOrder = activeStep.Order, reason = reason.Trim() },
+            reason.Trim(), cancellationToken).ConfigureAwait(false);
+
+        var updated = await LoadInstanceAsync(connection, transaction, instanceId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success(updated!);
+    }
+
+    public async Task<Result<ApprovalInstanceDto>> CancelAsync(
+        Guid instanceId,
+        string? reason,
+        int expectedRowVersion,
+        Guid actorId,
+        CancellationToken cancellationToken = default)
+    {
+        if (actorId == Guid.Empty)
+        {
+            return Result.Failure<ApprovalInstanceDto>(Error.Unauthorized(
+                PlatformErrorCodes.ApprovalNotApprover, "An authenticated user is required."));
+        }
+
+        var validation = ValidateActionReason(reason);
+        if (validation is not null)
+        {
+            return Result.Failure<ApprovalInstanceDto>(validation);
+        }
+
+        var tenantId = CurrentTenant();
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var instance = await LoadInstanceAsync(
+            connection, transaction, instanceId, forUpdate: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (instance is null)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(NotFound());
+        }
+
+        if (!string.Equals(instance.Status, "pending", StringComparison.Ordinal))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(InvalidStateConflict());
+        }
+
+        if (instance.RowVersion != expectedRowVersion)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(Error.PreconditionFailed(
+                PlatformErrorCodes.PreconditionFailed,
+                PlatformErrorCodes.English(PlatformErrorCodes.PreconditionFailed)));
+        }
+
+        var now = _clock.GetUtcNow();
+        var activeStep = await LoadActiveStepAsync(
+            connection, transaction, tenantId, instanceId, instance.CurrentStep, cancellationToken)
+            .ConfigureAwait(false);
+        if (activeStep is null)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(InvalidStateConflict());
+        }
+
+        if (instance.RequestedBy != actorId &&
+            !await IsEligibleActorAsync(
+                connection, transaction, tenantId, actorId, activeStep.ApproverIds, instance.RecordType, now, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalInstanceDto>(Error.Forbidden(
+                PlatformErrorCodes.ApprovalNotAllowed,
+                PlatformErrorCodes.English(PlatformErrorCodes.ApprovalNotAllowed)));
+        }
+
+        await using (var decision = Command(connection, transaction, """
+            INSERT INTO platform.approval_decisions
+                (id, tenant_id, instance_id, step_id, actor_id, action, comment, decided_at)
+            VALUES (@id, @tenantId, @instanceId, @stepId, @actorId, 'cancel', @comment, @now);
+            """))
+        {
+            Add(decision, "id", Guid.CreateVersion7());
+            Add(decision, "tenantId", tenantId);
+            Add(decision, "instanceId", instanceId);
+            Add(decision, "stepId", activeStep.Id);
+            Add(decision, "actorId", actorId);
+            Add(decision, "comment", reason!.Trim());
+            Add(decision, "now", now);
+            await decision.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await ExecuteAsync(connection, transaction, """
+            UPDATE platform.approval_steps
+            SET status = 'cancelled'
+            WHERE tenant_id = @tenantId AND instance_id = @instanceId
+              AND status IN ('pending', 'waiting');
+            """, cmd =>
+        {
+            Add(cmd, "tenantId", tenantId);
+            Add(cmd, "instanceId", instanceId);
+        }, cancellationToken).ConfigureAwait(false);
+
+        await ExecuteAsync(connection, transaction, """
+            UPDATE platform.approval_instances
+            SET status = 'cancelled', decided_at = @now, decided_by = @actorId,
+                row_version = row_version + 1
+            WHERE id = @id;
+            """, cmd =>
+        {
+            Add(cmd, "now", now);
+            Add(cmd, "actorId", actorId);
+            Add(cmd, "id", instanceId);
+        }, cancellationToken).ConfigureAwait(false);
+
+        await PublishAsync(
+            connection, transaction, ApprovalOutcomeEvent.CancelledEventType, instanceId, tenantId,
+            RequestSnapshot(instance), actorId, "cancelled", [], instance.RequestedBy, cancellationToken, reason.Trim())
+            .ConfigureAwait(false);
+
+        await WriteAuditAsync(
+            connection, transaction, tenantId, actorId, "approval_instance", instanceId,
+            "approval.cancelled",
+            new { status = instance.Status, stepOrder = activeStep.Order },
+            new { status = "cancelled", stepOrder = activeStep.Order, reason = reason.Trim() },
+            reason.Trim(), cancellationToken).ConfigureAwait(false);
+
+        var updated = await LoadInstanceAsync(connection, transaction, instanceId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success(updated!);
+    }
+
+    public async Task<Result<ApprovalDelegationDto>> CreateDelegationAsync(
+        Guid delegatorId,
+        CreateApprovalDelegationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (delegatorId == Guid.Empty)
+        {
+            return Result.Failure<ApprovalDelegationDto>(Error.Unauthorized(
+                PlatformErrorCodes.ApprovalNotApprover, "An authenticated user is required."));
+        }
+
+        var tenantId = CurrentTenant();
+        var now = _clock.GetUtcNow();
+        ApprovalDelegation delegation;
+        try
+        {
+            delegation = ApprovalDelegation.Create(
+                Guid.CreateVersion7(), tenantId, delegatorId, request.DelegateId,
+                request.StartsAt, request.EndsAt, request.Scope, now);
+        }
+        catch (DomainRuleViolation ex)
+        {
+            return Result.Failure<ApprovalDelegationDto>(Error.Validation(
+                PlatformErrorCodes.ApprovalDelegationInvalid,
+                ex.Message));
+        }
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        await using (var insert = Command(connection, transaction, """
+            INSERT INTO platform.approval_delegations
+                (id, tenant_id, delegator_id, delegate_id, starts_at, ends_at, scope, created_at)
+            VALUES (@id, @tenantId, @delegatorId, @delegateId, @startsAt, @endsAt, @scope, @createdAt);
+            """))
+        {
+            Add(insert, "id", delegation.Id);
+            Add(insert, "tenantId", tenantId);
+            Add(insert, "delegatorId", delegation.DelegatorId);
+            Add(insert, "delegateId", delegation.DelegateId);
+            Add(insert, "startsAt", delegation.StartsAt);
+            Add(insert, "endsAt", (object?)delegation.EndsAt ?? DBNull.Value);
+            Add(insert, "scope", (object?)delegation.Scope ?? DBNull.Value);
+            Add(insert, "createdAt", delegation.CreatedAt);
+            await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await WriteAuditAsync(
+            connection, transaction, tenantId, delegatorId, "approval_delegation", delegation.Id,
+            "approval.delegation_created", null,
+            new { delegation.DelegatorId, delegation.DelegateId, delegation.StartsAt, delegation.EndsAt, delegation.Scope },
+            "Approval delegation created", cancellationToken).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success(ToDelegationDto(delegation, now));
+    }
+
+    public async Task<IReadOnlyList<ApprovalDelegationDto>> ListDelegationsAsync(
+        Guid actorId,
+        CancellationToken cancellationToken = default)
+    {
+        if (actorId == Guid.Empty)
+        {
+            return [];
+        }
+
+        var tenantId = CurrentTenant();
+        var now = _clock.GetUtcNow();
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        var items = new List<ApprovalDelegationDto>();
+        await using (var command = Command(connection, transaction, """
+            SELECT id, tenant_id, delegator_id, delegate_id, starts_at, ends_at, scope,
+                   revoked_at, revoked_by, created_at
+            FROM platform.approval_delegations
+            WHERE tenant_id = @tenantId AND (delegator_id = @actorId OR delegate_id = @actorId)
+            ORDER BY created_at DESC, id DESC;
+            """))
+        {
+            Add(command, "tenantId", tenantId);
+            Add(command, "actorId", actorId);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                items.Add(ReadDelegation(reader, now));
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return items;
+    }
+
+    public async Task<Result<ApprovalDelegationDto>> RevokeDelegationAsync(
+        Guid delegationId,
+        Guid actorId,
+        CancellationToken cancellationToken = default)
+    {
+        if (actorId == Guid.Empty)
+        {
+            return Result.Failure<ApprovalDelegationDto>(Error.Unauthorized(
+                PlatformErrorCodes.ApprovalNotApprover, "An authenticated user is required."));
+        }
+
+        var tenantId = CurrentTenant();
+        var now = _clock.GetUtcNow();
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        ApprovalDelegationDto? existing = null;
+        await using (var select = Command(connection, transaction, """
+            SELECT id, tenant_id, delegator_id, delegate_id, starts_at, ends_at, scope,
+                   revoked_at, revoked_by, created_at
+            FROM platform.approval_delegations
+            WHERE tenant_id = @tenantId AND id = @id
+            FOR UPDATE;
+            """))
+        {
+            Add(select, "tenantId", tenantId);
+            Add(select, "id", delegationId);
+            await using var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                existing = ReadDelegation(reader, now);
+            }
+        }
+
+        if (existing is null)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalDelegationDto>(Error.NotFound(
+                PlatformErrorCodes.ApprovalDelegationNotFound,
+                PlatformErrorCodes.English(PlatformErrorCodes.ApprovalDelegationNotFound)));
+        }
+
+        if (existing.DelegatorId != actorId)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalDelegationDto>(Error.Forbidden(
+                PlatformErrorCodes.ApprovalNotAllowed,
+                PlatformErrorCodes.English(PlatformErrorCodes.ApprovalNotAllowed)));
+        }
+
+        if (existing.RevokedAt is not null)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<ApprovalDelegationDto>(Error.Conflict(
+                PlatformErrorCodes.ApprovalInvalidState,
+                PlatformErrorCodes.English(PlatformErrorCodes.ApprovalInvalidState)));
+        }
+
+        await ExecuteAsync(connection, transaction, """
+            UPDATE platform.approval_delegations
+            SET revoked_at = @now, revoked_by = @actorId
+            WHERE tenant_id = @tenantId AND id = @id AND revoked_at IS NULL;
+            """, cmd =>
+        {
+            Add(cmd, "now", now);
+            Add(cmd, "actorId", actorId);
+            Add(cmd, "tenantId", tenantId);
+            Add(cmd, "id", delegationId);
+        }, cancellationToken).ConfigureAwait(false);
+
+        await WriteAuditAsync(
+            connection, transaction, tenantId, actorId, "approval_delegation", delegationId,
+            "approval.delegation_revoked",
+            new { existing.DelegatorId, existing.DelegateId, existing.Scope },
+            new { revokedAt = now, revokedBy = actorId },
+            "Approval delegation revoked", cancellationToken).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success(existing with { IsActive = false, RevokedAt = now, RevokedBy = actorId });
+    }
+
     public async Task<ApprovalSimulationResponse> SimulateAsync(
         ApprovalSimulationRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var tenantId = CurrentTenant();
+        var now = _clock.GetUtcNow();
 
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
 
         var policies = await LoadPoliciesAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+        var delegations = await LoadActiveDelegationsAsync(connection, transaction, tenantId, now, cancellationToken)
+            .ConfigureAwait(false);
         var match = ApprovalPolicyMatcher.Match(
             policies,
             new ApprovalMatchInput(
@@ -644,31 +1264,58 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
                 request.Currency,
                 request.ProjectId,
                 request.Trade,
-                request.OnDate ?? DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime)));
+                request.OnDate ?? DateOnly.FromDateTime(now.UtcDateTime)));
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         if (match.IsFailure)
         {
             return new ApprovalSimulationResponse(
-                null, null, request.Amount, [], match.Error.Message);
+                null, null, request.Amount, [], match.Error.Message, []);
         }
 
         var applicableSteps = ApprovalChainRules.SelectApplicableSteps(match.Value.Steps, request.Amount);
-        var step = applicableSteps.Count == 0 ? null : applicableSteps[0];
-        if (step is null)
+        if (applicableSteps.Count == 0)
         {
             return new ApprovalSimulationResponse(
                 match.Value.Code, match.Value.Version, request.Amount, [],
-                "No approval step applies to this request amount.");
+                "No approval step applies to this request amount.", []);
+        }
+
+        var simulated = new List<ApprovalSimulationStepDto>(applicableSteps.Count);
+        var directoryRequest = new CreateApprovalRequestRequest(
+            request.RecordType, Guid.Empty, request.ProjectId, request.Amount,
+            request.Currency, request.Trade, null, null);
+        foreach (var spec in applicableSteps)
+        {
+            var resolved = await ResolveApproversAsync(tenantId, directoryRequest, spec, cancellationToken)
+                .ConfigureAwait(false);
+            var direct = resolved.Where(id => id != Guid.Empty).Distinct().ToArray();
+            var delegates = delegations
+                .Where(d => direct.Contains(d.DelegatorId) && ScopeMatches(d.Scope, request.RecordType))
+                .Select(d => d.DelegateId)
+                .Where(id => id != Guid.Empty)
+                .Distinct()
+                .ToArray();
+
+            simulated.Add(new ApprovalSimulationStepDto(
+                spec.Order,
+                ApprovalChainRules.NormalizeRuleMode(spec.RuleMode),
+                spec.NOf,
+                spec.LimitAmount,
+                spec.ApproverSource,
+                direct,
+                delegates,
+                spec.TimeoutHours));
         }
 
         return new ApprovalSimulationResponse(
             match.Value.Code,
             match.Value.Version,
             request.Amount,
-            step.ApproverIds,
-            null);
+            simulated[0].ApproverIds,
+            null,
+            simulated);
     }
 
     public async Task<IReadOnlyList<ApprovalPolicyDto>> ListPoliciesAsync(
@@ -723,6 +1370,17 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
                     $"Approval step {index + 1} has an invalid limit amount."));
             }
 
+            if (step.TimeoutHours is <= 0)
+            {
+                return Result.Failure<ApprovalPolicyDto>(InvalidState(
+                    $"Approval step {index + 1} has an invalid timeout."));
+            }
+
+            var escalationIds = (step.EscalationApproverIds ?? [])
+                .Where(id => id != Guid.Empty)
+                .Distinct()
+                .ToArray();
+
             var ruleMode = ApprovalChainRules.NormalizeRuleMode(step.RuleMode);
             if (!ApprovalChainRules.IsSupportedRuleMode(ruleMode))
             {
@@ -738,7 +1396,8 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
             }
 
             specs.Add(new ApprovalStepSpec(
-                index + 1, step.ApproverSource, step.ApproverIds ?? [], step.LimitAmount, ruleMode, nOf));
+                index + 1, step.ApproverSource, step.ApproverIds ?? [], step.LimitAmount, ruleMode, nOf,
+                step.TimeoutHours, escalationIds.Length == 0 ? null : escalationIds));
         }
 
         var tenantId = CurrentTenant();
@@ -802,8 +1461,9 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
             await using var insertStep = Command(connection, transaction, """
                 INSERT INTO platform.approval_policy_steps
                     (id, tenant_id, policy_id, step_order, approver_source, approver_ids, limit_amount,
-                     rule_mode, n_of)
-                VALUES (@id, @tenantId, @policyId, @order, @source, @approvers, @limit, @ruleMode, @nOf);
+                     rule_mode, n_of, timeout_hours, escalation_approver_ids)
+                VALUES (@id, @tenantId, @policyId, @order, @source, @approvers, @limit, @ruleMode, @nOf,
+                        @timeoutHours, @escalationApprovers);
                 """);
             Add(insertStep, "id", Guid.CreateVersion7());
             Add(insertStep, "tenantId", tenantId);
@@ -814,6 +1474,8 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
             Add(insertStep, "limit", (object?)step.LimitAmount ?? DBNull.Value);
             Add(insertStep, "ruleMode", step.RuleMode);
             Add(insertStep, "nOf", (object?)step.NOf ?? DBNull.Value);
+            Add(insertStep, "timeoutHours", (object?)step.TimeoutHours ?? DBNull.Value);
+            AddNullableApprovers(insertStep, "escalationApprovers", step.EscalationApproverIds?.ToArray());
             await insertStep.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -892,6 +1554,8 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
 
         object payload = eventType is ApprovalOutcomeEvent.ApprovedEventType
             or ApprovalOutcomeEvent.RejectedEventType
+            or ApprovalOutcomeEvent.ReturnedEventType
+            or ApprovalOutcomeEvent.CancelledEventType
             ? new ApprovalOutcomeEvent(
                 instanceId, request.RecordType, request.RecordId, status,
                 request.Amount, request.Currency.ToUpperInvariant(), decisionComment,
@@ -1043,6 +1707,7 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
         await using var command = Command(connection, transaction, """
             SELECT 1 FROM platform.approval_decisions
             WHERE tenant_id = @tenantId AND step_id = @stepId AND actor_id = @actorId
+              AND action IN ('approve', 'reject')
             LIMIT 1;
             """);
         Add(command, "tenantId", tenantId);
@@ -1089,7 +1754,8 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
         var steps = new Dictionary<Guid, List<ApprovalStepSpec>>();
 
         await using (var stepCommand = Command(connection, transaction, """
-            SELECT policy_id, step_order, approver_source, approver_ids, limit_amount, rule_mode, n_of
+            SELECT policy_id, step_order, approver_source, approver_ids, limit_amount, rule_mode, n_of,
+                   timeout_hours, escalation_approver_ids
             FROM platform.approval_policy_steps
             WHERE tenant_id = @tenantId
             ORDER BY policy_id, step_order;
@@ -1113,7 +1779,9 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
                     reader.IsDBNull(3) ? [] : reader.GetFieldValue<Guid[]>(3),
                     reader.IsDBNull(4) ? null : reader.GetDecimal(4),
                     ruleMode,
-                    reader.IsDBNull(6) ? null : reader.GetInt32(6)));
+                    reader.IsDBNull(6) ? null : reader.GetInt32(6),
+                    reader.IsDBNull(7) ? null : reader.GetInt32(7),
+                    reader.IsDBNull(8) ? null : reader.GetFieldValue<Guid[]>(8)));
             }
         }
 
@@ -1173,8 +1841,222 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
                 s.ApproverIds,
                 s.LimitAmount,
                 ApprovalChainRules.NormalizeRuleMode(s.RuleMode),
-                s.NOf))
+                s.NOf,
+                s.TimeoutHours,
+                s.EscalationApproverIds))
             .ToArray());
+
+    private static async Task<bool> IsEligibleActorAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid tenantId,
+        Guid actorId,
+        Guid[] approvers,
+        string recordType,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (approvers.Contains(actorId))
+        {
+            return true;
+        }
+
+        return await FindActiveDelegatorAsync(
+            connection, transaction, tenantId, actorId, approvers, recordType, now, cancellationToken)
+            .ConfigureAwait(false) is not null;
+    }
+
+    private static async Task<Guid?> FindActiveDelegatorAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid tenantId,
+        Guid actorId,
+        Guid[] approvers,
+        string recordType,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var command = Command(connection, transaction, """
+            SELECT delegator_id
+            FROM platform.approval_delegations
+            WHERE tenant_id = @tenantId
+              AND delegate_id = @actorId
+              AND revoked_at IS NULL
+              AND starts_at <= @now
+              AND (ends_at IS NULL OR ends_at >= @now)
+              AND (scope IS NULL
+                   OR lower(scope) = lower(@recordType)
+                   OR lower(@recordType) LIKE lower(scope) || '.%'
+                   OR lower(split_part(@recordType, '.', 1)) = lower(scope))
+              AND delegator_id = ANY(@approvers)
+            ORDER BY created_at ASC, id ASC
+            LIMIT 1;
+            """);
+        Add(command, "tenantId", tenantId);
+        Add(command, "actorId", actorId);
+        Add(command, "now", now);
+        Add(command, "recordType", recordType);
+        AddApprovers(command, approvers);
+        var scalar = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return scalar is Guid delegatorId ? delegatorId : null;
+    }
+
+    private static async Task<int> CountStepVotesAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid tenantId,
+        Guid stepId,
+        CancellationToken cancellationToken)
+    {
+        await using var command = Command(connection, transaction, """
+            SELECT COUNT(*) FROM platform.approval_decisions
+            WHERE tenant_id = @tenantId AND step_id = @stepId
+              AND action IN ('approve', 'reject', 'return', 'cancel');
+            """);
+        Add(command, "tenantId", tenantId);
+        Add(command, "stepId", stepId);
+        var scalar = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<IReadOnlyList<DelegationLink>> LoadActiveDelegationsAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid tenantId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var links = new List<DelegationLink>();
+        await using var command = Command(connection, transaction, """
+            SELECT delegator_id, delegate_id, scope
+            FROM platform.approval_delegations
+            WHERE tenant_id = @tenantId
+              AND revoked_at IS NULL
+              AND starts_at <= @now
+              AND (ends_at IS NULL OR ends_at >= @now);
+            """);
+        Add(command, "tenantId", tenantId);
+        Add(command, "now", now);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            links.Add(new DelegationLink(
+                reader.GetGuid(0),
+                reader.GetGuid(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2)));
+        }
+
+        return links;
+    }
+
+    private static bool ScopeMatches(string? scope, string recordType)
+    {
+        if (string.IsNullOrWhiteSpace(scope))
+        {
+            return true;
+        }
+
+        var normalizedScope = scope.Trim().ToLowerInvariant();
+        var normalizedType = recordType.Trim().ToLowerInvariant();
+        return normalizedType == normalizedScope
+            || normalizedType.StartsWith(normalizedScope + ".", StringComparison.Ordinal)
+            || normalizedType.Split('.')[0] == normalizedScope;
+    }
+
+    private static Error? ValidateActionReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return Error.Validation(
+                PlatformErrorCodes.ApprovalActionReasonRequired,
+                PlatformErrorCodes.English(PlatformErrorCodes.ApprovalActionReasonRequired));
+        }
+
+        if (reason.Length > MaxCommentLength)
+        {
+            return Error.Validation(
+                PlatformErrorCodes.ApprovalActionReasonRequired,
+                "The reason is too long.");
+        }
+
+        return null;
+    }
+
+    private static ApprovalDelegationDto ReadDelegation(DbDataReader reader, DateTimeOffset now)
+    {
+        var startsAt = reader.GetFieldValue<DateTimeOffset>(4);
+        var endsAt = reader.IsDBNull(5) ? (DateTimeOffset?)null : reader.GetFieldValue<DateTimeOffset>(5);
+        var revokedAt = reader.IsDBNull(7) ? (DateTimeOffset?)null : reader.GetFieldValue<DateTimeOffset>(7);
+        var isActive = revokedAt is null && now >= startsAt && (endsAt is null || now <= endsAt.Value);
+        return new ApprovalDelegationDto(
+            reader.GetGuid(0),
+            reader.GetGuid(2),
+            reader.GetGuid(3),
+            startsAt,
+            endsAt,
+            reader.IsDBNull(6) ? null : reader.GetString(6),
+            isActive,
+            revokedAt,
+            reader.IsDBNull(8) ? null : reader.GetGuid(8),
+            reader.GetFieldValue<DateTimeOffset>(9));
+    }
+
+    private static ApprovalDelegationDto ToDelegationDto(ApprovalDelegation delegation, DateTimeOffset now) =>
+        new(
+            delegation.Id,
+            delegation.DelegatorId,
+            delegation.DelegateId,
+            delegation.StartsAt,
+            delegation.EndsAt,
+            delegation.Scope,
+            delegation.IsActiveAt(now),
+            delegation.RevokedAt,
+            delegation.RevokedBy,
+            delegation.CreatedAt);
+
+    private async Task WriteAuditAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid tenantId,
+        Guid actorId,
+        string entityType,
+        Guid entityId,
+        string action,
+        object? before,
+        object? after,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        if (_auditLog is null)
+        {
+            return;
+        }
+
+        await _auditLog.WriteAsync(
+            connection,
+            transaction,
+            new AuditEntry(
+                TenantId: tenantId,
+                UserId: actorId == Guid.Empty ? null : actorId,
+                EntityType: entityType,
+                EntityId: entityId,
+                Action: action,
+                Before: before is null ? null : JsonSerializer.Serialize(before, _json),
+                After: after is null ? null : JsonSerializer.Serialize(after, _json),
+                Reason: reason,
+                ModuleCode: "platform"),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static Error InvalidStateConflict() =>
+        Error.Conflict(
+            PlatformErrorCodes.ApprovalInvalidState,
+            PlatformErrorCodes.English(PlatformErrorCodes.ApprovalInvalidState));
+
+    private static Error InvalidStateValidation(string message) =>
+        Error.Validation(
+            PlatformErrorCodes.ApprovalInvalidState,
+            PlatformErrorCodes.English(PlatformErrorCodes.ApprovalInvalidState) + " " + message);
 
     private static CreateApprovalRequestRequest RequestSnapshot(ApprovalInstanceDto instance) => new(
         instance.RecordType,
@@ -1251,6 +2133,15 @@ public sealed class PostgresApprovalService : IApprovalService, IPendingApproval
         var parameter = new NpgsqlParameter("approvers", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
         {
             Value = approvers
+        };
+        command.Parameters.Add(parameter);
+    }
+
+    private static void AddNullableApprovers(DbCommand command, string name, Guid[]? approvers)
+    {
+        var parameter = new NpgsqlParameter(name, NpgsqlDbType.Array | NpgsqlDbType.Uuid)
+        {
+            Value = approvers is null ? DBNull.Value : approvers
         };
         command.Parameters.Add(parameter);
     }

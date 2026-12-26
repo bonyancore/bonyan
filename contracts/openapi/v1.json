@@ -929,6 +929,184 @@
         "x-permission": "platform.approval.decide"
       }
     },
+    "/api/v1/platform/approvals/instances/{id}/return": {
+      "post": {
+        "tags": [
+          "Platform Approvals"
+        ],
+        "summary": "Return the active approval step for rework (requires If-Match)",
+        "description": "Requires a reason and platform.approval.decide.",
+        "operationId": "ReturnApprovalStep",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalActionReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "platform.approval.decide"
+      }
+    },
+    "/api/v1/platform/approvals/instances/{id}/reassign": {
+      "post": {
+        "tags": [
+          "Platform Approvals"
+        ],
+        "summary": "Reassign the active approval step to another eligible actor (requires If-Match)",
+        "description": "Requires a reason and platform.approval.reassign.",
+        "operationId": "ReassignApprovalStep",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalReassignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "platform.approval.reassign"
+      }
+    },
+    "/api/v1/platform/approvals/instances/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Platform Approvals"
+        ],
+        "summary": "Cancel an open approval instance with a reason (requires If-Match)",
+        "description": "Requires a reason and platform.approval.cancel_any.",
+        "operationId": "CancelApprovalInstance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalActionReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "platform.approval.cancel_any"
+      }
+    },
+    "/api/v1/platform/approvals/delegations": {
+      "get": {
+        "tags": [
+          "Platform Approvals"
+        ],
+        "summary": "List approval delegations involving the current user",
+        "description": "Requires platform.approval.decide.",
+        "operationId": "ListApprovalDelegations",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "platform.approval.decide"
+      },
+      "post": {
+        "tags": [
+          "Platform Approvals"
+        ],
+        "summary": "Delegate approval authority for an effective date window and optional scope",
+        "description": "Requires platform.approval.delegate. The delegator is taken from the token.",
+        "operationId": "CreateApprovalDelegation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApprovalDelegationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "platform.approval.delegate"
+      }
+    },
+    "/api/v1/platform/approvals/delegations/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Platform Approvals"
+        ],
+        "summary": "Revoke an approval delegation created by the current user",
+        "description": "Requires platform.approval.delegate.",
+        "operationId": "RevokeApprovalDelegation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "platform.approval.delegate"
+      }
+    },
     "/api/v1/platform/approvals/policies/simulate": {
       "post": {
         "tags": [
@@ -19149,6 +19327,20 @@
           }
         }
       },
+      "ApprovalActionReasonRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ApprovalBacklogRowDto": {
         "required": [
           "instanceId",
@@ -19271,6 +19463,25 @@
         "type": "object",
         "properties": {
           "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ApprovalReassignRequest": {
+        "required": [
+          "approverId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "approverId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
             "type": [
               "null",
               "string"
@@ -20650,6 +20861,36 @@
           }
         }
       },
+      "CreateApprovalDelegationRequest": {
+        "required": [
+          "delegateId",
+          "startsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "delegateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "scope": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CreateApprovalPolicyRequest": {
         "required": [
           "code",
@@ -20775,6 +21016,25 @@
               "string"
             ],
             "format": "int32"
+          },
+          "timeoutHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "escalationApproverIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },

@@ -34,6 +34,16 @@ public sealed class ApprovalTaskRequestedHandler(
         using var tenantScope = tenantSetter.BeginScope(TenantId.From(envelope.TenantId));
         var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
 
+        // PLT-216b: close tasks left open by the previous step before projecting the new active step.
+        await tasks.ResolveApprovalTasksAsync(
+            envelope.TenantId,
+            payload.Id,
+            payload.RecordType,
+            payload.RecordId,
+            "step_advanced",
+            envelope.ActorId,
+            cancellationToken).ConfigureAwait(false);
+
         foreach (var approverId in payload.ApproverIds.Distinct())
         {
             if (approverId == Guid.Empty)

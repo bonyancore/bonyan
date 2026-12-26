@@ -585,6 +585,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/approvals/instances/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return the active approval step for rework (requires If-Match)
+         * @description Requires a reason and platform.approval.decide.
+         */
+        post: operations["ReturnApprovalStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/approvals/instances/{id}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reassign the active approval step to another eligible actor (requires If-Match)
+         * @description Requires a reason and platform.approval.reassign.
+         */
+        post: operations["ReassignApprovalStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/approvals/instances/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an open approval instance with a reason (requires If-Match)
+         * @description Requires a reason and platform.approval.cancel_any.
+         */
+        post: operations["CancelApprovalInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/approvals/delegations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List approval delegations involving the current user
+         * @description Requires platform.approval.decide.
+         */
+        get: operations["ListApprovalDelegations"];
+        put?: never;
+        /**
+         * Delegate approval authority for an effective date window and optional scope
+         * @description Requires platform.approval.delegate. The delegator is taken from the token.
+         */
+        post: operations["CreateApprovalDelegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/approvals/delegations/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an approval delegation created by the current user
+         * @description Requires platform.approval.delegate.
+         */
+        post: operations["RevokeApprovalDelegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/approvals/policies/simulate": {
         parameters: {
             query?: never;
@@ -9085,6 +9189,9 @@ export interface components {
             templateId: string;
             options?: null | components["schemas"]["ApplyTemplateOptions"];
         };
+        ApprovalActionReasonRequest: {
+            reason: null | string;
+        };
         ApprovalBacklogRowDto: {
             /** Format: uuid */
             instanceId: string;
@@ -9119,6 +9226,11 @@ export interface components {
         };
         ApprovalDecisionRequest: {
             comment: null | string;
+        };
+        ApprovalReassignRequest: {
+            /** Format: uuid */
+            approverId: string;
+            reason: null | string;
         };
         ApprovalSimulationRequest: {
             recordType: string;
@@ -9457,6 +9569,15 @@ export interface components {
             /** Format: uuid */
             responsibleUserId?: null | string;
         };
+        CreateApprovalDelegationRequest: {
+            /** Format: uuid */
+            delegateId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt?: null | string;
+            scope?: null | string;
+        };
         CreateApprovalPolicyRequest: {
             code: string;
             recordType: string;
@@ -9487,6 +9608,9 @@ export interface components {
             ruleMode: string;
             /** Format: int32 */
             nOf?: null | number | string;
+            /** Format: int32 */
+            timeoutHours?: null | number | string;
+            escalationApproverIds?: null | string[];
         };
         CreateBankAccountRequest: {
             bankName: string;
@@ -12682,6 +12806,138 @@ export interface operations {
                 "application/json": components["schemas"]["ApprovalDecisionRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReturnApprovalStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalActionReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReassignApprovalStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalReassignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelApprovalInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalActionReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListApprovalDelegations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateApprovalDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateApprovalDelegationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RevokeApprovalDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

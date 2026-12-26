@@ -68,6 +68,11 @@ public static class PlatformErrorCodes
     public const string ApprovalNotApprover = "platform.approval_not_approver";
     public const string ApprovalReasonRequired = "platform.approval_reason_required";
     public const string ApprovalInvalidState = "platform.approval_invalid_state";
+    // Approvals (PLT-216b)
+    public const string ApprovalActionReasonRequired = "platform.approval_action_reason_required";
+    public const string ApprovalDelegationNotFound = "platform.approval_delegation_not_found";
+    public const string ApprovalDelegationInvalid = "platform.approval_delegation_invalid";
+    public const string ApprovalNotAllowed = "platform.approval_not_allowed";
 
     // Notifications (PLT-209)
     public const string NotificationNotFound = "platform.notification_not_found";
@@ -272,6 +277,18 @@ public static class PlatformErrorCodes
             [ApprovalInvalidState] = (
                 "The approval is not in a state that allows this action.",
                 "الموافقة ليست في حالة تسمح بهذا الإجراء."),
+            [ApprovalActionReasonRequired] = (
+                "A reason is required for this approval action.",
+                "السبب مطلوب لهذا الإجراء على الموافقة."),
+            [ApprovalDelegationNotFound] = (
+                "The approval delegation was not found.",
+                "تفويض الموافقة غير موجود."),
+            [ApprovalDelegationInvalid] = (
+                "The approval delegation is invalid.",
+                "تفويض الموافقة غير صالح."),
+            [ApprovalNotAllowed] = (
+                "You are not allowed to perform this approval action.",
+                "ليس لديك صلاحية لتنفيذ هذا الإجراء على الموافقة."),
 
             [NotificationNotFound] = (
                 "The notification was not found.",

@@ -17,6 +17,9 @@ public static class ApprovalEndpoints
     public const string PolicyViewPermission = "platform.approval_policy.view";
     public const string PolicyManagePermission = "platform.approval_policy.manage";
     public const string DecidePermission = "platform.approval.decide";
+    public const string DelegatePermission = "platform.approval.delegate";
+    public const string ReassignPermission = "platform.approval.reassign";
+    public const string CancelAnyPermission = "platform.approval.cancel_any";
     public const string ViewPermission = ViewAllPermission;
     public const string ManagePermission = PolicyManagePermission;
 
@@ -121,6 +124,154 @@ public static class ApprovalEndpoints
 
         MapDecision(group, "approve", approve: true);
         MapDecision(group, "reject", approve: false);
+
+        group.MapPost("/instances/{id:guid}/return", async (
+                HttpContext httpContext,
+                IApprovalService approvals,
+                ITenantSetter tenantSetter,
+                Guid id,
+                ApprovalActionReasonRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                if (!TryGetVersion(httpContext, out var version, out var failure))
+                {
+                    return failure!;
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var result = await approvals.ReturnAsync(id, request.Reason, version, actorId, cancellationToken);
+                return result.IsSuccess ? Results.Ok(result.Value) : PlatformApiResults.FromError(result.Error);
+            })
+            .RequireAuthorization(DecidePermission)
+            .WithName("ReturnApprovalStep")
+            .WithSummary("Return the active approval step for rework (requires If-Match)")
+            .WithDescription("Requires a reason and platform.approval.decide.");
+
+        group.MapPost("/instances/{id:guid}/reassign", async (
+                HttpContext httpContext,
+                IApprovalService approvals,
+                ITenantSetter tenantSetter,
+                Guid id,
+                ApprovalReassignRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                if (!TryGetVersion(httpContext, out var version, out var failure))
+                {
+                    return failure!;
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var result = await approvals.ReassignAsync(
+                    id, request.ApproverId, request.Reason, version, actorId, cancellationToken);
+                return result.IsSuccess ? Results.Ok(result.Value) : PlatformApiResults.FromError(result.Error);
+            })
+            .RequireAuthorization(ReassignPermission)
+            .WithName("ReassignApprovalStep")
+            .WithSummary("Reassign the active approval step to another eligible actor (requires If-Match)")
+            .WithDescription("Requires a reason and platform.approval.reassign.");
+
+        group.MapPost("/instances/{id:guid}/cancel", async (
+                HttpContext httpContext,
+                IApprovalService approvals,
+                ITenantSetter tenantSetter,
+                Guid id,
+                ApprovalActionReasonRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                if (!TryGetVersion(httpContext, out var version, out var failure))
+                {
+                    return failure!;
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var result = await approvals.CancelAsync(id, request.Reason, version, actorId, cancellationToken);
+                return result.IsSuccess ? Results.Ok(result.Value) : PlatformApiResults.FromError(result.Error);
+            })
+            .RequireAuthorization(CancelAnyPermission)
+            .WithName("CancelApprovalInstance")
+            .WithSummary("Cancel an open approval instance with a reason (requires If-Match)")
+            .WithDescription("Requires a reason and platform.approval.cancel_any.");
+
+        group.MapGet("/delegations", async (
+                HttpContext httpContext,
+                IApprovalService approvals,
+                ITenantSetter tenantSetter,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var items = await approvals.ListDelegationsAsync(actorId, cancellationToken);
+                return Results.Ok(new { items });
+            })
+            .RequireAuthorization(DecidePermission)
+            .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
+                Construction.Web.Idempotency.IdempotencyMode.Disabled))
+            .WithName("ListApprovalDelegations")
+            .WithSummary("List approval delegations involving the current user")
+            .WithDescription("Requires platform.approval.decide.");
+
+        group.MapPost("/delegations", async (
+                HttpContext httpContext,
+                IApprovalService approvals,
+                ITenantSetter tenantSetter,
+                CreateApprovalDelegationRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var result = await approvals.CreateDelegationAsync(actorId, request, cancellationToken);
+                return result.IsSuccess
+                    ? Results.Created($"/api/v1/platform/approvals/delegations/{result.Value.Id}", result.Value)
+                    : PlatformApiResults.FromError(result.Error);
+            })
+            .RequireAuthorization(DelegatePermission)
+            .WithName("CreateApprovalDelegation")
+            .WithSummary("Delegate approval authority for an effective date window and optional scope")
+            .WithDescription("Requires platform.approval.delegate. The delegator is taken from the token.");
+
+        group.MapPost("/delegations/{id:guid}/revoke", async (
+                HttpContext httpContext,
+                IApprovalService approvals,
+                ITenantSetter tenantSetter,
+                Guid id,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out var actorId))
+                {
+                    return Results.Forbid();
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var result = await approvals.RevokeDelegationAsync(id, actorId, cancellationToken);
+                return result.IsSuccess ? Results.Ok(result.Value) : PlatformApiResults.FromError(result.Error);
+            })
+            .RequireAuthorization(DelegatePermission)
+            .WithName("RevokeApprovalDelegation")
+            .WithSummary("Revoke an approval delegation created by the current user")
+            .WithDescription("Requires platform.approval.delegate.");
 
         group.MapPost("/policies/simulate", async (
                 HttpContext httpContext,
@@ -236,6 +387,32 @@ public static class ApprovalEndpoints
                 : "Reject the active step with a reason (requires If-Match)")
             .WithDescription(
                 "Segregation of duties is enforced server-side; the actor is never taken from the body. Requires platform.approval.decide.");
+    }
+
+    private static bool TryGetVersion(HttpContext httpContext, out int version, out IResult? failure)
+    {
+        version = 0;
+        failure = null;
+        var ifMatch = httpContext.Request.Headers.IfMatch.ToString();
+        if (string.IsNullOrWhiteSpace(ifMatch))
+        {
+            failure = PlatformApiResults.FromError(new Construction.Kernel.Error(
+                PlatformErrorCodes.PreconditionRequired,
+                PlatformErrorCodes.English(PlatformErrorCodes.PreconditionRequired),
+                Construction.Kernel.ErrorType.PreconditionRequired));
+            return false;
+        }
+
+        if (!TryParseVersion(ifMatch, out version))
+        {
+            failure = PlatformApiResults.FromError(new Construction.Kernel.Error(
+                PlatformErrorCodes.PreconditionFailed,
+                "The If-Match header must carry the instance row version.",
+                Construction.Kernel.ErrorType.PreconditionFailed));
+            return false;
+        }
+
+        return true;
     }
 
     private static bool TryParseVersion(string ifMatch, out int version)
