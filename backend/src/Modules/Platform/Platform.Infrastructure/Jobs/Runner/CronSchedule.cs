@@ -1,16 +1,23 @@
-using System.Globalization;
+using Cronos;
 
 namespace Construction.Platform.Infrastructure.Jobs.Runner;
 
 /// <summary>
-/// Minimal cron support for scheduled jobs: only <c>"M H * * *"</c> with a numeric minute and hour.
-/// Evaluated in the tenant's time zone (spec 01 §4.14: the schedule is tenant-local).
-/// Any other expression is rejected with <see cref="NotSupportedException"/>; adding a full cron
-/// package needs an approved RFC.
+/// Full 5-field standard cron schedule backed by Cronos (PLT-212 / PLT-231 / PLT-235).
+/// Evaluated in the tenant's time zone (spec 01 §4.14: the schedule is tenant-local), with
+/// DST-safe next-due and missed-window catch-up calculation.
 /// </summary>
-public sealed record CronSchedule(int Minute, int Hour)
+public sealed class CronSchedule
 {
-    private static readonly char[] Separator = [' '];
+    private readonly CronExpression _expression;
+
+    public string Expression { get; }
+
+    private CronSchedule(string expression, CronExpression parsed)
+    {
+        Expression = expression;
+        _expression = parsed;
+    }
 
     public static CronSchedule Parse(string? expression)
     {
@@ -19,60 +26,100 @@ public sealed record CronSchedule(int Minute, int Hour)
             throw new NotSupportedException("A cron expression is required.");
         }
 
-        var fields = expression.Split(Separator, StringSplitOptions.RemoveEmptyEntries);
-        if (fields.Length != 5)
+        var trimmed = expression.Trim();
+        try
+        {
+            var parsed = CronExpression.Parse(trimmed, CronFormat.Standard);
+            return new CronSchedule(trimmed, parsed);
+        }
+        catch (CronFormatException ex)
         {
             throw new NotSupportedException(
-                $"Cron '{expression}' must have exactly 5 fields; only 'M H * * *' is supported.");
+                $"Cron '{expression}' is not a valid 5-field standard cron expression: {ex.Message}",
+                ex);
         }
-
-        if (fields[2] != "*" || fields[3] != "*" || fields[4] != "*")
-        {
-            throw new NotSupportedException(
-                $"Cron '{expression}' is not supported: only day-of-month, month and day-of-week '*' are allowed.");
-        }
-
-        if (!int.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out var minute) || minute > 59)
-        {
-            throw new NotSupportedException(
-                $"Cron '{expression}' minute must be a number 0-59 (lists, ranges and steps are not supported).");
-        }
-
-        if (!int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var hour) || hour > 23)
-        {
-            throw new NotSupportedException(
-                $"Cron '{expression}' hour must be a number 0-23 (lists, ranges and steps are not supported).");
-        }
-
-        return new CronSchedule(minute, hour);
     }
 
     /// <summary>
-    /// Start of the local window this schedule fires in for the given instant, expressed in UTC.
-    /// Used as the idempotency key so one window executes at most once (BR-PLT-140).
+    /// Start of the local scheduled window at or immediately before <paramref name="nowUtc"/>,
+    /// expressed in UTC. Used as the idempotency key so one window executes at most once (BR-PLT-140).
     /// </summary>
     public DateTimeOffset WindowStart(DateTimeOffset nowUtc, string? timeZoneId)
     {
+        var truncated = TruncateToMinute(nowUtc);
         var zone = ResolveZone(timeZoneId);
-        var local = TimeZoneInfo.ConvertTime(nowUtc, zone);
-        var localWindow = new DateTimeOffset(
-            local.Year,
-            local.Month,
-            local.Day,
-            Hour,
-            Minute,
-            0,
-            local.Offset);
+        var probe = truncated.AddMinutes(-1);
+        var next = _expression.GetNextOccurrence(probe, zone, inclusive: false);
+        if (next == truncated)
+        {
+            return next.Value;
+        }
 
-        return localWindow.ToUniversalTime();
+        return GetLatestDueWindow(truncated, timeZoneId) ?? truncated;
     }
 
+    /// <summary>True when <paramref name="nowUtc"/> falls inside a minute matched by the schedule.</summary>
     public bool IsDue(DateTimeOffset nowUtc, string? timeZoneId)
     {
+        var truncated = TruncateToMinute(nowUtc);
         var zone = ResolveZone(timeZoneId);
-        var local = TimeZoneInfo.ConvertTime(nowUtc, zone);
-        return local.Hour == Hour && local.Minute == Minute;
+        var next = _expression.GetNextOccurrence(truncated.AddMinutes(-1), zone, inclusive: false);
+        return next.HasValue && next.Value == truncated;
     }
+
+    /// <summary>Returns the next occurrence strictly after <paramref name="afterUtc"/>.</summary>
+    public DateTimeOffset? GetNextOccurrence(DateTimeOffset afterUtc, string? timeZoneId)
+    {
+        var zone = ResolveZone(timeZoneId);
+        return _expression.GetNextOccurrence(afterUtc, zone, inclusive: false);
+    }
+
+    /// <summary>
+    /// Returns the most recent scheduled occurrence at or before <paramref name="nowUtc"/> within
+    /// <paramref name="lookback"/>, or <c>null</c> if none falls in that window.
+    /// </summary>
+    public DateTimeOffset? GetLatestDueWindow(
+        DateTimeOffset nowUtc,
+        string? timeZoneId,
+        TimeSpan? lookback = null)
+    {
+        var truncated = TruncateToMinute(nowUtc);
+        var since = truncated.Subtract(lookback ?? TimeSpan.FromDays(32));
+        var missed = GetMissedOccurrences(since, truncated, timeZoneId, maxCatchUp: int.MaxValue);
+        return missed.Count > 0 ? missed[^1] : null;
+    }
+
+    /// <summary>
+    /// Returns scheduled occurrences in <c>(sinceExclusiveUtc, upToInclusiveUtc]</c>, capped to the
+    /// most recent <paramref name="maxCatchUp"/> occurrences in chronological order.
+    /// </summary>
+    public IReadOnlyList<DateTimeOffset> GetMissedOccurrences(
+        DateTimeOffset sinceExclusiveUtc,
+        DateTimeOffset upToInclusiveUtc,
+        string? timeZoneId,
+        int maxCatchUp = 5)
+    {
+        if (maxCatchUp <= 0 || upToInclusiveUtc <= sinceExclusiveUtc)
+        {
+            return [];
+        }
+
+        var zone = ResolveZone(timeZoneId);
+        var upperBound = TruncateToMinute(upToInclusiveUtc);
+        var occurrences = _expression
+            .GetOccurrences(sinceExclusiveUtc, upperBound, zone, fromInclusive: false, toInclusive: true)
+            .ToList();
+
+        if (occurrences.Count <= maxCatchUp)
+        {
+            return occurrences;
+        }
+
+        return occurrences.Skip(occurrences.Count - maxCatchUp).ToList();
+    }
+
+    private static DateTimeOffset TruncateToMinute(DateTimeOffset value) =>
+        new(value.Year, value.Month, value.Day, value.Hour, value.Minute, 0, value.Offset);
 
     private static TimeZoneInfo ResolveZone(string? timeZoneId) =>
         string.IsNullOrWhiteSpace(timeZoneId)

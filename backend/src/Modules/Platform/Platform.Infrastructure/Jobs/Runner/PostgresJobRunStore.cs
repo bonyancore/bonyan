@@ -130,6 +130,45 @@ public sealed class PostgresJobRunStore : IJobRunStore
         return found is not null;
     }
 
+    public async Task<DateTimeOffset?> GetLastScheduledWindowAsync(
+        Guid tenantId,
+        string job,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(tenantId, Guid.Empty);
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            SELECT run_key, started_at FROM platform.job_runs
+            WHERE tenant_id = @tenantId AND job = @job AND trigger = @trigger AND status <> @skipped
+            ORDER BY started_at DESC
+            LIMIT 1;
+            """;
+        AddParameter(command, "tenantId", tenantId);
+        AddParameter(command, "job", job);
+        AddParameter(command, "trigger", JobRunTrigger.Schedule);
+        AddParameter(command, "skipped", JobRunStatus.Skipped);
+
+        DateTimeOffset? result = null;
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var runKey = reader.GetString(0);
+                var startedAt = reader.GetFieldValue<DateTimeOffset>(1);
+                result = JobRunKeyParser.TryParseWindowUtc(runKey) ?? startedAt;
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
     private async Task<DbConnection> OpenAsync(CancellationToken cancellationToken)
     {
         var connection = await _connectionFactory(cancellationToken).ConfigureAwait(false);

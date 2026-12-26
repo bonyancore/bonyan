@@ -24,4 +24,14 @@ public interface IJobRunStore
     /// see no rows.
     /// </summary>
     Task<JobRun?> GetAsync(Guid tenantId, Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the most recent scheduled window timestamp recorded for <paramref name="job"/> under
+    /// <paramref name="tenantId"/> (used for bounded catch-up after worker downtime or long runs),
+    /// or <c>null</c> when the job has never executed on a schedule for this tenant.
+    /// </summary>
+    Task<DateTimeOffset?> GetLastScheduledWindowAsync(
+        Guid tenantId,
+        string job,
+        CancellationToken cancellationToken = default);
 }
