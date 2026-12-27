@@ -143,4 +143,9 @@ public interface INotificationReader
 
     Task<IReadOnlyList<Construction.Platform.Contracts.NotificationTemplateDto>> ListTemplatesAsync(
         CancellationToken cancellationToken = default);
+
+    Task<Construction.Kernel.Result<Construction.Platform.Contracts.NotificationTemplateDto>> UpdateTemplateAsync(
+        Guid templateId,
+        Construction.Platform.Contracts.UpdateNotificationTemplateRequest request,
+        CancellationToken cancellationToken = default);
 }

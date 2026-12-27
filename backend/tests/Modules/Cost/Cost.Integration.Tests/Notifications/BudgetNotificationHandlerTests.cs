@@ -42,6 +42,10 @@ public sealed class BudgetNotificationHandlerTests
         Assert.Equal(250_000m, intent.Parameters["amount"]);
         Assert.Equal(Project, intent.ProjectId);
         Assert.Equal("cost.budget.view", audience.LastPermission);
+        Assert.Equal($"/cost/budgets?budgetId={Budget}", intent.Link);
+        Assert.Equal("budget", intent.EntityType);
+        Assert.Equal(Budget, intent.EntityId);
+        Assert.Equal("cost", intent.ModuleCode);
     }
 
     [Fact]
@@ -60,6 +64,9 @@ public sealed class BudgetNotificationHandlerTests
         var intent = Assert.Single(captured);
         Assert.Equal(3, intent.Parameters["version"]);
         Assert.Equal(2, intent.Parameters["previousVersion"]);
+        Assert.Equal($"/cost/budgets?budgetId={Budget}", intent.Link);
+        Assert.Equal("budget", intent.EntityType);
+        Assert.Equal(Budget, intent.EntityId);
     }
 
     [Fact]

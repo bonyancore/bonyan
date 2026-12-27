@@ -75,7 +75,7 @@ public sealed class CoreFiscalYearReminderJob(IServiceScopeFactory scopeFactory)
             CorePermissions.FiscalCalendarManage,
             TemplateFiscalYearMissing,
             today.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            "/core/fiscal-years",
+            "/system/company",
             "fiscal_year",
             null,
             new Dictionary<string, object?>

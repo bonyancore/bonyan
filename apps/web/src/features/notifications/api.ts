@@ -1,5 +1,6 @@
 import type { components } from "@contracts/openapi/v1";
 import { openapiRequest } from "@/lib/api/openapi";
+import { apiRequest } from "@/lib/api/client";
 
 export type UpdateNotificationPreferenceRequest =
   components["schemas"]["UpdateNotificationPreferenceRequest"];
@@ -54,6 +55,12 @@ export interface NotificationTemplateDto {
   body: string;
   category: string;
   isMandatory: boolean;
+}
+
+export interface UpdateNotificationTemplateRequest {
+  subject: string | null;
+  body: string;
+  status?: string | null;
 }
 
 export async function fetchNotificationInbox(params?: {
@@ -146,4 +153,15 @@ export async function fetchNotificationTemplates(): Promise<NotificationTemplate
     | undefined;
   if (Array.isArray(raw)) return raw;
   return Array.isArray(raw?.items) ? raw.items : [];
+}
+
+export async function updateNotificationTemplate(
+  id: string,
+  body: UpdateNotificationTemplateRequest,
+): Promise<NotificationTemplateDto> {
+  const res = await apiRequest<NotificationTemplateDto>(
+    `/api/v1/platform/notifications/templates/${encodeURIComponent(id)}`,
+    { method: "PUT", body },
+  );
+  return res.data;
 }

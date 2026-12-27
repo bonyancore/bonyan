@@ -40,6 +40,10 @@ public sealed class ApprovalNotificationHandlerTests
         Assert.Equal("PO", intent.Parameters["recordType"]);
         Assert.Equal("PO-2026-0007", intent.Parameters["recordNumber"]);
         Assert.Equal("high", intent.Priority);
+        Assert.Equal($"/system/approvals/instances/{Instance}", intent.Link);
+        Assert.Equal("approval_instance", intent.EntityType);
+        Assert.Equal(Instance, intent.EntityId);
+        Assert.Equal("platform", intent.ModuleCode);
     }
 
     [Fact]
@@ -71,6 +75,9 @@ public sealed class ApprovalNotificationHandlerTests
         Assert.Equal("approval.approved", intent.TemplateCode);
         Assert.Equal(Requester, Assert.Single(intent.Recipients).UserId);
         Assert.Equal("PO-2026-0007", intent.Parameters["recordNumber"]);
+        Assert.Equal($"/system/approvals/instances/{Instance}", intent.Link);
+        Assert.Equal("approval_instance", intent.EntityType);
+        Assert.Equal(Instance, intent.EntityId);
     }
 
     [Fact]

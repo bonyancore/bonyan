@@ -107,7 +107,7 @@ public sealed class SensitivePermissionGrantedNotificationHandler : IEventHandle
             TemplateCode: TemplateCode,
             Recipients: recipients,
             Parameters: parameters,
-            Link: null,
+            Link: payload.RoleId != Guid.Empty ? $"/system/roles?roleId={payload.RoleId}" : null,
             EntityType: EntityTypeRole,
             EntityId: payload.RoleId,
             ProjectId: null,

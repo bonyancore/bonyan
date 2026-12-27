@@ -4,12 +4,13 @@ import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/features/auth/auth-provider";
-import { useUnreadNotificationCount } from "./queries";
+import { useNotificationStream, useUnreadNotificationCount } from "./queries";
 
 export function NotificationBell() {
   const t = useTranslations("notifications");
   const { isAuthenticated } = useAuth();
   const { data: unreadCount = 0 } = useUnreadNotificationCount(isAuthenticated);
+  useNotificationStream(isAuthenticated);
 
   return (
     <Link

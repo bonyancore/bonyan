@@ -65,6 +65,9 @@ public sealed class DigestAndIdentityNotificationTests
         Assert.Equal("platform.user_invited", intent.TemplateCode);
         Assert.Equal(User, Assert.Single(intent.Recipients).UserId);
         Assert.Equal("tenant_admin, finance_controller", intent.Parameters["roles"]);
+        Assert.Equal("/invitations/accept", intent.Link);
+        Assert.Equal("user_invitation", intent.EntityType);
+        Assert.NotNull(intent.EntityId);
     }
 
     [Fact]
@@ -84,6 +87,8 @@ public sealed class DigestAndIdentityNotificationTests
         Assert.Equal("platform.tenant_plan_changed", intent.TemplateCode);
         Assert.Equal(Admin, Assert.Single(intent.Recipients).UserId);
         Assert.Equal("growth", intent.Parameters["newPlan"]);
+        Assert.Null(intent.Link);
+        Assert.Equal("tenant_plan", intent.EntityType);
     }
 
     [Fact]
@@ -103,6 +108,8 @@ public sealed class DigestAndIdentityNotificationTests
         Assert.Equal("platform.entitlement_changed", intent.TemplateCode);
         Assert.Equal("cost", intent.Parameters["moduleCode"]);
         Assert.Equal("disabled", intent.Parameters["newStatus"]);
+        Assert.Null(intent.Link);
+        Assert.Equal("tenant_entitlement", intent.EntityType);
     }
 
     [Fact]

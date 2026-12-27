@@ -46,6 +46,12 @@ interface ActiveProjectContextValue {
   activeProject: ProjectSummary | null;
   activeProjectId: string | null;
   setActiveProjectId: (id: string | null) => void;
+  /**
+   * Switch to an accessible project and wait for its permission context to refresh.
+   * Returns false (and keeps the previous project) when the project is not accessible
+   * or its permissions cannot be loaded.
+   */
+  activateProject: (id: string) => Promise<boolean>;
   isLoading: boolean;
 }
 
@@ -54,6 +60,7 @@ const ActiveProjectContext = createContext<ActiveProjectContextValue>({
   activeProject: null,
   activeProjectId: null,
   setActiveProjectId: () => undefined,
+  activateProject: async () => false,
   isLoading: false,
 });
 
@@ -108,6 +115,27 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
     writeStoredProjectId(id);
   }, []);
 
+  const activateProject = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (!projects.some((p) => p.id === id)) {
+        return false;
+      }
+      const previousId = activeProject?.id ?? null;
+      setSelectedId(id);
+      writeStoredProjectId(id);
+      try {
+        const perms = await fetchMyPermissions(id);
+        setProjectPermissions(perms);
+        return true;
+      } catch {
+        setSelectedId(previousId);
+        writeStoredProjectId(previousId);
+        return false;
+      }
+    },
+    [projects, activeProject?.id, setProjectPermissions],
+  );
+
   useEffect(() => {
     if (status !== "authenticated" || !activeProjectId) {
       return;
@@ -131,9 +159,10 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
       activeProject,
       activeProjectId,
       setActiveProjectId,
+      activateProject,
       isLoading,
     }),
-    [projects, activeProject, activeProjectId, setActiveProjectId, isLoading],
+    [projects, activeProject, activeProjectId, setActiveProjectId, activateProject, isLoading],
   );
 
   return (

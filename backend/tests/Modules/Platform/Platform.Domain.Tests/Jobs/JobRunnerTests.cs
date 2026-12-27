@@ -164,10 +164,23 @@ public sealed class JobRunnerTests
     [Fact]
     public void ModuleJobOptions_IsEnabled_RespectsFlags()
     {
-        var opts = new ModuleJobOptions { Platform = true, Cost = false, Cash = true };
+        var opts = new ModuleJobOptions
+        {
+            Platform = true,
+            Cost = false,
+            Cash = true,
+            Core = true,
+            Contracts = true,
+            Planning = true,
+            Procurement = true
+        };
         Assert.True(opts.IsEnabled("platform"));
         Assert.False(opts.IsEnabled("cost"));
         Assert.True(opts.IsEnabled("cash"));
+        Assert.True(opts.IsEnabled("core"));
+        Assert.True(opts.IsEnabled("contracts"));
+        Assert.True(opts.IsEnabled("planning"));
+        Assert.True(opts.IsEnabled("procurement"));
         Assert.False(opts.IsEnabled("unknown"));
     }
 }

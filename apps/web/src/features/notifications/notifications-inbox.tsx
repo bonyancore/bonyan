@@ -1,21 +1,27 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Archive, Bell, Check, SearchX } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Archive, ArrowUpRight, Bell, Check, ChevronRight, SearchX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { InfoBanner } from "@/components/ui/info-banner";
 import { StatusChip } from "@/components/ui/status-chip";
+import { useToast } from "@/components/ui/toast";
 import { PERMISSIONS, useCan } from "@/features/authorization";
 import { useActiveProject } from "@/features/projects/active-project";
 import { useRouter } from "@/i18n/navigation";
 import { resolveErrorKey } from "@/lib/api/errors";
 import type { NotificationDto } from "./api";
-import { sourceHrefForNotification } from "./notification-link";
+import { resolveNotificationAction } from "./notification-action-resolver";
+import {
+  NotificationDetailDrawer,
+  notificationCategoryLabel,
+} from "./notification-detail-drawer";
 import { PreferencesMatrix } from "./preferences-matrix";
 import {
   useArchiveNotification,
@@ -23,6 +29,7 @@ import {
   useMarkNotificationRead,
   useNotificationInbox,
   useNotificationTemplates,
+  useUpdateNotificationTemplate,
   useUnreadNotificationCount,
 } from "./queries";
 
@@ -48,13 +55,23 @@ export function NotificationsInbox() {
   const tNav = useTranslations("nav");
   const tErrors = useTranslations("errors");
   const router = useRouter();
-  const { activeProject } = useActiveProject();
+  const { push } = useToast();
+  const { activeProject, activeProjectId, activateProject } = useActiveProject();
   const canManageTemplates = useCan(PERMISSIONS.NOTIFICATION_MANAGE_TEMPLATES);
 
+  const [detailNotification, setDetailNotification] = useState<NotificationDto | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const openLockRef = useRef<{ id: string; at: number } | null>(null);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [search, setSearch] = useState("");
   const [moduleFilter, setModuleFilter] = useState("");
+  const [editingTemplate, setEditingTemplate] = useState<
+    (typeof templates)[number] | null
+  >(null);
+  const [editSubject, setEditSubject] = useState("");
+  const [editBody, setEditBody] = useState("");
+  const [editStatus, setEditStatus] = useState("active");
 
   const { data: unreadCount = 0 } = useUnreadNotificationCount(true);
   const {
@@ -72,6 +89,7 @@ export function NotificationsInbox() {
   const archive = useArchiveNotification();
   const markAllRead = useMarkAllNotificationsRead();
   const { data: templates = [] } = useNotificationTemplates(canManageTemplates);
+  const updateTemplate = useUpdateNotificationTemplate();
 
   const items = useMemo(
     () => data?.pages.flatMap((page) => page.items) ?? [],
@@ -109,13 +127,94 @@ export function NotificationsInbox() {
     return map;
   }, [visibleItems]);
 
-  const handleOpenNotification = async (item: NotificationDto) => {
-    if (!item.isRead) {
-      await markRead.mutateAsync(item.id);
+  const isOpenLocked = (id: string) => {
+    const lock = openLockRef.current;
+    return Boolean(lock && lock.id === id && Date.now() - lock.at < 800);
+  };
+
+  const openDrawerFor = (item: NotificationDto) => {
+    setDetailNotification(item);
+    setDetailOpen(true);
+  };
+
+  const navigateWithProjectContext = async (
+    item: NotificationDto,
+    href: string,
+  ): Promise<boolean> => {
+    if (item.projectId && item.projectId !== activeProjectId) {
+      const switched = await activateProject(item.projectId);
+      if (!switched) {
+        push(t("projectSwitchError"), "danger");
+        return false;
+      }
     }
-    const safeLink = sourceHrefForNotification(item);
-    if (safeLink) {
-      router.push(safeLink);
+    router.push(href);
+    return true;
+  };
+
+  const handleOpenNotification = async (item: NotificationDto) => {
+    if (isOpenLocked(item.id)) return;
+    openLockRef.current = { id: item.id, at: Date.now() };
+
+    const action = resolveNotificationAction(item);
+
+    // Optimistic mark-read: start it and never block navigation on the network.
+    if (!item.isRead) {
+      markRead.mutate(item.id);
+    }
+
+    if (action.type === "navigate") {
+      const opened = await navigateWithProjectContext(item, action.href);
+      if (!opened) {
+        openDrawerFor({ ...item, isRead: true });
+      }
+      return;
+    }
+
+    openDrawerFor(item.isRead ? item : { ...item, isRead: true });
+  };
+
+  const detailAction = useMemo(
+    () =>
+      detailNotification
+        ? resolveNotificationAction(detailNotification)
+        : ({ type: "details" } as const),
+    [detailNotification],
+  );
+
+  const openTemplateEditor = (tpl: (typeof templates)[number]) => {
+    setEditingTemplate(tpl);
+    setEditSubject(tpl.subject ?? "");
+    setEditBody(tpl.body);
+    setEditStatus(tpl.status);
+  };
+
+  const handleSaveTemplate = async () => {
+    if (!editingTemplate) return;
+    try {
+      await updateTemplate.mutateAsync({
+        id: editingTemplate.id,
+        body: {
+          subject: editSubject || null,
+          body: editBody,
+          status: editStatus,
+        },
+      });
+      push(t("templateSaved"), "ok");
+      setEditingTemplate(null);
+    } catch (err) {
+      push(tErrors(resolveErrorKey(err)), "danger");
+    }
+  };
+
+  const handleOpenRelatedAction = async () => {
+    if (!detailNotification) return;
+    const action = resolveNotificationAction(detailNotification);
+    const href = action.type === "navigate" ? action.href : action.relatedHref;
+    if (!href) return;
+    const opened = await navigateWithProjectContext(detailNotification, href);
+    if (opened) {
+      setDetailOpen(false);
     }
   };
 
@@ -138,44 +237,56 @@ export function NotificationsInbox() {
         <h3 className="text-overline font-semibold text-ink-600">{groupTitle}</h3>
         <div className="divide-y divide-border rounded-lg border border-border bg-card">
           {list.map((item) => {
-            const safeLink = sourceHrefForNotification(item);
+            const action = resolveNotificationAction(item);
+            const opensDetails = action.type === "details";
             return (
               <div
                 key={item.id}
-                className="flex flex-wrap items-start justify-between gap-3 p-4 transition-colors hover:bg-hover/40"
+                className="flex items-stretch gap-2 p-2 transition-colors hover:bg-hover/30"
               >
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!item.isRead ? (
-                      <span
-                        aria-label={t("unreadBadge")}
-                        className="inline-block size-2 rounded-full bg-primary"
-                      />
-                    ) : null}
-                    {renderPriorityChip(item)}
-                    <span className="text-caption text-muted-foreground">
-                      {item.category}
+                <button
+                  type="button"
+                  onClick={() => void handleOpenNotification(item)}
+                  aria-label={`${item.title || t("untitled")} — ${
+                    opensDetails ? t("openDetailsHint") : t("openRelatedHint")
+                  }`}
+                  className="group flex min-w-0 flex-1 items-start gap-3 rounded-md p-2 text-start transition-colors hover:bg-hover/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <span className="flex flex-wrap items-center gap-2">
+                      {!item.isRead ? (
+                        <span
+                          aria-label={t("unreadBadge")}
+                          className="inline-block size-2 rounded-full bg-primary"
+                        />
+                      ) : null}
+                      {renderPriorityChip(item)}
+                      <span className="text-caption text-muted-foreground">
+                        {notificationCategoryLabel(item.category, t)}
+                      </span>
                     </span>
-                  </div>
-                  {safeLink ? (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenNotification(item)}
-                      className="block text-start font-semibold text-foreground hover:text-primary hover:underline"
-                    >
+                    <span className="block font-semibold text-foreground group-hover:text-primary group-hover:underline">
                       {item.title || t("untitled")}
-                    </button>
-                  ) : (
-                    <div className="font-semibold text-foreground">
-                      {item.title || t("untitled")}
-                    </div>
-                  )}
-                  {item.body ? (
-                    <p className="text-caption text-muted-foreground">{item.body}</p>
-                  ) : null}
-                </div>
+                    </span>
+                    {item.body ? (
+                      <span className="block text-caption text-muted-foreground">
+                        {item.body}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span
+                    aria-hidden
+                    className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors group-hover:bg-hover group-hover:text-foreground"
+                  >
+                    {opensDetails ? (
+                      <ChevronRight className="size-4 rtl:-scale-x-100" />
+                    ) : (
+                      <ArrowUpRight className="size-4" />
+                    )}
+                  </span>
+                </button>
 
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1 pe-1">
                   {!item.isRead ? (
                     <Button
                       size="sm"
@@ -347,32 +458,105 @@ export function NotificationsInbox() {
         )}
       </Card>
 
+      <NotificationDetailDrawer
+        notification={detailNotification}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        action={detailAction}
+        onOpenRelatedAction={() => void handleOpenRelatedAction()}
+      />
+
       <PreferencesMatrix />
 
       <InfoBanner tone="warn">{t("mandatoryBanner")}</InfoBanner>
 
-      {canManageTemplates && templates.length > 0 ? (
+      {canManageTemplates ? (
         <Card className="space-y-3 p-5">
           <h2 className="text-h2 text-foreground">{t("templatesTitle")}</h2>
-          <div className="divide-y divide-border">
-            {templates.map((tpl) => (
-              <div key={tpl.id} className="flex items-center justify-between gap-3 py-2.5">
-                <div>
-                  <div className="font-medium text-foreground">
-                    {tpl.subject || tpl.code}
+          {templates.length === 0 ? (
+            <p className="text-caption text-muted-foreground">—</p>
+          ) : (
+            <div className="divide-y divide-border">
+              {templates.map((tpl) => (
+                <div key={tpl.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <div className="font-medium text-foreground">
+                      {tpl.subject || tpl.code}
+                    </div>
+                    <div className="text-caption text-muted-foreground">
+                      {tpl.code} · {tpl.channel} · {tpl.locale}
+                    </div>
                   </div>
-                  <div className="text-caption text-muted-foreground">
-                    {tpl.code} · {tpl.channel} · {tpl.locale}
+                  <div className="flex items-center gap-2">
+                    <StatusChip tone={tpl.isMandatory ? "warn" : "neutral"}>
+                      {tpl.category}
+                    </StatusChip>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openTemplateEditor(tpl)}
+                    >
+                      {t("editTemplate")}
+                    </Button>
                   </div>
                 </div>
-                <StatusChip tone={tpl.isMandatory ? "warn" : "neutral"}>
-                  {tpl.category}
-                </StatusChip>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </Card>
       ) : null}
+
+      <Drawer
+        open={editingTemplate !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingTemplate(null);
+        }}
+        title={t("templatesTitle")}
+        description={editingTemplate?.code}
+        size="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditingTemplate(null)}>
+              {t("cancel") ?? "Cancel"}
+            </Button>
+            <Button
+              onClick={() => void handleSaveTemplate()}
+              disabled={updateTemplate.isPending || !editBody.trim()}
+            >
+              {updateTemplate.isPending ? t("saving") : t("save")}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <Field id="tpl-subject" label="Subject">
+            <Input
+              id="tpl-subject"
+              value={editSubject}
+              onChange={(e) => setEditSubject(e.target.value)}
+            />
+          </Field>
+          <Field id="tpl-body" label="Body">
+            <Textarea
+              id="tpl-body"
+              rows={6}
+              value={editBody}
+              onChange={(e) => setEditBody(e.target.value)}
+            />
+          </Field>
+          <Field id="tpl-status" label="Status">
+            <Select
+              id="tpl-status"
+              value={editStatus}
+              onChange={(e) => setEditStatus(e.target.value)}
+            >
+              <option value="draft">Draft</option>
+              <option value="active">Active</option>
+              <option value="retired">Retired</option>
+            </Select>
+          </Field>
+        </div>
+      </Drawer>
     </div>
   );
 }

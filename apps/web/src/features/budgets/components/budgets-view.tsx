@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Calculator, Plus, Send, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,9 @@ import { CostNav } from "./cost-nav";
 import { formatCurrency } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function BudgetsView() {
   const t = useTranslations("budgets");
   const tErrors = useTranslations("errors");
@@ -49,7 +53,12 @@ export function BudgetsView() {
   const canViewWorkPackages = useCan("core.work_package.view");
   const canViewCostCodes = useCanTenant("core.cost_code.view");
   const { push } = useToast();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const budgetIdParam = searchParams.get("budgetId")?.trim() ?? "";
+  const appliedBudgetParam = useRef<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    UUID_PATTERN.test(budgetIdParam) ? budgetIdParam : null,
+  );
   const [costCodeFilter, setCostCodeFilter] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [reviseOpen, setReviseOpen] = useState(false);
@@ -64,6 +73,17 @@ export function BudgetsView() {
 
   const budgetsQuery = useBudgets(activeProjectId ?? undefined);
   const detailQuery = useBudget(selectedId ?? undefined);
+
+  // Deep-link support: select the budget named by ?budgetId= once the list is available.
+  // An invalid or unknown ID is handled gracefully (no selection or a detail error banner).
+  useEffect(() => {
+    if (appliedBudgetParam.current === budgetIdParam) return;
+    if (budgetsQuery.isLoading) return;
+    if (budgetIdParam && UUID_PATTERN.test(budgetIdParam)) {
+      setSelectedId(budgetIdParam);
+    }
+    appliedBudgetParam.current = budgetIdParam;
+  }, [budgetIdParam, budgetsQuery.isLoading]);
   const createMutation = useCreateBudget(activeProjectId ?? undefined);
   const versionMutation = useCreateBudgetVersion(activeProjectId ?? undefined);
   const replaceLinesMutation = useReplaceBudgetLines(activeProjectId ?? undefined);

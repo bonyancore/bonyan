@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Switch } from "@/components/ui/field";
 import { MatrixTable, type MatrixColumn, type MatrixRow } from "@/components/ui/matrix-table";
@@ -35,10 +36,56 @@ export function PreferencesMatrix() {
     () => preferences.find((p) => p.quietHoursTo)?.quietHoursTo ?? "07:00",
   );
 
+  useEffect(() => {
+    const from = preferences.find((p) => p.quietHoursFrom)?.quietHoursFrom;
+    const to = preferences.find((p) => p.quietHoursTo)?.quietHoursTo;
+    if (from) setQuietFrom(from);
+    if (to) setQuietTo(to);
+  }, [preferences]);
+
   const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const findPref = (category: string, channel: string) =>
     preferences.find((p) => p.category === category && p.channel === channel);
+
+  const [savingQuiet, setSavingQuiet] = useState(false);
+  const saveQuietHours = async () => {
+    setSavingQuiet(true);
+    try {
+      for (const cat of NOTIFICATION_CATEGORIES) {
+        for (const channel of ["in_app", "email"] as const) {
+          const pref = findPref(cat.code, channel);
+          const enabled =
+            channel === "in_app"
+              ? cat.mandatory
+                ? true
+                : (pref?.enabled ?? true)
+              : (pref?.enabled ?? false);
+          const digestMode =
+            channel === "email"
+              ? pref?.digestMode === "daily"
+                ? "daily"
+                : enabled
+                  ? "immediate"
+                  : "off"
+              : "immediate";
+          await updatePref.mutateAsync({
+            category: cat.code,
+            channel,
+            enabled,
+            digestMode,
+            quietHoursFrom: quietFrom || null,
+            quietHoursTo: quietTo || null,
+          });
+        }
+      }
+      push(t("quietHoursSaved"), "ok");
+    } catch (err) {
+      push(tErrors(resolveErrorKey(err)), "danger");
+    } finally {
+      setSavingQuiet(false);
+    }
+  };
 
   const scheduleUpdate = (
     category: string,
@@ -193,6 +240,14 @@ export function PreferencesMatrix() {
             onChange={(e) => setQuietTo(e.target.value)}
           />
         </label>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => void saveQuietHours()}
+          disabled={savingQuiet}
+        >
+          {savingQuiet ? t("saving") : t("save")}
+        </Button>
       </div>
     </Card>
   );

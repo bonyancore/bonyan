@@ -37,6 +37,10 @@ public sealed class CashNotificationHandlerTests
         Assert.Equal("cash.forecast_refreshed", intent.TemplateCode);
         Assert.Equal("normal", intent.Priority);
         Assert.Equal("cash.forecast.view", audience.LastPermission);
+        Assert.Equal("/cash/forecast", intent.Link);
+        Assert.Equal("cash_forecast", intent.EntityType);
+        Assert.Equal(Project, intent.ProjectId);
+        Assert.Equal("cash", intent.ModuleCode);
     }
 
     [Fact]
@@ -57,6 +61,8 @@ public sealed class CashNotificationHandlerTests
         Assert.Equal("cash.shortfall_detected", intent.TemplateCode);
         Assert.Equal("high", intent.Priority);
         Assert.Equal(2, intent.Parameters["shortfallWeekCount"]);
+        Assert.Equal("/cash/forecast", intent.Link);
+        Assert.Equal(Project, intent.ProjectId);
     }
 
     private static (ServiceProvider, List<NotificationIntent>, FakeAudience, SettableTenantContext) Provider(

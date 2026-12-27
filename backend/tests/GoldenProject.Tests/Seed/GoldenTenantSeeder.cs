@@ -30,6 +30,7 @@ namespace Construction.GoldenProject.Tests.Seed;
 /// </summary>
 public sealed class GoldenTenantSeeder(WebApplicationFactory<Program> factory)
 {
+    private static readonly string[] GoldenProjectMemberRoles = ["cost_qs_engineer", "owner_executive"];
     private static readonly string[] Modules = ["cost", "planning", "procurement", "reporting_basic"];
 
     public async Task<GoldenTenant> SeedAsync(CancellationToken ct = default)
@@ -53,6 +54,30 @@ public sealed class GoldenTenantSeeder(WebApplicationFactory<Program> factory)
             tenantId, admin, approver, "Golden Plumbing Works", "subcontractor", ct);
 
         var (projectId, plumbingId, concreteId, costCodeId) = await CreateProjectAsync(tenantId, admin, client, ct);
+
+        // Make the cost engineer and owner executive project members so project-scoped
+        // cost endpoints (budget create, etc.) pass the membership check.
+        await InTenantAsync(tenantId, async sp =>
+        {
+            var db = sp.GetRequiredService<PlatformDbContext>();
+            var now = DateTimeOffset.UtcNow;
+            foreach (var roleCode in GoldenProjectMemberRoles)
+            {
+                if (!users.TryGetValue(roleCode, out var userId)) continue;
+                db.ProjectMembers.Add(ProjectMember.Create(
+                    Ids.New(),
+                    TenantId.From(tenantId),
+                    projectId,
+                    userId,
+                    null,
+                    null,
+                    canSeeCosts: true,
+                    addedBy: admin,
+                    nowUtc: now));
+            }
+            await db.SaveChangesAsync(ct);
+        });
+
         var (cementId, pipeId) = await CreateMaterialsAsync(tenantId, admin, ct);
         var budgetId = await ApproveBudgetAsync(tenantId, users, projectId, plumbingId, costCodeId, ct);
 

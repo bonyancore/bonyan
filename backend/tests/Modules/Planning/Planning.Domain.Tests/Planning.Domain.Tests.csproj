@@ -14,6 +14,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\src\Modules\Planning\Planning.Core\Planning.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Planning\Planning.Infrastructure\Planning.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Platform\Platform.Contracts\Platform.Contracts.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Core\Core.Contracts\Core.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>

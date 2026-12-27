@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -40,6 +41,9 @@ export function RolesAdmin() {
   );
   const roleDetailsMap = useRoleDetailsMap(internalRoles.map((r) => r.id));
 
+  const searchParams = useSearchParams();
+  const roleIdParam = searchParams.get("roleId")?.trim() ?? "";
+  const appliedRoleParam = useRef<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<RoleSummary | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [code, setCode] = useState("");
@@ -48,6 +52,17 @@ export function RolesAdmin() {
   const [description, setDescription] = useState("");
   const [cloneFrom, setCloneFrom] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
+
+  // Deep-link support: open the role named by ?roleId= once the roles list is loaded.
+  useEffect(() => {
+    if (!roleIdParam || appliedRoleParam.current === roleIdParam) return;
+    if (isLoading) return;
+    const match = internalRoles.find((role) => role.id === roleIdParam);
+    appliedRoleParam.current = roleIdParam;
+    if (match) {
+      setSelectedRole(match);
+    }
+  }, [roleIdParam, isLoading, internalRoles]);
 
   const createRole = useCreateRole();
 

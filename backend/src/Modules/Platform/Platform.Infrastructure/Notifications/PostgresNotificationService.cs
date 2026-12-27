@@ -30,6 +30,7 @@ public sealed class PostgresNotificationService :
     private readonly ITenantContext _tenantContext;
     private readonly INotificationRecipientResolver _recipients;
     private readonly IEmailSender _email;
+    private readonly INotificationBroadcaster _broadcaster;
     private readonly TimeProvider _clock;
 
     public PostgresNotificationService(
@@ -37,6 +38,7 @@ public sealed class PostgresNotificationService :
         ITenantContext tenantContext,
         INotificationRecipientResolver recipients,
         IEmailSender email,
+        INotificationBroadcaster broadcaster,
         TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -45,6 +47,7 @@ public sealed class PostgresNotificationService :
         _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
         _recipients = recipients ?? throw new ArgumentNullException(nameof(recipients));
         _email = email ?? throw new ArgumentNullException(nameof(email));
+        _broadcaster = broadcaster ?? throw new ArgumentNullException(nameof(broadcaster));
         _clock = clock ?? TimeProvider.System;
     }
 
@@ -81,6 +84,7 @@ public sealed class PostgresNotificationService :
         var created = 0;
         var duplicates = 0;
         var suppressed = 0;
+        var createdRecipients = new List<Guid>();
 
         foreach (var recipient in intent.Recipients.DistinctBy(r => r.UserId))
         {
@@ -137,6 +141,7 @@ public sealed class PostgresNotificationService :
             }
 
             created++;
+            createdRecipients.Add(recipient.UserId);
 
             await InsertInAppDeliveryAsync(connection, transaction, tenantId, notificationId.Value, now, cancellationToken)
                 .ConfigureAwait(false);
@@ -150,6 +155,15 @@ public sealed class PostgresNotificationService :
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        if (createdRecipients.Count > 0)
+        {
+            var ping = new NotificationPing(now);
+            foreach (var recipientId in createdRecipients.Distinct())
+            {
+                _broadcaster.Publish(tenantId, recipientId, ping);
+            }
+        }
 
         var outcome = created > 0
             ? NotificationOutcome.Created
@@ -520,6 +534,74 @@ public sealed class PostgresNotificationService :
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return items;
+    }
+
+    public async Task<Result<NotificationTemplateDto>> UpdateTemplateAsync(
+        Guid templateId,
+        UpdateNotificationTemplateRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (string.IsNullOrWhiteSpace(request.Body))
+        {
+            return Result.Failure<NotificationTemplateDto>(Error.Validation(
+                "platform.notification_template_invalid",
+                "Template body is required."));
+        }
+
+        if (request.Status is not null &&
+            request.Status is not ("draft" or "active" or "retired"))
+        {
+            return Result.Failure<NotificationTemplateDto>(Error.Validation(
+                "platform.notification_template_invalid",
+                "Unknown template status."));
+        }
+
+        var tenantId = CurrentTenant();
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        await using var command = Command(connection, transaction, """
+            UPDATE platform.notification_templates
+            SET subject = @subject,
+                body = @body,
+                status = COALESCE(@status, status)
+            WHERE id = @id
+            RETURNING id, code, locale, channel, version, status, subject, body, category, is_mandatory;
+            """);
+        Add(command, "id", templateId);
+        Add(command, "subject", (object?)request.Subject ?? DBNull.Value);
+        Add(command, "body", request.Body);
+        Add(command, "status", (object?)request.Status ?? DBNull.Value);
+
+        NotificationTemplateDto? updated = null;
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                updated = new NotificationTemplateDto(
+                    reader.GetGuid(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetInt32(4),
+                    reader.GetString(5),
+                    reader.IsDBNull(6) ? null : reader.GetString(6),
+                    reader.GetString(7),
+                    reader.GetString(8),
+                    reader.GetBoolean(9));
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        return updated is null
+            ? Result.Failure<NotificationTemplateDto>(Error.NotFound(
+                "platform.notification_template_not_found", "The notification template was not found."))
+            : Result.Success(updated);
     }
 
     private static async Task<Guid?> InsertNotificationAsync(

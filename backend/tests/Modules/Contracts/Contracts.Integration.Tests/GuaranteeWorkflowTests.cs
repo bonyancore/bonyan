@@ -480,8 +480,31 @@ public sealed class GuaranteeWorkflowTests : IAsyncLifetime
         await RunExpiryScanAsync(tenantA, new DateTimeOffset(2027, 1, 9, 6, 0, 0, TimeSpan.Zero), notifications);
         await RunExpiryScanAsync(tenantA, new DateTimeOffset(2027, 1, 17, 6, 0, 0, TimeSpan.Zero), notifications);
 
-        Assert.Equal(2, notifications.Requests.Count(r => r.TemplateCode == GuaranteeExpiryScanJob.TemplateExpiring));
-        Assert.Single(notifications.Requests, r => r.TemplateCode == GuaranteeExpiryScanJob.TemplateExpired);
+        var expiringRequests = notifications.Requests
+            .Where(r => r.TemplateCode == GuaranteeExpiryScanJob.TemplateExpiring)
+            .ToArray();
+        Assert.Equal(2, expiringRequests.Length);
+        foreach (var request in expiringRequests)
+        {
+            Assert.Equal("guarantee", request.EntityType);
+            Assert.Equal(scanTargetId, request.EntityId);
+            Assert.Equal(projectId, request.ProjectId);
+            Assert.Equal($"/contracts/guarantees/{scanTargetId}", request.Link);
+            Assert.Equal("normal", request.Priority);
+            Assert.Equal(ContractsPermissions.GuaranteeView, request.PermissionCode);
+            Assert.Equal("GL-2026-SCAN", request.Parameters["no"]);
+        }
+
+        var expiredRequest = Assert.Single(
+            notifications.Requests, r => r.TemplateCode == GuaranteeExpiryScanJob.TemplateExpired);
+        Assert.Equal("guarantee", expiredRequest.EntityType);
+        Assert.Equal(scanTargetId, expiredRequest.EntityId);
+        Assert.Equal(projectId, expiredRequest.ProjectId);
+        Assert.Equal($"/contracts/guarantees/{scanTargetId}", expiredRequest.Link);
+        Assert.Equal("critical", expiredRequest.Priority);
+        Assert.Equal(ContractsPermissions.GuaranteeManage, expiredRequest.PermissionCode);
+        Assert.Equal("GL-2026-SCAN", expiredRequest.Parameters["no"]);
+        Assert.Equal("2027-01-16", expiredRequest.Parameters["expiryDate"]);
 
         await using (var db = CreateAppDbContext(tenantA))
         {

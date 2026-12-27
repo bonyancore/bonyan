@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -34,7 +35,9 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
   if (tab.slug === "roles") {
     return (
       <RequirePermission permission={tab.permission!}>
-        <RolesAdmin />
+        <Suspense fallback={null}>
+          <RolesAdmin />
+        </Suspense>
       </RequirePermission>
     );
   }
@@ -203,7 +206,9 @@ export default async function SystemTabPage({ params }: PageProps<"/[locale]/sys
             </Card>
           </Link>
         </div>
-        <AdminReferenceView />
+        <Suspense fallback={null}>
+          <AdminReferenceView />
+        </Suspense>
       </>
     );
   }

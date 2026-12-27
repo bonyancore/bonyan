@@ -32,6 +32,11 @@ public sealed record UpdateNotificationPreferenceRequest(
     TimeOnly? QuietHoursFrom,
     TimeOnly? QuietHoursTo);
 
+public sealed record UpdateNotificationTemplateRequest(
+    string? Subject,
+    string Body,
+    string? Status);
+
 public sealed record NotificationTemplateDto(
     Guid Id,
     string Code,

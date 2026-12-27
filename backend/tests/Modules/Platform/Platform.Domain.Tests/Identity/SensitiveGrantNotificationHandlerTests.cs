@@ -184,7 +184,7 @@ public sealed class SensitiveGrantNotificationHandlerTests
         Assert.Equal("role", call.Intent.EntityType);
         Assert.Equal(roleId, call.Intent.EntityId);
         Assert.Equal("high", call.Intent.Priority);
-        Assert.Null(call.Intent.Link);
+        Assert.Equal($"/system/roles?roleId={roleId}", call.Intent.Link);
         Assert.Null(call.Intent.DedupeKey);
 
         Assert.Equal(2, call.Intent.Recipients.Count);

@@ -616,12 +616,13 @@ internal sealed class ProjectService(
             permissionCode,
             templateCode,
             discriminator,
-            $"/core/projects/{projectId}",
+            $"/projects/{projectId}",
             "project",
             projectId,
             parameters,
             logger,
-            ct).ConfigureAwait(false);
+            ct,
+            projectId: projectId).ConfigureAwait(false);
     }
 
     public async Task<Result<ProjectSummary>> BeginClosingAsync(

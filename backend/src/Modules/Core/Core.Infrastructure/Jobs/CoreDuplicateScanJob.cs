@@ -68,7 +68,7 @@ public sealed class CoreDuplicateScanJob(IServiceScopeFactory scopeFactory) : IJ
                 CorePermissions.PartyMerge,
                 TemplateSuggestions,
                 dateKey,
-                "/core/parties?tab=duplicates",
+                "/master-data/parties",
                 "party_duplicate_candidate",
                 null,
                 new Dictionary<string, object?>
@@ -88,7 +88,7 @@ public sealed class CoreDuplicateScanJob(IServiceScopeFactory scopeFactory) : IJ
                 CorePermissions.MaterialMerge,
                 TemplateSuggestions,
                 $"mat:{dateKey}",
-                "/core/materials?tab=duplicates",
+                "/master-data/materials",
                 "material_duplicate_candidate",
                 null,
                 new Dictionary<string, object?>
