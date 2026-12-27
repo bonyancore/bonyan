@@ -39,7 +39,7 @@ public sealed class PlatformModule : IModule
     public void AddServices(IServiceCollection services, IConfiguration config)
     {
         services.AddPlatformInfrastructure(config);
-        services.AddPlatformApi();
+        services.AddPlatformApi(config);
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app)

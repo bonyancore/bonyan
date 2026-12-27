@@ -1,4 +1,5 @@
 import type { NextRequest, NextResponse } from "next/server";
+import { resolveTrustedClientIp } from "./bff-client-ip";
 
 const DEV_REFRESH_COOKIE = "bonyan_rt";
 const PROD_REFRESH_COOKIE = "__Host-bonyan_rt";
@@ -76,9 +77,12 @@ export function deleteRefreshCookie(res: NextResponse, req?: NextRequest) {
 
 export function buildForwardedHeaders(req: NextRequest): Record<string, string> {
   const headers: Record<string, string> = {};
-  const forwardedFor = req.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    headers["X-Forwarded-For"] = forwardedFor;
+  // Never copy the client-controlled inbound X-Forwarded-For header. Only an
+  // explicitly registered trusted hosting integration can supply a client IP;
+  // the default is fail-closed (no forwarded client IP).
+  const clientIp = resolveTrustedClientIp(req);
+  if (clientIp) {
+    headers["X-Forwarded-For"] = clientIp;
   }
   const userAgent = req.headers.get("user-agent");
   if (userAgent) {

@@ -77,6 +77,7 @@ public static class PlatformInfrastructureRegistration
         services.AddScoped<Construction.Platform.Core.Domain.Identity.ITokenService, Identity.JwtTokenService>();
         services.AddScoped<Construction.Platform.Core.Domain.Identity.IIdentityService, Identity.IdentityService>();
         services.AddScoped<Construction.Platform.Core.Application.Identity.IUserManagementService, Identity.UserManagementService>();
+        services.AddScoped<Construction.Platform.Core.Application.Identity.IRefreshTokenOwnerLookup, Identity.RefreshTokenOwnerLookup>();
 
         // PLT-107: Dynamic RBAC authorization, double-key cache, policy provider, provisioning, and role management
         services.AddMemoryCache();

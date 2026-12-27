@@ -3,6 +3,7 @@ import type { components } from "@contracts/openapi/v1";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { buildForwardedHeaders, setRefreshCookie } from "@/lib/security/bff-cookies";
 import { assertSameOrigin } from "@/lib/security/bff-origin";
+import { buildUpstreamErrorResponse } from "@/lib/security/bff-responses";
 
 type LoginRequest = components["schemas"]["LoginRequest"];
 
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!upstream.ok) {
-    return NextResponse.json(data, { status: upstream.status });
+    return buildUpstreamErrorResponse(upstream, text, data);
   }
 
   const { refreshToken, ...safePayload } = data;
