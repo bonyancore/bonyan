@@ -285,6 +285,47 @@ namespace Construction.Cash.Infrastructure.Persistence.Migrations
                     b.ToTable("bank_statement_lines", "cash");
                 });
 
+            modelBuilder.Entity("Construction.Cash.Core.Domain.CashScheduledAlertDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("AlertDate")
+                        .HasColumnType("date")
+                        .HasColumnName("alert_date");
+
+                    b.Property<string>("AlertType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("alert_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_scheduled_alert_deliveries");
+
+                    b.HasIndex("TenantId", "AlertDate")
+                        .HasDatabaseName("ix_scheduled_alert_deliveries_tenant_date");
+
+                    b.HasIndex("TenantId", "AlertType", "EntityId", "AlertDate")
+                        .IsUnique()
+                        .HasDatabaseName("ux_scheduled_alert_deliveries_tenant_type_entity_date");
+
+                    b.ToTable("scheduled_alert_deliveries", "cash");
+                });
+
             modelBuilder.Entity("Construction.Cash.Core.Domain.Cheque", b =>
                 {
                     b.Property<Guid>("Id")

@@ -8,6 +8,7 @@ using Construction.Cash.Infrastructure.Persistence.Repositories;
 using Construction.Messaging;
 using Construction.Persistence;
 using Construction.Persistence.Interceptors;
+using Construction.Platform.Contracts.Jobs;
 using Construction.Procurement.Contracts.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -102,6 +103,9 @@ public static class CashInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Platform.Contracts.ApprovalOutcomeEvent>,
             CashApprovalOutcomeConsumer>());
+
+        // CSH-208: daily tenant-scoped scheduled alerts (overdue receivables, due payables, cheques).
+        services.AddSingleton<IJob, Jobs.CashScheduledAlertJob>();
 
         // CSH-202: outbound — register cash event types with the shared outbox dispatcher
         services.TryAddEnumerable(ServiceDescriptor.Singleton<

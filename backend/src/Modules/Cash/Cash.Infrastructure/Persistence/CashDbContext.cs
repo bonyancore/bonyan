@@ -28,6 +28,7 @@ public sealed class CashDbContext(DbContextOptions<CashDbContext> options, ITena
     public DbSet<PayrollPlan> PayrollPlans => Set<PayrollPlan>();
     public DbSet<PlannedCashItem> PlannedItems => Set<PlannedCashItem>();
     public DbSet<PaymentProposal> PaymentProposals => Set<PaymentProposal>();
+    public DbSet<CashScheduledAlertDelivery> ScheduledAlertDeliveries => Set<CashScheduledAlertDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
