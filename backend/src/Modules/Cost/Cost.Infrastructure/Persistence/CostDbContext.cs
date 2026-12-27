@@ -1,4 +1,5 @@
 using Construction.Cost.Core.Domain.Budgets;
+using Construction.Cost.Core.Domain.Contracts;
 using Construction.Cost.Core.Domain.EarnedValue;
 using Construction.Cost.Core.Domain.Ledger;
 using Construction.Cost.Core.Domain.Periods;
@@ -28,6 +29,13 @@ public sealed class CostDbContext(DbContextOptions<CostDbContext> options, ITena
     public DbSet<VerifiedProgressPoint> VerifiedProgressPoints => Set<VerifiedProgressPoint>();
     public DbSet<EarnedValueSnapshot> EarnedValueSnapshots => Set<EarnedValueSnapshot>();
     public DbSet<WpPlannedCurvePoint> PlannedCurvePoints => Set<WpPlannedCurvePoint>();
+
+    // CST-208b. Contracts lifecycle events: signed contract value, variation revision proposals and
+    // certified client revenue allocated by work package.
+    public DbSet<CostContractValue> ContractValues => Set<CostContractValue>();
+    public DbSet<CostBudgetRevisionProposal> BudgetRevisionProposals => Set<CostBudgetRevisionProposal>();
+    public DbSet<CostRevenueCertification> RevenueCertifications => Set<CostRevenueCertification>();
+    public DbSet<CostRevenueCertificationLine> RevenueCertificationLines => Set<CostRevenueCertificationLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -62,6 +62,17 @@ public static class CostInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<ProgressVerifiedV1>, Outbox.ProgressVerifiedConsumer>());
 
+        // CST-208b: idempotent consumers for the Contracts lifecycle events that feed Cost.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.ContractSignedV1>,
+            Outbox.ContractSignedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.VariationOrderApprovedV1>,
+            Outbox.VariationApprovedCostConsumer>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Construction.Contracts.Contracts.Events.PaymentApplicationCertifiedV1>,
+            Outbox.PaymentApplicationCertifiedCostConsumer>());
+
         // PLT-209 Phase 4: budget events notify the tenant's budget audience.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<BudgetApprovedV1>, Outbox.BudgetApprovedNotificationHandler>());

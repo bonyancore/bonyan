@@ -318,6 +318,371 @@ namespace Construction.Cost.Infrastructure.Persistence.Migrations
                     b.ToTable("budget_transfer_lines", "cost");
                 });
 
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Contracts.CostBudgetRevisionProposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("ApprovedAmount")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("approved_amount");
+
+                    b.Property<DateTimeOffset>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid?>("BoqItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("boq_item_id");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("SourceEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_event_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int?>("TimeImpactDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("time_impact_days");
+
+                    b.Property<string>("VariationNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("variation_number");
+
+                    b.Property<Guid>("VariationOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variation_order_id");
+
+                    b.Property<string>("VariationType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("variation_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_budget_revision_proposals");
+
+                    b.HasIndex("TenantId", "VariationOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_budget_revision_proposals_tenant_variation");
+
+                    b.HasIndex("TenantId", "ProjectId", "Status")
+                        .HasDatabaseName("ix_budget_revision_proposals_tenant_project_status");
+
+                    b.ToTable("budget_revision_proposals", "cost", t =>
+                        {
+                            t.HasCheckConstraint("ck_budget_revision_proposals_sign", "(variation_type = 'addition' AND approved_amount > 0) OR (variation_type = 'omission' AND approved_amount < 0) OR variation_type = 'substitution'");
+
+                            t.HasCheckConstraint("ck_budget_revision_proposals_status", "status IN ('pending')");
+
+                            t.HasCheckConstraint("ck_budget_revision_proposals_type", "variation_type IN ('addition','omission','substitution')");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Contracts.CostContractValue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AdvancePct")
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("advance_pct");
+
+                    b.Property<decimal>("AdvanceRecoveryPct")
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("advance_recovery_pct");
+
+                    b.Property<decimal>("BoqTotal")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("boq_total");
+
+                    b.Property<Guid>("ClientPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_party_id");
+
+                    b.Property<DateOnly>("CompletionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("completion_date");
+
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<string>("ContractNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("contract_number");
+
+                    b.Property<string>("ContractType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("contract_type");
+
+                    b.Property<decimal>("ContractValue")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("contract_value");
+
+                    b.Property<Guid>("ContractVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_version_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<int>("PaymentTermsDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_terms_days");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<decimal>("RetentionPct")
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("retention_pct");
+
+                    b.Property<DateOnly>("SignedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("signed_date");
+
+                    b.Property<Guid>("SourceEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_event_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("VatRatePct")
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("vat_rate_pct");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contract_values");
+
+                    b.HasIndex("TenantId", "ContractId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contract_values_tenant_contract");
+
+                    b.HasIndex("TenantId", "ProjectId")
+                        .HasDatabaseName("ix_contract_values_tenant_project");
+
+                    b.ToTable("contract_values", "cost", t =>
+                        {
+                            t.HasCheckConstraint("ck_contract_values_dates", "completion_date >= start_date");
+
+                            t.HasCheckConstraint("ck_contract_values_pcts", "retention_pct >= 0 AND retention_pct <= 100 AND advance_pct >= 0 AND advance_pct <= 100 AND advance_recovery_pct >= 0 AND advance_recovery_pct <= 100 AND vat_rate_pct >= 0 AND vat_rate_pct <= 100");
+
+                            t.HasCheckConstraint("ck_contract_values_values_non_negative", "contract_value >= 0 AND boq_total >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Contracts.CostRevenueCertification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<Guid>("CertificateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("certificate_id");
+
+                    b.Property<decimal>("CertifiedAdvanceRecovery")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("certified_advance_recovery");
+
+                    b.Property<DateOnly>("CertifiedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("certified_date");
+
+                    b.Property<decimal>("CertifiedGross")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("certified_gross");
+
+                    b.Property<decimal>("CertifiedNet")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("certified_net");
+
+                    b.Property<decimal>("CertifiedPayable")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("certified_payable");
+
+                    b.Property<decimal>("CertifiedRetention")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("certified_retention");
+
+                    b.Property<decimal>("CertifiedVat")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("certified_vat");
+
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<bool>("IsLatePosting")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_late_posting");
+
+                    b.Property<bool>("IsSuspended")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_suspended");
+
+                    b.Property<DateOnly?>("OriginalPostingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("original_posting_date");
+
+                    b.Property<Guid?>("PeriodId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("period_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("SourceEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_event_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_revenue_certifications");
+
+                    b.HasIndex("TenantId", "ApplicationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_revenue_certifications_tenant_application");
+
+                    b.HasIndex("TenantId", "ProjectId", "CertifiedDate")
+                        .HasDatabaseName("ix_revenue_certifications_tenant_project_date");
+
+                    b.HasIndex("TenantId", "ProjectId", "PeriodId")
+                        .HasDatabaseName("ix_revenue_certifications_tenant_project_period");
+
+                    b.ToTable("revenue_certifications", "cost", t =>
+                        {
+                            t.HasCheckConstraint("ck_revenue_certifications_deductions_non_negative", "certified_retention >= 0 AND certified_advance_recovery >= 0 AND certified_vat >= 0");
+
+                            t.HasCheckConstraint("ck_revenue_certifications_gross_non_negative", "certified_gross >= 0");
+
+                            t.HasCheckConstraint("ck_revenue_certifications_net_bound", "certified_net <= certified_gross - certified_retention - certified_advance_recovery");
+
+                            t.HasCheckConstraint("ck_revenue_certifications_payable", "certified_payable = certified_net + certified_vat");
+                        });
+                });
+
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Contracts.CostRevenueCertificationLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CertificationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("certification_id");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("gross_amount");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("WorkPackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_package_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_revenue_certification_lines");
+
+                    b.HasIndex("CertificationId")
+                        .HasDatabaseName("ix_revenue_certification_lines_certification_id");
+
+                    b.HasIndex("TenantId", "CertificationId")
+                        .HasDatabaseName("ix_revenue_certification_lines_tenant_certification");
+
+                    b.HasIndex("TenantId", "CertificationId", "WorkPackageId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_revenue_certification_lines_tenant_application_wp")
+                        .HasFilter("work_package_id IS NOT NULL");
+
+                    b.ToTable("revenue_certification_lines", "cost", t =>
+                        {
+                            t.HasCheckConstraint("ck_revenue_certification_lines_amount_positive", "gross_amount > 0");
+                        });
+                });
+
             modelBuilder.Entity("Construction.Cost.Core.Domain.EarnedValue.EarnedValueSnapshot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1136,12 +1501,27 @@ namespace Construction.Cost.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_budget_transfer_lines_budget_transfers_transfer_id");
                 });
 
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Contracts.CostRevenueCertificationLine", b =>
+                {
+                    b.HasOne("Construction.Cost.Core.Domain.Contracts.CostRevenueCertification", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("CertificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_revenue_certification_lines_revenue_certifications_certific");
+                });
+
             modelBuilder.Entity("Construction.Cost.Core.Domain.Budgets.CostBudget", b =>
                 {
                     b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Construction.Cost.Core.Domain.Budgets.CostBudgetTransfer", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Construction.Cost.Core.Domain.Contracts.CostRevenueCertification", b =>
                 {
                     b.Navigation("Lines");
                 });
