@@ -14,6 +14,7 @@ using Construction.Modules;
 using Construction.Platform.Core.Application.Outbox;
 using Construction.Platform.Infrastructure.Application;
 using Construction.Platform.Contracts;
+using Construction.Platform.Api.RateLimiting;
 using Construction.Platform.Core.Application.Identity;
 using Construction.Platform.Core.Application.Notifications;
 using Construction.Reporting.Core.Application;
@@ -212,6 +213,11 @@ Construction.Platform.Infrastructure.Entitlements.EventConsumerModuleCodeValidat
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseWebExceptionHandler();
 app.UseCors("WebClient");
+
+// PLT-233: trusted forwarded headers must run before authentication and rate limiting.
+// Only explicitly configured proxies/networks are trusted; production fails closed without them.
+app.UsePlatformTrustedForwardedHeaders();
+app.UsePlatformAuthRateLimiting();
 
 // Authentication must run before the rate limiter: the platform admin policies partition per user, and
 // the partition key reads HttpContext.User, which is empty until authentication has populated it.

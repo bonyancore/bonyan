@@ -47,6 +47,8 @@ public static class OperatorEndpoints
             .RequireRateLimiting("operator-auth")
             .WithName("OperatorActivateMfa");
 
+        // PLT-233: operator login is governed by the bounded IP/account middleware policy,
+        // not the legacy operator-auth policy shared by MFA enroll/activate.
         authGroup.MapPost("/login", async (
                 OperatorLoginRequest request,
                 IOperatorAuthService authService,
@@ -56,7 +58,6 @@ public static class OperatorEndpoints
                 return result.IsSuccess ? Results.Ok(result.Value) : PlatformApiResults.FromError(result.Error);
             })
             .AllowAnonymous()
-            .RequireRateLimiting("operator-auth")
             .WithName("OperatorLogin");
 
         var group = endpoints.MapGroup("/operator/v1")

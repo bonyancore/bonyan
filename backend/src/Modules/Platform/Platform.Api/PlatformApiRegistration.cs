@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Construction.Kernel.Tenancy;
 using Construction.Modules;
+using Construction.Platform.Api.RateLimiting;
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Outbox;
 using Construction.Web.Idempotency;
@@ -9,7 +10,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Construction.Platform.Api;
 
@@ -27,8 +31,23 @@ public static class PlatformApiRegistration
 
     private static readonly string[] KnownResolutions = ["open", "replayed", "discarded"];
 
-    public static IServiceCollection AddPlatformApi(this IServiceCollection services)
+    public static IServiceCollection AddPlatformApi(this IServiceCollection services, IConfiguration config)
     {
+        ArgumentNullException.ThrowIfNull(config);
+
+        // PLT-233: hosting-independent auth rate limiting and trusted forwarded-header contracts.
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<PlatformAuthRateLimitingOptions>()
+            .Bind(config.GetSection(PlatformAuthRateLimitingOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<PlatformAuthRateLimitingOptions>,
+            PlatformAuthRateLimitingOptionsValidator>();
+        services.AddSingleton(sp => TrustedProxyConfiguration.Parse(
+            sp.GetRequiredService<IOptions<PlatformAuthRateLimitingOptions>>().Value));
+        services.AddSingleton<IClientIpResolver, ClientIpResolver>();
+        services.AddSingleton<PlatformAuthPartitionKeyer>();
+        services.AddSingleton<PlatformAuthRateLimitRegistry>();
+
         // PLT-107: Dynamic database-backed authorization via PlatformAuthorizationPolicyProvider replaces
         // the legacy stub .RequireClaim("permission", ...) policy registrations.
         services.AddAuthorization();

@@ -3,6 +3,7 @@ import type { components } from "@contracts/openapi/v1";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { buildForwardedHeaders } from "@/lib/security/bff-cookies";
 import { assertSameOrigin } from "@/lib/security/bff-origin";
+import { buildUpstreamErrorResponse } from "@/lib/security/bff-responses";
 import { setOperatorCookies, type OperatorSessionMeta } from "@/lib/security/operator-cookies";
 
 type OperatorLoginRequest = components["schemas"]["OperatorLoginRequest"];
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!upstream.ok) {
-    return NextResponse.json(data, { status: upstream.status });
+    return buildUpstreamErrorResponse(upstream, text, data);
   }
 
   const accessToken = typeof data.accessToken === "string" ? data.accessToken : "";

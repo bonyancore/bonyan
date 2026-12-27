@@ -8,6 +8,7 @@ import {
   setRefreshCookie,
 } from "@/lib/security/bff-cookies";
 import { assertSameOrigin } from "@/lib/security/bff-origin";
+import { buildUpstreamErrorResponse } from "@/lib/security/bff-responses";
 
 type RefreshTokenRequest = components["schemas"]["RefreshTokenRequest"];
 
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!upstream.ok) {
-    const res = NextResponse.json(data, { status: upstream.status });
+    const res = buildUpstreamErrorResponse(upstream, text, data);
     if (upstream.status === 401 || upstream.status === 403) {
       deleteRefreshCookie(res, req);
     }
