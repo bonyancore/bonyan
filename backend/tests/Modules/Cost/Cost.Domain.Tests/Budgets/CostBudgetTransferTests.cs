@@ -12,8 +12,8 @@ public sealed class CostBudgetTransferTests
     private static readonly Guid Budget = Guid.Parse("33333333-3333-3333-3333-333333333333");
     private static readonly Guid Line = Guid.Parse("44444444-4444-4444-4444-444444444444");
 
-    private static CostBudgetTransferLine L(decimal delta) =>
-        CostBudgetTransferLine.Create(Guid.NewGuid(), Guid.NewGuid(), Line, delta);
+    private static CostBudgetTransferLine L(decimal delta, Guid? lineId = null) =>
+        CostBudgetTransferLine.Create(Guid.NewGuid(), Guid.NewGuid(), lineId ?? Line, delta);
 
     [Fact]
     public void Transfer_RequiresReason()
@@ -21,7 +21,7 @@ public sealed class CostBudgetTransferTests
         var ex = Assert.Throws<DomainRuleViolation>(() =>
             CostBudgetTransfer.Create(Guid.NewGuid(), Tenant, Project, Budget, "  ", Guid.NewGuid(),
                 DateTimeOffset.UtcNow, [L(10m), L(-10m)]));
-        Assert.Equal("cost.transfer_reason_required", ex.Code);
+        Assert.Equal("cost.budget_transfer_reason_required", ex.Code);
     }
 
     [Fact]
@@ -43,9 +43,18 @@ public sealed class CostBudgetTransferTests
     }
 
     [Fact]
+    public void Transfer_RejectsDuplicateBudgetLine()
+    {
+        var ex = Assert.Throws<DomainRuleViolation>(() =>
+            CostBudgetTransfer.Create(Guid.NewGuid(), Tenant, Project, Budget, "r", Guid.NewGuid(),
+                DateTimeOffset.UtcNow, [L(10m), L(-10m)]));
+        Assert.Equal("cost.budget_transfer_duplicate_line", ex.Code);
+    }
+
+    [Fact]
     public void Transfer_AcceptsZeroSum()
     {
-        var lines = new[] { L(10m), L(-10m) };
+        var lines = new[] { L(10m, Guid.NewGuid()), L(-10m, Guid.NewGuid()) };
         var t = CostBudgetTransfer.Create(Guid.NewGuid(), Tenant, Project, Budget, "r", Guid.NewGuid(),
             DateTimeOffset.UtcNow, lines);
         t.AddLines(lines);

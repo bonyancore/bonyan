@@ -360,6 +360,12 @@ public static class BudgetEndpoints
                     .ConfigureAwait(false);
                 if (denied is not null) return denied;
 
+                var otherDenied = await CostProjectAccess.EnsureResourceAsync(
+                    projects, ct => scopeReader.GetBudgetProjectIdAsync(otherId, ct),
+                    isWrite: false, CostPermissions.BudgetView, cancellationToken)
+                    .ConfigureAwait(false);
+                if (otherDenied is not null) return otherDenied;
+
                 var includeAmounts = await CanViewAmountsAsync(httpContext, authorization, cancellationToken).ConfigureAwait(false);
 
                 var result = await service.CompareAsync(id, otherId, includeAmounts, cancellationToken)

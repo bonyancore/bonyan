@@ -1,5 +1,7 @@
 using Construction.Core.Contracts.Dtos;
 using Construction.Core.Core.Application.Ports;
+using Construction.Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Construction.Cost.Contracts;
 using Construction.Cost.Contracts.EarnedValue;
 using Construction.Cost.Core.Application.Budgets;
@@ -56,6 +58,7 @@ public static class ProcurementCostCashSeeder
     {
         Guid budgetId = Guid.Empty;
         Guid budgetTransferId = Guid.Empty;
+        Guid secondCostCodeId = Guid.Empty;
         var earnedValueSnapshotId = Guid.NewGuid();
         Guid costPeriodId = Guid.Empty;
         var purchaseRequestId = Guid.NewGuid();
@@ -70,30 +73,52 @@ public static class ProcurementCostCashSeeder
 
         await fixture.InTenantScopeAsync(tenantId, async sp =>
         {
+            var coreDb = sp.GetRequiredService<CoreDbContext>();
+            secondCostCodeId = await coreDb.CostCodes.AsNoTracking()
+                .Where(c => c.Id != costCodeId && c.IsActive && c.IsPostable)
+                .OrderBy(c => c.Code)
+                .Select(c => (Guid?)c.Id)
+                .FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException(
+                    "Core seed needs at least two postable cost codes for the budget transfer seed.");
+        });
+
+        await fixture.InTenantScopeAsync(tenantId, async sp =>
+        {
             var budgets = sp.GetRequiredService<IBudgetService>();
             var current = Ok(await budgets.GetAsync(budgetId, ct));
             Ok(await budgets.ReplaceLinesAsync(
                 budgetId,
                 actorId,
                 (uint?)current.RowVersion,
-                new BulkBudgetLinesRequest([new BudgetLineInput(workPackageId, costCodeId, 0m, 0m, 100000m, 0m, 0m)]),
+                new BulkBudgetLinesRequest(
+                [
+                    new BudgetLineInput(workPackageId, costCodeId, 0m, 0m, 0m, 0m, 100000m),
+                    new BudgetLineInput(workPackageId, secondCostCodeId, 0m, 0m, 0m, 0m, 0m)
+                ]),
                 ct));
         });
 
         await fixture.InTenantScopeAsync(tenantId, async sp =>
         {
-        await fixture.InTenantScopeAsync(tenantId, async sp =>
-        {
             var budgets = sp.GetRequiredService<IBudgetService>();
             var current = Ok(await budgets.GetAsync(budgetId, ct));
-            var lineId = current.Lines[0].Id;
+            var sourceLineId = current.Lines.Single(l => l.CostCodeId == costCodeId).Id;
+            var targetLineId = current.Lines.Single(l => l.CostCodeId == secondCostCodeId).Id;
             var transfers = sp.GetRequiredService<IBudgetTransferService>();
-            var tr = Ok(await transfers.CreateAsync(actorId, budgetId, new CreateBudgetTransferRequest(
-                [new BudgetTransferLineInput(lineId, 5000m), new BudgetTransferLineInput(lineId, -5000m)],
-                "seed transfer"), ct));
+            var tr = Ok(await transfers.CreateAsync(
+                actorId,
+                budgetId,
+                new CreateBudgetTransferRequest(
+                    [new BudgetTransferLineInput(sourceLineId, -5000m), new BudgetTransferLineInput(targetLineId, 5000m)],
+                    "seed transfer"),
+                (uint?)current.RowVersion,
+                ct));
             budgetTransferId = tr.Id;
         });
 
+        await fixture.InTenantScopeAsync(tenantId, async sp =>
+        {
             var periods = sp.GetRequiredService<ICostPeriodService>();
             var period = Ok(await periods.GetOrCreateAsync(projectId, 2026, 1, actorId, ct));
             costPeriodId = period.Id;

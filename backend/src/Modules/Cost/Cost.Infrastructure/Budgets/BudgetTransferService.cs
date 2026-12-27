@@ -15,7 +15,7 @@ internal sealed class BudgetTransferService(
     IClock clock) : IBudgetTransferService
 {
     public async Task<Result<BudgetTransferDto>> CreateAsync(
-        Guid actorId, Guid budgetId, CreateBudgetTransferRequest request,
+        Guid actorId, Guid budgetId, CreateBudgetTransferRequest request, uint? expectedRowVersion = null,
         CancellationToken cancellationToken = default)
     {
         if (request is null || request.Lines is null || request.Lines.Count == 0)
@@ -27,7 +27,13 @@ internal sealed class BudgetTransferService(
         if (string.IsNullOrWhiteSpace(request.Reason))
         {
             return Result.Failure<BudgetTransferDto>(Error.Validation(
-                CostErrorCodes.TransferReasonRequired, "cost.error.transfer_reason_required"));
+                CostErrorCodes.TransferReasonRequired, "cost.error.budget_transfer_reason_required"));
+        }
+
+        if (request.Lines.Select(l => l.BudgetLineId).Distinct().Count() != request.Lines.Count)
+        {
+            return Result.Failure<BudgetTransferDto>(Error.Validation(
+                CostErrorCodes.TransferDuplicateLine, "cost.error.budget_transfer_duplicate_line"));
         }
 
         var budget = await db.Budgets
@@ -39,6 +45,12 @@ internal sealed class BudgetTransferService(
         {
             return Result.Failure<BudgetTransferDto>(Error.NotFound(
                 CostErrorCodes.BudgetNotFound, "cost.error.budget_not_found"));
+        }
+
+        if (expectedRowVersion is { } expected && budget.RowVersion != expected)
+        {
+            return Result.Failure<BudgetTransferDto>(Error.PreconditionFailed(
+                "platform.precondition_failed", "platform.error.precondition_failed"));
         }
 
         if (budget.Status != BudgetStatus.Draft)
@@ -71,6 +83,10 @@ internal sealed class BudgetTransferService(
         }
 
         var tenant = tenantContext.Current;
+        var transferId = Guid.CreateVersion7();
+        var transferLines = request.Lines
+            .Select(i => CostBudgetTransferLine.Create(Guid.CreateVersion7(), transferId, i.BudgetLineId, i.DeltaAmount))
+            .ToList();
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -121,7 +137,6 @@ internal sealed class BudgetTransferService(
 
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-            var transferId = Guid.CreateVersion7();
             var transfer = CostBudgetTransfer.Create(
                 transferId,
                 tenant,
@@ -130,11 +145,8 @@ internal sealed class BudgetTransferService(
                 request.Reason,
                 actorId,
                 clock.UtcNow,
-                request.Lines.Select(i => CostBudgetTransferLine.Create(
-                    Guid.CreateVersion7(), transferId, i.BudgetLineId, i.DeltaAmount)));
+                transferLines);
 
-            var transferLines = request.Lines.Select(i =>
-                CostBudgetTransferLine.Create(Guid.CreateVersion7(), transferId, i.BudgetLineId, i.DeltaAmount)).ToList();
             transfer.AddLines(transferLines);
 
             db.Set<CostBudgetTransfer>().Add(transfer);
@@ -167,12 +179,12 @@ internal sealed class BudgetTransferService(
     }
 
     public async Task<Result<BudgetTransferDto>> GetAsync(
-        Guid transferId, CancellationToken cancellationToken = default)
+        Guid budgetId, Guid transferId, CancellationToken cancellationToken = default)
     {
         var transfer = await db.Set<CostBudgetTransfer>()
             .AsNoTracking()
             .Include(t => t.Lines)
-            .FirstOrDefaultAsync(t => t.Id == transferId, cancellationToken)
+            .FirstOrDefaultAsync(t => t.Id == transferId && t.BudgetId == budgetId, cancellationToken)
             .ConfigureAwait(false);
 
         if (transfer is null)

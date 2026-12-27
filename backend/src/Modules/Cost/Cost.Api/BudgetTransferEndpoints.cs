@@ -7,6 +7,8 @@ using Construction.Modules;
 using Construction.Platform.Contracts.Identity;
 using Construction.Platform.Core.Application.Identity;
 using Construction.Web.Errors;
+using Construction.Web.ETag;
+using Construction.Web.Idempotency;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -26,6 +28,7 @@ public static class BudgetTransferEndpoints
                 IProjectContext projects,
                 ICostProjectScopeReader scopeReader,
                 IBudgetTransferService service,
+                IIfMatchAccessor ifMatch,
                 Guid budgetId,
                 CreateBudgetTransferRequest request,
                 CancellationToken cancellationToken) =>
@@ -35,13 +38,18 @@ public static class BudgetTransferEndpoints
                     return Results.Forbid();
                 }
 
+                if (!CostApiIfMatch.TryRead(ifMatch, required: true, out var expected, out var ifMatchError))
+                {
+                    return ifMatchError!;
+                }
+
                 var denied = await CostProjectAccess.EnsureResourceAsync(
                     projects, ct => scopeReader.GetBudgetProjectIdAsync(budgetId, ct),
                     isWrite: true, CostPermissions.BudgetUpdate, cancellationToken)
                     .ConfigureAwait(false);
                 if (denied is not null) return denied;
 
-                var result = await service.CreateAsync(actorId, budgetId, request, cancellationToken)
+                var result = await service.CreateAsync(actorId, budgetId, request, expected, cancellationToken)
                     .ConfigureAwait(false);
 
                 return result.IsSuccess
@@ -49,6 +57,8 @@ public static class BudgetTransferEndpoints
                     : FromError(result.Error);
             })
             .RequireAuthorization(CostPermissions.BudgetUpdate)
+            .WithIfMatchRequired()
+            .WithMetadata(IdempotencyMetadata.Required)
             .WithName("CreateBudgetTransfer")
             .WithSummary("Create a zero-sum budget transfer")
             .WithDescription("Applies a zero-sum transfer between budget lines of a draft budget. Requires cost.budget.update.");
@@ -92,7 +102,7 @@ public static class BudgetTransferEndpoints
                     .ConfigureAwait(false);
                 if (denied is not null) return denied;
 
-                var result = await service.GetAsync(transferId, cancellationToken)
+                var result = await service.GetAsync(budgetId, transferId, cancellationToken)
                     .ConfigureAwait(false);
 
                 return result.IsSuccess

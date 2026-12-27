@@ -403,6 +403,13 @@ internal sealed class BudgetService(
             return Result.Failure<BudgetCompareResultDto>(NotFound());
         }
 
+        if (from.ProjectId != to.ProjectId)
+        {
+            return Result.Failure<BudgetCompareResultDto>(Error.Validation(
+                CostErrorCodes.BudgetCompareDifferentProjects,
+                "cost.error.budget_compare_different_projects"));
+        }
+
         var fromLines = from.Lines.ToDictionary(l => (l.WorkPackageId, l.CostCodeId));
         var toLines = to.Lines.ToDictionary(l => (l.WorkPackageId, l.CostCodeId));
 

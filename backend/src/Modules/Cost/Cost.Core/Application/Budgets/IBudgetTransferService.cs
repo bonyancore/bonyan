@@ -7,11 +7,11 @@ public interface IBudgetTransferService
 {
     Task<Result<BudgetTransferDto>> CreateAsync(
         Guid actorId, Guid budgetId, CreateBudgetTransferRequest request,
-        CancellationToken cancellationToken = default);
+        uint? expectedRowVersion = null, CancellationToken cancellationToken = default);
 
     Task<Result<IReadOnlyList<BudgetTransferDto>>> ListAsync(
         Guid budgetId, CancellationToken cancellationToken = default);
 
     Task<Result<BudgetTransferDto>> GetAsync(
-        Guid transferId, CancellationToken cancellationToken = default);
+        Guid budgetId, Guid transferId, CancellationToken cancellationToken = default);
 }

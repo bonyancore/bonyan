@@ -15,12 +15,14 @@ public static class CostErrorCodes
     public const string InvalidStateTransition = "cost.invalid_state_transition";
     public const string ReasonRequired = "cost.reason_required";
     public const string TooManyLines = "cost.budget_too_many_lines";
+    public const string BudgetCompareDifferentProjects = "cost.budget_compare_different_projects";
 
     // Budget transfers (CST-208a)
     public const string TransferNotFound = "cost.budget_transfer_not_found";
     public const string TransferUnbalanced = "cost.budget_transfer_unbalanced";
     public const string TransferInvalidAmount = "cost.budget_transfer_invalid_amount";
-    public const string TransferReasonRequired = "cost.transfer_reason_required";
+    public const string TransferReasonRequired = "cost.budget_transfer_reason_required";
+    public const string TransferDuplicateLine = "cost.budget_transfer_duplicate_line";
     public const string TransferLineNotFound = "cost.budget_transfer_line_not_found";
     public const string TransferInsufficientLine = "cost.budget_transfer_insufficient_line";
     public const string TransferBudgetNotEditable = "cost.budget_transfer_budget_not_editable";
@@ -99,6 +101,9 @@ public static class CostErrorCodes
             [TooManyLines] = (
                 "The budget exceeds the maximum number of lines.",
                 "الموازنة تتجاوز الحد الأقصى لعدد البنود."),
+            [BudgetCompareDifferentProjects] = (
+                "Both budgets must belong to the same project.",
+                "يجب أن تنتمي الموازنتان إلى نفس المشروع."),
             [LineInvalid] = (
                 "The budget line is invalid.",
                 "بند الموازنة غير صالح."),
@@ -222,6 +227,9 @@ public static class CostErrorCodes
             [TransferReasonRequired] = (
                 "A reason is required for a budget transfer.",
                 "سبب تحويل الموازنة مطلوب."),
+            [TransferDuplicateLine] = (
+                "A budget line can appear only once in a transfer.",
+                "لا يمكن أن يظهر بند الموازنة أكثر من مرة في التحويل."),
             [TransferNotFound] = (
                 "The budget transfer was not found.",
                 "تحويل الموازنة غير موجود."),
