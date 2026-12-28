@@ -35,7 +35,7 @@ public sealed class PostgresNotificationServiceTests(PlatformPostgresFixture fix
         var (status, nextAttempt) = await EmailDeliveryAsync(user);
         Assert.Equal("queued", status);
         Assert.NotNull(nextAttempt);
-        Assert.True(nextAttempt!.Value > DateTimeOffset.UtcNow.AddHours(1),
+        Assert.True(nextAttempt!.Value > TimeProvider.System.GetUtcNow().AddHours(1),
             $"Expected the email to wait for the quiet window, got {nextAttempt:O}.");
     }
 
@@ -52,7 +52,7 @@ public sealed class PostgresNotificationServiceTests(PlatformPostgresFixture fix
 
         var (status, nextAttempt) = await EmailDeliveryAsync(user);
         Assert.Equal("queued", status);
-        Assert.True(nextAttempt is null || nextAttempt.Value <= DateTimeOffset.UtcNow.AddMinutes(1),
+        Assert.True(nextAttempt is null || nextAttempt.Value <= TimeProvider.System.GetUtcNow().AddMinutes(1),
             $"Expected high priority to skip quiet hours, got {nextAttempt:O}.");
     }
 
@@ -118,7 +118,8 @@ public sealed class PostgresNotificationServiceTests(PlatformPostgresFixture fix
             configuration,
             tenantContext,
             new FakeNotificationRecipientResolver(),
-            new UnavailableEmailSender());
+            new UnavailableEmailSender(),
+            new InMemoryNotificationBroadcaster());
     }
 
     private static Guid NewUser() => Guid.CreateVersion7();
@@ -235,7 +236,8 @@ public sealed class PostgresNotificationServiceTests(PlatformPostgresFixture fix
             }).Build(),
             tenantContext,
             new FakeNotificationRecipientResolver(),
-            new UnavailableEmailSender());
+            new UnavailableEmailSender(),
+            new InMemoryNotificationBroadcaster());
 
         var page = await reader.InboxAsync(user, unreadOnly: false, includeArchived: false, null, null, pageSize: 2);
         Assert.Equal(2, page.Count);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
@@ -67,7 +68,13 @@ export function AdminReferenceView() {
   const tenantId = user?.tenantId;
   const { push } = useToast();
 
-  const [tab, setTab] = useState<Tab>("currencies");
+  const searchParams = useSearchParams();
+  const adminTabParam = searchParams.get("adminTab");
+  const [tab, setTab] = useState<Tab>(() =>
+    adminTabParam && (TABS as readonly string[]).includes(adminTabParam)
+      ? (adminTabParam as Tab)
+      : "currencies",
+  );
   const [actionError, setActionError] = useState<string | null>(null);
 
   const [cCode, setCCode] = useState("");

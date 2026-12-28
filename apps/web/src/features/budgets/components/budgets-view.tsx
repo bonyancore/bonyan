@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Calculator, Plus, Send, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,9 @@ import { CostNav } from "./cost-nav";
 import { formatCurrency } from "@/lib/format";
 import { resolveErrorKey } from "@/lib/api/errors";
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function BudgetsView() {
   const t = useTranslations("budgets");
   const tErrors = useTranslations("errors");
@@ -49,7 +53,20 @@ export function BudgetsView() {
   const canViewWorkPackages = useCan("core.work_package.view");
   const canViewCostCodes = useCanTenant("core.cost_code.view");
   const { push } = useToast();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const budgetIdParam = searchParams?.get("budgetId")?.trim() ?? "";
+  const isValidBudgetParam = UUID_PATTERN.test(budgetIdParam);
+  const [selectionState, setSelectionState] = useState<{
+    id: string | null;
+    forProject: string | null;
+    forParam: string;
+  }>({ id: null, forProject: activeProjectId, forParam: budgetIdParam });
+  const selectedId =
+    selectionState.forProject === activeProjectId && selectionState.forParam === budgetIdParam
+      ? selectionState.id
+      : null;
+  const setSelectedId = (id: string | null) =>
+    setSelectionState({ id, forProject: activeProjectId, forParam: budgetIdParam });
   const [costCodeFilter, setCostCodeFilter] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [reviseOpen, setReviseOpen] = useState(false);
@@ -63,7 +80,20 @@ export function BudgetsView() {
   const [newLineOther, setNewLineOther] = useState("0");
 
   const budgetsQuery = useBudgets(activeProjectId ?? undefined);
-  const detailQuery = useBudget(selectedId ?? undefined);
+  const budgets = useMemo(() => budgetsQuery.data ?? [], [budgetsQuery.data]);
+  const deepLinkMatch = useMemo(
+    () =>
+      isValidBudgetParam ? budgets.find((b) => b.id === budgetIdParam) ?? null : null,
+    [isValidBudgetParam, budgets, budgetIdParam],
+  );
+  const effectiveSelectedId = selectedId ?? deepLinkMatch?.id ?? null;
+  const deepLinkNotFound =
+    Boolean(budgetIdParam) &&
+    !budgetsQuery.isLoading &&
+    !budgetsQuery.isError &&
+    !effectiveSelectedId &&
+    (!isValidBudgetParam || !deepLinkMatch);
+  const detailQuery = useBudget(effectiveSelectedId ?? undefined);
   const createMutation = useCreateBudget(activeProjectId ?? undefined);
   const versionMutation = useCreateBudgetVersion(activeProjectId ?? undefined);
   const replaceLinesMutation = useReplaceBudgetLines(activeProjectId ?? undefined);
@@ -118,7 +148,6 @@ export function BudgetsView() {
     );
   }
 
-  const budgets = budgetsQuery.data ?? [];
   const hasDraft = budgets.some((b) => b.status === "draft");
   const detail = detailQuery.data;
   const filteredLines = detail
@@ -157,6 +186,7 @@ export function BudgetsView() {
       />
 
       {actionError ? <InfoBanner tone="danger">{actionError}</InfoBanner> : null}
+      {deepLinkNotFound ? <InfoBanner tone="warn">{t("selectBudget")}</InfoBanner> : null}
 
       {budgetsQuery.isLoading ? (
         <div className="space-y-2" role="status">
@@ -186,7 +216,7 @@ export function BudgetsView() {
                   {budgets.map((b) => (
                     <tr
                       key={b.id}
-                      className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${selectedId === b.id ? "bg-hover" : ""}`}
+                      className={`cursor-pointer border-b border-border last:border-0 hover:bg-hover ${effectiveSelectedId === b.id ? "bg-hover" : ""}`}
                       onClick={() => setSelectedId(b.id)}
                     >
                       <td className="px-3 py-2">
@@ -206,7 +236,7 @@ export function BudgetsView() {
           </Card>
 
           <Card className="space-y-3 p-5">
-            {!selectedId ? (
+            {!effectiveSelectedId ? (
               <EmptyState icon={<Calculator className="h-6 w-6" />} title={t("selectBudget")} />
             ) : detailQuery.isLoading ? (
               <Card className="h-32 animate-pulse" />

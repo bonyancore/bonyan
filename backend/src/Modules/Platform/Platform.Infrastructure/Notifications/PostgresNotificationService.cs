@@ -4,7 +4,9 @@ using System.Globalization;
 using System.Text.Json;
 using Construction.Kernel;
 using Construction.Kernel.Tenancy;
+using Construction.Kernel.Users;
 using Construction.Platform.Contracts;
+using Construction.Platform.Core.Application.Audit;
 using Construction.Platform.Core.Application.Notifications;
 using Construction.Platform.Core.Domain.Notifications;
 using Microsoft.Extensions.Configuration;
@@ -30,14 +32,20 @@ public sealed class PostgresNotificationService :
     private readonly ITenantContext _tenantContext;
     private readonly INotificationRecipientResolver _recipients;
     private readonly IEmailSender _email;
+    private readonly INotificationBroadcaster _broadcaster;
     private readonly TimeProvider _clock;
+    private readonly IAuditLog? _auditLog;
+    private readonly IUserContext? _userContext;
 
     public PostgresNotificationService(
         IConfiguration configuration,
         ITenantContext tenantContext,
         INotificationRecipientResolver recipients,
         IEmailSender email,
-        TimeProvider? clock = null)
+        INotificationBroadcaster broadcaster,
+        TimeProvider? clock = null,
+        IAuditLog? auditLog = null,
+        IUserContext? userContext = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         _connectionString = configuration.GetConnectionString("Default")
@@ -45,7 +53,10 @@ public sealed class PostgresNotificationService :
         _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
         _recipients = recipients ?? throw new ArgumentNullException(nameof(recipients));
         _email = email ?? throw new ArgumentNullException(nameof(email));
+        _broadcaster = broadcaster ?? throw new ArgumentNullException(nameof(broadcaster));
         _clock = clock ?? TimeProvider.System;
+        _auditLog = auditLog;
+        _userContext = userContext;
     }
 
     public async Task<NotificationResult> EnqueueAsync(
@@ -81,6 +92,7 @@ public sealed class PostgresNotificationService :
         var created = 0;
         var duplicates = 0;
         var suppressed = 0;
+        var createdRecipients = new List<Guid>();
 
         foreach (var recipient in intent.Recipients.DistinctBy(r => r.UserId))
         {
@@ -137,6 +149,7 @@ public sealed class PostgresNotificationService :
             }
 
             created++;
+            createdRecipients.Add(recipient.UserId);
 
             await InsertInAppDeliveryAsync(connection, transaction, tenantId, notificationId.Value, now, cancellationToken)
                 .ConfigureAwait(false);
@@ -150,6 +163,16 @@ public sealed class PostgresNotificationService :
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        if (createdRecipients.Count > 0)
+        {
+            var ping = new NotificationPing(now);
+            foreach (var recipientId in createdRecipients.Distinct())
+            {
+                await _broadcaster.PublishAsync(tenantId, recipientId, ping, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
 
         var outcome = created > 0
             ? NotificationOutcome.Created
@@ -273,16 +296,33 @@ public sealed class PostgresNotificationService :
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+        var permissions = await LoadActivePermissionsAsync(connection, transaction, tenantId, userId, cancellationToken)
+            .ConfigureAwait(false);
+        var allowedTemplates = NotificationAuthorizationPolicy.GetAllowedTemplateCodes(permissions);
+        var hasViewAllProjects = permissions.Contains("platform.project.view_all");
 
         await using var command = Command(connection, transaction, """
             SELECT id, template_code, category, title, body, link, priority, read_at, archived_at, created_at,
                    entity_type, entity_id, project_id, module_code
-            FROM platform.notifications
-            WHERE recipient_id = @userId
-              AND (@unreadOnly = false OR read_at IS NULL)
-              AND (@includeArchived = true OR archived_at IS NULL)
-              AND (CAST(@cursorAt AS timestamptz) IS NULL OR (created_at, id) < (CAST(@cursorAt AS timestamptz), CAST(@cursorId AS uuid)))
-            ORDER BY created_at DESC, id DESC
+            FROM platform.notifications n
+            WHERE n.recipient_id = @userId
+              AND (@unreadOnly = false OR n.read_at IS NULL)
+              AND (@includeArchived = true OR n.archived_at IS NULL)
+              AND (CAST(@cursorAt AS timestamptz) IS NULL OR (n.created_at, n.id) < (CAST(@cursorAt AS timestamptz), CAST(@cursorId AS uuid)))
+              AND n.template_code = ANY(@allowedTemplates)
+              AND (
+                  n.project_id IS NULL
+                  OR @hasViewAllProjects = true
+                  OR EXISTS (
+                      SELECT 1
+                      FROM platform.project_members pm
+                      WHERE pm.tenant_id = n.tenant_id
+                        AND pm.project_id = n.project_id
+                        AND pm.user_id = @userId
+                        AND (pm.ended_on IS NULL OR pm.ended_on >= current_date)
+                  )
+              )
+            ORDER BY n.created_at DESC, n.id DESC
             LIMIT @limit;
             """);
         Add(command, "userId", userId);
@@ -290,6 +330,8 @@ public sealed class PostgresNotificationService :
         Add(command, "includeArchived", includeArchived);
         Add(command, "cursorAt", (object?)cursorCreatedAt ?? DBNull.Value);
         Add(command, "cursorId", (object?)cursorId ?? DBNull.Value);
+        Add(command, "allowedTemplates", allowedTemplates);
+        Add(command, "hasViewAllProjects", hasViewAllProjects);
         Add(command, "limit", pageSize + 1);
 
         var items = new List<NotificationDto>();
@@ -312,12 +354,33 @@ public sealed class PostgresNotificationService :
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+        var permissions = await LoadActivePermissionsAsync(connection, transaction, tenantId, userId, cancellationToken)
+            .ConfigureAwait(false);
+        var allowedTemplates = NotificationAuthorizationPolicy.GetAllowedTemplateCodes(permissions);
+        var hasViewAllProjects = permissions.Contains("platform.project.view_all");
 
         await using var command = Command(connection, transaction, """
-            SELECT COUNT(*) FROM platform.notifications
-            WHERE recipient_id = @userId AND read_at IS NULL AND archived_at IS NULL;
+            SELECT COUNT(*) FROM platform.notifications n
+            WHERE n.recipient_id = @userId
+              AND n.read_at IS NULL
+              AND n.archived_at IS NULL
+              AND n.template_code = ANY(@allowedTemplates)
+              AND (
+                  n.project_id IS NULL
+                  OR @hasViewAllProjects = true
+                  OR EXISTS (
+                      SELECT 1
+                      FROM platform.project_members pm
+                      WHERE pm.tenant_id = n.tenant_id
+                        AND pm.project_id = n.project_id
+                        AND pm.user_id = @userId
+                        AND (pm.ended_on IS NULL OR pm.ended_on >= current_date)
+                  )
+              );
             """);
         Add(command, "userId", userId);
+        Add(command, "allowedTemplates", allowedTemplates);
+        Add(command, "hasViewAllProjects", hasViewAllProjects);
         var value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return value is null or DBNull ? 0 : Convert.ToInt64(value, CultureInfo.InvariantCulture);
@@ -334,18 +397,38 @@ public sealed class PostgresNotificationService :
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+        var permissions = await LoadActivePermissionsAsync(connection, transaction, tenantId, userId, cancellationToken)
+            .ConfigureAwait(false);
+        var allowedTemplates = NotificationAuthorizationPolicy.GetAllowedTemplateCodes(permissions);
+        var hasViewAllProjects = permissions.Contains("platform.project.view_all");
 
         await using var command = Command(connection, transaction, """
-            UPDATE platform.notifications
-            SET read_at = COALESCE(read_at, now()),
-                archived_at = CASE WHEN @archive THEN now() ELSE archived_at END
-            WHERE id = @id AND recipient_id = @userId
-            RETURNING id, template_code, category, title, body, link, priority, read_at, archived_at, created_at,
-                      entity_type, entity_id, project_id, module_code;
+            UPDATE platform.notifications n
+            SET read_at = COALESCE(n.read_at, now()),
+                archived_at = CASE WHEN @archive THEN now() ELSE n.archived_at END
+            WHERE n.id = @id
+              AND n.recipient_id = @userId
+              AND n.template_code = ANY(@allowedTemplates)
+              AND (
+                  n.project_id IS NULL
+                  OR @hasViewAllProjects = true
+                  OR EXISTS (
+                      SELECT 1
+                      FROM platform.project_members pm
+                      WHERE pm.tenant_id = n.tenant_id
+                        AND pm.project_id = n.project_id
+                        AND pm.user_id = @userId
+                        AND (pm.ended_on IS NULL OR pm.ended_on >= current_date)
+                  )
+              )
+            RETURNING n.id, n.template_code, n.category, n.title, n.body, n.link, n.priority, n.read_at, n.archived_at, n.created_at,
+                      n.entity_type, n.entity_id, n.project_id, n.module_code;
             """);
         Add(command, "id", notificationId);
         Add(command, "userId", userId);
         Add(command, "archive", archive);
+        Add(command, "allowedTemplates", allowedTemplates);
+        Add(command, "hasViewAllProjects", hasViewAllProjects);
 
         NotificationDto? updated = null;
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
@@ -371,12 +454,32 @@ public sealed class PostgresNotificationService :
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+        var permissions = await LoadActivePermissionsAsync(connection, transaction, tenantId, userId, cancellationToken)
+            .ConfigureAwait(false);
+        var allowedTemplates = NotificationAuthorizationPolicy.GetAllowedTemplateCodes(permissions);
+        var hasViewAllProjects = permissions.Contains("platform.project.view_all");
 
         await using var command = Command(connection, transaction, """
-            UPDATE platform.notifications SET read_at = now()
-            WHERE recipient_id = @userId AND read_at IS NULL;
+            UPDATE platform.notifications n SET read_at = now()
+            WHERE n.recipient_id = @userId
+              AND n.read_at IS NULL
+              AND n.template_code = ANY(@allowedTemplates)
+              AND (
+                  n.project_id IS NULL
+                  OR @hasViewAllProjects = true
+                  OR EXISTS (
+                      SELECT 1
+                      FROM platform.project_members pm
+                      WHERE pm.tenant_id = n.tenant_id
+                        AND pm.project_id = n.project_id
+                        AND pm.user_id = @userId
+                        AND (pm.ended_on IS NULL OR pm.ended_on >= current_date)
+                  )
+              );
             """);
         Add(command, "userId", userId);
+        Add(command, "allowedTemplates", allowedTemplates);
+        Add(command, "hasViewAllProjects", hasViewAllProjects);
         var updated = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return updated;
@@ -483,6 +586,100 @@ public sealed class PostgresNotificationService :
             request.QuietHoursTo));
     }
 
+    public async Task<Result<IReadOnlyList<NotificationPreferenceDto>>> UpdateQuietHoursAsync(
+        Guid userId,
+        UpdateQuietHoursRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.QuietHoursFrom.HasValue != request.QuietHoursTo.HasValue)
+        {
+            return Result.Failure<IReadOnlyList<NotificationPreferenceDto>>(Error.Validation(
+                "platform.notification_preference_invalid",
+                "Both quiet-hours endpoints must be supplied together."));
+        }
+
+        var categories = (request.Categories is { Count: > 0 }
+                ? request.Categories
+                : ["approval", "security", "system", "procurement"])
+            .Select(c => c?.Trim())
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        if (categories.Length == 0 || categories.Any(c => !NotificationRules.IsKnownCategory(c)))
+        {
+            return Result.Failure<IReadOnlyList<NotificationPreferenceDto>>(Error.Validation(
+                "platform.notification_preference_invalid",
+                "All categories must be supported notification categories."));
+        }
+
+        var tenantId = CurrentTenant();
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        foreach (var category in categories)
+        {
+            var isMandatory = NotificationRules.IsMandatory(category);
+            foreach (var channel in Channels)
+            {
+                var defaultEnabled = channel == "in_app" || isMandatory;
+                var defaultDigest = channel == "email" && !defaultEnabled ? "off" : "immediate";
+
+                await using var command = Command(connection, transaction, """
+                    INSERT INTO platform.notification_preferences
+                        (id, tenant_id, user_id, category, channel, enabled, digest_mode,
+                         quiet_hours_from, quiet_hours_to, updated_at)
+                    VALUES
+                        (@id, @tenantId, @userId, @category, @channel, @enabled, @digestMode,
+                         @quietFrom, @quietTo, now())
+                    ON CONFLICT (tenant_id, user_id, category, channel) DO UPDATE
+                    SET quiet_hours_from = EXCLUDED.quiet_hours_from,
+                        quiet_hours_to = EXCLUDED.quiet_hours_to,
+                        updated_at = now();
+                    """);
+                Add(command, "id", Guid.CreateVersion7());
+                Add(command, "tenantId", tenantId);
+                Add(command, "userId", userId);
+                Add(command, "category", category!);
+                Add(command, "channel", channel);
+                Add(command, "enabled", defaultEnabled);
+                Add(command, "digestMode", defaultDigest);
+                Add(command, "quietFrom", (object?)request.QuietHoursFrom ?? DBNull.Value);
+                Add(command, "quietTo", (object?)request.QuietHoursTo ?? DBNull.Value);
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        var items = new List<NotificationPreferenceDto>();
+        await using (var select = Command(connection, transaction, """
+            SELECT category, channel, enabled, digest_mode, quiet_hours_from, quiet_hours_to
+            FROM platform.notification_preferences
+            WHERE user_id = @userId
+            ORDER BY category, channel;
+            """))
+        {
+            Add(select, "userId", userId);
+            await using var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                items.Add(new NotificationPreferenceDto(
+                    reader.GetString(0),
+                    reader.GetString(1),
+                    reader.GetBoolean(2),
+                    reader.GetString(3),
+                    reader.IsDBNull(4) ? null : reader.GetFieldValue<TimeOnly>(4),
+                    reader.IsDBNull(5) ? null : reader.GetFieldValue<TimeOnly>(5)));
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success<IReadOnlyList<NotificationPreferenceDto>>(items);
+    }
+
     public async Task<IReadOnlyList<NotificationTemplateDto>> ListTemplatesAsync(
         CancellationToken cancellationToken = default)
     {
@@ -520,6 +717,234 @@ public sealed class PostgresNotificationService :
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return items;
+    }
+
+    public async Task<Result<NotificationTemplateDto>> UpdateTemplateAsync(
+        Guid templateId,
+        UpdateNotificationTemplateRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.Status is not null &&
+            request.Status is not ("draft" or "active" or "retired"))
+        {
+            return Result.Failure<NotificationTemplateDto>(Error.Validation(
+                "platform.notification_template_invalid",
+                "Unknown template status."));
+        }
+
+        var tenantId = CurrentTenant();
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        ExistingTemplateRow? existing = null;
+        await using (var find = Command(connection, transaction, """
+            SELECT id, tenant_id, code, locale, channel, version, status, subject, body, category, is_mandatory
+            FROM platform.notification_templates
+            WHERE id = @id
+            FOR UPDATE;
+            """))
+        {
+            Add(find, "id", templateId);
+            await using var reader = await find.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                existing = new ExistingTemplateRow(
+                    reader.GetGuid(0),
+                    reader.IsDBNull(1) ? null : reader.GetGuid(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetString(4),
+                    reader.GetInt32(5),
+                    reader.GetString(6),
+                    reader.IsDBNull(7) ? null : reader.GetString(7),
+                    reader.GetString(8),
+                    reader.GetString(9),
+                    reader.GetBoolean(10));
+            }
+        }
+
+        if (existing is null)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<NotificationTemplateDto>(Error.NotFound(
+                "platform.notification_template_not_found", "The notification template was not found."));
+        }
+
+        if (!NotificationTemplateParameterRegistry.TryGetAllowedParameters(existing.Code, out var allowedPlaceholders))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<NotificationTemplateDto>(Error.Validation(
+                "platform.notification_template_unregistered",
+                $"No parameter contract is registered for template '{existing.Code}'."));
+        }
+
+        var validation = NotificationRules.ValidateTemplateContent(
+            request.Subject,
+            request.Body,
+            allowedPlaceholders);
+        if (validation.IsFailure)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<NotificationTemplateDto>(validation.Error);
+        }
+
+        // Serialize concurrent version creation, activation, and retirement per (tenant, code, locale, channel).
+        await using (var lockCmd = Command(connection, transaction,
+                         "SELECT pg_advisory_xact_lock(hashtextextended(@scopeKey, 0));"))
+        {
+            Add(lockCmd, "scopeKey", $"notification_template:{tenantId:N}:{existing.Code}:{existing.Locale}:{existing.Channel}");
+            await lockCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // Re-read the target template status under the scope lock so concurrent transitions cannot race.
+        string currentStatus;
+        await using (var statusCmd = Command(connection, transaction, """
+            SELECT status
+            FROM platform.notification_templates
+            WHERE id = @id;
+            """))
+        {
+            Add(statusCmd, "id", templateId);
+            currentStatus = Convert.ToString(
+                await statusCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false),
+                CultureInfo.InvariantCulture) ?? existing.Status;
+        }
+
+        var nextStatus = request.Status ?? currentStatus;
+        if (!NotificationRules.IsValidTemplateTransition(currentStatus, nextStatus))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<NotificationTemplateDto>(Error.Validation(
+                "platform.notification_template_invalid_transition",
+                $"Cannot transition template from '{currentStatus}' to '{nextStatus}'."));
+        }
+
+        int maxVersion;
+        await using (var maxCmd = Command(connection, transaction, """
+            SELECT COALESCE(MAX(version), 0)
+            FROM platform.notification_templates
+            WHERE tenant_id = @tenantId
+              AND code = @code
+              AND locale = @locale
+              AND channel = @channel;
+            """))
+        {
+            Add(maxCmd, "tenantId", tenantId);
+            Add(maxCmd, "code", existing.Code);
+            Add(maxCmd, "locale", existing.Locale);
+            Add(maxCmd, "channel", existing.Channel);
+            var scalar = await maxCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            maxVersion = scalar is null or DBNull ? 0 : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
+        }
+
+        var nextVersion = Math.Max(existing.Version, maxVersion) + 1;
+
+        if (string.Equals(nextStatus, "active", StringComparison.Ordinal) ||
+            (string.Equals(currentStatus, "active", StringComparison.Ordinal) &&
+             string.Equals(nextStatus, "retired", StringComparison.Ordinal)))
+        {
+            await using var retire = Command(connection, transaction, """
+                UPDATE platform.notification_templates
+                SET status = 'retired'
+                WHERE tenant_id = @tenantId
+                  AND code = @code
+                  AND locale = @locale
+                  AND channel = @channel
+                  AND status = 'active';
+                """);
+            Add(retire, "tenantId", tenantId);
+            Add(retire, "code", existing.Code);
+            Add(retire, "locale", existing.Locale);
+            Add(retire, "channel", existing.Channel);
+            await retire.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var newId = Guid.CreateVersion7();
+        NotificationTemplateDto created;
+        try
+        {
+            await using var insert = Command(connection, transaction, """
+                INSERT INTO platform.notification_templates
+                    (id, tenant_id, code, locale, channel, version, status, subject, body, category, is_mandatory, created_at)
+                VALUES
+                    (@id, @tenantId, @code, @locale, @channel, @version, @status, @subject, @body, @category, @isMandatory, now())
+                RETURNING id, code, locale, channel, version, status, subject, body, category, is_mandatory;
+                """);
+            Add(insert, "id", newId);
+            Add(insert, "tenantId", tenantId);
+            Add(insert, "code", existing.Code);
+            Add(insert, "locale", existing.Locale);
+            Add(insert, "channel", existing.Channel);
+            Add(insert, "version", nextVersion);
+            Add(insert, "status", nextStatus);
+            Add(insert, "subject", (object?)request.Subject ?? DBNull.Value);
+            Add(insert, "body", request.Body);
+            Add(insert, "category", existing.Category);
+            Add(insert, "isMandatory", existing.IsMandatory);
+
+            await using var reader = await insert.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            created = new NotificationTemplateDto(
+                reader.GetGuid(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.GetString(3),
+                reader.GetInt32(4),
+                reader.GetString(5),
+                reader.IsDBNull(6) ? null : reader.GetString(6),
+                reader.GetString(7),
+                reader.GetString(8),
+                reader.GetBoolean(9));
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<NotificationTemplateDto>(Error.Conflict(
+                "platform.notification_template_conflict",
+                "The template was modified concurrently. Please reload and try again."));
+        }
+
+        if (_auditLog is not null)
+        {
+            var before = JsonSerializer.Serialize(new
+            {
+                id = existing.Id,
+                code = existing.Code,
+                locale = existing.Locale,
+                channel = existing.Channel,
+                version = existing.Version,
+                status = existing.Status
+            }, Json);
+            var after = JsonSerializer.Serialize(new
+            {
+                id = created.Id,
+                code = created.Code,
+                locale = created.Locale,
+                channel = created.Channel,
+                version = created.Version,
+                status = created.Status
+            }, Json);
+            await _auditLog.WriteAsync(
+                connection,
+                transaction,
+                new AuditEntry(
+                    TenantId: tenantId,
+                    UserId: _userContext?.UserId,
+                    EntityType: "notification_template",
+                    EntityId: created.Id,
+                    Action: "notification_template.version_created",
+                    Before: before,
+                    After: after,
+                    ChangedFields: ["subject", "body", "status", "version"]),
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success(created);
     }
 
     private static async Task<Guid?> InsertNotificationAsync(
@@ -779,6 +1204,36 @@ public sealed class PostgresNotificationService :
         return connection;
     }
 
+    private static async Task<HashSet<string>> LoadActivePermissionsAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid tenantId,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var permissions = new HashSet<string>(StringComparer.Ordinal);
+        await using var command = Command(connection, transaction, """
+            SELECT DISTINCT p.code
+            FROM platform.user_roles ur
+            JOIN platform.role_permissions rp
+                ON rp.tenant_id = ur.tenant_id AND rp.role_id = ur.role_id
+            JOIN platform.permissions p ON p.id = rp.permission_id
+            WHERE ur.tenant_id = @tenantId
+              AND ur.user_id = @userId
+              AND p.deprecated_at IS NULL
+              AND (ur.valid_from IS NULL OR ur.valid_from <= current_date)
+              AND (ur.valid_to IS NULL OR ur.valid_to >= current_date);
+            """);
+        Add(command, "tenantId", tenantId);
+        Add(command, "userId", userId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            permissions.Add(reader.GetString(0));
+        }
+        return permissions;
+    }
+
     private static async Task SetTenantAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -804,6 +1259,19 @@ public sealed class PostgresNotificationService :
         command.Parameters.Add(new NpgsqlParameter(name, value));
 
     private sealed record PreferenceRow(bool Enabled, QuietHours? QuietHours);
+
+    private sealed record ExistingTemplateRow(
+        Guid Id,
+        Guid? TenantId,
+        string Code,
+        string Locale,
+        string Channel,
+        int Version,
+        string Status,
+        string? Subject,
+        string Body,
+        string Category,
+        bool IsMandatory);
 
     private sealed record TemplateRow(
         string Code,

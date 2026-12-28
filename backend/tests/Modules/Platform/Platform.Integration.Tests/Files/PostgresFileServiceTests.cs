@@ -4,6 +4,7 @@ using Construction.Persistence.Tenancy;
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Audit;
 using Construction.Platform.Core.Application.Files;
+using Construction.Platform.Core.Application.Notifications;
 using Construction.Platform.Core.Domain.Files;
 using Construction.Platform.Infrastructure.Files;
 using Microsoft.Extensions.Configuration;
@@ -24,6 +25,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     private static readonly Guid OtherTenant = Guid.Parse("7f222222-2222-7222-8222-222222222222");
     private static readonly Guid Actor = Guid.Parse("7f333333-3333-7333-8333-333333333333");
 
+    private static readonly DateTimeOffset BaseTime = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
     private static readonly byte[] PdfBytes = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"u8.ToArray();
 
     [PostgresFact]
@@ -31,7 +33,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var audit = new RecordingAuditLog();
         var service = Service(storage, new DelegateScanner(() => new ScanResult(ScanVerdict.Clean, "application/pdf", null)), new TestAccessChecker(), audit, clock);
@@ -62,7 +64,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var service = Service(storage, new DelegateScanner(() => new ScanResult(ScanVerdict.Infected, "application/pdf", "EICAR-Test")), new TestAccessChecker(), new RecordingAuditLog(), clock);
 
@@ -88,7 +90,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var service = Service(storage, new DelegateScanner(() => ScanResult.Unavailable), new TestAccessChecker(), new RecordingAuditLog(), clock);
 
@@ -116,7 +118,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var service = Service(storage, new DelegateScanner(() => new ScanResult(ScanVerdict.Clean, null, null)), new TestAccessChecker(), new RecordingAuditLog(), clock);
 
@@ -139,7 +141,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var access = new TestAccessChecker();
         var service = Service(storage, new DelegateScanner(() => new ScanResult(ScanVerdict.Clean, "application/pdf", null)), access, new RecordingAuditLog(), clock);
@@ -166,7 +168,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var ownerService = Service(storage, new DelegateScanner(() => new ScanResult(ScanVerdict.Clean, "application/pdf", null)), new TestAccessChecker(), new RecordingAuditLog(), clock, Tenant);
 
@@ -182,6 +184,62 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
         Assert.Equal("platform.file_not_found", download.Error.Code);
     }
 
+    [PostgresFact]
+    public async Task F07_ScanOutcomes_EnqueueFileAvailableAndQuarantinedNotifications()
+    {
+        if (!fixture.Enabled) return;
+
+        var clock = new FixedClock(BaseTime);
+        var storage = new InMemoryObjectStorage(clock);
+        var sender = new RecordingNotificationSender();
+        var manager = Guid.Parse("7f444444-4444-7444-8444-444444444444");
+        var audience = new StaticAudienceResolver([manager]);
+        var recipients = new TestRecipientResolver();
+
+        var cleanService = Service(
+            storage,
+            new DelegateScanner(() => new ScanResult(ScanVerdict.Clean, "application/pdf", null)),
+            new TestAccessChecker(),
+            new RecordingAuditLog(),
+            clock,
+            notifications: sender,
+            audience: audience,
+            recipientResolver: recipients);
+        var cleanFileId = await UploadAsync(cleanService, storage, clock, PdfBytes);
+        Assert.True((await cleanService.CompleteUploadAsync(cleanFileId, Actor)).IsSuccess);
+        Assert.True((await cleanService.ScanAsync(cleanFileId)).IsSuccess);
+
+        var available = Assert.Single(sender.Intents, intent => intent.TemplateCode == "file.available");
+        Assert.Equal(cleanFileId, available.EntityId);
+        Assert.Equal("platform.file", available.EntityType);
+        Assert.Equal("normal", available.Priority);
+        Assert.Equal("invoice.pdf", available.Parameters["fileName"]);
+        Assert.Contains(available.Recipients, recipient => recipient.UserId == Actor);
+
+        var quarantinedService = Service(
+            storage,
+            new DelegateScanner(() => new ScanResult(ScanVerdict.Infected, "application/pdf", "EICAR-Test")),
+            new TestAccessChecker(),
+            new RecordingAuditLog(),
+            clock,
+            notifications: sender,
+            audience: audience,
+            recipientResolver: recipients);
+        var badFileId = await UploadAsync(quarantinedService, storage, clock, PdfBytes);
+        Assert.True((await quarantinedService.CompleteUploadAsync(badFileId, Actor)).IsSuccess);
+        var scanned = await quarantinedService.ScanAsync(badFileId);
+        Assert.True(scanned.IsSuccess);
+        Assert.Equal("quarantined", scanned.Value.Status);
+
+        var quarantined = Assert.Single(sender.Intents, intent => intent.TemplateCode == "file.quarantined");
+        Assert.Equal(badFileId, quarantined.EntityId);
+        Assert.Equal("high", quarantined.Priority);
+        Assert.Equal("invoice.pdf", quarantined.Parameters["fileName"]);
+        Assert.Equal("EICAR-Test", quarantined.Parameters["reason"]);
+        Assert.Contains(quarantined.Recipients, recipient => recipient.UserId == Actor);
+        Assert.Contains(quarantined.Recipients, recipient => recipient.UserId == manager);
+    }
+
     // ---------- helpers ----------
 
     private PostgresFileService Service(
@@ -190,7 +248,10 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
         IFileAccessChecker access,
         IAuditLog audit,
         TimeProvider clock,
-        Guid? tenantId = null)
+        Guid? tenantId = null,
+        INotificationSender? notifications = null,
+        INotificationAudienceResolver? audience = null,
+        INotificationRecipientResolver? recipientResolver = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -202,7 +263,9 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
         var tenantContext = new SettableTenantContext();
         tenantContext.SetTenant(TenantId.From(tenantId ?? Tenant));
 
-        return new PostgresFileService(configuration, tenantContext, storage, scanner, access, audit, clock);
+        return new PostgresFileService(
+            configuration, tenantContext, storage, scanner, access, audit, clock,
+            notifications, audience, recipientResolver);
     }
 
     private static async Task<Guid> UploadAsync(
@@ -265,5 +328,37 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
             Entries.Add(entry);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class RecordingNotificationSender : INotificationSender
+    {
+        public List<NotificationIntent> Intents { get; } = [];
+
+        public Task<NotificationResult> EnqueueAsync(
+            NotificationIntent intent,
+            CancellationToken cancellationToken = default)
+        {
+            Intents.Add(intent);
+            return Task.FromResult(new NotificationResult(
+                NotificationOutcome.Created, intent.Recipients.Count, 0, 0, []));
+        }
+    }
+
+    private sealed class StaticAudienceResolver(IReadOnlyList<Guid> users) : INotificationAudienceResolver
+    {
+        public Task<IReadOnlyList<Guid>> ResolveUsersWithPermissionAsync(
+            Guid tenantId,
+            string permissionCode,
+            CancellationToken cancellationToken = default) => Task.FromResult(users);
+    }
+
+    private sealed class TestRecipientResolver : INotificationRecipientResolver
+    {
+        public Task<NotificationRecipient?> ResolveAsync(
+            Guid tenantId,
+            Guid userId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<NotificationRecipient?>(
+                new NotificationRecipient(userId, "en", $"{userId:N}@test.local"));
     }
 }

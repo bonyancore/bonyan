@@ -96,7 +96,7 @@ public sealed class CoreFxStaleCheckJob(IServiceScopeFactory scopeFactory) : IJo
                 CorePermissions.ExchangeRateManage,
                 TemplateFxStale,
                 $"{currency}:{todayText}",
-                "/core/exchange-rates",
+                "/system/master-data?adminTab=exchangeRates",
                 "currency",
                 null,
                 new Dictionary<string, object?>

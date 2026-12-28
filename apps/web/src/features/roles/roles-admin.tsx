@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -40,7 +41,10 @@ export function RolesAdmin() {
   );
   const roleDetailsMap = useRoleDetailsMap(internalRoles.map((r) => r.id));
 
+  const searchParams = useSearchParams();
+  const roleIdParam = searchParams?.get("roleId")?.trim() ?? "";
   const [selectedRole, setSelectedRole] = useState<RoleSummary | null>(null);
+  const [dismissedRoleParam, setDismissedRoleParam] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [code, setCode] = useState("");
   const [nameAr, setNameAr] = useState("");
@@ -48,6 +52,13 @@ export function RolesAdmin() {
   const [description, setDescription] = useState("");
   const [cloneFrom, setCloneFrom] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
+
+  // Derive deep-linked role directly instead of syncing inside an Effect.
+  const activeSelectedRole = useMemo(() => {
+    if (selectedRole) return selectedRole;
+    if (!roleIdParam || dismissedRoleParam === roleIdParam || isLoading) return null;
+    return internalRoles.find((role) => role.id === roleIdParam) ?? null;
+  }, [selectedRole, roleIdParam, dismissedRoleParam, isLoading, internalRoles]);
 
   const createRole = useCreateRole();
 
@@ -196,10 +207,13 @@ export function RolesAdmin() {
       <InfoBanner tone="warn">{t("securityNote")}</InfoBanner>
 
       <RoleEditorDrawer
-        role={selectedRole}
-        open={Boolean(selectedRole)}
+        role={activeSelectedRole}
+        open={Boolean(activeSelectedRole)}
         onOpenChange={(open) => {
-          if (!open) setSelectedRole(null);
+          if (!open) {
+            setSelectedRole(null);
+            if (roleIdParam) setDismissedRoleParam(roleIdParam);
+          }
         }}
         onCloneRole={(sourceCode) => openCreateDialog(sourceCode)}
       />

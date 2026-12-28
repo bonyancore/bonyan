@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import ts from 'typescript';
 
 const mobileRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const srcRoot = path.join(mobileRoot, 'src');
@@ -68,6 +69,22 @@ registerHooks({
         source: VIRTUAL_STUBS.get(url),
         shortCircuit: true,
       };
+    }
+    // Some Node builds do not strip TypeScript types. Transpile .ts/.tsx with the
+    // repo's TypeScript compiler so the test runner works on every supported Node.
+    if (url.startsWith('file:') && /\.(ts|tsx)$/.test(url)) {
+      const filePath = fileURLToPath(url);
+      const source = fs.readFileSync(filePath, 'utf8');
+      const { outputText } = ts.transpileModule(source, {
+        fileName: filePath,
+        compilerOptions: {
+          module: ts.ModuleKind.ESNext,
+          target: ts.ScriptTarget.ES2022,
+          jsx: ts.JsxEmit.ReactJSX,
+          verbatimModuleSyntax: false,
+        },
+      });
+      return { format: 'module', source: outputText, shortCircuit: true };
     }
     return nextLoad(url, context);
   },

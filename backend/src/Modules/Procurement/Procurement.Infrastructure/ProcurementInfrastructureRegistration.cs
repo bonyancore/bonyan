@@ -86,6 +86,22 @@ public static class ProcurementInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<BudgetRevisedV1>, BudgetRevisedConsumer>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PurchaseOrderIssuedV1>, Notifications.PurchaseOrderIssuedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PurchaseOrderChangedV1>, Notifications.PurchaseOrderChangedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PurchaseRequestApprovedEvent>, Notifications.PurchaseRequestApprovedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PurchaseRequestCancelledV1>, Notifications.PurchaseRequestCancelledNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoiceDisputedV1>, Notifications.SupplierInvoiceDisputedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<SupplierInvoicePostedV1>, Notifications.SupplierInvoicePostedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<PaymentScheduledV1>, Notifications.PaymentScheduledNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<GoodsReceiptPostedV1>, Notifications.GoodsReceiptPostedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IOutboxEventTypeRegistration, ProcurementOutboxEventTypeRegistration>());
 
         services.AddDbContext<ProcurementDbContext>((serviceProvider, options) => options

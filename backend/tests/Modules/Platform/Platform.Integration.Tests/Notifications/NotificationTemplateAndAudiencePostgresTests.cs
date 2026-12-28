@@ -18,7 +18,13 @@ public sealed class NotificationTemplateAndAudiencePostgresTests(PlatformPostgre
     [
         "approval.approved", "approval.rejected",
         "cost.budget_approved", "cost.budget_revised",
-        "cash.forecast_refreshed", "cash.shortfall_detected"
+        "cash.forecast_refreshed", "cash.shortfall_detected",
+        "con.guarantee.expiring", "con.guarantee.expired",
+        "prc.purchase_order.issued", "prc.purchase_order.changed",
+        "prc.purchase_request.approved", "prc.purchase_request.cancelled",
+        "prc.supplier_invoice.disputed", "prc.supplier_invoice.posted",
+        "prc.payment_scheduled", "prc.goods_receipt.posted",
+        "plan.site_request.confirmed", "plan.site_request.completed", "plan.site_request.cancelled"
     ];
 
     [PostgresFact]
@@ -31,7 +37,20 @@ public sealed class NotificationTemplateAndAudiencePostgresTests(PlatformPostgre
             ["cost.budget_approved"] = Params(("version", 1), ("amount", 10m), ("currency", "EGP")),
             ["cost.budget_revised"] = Params(("version", 2), ("previousVersion", 1), ("amount", 10m), ("currency", "EGP")),
             ["cash.forecast_refreshed"] = Params(("startWeek", "2026-12-14"), ("weeks", 13), ("lowestBalance", 10m), ("deficitWeeks", 0)),
-            ["cash.shortfall_detected"] = Params(("firstShortfallWeek", "2026-12-21"), ("shortfallWeekCount", 2), ("lowestBalance", -5m), ("floorAmount", 0m))
+            ["cash.shortfall_detected"] = Params(("firstShortfallWeek", "2026-12-21"), ("shortfallWeekCount", 2), ("lowestBalance", -5m), ("floorAmount", 0m)),
+            ["con.guarantee.expiring"] = Params(("no", "G-1"), ("days", 7)),
+            ["con.guarantee.expired"] = Params(("no", "G-1"), ("expiryDate", "2026-12-27")),
+            ["prc.purchase_order.issued"] = Params(("number", "PO-1"), ("amount", 10m), ("currency", "EGP")),
+            ["prc.purchase_order.changed"] = Params(("kind", "amendment"), ("version", 2)),
+            ["prc.purchase_request.approved"] = Params(("number", "PR-1")),
+            ["prc.purchase_request.cancelled"] = Params(("number", "PR-1")),
+            ["prc.supplier_invoice.disputed"] = Params(("number", "INV-1"), ("reason", "Quantity mismatch")),
+            ["prc.supplier_invoice.posted"] = Params(("number", "INV-1"), ("amount", 10m), ("currency", "EGP"), ("dueDate", "2027-01-26")),
+            ["prc.payment_scheduled"] = Params(("paymentNumber", "PAY-1"), ("date", "2027-01-05"), ("amount", 10m), ("currency", "EGP")),
+            ["prc.goods_receipt.posted"] = Params(("number", "GRN-1"), ("date", "2026-12-27"), ("amount", 10m)),
+            ["plan.site_request.confirmed"] = Params(("number", "SR-1"), ("date", "2027-01-05")),
+            ["plan.site_request.completed"] = Params(("number", "SR-1")),
+            ["plan.site_request.cancelled"] = Params(("number", "SR-1"))
         };
 
         await using var connection = new NpgsqlConnection(fixture.AdminConnectionString);

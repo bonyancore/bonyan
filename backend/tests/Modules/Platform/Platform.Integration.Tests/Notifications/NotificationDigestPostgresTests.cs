@@ -61,7 +61,8 @@ public sealed class NotificationDigestPostgresTests(PlatformPostgresFixture fixt
         tenantContext.SetTenant(TenantId.From(Tenant));
         var sender = new PostgresNotificationService(
             configuration, tenantContext,
-            new FakeNotificationRecipientResolver(), new UnavailableEmailSender());
+            new FakeNotificationRecipientResolver(), new UnavailableEmailSender(),
+            new InMemoryNotificationBroadcaster());
 
         return new NotificationDigestService(configuration, sender, tenantContext);
     }
@@ -124,7 +125,7 @@ public sealed class NotificationDigestPostgresTests(PlatformPostgresFixture fixt
         command.Parameters.AddWithValue("templateCode", templateCode);
         command.Parameters.AddWithValue("category", category);
         command.Parameters.AddWithValue("priority", priority);
-        command.Parameters.AddWithValue("readAt", isRead ? DateTimeOffset.UtcNow : DBNull.Value);
+        command.Parameters.AddWithValue("readAt", isRead ? TimeProvider.System.GetUtcNow() : DBNull.Value);
         await command.ExecuteNonQueryAsync();
     }
 

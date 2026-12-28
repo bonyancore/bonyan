@@ -40,6 +40,10 @@ public sealed class ApprovalNotificationHandlerTests
         Assert.Equal("PO", intent.Parameters["recordType"]);
         Assert.Equal("PO-2026-0007", intent.Parameters["recordNumber"]);
         Assert.Equal("high", intent.Priority);
+        Assert.Equal($"/system/approvals/instances/{Instance}", intent.Link);
+        Assert.Equal("approval_instance", intent.EntityType);
+        Assert.Equal(Instance, intent.EntityId);
+        Assert.Equal("platform", intent.ModuleCode);
     }
 
     [Fact]
@@ -71,6 +75,9 @@ public sealed class ApprovalNotificationHandlerTests
         Assert.Equal("approval.approved", intent.TemplateCode);
         Assert.Equal(Requester, Assert.Single(intent.Recipients).UserId);
         Assert.Equal("PO-2026-0007", intent.Parameters["recordNumber"]);
+        Assert.Equal($"/system/approvals/instances/{Instance}", intent.Link);
+        Assert.Equal("approval_instance", intent.EntityType);
+        Assert.Equal(Instance, intent.EntityId);
     }
 
     [Fact]
@@ -97,7 +104,7 @@ public sealed class ApprovalNotificationHandlerTests
             NullLogger<ApprovalDecisionNotificationHandler>.Instance);
 
         await handler.HandleAsync(new EventEnvelope<ApprovalOutcomeEvent>(
-            Guid.CreateVersion7(), ApprovalOutcomeEvent.ApprovedEventType, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), ApprovalOutcomeEvent.ApprovedEventType, FixedNow,
             Tenant, null, null, Guid.CreateVersion7(), null,
             new ApprovalOutcomeEvent(Instance, "PO", Guid.CreateVersion7(), "approved", 1000m, "EGP")));
 
@@ -118,12 +125,14 @@ public sealed class ApprovalNotificationHandlerTests
         return (provider, captured, tenantContext);
     }
 
+    private static readonly DateTimeOffset FixedNow = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
+
     private static EventEnvelope<ApprovalRequestedEventV1> Envelope(ApprovalRequestedEventV1 payload) => new(
-        Guid.CreateVersion7(), ApprovalRequestedEventV1.EventTypeName, DateTimeOffset.UtcNow,
+        Guid.CreateVersion7(), ApprovalRequestedEventV1.EventTypeName, FixedNow,
         Tenant, null, Requester, Guid.CreateVersion7(), null, payload);
 
     private static EventEnvelope<ApprovalOutcomeEvent> DecisionEnvelope(string status) => new(
-        Guid.CreateVersion7(), ApprovalOutcomeEvent.ApprovedEventType, DateTimeOffset.UtcNow,
+        Guid.CreateVersion7(), ApprovalOutcomeEvent.ApprovedEventType, FixedNow,
         Tenant, null, null, Guid.CreateVersion7(), null,
         new ApprovalOutcomeEvent(
             Instance, "PO", Guid.CreateVersion7(), status, 1000m, "EGP",

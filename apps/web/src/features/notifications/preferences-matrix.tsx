@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Switch } from "@/components/ui/field";
 import { MatrixTable, type MatrixColumn, type MatrixRow } from "@/components/ui/matrix-table";
@@ -17,6 +18,7 @@ import {
 import {
   useNotificationPreferences,
   useUpdateNotificationPreference,
+  useUpdateQuietHours,
 } from "./queries";
 
 type MatrixColKey = "inApp" | "email" | "whatsapp" | "dailyDigest";
@@ -27,18 +29,43 @@ export function PreferencesMatrix() {
   const { push } = useToast();
   const { data: preferences = [] } = useNotificationPreferences();
   const updatePref = useUpdateNotificationPreference();
+  const updateQuietHours = useUpdateQuietHours();
 
-  const [quietFrom, setQuietFrom] = useState(
-    () => preferences.find((p) => p.quietHoursFrom)?.quietHoursFrom ?? "22:00",
-  );
-  const [quietTo, setQuietTo] = useState(
-    () => preferences.find((p) => p.quietHoursTo)?.quietHoursTo ?? "07:00",
-  );
+  const serverQuietFrom = preferences.find((p) => p.quietHoursFrom)?.quietHoursFrom ?? null;
+  const serverQuietTo = preferences.find((p) => p.quietHoursTo)?.quietHoursTo ?? null;
+
+  const [quietFromDraft, setQuietFromDraft] = useState<string | null>(null);
+  const [quietToDraft, setQuietToDraft] = useState<string | null>(null);
+  const quietFrom = quietFromDraft ?? serverQuietFrom ?? "22:00";
+  const quietTo = quietToDraft ?? serverQuietTo ?? "07:00";
 
   const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timer of Object.values(timers)) {
+        clearTimeout(timer);
+      }
+    };
+  }, []);
 
   const findPref = (category: string, channel: string) =>
     preferences.find((p) => p.category === category && p.channel === channel);
+
+  const saveQuietHours = async () => {
+    try {
+      await updateQuietHours.mutateAsync({
+        quietHoursFrom: quietFrom || null,
+        quietHoursTo: quietTo || null,
+        categories: NOTIFICATION_CATEGORIES.map((c) => c.code),
+      });
+      setQuietFromDraft(null);
+      setQuietToDraft(null);
+      push(t("quietHoursSaved"), "ok");
+    } catch (err) {
+      push(tErrors(resolveErrorKey(err)), "danger");
+    }
+  };
 
   const scheduleUpdate = (
     category: string,
@@ -181,7 +208,7 @@ export function PreferencesMatrix() {
             type="time"
             className="num h-8 w-32"
             value={quietFrom}
-            onChange={(e) => setQuietFrom(e.target.value)}
+            onChange={(e) => setQuietFromDraft(e.target.value)}
           />
         </label>
         <label className="flex items-center gap-2 text-caption text-muted-foreground">
@@ -190,9 +217,17 @@ export function PreferencesMatrix() {
             type="time"
             className="num h-8 w-32"
             value={quietTo}
-            onChange={(e) => setQuietTo(e.target.value)}
+            onChange={(e) => setQuietToDraft(e.target.value)}
           />
         </label>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => void saveQuietHours()}
+          disabled={updateQuietHours.isPending}
+        >
+          {updateQuietHours.isPending ? t("saving") : t("save")}
+        </Button>
       </div>
     </Card>
   );

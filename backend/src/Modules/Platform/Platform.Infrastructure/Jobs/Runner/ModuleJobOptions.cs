@@ -11,6 +11,10 @@ public sealed class ModuleJobOptions
     public bool Cost { get; set; }
     public bool Cash { get; set; }
     public bool Reporting { get; set; }
+    public bool Core { get; set; }
+    public bool Contracts { get; set; }
+    public bool Planning { get; set; }
+    public bool Procurement { get; set; }
 
     public bool IsEnabled(string moduleCode) => moduleCode.ToLowerInvariant() switch
     {
@@ -18,6 +22,10 @@ public sealed class ModuleJobOptions
         "cost" => Cost,
         "cash" => Cash,
         "reporting_basic" or "reporting" => Reporting,
+        "core" => Core,
+        "contracts" => Contracts,
+        "planning" => Planning,
+        "procurement" => Procurement,
         _ => false
     };
 }

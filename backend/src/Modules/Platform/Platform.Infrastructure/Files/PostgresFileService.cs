@@ -5,8 +5,10 @@ using Construction.Kernel.Tenancy;
 using Construction.Platform.Contracts;
 using Construction.Platform.Core.Application.Audit;
 using Construction.Platform.Core.Application.Files;
+using Construction.Platform.Core.Application.Notifications;
 using Construction.Platform.Core.Domain.Files;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace Construction.Platform.Infrastructure.Files;
@@ -33,6 +35,10 @@ public sealed class PostgresFileService : IFileService
     private readonly IFileAccessChecker _access;
     private readonly IAuditLog _auditLog;
     private readonly TimeProvider _clock;
+    private readonly INotificationSender? _notifications;
+    private readonly INotificationAudienceResolver? _audience;
+    private readonly INotificationRecipientResolver? _recipientResolver;
+    private readonly ILogger<PostgresFileService>? _logger;
 
     public PostgresFileService(
         IConfiguration configuration,
@@ -41,7 +47,11 @@ public sealed class PostgresFileService : IFileService
         IFileScanner scanner,
         IFileAccessChecker access,
         IAuditLog auditLog,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        INotificationSender? notifications = null,
+        INotificationAudienceResolver? audience = null,
+        INotificationRecipientResolver? recipientResolver = null,
+        ILogger<PostgresFileService>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         _connectionString = configuration.GetConnectionString("Default")
@@ -52,6 +62,10 @@ public sealed class PostgresFileService : IFileService
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _auditLog = auditLog ?? throw new ArgumentNullException(nameof(auditLog));
         _clock = clock ?? TimeProvider.System;
+        _notifications = notifications;
+        _audience = audience;
+        _recipientResolver = recipientResolver;
+        _logger = logger;
     }
 
     public async Task<Result<CreateUploadResponse>> CreateUploadAsync(
@@ -733,11 +747,15 @@ public sealed class PostgresFileService : IFileService
 
         var now = _clock.GetUtcNow();
         var magicMismatch = !FilePolicy.MagicBytesMatch(row.ContentType, detected);
+        string? scanOutcome = null;
+        string? quarantineReason = null;
 
         if (result.Verdict == ScanVerdict.Infected || magicMismatch)
         {
-            await QuarantineAsync(connection, transaction, fileId,
-                magicMismatch ? "type_mismatch" : result.ThreatName, cancellationToken).ConfigureAwait(false);
+            quarantineReason = magicMismatch ? "type_mismatch" : result.ThreatName;
+            await QuarantineAsync(connection, transaction, fileId, quarantineReason, cancellationToken)
+                .ConfigureAwait(false);
+            scanOutcome = "quarantined";
         }
         else if (result.Verdict == ScanVerdict.Clean)
         {
@@ -750,17 +768,112 @@ public sealed class PostgresFileService : IFileService
                 """;
             Add(available, "id", fileId);
             await available.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            scanOutcome = "available";
         }
         else if (now - row.CreatedAt >= ScanTimeout)
         {
-            await QuarantineAsync(connection, transaction, fileId, "scan_unavailable", cancellationToken)
+            quarantineReason = "scan_unavailable";
+            await QuarantineAsync(connection, transaction, fileId, quarantineReason, cancellationToken)
                 .ConfigureAwait(false);
+            scanOutcome = "quarantined";
+        }
+
+        if (scanOutcome is not null)
+        {
+            await WriteScanOutcomeOutboxAsync(
+                connection,
+                transaction,
+                tenantId,
+                row,
+                scanOutcome,
+                quarantineReason,
+                now,
+                cancellationToken).ConfigureAwait(false);
         }
 
         var updated = await LoadAsync(connection, transaction, fileId, forUpdate: false, cancellationToken)
             .ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
         return Result.Success(ToDto(updated!));
+    }
+
+    internal async Task<IReadOnlyList<Guid>> ListPendingScanIdsAsync(
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        var tenantId = CurrentTenant();
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            SELECT id
+            FROM platform.files
+            WHERE status = 'scanning'
+            ORDER BY created_at ASC
+            FOR UPDATE SKIP LOCKED
+            LIMIT @limit;
+            """;
+        Add(command, "limit", limit);
+
+        var ids = new List<Guid>();
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                ids.Add(reader.GetGuid(0));
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return ids;
+    }
+
+    private static async Task WriteScanOutcomeOutboxAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid tenantId,
+        FileRow row,
+        string outcome,
+        string? quarantineReason,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken)
+    {
+        var evt = new FileScanOutcomeEvent(
+            tenantId,
+            row.Id,
+            row.OriginalName,
+            row.UploadedBy,
+            row.ProjectId,
+            outcome,
+            quarantineReason,
+            occurredAt);
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO platform.outbox
+                (id, tenant_id, aggregate_type, aggregate_id, aggregate_version, type, payload,
+                 occurred_at, attempts, next_attempt_at, correlation_id, causation_id, actor_id, project_id)
+            VALUES
+                (@id, @tenantId, 'file', @aggregateId, @version, @type, @payload::jsonb,
+                 @occurredAt, 0, @occurredAt, @correlationId, NULL, @actorId, @projectId);
+            """;
+        Add(command, "id", Guid.CreateVersion7());
+        Add(command, "tenantId", tenantId);
+        Add(command, "aggregateId", row.Id);
+        Add(command, "version", row.RowVersion + 1);
+        Add(command, "type", FileScanOutcomeEvent.EventTypeName);
+        Add(command, "payload", System.Text.Json.JsonSerializer.Serialize(evt));
+        Add(command, "occurredAt", occurredAt);
+        Add(command, "correlationId", Guid.CreateVersion7());
+        Add(command, "actorId", row.UploadedBy);
+        Add(command, "projectId", (object?)row.ProjectId ?? DBNull.Value);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task QuarantineAsync(

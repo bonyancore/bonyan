@@ -112,14 +112,17 @@ internal static class BudgetNotificationAudience
             return;
         }
 
+        var entityId = ParseEntityId(entityKey);
         var intent = new NotificationIntent(
             IntentId: Guid.CreateVersion7(),
             TemplateCode: templateCode,
             Recipients: users.Select(id => new NotificationRecipient(id)).ToArray(),
             Parameters: parameters,
-            Link: "/cost/budgets",
+            Link: entityId is { } budgetId
+                ? $"/cost/budgets?budgetId={budgetId}"
+                : "/cost/budgets",
             EntityType: "budget",
-            EntityId: ParseEntityId(entityKey),
+            EntityId: entityId,
             ProjectId: projectId,
             ModuleCode: "cost");
 

@@ -789,6 +789,32 @@
         "x-permission": "platform.notification.view"
       }
     },
+    "/api/v1/platform/notifications/preferences/quiet-hours": {
+      "put": {
+        "tags": [
+          "Platform Notifications"
+        ],
+        "summary": "Bulk update the current user's quiet hours across categories",
+        "description": "Persists quiet hours for all supplied categories and channels in one transaction.",
+        "operationId": "UpdateNotificationQuietHours",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateQuietHoursRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "platform.notification.view"
+      }
+    },
     "/api/v1/platform/notifications/templates": {
       "get": {
         "tags": [
@@ -803,6 +829,59 @@
           }
         },
         "x-permission": "platform.notification.manage"
+      }
+    },
+    "/api/v1/platform/notifications/templates/{id}": {
+      "put": {
+        "tags": [
+          "Platform Notifications"
+        ],
+        "summary": "Update a notification template's text and status",
+        "description": "Requires platform.notification.manage.",
+        "operationId": "UpdateNotificationTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "platform.notification.manage"
+      }
+    },
+    "/api/v1/platform/notifications/inbox/stream": {
+      "get": {
+        "tags": [
+          "Platform Notifications"
+        ],
+        "summary": "SSE stream of new notification pings",
+        "description": "Requires platform.notification.view. Client refetches inbox on each event.",
+        "operationId": "StreamNotifications",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-permission": "platform.notification.view"
       }
     },
     "/api/v1/platform/approvals/instances/{id}": {
@@ -15118,6 +15197,7 @@
         "tags": [
           "Planning Site Requests"
         ],
+        "summary": "Mark a site request as completed",
         "operationId": "CompleteSiteRequest",
         "parameters": [
           {
@@ -16411,6 +16491,7 @@
         "tags": [
           "Docs Documents"
         ],
+        "summary": "Void a document",
         "operationId": "VoidDocument",
         "parameters": [
           {
@@ -23242,6 +23323,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "sourcingRoute": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -30376,6 +30463,31 @@
           }
         }
       },
+      "UpdateNotificationTemplateRequest": {
+        "required": [
+          "subject",
+          "body",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UpdateNumberSeriesRequest": {
         "required": [
           "format",
@@ -30847,6 +30959,38 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "UpdateQuietHoursRequest": {
+        "required": [
+          "quietHoursFrom",
+          "quietHoursTo"
+        ],
+        "type": "object",
+        "properties": {
+          "quietHoursFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "quietHoursTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "categories": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

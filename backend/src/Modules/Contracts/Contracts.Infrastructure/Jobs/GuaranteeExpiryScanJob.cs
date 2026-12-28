@@ -118,7 +118,7 @@ public sealed class GuaranteeExpiryScanJob(IServiceScopeFactory scopeFactory) : 
                         ["no"] = guarantee.GuaranteeNumber,
                         ["days"] = outcome.DaysLeft
                     },
-                    $"/contracts/{guarantee.ContractId}/guarantees/{guarantee.Id}",
+                    $"/contracts/guarantees/{guarantee.Id}",
                     "guarantee",
                     guarantee.Id,
                     guarantee.ProjectId,
@@ -137,7 +137,7 @@ public sealed class GuaranteeExpiryScanJob(IServiceScopeFactory scopeFactory) : 
                         ["no"] = guarantee.GuaranteeNumber,
                         ["expiryDate"] = guarantee.ExpiryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                     },
-                    $"/contracts/{guarantee.ContractId}/guarantees/{guarantee.Id}",
+                    $"/contracts/guarantees/{guarantee.Id}",
                     "guarantee",
                     guarantee.Id,
                     guarantee.ProjectId,

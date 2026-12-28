@@ -561,8 +561,14 @@ public sealed class RbacHttpAuthorizationTests : IClassFixture<WebApplicationFac
         public Task<Result<NotificationPreferenceDto>> UpsertPreferenceAsync(Guid userId, UpdateNotificationPreferenceRequest request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<Result<IReadOnlyList<NotificationPreferenceDto>>> UpdateQuietHoursAsync(Guid userId, UpdateQuietHoursRequest request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<NotificationTemplateDto>> ListTemplatesAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<NotificationTemplateDto>>([]);
+
+        public Task<Result<NotificationTemplateDto>> UpdateTemplateAsync(Guid templateId, UpdateNotificationTemplateRequest request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class StubFileService : IFileService

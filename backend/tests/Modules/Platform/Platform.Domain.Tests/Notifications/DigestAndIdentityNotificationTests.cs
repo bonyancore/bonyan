@@ -56,15 +56,18 @@ public sealed class DigestAndIdentityNotificationTests
             NullLogger<UserInvitedNotificationHandler>.Instance);
 
         await handler.HandleAsync(new EventEnvelope<UserInvitedEvent>(
-            Guid.CreateVersion7(), UserInvitedEvent.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), UserInvitedEvent.EventTypeName, FixedNow,
             Tenant, null, null, Guid.CreateVersion7(), null,
             new UserInvitedEvent(User, "user@example.test", ["tenant_admin", "finance_controller"],
-                Guid.CreateVersion7(), Guid.CreateVersion7(), DateTimeOffset.UtcNow.AddDays(7))));
+                Guid.CreateVersion7(), Guid.CreateVersion7(), FixedNow.AddDays(7))));
 
         var intent = Assert.Single(captured);
         Assert.Equal("platform.user_invited", intent.TemplateCode);
         Assert.Equal(User, Assert.Single(intent.Recipients).UserId);
         Assert.Equal("tenant_admin, finance_controller", intent.Parameters["roles"]);
+        Assert.Equal("/invitations/accept", intent.Link);
+        Assert.Equal("user_invitation", intent.EntityType);
+        Assert.NotNull(intent.EntityId);
     }
 
     [Fact]
@@ -76,14 +79,16 @@ public sealed class DigestAndIdentityNotificationTests
             new FakeAudience([Admin]), NullLogger<TenantPlanChangedNotificationHandler>.Instance);
 
         await handler.HandleAsync(new EventEnvelope<PlanChangedEvent>(
-            Guid.CreateVersion7(), PlanChangedEvent.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), PlanChangedEvent.EventTypeName, FixedNow,
             Tenant, null, null, Guid.CreateVersion7(), null,
-            new PlanChangedEvent(Tenant, "starter", "growth", 3, DateTimeOffset.UtcNow)));
+            new PlanChangedEvent(Tenant, "starter", "growth", 3, FixedNow)));
 
         var intent = Assert.Single(captured);
         Assert.Equal("platform.tenant_plan_changed", intent.TemplateCode);
         Assert.Equal(Admin, Assert.Single(intent.Recipients).UserId);
         Assert.Equal("growth", intent.Parameters["newPlan"]);
+        Assert.Null(intent.Link);
+        Assert.Equal("tenant_plan", intent.EntityType);
     }
 
     [Fact]
@@ -95,14 +100,16 @@ public sealed class DigestAndIdentityNotificationTests
             new FakeAudience([Admin]), NullLogger<EntitlementChangedNotificationHandler>.Instance);
 
         await handler.HandleAsync(new EventEnvelope<EntitlementChangedEvent>(
-            Guid.CreateVersion7(), EntitlementChangedEvent.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), EntitlementChangedEvent.EventTypeName, FixedNow,
             Tenant, null, null, Guid.CreateVersion7(), null,
-            new EntitlementChangedEvent(Tenant, "cost", "enabled", "disabled", 4, DateTimeOffset.UtcNow)));
+            new EntitlementChangedEvent(Tenant, "cost", "enabled", "disabled", 4, FixedNow)));
 
         var intent = Assert.Single(captured);
         Assert.Equal("platform.entitlement_changed", intent.TemplateCode);
         Assert.Equal("cost", intent.Parameters["moduleCode"]);
         Assert.Equal("disabled", intent.Parameters["newStatus"]);
+        Assert.Null(intent.Link);
+        Assert.Equal("tenant_entitlement", intent.EntityType);
     }
 
     [Fact]
@@ -114,12 +121,14 @@ public sealed class DigestAndIdentityNotificationTests
             new FakeAudience([]), NullLogger<TenantPlanChangedNotificationHandler>.Instance);
 
         await handler.HandleAsync(new EventEnvelope<PlanChangedEvent>(
-            Guid.CreateVersion7(), PlanChangedEvent.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), PlanChangedEvent.EventTypeName, FixedNow,
             Tenant, null, null, Guid.CreateVersion7(), null,
-            new PlanChangedEvent(Tenant, "starter", "growth", 3, DateTimeOffset.UtcNow)));
+            new PlanChangedEvent(Tenant, "starter", "growth", 3, FixedNow)));
 
         Assert.Empty(captured);
     }
+
+    private static readonly DateTimeOffset FixedNow = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
 
     private static (ServiceProvider, List<NotificationIntent>, SettableTenantContext) Provider(
         params Guid[] _)

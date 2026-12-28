@@ -57,7 +57,7 @@ public sealed class GuaranteeExpiringTaskHandler(
             envelope.ActorId ?? Guid.Empty,
             SourceNumber: payload.GuaranteeType,
             SourceTitle: $"Guarantee expiring {payload.ExpiryDate:yyyy-MM-dd}",
-            Link: $"/contracts/{payload.ContractId}/guarantees/{payload.GuaranteeId}",
+            Link: $"/contracts/guarantees/{payload.GuaranteeId}",
             DueDate: payload.ExpiryDate,
             Priority: payload.DaysLeft <= 7 ? "high" : "normal",
             Description: $"{payload.DaysLeft} days left."), cancellationToken)

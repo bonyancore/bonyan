@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -46,7 +47,14 @@ interface ActiveProjectContextValue {
   activeProject: ProjectSummary | null;
   activeProjectId: string | null;
   setActiveProjectId: (id: string | null) => void;
+  /**
+   * Switch to an accessible project and wait for its permission context to refresh.
+   * Returns false (and keeps the previous project) when the project is not accessible
+   * or its permissions cannot be loaded.
+   */
+  activateProject: (id: string) => Promise<boolean>;
   isLoading: boolean;
+  isSwitching: boolean;
 }
 
 const ActiveProjectContext = createContext<ActiveProjectContextValue>({
@@ -54,7 +62,9 @@ const ActiveProjectContext = createContext<ActiveProjectContextValue>({
   activeProject: null,
   activeProjectId: null,
   setActiveProjectId: () => undefined,
+  activateProject: async () => false,
   isLoading: false,
+  isSwitching: false,
 });
 
 export function ActiveProjectProvider({ children }: { children: ReactNode }) {
@@ -65,6 +75,9 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
   const setProjectPermissions = useAuthStore((s) => s.setProjectPermissions);
 
   const [selectedId, setSelectedId] = useState<string | null>(() => readStoredProjectId());
+  const [isSwitching, setIsSwitching] = useState(false);
+  const permRequestSeqRef = useRef(0);
+  const loadedPermProjectRef = useRef<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: tenantQueryKey(tenantId, "projects", "active-list"),
@@ -108,21 +121,54 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
     writeStoredProjectId(id);
   }, []);
 
+  const activateProject = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (!projects.some((p) => p.id === id)) {
+        return false;
+      }
+      if (id === activeProject?.id && loadedPermProjectRef.current === id) {
+        return true;
+      }
+      const seq = ++permRequestSeqRef.current;
+      setIsSwitching(true);
+      try {
+        const perms = await fetchMyPermissions(id);
+        if (seq !== permRequestSeqRef.current) {
+          // A newer project switch superseded this request.
+          return false;
+        }
+        loadedPermProjectRef.current = id;
+        setProjectPermissions(perms);
+        setSelectedId(id);
+        writeStoredProjectId(id);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        if (seq === permRequestSeqRef.current) {
+          setIsSwitching(false);
+        }
+      }
+    },
+    [projects, activeProject?.id, setProjectPermissions],
+  );
+
   useEffect(() => {
     if (status !== "authenticated" || !activeProjectId) {
       return;
     }
-    let cancelled = false;
+    if (loadedPermProjectRef.current === activeProjectId) {
+      return;
+    }
+    const seq = ++permRequestSeqRef.current;
     fetchMyPermissions(activeProjectId)
       .then((perms) => {
-        if (!cancelled) {
+        if (seq === permRequestSeqRef.current) {
+          loadedPermProjectRef.current = activeProjectId;
           setProjectPermissions(perms);
         }
       })
       .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
   }, [status, activeProjectId, setProjectPermissions]);
 
   const value = useMemo<ActiveProjectContextValue>(
@@ -131,9 +177,11 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
       activeProject,
       activeProjectId,
       setActiveProjectId,
+      activateProject,
       isLoading,
+      isSwitching,
     }),
-    [projects, activeProject, activeProjectId, setActiveProjectId, isLoading],
+    [projects, activeProject, activeProjectId, setActiveProjectId, activateProject, isLoading, isSwitching],
   );
 
   return (

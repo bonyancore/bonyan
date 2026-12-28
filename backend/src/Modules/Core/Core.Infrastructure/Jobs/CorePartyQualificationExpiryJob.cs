@@ -132,7 +132,7 @@ public sealed class CorePartyQualificationExpiryJob(IServiceScopeFactory scopeFa
                 CorePermissions.PartyManage,
                 TemplateExpiring,
                 $"{party.Id:N}:{dateText}",
-                $"/core/parties/{party.Id}",
+                "/master-data/parties",
                 "party",
                 party.Id,
                 new Dictionary<string, object?>

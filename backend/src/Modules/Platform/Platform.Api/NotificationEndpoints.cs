@@ -176,6 +176,31 @@ public static class NotificationEndpoints
             .WithSummary("Update the current user's preference for one category and channel")
             .WithDescription("Mandatory approval and security channels cannot be disabled server-side.");
 
+        group.MapPut("/preferences/quiet-hours", async (
+                HttpContext httpContext,
+                INotificationReader reader,
+                ITenantSetter tenantSetter,
+                UpdateQuietHoursRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out var userId))
+                {
+                    return Results.Forbid();
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var result = await reader.UpdateQuietHoursAsync(userId, request, cancellationToken);
+                return result.IsSuccess
+                    ? Results.Ok(new { items = result.Value })
+                    : PlatformApiResults.FromError(result.Error);
+            })
+            .RequireAuthorization(ViewPermission)
+            .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
+                Construction.Web.Idempotency.IdempotencyMode.Disabled))
+            .WithName("UpdateNotificationQuietHours")
+            .WithSummary("Bulk update the current user's quiet hours across categories")
+            .WithDescription("Persists quiet hours for all supplied categories and channels in one transaction.");
+
         group.MapGet("/templates", async (
                 HttpContext httpContext,
                 INotificationReader reader,
@@ -196,6 +221,110 @@ public static class NotificationEndpoints
             .WithName("ListNotificationTemplates")
             .WithSummary("List visible templates (global defaults and tenant overrides)")
             .WithDescription("Requires platform.notification.manage.");
+
+        group.MapPut("/templates/{id:guid}", async (
+                HttpContext httpContext,
+                INotificationReader reader,
+                ITenantSetter tenantSetter,
+                Guid id,
+                UpdateNotificationTemplateRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out _))
+                {
+                    return Results.Forbid();
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var result = await reader.UpdateTemplateAsync(id, request, cancellationToken);
+                return result.IsSuccess
+                    ? Results.Ok(result.Value)
+                    : PlatformApiResults.FromError(result.Error);
+            })
+            .RequireAuthorization(ManagePermission)
+            .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
+                Construction.Web.Idempotency.IdempotencyMode.Disabled))
+            .WithName("UpdateNotificationTemplate")
+            .WithSummary("Update a notification template's text and status")
+            .WithDescription("Requires platform.notification.manage.");
+
+        group.MapGet("/inbox/stream", async (
+                HttpContext httpContext,
+                INotificationBroadcaster broadcaster,
+                ITenantSetter tenantSetter,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out var userId))
+                {
+                    return Results.Forbid();
+                }
+
+                httpContext.Response.Headers.ContentType = "text/event-stream";
+                httpContext.Response.Headers.CacheControl = "no-cache, no-transform";
+                httpContext.Response.Headers["X-Accel-Buffering"] = "no";
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var writeLock = new SemaphoreSlim(1, 1);
+                var heartbeatCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
+                async Task WriteAsync(string payload)
+                {
+                    await writeLock.WaitAsync(heartbeatCts.Token).ConfigureAwait(false);
+                    try
+                    {
+                        await httpContext.Response.WriteAsync(payload, heartbeatCts.Token).ConfigureAwait(false);
+                        await httpContext.Response.Body.FlushAsync(heartbeatCts.Token).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        writeLock.Release();
+                    }
+                }
+
+                var heartbeat = Task.Run(async () =>
+                {
+                    try
+                    {
+                        while (!heartbeatCts.Token.IsCancellationRequested)
+                        {
+                            await Task.Delay(TimeSpan.FromSeconds(25), heartbeatCts.Token).ConfigureAwait(false);
+                            await WriteAsync(": heartbeat\n\n").ConfigureAwait(false);
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // Expected on disconnect.
+                    }
+                }, heartbeatCts.Token);
+
+                try
+                {
+                    await WriteAsync("event: ready\ndata: {}\n\n").ConfigureAwait(false);
+                    await foreach (var ping in broadcaster.Subscribe(tenantId, userId, heartbeatCts.Token)
+                        .WithCancellation(heartbeatCts.Token).ConfigureAwait(false))
+                    {
+                        var data = System.Text.Json.JsonSerializer.Serialize(new { kind = "inbox-changed", at = ping.At });
+                        await WriteAsync($"event: notification\ndata: {data}\n\n").ConfigureAwait(false);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    // Client disconnected.
+                }
+                finally
+                {
+                    heartbeatCts.Cancel();
+                    try { await heartbeat.ConfigureAwait(false); } catch (OperationCanceledException) { }
+                }
+
+                return Results.Empty;
+            })
+            .RequireAuthorization(ViewPermission)
+            .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
+                Construction.Web.Idempotency.IdempotencyMode.Disabled))
+            .WithName("StreamNotifications")
+            .WithSummary("SSE stream of new notification pings")
+            .WithDescription("Requires platform.notification.view. Client refetches inbox on each event.");
 
         return endpoints;
     }

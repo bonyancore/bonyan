@@ -7,6 +7,10 @@ export interface NotificationDto {
   title: string;
   body: string;
   link: string | null;
+  entityType?: string | null;
+  entityId?: string | null;
+  projectId?: string | null;
+  moduleCode?: string | null;
   priority: string;
   isRead: boolean;
   isArchived: boolean;

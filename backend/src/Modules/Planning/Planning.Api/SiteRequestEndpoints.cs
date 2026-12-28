@@ -69,7 +69,10 @@ public static class SiteRequestEndpoints
             if (!PlanningApiIfMatch.TryRead(ifMatch, true, out var version, out var error)) return error!;
             var result = await service.CompleteAsync(actor, id, version, ct).ConfigureAwait(false);
             return result.IsSuccess ? Ok(context, result.Value) : Error(result.Error);
-        }).RequireAuthorization(PlanningPermissions.SiteRequestConfirm).WithIfMatchRequired().WithName("CompleteSiteRequest");
+        }).RequireAuthorization(PlanningPermissions.SiteRequestConfirm)
+            .WithIfMatchRequired()
+            .WithName("CompleteSiteRequest")
+            .WithSummary("Mark a site request as completed");
         return app;
     }
 

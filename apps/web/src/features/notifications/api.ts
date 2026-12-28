@@ -1,5 +1,6 @@
 import type { components } from "@contracts/openapi/v1";
 import { openapiRequest } from "@/lib/api/openapi";
+import { apiRequest } from "@/lib/api/client";
 
 export type UpdateNotificationPreferenceRequest =
   components["schemas"]["UpdateNotificationPreferenceRequest"];
@@ -54,6 +55,18 @@ export interface NotificationTemplateDto {
   body: string;
   category: string;
   isMandatory: boolean;
+}
+
+export interface UpdateNotificationTemplateRequest {
+  subject: string | null;
+  body: string;
+  status?: string | null;
+}
+
+export interface UpdateQuietHoursRequest {
+  quietHoursFrom: string | null;
+  quietHoursTo: string | null;
+  categories?: string[];
 }
 
 export async function fetchNotificationInbox(params?: {
@@ -135,6 +148,16 @@ export async function updateNotificationPreference(
   return res.data as unknown as NotificationPreferenceDto;
 }
 
+export async function updateQuietHours(
+  body: UpdateQuietHoursRequest,
+): Promise<NotificationPreferenceDto[]> {
+  const res = await apiRequest<{ items?: NotificationPreferenceDto[] }>(
+    "/api/v1/platform/notifications/preferences/quiet-hours",
+    { method: "PUT", body },
+  );
+  return Array.isArray(res.data?.items) ? res.data.items : [];
+}
+
 export async function fetchNotificationTemplates(): Promise<NotificationTemplateDto[]> {
   const res = await openapiRequest(
     "/api/v1/platform/notifications/templates",
@@ -146,4 +169,15 @@ export async function fetchNotificationTemplates(): Promise<NotificationTemplate
     | undefined;
   if (Array.isArray(raw)) return raw;
   return Array.isArray(raw?.items) ? raw.items : [];
+}
+
+export async function updateNotificationTemplate(
+  id: string,
+  body: UpdateNotificationTemplateRequest,
+): Promise<NotificationTemplateDto> {
+  const res = await apiRequest<NotificationTemplateDto>(
+    `/api/v1/platform/notifications/templates/${encodeURIComponent(id)}`,
+    { method: "PUT", body },
+  );
+  return res.data;
 }

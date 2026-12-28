@@ -49,7 +49,7 @@ public sealed class UserInvitedNotificationHandler(
             {
                 ["roles"] = roles
             },
-            Link: "/welcome",
+            Link: "/invitations/accept",
             EntityType: "user_invitation",
             EntityId: payload.InvitationId,
             Priority: "normal",
@@ -101,7 +101,7 @@ public sealed class TenantPlanChangedNotificationHandler(
                 ["previousPlan"] = payload.PreviousPlanCode,
                 ["newPlan"] = payload.NewPlanCode
             },
-            Link: "/settings/subscription",
+            Link: null,
             EntityType: "tenant_plan",
             Priority: "high");
 
@@ -154,7 +154,7 @@ public sealed class EntitlementChangedNotificationHandler(
                     ? "-"
                     : payload.PreviousStatus
             },
-            Link: "/settings/subscription",
+            Link: null,
             EntityType: "tenant_entitlement",
             Priority: "normal",
             ModuleCode: "platform");

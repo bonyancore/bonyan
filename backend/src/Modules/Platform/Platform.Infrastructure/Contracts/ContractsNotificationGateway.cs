@@ -19,15 +19,15 @@ internal sealed class ContractsNotificationGateway(
         ArgumentNullException.ThrowIfNull(request);
 
         await using var scope = scopeFactory.CreateAsyncScope();
-        var audience = scope.ServiceProvider.GetService<INotificationAudienceResolver>();
-        var tenantSetter = scope.ServiceProvider.GetService<ITenantSetter>();
-        if (audience is null || tenantSetter is null)
-        {
-            return;
-        }
+        var audience = scope.ServiceProvider.GetRequiredService<INotificationAudienceResolver>();
+        var tenantSetter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
 
         var users = await audience
-            .ResolveUsersWithPermissionAsync(request.TenantId, request.PermissionCode, cancellationToken)
+            .ResolveUsersWithPermissionAsync(
+                request.TenantId,
+                request.PermissionCode,
+                request.ProjectId,
+                cancellationToken)
             .ConfigureAwait(false);
         if (users.Count == 0)
         {

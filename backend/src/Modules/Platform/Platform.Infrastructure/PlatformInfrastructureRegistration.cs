@@ -172,7 +172,21 @@ public static class PlatformInfrastructureRegistration
             Construction.Platform.Infrastructure.Notifications.PostgresNotificationRecipientResolver>();
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationAudienceResolver,
             Construction.Platform.Infrastructure.Notifications.PostgresNotificationAudienceResolver>();
-        services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
+        services.TryAddSingleton<Construction.Platform.Infrastructure.Notifications.PostgresNotificationBackplane>();
+        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationBroadcaster>(
+            sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationBackplane>());
+        services.AddHostedService(
+            sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationBackplane>());
+        services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>(sp =>
+            new Construction.Platform.Infrastructure.Notifications.PostgresNotificationService(
+                sp.GetRequiredService<IConfiguration>(),
+                sp.GetRequiredService<ITenantContext>(),
+                sp.GetRequiredService<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver>(),
+                sp.GetRequiredService<Construction.Platform.Core.Application.Notifications.IEmailSender>(),
+                sp.GetRequiredService<Construction.Platform.Core.Application.Notifications.INotificationBroadcaster>(),
+                clock: null,
+                auditLog: sp.GetRequiredService<Construction.Platform.Core.Application.Audit.IAuditLog>(),
+                userContext: sp.GetRequiredService<IUserContext>()));
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.NotificationDigestService>();
         services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationSender>(
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());
@@ -270,8 +284,9 @@ public static class PlatformInfrastructureRegistration
             .Validate(r => r.Ready,
                 "File object storage, malware scanner and file access checker must be configured with real adapters outside Development (PLT-207).")
             .ValidateOnStart();
-        services.AddScoped<Construction.Platform.Core.Application.Files.IFileService,
-            Construction.Platform.Infrastructure.Files.PostgresFileService>();
+        services.AddScoped<Construction.Platform.Infrastructure.Files.PostgresFileService>();
+        services.AddScoped<Construction.Platform.Core.Application.Files.IFileService>(
+            sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Files.PostgresFileService>());
         services.AddScoped<Construction.Platform.Contracts.IRecordFileQuery,
             Construction.Platform.Infrastructure.Files.RecordFileQuery>();
         services.AddScoped<Construction.Platform.Contracts.IFileEvidenceGateway,
@@ -347,6 +362,8 @@ public static class PlatformInfrastructureRegistration
             Contracts.ContractsPlatformGateway>();
         services.AddSingleton<Construction.Platform.Contracts.IContractsNotificationGateway,
             Contracts.ContractsNotificationGateway>();
+        services.AddSingleton<Construction.Platform.Contracts.INotificationProducerGateway,
+            Notifications.NotificationProducerGateway>();
         services.AddScoped<Construction.Platform.Contracts.Identity.IProjectVisibilityService,
             Identity.ProjectVisibilityService>();
 
@@ -374,6 +391,7 @@ public static class PlatformInfrastructureRegistration
         services.AddSingleton<IJob, ProcessedEventsPurgeJob>();
         services.AddSingleton<IJob, NotificationDispatchJob>();
         services.AddSingleton<IJob, NotificationDigestJob>();
+        services.AddSingleton<IJob, Construction.Platform.Infrastructure.Jobs.Runner.FileScanJob>();
         services.AddSingleton<IJob, Imports.Jobs.ImportParseJob>();
         services.AddSingleton<IJob, Imports.Jobs.ImportPurgeJob>();
         services.AddHostedService<Imports.ImportTypeSynchronizer>();
@@ -411,6 +429,9 @@ public static class PlatformInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent>,
             Notifications.EntitlementChangedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Files.FileScanOutcomeEvent>,
+            Files.FileScanNotificationHandler>());
 
         services.AddSingleton<IOutboxConsumerRegistry>(sp =>
         {
@@ -479,6 +500,9 @@ public static class PlatformInfrastructureRegistration
         registry.RegisterEventType(
             Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent.EventTypeName,
             typeof(Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent));
+        registry.RegisterEventType(
+            Files.FileScanOutcomeEvent.EventTypeName,
+            typeof(Files.FileScanOutcomeEvent));
     }
 
     /// <summary>
@@ -522,7 +546,11 @@ public static class PlatformInfrastructureRegistration
             Platform = Flag(config, "Modules:Platform", true),
             Cost = Flag(config, "Modules:Cost", false),
             Cash = Flag(config, "Modules:Cash", false),
-            Reporting = Flag(config, "Modules:Reporting", false)
+            Reporting = Flag(config, "Modules:Reporting", false),
+            Core = Flag(config, "Modules:Core", false),
+            Contracts = Flag(config, "Modules:Contracts", false),
+            Planning = Flag(config, "Modules:Planning", false),
+            Procurement = Flag(config, "Modules:Procurement", false)
         };
     }
 }

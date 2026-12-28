@@ -67,7 +67,9 @@ public static class DocumentEndpoints
             if (!TryActor(context.User, out var actorId)) return Results.Forbid();
             var result = await service.VoidAsync(actorId, id, ct).ConfigureAwait(false);
             return result.IsSuccess ? Results.Ok(result.Value) : FromError(context, result.Error);
-        }).RequireAuthorization(DocsPermissions.Update).WithName("VoidDocument");
+        }).RequireAuthorization(DocsPermissions.Update)
+            .WithName("VoidDocument")
+            .WithSummary("Void a document");
 
         return endpoints;
     }

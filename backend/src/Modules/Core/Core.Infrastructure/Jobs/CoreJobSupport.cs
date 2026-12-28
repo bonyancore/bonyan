@@ -49,7 +49,8 @@ internal static class CoreJobSupport
         Guid? entityId,
         IReadOnlyDictionary<string, object?> parameters,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? projectId = null)
     {
         var audience = scopedServices.GetService<INotificationAudienceResolver>();
         var tenantSetter = scopedServices.GetService<ITenantSetter>();
@@ -74,7 +75,7 @@ internal static class CoreJobSupport
             Link: link,
             EntityType: entityType,
             EntityId: entityId,
-            ProjectId: null,
+            ProjectId: projectId,
             Priority: "normal",
             ModuleCode: ModuleInfo.Code);
 

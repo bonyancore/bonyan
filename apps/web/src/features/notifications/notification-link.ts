@@ -1,3 +1,12 @@
+const SAFE_LOCALE_PREFIX = /^\/(ar|en)(?=\/|$)/i;
+const CONTROL_OR_WHITESPACE = /[\u0000-\u001F\u007F\s]/;
+const SCHEME_PREFIX = /^[a-z][a-z0-9+.-]*:/i;
+
+/**
+ * Validate and normalize a notification link so it can only point inside this application.
+ * External URLs, protocol-relative URLs, `javascript:`/`data:` schemes, backslashes and
+ * control characters are rejected. The locale prefix is removed so next-intl adds it back.
+ */
 export function getSafeNotificationLink(link: string | null | undefined): string | null {
   if (!link) {
     return null;
@@ -6,11 +15,29 @@ export function getSafeNotificationLink(link: string | null | undefined): string
   if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
     return null;
   }
-  if (/[\r\n]/.test(trimmed) || trimmed.includes("\\")) {
+  if (CONTROL_OR_WHITESPACE.test(trimmed) || trimmed.includes("\\") || /%5c/i.test(trimmed)) {
     return null;
   }
-  const stripped = trimmed.replace(/^\/(ar|en)(?=\/|$)/, "");
-  return stripped || "/";
+  const stripped = trimmed.replace(SAFE_LOCALE_PREFIX, "");
+  if (stripped === "" || stripped === "/") {
+    return "/";
+  }
+  if (stripped.startsWith("//") || SCHEME_PREFIX.test(stripped)) {
+    return null;
+  }
+  return stripped;
+}
+
+/** Encode a dynamic entity identifier for use in a path segment or query value. */
+export function encodeNotificationId(id: string | null | undefined): string | null {
+  if (!id) {
+    return null;
+  }
+  const trimmed = id.trim();
+  if (trimmed.length === 0 || trimmed.length > 256 || CONTROL_OR_WHITESPACE.test(trimmed)) {
+    return null;
+  }
+  return encodeURIComponent(trimmed);
 }
 
 export interface NotificationSourceRecord {
@@ -31,7 +58,7 @@ export function sourceHrefForNotification(
     return safeLink;
   }
 
-  const id = notification.entityId;
+  const id = encodeNotificationId(notification.entityId);
   if (!id) {
     return null;
   }
@@ -51,6 +78,12 @@ export function sourceHrefForNotification(
       return `/procurement/goods-receipts/${id}`;
     case "site_request":
       return `/site/requests/${id}`;
+    case "budget":
+      return `/cost/budgets?budgetId=${id}`;
+    case "role":
+      return `/system/roles?roleId=${id}`;
+    case "project":
+      return `/projects/${id}`;
     default:
       return null;
   }

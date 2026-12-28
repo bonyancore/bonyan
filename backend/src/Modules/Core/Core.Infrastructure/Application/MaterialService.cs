@@ -412,7 +412,7 @@ internal sealed partial class MaterialService(
                     CorePermissions.MaterialApprove,
                     "COR_MATERIAL_PENDING_REVIEW",
                     $"material_review:{material.Id:N}",
-                    $"/core/materials/{material.Id}",
+                    "/master-data/materials",
                     "material",
                     material.Id,
                     new Dictionary<string, object?> { ["material"] = material.NameAr },
