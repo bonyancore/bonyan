@@ -20,6 +20,7 @@ public sealed class BudgetNotificationHandlerTests
     private static readonly Guid Project = Guid.Parse("6b222222-2222-7222-8222-222222222222");
     private static readonly Guid Budget = Guid.Parse("6b333333-3333-7333-8333-333333333333");
     private static readonly Guid ViewerA = Guid.Parse("6b444444-4444-7444-8444-444444444444");
+    private static readonly DateTimeOffset FixedNow = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
     private static readonly Guid ViewerB = Guid.Parse("6b555555-5555-7555-8555-555555555555");
 
     [Fact]
@@ -31,7 +32,7 @@ public sealed class BudgetNotificationHandlerTests
             NullLogger<BudgetApprovedNotificationHandler>.Instance);
 
         await handler.HandleAsync(new EventEnvelope<BudgetApprovedV1>(
-            Guid.CreateVersion7(), BudgetApprovedV1.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), BudgetApprovedV1.EventTypeName, FixedNow,
             Tenant, Project, Guid.CreateVersion7(), Guid.CreateVersion7(), null,
             new BudgetApprovedV1(Budget, Project, 1, 250_000m, "EGP", [])));
 
@@ -57,7 +58,7 @@ public sealed class BudgetNotificationHandlerTests
             NullLogger<BudgetRevisedNotificationHandler>.Instance);
 
         await handler.HandleAsync(new EventEnvelope<BudgetRevisedV1>(
-            Guid.CreateVersion7(), BudgetRevisedV1.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), BudgetRevisedV1.EventTypeName, FixedNow,
             Tenant, Project, Guid.CreateVersion7(), Guid.CreateVersion7(), null,
             new BudgetRevisedV1(Budget, Project, 3, 2, "revision", "scope change", 300_000m, "EGP", [])));
 
@@ -78,7 +79,7 @@ public sealed class BudgetNotificationHandlerTests
             NullLogger<BudgetApprovedNotificationHandler>.Instance);
 
         await handler.HandleAsync(new EventEnvelope<BudgetApprovedV1>(
-            Guid.CreateVersion7(), BudgetApprovedV1.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), BudgetApprovedV1.EventTypeName, FixedNow,
             Tenant, Project, null, Guid.CreateVersion7(), null,
             new BudgetApprovedV1(Budget, Project, 1, 1m, "EGP", [])));
 

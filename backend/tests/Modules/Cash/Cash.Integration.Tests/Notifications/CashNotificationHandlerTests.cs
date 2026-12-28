@@ -18,6 +18,7 @@ public sealed class CashNotificationHandlerTests
 {
     private static readonly Guid Tenant = Guid.Parse("5c111111-1111-7111-8111-111111111111");
     private static readonly Guid Project = Guid.Parse("5c222222-2222-7222-8222-222222222222");
+    private static readonly DateTimeOffset FixedNow = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
     private static readonly Guid Viewer = Guid.Parse("5c333333-3333-7333-8333-333333333333");
 
     [Fact]
@@ -29,7 +30,7 @@ public sealed class CashNotificationHandlerTests
             NullLogger<ForecastRefreshedNotificationHandler>.Instance);
 
         await handler.HandleAsync(new EventEnvelope<ForecastRefreshedV1>(
-            Guid.CreateVersion7(), ForecastRefreshedV1.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), ForecastRefreshedV1.EventTypeName, FixedNow,
             Tenant, Project, null, Guid.CreateVersion7(), null,
             new ForecastRefreshedV1(Project, new DateOnly(2026, 12, 14), 13, 120_000m, 0, new DateOnly(2026, 12, 13))));
 
@@ -52,7 +53,7 @@ public sealed class CashNotificationHandlerTests
             NullLogger<ShortfallDetectedNotificationHandler>.Instance);
 
         await handler.HandleAsync(new EventEnvelope<ShortfallDetectedV1>(
-            Guid.CreateVersion7(), ShortfallDetectedV1.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), ShortfallDetectedV1.EventTypeName, FixedNow,
             Tenant, Project, null, Guid.CreateVersion7(), null,
             new ShortfallDetectedV1(Project, new DateOnly(2026, 12, 14), 2, -50_000m,
                 new DateOnly(2026, 12, 21), 0m)));

@@ -778,15 +778,22 @@ public sealed class PostgresFileService : IFileService
             scanOutcome = "quarantined";
         }
 
+        if (scanOutcome is not null)
+        {
+            await WriteScanOutcomeOutboxAsync(
+                connection,
+                transaction,
+                tenantId,
+                row,
+                scanOutcome,
+                quarantineReason,
+                now,
+                cancellationToken).ConfigureAwait(false);
+        }
+
         var updated = await LoadAsync(connection, transaction, fileId, forUpdate: false, cancellationToken)
             .ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-
-        if (scanOutcome is not null)
-        {
-            await NotifyScanOutcomeAsync(tenantId, row, scanOutcome, quarantineReason, cancellationToken)
-                .ConfigureAwait(false);
-        }
 
         return Result.Success(ToDto(updated!));
     }
@@ -808,6 +815,7 @@ public sealed class PostgresFileService : IFileService
             FROM platform.files
             WHERE status = 'scanning'
             ORDER BY created_at ASC
+            FOR UPDATE SKIP LOCKED
             LIMIT @limit;
             """;
         Add(command, "limit", limit);
@@ -825,102 +833,48 @@ public sealed class PostgresFileService : IFileService
         return ids;
     }
 
-    private async Task NotifyScanOutcomeAsync(
+    private static async Task WriteScanOutcomeOutboxAsync(
+        DbConnection connection,
+        DbTransaction transaction,
         Guid tenantId,
         FileRow row,
         string outcome,
         string? quarantineReason,
+        DateTimeOffset occurredAt,
         CancellationToken cancellationToken)
     {
-        if (_notifications is null)
-        {
-            return;
-        }
+        var evt = new FileScanOutcomeEvent(
+            tenantId,
+            row.Id,
+            row.OriginalName,
+            row.UploadedBy,
+            row.ProjectId,
+            outcome,
+            quarantineReason,
+            occurredAt);
 
-        try
-        {
-            var quarantined = string.Equals(outcome, "quarantined", StringComparison.Ordinal);
-            var templateCode = quarantined ? "file.quarantined" : "file.available";
-            var recipientIds = new HashSet<Guid> { row.UploadedBy };
-            if (quarantined && _audience is not null)
-            {
-                var managers = await _audience
-                    .ResolveUsersWithPermissionAsync(tenantId, "platform.file.manage", cancellationToken)
-                    .ConfigureAwait(false);
-                foreach (var managerId in managers)
-                {
-                    recipientIds.Add(managerId);
-                }
-            }
-
-            var recipients = new List<NotificationRecipient>(recipientIds.Count);
-            foreach (var recipientId in recipientIds)
-            {
-                if (_recipientResolver is not null)
-                {
-                    var resolved = await _recipientResolver
-                        .ResolveAsync(tenantId, recipientId, cancellationToken)
-                        .ConfigureAwait(false);
-                    if (resolved is not null)
-                    {
-                        recipients.Add(resolved);
-                    }
-                }
-                else
-                {
-                    recipients.Add(new NotificationRecipient(recipientId));
-                }
-            }
-
-            if (recipients.Count == 0)
-            {
-                return;
-            }
-
-            var parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["fileName"] = row.OriginalName
-            };
-            if (quarantined)
-            {
-                parameters["reason"] = DescribeQuarantineReason(quarantineReason);
-            }
-
-            var intent = new NotificationIntent(
-                IntentId: Guid.CreateVersion7(),
-                TemplateCode: templateCode,
-                Recipients: recipients,
-                Parameters: parameters,
-                Link: null,
-                EntityType: "platform.file",
-                EntityId: row.Id,
-                ProjectId: row.ProjectId,
-                Priority: quarantined ? "high" : "normal",
-                DedupeKey: $"{templateCode}:{row.Id:N}",
-                ModuleCode: "platform");
-
-            var result = await _notifications.EnqueueAsync(intent, cancellationToken).ConfigureAwait(false);
-            if (result.IsFailure)
-            {
-                _logger?.LogWarning(
-                    "File scan notification {TemplateCode} for file {FileId} failed: {Outcome}.",
-                    templateCode, row.Id, result.Outcome);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger?.LogWarning(ex, "File scan notification for file {FileId} failed.", row.Id);
-        }
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO platform.outbox
+                (id, tenant_id, aggregate_type, aggregate_id, aggregate_version, type, payload,
+                 occurred_at, attempts, next_attempt_at, correlation_id, causation_id, actor_id, project_id)
+            VALUES
+                (@id, @tenantId, 'file', @aggregateId, @version, @type, @payload::jsonb,
+                 @occurredAt, 0, @occurredAt, @correlationId, NULL, @actorId, @projectId);
+            """;
+        Add(command, "id", Guid.CreateVersion7());
+        Add(command, "tenantId", tenantId);
+        Add(command, "aggregateId", row.Id);
+        Add(command, "version", row.RowVersion + 1);
+        Add(command, "type", FileScanOutcomeEvent.EventTypeName);
+        Add(command, "payload", System.Text.Json.JsonSerializer.Serialize(evt));
+        Add(command, "occurredAt", occurredAt);
+        Add(command, "correlationId", Guid.CreateVersion7());
+        Add(command, "actorId", row.UploadedBy);
+        Add(command, "projectId", (object?)row.ProjectId ?? DBNull.Value);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
-
-    private static string DescribeQuarantineReason(string? reason) =>
-        reason switch
-        {
-            null or "" => "security scan failed",
-            "type_mismatch" => "file content does not match the declared type",
-            "scan_unavailable" => "malware scan could not be completed",
-            _ => reason
-        };
 
     private static async Task QuarantineAsync(
         DbConnection connection,

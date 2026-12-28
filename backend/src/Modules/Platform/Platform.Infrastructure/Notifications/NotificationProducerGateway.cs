@@ -10,8 +10,9 @@ namespace Construction.Platform.Infrastructure.Notifications;
 
 /// <summary>
 /// Generic producer gateway used by module notification handlers. The audience is resolved from
-/// tenant RBAC through <see cref="INotificationAudienceResolver"/>; the intent id is deterministic
-/// per module, template, tenant and discriminator so an outbox retry cannot duplicate it.
+/// tenant RBAC (and project membership when <see cref="NotificationProducerRequest.ProjectId"/> is set)
+/// through <see cref="INotificationAudienceResolver"/>; the intent id is deterministic per module,
+/// template, tenant and discriminator so an outbox retry cannot duplicate it.
 /// </summary>
 internal sealed class NotificationProducerGateway(
     IServiceScopeFactory scopeFactory,
@@ -23,28 +24,49 @@ internal sealed class NotificationProducerGateway(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (request.TenantId == Guid.Empty ||
-            string.IsNullOrWhiteSpace(request.ModuleCode) ||
-            string.IsNullOrWhiteSpace(request.TemplateCode) ||
-            string.IsNullOrWhiteSpace(request.PermissionCode) ||
-            string.IsNullOrWhiteSpace(request.Discriminator))
+        if (request.TenantId == Guid.Empty)
         {
-            return;
+            throw new ArgumentException("TenantId is required.", nameof(request));
+        }
+        if (string.IsNullOrWhiteSpace(request.ModuleCode))
+        {
+            throw new ArgumentException("ModuleCode is required.", nameof(request));
+        }
+        if (string.IsNullOrWhiteSpace(request.TemplateCode))
+        {
+            throw new ArgumentException("TemplateCode is required.", nameof(request));
+        }
+        if (string.IsNullOrWhiteSpace(request.PermissionCode))
+        {
+            throw new ArgumentException("PermissionCode is required.", nameof(request));
+        }
+        if (string.IsNullOrWhiteSpace(request.Discriminator))
+        {
+            throw new ArgumentException("Discriminator is required.", nameof(request));
         }
 
         await using var scope = scopeFactory.CreateAsyncScope();
-        var audience = scope.ServiceProvider.GetService<INotificationAudienceResolver>();
-        var tenantSetter = scope.ServiceProvider.GetService<ITenantSetter>();
-        if (audience is null || tenantSetter is null)
-        {
-            return;
-        }
+        var audience = scope.ServiceProvider.GetRequiredService<INotificationAudienceResolver>();
+        var tenantSetter = scope.ServiceProvider.GetRequiredService<ITenantSetter>();
 
         var users = await audience
-            .ResolveUsersWithPermissionAsync(request.TenantId, request.PermissionCode, cancellationToken)
+            .ResolveUsersWithPermissionAsync(
+                request.TenantId,
+                request.PermissionCode,
+                request.ProjectId,
+                cancellationToken)
             .ConfigureAwait(false);
         if (users.Count == 0)
         {
+            if (logger.IsEnabled(LogLevel.Debug))
+            {
+                logger.LogDebug(
+                    "No authorized recipients found for {TemplateCode} ({PermissionCode}) in tenant {TenantId} project {ProjectId}.",
+                    request.TemplateCode,
+                    request.PermissionCode,
+                    request.TenantId,
+                    request.ProjectId);
+            }
             return;
         }
 

@@ -132,18 +132,20 @@ public sealed class PlanningNotificationHandlerTests
             gateway, NullLogger<SiteRequestCompletedNotificationHandler>.Instance);
 
         await cancelled.HandleAsync(new EventEnvelope<SiteRequestCancelledV1>(
-            Guid.CreateVersion7(), SiteRequestCancelledV1.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), SiteRequestCancelledV1.EventTypeName, FixedNow,
             Guid.Empty, Project, null, Guid.CreateVersion7(), null,
             new SiteRequestCancelledV1(SiteRequestId, "SR-1", Project)));
         await completed.HandleAsync(new EventEnvelope<SiteRequestCompletedV1>(
-            Guid.CreateVersion7(), SiteRequestCompletedV1.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), SiteRequestCompletedV1.EventTypeName, FixedNow,
             Tenant, Project, null, Guid.CreateVersion7(), null, null!));
 
         Assert.Empty(gateway.Requests);
     }
 
+    private static readonly DateTimeOffset FixedNow = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
+
     private static EventEnvelope<T> Envelope<T>(T payload, Guid? projectId) => new(
-        Guid.CreateVersion7(), typeof(T).Name, DateTimeOffset.UtcNow,
+        Guid.CreateVersion7(), typeof(T).Name, FixedNow,
         Tenant, projectId, Guid.CreateVersion7(), Guid.CreateVersion7(), null, payload);
 
     private sealed class RecordingGateway : INotificationProducerGateway

@@ -63,6 +63,12 @@ export interface UpdateNotificationTemplateRequest {
   status?: string | null;
 }
 
+export interface UpdateQuietHoursRequest {
+  quietHoursFrom: string | null;
+  quietHoursTo: string | null;
+  categories?: string[];
+}
+
 export async function fetchNotificationInbox(params?: {
   cursor?: NotificationInboxCursor;
   pageSize?: number;
@@ -140,6 +146,16 @@ export async function updateNotificationPreference(
     body,
   });
   return res.data as unknown as NotificationPreferenceDto;
+}
+
+export async function updateQuietHours(
+  body: UpdateQuietHoursRequest,
+): Promise<NotificationPreferenceDto[]> {
+  const res = await apiRequest<{ items?: NotificationPreferenceDto[] }>(
+    "/api/v1/platform/notifications/preferences/quiet-hours",
+    { method: "PUT", body },
+  );
+  return Array.isArray(res.data?.items) ? res.data.items : [];
 }
 
 export async function fetchNotificationTemplates(): Promise<NotificationTemplateDto[]> {

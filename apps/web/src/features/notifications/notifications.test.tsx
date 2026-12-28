@@ -84,6 +84,7 @@ vi.mock("./queries", () => ({
   useMarkAllNotificationsRead: () => ({ mutate: h.markAllRead, isPending: false }),
   useNotificationPreferences: () => ({ data: [] }),
   useUpdateNotificationPreference: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateQuietHours: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useNotificationTemplates: () => ({ data: [] }),
   useUpdateNotificationTemplate: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
@@ -330,7 +331,7 @@ describe("notification action resolver", () => {
     });
   });
 
-  it("resolves invitation notifications to the invitation experience", () => {
+  it("resolves invitation notifications to details with a safe users screen CTA", () => {
     expect(
       resolveNotificationAction({
         templateCode: "platform.user_invited",
@@ -339,7 +340,11 @@ describe("notification action resolver", () => {
         entityId: "inv-1",
         link: "/welcome",
       }),
-    ).toMatchObject({ type: "navigate", href: "/invitations/accept" });
+    ).toMatchObject({
+      type: "details",
+      relatedHref: "/system/users",
+      relatedActionLabelKey: "openInvitation",
+    });
   });
 
   it("keeps plan and entitlement notifications informational", () => {
@@ -686,8 +691,8 @@ describe("notifications inbox interactions", () => {
     const drawer = await screen.findByRole("dialog");
     expect(within(drawer).getByText("Review the purchase order")).toBeTruthy();
     expect(h.push).not.toHaveBeenCalled();
-    const alertText = await screen.findByText(/Could not switch to the project/);
-    expect(alertText).toBeTruthy();
+    expect(within(drawer).getByRole("alert").textContent).toMatch(/Could not switch to the project/);
+    expect(within(drawer).getByRole("button", { name: /Review approval/i })).toBeTruthy();
   });
 
   it("renders drawer content in Arabic and English", async () => {

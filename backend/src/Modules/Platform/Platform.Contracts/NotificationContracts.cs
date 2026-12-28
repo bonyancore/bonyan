@@ -37,6 +37,11 @@ public sealed record UpdateNotificationTemplateRequest(
     string Body,
     string? Status);
 
+public sealed record UpdateQuietHoursRequest(
+    TimeOnly? QuietHoursFrom,
+    TimeOnly? QuietHoursTo,
+    IReadOnlyList<string>? Categories = null);
+
 public sealed record NotificationTemplateDto(
     Guid Id,
     string Code,

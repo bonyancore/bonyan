@@ -25,6 +25,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     private static readonly Guid OtherTenant = Guid.Parse("7f222222-2222-7222-8222-222222222222");
     private static readonly Guid Actor = Guid.Parse("7f333333-3333-7333-8333-333333333333");
 
+    private static readonly DateTimeOffset BaseTime = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
     private static readonly byte[] PdfBytes = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"u8.ToArray();
 
     [PostgresFact]
@@ -32,7 +33,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var audit = new RecordingAuditLog();
         var service = Service(storage, new DelegateScanner(() => new ScanResult(ScanVerdict.Clean, "application/pdf", null)), new TestAccessChecker(), audit, clock);
@@ -63,7 +64,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var service = Service(storage, new DelegateScanner(() => new ScanResult(ScanVerdict.Infected, "application/pdf", "EICAR-Test")), new TestAccessChecker(), new RecordingAuditLog(), clock);
 
@@ -89,7 +90,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var service = Service(storage, new DelegateScanner(() => ScanResult.Unavailable), new TestAccessChecker(), new RecordingAuditLog(), clock);
 
@@ -117,7 +118,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var service = Service(storage, new DelegateScanner(() => new ScanResult(ScanVerdict.Clean, null, null)), new TestAccessChecker(), new RecordingAuditLog(), clock);
 
@@ -140,7 +141,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var access = new TestAccessChecker();
         var service = Service(storage, new DelegateScanner(() => new ScanResult(ScanVerdict.Clean, "application/pdf", null)), access, new RecordingAuditLog(), clock);
@@ -167,7 +168,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var ownerService = Service(storage, new DelegateScanner(() => new ScanResult(ScanVerdict.Clean, "application/pdf", null)), new TestAccessChecker(), new RecordingAuditLog(), clock, Tenant);
 
@@ -188,7 +189,7 @@ public sealed class PostgresFileServiceTests(PlatformPostgresFixture fixture)
     {
         if (!fixture.Enabled) return;
 
-        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var clock = new FixedClock(BaseTime);
         var storage = new InMemoryObjectStorage(clock);
         var sender = new RecordingNotificationSender();
         var manager = Guid.Parse("7f444444-4444-7444-8444-444444444444");

@@ -61,7 +61,9 @@ export function NotificationsInbox() {
 
   const [detailNotification, setDetailNotification] = useState<NotificationDto | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
-  const openLockRef = useRef<{ id: string; at: number } | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [actionPending, setActionPending] = useState(false);
+  const transitionInFlightRef = useRef(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [search, setSearch] = useState("");
@@ -127,13 +129,9 @@ export function NotificationsInbox() {
     return map;
   }, [visibleItems]);
 
-  const isOpenLocked = (id: string) => {
-    const lock = openLockRef.current;
-    return Boolean(lock && lock.id === id && Date.now() - lock.at < 800);
-  };
-
-  const openDrawerFor = (item: NotificationDto) => {
+  const openDrawerFor = (item: NotificationDto, errorMessage: string | null = null) => {
     setDetailNotification(item);
+    setDetailError(errorMessage);
     setDetailOpen(true);
   };
 
@@ -153,25 +151,31 @@ export function NotificationsInbox() {
   };
 
   const handleOpenNotification = async (item: NotificationDto) => {
-    if (isOpenLocked(item.id)) return;
-    openLockRef.current = { id: item.id, at: Date.now() };
+    if (transitionInFlightRef.current) return;
+    transitionInFlightRef.current = true;
+    setActionPending(true);
 
-    const action = resolveNotificationAction(item);
+    try {
+      const action = resolveNotificationAction(item);
 
-    // Optimistic mark-read: start it and never block navigation on the network.
-    if (!item.isRead) {
-      markRead.mutate(item.id);
-    }
-
-    if (action.type === "navigate") {
-      const opened = await navigateWithProjectContext(item, action.href);
-      if (!opened) {
-        openDrawerFor({ ...item, isRead: true });
+      // Optimistic mark-read: start it and never block navigation on the network.
+      if (!item.isRead) {
+        markRead.mutate(item.id);
       }
-      return;
-    }
 
-    openDrawerFor(item.isRead ? item : { ...item, isRead: true });
+      if (action.type === "navigate") {
+        const opened = await navigateWithProjectContext(item, action.href);
+        if (!opened) {
+          openDrawerFor({ ...item, isRead: true }, t("projectSwitchError"));
+        }
+        return;
+      }
+
+      openDrawerFor(item.isRead ? item : { ...item, isRead: true });
+    } finally {
+      transitionInFlightRef.current = false;
+      setActionPending(false);
+    }
   };
 
   const detailAction = useMemo(
@@ -208,13 +212,23 @@ export function NotificationsInbox() {
   };
 
   const handleOpenRelatedAction = async () => {
-    if (!detailNotification) return;
+    if (!detailNotification || transitionInFlightRef.current) return;
     const action = resolveNotificationAction(detailNotification);
     const href = action.type === "navigate" ? action.href : action.relatedHref;
     if (!href) return;
-    const opened = await navigateWithProjectContext(detailNotification, href);
-    if (opened) {
-      setDetailOpen(false);
+    transitionInFlightRef.current = true;
+    setActionPending(true);
+    setDetailError(null);
+    try {
+      const opened = await navigateWithProjectContext(detailNotification, href);
+      if (opened) {
+        setDetailOpen(false);
+      } else {
+        setDetailError(t("projectSwitchError"));
+      }
+    } finally {
+      transitionInFlightRef.current = false;
+      setActionPending(false);
     }
   };
 
@@ -461,8 +475,13 @@ export function NotificationsInbox() {
       <NotificationDetailDrawer
         notification={detailNotification}
         open={detailOpen}
-        onOpenChange={setDetailOpen}
+        onOpenChange={(open) => {
+          setDetailOpen(open);
+          if (!open) setDetailError(null);
+        }}
         action={detailAction}
+        actionError={detailError}
+        actionPending={actionPending}
         onOpenRelatedAction={() => void handleOpenRelatedAction()}
       />
 

@@ -28,7 +28,7 @@ public sealed class ProcurementNotificationHandlerTests
 
         await handler.HandleAsync(Envelope(
             new PurchaseOrderIssuedV1(
-                EntityId, "PO-2026-0001", 1, Project, Guid.NewGuid(), DateTimeOffset.UtcNow,
+                EntityId, "PO-2026-0001", 1, Project, Guid.NewGuid(), FixedNow,
                 new DateOnly(2026, 12, 1), null, 30, 12_500.5m, 12_500.5m, "EGP", 1m, []),
             projectId: OtherProject));
 
@@ -50,7 +50,7 @@ public sealed class ProcurementNotificationHandlerTests
         // Empty payload project falls back to the envelope project.
         await handler.HandleAsync(Envelope(
             new PurchaseOrderIssuedV1(
-                EntityId, "PO-2026-0001", 1, Guid.Empty, Guid.NewGuid(), DateTimeOffset.UtcNow,
+                EntityId, "PO-2026-0001", 1, Guid.Empty, Guid.NewGuid(), FixedNow,
                 new DateOnly(2026, 12, 1), null, 30, 10m, 10m, "EGP", 1m, []),
             projectId: Project));
         Assert.Equal(Project, gateway.Requests[1].ProjectId);
@@ -219,20 +219,22 @@ public sealed class ProcurementNotificationHandlerTests
             gateway, NullLogger<SupplierInvoiceDisputedNotificationHandler>.Instance);
 
         await issued.HandleAsync(new EventEnvelope<PurchaseOrderIssuedV1>(
-            Guid.CreateVersion7(), PurchaseOrderIssuedV1.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), PurchaseOrderIssuedV1.EventTypeName, FixedNow,
             Guid.Empty, Project, null, Guid.CreateVersion7(), null,
             new PurchaseOrderIssuedV1(
-                EntityId, "PO-1", 1, Project, Guid.NewGuid(), DateTimeOffset.UtcNow,
+                EntityId, "PO-1", 1, Project, Guid.NewGuid(), FixedNow,
                 new DateOnly(2026, 12, 1), null, 0, 1m, 1m, "EGP", 1m, [])));
         await disputed.HandleAsync(new EventEnvelope<SupplierInvoiceDisputedV1>(
-            Guid.CreateVersion7(), SupplierInvoiceDisputedV1.EventTypeName, DateTimeOffset.UtcNow,
+            Guid.CreateVersion7(), SupplierInvoiceDisputedV1.EventTypeName, FixedNow,
             Tenant, Project, null, Guid.CreateVersion7(), null, null!));
 
         Assert.Empty(gateway.Requests);
     }
 
+    private static readonly DateTimeOffset FixedNow = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
+
     private static EventEnvelope<T> Envelope<T>(T payload, Guid? projectId) => new(
-        Guid.CreateVersion7(), typeof(T).Name, DateTimeOffset.UtcNow,
+        Guid.CreateVersion7(), typeof(T).Name, FixedNow,
         Tenant, projectId, Guid.CreateVersion7(), Guid.CreateVersion7(), null, payload);
 
     private sealed class RecordingGateway : INotificationProducerGateway

@@ -118,7 +118,8 @@ public sealed class PostgresNotificationServiceTests(PlatformPostgresFixture fix
             configuration,
             tenantContext,
             new FakeNotificationRecipientResolver(),
-            new UnavailableEmailSender());
+            new UnavailableEmailSender(),
+            new InMemoryNotificationBroadcaster());
     }
 
     private static Guid NewUser() => Guid.CreateVersion7();
@@ -235,7 +236,8 @@ public sealed class PostgresNotificationServiceTests(PlatformPostgresFixture fix
             }).Build(),
             tenantContext,
             new FakeNotificationRecipientResolver(),
-            new UnavailableEmailSender());
+            new UnavailableEmailSender(),
+            new InMemoryNotificationBroadcaster());
 
         var page = await reader.InboxAsync(user, unreadOnly: false, includeArchived: false, null, null, pageSize: 2);
         Assert.Equal(2, page.Count);

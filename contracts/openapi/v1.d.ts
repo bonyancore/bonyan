@@ -499,6 +499,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/notifications/preferences/quiet-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Bulk update the current user's quiet hours across categories
+         * @description Persists quiet hours for all supplied categories and channels in one transaction.
+         */
+        put: operations["UpdateNotificationQuietHours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/notifications/templates": {
         parameters: {
             query?: never;
@@ -511,6 +531,46 @@ export interface paths {
          * @description Requires platform.notification.manage.
          */
         get: operations["ListNotificationTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/notifications/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a notification template's text and status
+         * @description Requires platform.notification.manage.
+         */
+        put: operations["UpdateNotificationTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/notifications/inbox/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SSE stream of new notification pings
+         * @description Requires platform.notification.view. Client refetches inbox on each event.
+         */
+        get: operations["StreamNotifications"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7608,6 +7668,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Mark a site request as completed */
         post: operations["CompleteSiteRequest"];
         delete?: never;
         options?: never;
@@ -8088,6 +8149,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Void a document */
         post: operations["VoidDocument"];
         delete?: never;
         options?: never;
@@ -10226,6 +10288,7 @@ export interface components {
             estimatedUnitPrice?: null | number | string;
             /** Format: uuid */
             zoneId?: null | string;
+            sourcingRoute?: null | string;
         };
         CreateReceivableDateOverrideRequest: {
             /** Format: date */
@@ -11980,6 +12043,11 @@ export interface components {
             /** Format: time */
             quietHoursTo: null | string;
         };
+        UpdateNotificationTemplateRequest: {
+            subject: null | string;
+            body: string;
+            status: null | string;
+        };
         UpdateNumberSeriesRequest: {
             format: null | string;
             /** Format: int32 */
@@ -12090,6 +12158,13 @@ export interface components {
             lines: components["schemas"]["CreatePurchaseRequestLine"][];
             priority?: null | string;
             notes?: null | string;
+        };
+        UpdateQuietHoursRequest: {
+            /** Format: time */
+            quietHoursFrom: null | string;
+            /** Format: time */
+            quietHoursTo: null | string;
+            categories?: null | string[];
         };
         UpdateReceivableFollowUpRequest: {
             status?: null | string;
@@ -12871,7 +12946,71 @@ export interface operations {
             };
         };
     };
+    UpdateNotificationQuietHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQuietHoursRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListNotificationTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateNotificationTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StreamNotifications: {
         parameters: {
             query?: never;
             header?: never;

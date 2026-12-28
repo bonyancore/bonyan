@@ -171,8 +171,11 @@ public static class PlatformInfrastructureRegistration
             Construction.Platform.Infrastructure.Notifications.PostgresNotificationRecipientResolver>();
         services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationAudienceResolver,
             Construction.Platform.Infrastructure.Notifications.PostgresNotificationAudienceResolver>();
-        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationBroadcaster,
-            Construction.Platform.Infrastructure.Notifications.InMemoryNotificationBroadcaster>();
+        services.TryAddSingleton<Construction.Platform.Infrastructure.Notifications.PostgresNotificationBackplane>();
+        services.TryAddSingleton<Construction.Platform.Core.Application.Notifications.INotificationBroadcaster>(
+            sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationBackplane>());
+        services.AddHostedService(
+            sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationBackplane>());
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.NotificationDigestService>();
         services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationSender>(
@@ -416,6 +419,9 @@ public static class PlatformInfrastructureRegistration
         services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IEventHandler<Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent>,
             Notifications.EntitlementChangedNotificationHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            IEventHandler<Files.FileScanOutcomeEvent>,
+            Files.FileScanNotificationHandler>());
 
         services.AddSingleton<IOutboxConsumerRegistry>(sp =>
         {
@@ -484,6 +490,9 @@ public static class PlatformInfrastructureRegistration
         registry.RegisterEventType(
             Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent.EventTypeName,
             typeof(Construction.Platform.Contracts.Entitlements.EntitlementChangedEvent));
+        registry.RegisterEventType(
+            Files.FileScanOutcomeEvent.EventTypeName,
+            typeof(Files.FileScanOutcomeEvent));
     }
 
     /// <summary>

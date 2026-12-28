@@ -21,11 +21,13 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   updateNotificationPreference,
+  updateQuietHours,
   type NotificationDto,
   type NotificationInboxCursor,
   type NotificationInboxPage,
   type NotificationPreferenceDto,
   type UpdateNotificationPreferenceRequest,
+  type UpdateQuietHoursRequest,
 } from "./api";
 
 export function useNotificationKeys() {
@@ -239,6 +241,19 @@ export function useUpdateNotificationPreference() {
   });
 }
 
+export function useUpdateQuietHours() {
+  const qc = useQueryClient();
+  const keys = useNotificationKeys();
+
+  return useMutation({
+    mutationFn: (body: UpdateQuietHoursRequest) => updateQuietHours(body),
+    onSuccess: (items) => {
+      qc.setQueryData<NotificationPreferenceDto[]>(keys.preferences(), items);
+      void qc.invalidateQueries({ queryKey: keys.preferences() });
+    },
+  });
+}
+
 export function useNotificationTemplates(enabled: boolean) {
   const keys = useNotificationKeys();
   return useQuery({
@@ -266,20 +281,77 @@ export function useUpdateNotificationTemplate() {
 }
 
 /**
- * Opens a server-sent events stream and refetches the inbox/unread count when the
- * server pushes a new-notification ping. Falls back to polling on failure.
+ * Opens a server-sent events stream and invalidates unread count + all active inbox variants
+ * when the server pushes a notification ping. Coalesces bursts, uses bounded exponential
+ * backoff with jitter, and falls back to periodic polling while SSE is disconnected.
  */
 export function useNotificationStream(enabled = true) {
   const qc = useQueryClient();
-  const keys = useNotificationKeys();
-  const keysRef = useRef(keys);
-  keysRef.current = keys;
+  const tenantId = useAuthStore((s) => s.user?.tenantId ?? null);
   const token = useAuthStore((s) => s.accessToken);
 
   useEffect(() => {
     if (!enabled || !token) return;
     let cancelled = false;
+    let connected = false;
+    let coalesceTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let fallbackTimer: ReturnType<typeof setInterval> | null = null;
     const controller = new AbortController();
+
+    const unreadKey = tenantQueryKey(tenantId, "notifications", "unread-count");
+    const invalidateAllNotificationLists = () => {
+      void qc.invalidateQueries({ queryKey: unreadKey });
+      void qc.invalidateQueries({
+        predicate: (q) => isInboxQueryKey(q.queryKey as readonly unknown[]),
+      });
+    };
+
+    const scheduleCoalescedRefresh = () => {
+      if (coalesceTimer !== null) return;
+      coalesceTimer = setTimeout(() => {
+        coalesceTimer = null;
+        if (!cancelled) {
+          invalidateAllNotificationLists();
+        }
+      }, 250);
+    };
+
+    const startFallbackPolling = () => {
+      if (fallbackTimer !== null) return;
+      fallbackTimer = setInterval(() => {
+        if (cancelled || connected) return;
+        if (typeof document !== "undefined" && document.hidden) return;
+        invalidateAllNotificationLists();
+      }, 30_000);
+    };
+
+    const stopFallbackPolling = () => {
+      if (fallbackTimer !== null) {
+        clearInterval(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden && !cancelled) {
+        invalidateAllNotificationLists();
+      }
+    };
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    const waitWithBackoff = (attempt: number) =>
+      new Promise<void>((resolve) => {
+        const base = Math.min(1000 * 2 ** attempt, 30_000);
+        const jitter = Math.floor(Math.random() * 500);
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          resolve();
+        }, base + jitter);
+      });
 
     const run = async () => {
       let retry = 0;
@@ -296,10 +368,13 @@ export function useNotificationStream(enabled = true) {
             },
           );
           if (!res.ok || !res.body) throw new Error("stream failed");
+          connected = true;
+          stopFallbackPolling();
+          retry = 0;
+
           const reader = res.body.getReader();
           const decoder = new TextDecoder();
           let buffer = "";
-          retry = 0;
           while (!cancelled) {
             const { done, value } = await reader.read();
             if (done) break;
@@ -309,32 +384,36 @@ export function useNotificationStream(enabled = true) {
             for (const part of parts) {
               if (part.startsWith(":")) continue;
               let event = "message";
-              let data = "";
               for (const line of part.split("\n")) {
                 if (line.startsWith("event:")) event = line.slice(6).trim();
-                else if (line.startsWith("data:")) data += line.slice(5).trim();
               }
               if (event === "notification") {
-                const k = keysRef.current;
-                void qc.invalidateQueries({ queryKey: k.unreadCount() });
-                void qc.invalidateQueries({ queryKey: k.inbox() });
+                scheduleCoalescedRefresh();
               }
             }
           }
         } catch {
           if (cancelled) return;
+        } finally {
+          connected = false;
         }
         if (cancelled) return;
+        startFallbackPolling();
         retry = Math.min(retry + 1, 6);
-        await new Promise((r) =>
-          setTimeout(r, Math.min(1000 * 2 ** retry, 30000)),
-        );
+        await waitWithBackoff(retry);
       }
     };
     void run();
+
     return () => {
       cancelled = true;
       controller.abort();
+      stopFallbackPolling();
+      if (coalesceTimer !== null) clearTimeout(coalesceTimer);
+      if (retryTimer !== null) clearTimeout(retryTimer);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
     };
-  }, [enabled, token, qc]);
+  }, [enabled, tenantId, token, qc]);
 }

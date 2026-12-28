@@ -46,14 +46,14 @@ public sealed class SseEndpointSmokeTests : IClassFixture<SseEndpointSmokeTests.
         {
             await Task.Delay(500, cts.Token);
             var broadcaster = _factory.Services.GetRequiredService<INotificationBroadcaster>();
-            broadcaster.Publish(tenantId, userId, new NotificationPing(DateTimeOffset.UtcNow));
+            broadcaster.Publish(tenantId, userId, new NotificationPing(TimeProvider.System.GetUtcNow()));
         }, cts.Token);
 
         await using var stream = await response.Content.ReadAsStreamAsync(cts.Token);
         using var reader = new StreamReader(stream, Encoding.UTF8);
         var received = false;
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (DateTime.UtcNow < deadline && !received)
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (System.Diagnostics.Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(15) && !received)
         {
             var line = await reader.ReadLineAsync(cts.Token);
             if (line is null) break;

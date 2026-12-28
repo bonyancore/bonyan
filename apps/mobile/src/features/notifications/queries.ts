@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/core/auth/session-store';
@@ -34,6 +36,30 @@ export function useNotificationUnreadCountQuery(enabled = true) {
     enabled: enabled && status === 'authenticated' && Boolean(user?.tenantId),
     staleTime: 30_000,
   });
+}
+
+/**
+ * Refreshes notifications when the mobile application returns to the foreground.
+ */
+export function useNotificationForegroundRefresh(enabled = true) {
+  const queryClient = useQueryClient();
+  const status = useAuthStore((s) => s.status);
+  const user = useAuthStore((s) => s.user);
+  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+
+  useEffect(() => {
+    if (!enabled || status !== 'authenticated' || !user?.tenantId) return;
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const wasBackground = appStateRef.current === 'background' || appStateRef.current === 'inactive';
+      appStateRef.current = nextState;
+      if (wasBackground && nextState === 'active') {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.notifications.all(user.tenantId, user.id),
+        });
+      }
+    });
+    return () => subscription.remove();
+  }, [enabled, status, user?.tenantId, user?.id, queryClient]);
 }
 
 type MarkReadContext = {

@@ -7,8 +7,9 @@ namespace Construction.Platform.Core.Application.Notifications;
 public sealed record NotificationPing(DateTimeOffset At);
 
 /// <summary>
-/// In-process broadcaster used by the SSE endpoint. Single-instance only;
-/// a multi-instance deployment needs a backplane (e.g. Redis).
+/// Cross-process broadcaster used by the notification writer (Worker/API) and the SSE endpoint (API).
+/// Production uses PostgreSQL LISTEN/NOTIFY via <c>PostgresNotificationBackplane</c>; in-memory
+/// implementations are reserved for unit/smoke tests only.
 /// </summary>
 public interface INotificationBroadcaster
 {
@@ -18,4 +19,14 @@ public interface INotificationBroadcaster
         CancellationToken cancellationToken);
 
     void Publish(Guid tenantId, Guid userId, NotificationPing ping);
+
+    Task PublishAsync(
+        Guid tenantId,
+        Guid userId,
+        NotificationPing ping,
+        CancellationToken cancellationToken = default)
+    {
+        Publish(tenantId, userId, ping);
+        return Task.CompletedTask;
+    }
 }

@@ -214,6 +214,98 @@ public static partial class NotificationRules
         }
     }
 
+    public const int MaxTemplateSubjectLength = 200;
+    public const int MaxTemplateBodyLength = 4000;
+
+    /// <summary>
+    /// Extracts valid <c>{{param}}</c> placeholder names from a template fragment.
+    /// </summary>
+    public static IReadOnlyList<string> ExtractPlaceholders(string template)
+    {
+        if (string.IsNullOrEmpty(template))
+        {
+            return [];
+        }
+
+        return PlaceholderPattern()
+            .Matches(template)
+            .Select(m => m.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Validates template subject/body lengths, balanced <c>{{param}}</c> syntax, and (when provided)
+    /// that every placeholder belongs to the template's allowed parameter set.
+    /// </summary>
+    public static Result ValidateTemplateContent(
+        string? subject,
+        string body,
+        IReadOnlyCollection<string>? allowedPlaceholders = null)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return Result.Failure(Error.Validation(
+                "platform.notification_template_invalid",
+                "Template body is required."));
+        }
+
+        if (subject is not null && subject.Length > MaxTemplateSubjectLength)
+        {
+            return Result.Failure(Error.Validation(
+                "platform.notification_template_invalid",
+                $"Template subject must not exceed {MaxTemplateSubjectLength} characters."));
+        }
+
+        if (body.Length > MaxTemplateBodyLength)
+        {
+            return Result.Failure(Error.Validation(
+                "platform.notification_template_invalid",
+                $"Template body must not exceed {MaxTemplateBodyLength} characters."));
+        }
+
+        var combined = $"{subject ?? string.Empty}\n{body}";
+        var stripped = PlaceholderPattern().Replace(combined, string.Empty);
+        if (stripped.Contains("{{", StringComparison.Ordinal) ||
+            stripped.Contains("}}", StringComparison.Ordinal))
+        {
+            return Result.Failure(Error.Validation(
+                "platform.notification_template_invalid",
+                "Template contains malformed placeholders."));
+        }
+
+        if (allowedPlaceholders is not null)
+        {
+            var allowed = new HashSet<string>(allowedPlaceholders, StringComparer.Ordinal);
+            var unknown = ExtractPlaceholders(combined)
+                .Where(name => !allowed.Contains(name))
+                .ToArray();
+            if (unknown.Length > 0)
+            {
+                return Result.Failure(Error.Validation(
+                    "platform.notification_template_invalid",
+                    $"Template contains unknown placeholders: {string.Join(", ", unknown)}."));
+            }
+        }
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Validates allowed template lifecycle transitions:
+    /// draft -> draft | active | retired;
+    /// active -> active | draft | retired;
+    /// retired -> retired | draft (cannot reactivate a retired version directly without draft review).
+    /// </summary>
+    public static bool IsValidTemplateTransition(string currentStatus, string nextStatus) =>
+        (currentStatus, nextStatus) switch
+        {
+            ("draft", "draft" or "active" or "retired") => true,
+            ("active", "active" or "draft" or "retired") => true,
+            ("retired", "retired" or "draft") => true,
+            _ => false
+        };
+
     [GeneratedRegex(@"\{\{([A-Za-z0-9_]+)\}\}", RegexOptions.CultureInvariant)]
     private static partial Regex PlaceholderPattern();
 }

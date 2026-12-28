@@ -176,6 +176,31 @@ public static class NotificationEndpoints
             .WithSummary("Update the current user's preference for one category and channel")
             .WithDescription("Mandatory approval and security channels cannot be disabled server-side.");
 
+        group.MapPut("/preferences/quiet-hours", async (
+                HttpContext httpContext,
+                INotificationReader reader,
+                ITenantSetter tenantSetter,
+                UpdateQuietHoursRequest request,
+                CancellationToken cancellationToken) =>
+            {
+                if (!TryGetActor(httpContext.User, out var tenantId, out var userId))
+                {
+                    return Results.Forbid();
+                }
+
+                using var scope = tenantSetter.BeginScope(new TenantId(tenantId));
+                var result = await reader.UpdateQuietHoursAsync(userId, request, cancellationToken);
+                return result.IsSuccess
+                    ? Results.Ok(new { items = result.Value })
+                    : PlatformApiResults.FromError(result.Error);
+            })
+            .RequireAuthorization(ViewPermission)
+            .WithMetadata(new Construction.Web.Idempotency.IdempotencyMetadata(
+                Construction.Web.Idempotency.IdempotencyMode.Disabled))
+            .WithName("UpdateNotificationQuietHours")
+            .WithSummary("Bulk update the current user's quiet hours across categories")
+            .WithDescription("Persists quiet hours for all supplied categories and channels in one transaction.");
+
         group.MapGet("/templates", async (
                 HttpContext httpContext,
                 INotificationReader reader,
@@ -236,7 +261,6 @@ public static class NotificationEndpoints
 
                 httpContext.Response.Headers.ContentType = "text/event-stream";
                 httpContext.Response.Headers.CacheControl = "no-cache, no-transform";
-                httpContext.Response.Headers.Connection = "keep-alive";
                 httpContext.Response.Headers["X-Accel-Buffering"] = "no";
 
                 using var scope = tenantSetter.BeginScope(new TenantId(tenantId));

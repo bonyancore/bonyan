@@ -38,6 +38,7 @@ import {
 import {
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
+  useNotificationForegroundRefresh,
   useNotificationInboxQuery,
 } from '@/features/notifications/queries';
 
@@ -46,6 +47,7 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const isOnline = useOnlineStatus();
+  useNotificationForegroundRefresh(isOnline);
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const selectProject = useFieldContextStore((s) => s.selectProject);

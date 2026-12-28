@@ -170,6 +170,8 @@ export interface NotificationDetailDrawerProps {
   onOpenChange: (open: boolean) => void;
   action: NotificationActionResolution;
   onOpenRelatedAction: () => void;
+  actionError?: string | null;
+  actionPending?: boolean;
 }
 
 export function NotificationDetailDrawer({
@@ -178,11 +180,13 @@ export function NotificationDetailDrawer({
   onOpenChange,
   action,
   onOpenRelatedAction,
+  actionError,
+  actionPending = false,
 }: NotificationDetailDrawerProps) {
   const t = useTranslations("notifications");
-  const relatedHref = action.type === "details" ? action.relatedHref : undefined;
+  const relatedHref = action.type === "navigate" ? action.href : action.relatedHref;
   const relatedLabelKey =
-    action.type === "details" ? action.relatedActionLabelKey : undefined;
+    action.type === "navigate" ? action.actionLabelKey : action.relatedActionLabelKey;
 
   return (
     <Drawer
@@ -198,7 +202,7 @@ export function NotificationDetailDrawer({
             {t("closeDetails")}
           </Button>
           {relatedHref && relatedLabelKey ? (
-            <Button size="sm" onClick={onOpenRelatedAction}>
+            <Button size="sm" onClick={onOpenRelatedAction} disabled={actionPending}>
               {t(relatedLabelKey as never)}
             </Button>
           ) : null}
@@ -206,7 +210,17 @@ export function NotificationDetailDrawer({
       }
     >
       {notification ? (
-        <NotificationDetailContent notification={notification} action={action} />
+        <div className="space-y-4">
+          {actionError ? (
+            <div
+              role="alert"
+              className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger"
+            >
+              {actionError}
+            </div>
+          ) : null}
+          <NotificationDetailContent notification={notification} action={action} />
+        </div>
       ) : null}
     </Drawer>
   );

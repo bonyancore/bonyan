@@ -202,7 +202,11 @@ function resolveEntityRoute(
   }
 
   if (entityType === "user_invitation") {
-    return navigate("/invitations/accept", labelOverride ?? "openInvitation", "user_invitation");
+    return {
+      type: "details",
+      relatedHref: "/system/users",
+      relatedActionLabelKey: labelOverride ?? "openInvitation",
+    };
   }
 
   const related = ENTITY_RELATED_SCREENS[entityType];
@@ -228,7 +232,11 @@ function resolveByTemplate(source: NotificationActionSource): NotificationAction
     case "approval.rejected":
       return resolveEntityRoute(source, "viewApproval");
     case "platform.user_invited":
-      return navigate("/invitations/accept", "openInvitation", "user_invitation");
+      return {
+        type: "details",
+        relatedHref: "/system/users",
+        relatedActionLabelKey: "openInvitation",
+      };
     case "PLT.SECURITY.SENSITIVE_GRANT": {
       const route = resolveEntityRoute(source);
       if (route) {
@@ -299,7 +307,11 @@ export function resolveNotificationAction(
 
   const safeLink = getSafeNotificationLink(source.link);
   if (safeLink === "/welcome") {
-    return navigate("/invitations/accept", "openInvitation", "user_invitation");
+    return {
+      type: "details",
+      relatedHref: "/system/users",
+      relatedActionLabelKey: "openInvitation",
+    };
   }
   if (safeLink === "/settings/subscription") {
     // No subscription settings screen exists in this application; do not navigate to a 404.

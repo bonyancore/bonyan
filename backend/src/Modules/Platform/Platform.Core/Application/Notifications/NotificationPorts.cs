@@ -103,6 +103,13 @@ public interface INotificationAudienceResolver
         Guid tenantId,
         string permissionCode,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Guid>> ResolveUsersWithPermissionAsync(
+        Guid tenantId,
+        string permissionCode,
+        Guid? projectId,
+        CancellationToken cancellationToken = default) =>
+        ResolveUsersWithPermissionAsync(tenantId, permissionCode, cancellationToken);
 }
 
 public interface INotificationDispatcher
@@ -139,6 +146,11 @@ public interface INotificationReader
     Task<Construction.Kernel.Result<Construction.Platform.Contracts.NotificationPreferenceDto>> UpsertPreferenceAsync(
         Guid userId,
         Construction.Platform.Contracts.UpdateNotificationPreferenceRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<Construction.Kernel.Result<IReadOnlyList<Construction.Platform.Contracts.NotificationPreferenceDto>>> UpdateQuietHoursAsync(
+        Guid userId,
+        Construction.Platform.Contracts.UpdateQuietHoursRequest request,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Construction.Platform.Contracts.NotificationTemplateDto>> ListTemplatesAsync(

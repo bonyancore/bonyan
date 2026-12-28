@@ -61,7 +61,8 @@ public sealed class NotificationDigestPostgresTests(PlatformPostgresFixture fixt
         tenantContext.SetTenant(TenantId.From(Tenant));
         var sender = new PostgresNotificationService(
             configuration, tenantContext,
-            new FakeNotificationRecipientResolver(), new UnavailableEmailSender());
+            new FakeNotificationRecipientResolver(), new UnavailableEmailSender(),
+            new InMemoryNotificationBroadcaster());
 
         return new NotificationDigestService(configuration, sender, tenantContext);
     }

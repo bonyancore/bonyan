@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -72,6 +73,8 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
   const setProjectPermissions = useAuthStore((s) => s.setProjectPermissions);
 
   const [selectedId, setSelectedId] = useState<string | null>(() => readStoredProjectId());
+  const permRequestSeqRef = useRef(0);
+  const loadedPermProjectRef = useRef<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: tenantQueryKey(tenantId, "projects", "active-list"),
@@ -120,37 +123,41 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
       if (!projects.some((p) => p.id === id)) {
         return false;
       }
-      const previousId = activeProject?.id ?? null;
-      setSelectedId(id);
-      writeStoredProjectId(id);
+      const seq = ++permRequestSeqRef.current;
       try {
         const perms = await fetchMyPermissions(id);
+        if (seq !== permRequestSeqRef.current) {
+          // A newer project switch superseded this request.
+          return false;
+        }
+        loadedPermProjectRef.current = id;
         setProjectPermissions(perms);
+        setSelectedId(id);
+        writeStoredProjectId(id);
         return true;
       } catch {
-        setSelectedId(previousId);
-        writeStoredProjectId(previousId);
         return false;
       }
     },
-    [projects, activeProject?.id, setProjectPermissions],
+    [projects, setProjectPermissions],
   );
 
   useEffect(() => {
     if (status !== "authenticated" || !activeProjectId) {
       return;
     }
-    let cancelled = false;
+    if (loadedPermProjectRef.current === activeProjectId) {
+      return;
+    }
+    const seq = ++permRequestSeqRef.current;
     fetchMyPermissions(activeProjectId)
       .then((perms) => {
-        if (!cancelled) {
+        if (seq === permRequestSeqRef.current) {
+          loadedPermProjectRef.current = activeProjectId;
           setProjectPermissions(perms);
         }
       })
       .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
   }, [status, activeProjectId, setProjectPermissions]);
 
   const value = useMemo<ActiveProjectContextValue>(

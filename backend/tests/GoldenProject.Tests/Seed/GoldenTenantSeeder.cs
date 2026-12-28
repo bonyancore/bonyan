@@ -60,7 +60,7 @@ public sealed class GoldenTenantSeeder(WebApplicationFactory<Program> factory)
         await InTenantAsync(tenantId, async sp =>
         {
             var db = sp.GetRequiredService<PlatformDbContext>();
-            var now = DateTimeOffset.UtcNow;
+            var now = sp.GetRequiredService<Construction.Kernel.IClock>().UtcNow;
             foreach (var roleCode in GoldenProjectMemberRoles)
             {
                 if (!users.TryGetValue(roleCode, out var userId)) continue;
@@ -93,7 +93,7 @@ public sealed class GoldenTenantSeeder(WebApplicationFactory<Program> factory)
         var tenantId = Guid.NewGuid();
         var tenant = TenantId.From(tenantId);
         var users = new Dictionary<string, Guid>(StringComparer.Ordinal);
-        var now = DateTimeOffset.UtcNow;
+        var now = TimeProvider.System.GetUtcNow();
 
         await InTenantAsync(tenantId, async sp =>
         {
