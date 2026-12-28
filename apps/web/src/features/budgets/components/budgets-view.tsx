@@ -56,7 +56,17 @@ export function BudgetsView() {
   const searchParams = useSearchParams();
   const budgetIdParam = searchParams?.get("budgetId")?.trim() ?? "";
   const isValidBudgetParam = UUID_PATTERN.test(budgetIdParam);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectionState, setSelectionState] = useState<{
+    id: string | null;
+    forProject: string | null;
+    forParam: string;
+  }>({ id: null, forProject: activeProjectId, forParam: budgetIdParam });
+  const selectedId =
+    selectionState.forProject === activeProjectId && selectionState.forParam === budgetIdParam
+      ? selectionState.id
+      : null;
+  const setSelectedId = (id: string | null) =>
+    setSelectionState({ id, forProject: activeProjectId, forParam: budgetIdParam });
   const [costCodeFilter, setCostCodeFilter] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [reviseOpen, setReviseOpen] = useState(false);

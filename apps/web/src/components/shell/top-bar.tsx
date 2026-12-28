@@ -4,6 +4,7 @@ import { ChevronDown, LogOut, User } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useToast } from "@/components/ui/toast";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { useActiveProject } from "@/features/projects/active-project";
@@ -20,8 +21,10 @@ const value = "text-sm font-semibold";
 
 export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
   const t = useTranslations("topbar");
+  const tNotifications = useTranslations("notifications");
   const locale = useLocale() as Locale;
-  const { projects, activeProject, setActiveProjectId } = useActiveProject();
+  const { push } = useToast();
+  const { projects, activeProject, activateProject, isSwitching } = useActiveProject();
   const { user, logout } = useAuth();
   const displayName = getUserDisplayName(user, locale);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -63,10 +66,19 @@ export function TopBar({ dateSlot }: { dateSlot?: ReactNode }) {
             <select
               aria-label={t("selectProject")}
               value={activeProject?.id ?? ""}
-              onChange={(e) => setActiveProjectId(e.target.value)}
+              disabled={isSwitching}
+              aria-busy={isSwitching}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                void activateProject(nextId).then((ok) => {
+                  if (!ok) {
+                    push(tNotifications("projectSwitchError"), "danger");
+                  }
+                });
+              }}
               className={cn(
                 value,
-                "max-w-full cursor-pointer appearance-none truncate bg-transparent pe-5 outline-none",
+                "max-w-full cursor-pointer appearance-none truncate bg-transparent pe-5 outline-none disabled:cursor-wait disabled:opacity-60",
               )}
             >
               {projects.map((p) => (

@@ -465,6 +465,7 @@ export const ar: Widen<Resources> = {
     categoryLabel: 'الفئة',
     priorityLabel: 'الأولوية',
     sourceLabel: 'المصدر',
+    projectLabel: 'المشروع',
     createdAtLabel: 'وقت الاستلام',
     statusLabel: 'الحالة',
     readState: 'مقروء',

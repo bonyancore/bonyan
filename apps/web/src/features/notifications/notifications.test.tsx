@@ -42,6 +42,7 @@ vi.mock("@/features/projects/active-project", () => ({
     setActiveProjectId: vi.fn(),
     activateProject: h.activateProject,
     isLoading: false,
+    isSwitching: false,
   }),
 }));
 

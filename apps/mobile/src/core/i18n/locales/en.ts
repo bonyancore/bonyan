@@ -461,6 +461,7 @@ export const en = {
     categoryLabel: 'Category',
     priorityLabel: 'Priority',
     sourceLabel: 'Source',
+    projectLabel: 'Project',
     createdAtLabel: 'Received',
     statusLabel: 'Status',
     readState: 'Read',

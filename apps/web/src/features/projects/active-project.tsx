@@ -54,6 +54,7 @@ interface ActiveProjectContextValue {
    */
   activateProject: (id: string) => Promise<boolean>;
   isLoading: boolean;
+  isSwitching: boolean;
 }
 
 const ActiveProjectContext = createContext<ActiveProjectContextValue>({
@@ -63,6 +64,7 @@ const ActiveProjectContext = createContext<ActiveProjectContextValue>({
   setActiveProjectId: () => undefined,
   activateProject: async () => false,
   isLoading: false,
+  isSwitching: false,
 });
 
 export function ActiveProjectProvider({ children }: { children: ReactNode }) {
@@ -73,6 +75,7 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
   const setProjectPermissions = useAuthStore((s) => s.setProjectPermissions);
 
   const [selectedId, setSelectedId] = useState<string | null>(() => readStoredProjectId());
+  const [isSwitching, setIsSwitching] = useState(false);
   const permRequestSeqRef = useRef(0);
   const loadedPermProjectRef = useRef<string | null>(null);
 
@@ -123,7 +126,11 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
       if (!projects.some((p) => p.id === id)) {
         return false;
       }
+      if (id === activeProject?.id && loadedPermProjectRef.current === id) {
+        return true;
+      }
       const seq = ++permRequestSeqRef.current;
+      setIsSwitching(true);
       try {
         const perms = await fetchMyPermissions(id);
         if (seq !== permRequestSeqRef.current) {
@@ -137,9 +144,13 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
         return true;
       } catch {
         return false;
+      } finally {
+        if (seq === permRequestSeqRef.current) {
+          setIsSwitching(false);
+        }
       }
     },
-    [projects, setProjectPermissions],
+    [projects, activeProject?.id, setProjectPermissions],
   );
 
   useEffect(() => {
@@ -168,8 +179,9 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
       setActiveProjectId,
       activateProject,
       isLoading,
+      isSwitching,
     }),
-    [projects, activeProject, activeProjectId, setActiveProjectId, activateProject, isLoading],
+    [projects, activeProject, activeProjectId, setActiveProjectId, activateProject, isLoading, isSwitching],
   );
 
   return (

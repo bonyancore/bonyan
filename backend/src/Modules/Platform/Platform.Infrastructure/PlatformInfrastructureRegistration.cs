@@ -176,7 +176,16 @@ public static class PlatformInfrastructureRegistration
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationBackplane>());
         services.AddHostedService(
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationBackplane>());
-        services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>();
+        services.AddScoped<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>(sp =>
+            new Construction.Platform.Infrastructure.Notifications.PostgresNotificationService(
+                sp.GetRequiredService<IConfiguration>(),
+                sp.GetRequiredService<ITenantContext>(),
+                sp.GetRequiredService<Construction.Platform.Core.Application.Notifications.INotificationRecipientResolver>(),
+                sp.GetRequiredService<Construction.Platform.Core.Application.Notifications.IEmailSender>(),
+                sp.GetRequiredService<Construction.Platform.Core.Application.Notifications.INotificationBroadcaster>(),
+                clock: null,
+                auditLog: sp.GetRequiredService<Construction.Platform.Core.Application.Audit.IAuditLog>(),
+                userContext: sp.GetRequiredService<IUserContext>()));
         services.AddScoped<Construction.Platform.Infrastructure.Notifications.NotificationDigestService>();
         services.AddScoped<Construction.Platform.Core.Application.Notifications.INotificationSender>(
             sp => sp.GetRequiredService<Construction.Platform.Infrastructure.Notifications.PostgresNotificationService>());

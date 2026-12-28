@@ -189,4 +189,47 @@ public sealed class NotificationReliabilityTests
     {
         Assert.Equal(expected, NotificationRules.IsValidTemplateTransition(from, to));
     }
+
+    [Fact]
+    public void TemplateParameterRegistry_CoversProducerContractsAndRejectsUnknown()
+    {
+        Assert.True(NotificationTemplateParameterRegistry.TryGetAllowedParameters("file.available", out var fileAvail));
+        Assert.Contains("fileName", fileAvail);
+
+        Assert.True(NotificationTemplateParameterRegistry.TryGetAllowedParameters("file.quarantined", out var fileQuar));
+        Assert.Contains("fileName", fileQuar);
+        Assert.Contains("reason", fileQuar);
+
+        Assert.False(NotificationTemplateParameterRegistry.TryGetAllowedParameters("does.not.exist", out _));
+        Assert.True(NotificationTemplateParameterRegistry.RegisteredCodes.Count >= 40);
+    }
+
+    [Fact]
+    public async Task BackplaneLifecycle_StopAndDisposeAreIdempotentAndNeverThrowObjectDisposed()
+    {
+        var backplane = new PostgresNotificationBackplane(
+            "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1",
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<PostgresNotificationBackplane>.Instance,
+            enableListener: true);
+
+        await backplane.StartAsync(CancellationToken.None);
+        await backplane.StopAsync(CancellationToken.None);
+        await backplane.StopAsync(CancellationToken.None);
+        await backplane.DisposeAsync();
+        await backplane.StopAsync(CancellationToken.None);
+        await backplane.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task BackplaneLifecycle_DisposeBeforeStop_IsSafe()
+    {
+        var backplane = new PostgresNotificationBackplane(
+            "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1",
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<PostgresNotificationBackplane>.Instance,
+            enableListener: true);
+
+        await backplane.StartAsync(CancellationToken.None);
+        await backplane.DisposeAsync();
+        await backplane.StopAsync(CancellationToken.None);
+    }
 }

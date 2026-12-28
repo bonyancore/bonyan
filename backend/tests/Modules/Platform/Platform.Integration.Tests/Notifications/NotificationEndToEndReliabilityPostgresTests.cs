@@ -82,14 +82,17 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
             }
         });
 
-        // Allow both dedicated LISTEN connections to establish.
-        var deadline = System.Diagnostics.Stopwatch.GetTimestamp();
+        // Wait deterministically for both dedicated PostgreSQL LISTEN connections.
+        await Task.WhenAll(
+            apiA.WaitUntilListeningAsync(cts.Token),
+            apiB.WaitUntilListeningAsync(cts.Token));
+
+        var spinDeadline = System.Diagnostics.Stopwatch.GetTimestamp();
         while ((apiA.ActiveSubscriberCount == 0 || apiB.ActiveSubscriberCount == 0) &&
-               System.Diagnostics.Stopwatch.GetElapsedTime(deadline) < TimeSpan.FromSeconds(5))
+               System.Diagnostics.Stopwatch.GetElapsedTime(spinDeadline) < TimeSpan.FromSeconds(5))
         {
-            await Task.Delay(25, cts.Token);
+            await Task.Delay(10, cts.Token);
         }
-        await Task.Delay(250, cts.Token);
 
         await workerPublisher.PublishAsync(tenantId, userId, new NotificationPing(FixedNow), cts.Token);
 
@@ -184,7 +187,7 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
     {
         var tenantId = Guid.CreateVersion7();
         var originalId = Guid.CreateVersion7();
-        var code = "test.versioned." + Guid.NewGuid().ToString("N")[..6];
+        const string code = "file.available";
 
         await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
         {
@@ -194,7 +197,7 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
                 INSERT INTO platform.notification_templates
                     (id, tenant_id, code, locale, channel, version, status, subject, body, category, is_mandatory, created_at)
                 VALUES
-                    (@id, @tenantId, @code, 'en', 'in_app', 1, 'active', 'Hello {{name}}', 'Body {{name}}', 'system', false, now());
+                    (@id, @tenantId, @code, 'en', 'in_app', 1, 'active', 'Ready {{fileName}}', 'File {{fileName}} is ready', 'file', false, now());
                 """;
             insert.Parameters.AddWithValue("id", originalId);
             insert.Parameters.AddWithValue("tenantId", tenantId);
@@ -216,13 +219,13 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
         // Unknown placeholder rejected
         var badPlaceholder = await svc.UpdateTemplateAsync(
             originalId,
-            new UpdateNotificationTemplateRequest("Hello {{unknown}}", "Body {{name}}", "active"));
+            new UpdateNotificationTemplateRequest("Hello {{unknown}}", "Body {{fileName}}", "active"));
         Assert.True(badPlaceholder.IsFailure);
 
         // Valid edit creates v2 and retires v1
         var v2 = await svc.UpdateTemplateAsync(
             originalId,
-            new UpdateNotificationTemplateRequest("Updated {{name}}", "New body {{name}}", "active"));
+            new UpdateNotificationTemplateRequest("Updated {{fileName}}", "New body {{fileName}}", "active"));
         Assert.True(v2.IsSuccess);
         Assert.Equal(2, v2.Value.Version);
         Assert.Equal("active", v2.Value.Status);
@@ -231,9 +234,29 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
         // Original v1 is preserved and retired; cannot jump retired -> active directly
         var invalidTransition = await svc.UpdateTemplateAsync(
             originalId,
-            new UpdateNotificationTemplateRequest("Hello {{name}}", "Body {{name}}", "active"));
+            new UpdateNotificationTemplateRequest("Ready {{fileName}}", "Body {{fileName}}", "active"));
         Assert.True(invalidTransition.IsFailure);
         Assert.Equal("platform.notification_template_invalid_transition", invalidTransition.Error.Code);
+
+        // Retiring v2 leaves zero active versions for this tenant/code/locale/channel scope
+        var retired = await svc.UpdateTemplateAsync(
+            v2.Value.Id,
+            new UpdateNotificationTemplateRequest("Updated {{fileName}}", "New body {{fileName}}", "retired"));
+        Assert.True(retired.IsSuccess);
+        Assert.Equal("retired", retired.Value.Status);
+
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var activeCount = conn.CreateCommand();
+            activeCount.CommandText = """
+                SELECT COUNT(*) FROM platform.notification_templates
+                WHERE tenant_id = @tenantId AND code = @code AND locale = 'en' AND channel = 'in_app' AND status = 'active';
+                """;
+            activeCount.Parameters.AddWithValue("tenantId", tenantId);
+            activeCount.Parameters.AddWithValue("code", code);
+            Assert.Equal(0L, Convert.ToInt64(await activeCount.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
+        }
 
         await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
         {

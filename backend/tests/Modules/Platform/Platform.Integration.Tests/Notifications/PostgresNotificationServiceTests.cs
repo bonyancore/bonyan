@@ -35,7 +35,7 @@ public sealed class PostgresNotificationServiceTests(PlatformPostgresFixture fix
         var (status, nextAttempt) = await EmailDeliveryAsync(user);
         Assert.Equal("queued", status);
         Assert.NotNull(nextAttempt);
-        Assert.True(nextAttempt!.Value > DateTimeOffset.UtcNow.AddHours(1),
+        Assert.True(nextAttempt!.Value > TimeProvider.System.GetUtcNow().AddHours(1),
             $"Expected the email to wait for the quiet window, got {nextAttempt:O}.");
     }
 
@@ -52,7 +52,7 @@ public sealed class PostgresNotificationServiceTests(PlatformPostgresFixture fix
 
         var (status, nextAttempt) = await EmailDeliveryAsync(user);
         Assert.Equal("queued", status);
-        Assert.True(nextAttempt is null || nextAttempt.Value <= DateTimeOffset.UtcNow.AddMinutes(1),
+        Assert.True(nextAttempt is null || nextAttempt.Value <= TimeProvider.System.GetUtcNow().AddMinutes(1),
             $"Expected high priority to skip quiet hours, got {nextAttempt:O}.");
     }
 

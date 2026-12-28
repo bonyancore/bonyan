@@ -603,11 +603,11 @@ public sealed class PostgresNotificationService :
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        if (categories.Length == 0)
+        if (categories.Length == 0 || categories.Any(c => !NotificationRules.IsKnownCategory(c)))
         {
             return Result.Failure<IReadOnlyList<NotificationPreferenceDto>>(Error.Validation(
                 "platform.notification_preference_invalid",
-                "At least one category must be supplied."));
+                "All categories must be supported notification categories."));
         }
 
         var tenantId = CurrentTenant();
@@ -769,8 +769,14 @@ public sealed class PostgresNotificationService :
                 "platform.notification_template_not_found", "The notification template was not found."));
         }
 
-        var allowedPlaceholders = NotificationRules.ExtractPlaceholders(
-            $"{existing.Subject ?? string.Empty}\n{existing.Body}");
+        if (!NotificationTemplateParameterRegistry.TryGetAllowedParameters(existing.Code, out var allowedPlaceholders))
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Failure<NotificationTemplateDto>(Error.Validation(
+                "platform.notification_template_unregistered",
+                $"No parameter contract is registered for template '{existing.Code}'."));
+        }
+
         var validation = NotificationRules.ValidateTemplateContent(
             request.Subject,
             request.Body,
@@ -810,7 +816,9 @@ public sealed class PostgresNotificationService :
 
         var nextVersion = Math.Max(existing.Version, maxVersion) + 1;
 
-        if (string.Equals(nextStatus, "active", StringComparison.Ordinal))
+        if (string.Equals(nextStatus, "active", StringComparison.Ordinal) ||
+            (string.Equals(existing.Status, "active", StringComparison.Ordinal) &&
+             string.Equals(nextStatus, "retired", StringComparison.Ordinal)))
         {
             await using var retire = Command(connection, transaction, """
                 UPDATE platform.notification_templates

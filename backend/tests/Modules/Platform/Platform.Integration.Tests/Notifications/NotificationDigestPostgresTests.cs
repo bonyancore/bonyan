@@ -125,7 +125,7 @@ public sealed class NotificationDigestPostgresTests(PlatformPostgresFixture fixt
         command.Parameters.AddWithValue("templateCode", templateCode);
         command.Parameters.AddWithValue("category", category);
         command.Parameters.AddWithValue("priority", priority);
-        command.Parameters.AddWithValue("readAt", isRead ? DateTimeOffset.UtcNow : DBNull.Value);
+        command.Parameters.AddWithValue("readAt", isRead ? TimeProvider.System.GetUtcNow() : DBNull.Value);
         await command.ExecuteNonQueryAsync();
     }
 

@@ -43,7 +43,7 @@ import {
 } from '@/features/notifications/queries';
 
 export default function NotificationsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const isOnline = useOnlineStatus();
@@ -65,6 +65,14 @@ export default function NotificationsScreen() {
   const hasUnread = items.some((n) => !n.isRead);
 
   const detailAction = resolveMobileNotificationAction(detailNotification);
+  const detailProject = detailNotification?.projectId
+    ? projects.find((p) => p.id === detailNotification.projectId) ?? null
+    : null;
+  const detailProjectName = detailProject
+    ? (i18n.language === 'ar'
+        ? detailProject.nameAr || detailProject.nameEn || detailProject.code
+        : detailProject.nameEn || detailProject.nameAr || detailProject.code) || null
+    : null;
 
   /**
    * Switch to the notification's project (only when the user can access it) and wait for the
@@ -231,6 +239,7 @@ export default function NotificationsScreen() {
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}
         action={detailAction}
+        projectName={detailProjectName}
         onOpenRelatedAction={() => {
           void handleOpenRelatedAction();
         }}

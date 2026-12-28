@@ -20,6 +20,7 @@ export type NotificationDetailSheetProps = {
   onClose: () => void;
   action: MobileNotificationActionResolution;
   onOpenRelatedAction: () => void;
+  projectName?: string | null;
 };
 
 export function NotificationDetailSheet({
@@ -28,6 +29,7 @@ export function NotificationDetailSheet({
   onClose,
   action,
   onOpenRelatedAction,
+  projectName,
 }: NotificationDetailSheetProps) {
   const { t, i18n } = useTranslation();
 
@@ -72,6 +74,17 @@ export function NotificationDetailSheet({
               size="compact"
             />
           </View>
+
+          {projectName ? (
+            <View className="flex-row items-center justify-between gap-3">
+              <Text variant="caption" tone="muted">
+                {t('notifications.projectLabel')}
+              </Text>
+              <Text variant="footnote" tone="default">
+                {projectName}
+              </Text>
+            </View>
+          ) : null}
 
           {notification.moduleCode ? (
             <View className="flex-row items-center justify-between gap-3">

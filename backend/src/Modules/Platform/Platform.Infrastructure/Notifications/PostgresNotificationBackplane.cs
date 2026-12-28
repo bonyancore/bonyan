@@ -28,10 +28,14 @@ public sealed class PostgresNotificationBackplane : INotificationBroadcaster, IH
     private readonly InMemoryNotificationBroadcaster _localHub = new();
     private readonly ILogger<PostgresNotificationBackplane> _logger;
     private readonly CancellationTokenSource _shutdownCts = new();
+    private readonly Lock _lifecycleGate = new();
+    private readonly TaskCompletionSource _listeningReady =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TimeProvider _clock;
     private readonly bool _enableListener;
     private Task? _listenerTask;
-    private int _disposed;
+    private bool _stopped;
+    private bool _disposed;
 
     public PostgresNotificationBackplane(
         IConfiguration configuration,
@@ -65,29 +69,71 @@ public sealed class PostgresNotificationBackplane : INotificationBroadcaster, IH
 
     public int ActiveSubscriberCount => _localHub.ActiveSubscriberCount;
 
+    /// <summary>
+    /// Completes once the dedicated PostgreSQL LISTEN connection has registered on
+    /// <see cref="ChannelName"/>. Used by tests for deterministic readiness without arbitrary delays.
+    /// </summary>
+    public Task WaitUntilListeningAsync(CancellationToken cancellationToken = default) =>
+        _listeningReady.Task.WaitAsync(cancellationToken);
+
     public Task StartAsync(CancellationToken cancellationToken)
     {
         if (!_enableListener)
         {
+            _listeningReady.TrySetResult();
             return Task.CompletedTask;
         }
 
-        _listenerTask ??= Task.Run(() => ListenLoopAsync(_shutdownCts.Token), CancellationToken.None);
+        lock (_lifecycleGate)
+        {
+            if (_stopped || _disposed || _listenerTask is not null)
+            {
+                return Task.CompletedTask;
+            }
+
+            var token = _shutdownCts.Token;
+            _listenerTask = Task.Run(() => ListenLoopAsync(token), CancellationToken.None);
+        }
+
         return Task.CompletedTask;
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        await _shutdownCts.CancelAsync().ConfigureAwait(false);
-        if (_listenerTask is not null)
+        Task? listener;
+        var shouldCancel = false;
+        lock (_lifecycleGate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (!_stopped)
+            {
+                _stopped = true;
+                shouldCancel = true;
+            }
+
+            listener = _listenerTask;
+        }
+
+        if (shouldCancel)
+        {
+            await _shutdownCts.CancelAsync().ConfigureAwait(false);
+        }
+
+        _listeningReady.TrySetCanceled(CancellationToken.None);
+
+        if (listener is not null)
         {
             try
             {
-                await _listenerTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+                await listener.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                // Expected during shutdown.
+                // Expected during shutdown or caller timeout.
             }
         }
     }
@@ -105,11 +151,23 @@ public sealed class PostgresNotificationBackplane : INotificationBroadcaster, IH
     public void Publish(Guid tenantId, Guid userId, NotificationPing ping)
     {
         _localHub.Publish(tenantId, userId, ping);
+
+        CancellationToken token;
+        lock (_lifecycleGate)
+        {
+            if (_stopped || _disposed)
+            {
+                return;
+            }
+
+            token = _shutdownCts.Token;
+        }
+
         _ = Task.Run(async () =>
         {
             try
             {
-                await NotifyPostgresAsync(tenantId, userId, ping, _shutdownCts.Token).ConfigureAwait(false);
+                await NotifyPostgresAsync(tenantId, userId, ping, token).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -178,11 +236,12 @@ public sealed class PostgresNotificationBackplane : INotificationBroadcaster, IH
                     await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
                     await using (var listen = connection.CreateCommand())
                     {
-                        listen.CommandText = $"LISTEN {ChannelName};";
+                        listen.CommandText = "LISTEN bonyan_notifications;";
                         await listen.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                     }
 
                     delay = MinReconnectDelay;
+                    _listeningReady.TrySetResult();
                     if (_logger.IsEnabled(LogLevel.Information))
                     {
                         _logger.LogInformation(
@@ -280,23 +339,52 @@ public sealed class PostgresNotificationBackplane : INotificationBroadcaster, IH
 
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        Task? listener;
+        var shouldCancel = false;
+        lock (_lifecycleGate)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (!_stopped)
+            {
+                _stopped = true;
+                shouldCancel = true;
+            }
+
+            listener = _listenerTask;
         }
 
-        await _shutdownCts.CancelAsync().ConfigureAwait(false);
-        if (_listenerTask is not null)
+        if (shouldCancel)
+        {
+            await _shutdownCts.CancelAsync().ConfigureAwait(false);
+        }
+
+        _listeningReady.TrySetCanceled(CancellationToken.None);
+
+        if (listener is not null)
         {
             try
             {
-                await _listenerTask.ConfigureAwait(false);
+                await listener.ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                // Expected.
+                // Expected during shutdown.
             }
         }
+
+        lock (_lifecycleGate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+        }
+
         _shutdownCts.Dispose();
     }
 

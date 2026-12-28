@@ -33,6 +33,15 @@ public static partial class NotificationRules
 
     public static readonly string[] MandatoryCategories = ["approval", "security"];
 
+    public static readonly string[] KnownCategories =
+    [
+        "approval", "security", "system", "procurement", "site", "budget",
+        "cashflow", "core", "account", "file", "contracts", "task", "cost"
+    ];
+
+    public static bool IsKnownCategory(string? category) =>
+        category is not null && KnownCategories.Contains(category.Trim(), StringComparer.OrdinalIgnoreCase);
+
     public static bool IsMandatory(string? category) =>
         category is not null && MandatoryCategories.Contains(category, StringComparer.OrdinalIgnoreCase);
 
