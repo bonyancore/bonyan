@@ -313,6 +313,141 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
         Assert.Equal(new TimeOnly(7, 0), procEmail.QuietHoursTo);
     }
 
+    [PostgresFact]
+    public async Task ReadTimeAuthorization_RevokedResourcePermission_HidesNotificationAndUnreadCount_WhileKeepingDirectNotifications()
+    {
+        var tenantId = Guid.CreateVersion7();
+        var projectId = Guid.CreateVersion7();
+        var userId = Guid.CreateVersion7();
+
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await SeedUserWithRoleAsync(conn, tenantId, userId, "budget_viewer", "cost.budget.view");
+
+            await using var addPm = conn.CreateCommand();
+            addPm.CommandText = """
+                INSERT INTO platform.project_members (id, tenant_id, project_id, user_id, role_codes, limits, added_by, added_at, created_at, updated_at)
+                VALUES (@id, @tenantId, @projectId, @userId, '{}'::text[], '{}'::jsonb, @userId, now(), now(), now());
+                """;
+            addPm.Parameters.AddWithValue("id", Guid.CreateVersion7());
+            addPm.Parameters.AddWithValue("tenantId", tenantId);
+            addPm.Parameters.AddWithValue("projectId", projectId);
+            addPm.Parameters.AddWithValue("userId", userId);
+            await addPm.ExecuteNonQueryAsync();
+        }
+
+        var tenantCtx = new SettableTenantContext();
+        tenantCtx.SetTenant(TenantId.From(tenantId));
+        var svc = new PostgresNotificationService(
+            AdminConfig(),
+            tenantCtx,
+            new FakeNotificationRecipientResolver(),
+            new UnavailableEmailSender(),
+            new InMemoryNotificationBroadcaster());
+
+        // Enqueue one resource-scoped budget notification and one direct file notification.
+        await svc.EnqueueAsync(new NotificationIntent(
+            IntentId: Guid.CreateVersion7(),
+            TemplateCode: "cost.budget_approved",
+            Recipients: [new NotificationRecipient(userId, "en")],
+            Parameters: new Dictionary<string, object?> { ["version"] = 1, ["amount"] = 1000m, ["currency"] = "EGP" },
+            ProjectId: projectId));
+        await svc.EnqueueAsync(new NotificationIntent(
+            IntentId: Guid.CreateVersion7(),
+            TemplateCode: "file.available",
+            Recipients: [new NotificationRecipient(userId, "en")],
+            Parameters: new Dictionary<string, object?> { ["fileName"] = "direct.pdf" },
+            ProjectId: projectId));
+
+        Assert.Equal(2, await svc.UnreadCountAsync(userId));
+        Assert.Equal(2, (await svc.InboxAsync(userId, false, false, null, null, 20)).Count);
+
+        // Revoke cost.budget.view while keeping project membership active.
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var revokePerm = conn.CreateCommand();
+            revokePerm.CommandText = """
+                DELETE FROM platform.role_permissions rp
+                USING platform.user_roles ur, platform.permissions p
+                WHERE rp.tenant_id = @tenantId
+                  AND ur.tenant_id = rp.tenant_id
+                  AND ur.role_id = rp.role_id
+                  AND ur.user_id = @userId
+                  AND p.id = rp.permission_id
+                  AND p.code = 'cost.budget.view';
+                """;
+            revokePerm.Parameters.AddWithValue("tenantId", tenantId);
+            revokePerm.Parameters.AddWithValue("userId", userId);
+            await revokePerm.ExecuteNonQueryAsync();
+        }
+
+        var visibleAfterRevoke = await svc.InboxAsync(userId, false, false, null, null, 20);
+        Assert.Single(visibleAfterRevoke);
+        Assert.Equal("file.available", visibleAfterRevoke[0].TemplateCode);
+        Assert.Equal(1, await svc.UnreadCountAsync(userId));
+
+        // MarkAllRead must only mark the authorized notification read, not the revoked one.
+        Assert.Equal(1, await svc.MarkAllReadAsync(userId));
+    }
+
+    [PostgresFact]
+    public async Task UpdateTemplate_ConcurrentActivations_KeepAtMostOneActiveVersion()
+    {
+        var tenantId = Guid.CreateVersion7();
+        var originalId = Guid.CreateVersion7();
+        const string code = "file.available";
+
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var insert = conn.CreateCommand();
+            insert.CommandText = """
+                INSERT INTO platform.notification_templates
+                    (id, tenant_id, code, locale, channel, version, status, subject, body, category, is_mandatory, created_at)
+                VALUES
+                    (@id, @tenantId, @code, 'en', 'in_app', 1, 'active', 'Ready {{fileName}}', 'File {{fileName}} is ready', 'file', false, now());
+                """;
+            insert.Parameters.AddWithValue("id", originalId);
+            insert.Parameters.AddWithValue("tenantId", tenantId);
+            insert.Parameters.AddWithValue("code", code);
+            await insert.ExecuteNonQueryAsync();
+        }
+
+        var tenantCtx = new SettableTenantContext();
+        tenantCtx.SetTenant(TenantId.From(tenantId));
+        var tasks = Enumerable.Range(1, 4).Select(i => Task.Run(async () =>
+        {
+            var svc = new PostgresNotificationService(
+                AdminConfig(),
+                tenantCtx,
+                new FakeNotificationRecipientResolver(),
+                new UnavailableEmailSender(),
+                new InMemoryNotificationBroadcaster(),
+                auditLog: new PostgresAuditLog());
+            return await svc.UpdateTemplateAsync(
+                originalId,
+                new UpdateNotificationTemplateRequest($"V{i} {{{{fileName}}}}", $"Body {i} {{{{fileName}}}}", "active"));
+        })).ToArray();
+
+        var results = await Task.WhenAll(tasks);
+        Assert.All(results, r => Assert.True(r.IsSuccess));
+
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var activeCount = conn.CreateCommand();
+            activeCount.CommandText = """
+                SELECT COUNT(*) FROM platform.notification_templates
+                WHERE tenant_id = @tenantId AND code = @code AND locale = 'en' AND channel = 'in_app' AND status = 'active';
+                """;
+            activeCount.Parameters.AddWithValue("tenantId", tenantId);
+            activeCount.Parameters.AddWithValue("code", code);
+            Assert.Equal(1L, Convert.ToInt64(await activeCount.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture));
+        }
+    }
+
     private static async Task SeedUserWithRoleAsync(
         NpgsqlConnection conn,
         Guid tenantId,

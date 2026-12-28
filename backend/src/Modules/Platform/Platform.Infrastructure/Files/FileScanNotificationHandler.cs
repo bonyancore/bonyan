@@ -52,7 +52,11 @@ public sealed class FileScanNotificationHandler(
         var audience = scope.ServiceProvider.GetRequiredService<INotificationAudienceResolver>();
         var recipientResolver = scope.ServiceProvider.GetRequiredService<INotificationRecipientResolver>();
 
-        var recipientIds = new HashSet<Guid> { evt.UploadedBy };
+        var recipientIds = new HashSet<Guid>();
+        if (evt.UploadedBy != Guid.Empty)
+        {
+            recipientIds.Add(evt.UploadedBy);
+        }
         if (quarantined)
         {
             var managers = await audience
@@ -60,8 +64,24 @@ public sealed class FileScanNotificationHandler(
                 .ConfigureAwait(false);
             foreach (var managerId in managers)
             {
-                recipientIds.Add(managerId);
+                if (managerId != Guid.Empty)
+                {
+                    recipientIds.Add(managerId);
+                }
             }
+        }
+
+        if (recipientIds.Count == 0)
+        {
+            if (logger.IsEnabled(LogLevel.Debug))
+            {
+                logger.LogDebug(
+                    "No eligible recipients for file scan outcome {Outcome} on file {FileId} in tenant {TenantId}.",
+                    evt.Outcome,
+                    evt.FileId,
+                    evt.TenantId);
+            }
+            return;
         }
 
         var recipients = new List<NotificationRecipient>(recipientIds.Count);
