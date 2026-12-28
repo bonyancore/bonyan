@@ -361,7 +361,9 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
             ProjectId: projectId));
 
         Assert.Equal(2, await svc.UnreadCountAsync(userId));
-        Assert.Equal(2, (await svc.InboxAsync(userId, false, false, null, null, 20)).Count);
+        var beforeRevoke = await svc.InboxAsync(userId, false, false, null, null, 20);
+        Assert.Equal(2, beforeRevoke.Count);
+        var budgetNotificationId = beforeRevoke.Single(n => n.TemplateCode == "cost.budget_approved").Id;
 
         // Revoke cost.budget.view while keeping project membership active.
         await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
@@ -388,8 +390,100 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
         Assert.Equal("file.available", visibleAfterRevoke[0].TemplateCode);
         Assert.Equal(1, await svc.UnreadCountAsync(userId));
 
+        // MarkRead and archive must not modify the notification whose permission was revoked.
+        var markRead = await svc.MarkReadAsync(budgetNotificationId, userId, archive: false);
+        Assert.True(markRead.IsFailure);
+        var archive = await svc.MarkReadAsync(budgetNotificationId, userId, archive: true);
+        Assert.True(archive.IsFailure);
+        Assert.False(await NotificationIsReadAsync(budgetNotificationId));
+
         // MarkAllRead must only mark the authorized notification read, not the revoked one.
         Assert.Equal(1, await svc.MarkAllReadAsync(userId));
+        Assert.False(await NotificationIsReadAsync(budgetNotificationId));
+        Assert.True(await NotificationIsReadAsync(visibleAfterRevoke[0].Id));
+    }
+
+    [PostgresFact]
+    public async Task ReadTimeAuthorization_UnknownTemplateCode_IsDeniedAcrossInboxUnreadAndMutations()
+    {
+        var tenantId = Guid.CreateVersion7();
+        var userId = Guid.CreateVersion7();
+        var unknownId = Guid.CreateVersion7();
+        var directId = Guid.CreateVersion7();
+        var budgetId = Guid.CreateVersion7();
+
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await SeedUserWithRoleAsync(conn, tenantId, userId, "budget_viewer", "cost.budget.view");
+            await InsertNotificationAsync(conn, tenantId, userId, unknownId, "unknown.unregistered_template");
+            await InsertNotificationAsync(conn, tenantId, userId, directId, "file.available");
+            await InsertNotificationAsync(conn, tenantId, userId, budgetId, "cost.budget_approved");
+        }
+
+        var tenantCtx = new SettableTenantContext();
+        tenantCtx.SetTenant(TenantId.From(tenantId));
+        var svc = new PostgresNotificationService(
+            AdminConfig(),
+            tenantCtx,
+            new FakeNotificationRecipientResolver(),
+            new UnavailableEmailSender(),
+            new InMemoryNotificationBroadcaster());
+
+        var inbox = await svc.InboxAsync(userId, unreadOnly: false, includeArchived: false, null, null, 20);
+        Assert.Equal(2, inbox.Count);
+        Assert.DoesNotContain(inbox, n => n.Id == unknownId);
+        Assert.Contains(inbox, n => n.Id == directId);
+        Assert.Contains(inbox, n => n.Id == budgetId);
+
+        var unreadInbox = await svc.InboxAsync(userId, unreadOnly: true, includeArchived: false, null, null, 20);
+        Assert.Equal(2, unreadInbox.Count);
+        Assert.Equal(unreadInbox.Count, await svc.UnreadCountAsync(userId));
+
+        var markRead = await svc.MarkReadAsync(unknownId, userId, archive: false);
+        Assert.True(markRead.IsFailure);
+        var archive = await svc.MarkReadAsync(unknownId, userId, archive: true);
+        Assert.True(archive.IsFailure);
+        Assert.False(await NotificationIsReadAsync(unknownId));
+
+        Assert.Equal(2, await svc.MarkAllReadAsync(userId));
+        Assert.False(await NotificationIsReadAsync(unknownId));
+        Assert.True(await NotificationIsReadAsync(directId));
+        Assert.True(await NotificationIsReadAsync(budgetId));
+    }
+
+    [PostgresFact]
+    public async Task ReadTimeAuthorization_CrossTenantNotification_CannotBeAccessedOrModified()
+    {
+        var tenantId = Guid.CreateVersion7();
+        var otherTenantId = Guid.CreateVersion7();
+        var userId = Guid.CreateVersion7();
+        var notificationId = Guid.CreateVersion7();
+
+        await using (var conn = new NpgsqlConnection(fixture.AdminConnectionString))
+        {
+            await conn.OpenAsync();
+            await InsertNotificationAsync(conn, otherTenantId, userId, notificationId, "file.available");
+        }
+
+        var tenantCtx = new SettableTenantContext();
+        tenantCtx.SetTenant(TenantId.From(tenantId));
+        var svc = new PostgresNotificationService(
+            AppConfig(),
+            tenantCtx,
+            new FakeNotificationRecipientResolver(),
+            new UnavailableEmailSender(),
+            new InMemoryNotificationBroadcaster());
+
+        Assert.Empty(await svc.InboxAsync(userId, unreadOnly: false, includeArchived: false, null, null, 20));
+        Assert.Equal(0, await svc.UnreadCountAsync(userId));
+
+        var markRead = await svc.MarkReadAsync(notificationId, userId, archive: false);
+        Assert.True(markRead.IsFailure);
+        var archive = await svc.MarkReadAsync(notificationId, userId, archive: true);
+        Assert.True(archive.IsFailure);
+        Assert.Equal(0, await svc.MarkAllReadAsync(userId));
+        Assert.False(await NotificationIsReadAsync(notificationId));
     }
 
     [PostgresFact]
@@ -448,6 +542,39 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
         }
     }
 
+    private async Task<bool> NotificationIsReadAsync(Guid notificationId)
+    {
+        await using var conn = new NpgsqlConnection(fixture.AdminConnectionString);
+        await conn.OpenAsync();
+        await using var query = conn.CreateCommand();
+        query.CommandText = "SELECT read_at FROM platform.notifications WHERE id = @id;";
+        query.Parameters.AddWithValue("id", notificationId);
+        var value = await query.ExecuteScalarAsync();
+        return value is not null and not DBNull;
+    }
+
+    private static async Task InsertNotificationAsync(
+        NpgsqlConnection conn,
+        Guid tenantId,
+        Guid recipientId,
+        Guid notificationId,
+        string templateCode)
+    {
+        await using var insert = conn.CreateCommand();
+        insert.CommandText = """
+            INSERT INTO platform.notifications
+                (id, tenant_id, intent_id, recipient_id, template_code, category, title, body)
+            VALUES
+                (@id, @tenantId, @intentId, @recipientId, @templateCode, 'system', 'Title', 'Body');
+            """;
+        insert.Parameters.AddWithValue("id", notificationId);
+        insert.Parameters.AddWithValue("tenantId", tenantId);
+        insert.Parameters.AddWithValue("intentId", Guid.CreateVersion7());
+        insert.Parameters.AddWithValue("recipientId", recipientId);
+        insert.Parameters.AddWithValue("templateCode", templateCode);
+        await insert.ExecuteNonQueryAsync();
+    }
+
     private static async Task SeedUserWithRoleAsync(
         NpgsqlConnection conn,
         Guid tenantId,
@@ -455,12 +582,27 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
         string roleCode,
         params string[] permCodes)
     {
+        await using (var t = conn.CreateCommand())
+        {
+            t.CommandText = """
+                INSERT INTO platform.tenants
+                    (id, code, name_ar, name_en, status, plan_code, base_currency, time_zone,
+                     default_locale, country_code, permissions_version)
+                VALUES (@id, @code, 'مستأجر', 'Tenant', 'active', 'starter', 'EGP', 'Africa/Cairo',
+                        'ar', 'EG', 0)
+                ON CONFLICT (id) DO NOTHING;
+                """;
+            t.Parameters.AddWithValue("id", tenantId);
+            t.Parameters.AddWithValue("code", $"t-{tenantId:N}");
+            await t.ExecuteNonQueryAsync();
+        }
+
         var roleId = Guid.CreateVersion7();
         await using (var u = conn.CreateCommand())
         {
             u.CommandText = """
-                INSERT INTO platform.users (id, tenant_id, email, display_name_ar, display_name_en, status, created_at, updated_at)
-                VALUES (@id, @tenantId, @email, 'U', 'U', 'active', now(), now());
+                INSERT INTO platform.users (id, tenant_id, email, full_name_ar, full_name_en, status, password_hash, created_at, updated_at)
+                VALUES (@id, @tenantId, @email, 'U', 'U', 'active', 'hash', now(), now());
                 """;
             u.Parameters.AddWithValue("id", userId);
             u.Parameters.AddWithValue("tenantId", tenantId);
@@ -483,8 +625,8 @@ public sealed class NotificationEndToEndReliabilityPostgresTests(PlatformPostgre
         await using (var ur = conn.CreateCommand())
         {
             ur.CommandText = """
-                INSERT INTO platform.user_roles (id, tenant_id, user_id, role_id, assigned_by, created_at, updated_at)
-                VALUES (@id, @tenantId, @userId, @roleId, @userId, now(), now());
+                INSERT INTO platform.user_roles (id, tenant_id, user_id, role_id, assigned_by)
+                VALUES (@id, @tenantId, @userId, @roleId, @userId);
                 """;
             ur.Parameters.AddWithValue("id", Guid.CreateVersion7());
             ur.Parameters.AddWithValue("tenantId", tenantId);

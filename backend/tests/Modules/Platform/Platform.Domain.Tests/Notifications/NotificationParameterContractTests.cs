@@ -132,6 +132,70 @@ public sealed partial class NotificationParameterContractTests
     }
 
     [Fact]
+    public void AuthorizationPolicy_DeniesUnknownAndUnregisteredTemplateCodes()
+    {
+        var somePermissions = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "cost.budget.view",
+            "cash.forecast.view",
+            "procurement.purchase_order.view",
+            "platform.project.view_all"
+        };
+
+        Assert.False(NotificationAuthorizationPolicy.IsAuthorized(null, somePermissions));
+        Assert.False(NotificationAuthorizationPolicy.IsAuthorized(string.Empty, somePermissions));
+        Assert.False(NotificationAuthorizationPolicy.IsAuthorized("   ", somePermissions));
+        Assert.False(NotificationAuthorizationPolicy.IsAuthorized("unknown.template", somePermissions));
+        Assert.False(NotificationAuthorizationPolicy.IsAuthorized("plt209.does_not_exist", somePermissions));
+
+        var allowed = NotificationAuthorizationPolicy.GetAllowedTemplateCodes(somePermissions);
+        Assert.DoesNotContain("unknown.template", allowed);
+        Assert.DoesNotContain("plt209.does_not_exist", allowed);
+        Assert.Contains("cost.budget_approved", allowed);
+        Assert.Contains("file.available", allowed);
+    }
+
+    [Fact]
+    public void AuthorizationPolicy_ClassifiesEveryRegisteredTemplateExplicitly()
+    {
+        var noPermissions = new HashSet<string>(StringComparer.Ordinal);
+        var allowedWithoutPermissions = NotificationAuthorizationPolicy.GetAllowedTemplateCodes(noPermissions);
+
+        foreach (var code in NotificationTemplateParameterRegistry.RegisteredCodes)
+        {
+            Assert.True(
+                NotificationAuthorizationPolicy.TryGetClassification(code, out var classification),
+                $"Registered template '{code}' is missing an explicit authorization classification.");
+
+            if (classification == NotificationTemplateClassification.ResourceScoped)
+            {
+                Assert.True(
+                    NotificationAuthorizationPolicy.TemplatePermissions.TryGetValue(code, out var permission),
+                    $"Resource-scoped template '{code}' is missing its required permission mapping.");
+                Assert.False(string.IsNullOrWhiteSpace(permission));
+                Assert.False(NotificationAuthorizationPolicy.IsAuthorized(code, noPermissions));
+                Assert.DoesNotContain(code, allowedWithoutPermissions);
+                Assert.True(NotificationAuthorizationPolicy.IsAuthorized(
+                    code, new HashSet<string>(StringComparer.Ordinal) { permission! }));
+            }
+            else
+            {
+                Assert.Equal(NotificationTemplateClassification.DirectRecipient, classification);
+                Assert.False(NotificationAuthorizationPolicy.TemplatePermissions.ContainsKey(code));
+                Assert.True(NotificationAuthorizationPolicy.IsAuthorized(code, noPermissions));
+                Assert.Contains(code, allowedWithoutPermissions);
+            }
+        }
+
+        foreach (var code in NotificationAuthorizationPolicy.DirectRecipientTemplateCodes)
+        {
+            Assert.True(
+                NotificationTemplateParameterRegistry.TryGetAllowedParameters(code, out _),
+                $"Authorization policy references unregistered direct-recipient template '{code}'.");
+        }
+    }
+
+    [Fact]
     public void AuthorizationPolicy_MapsOnlyNonEmptyPermissionCodes()
     {
         foreach (var (templateCode, permissionCode) in NotificationAuthorizationPolicy.TemplatePermissions)

@@ -298,7 +298,7 @@ public sealed class PostgresNotificationService :
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
         var permissions = await LoadActivePermissionsAsync(connection, transaction, tenantId, userId, cancellationToken)
             .ConfigureAwait(false);
-        var blockedTemplates = NotificationAuthorizationPolicy.GetBlockedTemplateCodes(permissions);
+        var allowedTemplates = NotificationAuthorizationPolicy.GetAllowedTemplateCodes(permissions);
         var hasViewAllProjects = permissions.Contains("platform.project.view_all");
 
         await using var command = Command(connection, transaction, """
@@ -309,7 +309,7 @@ public sealed class PostgresNotificationService :
               AND (@unreadOnly = false OR n.read_at IS NULL)
               AND (@includeArchived = true OR n.archived_at IS NULL)
               AND (CAST(@cursorAt AS timestamptz) IS NULL OR (n.created_at, n.id) < (CAST(@cursorAt AS timestamptz), CAST(@cursorId AS uuid)))
-              AND (cardinality(@blockedTemplates) = 0 OR NOT (n.template_code = ANY(@blockedTemplates)))
+              AND n.template_code = ANY(@allowedTemplates)
               AND (
                   n.project_id IS NULL
                   OR @hasViewAllProjects = true
@@ -330,7 +330,7 @@ public sealed class PostgresNotificationService :
         Add(command, "includeArchived", includeArchived);
         Add(command, "cursorAt", (object?)cursorCreatedAt ?? DBNull.Value);
         Add(command, "cursorId", (object?)cursorId ?? DBNull.Value);
-        Add(command, "blockedTemplates", blockedTemplates);
+        Add(command, "allowedTemplates", allowedTemplates);
         Add(command, "hasViewAllProjects", hasViewAllProjects);
         Add(command, "limit", pageSize + 1);
 
@@ -356,7 +356,7 @@ public sealed class PostgresNotificationService :
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
         var permissions = await LoadActivePermissionsAsync(connection, transaction, tenantId, userId, cancellationToken)
             .ConfigureAwait(false);
-        var blockedTemplates = NotificationAuthorizationPolicy.GetBlockedTemplateCodes(permissions);
+        var allowedTemplates = NotificationAuthorizationPolicy.GetAllowedTemplateCodes(permissions);
         var hasViewAllProjects = permissions.Contains("platform.project.view_all");
 
         await using var command = Command(connection, transaction, """
@@ -364,7 +364,7 @@ public sealed class PostgresNotificationService :
             WHERE n.recipient_id = @userId
               AND n.read_at IS NULL
               AND n.archived_at IS NULL
-              AND (cardinality(@blockedTemplates) = 0 OR NOT (n.template_code = ANY(@blockedTemplates)))
+              AND n.template_code = ANY(@allowedTemplates)
               AND (
                   n.project_id IS NULL
                   OR @hasViewAllProjects = true
@@ -379,7 +379,7 @@ public sealed class PostgresNotificationService :
               );
             """);
         Add(command, "userId", userId);
-        Add(command, "blockedTemplates", blockedTemplates);
+        Add(command, "allowedTemplates", allowedTemplates);
         Add(command, "hasViewAllProjects", hasViewAllProjects);
         var value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -399,7 +399,7 @@ public sealed class PostgresNotificationService :
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
         var permissions = await LoadActivePermissionsAsync(connection, transaction, tenantId, userId, cancellationToken)
             .ConfigureAwait(false);
-        var blockedTemplates = NotificationAuthorizationPolicy.GetBlockedTemplateCodes(permissions);
+        var allowedTemplates = NotificationAuthorizationPolicy.GetAllowedTemplateCodes(permissions);
         var hasViewAllProjects = permissions.Contains("platform.project.view_all");
 
         await using var command = Command(connection, transaction, """
@@ -408,7 +408,7 @@ public sealed class PostgresNotificationService :
                 archived_at = CASE WHEN @archive THEN now() ELSE n.archived_at END
             WHERE n.id = @id
               AND n.recipient_id = @userId
-              AND (cardinality(@blockedTemplates) = 0 OR NOT (n.template_code = ANY(@blockedTemplates)))
+              AND n.template_code = ANY(@allowedTemplates)
               AND (
                   n.project_id IS NULL
                   OR @hasViewAllProjects = true
@@ -427,7 +427,7 @@ public sealed class PostgresNotificationService :
         Add(command, "id", notificationId);
         Add(command, "userId", userId);
         Add(command, "archive", archive);
-        Add(command, "blockedTemplates", blockedTemplates);
+        Add(command, "allowedTemplates", allowedTemplates);
         Add(command, "hasViewAllProjects", hasViewAllProjects);
 
         NotificationDto? updated = null;
@@ -456,14 +456,14 @@ public sealed class PostgresNotificationService :
         await SetTenantAsync(connection, transaction, tenantId, cancellationToken).ConfigureAwait(false);
         var permissions = await LoadActivePermissionsAsync(connection, transaction, tenantId, userId, cancellationToken)
             .ConfigureAwait(false);
-        var blockedTemplates = NotificationAuthorizationPolicy.GetBlockedTemplateCodes(permissions);
+        var allowedTemplates = NotificationAuthorizationPolicy.GetAllowedTemplateCodes(permissions);
         var hasViewAllProjects = permissions.Contains("platform.project.view_all");
 
         await using var command = Command(connection, transaction, """
             UPDATE platform.notifications n SET read_at = now()
             WHERE n.recipient_id = @userId
               AND n.read_at IS NULL
-              AND (cardinality(@blockedTemplates) = 0 OR NOT (n.template_code = ANY(@blockedTemplates)))
+              AND n.template_code = ANY(@allowedTemplates)
               AND (
                   n.project_id IS NULL
                   OR @hasViewAllProjects = true
@@ -478,7 +478,7 @@ public sealed class PostgresNotificationService :
               );
             """);
         Add(command, "userId", userId);
-        Add(command, "blockedTemplates", blockedTemplates);
+        Add(command, "allowedTemplates", allowedTemplates);
         Add(command, "hasViewAllProjects", hasViewAllProjects);
         var updated = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
